@@ -41,7 +41,7 @@ export function SlateView({
         <span className={styles.chip}>{slate.counts.tickets == null ? 'Tickets not counted' : `${slate.counts.tickets} tickets`}</span>
         {selectedLeague?.games.quoteAge ? <span className={styles.chip}>Quotes {selectedLeague.games.quoteAge}</span> : <span className={styles.chip}>Quote age not recorded</span>}
       </div>
-      {slate.warnings.map((warning) => <p key={warning} className={styles.help}>{warning}</p>)}
+      {slate.warnings.map((warning) => <p key={warning} className={styles.note}>{warning}</p>)}
       <div className={styles.tabs} role="tablist" aria-label="Sports">
         {slate.sports.map((item) => (
           <button key={item.label} className={styles.tab} role="tab" aria-selected={item.label === selectedSport?.label} onClick={() => onSport(item.label)}>{item.label}</button>
@@ -79,14 +79,14 @@ export function SlateView({
         <section className={styles.list} aria-label={view === 'props' ? 'Props' : 'Games'}>
           {board?.note ? <p className={styles.help}>{board.note}</p> : null}
           {!rows.length ? <p>Nothing in this view matches the filter. A slate with no tickets can still be a normal result.</p> : null}
-          {rows.map((row) => <DecisionCard key={row.id} row={row} />)}
+          {rows.map((row, index) => <DecisionCard key={row.id} row={row} index={index} />)}
         </section>
       )}
     </div>
   );
 }
 
-function DecisionCard({ row }: { row: RowDto }) {
+function DecisionCard({ row, index }: { row: RowDto; index: number }) {
   const ref = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -98,7 +98,7 @@ function DecisionCard({ row }: { row: RowDto }) {
   }, []);
   const tone = actionClass(row.legacy ? row.decisionText : row.action);
   return (
-    <article className={styles.card}>
+    <article className={styles.card} style={index < 12 ? { animationDelay: `${index * 45}ms` } : { animation: 'none' }}>
       <button ref={trigger} className={styles.row} onClick={() => ref.current?.showModal()}>
         <strong className={styles.match}>{rowTitle(row)}</strong>
         <span className={styles.sub}>{rowDetail(row)}</span>
@@ -143,8 +143,8 @@ function TicketList({ tickets }: { tickets: TicketDto[] }) {
   if (!tickets.length) return <p>No ticket cleared the gates. A ticket needs two moneyline legs the brief supports at 0.80 or better, one leg per game.</p>;
   return (
     <div className={styles.list}>
-      {tickets.map((ticket) => (
-        <article key={ticket.id} className={styles.card}>
+      {tickets.map((ticket, index) => (
+        <article key={ticket.id} className={styles.card} style={{ animationDelay: `${index * 60}ms` }}>
           <h3>{ticket.summary || 'Saved ticket'}</h3>
           {ticket.legacy ? <p className={styles.help}>Hiding a row in this view does not change the saved ticket.</p> : (
             <ul>

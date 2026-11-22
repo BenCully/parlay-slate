@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { NavLink, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import type { CapabilitiesDto, RunRequest } from '../../../shared/contracts.js';
 import { SlateView } from '../features/SlateView';
 import styles from '../styles/ui.module.css';
 import { ApiError, bootstrap, cancelRun, compare, currentSubmissionKey, rememberSession, rotateSubmissionKey, runs, savedOdds, slate, startRun } from './api';
+import { Stage } from './Stage';
 
 function useBootstrap() {
   return useQuery({
@@ -17,11 +18,32 @@ function useBootstrap() {
   });
 }
 
+function Mark() {
+  return (
+    <svg className={styles.mark} viewBox="0 0 64 64" aria-hidden="true">
+      <defs>
+        <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#fff6df" />
+          <stop offset="0.5" stopColor="#e7b85a" />
+          <stop offset="1" stopColor="#8d6420" />
+        </linearGradient>
+      </defs>
+      <circle cx="32" cy="32" r="28" fill="none" stroke="url(#gold)" strokeWidth="2" />
+      <path d="M14 40c8-16 12-16 18-4 6-12 10-12 18 4" fill="none" stroke="url(#gold)" strokeWidth="2.4" />
+      <circle cx="32" cy="24" r="3" fill="#f3dd9a" />
+    </svg>
+  );
+}
+
 function Shell({ children }: { children: ReactNode }) {
   const boot = useBootstrap();
+  const location = useLocation();
   return (
-    <div className={styles.shell}>
+    <>
+      <Stage />
+      <div className={styles.shell}>
       <nav className={styles.rail} aria-label="Primary">
+        <Mark />
         <p className={styles.brand}>Parlay Slate</p>
         <NavLink className={({ isActive }) => `${styles.navLink} ${isActive ? styles.active : ''}`} to="/">Slate</NavLink>
         <NavLink className={({ isActive }) => `${styles.navLink} ${isActive ? styles.active : ''}`} to="/runs">Runs</NavLink>
@@ -37,15 +59,16 @@ function Shell({ children }: { children: ReactNode }) {
           </div>
         ) : null}
         {boot.isError ? <p className={styles.error} role="alert">The API is disconnected. Start it with npm run dev:web or npm run web.</p> : null}
-        {children}
+        <div key={location.pathname} className={styles.page}>{children}</div>
       </main>
     </div>
+    </>
   );
 }
 
 function HomePage() {
   const boot = useBootstrap();
-  if (boot.isLoading) return <p>Loading the saved slate.</p>;
+  if (boot.isLoading) return <p className={styles.pulse}>Loading the saved slate.</p>;
   if (!boot.data) return <p>Waiting for the local API.</p>;
   if (!boot.data.latestRunId) return <EmptyState caps={boot.data} />;
   return <RunSlate runId={boot.data.latestRunId} caps={boot.data} />;

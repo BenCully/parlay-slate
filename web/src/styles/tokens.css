@@ -1,23 +1,29 @@
 :root {
   color-scheme: dark;
-  --bg: #0c0d0f;
-  --raise: #17191d;
-  --sunken: #090a0c;
-  --line: #31363d;
-  --text: #f4f1ea;
-  --muted: #b7b1a6;
-  --faint: #8d877c;
-  --accent: #e2b15a;
+  --bg: #07080b;
+  --raise: linear-gradient(165deg, rgba(255, 248, 230, 0.18), rgba(14, 16, 20, 0.28) 46%, rgba(8, 10, 14, 0.34));
+  --sunken: rgba(8, 9, 12, 0.28);
+  --line: rgba(255, 236, 204, 0.32);
+  --glass-blur: blur(22px) saturate(1.8);
+  --text: #f6f1e6;
+  --muted: #c4bbaa;
+  --faint: #8f8778;
+  --accent: #e7b85a;
+  --accent-2: #f3dd9a;
   --accent-ink: #1c1408;
   --take: #9ed7b2;
-  --lean: #e2b15a;
-  --pass: #b7b1a6;
+  --lean: #e7b85a;
+  --pass: #c4bbaa;
   --call: #e0a894;
   --danger: #e07a6a;
   --focus: #f3d7a4;
-  --shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+  --shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
   --sans: "Avenir Next", "Segoe UI", sans-serif;
+  --display: "Iowan Old Style", Palatino, Georgia, serif;
   --mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --px: 0;
+  --py: 0;
+  --scroll: 0;
 }
 
 * { box-sizing: border-box; }
@@ -30,6 +36,7 @@ body {
   font-size: 16px;
   line-height: 1.45;
 }
+html { scroll-behavior: smooth; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }

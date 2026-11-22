@@ -2,6 +2,24 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-11-22T08:12:35Z
+
+### Liquid glass
+
+The browser panels, rail, tabs, chips, search bar, and decision cards are translucent glass. A highlight follows the pointer across each pane, and the Three.js field shows through the blur. The slate text and controls are the same.
+
+## 2026-11-22T08:09:00Z
+
+### Three.js streamers
+
+The browser backdrop is a Three.js scene: a gold grid, drifting dust, and three ribbons that follow the pointer. Sparks shed off the cursor. Scroll still shifts the camera. `prefers-reduced-motion` draws one still frame and skips the trail. The slate controls stay HTML on top of the canvas.
+
+## 2026-11-22T07:40:00Z
+
+### Browser motion
+
+The local browser app now has a fixed night-field backdrop. Mouse movement and page scroll move the lights, yard line, and grid at different speeds. Cards, tabs, and the gold action button animate in. `prefers-reduced-motion` still turns the motion off. The slate text and the run controls are unchanged.
+
 ## 2026-11-22T07:18:23Z
 
 ### Browser app
