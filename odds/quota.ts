@@ -2,7 +2,7 @@
 // Eastern time, sport, event id for a prop, cached or live, credits remaining.
 // No URL and no key. A write failure does not fail the slate.
 import { appendFile, mkdir } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export type QuotaSource = 'cached' | 'live';
@@ -16,7 +16,11 @@ export type QuotaEntry = {
   remaining: number | null;
 };
 
-const defaultFile = fileURLToPath(new URL('../runs/quota.jsonl', import.meta.url));
+function defaultQuotaFile() {
+  const root = process.env.PARLAY_DATA_ROOT?.trim();
+  if (root) return join(root, 'runs', 'quota.jsonl');
+  return fileURLToPath(new URL('../runs/quota.jsonl', import.meta.url));
+}
 
 let chain: Promise<void> = Promise.resolve();
 let warnedLegacyPath = false;
@@ -66,10 +70,10 @@ export function quotaLogFile() {
   }
   const custom = process.env.QUOTA_LOG_PATH?.trim();
   const on = flag === '1' || flag === 'true' || flag == null || flag === '';
-  if (!on && flag) return custom || (process.env.NODE_TEST_CONTEXT ? '' : defaultFile);
+  if (!on && flag) return custom || (process.env.NODE_TEST_CONTEXT ? '' : defaultQuotaFile());
   if (custom) return custom;
   if (process.env.NODE_TEST_CONTEXT) return '';
-  return defaultFile;
+  return defaultQuotaFile();
 }
 
 /** Append one line. QUOTA_LOG=0 turns it off. QUOTA_LOG=1 uses the default file. QUOTA_LOG_PATH picks another file. */

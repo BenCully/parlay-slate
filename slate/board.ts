@@ -1,14 +1,16 @@
 // One Games board and its Props board. The sport module supplies the odds key, the window, and the brief.
+import { info, isCancelled, problem as reportProblem, rethrowIfStopped, throwIfStopped } from '../core/progress.js';
 import { rerank, verify } from '../decisions/judge.js';
 import { postedMarket } from '../odds/books.js';
 import type { GameBrief } from '../espn/evidence.js';
 import { ageLabel, isDirectOddsSource, oddsGet, oddsReplayDay, oddsRequestSource, oddsSource, oddsSourceLabel } from '../odds/cache.js';
 import { loadPropBoard, type SlateGame } from '../props/board.js';
 import { scrubText } from '../scripts/scrub.js';
+import type { SavedBoard, SavedDecision, SavedProps, SavedTicket } from '../shared/saved-slate.js';
+import type { BoardSource } from '../sports/types.js';
 import { kickoffCell } from './window.js';
 import { mapPool } from './pool.js';
-import type { SavedBoard, SavedProps } from '../ui/screen.js';
-import type { BoardSource } from '../sports/types.js';
+import { actionFromVerdict, decisionRecord, ticketRecord } from './records.js';
 
 const MIN_IMPLIED = 0.6;
 const RERANK_TOP_K = 8;
@@ -79,8 +81,8 @@ async function getLegs(oddsKey: string, from: string, to: string, threeWay: bool
   const body = result.body;
   if (!Array.isArray(body)) throw new Error('Odds API returned an unexpected payload.');
   const label = oddsSourceLabel(oddsRequestSource(url));
-  if (result.cached) console.log(`Odds cache hit for ${oddsKey} (${ageLabel(result.savedAt)}).`);
-  else console.log(`Fetched ${oddsKey} odds from ${label}.`);
+  if (result.cached) info(`Odds cache hit for ${oddsKey} (${ageLabel(result.savedAt)}).`, { stage: 'odds' });
+  else info(`Fetched ${oddsKey} odds from ${label}.`, { stage: 'odds' });
   const legs = body.flatMap((game) => {
     if (!oddsReplayDay() && Date.parse(game.commence_time) <= Date.now()) return [];
     const books = game.bookmakers;
@@ -371,8 +373,9 @@ async function verifyAll(claims: { id: string; claim: string; evidence: string }
   let consecutive = 0;
   const size = 50;
   for (let index = 0; index < claims.length; index += size) {
+    throwIfStopped();
     const slice = claims.slice(index, index + size);
-    console.log(`Checking ${index + slice.length} of ${claims.length} claims...`);
+    info(`Checking ${index + slice.length} of ${claims.length} claims...`, { stage: 'verify', completed: index, total: claims.length });
     try {
       const result = await verify({ claims: slice, minConfidence: 0.8 });
       checks.push(...result.checks);
@@ -380,9 +383,11 @@ async function verifyAll(claims: { id: string; claim: string; evidence: string }
       if (result.stopped) break;
       consecutive = result.problem && result.checks.length === 0 ? consecutive + 1 : 0;
     } catch (error) {
+      rethrowIfStopped(error);
+      if (isCancelled(error)) throw error;
       const message = scrubText(error instanceof Error ? error.message : 'The decision check failed.');
       problems.push(message);
-      console.error(message);
+      reportProblem(message, { stage: 'verify' });
       consecutive += 1;
     }
     if (consecutive >= 3) {
@@ -398,7 +403,7 @@ async function propTab(pending: ReturnType<typeof loadPropBoard>): Promise<Saved
   try {
     const board = await pending;
     const verified = board.claims.length ? await verifyAll(board.claims) : { checks: [] };
-    if (board.remaining != null) console.log(`Odds API credits remaining: ${board.remaining}.`);
+    if (board.remaining != null) info(`Odds API credits remaining: ${board.remaining}.`, { stage: 'odds' });
     return board.finish(verified.checks, verified.problem);
   } catch (error) {
     const message = scrubText(error instanceof Error ? error.message : 'Player props failed.');
@@ -408,11 +413,13 @@ async function propTab(pending: ReturnType<typeof loadPropBoard>): Promise<Saved
 
 export type BuiltBoard = SavedBoard & { props: SavedProps };
 
-export async function buildBoard(source: BoardSource, day: string | undefined): Promise<BuiltBoard> {
-  return buildBoardInner(source, day);
+export type BoardBuildOptions = { includeProps?: boolean };
+
+export async function buildBoard(source: BoardSource, day: string | undefined, options?: BoardBuildOptions): Promise<BuiltBoard> {
+  return buildBoardInner(source, day, options?.includeProps !== false);
 }
 
-async function buildBoardInner(source: BoardSource, day: string | undefined): Promise<BuiltBoard> {
+async function buildBoardInner(source: BoardSource, day: string | undefined, includeProps: boolean): Promise<BuiltBoard> {
   const slate = await source.window(day);
   const outright = source.outright === true;
   const pulled = await getLegs(source.oddsKey, slate.from, slate.to, source.threeWay, outright);
@@ -420,7 +427,7 @@ async function buildBoardInner(source: BoardSource, day: string | undefined): Pr
   const cachedAt = pulled.cachedAt;
   const oddsAt = pulled.oddsAt;
   const legs = allLegs.filter((leg) => leg.implied >= MIN_IMPLIED);
-  const propBoard = source.profile === null ? null : loadPropBoard(slateGames(allLegs), source.profile);
+  const propBoard = source.profile === null || !includeProps ? null : loadPropBoard(slateGames(allLegs), source.profile);
   propBoard?.catch(() => {});
   const games = new Set(legs.map((leg) => leg.game)).size;
   const replay = oddsReplayDay();
@@ -432,13 +439,15 @@ async function buildBoardInner(source: BoardSource, day: string | undefined): Pr
     : replay
       ? `${slate.label}. Odds saved on ${replay}: ${games} game${games === 1 ? '' : 's'} with a favorite at 60% or better.`
       : `${slate.label}: ${games} upcoming game${games === 1 ? '' : 's'} with a favorite at 60% or better.`;
-  const skippedProps = { title: outright ? 'Props' : 'Player props', groups: [] as string[][][], note: source.propsNote };
+  const skippedProps: SavedProps = source.profile === null || includeProps
+    ? { title: outright ? 'Props' : 'Player props', groups: [] as string[][][], note: source.propsNote, availability: 'empty' }
+    : { title: 'Player props', groups: [], note: 'Props were not requested for this run.', availability: 'empty' };
   const noteFor = (note?: string) => withCache([note, ...pulled.omitted].filter(Boolean).join(' '), cachedAt, source.fanduelNote);
-  console.log(title);
+  info(title, { stage: 'odds' });
   if (!legs.length) {
     const props = propBoard ? await propTab(propBoard) : skippedProps;
-    console.log('No qualifying legs.');
-    return { title, groups: [], note: noteFor('No qualifying legs.'), props, oddsAt };
+    info('No qualifying legs.', { stage: 'odds' });
+    return { title, groups: [], note: noteFor('No qualifying legs.'), props, oddsAt, availability: 'empty', cached: cachedAt != null, decisions: [] };
   }
 
   const briefs = await mapPool(legs, 6, async (leg) => ({ leg, brief: await source.getBrief(leg) }));
@@ -463,8 +472,9 @@ async function buildBoardInner(source: BoardSource, day: string | undefined): Pr
     });
     rankProblem = scrubText(ranked.problem ?? '');
   } catch (error) {
+    rethrowIfStopped(error);
     rankProblem = scrubText(error instanceof Error ? error.message : 'The decision check failed.');
-    console.error(rankProblem);
+    reportProblem(rankProblem, { stage: 'rerank' });
     ranked = { items: [], scored: [] };
   }
   const scoreOf = new Map(ranked.scored.map((item) => [item.id, item.relevance]));
@@ -554,6 +564,21 @@ async function buildBoardInner(source: BoardSource, day: string | undefined): Pr
       return [moneyline, spread, total];
     });
 
+  const decisions = ordered.flatMap(({ leg, brief }) => gameDecisions(
+    leg,
+    brief,
+    judgmentFor(leg.id),
+    verdict.get(`${leg.id}:spread`),
+    verdict.get(`${leg.id}:over`),
+    verdict.get(`${leg.id}:under`),
+    nick,
+    outright,
+    source.shortNames,
+    scoreOf.get(leg.id) ?? null,
+    brief.text,
+  ));
+  const meta = { decisions, cached: cachedAt != null, availability: groups.length ? 'ready' as const : 'empty' as const };
+
   const keep = verified.checks
     .filter((check) => check.status === 'ready' && check.verdict === 'supported')
     .map((check) => legs.find((leg) => leg.id === check.id)!)
@@ -564,7 +589,7 @@ async function buildBoardInner(source: BoardSource, day: string | undefined): Pr
     const onlyName = names.length === 1 ? (source.shortNames ? names[0] : `the ${names[0]}`) : '';
     const only = onlyName ? ` Only ${onlyName} cleared 0.80.` : '';
     const note = [`No parlay. A ticket needs two legs the brief supports at 0.80 or better.${only}`, problem].filter(Boolean).join(' ');
-    return { title, groups, note: noteFor(note), props, oddsAt };
+    return { title, groups, note: noteFor(note), props, oddsAt, ...meta };
   }
 
   const combos: Leg[][] = [];
@@ -590,7 +615,199 @@ async function buildBoardInner(source: BoardSource, day: string | undefined): Pr
     parlay.map((leg) => `${nick(leg.team)}${leg.phrase ? ` ${leg.phrase}` : ''} ${priceText(leg.price)}`).join(' + '),
     `${listNames(parlay.map((leg) => nick(leg.team)))} each cleared 0.80. The hit rate multiplies their market prices. It is not a separate prediction.`,
   ]]);
-  return { title, groups, ticketGroups, note: noteFor(problem || undefined), props, oddsAt };
+  const savedTickets: SavedTicket[] = tickets.map(({ parlay, hitProb, payout }, index) => ticketRecord({
+    id: `ticket-${index + 1}`,
+    marketProduct: hitProb,
+    decimalProduct: payout,
+    sharedEvent: new Set(parlay.map((leg) => leg.eventId)).size < parlay.length,
+    comment: `${listNames(parlay.map((leg) => nick(leg.team)))} each cleared 0.80. The hit rate multiplies their market prices. It is not a separate prediction.`,
+    legs: parlay.map((leg) => ({
+      decisionId: leg.id,
+      eventId: leg.eventId,
+      team: nick(leg.team),
+      book: leg.book,
+      americanPrice: leg.price,
+      kickoff: leg.commence,
+    })),
+  }));
+  return { title, groups, ticketGroups, tickets: savedTickets, note: noteFor(problem || undefined), props, oddsAt, ...meta };
+}
+
+function gameDecisions(
+  leg: Leg,
+  brief: GameBrief,
+  judgment: Judgment,
+  spreadCheck: Check | undefined,
+  overCheck: Check | undefined,
+  underCheck: Check | undefined,
+  nick: Nick,
+  outright: boolean,
+  shortNames: boolean,
+  relevance: number | null,
+  evidence: string,
+): SavedDecision[] {
+  const moneyline = decisionRecord({
+    id: leg.id,
+    eventId: leg.eventId,
+    market: 'moneyline',
+    matchup: leg.game,
+    team: leg.team,
+    opponent: leg.opponent,
+    player: null,
+    side: leg.phrase ?? null,
+    point: null,
+    kickoff: leg.commence,
+    book: leg.book,
+    americanPrice: leg.price,
+    implied: leg.implied,
+    action: actionFromVerdict(
+      judgment.kind === 'checked' ? judgment.verdict : null,
+      judgment.kind === 'checked' ? judgment.status : null,
+      judgment.kind === 'missed',
+      judgment.kind === 'dropped',
+      false,
+    ),
+    actionLabel: decisionLabel(judgment),
+    slip: moneylineSlip(leg, judgment, nick),
+    comment: outright ? outrightComment(leg, brief, judgment) : decisionComment(leg, brief, judgment, nick, shortNames),
+    relevance,
+    verdict: judgment.kind === 'checked' ? judgment.verdict : null,
+    confidence: judgment.kind === 'checked' ? judgment.confidence : null,
+    eligibility: judgment.kind === 'dropped'
+      ? droppedCall(judgment.relevance, judgment.reason)
+      : judgment.kind === 'missed'
+        ? 'No call. The model did not return this decision.'
+        : gateSentence({ verdict: judgment.verdict, confidence: judgment.confidence, status: judgment.status }, 'win'),
+    evidence,
+    warning: null,
+  });
+  if (outright) return [moneyline];
+  const spread = !leg.spread
+    ? decisionRecord({
+      id: `${leg.id}:spread`,
+      eventId: leg.eventId,
+      market: 'spread',
+      matchup: leg.game,
+      team: leg.team,
+      opponent: leg.opponent,
+      player: null,
+      side: null,
+      point: null,
+      kickoff: leg.commence,
+      book: null,
+      americanPrice: null,
+      implied: null,
+      action: 'no-line',
+      actionLabel: 'No line',
+      slip: 'Pass',
+      comment: 'No book posted a spread.',
+      relevance: null,
+      verdict: null,
+      confidence: null,
+      eligibility: 'No book posted a spread.',
+      evidence,
+      warning: 'No posted spread.',
+    })
+    : decisionRecord({
+      id: `${leg.id}:spread`,
+      eventId: leg.eventId,
+      market: 'spread',
+      matchup: leg.game,
+      team: leg.team,
+      opponent: leg.opponent,
+      player: null,
+      side: leg.spread.point < 0 ? 'favorite' : 'underdog',
+      point: leg.spread.point,
+      kickoff: leg.commence,
+      book: leg.spreadBook,
+      americanPrice: leg.spread.price,
+      implied: implied(leg.spread.price),
+      action: spreadCheck
+        ? actionFromVerdict(spreadCheck.verdict, spreadCheck.status, false, false, false)
+        : 'no-call',
+      actionLabel: spreadCheck ? sideLabel(spreadCheck) : 'No call',
+      slip: spreadCheck ? spreadSlip(leg, spreadCheck, nick) : 'Pass',
+      comment: spreadCheck ? spreadComment(leg, brief, spreadCheck, nick) : 'Verify did not return a spread decision.',
+      relevance: null,
+      verdict: spreadCheck?.verdict ?? null,
+      confidence: spreadCheck?.confidence ?? null,
+      eligibility: spreadCheck ? gateSentence(spreadCheck, 'spread') : 'No call. Verify did not return a spread decision.',
+      evidence,
+      warning: null,
+    });
+  const total = totalDecision(leg, overCheck, underCheck, evidence);
+  return [moneyline, spread, total];
+}
+
+function totalDecision(leg: Leg, overCheck: Check | undefined, underCheck: Check | undefined, evidence: string): SavedDecision {
+  const base = {
+    id: `${leg.id}:total`,
+    eventId: leg.eventId,
+    market: 'total' as const,
+    matchup: leg.game,
+    team: leg.team,
+    opponent: leg.opponent,
+    player: null,
+    kickoff: leg.commence,
+    relevance: null,
+    evidence,
+  };
+  if (!leg.total) {
+    return decisionRecord({
+      ...base,
+      side: null,
+      point: null,
+      book: null,
+      americanPrice: null,
+      implied: null,
+      action: 'no-line',
+      actionLabel: 'No line',
+      slip: 'Pass',
+      comment: 'No book posted a total.',
+      verdict: null,
+      confidence: null,
+      eligibility: 'No book posted a total.',
+      warning: 'No posted total.',
+    });
+  }
+  if (!overCheck || !underCheck) {
+    return decisionRecord({
+      ...base,
+      side: null,
+      point: leg.total.point,
+      book: leg.totalBook,
+      americanPrice: null,
+      implied: null,
+      action: 'no-call',
+      actionLabel: 'No call',
+      slip: 'Pass',
+      comment: 'Verify did not return an over/under decision.',
+      verdict: null,
+      confidence: null,
+      eligibility: 'No call. Verify did not return an over/under decision.',
+      warning: null,
+    });
+  }
+  const overLeans = supportChance(overCheck) >= supportChance(underCheck);
+  const side = overLeans ? 'Over' : 'Under';
+  const check = overLeans ? overCheck : underCheck;
+  const price = side === 'Over' ? leg.total.overPrice : leg.total.underPrice;
+  return decisionRecord({
+    ...base,
+    side,
+    point: leg.total.point,
+    book: leg.totalBook,
+    americanPrice: price,
+    implied: implied(price),
+    action: actionFromVerdict(check.verdict, check.status, false, false, false),
+    actionLabel: sideLabel(check),
+    slip: totalSlip(side, leg.total.point, check),
+    comment: gateSentence(check, `${side.toLowerCase()} total`),
+    verdict: check.verdict,
+    confidence: check.confidence,
+    eligibility: gateSentence(check, `${side.toLowerCase()} total`),
+    warning: null,
+  });
 }
 
 function totalRow(leg: Leg, brief: GameBrief, overCheck: Check | undefined, underCheck: Check | undefined, nick: Nick, when: string) {

@@ -3,6 +3,7 @@
 // Node fetch is blocked on the fixtures host from this machine, so those calls use curl HTTP/1.1.
 // Do not print the command or the access id. A non-200 stops. There is no paid fallback.
 import { execFile } from 'node:child_process';
+import { rethrowIfStopped, runSignal } from '../core/progress.js';
 import { bookEventId, decodedEventId, placeholderEvent } from './direct.js';
 import { pickBalanced, teamResolver, type LineQuote } from './fanduel.js';
 import { americanPrice, BookError, fetchJson, inWindow, mapPool, textValue, BROWSER } from './http.js';
@@ -140,9 +141,25 @@ function curlConfig(url: string) {
 function runCurl(args: string[], input: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = execFile('curl', args, { maxBuffer: 64 * 1024 * 1024, timeout: 35_000 }, (error, stdout) => {
+      if (settled) return;
+      settled = true;
+      signal?.removeEventListener('abort', onAbort);
       if (error) reject(error);
       else resolve(stdout);
     });
+    let settled = false;
+    const signal = runSignal();
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      child.kill('SIGTERM');
+      reject(Object.assign(new Error('The run was cancelled.'), { name: 'RunCancelled' }));
+    };
+    if (signal?.aborted) {
+      onAbort();
+      return;
+    }
+    signal?.addEventListener('abort', onAbort, { once: true });
     child.stdin?.end(input);
   });
 }
@@ -158,6 +175,7 @@ async function curlJson(url: string): Promise<unknown> {
       '-K', '-',
     ], curlConfig(url));
   } catch (error) {
+    rethrowIfStopped(error);
     if (error instanceof BookError) throw error;
     throw new BookError('BetMGM', null, false);
   }

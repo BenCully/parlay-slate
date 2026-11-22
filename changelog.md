@@ -2,6 +2,16 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-11-22T07:18:23Z
+
+### Browser app
+
+`npm run dev:web` starts the local API and the Vite app at http://127.0.0.1:5173. `npm run build:web` then `npm run web` serves the built app and the API together on http://127.0.0.1:8787. The CLI is unchanged: `npm start` still opens the launcher, and the slate lock is still held through the terminal screen.
+
+The browser reads saved slates, history, compare, and saved odds without calling a book or a model. Start analysis is a form submission. One run is admitted at a time across the browser and the CLI. A repeated submission key returns the same run. Closing the tab does not cancel the worker. Legacy saves stay stored text: slip strings are not parsed into prices or probabilities. New runs also store structured decisions beside the existing cells. `runs/history/<runId>/` is the immutable copy. The same-day snapshot alias is still `snapshots/<day>-<model>.json`, and a cancelled run does not replace it.
+
+The server binds to 127.0.0.1. Mutations need the local Origin, JSON, and the session token from bootstrap. Data stays under the repository, or `PARLAY_DATA_ROOT` when that is set, including after the server is compiled. Credentials stay in `.env`. The page names a missing variable and does not show its value.
+
 ## 2026-11-20T22:54:20Z
 
 ### Odds date and kickoff column

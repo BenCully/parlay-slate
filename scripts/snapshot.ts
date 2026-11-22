@@ -1,10 +1,11 @@
 // The compare screen reads snapshots/<day>-<model>.json. A new run of that day and model
 // copies the previous file into snapshots/archive/ before it replaces that name.
+import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 export async function writeAtomic(path: string, body: string) {
-  const temp = `${path}.${process.pid}.tmp`;
+  const temp = `${path}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
   await writeFile(temp, body);
   await rename(temp, path);
 }

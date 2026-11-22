@@ -1,11 +1,14 @@
 // Player props for one sport. The sport module supplies the markets and the ESPN lookups.
 // Lines come from The Odds API event odds (same key as the slate).
 // The brief is the player's ESPN game log. No extra account.
+import { info } from '../core/progress.js';
 import { postedMarket } from '../odds/books.js';
 import { nameKey } from '../espn/evidence.js';
 import { isDirectOddsSource, oddsGet, oddsReplayDay, oddsSource, oddsSourceLabel, type OddsBook, type OddsOutcome } from '../odds/cache.js';
 import { scrubText } from '../scripts/scrub.js';
 import { mapPool } from '../slate/pool.js';
+import { actionFromVerdict, decisionRecord } from '../slate/records.js';
+import type { SavedDecision } from '../shared/saved-slate.js';
 import { kickoffCell } from '../slate/window.js';
 import type { PlayerRef } from '../espn/players.js';
 
@@ -292,7 +295,7 @@ export async function loadPropBoard(games: SlateGame[], profile: PropProfile) {
   }
 
   const what = profile.logLabel ? `${profile.logLabel} player props` : 'player props';
-  console.log(`Pulling ${what} for ${games.length} game${games.length === 1 ? '' : 's'}...`);
+  info(`Pulling ${what} for ${games.length} game${games.length === 1 ? '' : 's'}...`, { stage: 'props' });
   const events = await mapPool(games, 3, async (game) => {
     try {
       const result = await fetchEvent(game.eventId, profile, false);
@@ -325,7 +328,7 @@ export async function loadPropBoard(games: SlateGame[], profile: PropProfile) {
   if (skipped) {
     const left = remaining == null ? '' : ` ${remaining} credits remaining.`;
     const line = `Skipped ${skipped} prop board${skipped === 1 ? '' : 's'}.${left}`;
-    console.log(line);
+    info(line, { stage: 'props' });
     notes.push(line);
   }
 
@@ -356,7 +359,7 @@ export async function loadPropBoard(games: SlateGame[], profile: PropProfile) {
   if (cachedGames) {
     const replay = oddsReplayDay();
     const requests = `prop request${games.length === 1 ? '' : 's'}`;
-    console.log(replay
+    info(replay
       ? `Odds cache hit for ${cachedGames} of ${games.length} ${requests} saved on ${replay}. Nothing was fetched.`
       : `Odds cache hit for ${cachedGames} of ${games.length} ${requests}.`);
     const source = oddsSource();
@@ -612,12 +615,80 @@ function idFor(eventId: string, market: string, player: string, side: string) {
 
 function finishBoard(groups: Built[][], verdicts: Map<string, PropCheck>, notes: string[], profile: PropProfile, shorts: Map<string, string>) {
   const rows = groups.map((group) => group.map((row) => paint(row, verdicts, shorts)));
+  const decisions = groups.flat().map((row) => propDecision(row, verdicts, shorts));
   const extra = notes.filter(Boolean);
   return {
     title: profile.title,
     groups: rows,
+    decisions,
+    availability: rows.length ? 'ready' as const : 'empty' as const,
     note: [profile.note, ...extra].join(' '),
   };
+}
+
+function propDecision(row: Built, verdicts: Map<string, PropCheck>, shorts: Map<string, string>): SavedDecision {
+  const painted = paint(row, verdicts, shorts);
+  const team = shorts.get(row.team) ?? nick(row.team);
+  if (row.kind === 'missing') {
+    return decisionRecord({
+      id: `${row.team}:${row.label}:missing`,
+      eventId: '',
+      market: 'prop',
+      matchup: team,
+      team,
+      opponent: '',
+      player: null,
+      side: null,
+      point: null,
+      kickoff: row.commence,
+      book: null,
+      americanPrice: null,
+      implied: null,
+      action: 'no-line',
+      actionLabel: painted[4] ?? 'No line',
+      slip: painted[5] ?? 'Pass',
+      comment: row.reason,
+      relevance: null,
+      verdict: null,
+      confidence: null,
+      eligibility: row.reason,
+      warning: row.reason,
+    });
+  }
+  const check = row.kind === 'single' ? verdicts.get(row.id) : undefined;
+  const yardOver = row.kind === 'yard' ? verdicts.get(row.overId) : undefined;
+  const yardUnder = row.kind === 'yard' ? verdicts.get(row.underId) : undefined;
+  const underWins = row.kind === 'yard' && (yardUnder ? support(yardUnder) : -1) > (yardOver ? support(yardOver) : -1);
+  const side = row.kind === 'yard' ? (underWins ? 'Under' : 'Over') : row.side;
+  const price = row.kind === 'yard' ? (underWins ? row.underPrice : row.overPrice) : row.price;
+  const point = row.point;
+  const active = row.kind === 'yard' ? (underWins ? yardUnder : yardOver) : check;
+  const player = row.player.name;
+  return decisionRecord({
+    id: row.kind === 'single' ? row.id : underWins ? row.underId : row.overId,
+    eventId: row.kind === 'single' ? row.id.split(':')[0] ?? '' : row.overId.split(':')[0] ?? '',
+    market: 'prop',
+    matchup: `${team} vs ${shorts.get(row.opponent) ?? nick(row.opponent)}`,
+    team,
+    opponent: row.opponent,
+    player,
+    side,
+    point,
+    kickoff: row.commence,
+    book: row.book,
+    americanPrice: price,
+    implied: implied(price),
+    action: active ? actionFromVerdict(active.verdict, active.status, false, false, false) : 'no-call',
+    actionLabel: painted[4] ?? 'No call',
+    slip: painted[5] ?? 'Pass',
+    comment: painted[6] ?? '',
+    relevance: null,
+    verdict: active?.verdict ?? null,
+    confidence: active?.confidence ?? null,
+    eligibility: gateSentence(active, thingFor(row.info, side)),
+    evidence: row.kind === 'single' ? row.brief.evidence : underWins ? row.underBrief.evidence : row.overBrief.evidence,
+    warning: null,
+  });
 }
 
 function paint(row: Built, verdicts: Map<string, PropCheck>, shorts: Map<string, string>): string[] {

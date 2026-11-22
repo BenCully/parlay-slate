@@ -1,62 +1,15 @@
 import { oddsSourceLabel } from '../odds/cache.js';
 import { easternDay } from '../slate/window.js';
+import { rowsHaveDate, sportsOf, type SavedBoard, type SavedSlate, type SavedSport } from '../shared/saved-slate.js';
 import { headerText, presentScreen, renderTable, wrapParagraph, type ScreenPage } from './table.js';
 
-export type SavedProps = {
-  title: string;
-  groups: string[][][];
-  note?: string;
-};
-
-export type SavedBoard = {
-  title: string;
-  groups: string[][][];
-  note?: string;
-  ticketGroups?: string[][][];
-  /** When these games prices were read. Absent on an older save. */
-  oddsAt?: string;
-};
-
-export type SavedLeague = {
-  label: string;
-  short?: string;
-  games: SavedBoard;
-  props: SavedBoard;
-};
-
-export type SavedSport = {
-  label: string;
-  leagues?: SavedLeague[];
-  games?: SavedBoard;
-  props?: SavedBoard;
-};
-
-export type SavedSlate = {
-  savedAt: string;
-  model?: string;
-  /** Price source that filled this slate. Absent on an older save. An unknown id leaves the header blank. */
-  oddsSource?: string;
-  /** Eastern day whose saved odds were replayed. Absent on a live run. */
-  oddsDay?: string;
-  /** Latest games-odds read across the sports in this save. Absent on an older save. */
-  oddsAt?: string;
-  title: string;
-  groups: string[][][];
-  note?: string;
-  ticketGroups?: string[][][];
-  props?: SavedProps;
-  sports?: SavedSport[];
-};
+export type { SavedBoard, SavedLeague, SavedProps, SavedSlate, SavedSport } from '../shared/saved-slate.js';
+export { rowsHaveDate, sportsOf } from '../shared/saved-slate.js';
 
 const slateAligns = ['left', 'right', 'right', 'left', 'left', 'left'] as const;
 const slateAlignsDated = ['left', 'left', 'right', 'right', 'left', 'left', 'left'] as const;
 const propAligns = ['left', 'left', 'left', 'left', 'left', 'left'] as const;
 const propAlignsDated = ['left', 'left', 'left', 'left', 'left', 'left', 'left'] as const;
-
-/** A row saved with a kickoff cell. Older rows stay six cells and keep the previous headers. */
-export function rowsHaveDate(groups: string[][][]) {
-  return groups.some((group) => group.some((row) => row.length >= 7));
-}
 
 export function renderBoard(board: SavedBoard, width: number) {
   const lines = [...wrapParagraph(board.title, width), ''];
@@ -111,48 +64,6 @@ function propsPage(props: SavedBoard | undefined): ScreenPage {
   return { label: 'Props', render: (width) => renderProps(props, width) };
 }
 
-const ncaaMissing = 'NCAA lines are not in this save. Run npm start to load the current college week.';
-
-function legacySport(saved: SavedSlate): SavedSport {
-  return {
-    label: 'NFL',
-    games: {
-      title: saved.title,
-      groups: saved.groups,
-      note: saved.note,
-      ticketGroups: saved.ticketGroups,
-    },
-    props: saved.props,
-  };
-}
-
-function asFootball(sport: SavedSport): SavedSport {
-  if (sport.label !== 'NFL' || sport.leagues?.length) return sport;
-  return {
-    label: 'Football',
-    leagues: [{
-      label: 'NFL',
-      short: 'NFL',
-      games: sport.games ?? { title: 'NFL', groups: [], note: 'No games in this save.' },
-      props: sport.props ?? { title: 'Player props', groups: [] },
-    }],
-  };
-}
-
-function withNcaa(sport: SavedSport): SavedSport {
-  if (sport.label !== 'Football' || !sport.leagues) return sport;
-  if (sport.leagues.some((league) => league.label === 'NCAA')) return sport;
-  return {
-    ...sport,
-    leagues: [...sport.leagues, {
-      label: 'NCAA',
-      short: 'NCAA',
-      games: { title: 'NCAA', groups: [], note: ncaaMissing },
-      props: { title: 'Player props', groups: [], note: ncaaMissing },
-    }],
-  };
-}
-
 const sportShort: Record<string, string> = {
   Football: 'FB',
   Soccer: 'Soc',
@@ -161,10 +72,6 @@ const sportShort: Record<string, string> = {
   Baseball: 'Base',
   'Formula 1': 'F1',
 };
-
-export function sportsOf(saved: SavedSlate): SavedSport[] {
-  return (saved.sports?.length ? saved.sports : [legacySport(saved)]).map((sport) => withNcaa(asFootball(sport)));
-}
 
 export function slatePages(saved: SavedSlate): ScreenPage[] {
   const sports = sportsOf(saved);

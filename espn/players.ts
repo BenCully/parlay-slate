@@ -1,5 +1,6 @@
 // Player names and recent stat lines from ESPN's public site API. No key.
 // A sport calls createPlayers with that competition's roster and gamelog bases.
+import { linkedTimeout, rethrowIfStopped } from '../core/progress.js';
 import { readEspnCache, writeEspnCache } from './cache.js';
 import { nameKey } from './evidence.js';
 
@@ -40,12 +41,13 @@ export function createPlayers(options: {
     const cached = await readEspnCache(url, 'day');
     if (cached !== undefined) return cached;
     try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+      const res = await fetch(url, { signal: linkedTimeout(10_000) });
       if (!res.ok) return null;
       const body = await res.json();
       await writeEspnCache(url, body);
       return body;
-    } catch {
+    } catch (error) {
+      rethrowIfStopped(error);
       return null;
     }
   }

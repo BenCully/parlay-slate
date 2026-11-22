@@ -1,3 +1,4 @@
+import { linkedTimeout, rethrowIfStopped } from '../core/progress.js';
 import { readEspnCache, writeEspnCache } from './cache.js';
 
 // Team form and injuries from ESPN's public site API. No key.
@@ -185,8 +186,9 @@ function buildClient(base: string, style: EvidenceStyle) {
     if (cached !== undefined) return cached;
     let res: Response;
     try {
-      res = await fetch(url, { signal: AbortSignal.timeout(ESPN_TIMEOUT_MS) });
+      res = await fetch(url, { signal: linkedTimeout(ESPN_TIMEOUT_MS) });
     } catch (error) {
+      rethrowIfStopped(error);
       throw new Error(espnFailure(error, path));
     }
     if (!res.ok) throw new Error(`ESPN ${path} returned ${res.status}`);

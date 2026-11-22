@@ -3,6 +3,7 @@
 // Each call is one systemone question and sends AUTOJEV_API_KEY as a bearer token.
 // A noul answer is the yes probability. A choice answer includes a separate confidence
 // field; the 0.80 gate reads the chosen option's probability, not that field.
+import { info, linkedTimeout, problem as reportProblem, rethrowIfStopped, throwIfStopped } from '../core/progress.js';
 import { rerank as jevRerank } from 'jev-recipes/rerank';
 import { verify as jevVerify } from 'jev-recipes/verify';
 
@@ -163,8 +164,9 @@ export async function rerank(input: {
   let consecutive = 0;
   let stopped = false;
   for (let index = 0; index < input.items.length; index++) {
+    throwIfStopped();
     const item = input.items[index]!;
-    if (input.items.length > 1) console.log(`Ranking ${index + 1} of ${input.items.length}...`);
+    if (input.items.length > 1) info(`Ranking ${index + 1} of ${input.items.length}...`, { stage: 'rerank', completed: index, total: input.items.length });
     try {
       const result = await decide({
         kind: 'noul',
@@ -177,7 +179,7 @@ export async function rerank(input: {
       consecutive += 1;
       const message = failureText(error, 'Autojev decide failed.');
       problems.push(message);
-      console.error(`Ranking failed: ${message}`);
+      reportProblem(`Ranking failed: ${message}`, { stage: 'rerank' });
       if (consecutive >= STOP_AFTER_FAILURES) {
         problems.push('Stopped ranking after 3 failures in a row.');
         stopped = true;
@@ -220,8 +222,9 @@ export async function verify(input: { claims: Claim[]; minConfidence: number }):
   let consecutive = 0;
   let stopped = false;
   for (let index = 0; index < input.claims.length; index++) {
+    throwIfStopped();
     const claim = input.claims[index]!;
-    if (input.claims.length > 1) console.log(`Checking ${index + 1} of ${input.claims.length}...`);
+    if (input.claims.length > 1) info(`Checking ${index + 1} of ${input.claims.length}...`, { stage: 'verify', completed: index, total: input.claims.length });
     try {
       const result = await decide({
         kind: 'choice',
@@ -245,7 +248,7 @@ export async function verify(input: { claims: Claim[]; minConfidence: number }):
       consecutive += 1;
       const message = failureText(error, 'Autojev decide failed.');
       problems.push(message);
-      console.error(`Check failed: ${message}`);
+      reportProblem(`Check failed: ${message}`, { stage: 'verify' });
       if (consecutive >= STOP_AFTER_FAILURES) {
         problems.push('Stopped checking after 3 failures in a row.');
         stopped = true;
@@ -294,9 +297,10 @@ async function decide(body: {
         Authorization: `Bearer ${key}`,
       },
       body: JSON.stringify({ state: body.state, questions }),
-      signal: AbortSignal.timeout(120_000),
+      signal: linkedTimeout(120_000),
     });
   } catch (error) {
+    rethrowIfStopped(error);
     const name = error instanceof Error ? error.name : '';
     if (name === 'TimeoutError' || name === 'AbortError') throw new Error('Autojev decide timed out.');
     throw new Error('Autojev decide failed. The tailnet server did not answer.');

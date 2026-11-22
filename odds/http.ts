@@ -1,3 +1,5 @@
+import { linkedTimeout, rethrowIfStopped } from '../core/progress.js';
+
 // Shared HTTP for the direct sportsbook clients. Illinois only.
 // A network failure before any response is retried once. A priced response is not retried.
 // Errors name the book and the status. They do not include the request URL.
@@ -59,9 +61,10 @@ async function once(url: string, headers: Record<string, string>, book: string, 
       method: init?.method,
       body: init?.body,
       headers,
-      signal: AbortSignal.timeout(DIRECT_TIMEOUT_MS),
+      signal: linkedTimeout(DIRECT_TIMEOUT_MS),
     });
-  } catch {
+  } catch (error) {
+    rethrowIfStopped(error);
     throw new BookError(book, null, false);
   }
   if (!res.ok) throw new BookError(book, res.status, true);
