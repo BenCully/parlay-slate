@@ -64,6 +64,10 @@ Saved odds lists the local cache. Opening a day fills the replay form. It does n
 
 Times default to Eastern. Settings can show local time. That preference is in the browser only. It does not change the slate day, and it does not write `runs/tui-settings.json`.
 
+Settings also stores two browser-only choices. Motion is System, Reduced, or Full (`parlay-motion`). System follows the operating system. Reduced keeps short fades and turns off spatial page and scene motion. Full plays the short entrances and the sport intro. 3D visuals (`parlay-3d`) can be turned off. The slate then keeps the still sport illustration and the same rows. Pause stops automatic scene motion for the session and is not stored. The shell has the same Pause control.
+
+The Games and Props summary shows one sport scene: a football, soccer ball, puck, basketball, baseball, or Formula 1 wheel. Tickets replace that scene with the selected ticket's legs. Labels, prices, and caveats stay in the page. The scene is loaded after the page is readable. A phone starts on the still illustration and can open a 3D preview.
+
 Verification confidence is the model's confidence in the verdict. It is not a win probability. The market percentage is the posted price with vig. Usage is shown only when the run recorded tokens. A missing total is not zero.
 
 ## Checks

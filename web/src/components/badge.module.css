@@ -1,0 +1,22 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 24px;
+  max-width: 100%;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--rail);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.take { border-color: transparent; background: var(--take); color: var(--accent-ink); }
+.lean { border-color: transparent; background: var(--lean); color: #2a2108; }
+.pass { background: var(--raised); color: var(--text); }
+.call { border-color: transparent; background: var(--call); color: #2a0d0e; }
+.neutral { color: var(--text); }

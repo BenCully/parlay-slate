@@ -1,7 +1,27 @@
-import { useEffect, useId, useRef } from 'react';
-import type { RowDto, SlateDto, TicketDto } from '../../../shared/contracts.js';
-import styles from '../styles/ui.module.css';
-import { actionClass, matchesAction, matchesQuery, rowAction, rowDetail, rowTitle } from './format';
+import { useCallback, useId, useRef, useState, type ReactNode } from 'react';
+import type { RowDto, SlateDto } from '../../../shared/contracts.js';
+import { Badge } from '../components/Badge';
+import { Button } from '../components/Button';
+import { DataNotice } from '../components/DataNotice';
+import { DetailDialog } from '../components/DetailDialog';
+import { EmptyState } from '../components/EmptyState';
+import { SegmentedControl } from '../components/SegmentedControl';
+import { SportIcon } from '../components/SportIcon';
+import { TabBar } from '../components/TabBar';
+import { useMotion } from '../motion/preferences';
+import { SceneHost } from '../three/SceneHost';
+import type { SceneHostProps } from '../three/contract';
+import { sportId } from './sport-id';
+import { matchesAction, matchesQuery } from './format';
+import { DecisionDetail } from './slate/DecisionDetail';
+import { DecisionList } from './slate/DecisionList';
+import { splitWarnings } from './slate/notices';
+import { sportChoices } from './slate/params';
+import { TicketPanel } from './slate/TicketPanel';
+import styles from './slate/slate.module.css';
+import { useMinWidth } from './slate/use-min-width';
+
+const CRITICAL_STATUS = new Set(['partial', 'failed', 'cancelled', 'interrupted']);
 
 export function SlateView({
   slate,
@@ -15,6 +35,9 @@ export function SlateView({
   onView,
   onQuery,
   onAction,
+  actions,
+  zoneLabel = 'Eastern time',
+  serverTime,
 }: {
   slate: SlateDto;
   sport: string;
@@ -27,136 +50,220 @@ export function SlateView({
   onView: (value: string) => void;
   onQuery: (value: string) => void;
   onAction: (value: string) => void;
+  actions?: ReactNode;
+  zoneLabel?: string;
+  serverTime?: string;
 }) {
   const selectedSport = slate.sports.find((item) => item.label === sport) ?? slate.sports[0];
   const selectedLeague = selectedSport?.leagues.find((item) => item.label === league) ?? selectedSport?.leagues[0];
   const board = view === 'props' ? selectedLeague?.props : view === 'tickets' ? null : selectedLeague?.games;
   const rows = (board?.rows ?? []).filter((row) => matchesQuery(row, query) && matchesAction(row, action));
+  const tickets = selectedLeague?.games.tickets ?? [];
+  const ticketQuery = query.trim().toLowerCase();
+  const matchedTickets = tickets.filter((ticket) => {
+    if (!ticketQuery) return true;
+    const haystack = [ticket.summary, ...ticket.legs.map((leg) => leg.team)].join(' ').toLowerCase();
+    return haystack.includes(ticketQuery);
+  });
   const searchId = useId();
+  const titleId = useId();
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const [selected, setSelected] = useState<RowDto | null>(null);
+  const closeDetail = useCallback(() => {
+    const trigger = triggerRef.current;
+    setSelected(null);
+    trigger?.focus();
+  }, []);
+  const motion = useMotion();
+  const wide = useMinWidth(900);
+  const scene: Omit<SceneHostProps, 'mode' | 'ticket' | 'selectedLegId' | 'onSelectLeg'> = {
+    sport: sportId(sport || selectedSport?.label || ''),
+    motion: { mode: motion.resolved, paused: motion.paused, enabled: motion.threeD },
+    quality: wide ? 'desktop' : 'mobile',
+    presentation: wide ? 'inline' : 'collapsed',
+  };
+  const notices = splitWarnings(slate.warnings);
+  const showScene = view !== 'tickets';
+
   return (
-    <div>
-      <div className={styles.counts} aria-label="Slate counts">
-        <span className={styles.chip}>{slate.provenance === 'legacy' ? 'Stored text' : slate.provenance === 'mixed' ? 'Mixed records' : 'Structured'}</span>
-        <span className={styles.chip}>{slate.counts.legacy ? 'Counts not recorded' : `${slate.counts.take ?? 0} take · ${slate.counts.lean ?? 0} lean · ${slate.counts.pass ?? 0} pass`}</span>
-        <span className={styles.chip}>{slate.counts.tickets == null ? 'Tickets not counted' : `${slate.counts.tickets} tickets`}</span>
-        {selectedLeague?.games.quoteAge ? <span className={styles.chip}>Quotes {selectedLeague.games.quoteAge}</span> : <span className={styles.chip}>Quote age not recorded</span>}
-      </div>
-      {slate.warnings.map((warning) => <p key={warning} className={styles.note}>{warning}</p>)}
-      <div className={styles.tabs} role="tablist" aria-label="Sports">
-        {slate.sports.map((item) => (
-          <button key={item.label} className={styles.tab} role="tab" aria-selected={item.label === selectedSport?.label} onClick={() => onSport(item.label)}>{item.label}</button>
-        ))}
-      </div>
-      {selectedSport && selectedSport.leagues.length > 1 ? (
-        <div className={styles.tabs} role="tablist" aria-label="Leagues">
-          {selectedSport.leagues.map((item) => (
-            <button key={item.label} className={styles.tab} role="tab" aria-selected={item.label === selectedLeague?.label} onClick={() => onLeague(item.label)}>{item.label}</button>
-          ))}
+    <div className={styles.board}>
+      <header className={showScene ? styles.summary : undefined}>
+        <div className={styles.summaryText}>
+          <h1 className={styles.title}>
+            <span className={styles.kicker}>Slate</span>
+            <span className={styles.sportName}>{sport || 'Saved'}{selectedLeague ? ` · ${selectedLeague.label}` : ''}</span>
+          </h1>
+          <p className={styles.model}>Model {slate.modelLabel ?? 'Not recorded'}</p>
+          <p className={styles.phoneMeta}>
+            {[
+              slate.modelLabel ?? 'Model not recorded',
+              slate.oddsSourceLabel ?? 'Source not recorded',
+              slate.oddsDay ? `${slate.oddsDay} Eastern` : null,
+              selectedLeague?.games.quoteAge ? `Quotes ${selectedLeague.games.quoteAge}` : null,
+              slate.status,
+            ].filter(Boolean).join(' · ')}
+          </p>
+          <dl className={styles.meta}>
+            <div>
+              <dt>Odds source</dt>
+              <dd>{slate.oddsSourceLabel ?? 'Not recorded'}</dd>
+            </div>
+            <div>
+              <dt>Odds day</dt>
+              <dd>{slate.oddsDay ? `${slate.oddsDay} Eastern` : 'Not recorded'}</dd>
+            </div>
+            <div>
+              <dt>Saved</dt>
+              <dd>{slate.savedAt ? savedClock(slate.savedAt) : 'Not recorded'}</dd>
+            </div>
+            <div>
+              <dt>Status</dt>
+              <dd>{slate.status}</dd>
+            </div>
+            <div>
+              <dt>Times</dt>
+              <dd>{zoneLabel}</dd>
+            </div>
+            <div>
+              <dt>Quote age</dt>
+              <dd>{selectedLeague?.games.quoteAge ?? 'Not recorded'}</dd>
+            </div>
+            <div>
+              <dt>Records</dt>
+              <dd>{slate.provenance === 'legacy' ? 'Stored text' : slate.provenance === 'mixed' ? 'Mixed records' : 'Structured'}</dd>
+            </div>
+          </dl>
+          <CountStrip slate={slate} />
+          {actions ? <div className={styles.tools}>{actions}</div> : null}
         </div>
-      ) : selectedLeague ? <p className={styles.meta}>{selectedSport?.label} · {selectedLeague.label}</p> : null}
-      <div className={styles.tabs} role="tablist" aria-label="View">
-        {['games', 'props', 'tickets'].map((item) => (
-          <button key={item} className={styles.tab} role="tab" aria-selected={view === item} onClick={() => onView(item)}>{item[0]?.toUpperCase()}{item.slice(1)}</button>
-        ))}
+        {showScene ? (
+          <div className={styles.sceneSlot}>
+            <SceneHost {...scene} mode="sport" ticket={null} selectedLegId={null} />
+          </div>
+        ) : null}
+      </header>
+      {CRITICAL_STATUS.has(slate.status) ? (
+        <p className={styles.status} role="status">This run is {slate.status}. Completed boards stay visible. It was not marked complete.</p>
+      ) : null}
+      <div className={styles.notice}><DataNotice warnings={notices.all} critical={notices.critical} /></div>
+      <div className={styles.nav}>
+        <TabBar
+          label="Sports"
+          variant="sport"
+          value={sport || selectedSport?.label || ''}
+          options={sportChoices(slate.sports).map((label) => ({ value: label, label }))}
+          onChange={onSport}
+          renderLabel={(option) => (
+            <>
+              <SportIcon sport={sportId(option.label)} />
+              <span>{option.label}</span>
+            </>
+          )}
+        />
+        {selectedSport && selectedSport.leagues.length > 1 ? (
+          <TabBar
+            label="Leagues"
+            variant="league"
+            value={selectedLeague?.label ?? ''}
+            options={selectedSport.leagues.map((item) => ({ value: item.label, label: item.label }))}
+            onChange={onLeague}
+          />
+        ) : selectedLeague ? <p className={styles.leagueLabel}>{selectedLeague.label}</p> : null}
+        {selectedSport ? <SegmentedControl
+          label="View"
+          value={view === 'props' || view === 'tickets' ? view : 'games'}
+          options={[
+            { value: 'games', label: 'Games' },
+            { value: 'props', label: 'Props' },
+            { value: 'tickets', label: 'Tickets' },
+          ]}
+          onChange={onView}
+        /> : null}
       </div>
-      <form className={styles.filters} role="search">
+      {!selectedSport ? (
+        <EmptyState title={`${sport} is not in this save`} heading="p">
+          <p>This run did not record a {sport} board. Nothing here was invented to fill the gap.</p>
+        </EmptyState>
+      ) : null}
+      {selectedSport ? <form className={styles.filters} role="search" onSubmit={(event) => event.preventDefault()}>
         <label htmlFor={searchId}>Search
           <input id={searchId} value={query} onChange={(event) => onQuery(event.target.value)} placeholder="Team or player" />
         </label>
-        <label>Action
-          <select value={action} onChange={(event) => onAction(event.target.value)} aria-label="Action">
-            <option value="">Any action</option>
-            <option value="take">Take</option>
-            <option value="lean">Lean</option>
-            <option value="pass">Pass</option>
-            <option value="no-call">No call</option>
-          </select>
-        </label>
-        <button type="button" className={styles.ghost} onClick={() => { onQuery(''); onAction(''); }}>Reset</button>
-        <span className={styles.help}>{rows.length} shown</span>
-      </form>
-      {view === 'tickets' ? <TicketList tickets={selectedLeague?.games.tickets ?? []} /> : (
-        <section className={styles.list} aria-label={view === 'props' ? 'Props' : 'Games'}>
-          {board?.note ? <p className={styles.help}>{board.note}</p> : null}
-          {!rows.length ? <p>Nothing in this view matches the filter. A slate with no tickets can still be a normal result.</p> : null}
-          {rows.map((row, index) => <DecisionCard key={row.id} row={row} index={index} />)}
-        </section>
-      )}
+        {view === 'tickets' ? null : (
+          <label>Action
+            <select value={action} onChange={(event) => onAction(event.target.value)} aria-label="Action">
+              <option value="">Any action</option>
+              <option value="take">Take</option>
+              <option value="lean">Lean</option>
+              <option value="pass">Pass</option>
+              <option value="no-call">No call</option>
+            </select>
+          </label>
+        )}
+        <Button variant="ghost" onClick={() => { onQuery(''); onAction(''); }}>Reset</Button>
+        <span className={styles.shown} aria-live="polite">
+          {view === 'tickets' ? `${matchedTickets.length} ${matchedTickets.length === 1 ? 'ticket' : 'tickets'}` : `${rows.length} shown`}
+        </span>
+      </form> : null}
+      {selectedSport && view === 'tickets' ? <TicketPanel tickets={matchedTickets} scene={scene} /> : null}
+      {selectedSport && view !== 'tickets' ? (
+        <>
+          {!rows.length ? (
+            <EmptyState title={query || action ? 'Nothing matches' : 'Nothing is listed'} heading="p">
+              <p>{query || action ? 'Nothing in this view matches the filter. A slate with no tickets can still be a normal result.' : 'Nothing is listed in this view.'}</p>
+            </EmptyState>
+          ) : null}
+          <DecisionList
+            label={view === 'props' ? 'Props' : 'Games'}
+            rows={rows}
+            note={board?.note ?? null}
+            selectedId={selected?.id ?? null}
+            staggerKey={`${selectedSport?.label ?? ''}|${selectedLeague?.label ?? ''}|${view}`}
+            onOpen={(row, trigger) => {
+              triggerRef.current = trigger;
+              setSelected(row);
+            }}
+          />
+        </>
+      ) : null}
+      <DetailDialog open={selected != null} titleId={titleId} onClose={closeDetail}>
+        {selected ? <DecisionDetail row={selected} titleId={titleId} /> : null}
+      </DetailDialog>
+      {serverTime ? <p className={styles.server}>Server time at load: {serverTime}</p> : null}
     </div>
   );
 }
 
-function DecisionCard({ row, index }: { row: RowDto; index: number }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    const onClose = () => trigger.current?.focus();
-    dialog.addEventListener('close', onClose);
-    return () => dialog.removeEventListener('close', onClose);
-  }, []);
-  const tone = actionClass(row.legacy ? row.decisionText : row.action);
-  return (
-    <article className={styles.card} style={index < 12 ? { animationDelay: `${index * 45}ms` } : { animation: 'none' }}>
-      <button ref={trigger} className={styles.row} onClick={() => ref.current?.showModal()}>
-        <strong className={styles.match}>{rowTitle(row)}</strong>
-        <span className={styles.sub}>{rowDetail(row)}</span>
-        <span className={styles[tone]}>{row.legacy ? `Stored: ${rowAction(row)}` : rowAction(row)}</span>
-      </button>
-      <dialog ref={ref} className={styles.dialog} aria-label="Decision detail">
-        <h2>{rowTitle(row)}</h2>
-        {row.legacy ? <LegacyDetail row={row} /> : <StructuredDetail row={row} />}
-        <button type="button" className={styles.button} onClick={() => ref.current?.close()}>Close</button>
-      </dialog>
-    </article>
-  );
+function savedClock(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZoneName: 'short',
+  }).format(date);
 }
 
-function LegacyDetail({ row }: { row: Extract<RowDto, { legacy: true }> }) {
+function CountStrip({ slate }: { slate: SlateDto }) {
+  if (slate.counts.legacy) return <p className={styles.unknown}>Run-wide counts: Not recorded</p>;
+  const items = [
+    ['Take', slate.counts.take, 'take'],
+    ['Lean', slate.counts.lean, 'lean'],
+    ['Pass', slate.counts.pass, 'pass'],
+    ['No call', slate.counts.noCall, 'call'],
+    ['Tickets', slate.counts.tickets, 'neutral'],
+  ] as const;
   return (
-    <div>
-      <p>Stored legacy text. These cells were not turned into prices, confidence, or event ids.</p>
-      <p><strong>Decision</strong> {row.decisionText}</p>
-      <p><strong>Slip</strong> {row.slipText}</p>
-      <p>{row.commentText}</p>
-    </div>
-  );
-}
-
-function StructuredDetail({ row }: { row: Extract<RowDto, { legacy: false }> }) {
-  return (
-    <div>
-      <p>{row.eligibility}</p>
-      <p><strong>Verification confidence</strong> {row.confidence == null ? 'not recorded' : row.confidence.toFixed(2)}. This is confidence in the verdict, not a win probability.</p>
-      <p><strong>Verdict</strong> {row.verdict ?? 'not recorded'}</p>
-      <p><strong>Rerank relevance</strong> {row.relevance == null ? 'not recorded' : row.relevance.toFixed(2)}</p>
-      <p><strong>Quote</strong> {row.priceText ?? 'not recorded'} {row.book ? `at ${row.book}` : ''} {row.kickoffLabel}</p>
-      <p><strong>Market implied</strong> {row.implied == null ? 'not recorded' : `${(row.implied * 100).toFixed(1)}%`}. The 0.60 gate uses the posted price, vig included.</p>
-      <p>{row.comment}</p>
-      {row.warning ? <p className={styles.error}>{row.warning}</p> : null}
-    </div>
-  );
-}
-
-function TicketList({ tickets }: { tickets: TicketDto[] }) {
-  if (!tickets.length) return <p>No ticket cleared the gates. A ticket needs two moneyline legs the brief supports at 0.80 or better, one leg per game.</p>;
-  return (
-    <div className={styles.list}>
-      {tickets.map((ticket, index) => (
-        <article key={ticket.id} className={styles.card} style={{ animationDelay: `${index * 60}ms` }}>
-          <h3>{ticket.summary || 'Saved ticket'}</h3>
-          {ticket.legacy ? <p className={styles.help}>Hiding a row in this view does not change the saved ticket.</p> : (
-            <ul>
-              {ticket.legs.map((leg) => <li key={`${ticket.id}-${leg.team}`}>{leg.team} {leg.priceText} {leg.book ? `· ${leg.book}` : ''} {leg.kickoff ? `· ${leg.kickoff}` : ''}</li>)}
-            </ul>
-          )}
-          <p>{ticket.marketProduct == null ? 'Market product was not recorded.' : `Market product ${(ticket.marketProduct * 100).toFixed(1)}%. Not a calibrated hit probability.`}</p>
-          <p>{ticket.decimalProduct == null ? 'Decimal product was not recorded.' : `Quoted decimal product ${ticket.decimalProduct.toFixed(2)}x. Not a sportsbook parlay price.`}</p>
-          {ticket.assumptions.map((line) => <p key={line} className={styles.help}>{line}</p>)}
-          <button type="button" className={styles.ghost} onClick={() => void navigator.clipboard?.writeText([ticket.summary, ...ticket.assumptions].join('\n'))}>Copy ticket text</button>
-        </article>
+    <ul className={styles.counts} aria-label="Run-wide counts">
+      {items.map(([label, value, tone]) => (
+        <li key={label} className={styles.count}>
+          <Badge tone={tone === 'neutral' ? 'neutral' : tone}>{label}</Badge>
+          <span>{value == null ? 'Not recorded' : value}</span>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }

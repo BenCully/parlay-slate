@@ -2,6 +2,16 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-11-22T09:36:38Z
+
+### Night desk
+
+The browser app is a dark sports desk instead of the gold glass panels. Slate, Runs, Compare, Saved odds, and Settings share one shell. Decisions are compact rows, with one detail dialog. A live progress panel and Cancel appear only while a run is starting, running, or cancelling.
+
+Motion is System, Reduced, or Full, stored in the browser as `parlay-motion`. 3D visuals are a separate `parlay-3d` switch. Pause is for the session. The full-screen backdrop is gone. Games and Props show one sport scene, and Tickets show the selected ticket's legs. Three.js loads in its own file after the page is readable. With 3D off, or when WebGL fails, the still illustration stays in the same frame.
+
+The Vite dev proxy reads `PARLAY_API_ORIGIN` when a second local API is not on port 8787. The default is still `http://127.0.0.1:8787`.
+
 ## 2026-11-22T08:12:35Z
 
 ### Liquid glass

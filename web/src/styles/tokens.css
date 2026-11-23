@@ -1,26 +1,52 @@
 :root {
   color-scheme: dark;
-  --bg: #07080b;
-  --raise: linear-gradient(165deg, rgba(255, 248, 230, 0.18), rgba(14, 16, 20, 0.28) 46%, rgba(8, 10, 14, 0.34));
-  --sunken: rgba(8, 9, 12, 0.28);
-  --line: rgba(255, 236, 204, 0.32);
-  --glass-blur: blur(22px) saturate(1.8);
-  --text: #f6f1e6;
-  --muted: #c4bbaa;
-  --faint: #8f8778;
-  --accent: #e7b85a;
-  --accent-2: #f3dd9a;
-  --accent-ink: #1c1408;
-  --take: #9ed7b2;
-  --lean: #e7b85a;
-  --pass: #c4bbaa;
-  --call: #e0a894;
-  --danger: #e07a6a;
-  --focus: #f3d7a4;
-  --shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  --bg: #0b0f14;
+  --rail: #10161d;
+  --panel: #151d26;
+  --raised: #1c2733;
+  --border: #2a3745;
+  --border-strong: #3e5164;
+  --text: #f3f7fa;
+  --muted: #a7b5c5;
+  --faint: #8191a5;
+  --accent: #72e6ba;
+  --accent-ink: #082218;
+  --ice: #78bfff;
+  --take: #72e6ba;
+  --lean: #f3c66c;
+  --pass: #a7b5c5;
+  --call: #f28f91;
+  --danger: #f28f91;
+  --focus: #72e6ba;
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
   --sans: "Avenir Next", "Segoe UI", sans-serif;
-  --display: "Iowan Old Style", Palatino, Georgia, serif;
   --mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.55, 0, 1, 0.45);
+  --dur-press: 80ms;
+  --dur-hover: 120ms;
+  --dur-fast: 160ms;
+  --dur-base: 200ms;
+  --dur-enter: 240ms;
+  --dur-exit: 160ms;
+  --dur-scene: 400ms;
+  --dur-filter: 150ms;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --radius-control: 8px;
+  --radius-panel: 14px;
+  /* Names still read by the current stylesheet. Glass is off. */
+  --raise: var(--panel);
+  --sunken: var(--rail);
+  --line: var(--border);
+  --glass-blur: none;
+  --accent-2: var(--ice);
+  --display: var(--sans);
   --px: 0;
   --py: 0;
   --scroll: 0;
@@ -28,6 +54,7 @@
 
 * { box-sizing: border-box; }
 html, body, #root { min-height: 100%; }
+html { scroll-behavior: auto; }
 body {
   margin: 0;
   background: var(--bg);
@@ -35,11 +62,12 @@ body {
   font-family: var(--sans);
   font-size: 16px;
   line-height: 1.45;
+  font-variant-numeric: tabular-nums;
 }
-html { scroll-behavior: smooth; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
+  html { scroll-behavior: auto; }
 }
+:root[data-motion='reduced'] { scroll-behavior: auto; }

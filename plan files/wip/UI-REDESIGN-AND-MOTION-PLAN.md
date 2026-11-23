@@ -275,15 +275,15 @@ Keep these rows current using Todo / In progress / Needs verification / Done / B
 
 | ID | Package | Dependency | Completion evidence | Status |
 | --- | --- | --- | --- | --- |
-| U01 | Capture baseline; inspect diff and routes; seed legacy and structured offline fixtures | None | Before screenshots, fixture matrix, baseline checks noted | Todo |
-| U02 | Replace design tokens and universal glass styling; build shell and reusable controls | U01 | Static desktop/mobile screenshots show readable hierarchy and distinctive component roles | Todo |
-| U03 | Recompose slate header, notices, navigation, filters, decision rows, responsive detail view | U02 | 44-game / 480-prop fixtures work; first-screen density targets met; URL and keyboard flows work | Todo |
-| U04 | Fix progress/terminal presentation, live checkpoint refresh, and New run layout | U02 | Fake active, disconnect, cancellation, terminal, and historical cases verified | Todo |
-| U05 | Add motion tokens/preferences and implement the complete interaction table | U02 shared contracts; coordinate with U03/U04 | Start reusable motion work early; finish with browser evidence of entries, exits, filtering, selection and Reduced mode | Todo |
-| U06 | Replace background Stage with resilient lazy SceneHost and sport showcase | U02 token/host contracts; integrate with U03/U05 | Prototype one finished scene early in parallel; complete six sports, interactions, fallback, pause, resize and StrictMode verification | Todo |
-| U07 | Build ticket DOM panel and interactive Three.js constellation | U03, U06 | Two-/three-leg, legacy, missing-data and zero-ticket fixtures; keyboard and pointer agree | Todo |
-| U08 | Bring Runs, Compare, Saved odds, Settings to the same standard | U02, U05 | Every route visually reviewed; long history/compare results remain reachable | Todo |
-| U09 | Responsive, accessibility, motion and performance pass; docs and changelog | U03–U08 | Required checks pass and final screenshots/performance observations are recorded | Todo |
+| U01 | Capture baseline; inspect diff and routes; seed legacy and structured offline fixtures | None | Before screenshots, fixture matrix, baseline checks noted | Done |
+| U02 | Replace design tokens and universal glass styling; build shell and reusable controls | U01 | Static desktop/mobile screenshots show readable hierarchy and distinctive component roles | Done |
+| U03 | Recompose slate header, notices, navigation, filters, decision rows, responsive detail view | U02 | 44-game / 480-prop fixtures work; first-screen density targets met; URL and keyboard flows work | Done |
+| U04 | Fix progress/terminal presentation, live checkpoint refresh, and New run layout | U02 | Fake active, disconnect, cancellation, terminal, and historical cases verified | Done |
+| U05 | Add motion tokens/preferences and implement the complete interaction table | U02 shared contracts; coordinate with U03/U04 | Start reusable motion work early; finish with browser evidence of entries, exits, filtering, selection and Reduced mode | Done |
+| U06 | Replace background Stage with resilient lazy SceneHost and sport showcase | U02 token/host contracts; integrate with U03/U05 | Prototype one finished scene early in parallel; complete six sports, interactions, fallback, pause, resize and StrictMode verification | Done |
+| U07 | Build ticket DOM panel and interactive Three.js constellation | U03, U06 | Two-/three-leg, legacy, missing-data and zero-ticket fixtures; keyboard and pointer agree | Done |
+| U08 | Bring Runs, Compare, Saved odds, Settings to the same standard | U02, U05 | Every route visually reviewed; long history/compare results remain reachable | Done |
+| U09 | Responsive, accessibility, motion and performance pass; docs and changelog | U03–U08 | Required checks pass and final screenshots/performance observations are recorded | Done |
 
 Do not stop after U02 or U06. The requested outcome is a complete application cleanup with richer animation and more fun Three.js interactions. Optional follow-up effects are separate from these core packages.
 

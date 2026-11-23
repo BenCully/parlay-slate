@@ -1,0 +1,35 @@
+import { useEffect, useRef, useState } from 'react';
+import { Button } from './Button';
+import styles from './copy.module.css';
+
+export function CopyButton({ text, label = 'Copy ticket text' }: { text: string; label?: string }) {
+  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const timer = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (timer.current != null) window.clearTimeout(timer.current);
+  }, []);
+
+  async function copy() {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard is not available.');
+      await navigator.clipboard.writeText(text);
+      setState('copied');
+      if (timer.current != null) window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => setState('idle'), 1800);
+    } catch {
+      if (timer.current != null) window.clearTimeout(timer.current);
+      setState('failed');
+    }
+  }
+
+  const live = state === 'copied' ? 'Copied' : state === 'failed' ? 'Copy failed. The text was not copied.' : '';
+  return (
+    <>
+      <Button variant="ghost" onClick={() => void copy()}>
+        {state === 'copied' ? 'Copied' : state === 'failed' ? 'Copy failed' : label}
+      </Button>
+      <span className={styles.live} aria-live="polite">{live}</span>
+    </>
+  );
+}

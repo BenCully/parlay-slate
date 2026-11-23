@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { SlateDto } from '../../../shared/contracts.js';
+import { MotionProvider } from '../motion/preferences';
 import { SlateView } from './SlateView';
 
 function slate(): SlateDto {
@@ -74,6 +75,7 @@ describe('slate filters', () => {
     const user = userEvent.setup();
     let queries = 0;
     render(
+      <MotionProvider>
       <SlateView
         slate={slate()}
         sport="Football"
@@ -86,7 +88,8 @@ describe('slate filters', () => {
         onView={() => {}}
         onQuery={() => { queries += 1; }}
         onAction={() => {}}
-      />,
+      />
+      </MotionProvider>,
     );
     expect(screen.getByText('480 shown')).toBeTruthy();
     const row = screen.getByRole('button', { name: /Player 12 ·/ });
