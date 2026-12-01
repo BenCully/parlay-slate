@@ -5,7 +5,7 @@
   min-height: 24px;
   max-width: 100%;
   padding: 2px 8px;
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   border-radius: 999px;
   background: var(--rail);
   color: var(--text);
@@ -17,6 +17,11 @@
 
 .take { border-color: transparent; background: var(--take); color: var(--accent-ink); }
 .lean { border-color: transparent; background: var(--lean); color: #2a2108; }
-.pass { background: var(--raised); color: var(--text); }
+.pass,
+.neutral {
+  border-color: var(--glass-edge);
+  background: var(--glass-fill);
+  box-shadow: inset 0 1px 0 var(--glass-edge-top);
+  color: var(--text);
+}
 .call { border-color: transparent; background: var(--call); color: #2a0d0e; }
-.neutral { color: var(--text); }

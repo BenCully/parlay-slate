@@ -10,7 +10,7 @@ export function Button({
   type = 'button',
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
-  return <button type={type} className={`${styles.button} ${styles[variant]} ${className ?? ''}`} {...props} />;
+  return <button type={type} data-glass={variant === 'ghost' ? '' : undefined} className={`${styles.button} ${styles[variant]} ${className ?? ''}`} {...props} />;
 }
 
 export function ButtonLink({
@@ -22,5 +22,5 @@ export function ButtonLink({
   variant?: Variant;
   children: ReactNode;
 }) {
-  return <NavLink to={to} className={`${styles.button} ${styles[variant]}`}>{children}</NavLink>;
+  return <NavLink to={to} data-glass={variant === 'ghost' ? '' : undefined} className={`${styles.button} ${styles[variant]}`}>{children}</NavLink>;
 }

@@ -2,6 +2,14 @@
 
 export type DecisionAction = 'take' | 'lean' | 'pass' | 'no-call' | 'no-line' | 'dropped';
 
+/** ESPN identity copied onto a decision when the team list matched. Older saves omit it. */
+export type SavedTeamMark = {
+  espnId: string;
+  abbr: string;
+  /** Logo href from the ESPN team payload. Null when that payload had none. */
+  logo: string | null;
+};
+
 export type SavedDecision = {
   id: string;
   eventId: string;
@@ -27,6 +35,10 @@ export type SavedDecision = {
   eligibility: string;
   evidenceHash: string | null;
   warning: string | null;
+  /** Picked team. Absent on an older save. */
+  teamMark?: SavedTeamMark;
+  /** The other side. Absent on an older save, and absent when the row has no opponent. */
+  opponentMark?: SavedTeamMark;
 };
 
 export type SavedTicketLeg = {
@@ -36,6 +48,8 @@ export type SavedTicketLeg = {
   book: string | null;
   americanPrice: number | null;
   kickoff: string | null;
+  /** Present when the slate copied an ESPN team mark onto this leg. */
+  teamMark?: SavedTeamMark;
 };
 
 export type SavedTicket = {

@@ -8,7 +8,7 @@ import { isDirectOddsSource, oddsGet, oddsReplayDay, oddsSource, oddsSourceLabel
 import { scrubText } from '../scripts/scrub.js';
 import { mapPool } from '../slate/pool.js';
 import { actionFromVerdict, decisionRecord } from '../slate/records.js';
-import type { SavedDecision } from '../shared/saved-slate.js';
+import type { SavedDecision, SavedTeamMark } from '../shared/saved-slate.js';
 import { kickoffCell } from '../slate/window.js';
 import type { PlayerRef } from '../espn/players.js';
 
@@ -219,6 +219,8 @@ export type PropProfile = {
   ) => Promise<(side: 'over' | 'under' | 'yes', point: number | null) => string>;
   allowOneSide?: boolean;
   teamShort?: (name: string) => Promise<string | null>;
+  /** ESPN id, abbreviation, and logo href. Opening a saved slate does not call this. */
+  teamMark?: (name: string) => Promise<SavedTeamMark | null>;
   realExtra: (option: { market: string; side: 'Over' | 'Under' | 'Yes'; posted: { point: number | null }; ref: PlayerRef }) => boolean;
   featureExtra: (option: { market: string; ref: PlayerRef }, featured: Set<string>) => boolean;
   /** Soccer may leave the featured block. Other sports stay on a featured player, or the kicker. */
@@ -288,7 +290,7 @@ export async function loadPropBoard(games: SlateGame[], profile: PropProfile) {
     return {
       claims: [] as Claim[],
       remaining,
-      finish(_checks: Array<PropCheck & { id: string }>, problem?: string) {
+      async finish(_checks: Array<PropCheck & { id: string }>, problem?: string) {
         return finishBoard([], new Map(), problem ? [problem, 'No upcoming games to price.'] : ['No upcoming games to price.'], profile, new Map());
       },
     };
@@ -373,7 +375,7 @@ export async function loadPropBoard(games: SlateGame[], profile: PropProfile) {
   return {
     claims,
     remaining,
-    finish(checks: Array<PropCheck & { id: string }>, problem?: string) {
+    async finish(checks: Array<PropCheck & { id: string }>, problem?: string) {
       const verdicts = new Map(checks.map((check) => [check.id, check]));
       return finishBoard(built, verdicts, problem ? [problem, ...notes] : notes, profile, shorts);
     },
@@ -613,9 +615,10 @@ function idFor(eventId: string, market: string, player: string, side: string) {
   return `${eventId}:${market}:${nameKey(player)}:${side}`;
 }
 
-function finishBoard(groups: Built[][], verdicts: Map<string, PropCheck>, notes: string[], profile: PropProfile, shorts: Map<string, string>) {
+async function finishBoard(groups: Built[][], verdicts: Map<string, PropCheck>, notes: string[], profile: PropProfile, shorts: Map<string, string>) {
   const rows = groups.map((group) => group.map((row) => paint(row, verdicts, shorts)));
-  const decisions = groups.flat().map((row) => propDecision(row, verdicts, shorts));
+  const marks = await propMarks(groups, profile);
+  const decisions = groups.flat().map((row) => propDecision(row, verdicts, shorts, marks));
   const extra = notes.filter(Boolean);
   return {
     title: profile.title,
@@ -626,7 +629,18 @@ function finishBoard(groups: Built[][], verdicts: Map<string, PropCheck>, notes:
   };
 }
 
-function propDecision(row: Built, verdicts: Map<string, PropCheck>, shorts: Map<string, string>): SavedDecision {
+async function propMarks(groups: Built[][], profile: PropProfile) {
+  const marks = new Map<string, SavedTeamMark>();
+  if (!profile.teamMark) return marks;
+  const names = [...new Set(groups.flat().flatMap((row) => [row.team, opponentOf(row)].filter(Boolean)))];
+  await Promise.all(names.map(async (name) => {
+    const mark = await profile.teamMark?.(name);
+    if (mark?.espnId) marks.set(name, mark);
+  }));
+  return marks;
+}
+
+function propDecision(row: Built, verdicts: Map<string, PropCheck>, shorts: Map<string, string>, marks: Map<string, SavedTeamMark>): SavedDecision {
   const painted = paint(row, verdicts, shorts);
   const team = shorts.get(row.team) ?? nick(row.team);
   if (row.kind === 'missing') {
@@ -653,6 +667,7 @@ function propDecision(row: Built, verdicts: Map<string, PropCheck>, shorts: Map<
       confidence: null,
       eligibility: row.reason,
       warning: row.reason,
+      ...markFields(marks, row.team, ''),
     });
   }
   const check = row.kind === 'single' ? verdicts.get(row.id) : undefined;
@@ -688,7 +703,21 @@ function propDecision(row: Built, verdicts: Map<string, PropCheck>, shorts: Map<
     eligibility: gateSentence(active, thingFor(row.info, side)),
     evidence: row.kind === 'single' ? row.brief.evidence : underWins ? row.underBrief.evidence : row.overBrief.evidence,
     warning: null,
+    ...markFields(marks, row.team, row.opponent),
   });
+}
+
+function opponentOf(row: Built) {
+  return row.kind === 'missing' ? '' : row.opponent;
+}
+
+function markFields(marks: Map<string, SavedTeamMark>, team: string, opponent: string) {
+  const teamMark = marks.get(team);
+  const opponentMark = opponent ? marks.get(opponent) : undefined;
+  return {
+    ...(teamMark ? { teamMark } : {}),
+    ...(opponentMark ? { opponentMark } : {}),
+  };
 }
 
 function paint(row: Built, verdicts: Map<string, PropCheck>, shorts: Map<string, string>): string[] {

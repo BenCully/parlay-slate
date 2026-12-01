@@ -1,15 +1,43 @@
 import type { RowDto } from '../../../../shared/contracts.js';
 import { Badge, type BadgeTone } from '../../components/Badge';
 import { actionClass, rowTitle } from '../format';
+import { CrestMark } from './Crest';
+import { resolveCrest } from './crests';
 import styles from './slate.module.css';
 
 const TONE: Record<string, BadgeTone> = { take: 'take', lean: 'lean', pass: 'pass', call: 'call' };
 
-export function DecisionDetail({ row, titleId }: { row: RowDto; titleId: string }) {
+export function DecisionTitle({
+  row,
+  titleId,
+  league,
+  sport,
+}: {
+  row: RowDto;
+  titleId: string;
+  league: string;
+  sport: string;
+}) {
+  return (
+    <h2 id={titleId} className={styles.detailTitle}>
+      <CrestMark crests={titleCrests(row, league, sport)} />
+      <span className={styles.wrap}>{rowTitle(row)}</span>
+    </h2>
+  );
+}
+
+export function DecisionDetail({
+  row,
+  league,
+  sport,
+}: {
+  row: RowDto;
+  league: string;
+  sport: string;
+}) {
   return (
     <div className={styles.detail}>
-      <h2 id={titleId}>{rowTitle(row)}</h2>
-      {row.legacy ? <LegacyDetail row={row} /> : <StructuredDetail row={row} />}
+      {row.legacy ? <LegacyDetail row={row} /> : <StructuredDetail row={row} league={league} sport={sport} />}
     </div>
   );
 }
@@ -31,7 +59,18 @@ function LegacyDetail({ row }: { row: Extract<RowDto, { legacy: true }> }) {
   );
 }
 
-function StructuredDetail({ row }: { row: Extract<RowDto, { legacy: false }> }) {
+function titleCrests(row: RowDto, league: string, sport: string) {
+  const formula = sport === 'Formula 1';
+  if (row.legacy) return [resolveCrest(row.team, formula ? null : league, null, { formula })];
+  if (row.market === 'total') {
+    const parts = row.matchup.split(/\s@\s/).map((part) => part.trim()).filter(Boolean);
+    const names = parts.length === 2 ? parts : [row.team, row.opponent].filter(Boolean);
+    return names.map((name) => resolveCrest(name, formula ? null : league, name === row.team ? row.teamMark ?? null : row.opponentMark ?? null, { formula }));
+  }
+  return [resolveCrest(row.team, formula ? null : league, row.teamMark ?? null, { formula })];
+}
+
+function StructuredDetail({ row, league, sport }: { row: Extract<RowDto, { legacy: false }>; league: string; sport: string }) {
   const tone = TONE[actionClass(row.action)] ?? 'pass';
   return (
     <>
@@ -58,6 +97,13 @@ function StructuredDetail({ row }: { row: Extract<RowDto, { legacy: false }> }) 
         <div>
           <dt>Quote</dt>
           <dd>{row.priceText ?? 'Not recorded'}</dd>
+        </div>
+        <div>
+          <dt>Opponent</dt>
+          <dd className={styles.person}>
+            {row.opponent ? <CrestMark crests={[resolveCrest(row.opponent, sport === 'Formula 1' ? null : league, row.opponentMark ?? null, { formula: sport === 'Formula 1' })]} small /> : null}
+            <span className={styles.wrap}>{row.opponent || 'Not recorded'}</span>
+          </dd>
         </div>
         <div>
           <dt>Book</dt>

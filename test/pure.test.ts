@@ -2434,7 +2434,7 @@ test('a featured hockey extra can be priced under 0.60', async () => {
       { eventId: 'bos', home: 'Bruins', away: 'Rangers', commence: '2026-11-21T23:00:00Z', homeImplied: 0.6, awayImplied: 0.4 },
       { eventId: 'nyi', home: 'Islanders', away: 'Rangers', commence: '2026-11-21T23:00:00Z', homeImplied: 0.55, awayImplied: 0.45 },
     ], profile);
-    const board = loaded.finish([]);
+    const board = await loaded.finish([]);
     const rows = board.groups.flat();
     const saves = rows.find((row) => row[3]?.includes('Saves'));
     assert.equal(saves?.[1], 'Sat Nov 21, 6:00 PM');
@@ -2511,7 +2511,7 @@ test('a supported prop under 0.80 says Lean', async () => {
       { eventId: 'kc', home: 'Chiefs', away: 'Bills', commence: '2026-11-21T23:00:00Z', homeImplied: 0.7, awayImplied: 0.3 },
     ], profile);
     const id = loaded.claims[0]?.id ?? '';
-    const board = loaded.finish([{ id, verdict: 'supported', confidence: 0.7, status: 'review' }]);
+    const board = await loaded.finish([{ id, verdict: 'supported', confidence: 0.7, status: 'review' }]);
     const slip = board.groups.flat().find((row) => row[2] === 'Patrick Mahomes')?.[5] ?? '';
     assert.match(slip, /^Lean /);
   } finally {

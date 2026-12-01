@@ -4,7 +4,7 @@ build/
 .env.settings
 *.log
 last-run.json
-runs/
+/runs/
 odds-cache/
 espn-cache/
 snapshots/

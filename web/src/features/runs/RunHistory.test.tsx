@@ -1,0 +1,85 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { RunSummaryDto } from '../../../../shared/contracts.js';
+import { RunsPage } from './RunHistory';
+
+const runs = vi.hoisted(() => vi.fn());
+
+vi.mock('../../app/api', () => ({ runs }));
+
+function summary(over: Partial<RunSummaryDto>): RunSummaryDto {
+  return {
+    id: 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    alias: '2026-12-01-jev',
+    immutable: true,
+    status: 'stored',
+    mode: 'current',
+    model: 'jev',
+    modelLabel: 'Jev',
+    source: 'books',
+    sourceLabel: 'All books',
+    scopeLabel: 'All sports',
+    savedAt: '2026-12-01T12:00:00Z',
+    startedAt: null,
+    finishedAt: null,
+    oddsDay: null,
+    quoteAt: null,
+    quoteAge: null,
+    warnings: 0,
+    usageKnown: false,
+    inputTokens: null,
+    outputTokens: null,
+    invalid: false,
+    ...over,
+  };
+}
+
+function renderPage() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter>{children}</MemoryRouter>
+    </QueryClientProvider>
+  );
+  return render(<RunsPage />, { wrapper });
+}
+
+afterEach(() => {
+  cleanup();
+  runs.mockReset();
+});
+
+describe('RunsPage', () => {
+  it('keeps a corrupt file readable and appends the next page', async () => {
+    const user = userEvent.setup();
+    const corrupt = summary({
+      id: 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      alias: null,
+      modelLabel: 'Saved',
+      invalid: true,
+    });
+    const older = summary({
+      id: 'run_cccccccccccccccccccccccccccccccc',
+      alias: null,
+      modelLabel: 'Tail-Jev',
+    });
+    runs.mockImplementation(async (cursor: string | null) => {
+      if (!cursor) return { runs: [summary({}), corrupt], nextCursor: 'page-2' };
+      return { runs: [older], nextCursor: null };
+    });
+    renderPage();
+    expect(await screen.findByRole('link', { name: 'Open' })).toBeTruthy();
+    const broken = screen.getByText('This file is corrupt.').closest('article');
+    expect(broken?.querySelector('a')).toBeNull();
+    expect(screen.getByText(/Alias 2026-12-01-jev/)).toBeTruthy();
+    expect(screen.getAllByText('Usage not recorded').length).toBeGreaterThan(0);
+    await user.click(screen.getByRole('button', { name: 'Show more' }));
+    expect(await screen.findByText(/Tail-Jev/)).toBeTruthy();
+    expect(runs).toHaveBeenLastCalledWith('page-2');
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
+  });
+});

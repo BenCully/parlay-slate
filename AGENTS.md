@@ -119,3 +119,13 @@ Never print `.env`, a key, or a request URL that contains a key. Odds failures s
 ## Checks
 
 Run `npm test` and `npm run typecheck` after a code change. `npm test` includes `test/screen.test.ts`, which drives the alt screen in a PTY. Those tests open `test/fixtures/slate.json` and do not call the network. `.github/workflows/check.yml` runs those two, plus `npm run test:api` and `npm run test:web`, after `npm ci` on a pull request and on a push to `main`. That workflow does not call The Odds API, TypeSafe, or Autojev. `npm run test:e2e` is the local Playwright check. `.github/workflows/secrets.yml` runs gitleaks on a pull request and scans the commits in that pull request. A finding fails the check. The report is redacted and is not uploaded. This repo is a personal account, so the action does not need a license. An organization account needs a `GITLEAKS_LICENSE` secret. For a layout change, render at a few widths and confirm no line is longer than the width. Use `npm run view` for a screen change. Run `npm start` only when the saved slate itself must change. Update `changelog.md` in the same turn as the change.
+
+## UI improvements
+
+`ui-improvements-plan.md` is the finished glass pass. `ui-polish-plan.md` is the active list: room light, the specular rim, and the shorter hover.
+
+When you work on the polish plan, update `ui-polish-plan.md` in the same turn, before you move on. Mark the row you touched. `In progress` means it is started and names what is left. `Done` names the date and what landed. Leave the next open row clear. Do not delete an open note. A status edit in that plan does not get a changelog entry. A visual change still gets `changelog.md`.
+
+Take the time. The standard is in `ui-polish-plan.md` under "Standard". A row is done when a still shot shows a light a person would notice. If the first pass still looks like a faint wash, stay on it and tune it. Watch the live page as you go. Do not rush the list.
+
+Keep the decision colors, the 0.60 and 0.80 gates, and the slip words. Do not start a paid run to check the look. Browse a saved run that has boards. The home slate can open on an empty NFL tab.

@@ -1,5 +1,8 @@
 import { linkedTimeout, rethrowIfStopped } from '../core/progress.js';
+import { aliasForKey, aliasTarget, canonName, clubKey, matchKey, nameKey } from '../shared/names.js';
 import { readEspnCache, writeEspnCache } from './cache.js';
+
+export { aliasTarget, clubKey, matchKey, nameKey };
 
 // Team form and injuries from ESPN's public site API. No key.
 // A sport calls createEvidence with its site API base and an EvidenceStyle.
@@ -17,7 +20,9 @@ export type EvidenceLeg = {
   phrase?: string;
 };
 
-type EspnTeam = { name: string; abbr: string; id: string; short: string };
+type EspnTeam = { name: string; abbr: string; id: string; short: string; logo: string | null };
+
+export type TeamMark = { espnId: string; abbr: string; logo: string | null };
 type Played = {
   date: number;
   win: boolean;
@@ -100,69 +105,20 @@ export const BASEBALL_EVIDENCE: EvidenceStyle = {
   noun: 'runs',
 };
 
-const DROP = new Set(['fc', 'afc', 'cf', 'sc', 'ac', 'as', 'sv', 'fsv', 'fk', 'vfb', 'tsg', 'rb', 'de', 'and']);
-
-const ALIASES: Record<string, string> = {
-  'koln': 'cologne',
-  'bayern munchen': 'bayern munich',
-  'sporting lisbon': 'sporting cp',
-  'athletic bilbao': 'athletic club',
-  'hamburger': 'hamburg',
-  'club bruges': 'club brugge',
-  'inter': 'internazionale',
-  'inter milan': 'internazionale',
-  'slavia praha': 'slavia prague',
-  'los angeles clippers': 'la clippers',
-  'los angeles': 'lafc',
-  'los angeles galaxy': 'la galaxy',
-  'new york red bulls': 'red bull new york',
-  'ny red bulls': 'red bull new york',
-  'dc united': 'd c united',
-  'nyc': 'new york city',
-  'sporting kc': 'sporting kansas city',
-  'skc': 'sporting kansas city',
-  'oakland athletics': 'athletics',
-  'sacramento athletics': 'athletics',
-  'las vegas athletics': 'athletics',
-};
-
-function fold(name: string) {
-  return name
-    .replace(/[øØ]/g, 'o')
-    .replace(/[æÆ]/g, 'ae')
-    .replace(/[åÅ]/g, 'a')
-    .replace(/ß/g, 'ss')
-    .replace(/[łŁ]/g, 'l')
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '');
-}
-
-/** Alias applied after accent folding, or undefined when the name is not in the table. */
-export function aliasTarget(name: string) {
-  return ALIASES[norm(name)];
-}
-
-export function nameKey(name: string) {
-  return fold(name).toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b/g, '').replace(/[^a-z0-9]/g, '');
-}
-
-/** Folded team name that keeps spaces. Apostrophes and punctuation become spaces. */
-export function matchKey(name: string) {
-  return fold(name).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-}
-
 function norm(name: string) {
   return matchKey(name);
 }
 
 function canon(name: string) {
-  return fold(name).toLowerCase().split(/[^a-z0-9]+/).filter((token) => token && !DROP.has(token) && !/^\d+$/.test(token)).join(' ');
+  return canonName(name);
 }
 
-/** Club name after dropping FC and AS, then the alias table. FotMob and the Odds API share this key. */
-export function clubKey(name: string) {
-  const key = canon(name);
-  return ALIASES[key] ?? key;
+function logoHref(logos: unknown): string | null {
+  if (!Array.isArray(logos)) return null;
+  const hrefs = logos
+    .map((item) => (item && typeof item === 'object' && 'href' in item ? String(item.href) : ''))
+    .filter((href) => href.startsWith('https://a.espncdn.com/i/teamlogos/'));
+  return hrefs.find((href) => href.includes('/500/') && !href.includes('500-dark') && !href.includes('/scoreboard/')) ?? hrefs[0] ?? null;
 }
 
 const ESPN_TIMEOUT_MS = 10_000;
@@ -217,6 +173,7 @@ function buildClient(base: string, style: EvidenceStyle) {
           short: style.short === 'espn-short'
             ? String(team.shortDisplayName || team.displayName)
             : String(team.displayName).split(' ').at(-1) ?? String(team.displayName),
+          logo: logoHref(team.logos),
         };
         if (style.match === 'football') {
           map.set(norm(entry.name), entry);
@@ -234,10 +191,10 @@ function buildClient(base: string, style: EvidenceStyle) {
   function findTeam(teams: Map<string, EspnTeam>, name: string) {
     if (style.match === 'football') {
       const key = norm(name);
-      return teams.get(key) ?? teams.get(ALIASES[key] ?? '');
+      return teams.get(key) ?? teams.get(aliasForKey(key) ?? '');
     }
     const key = canon(name);
-    const direct = teams.get(key) ?? teams.get(ALIASES[key] ?? '');
+    const direct = teams.get(key) ?? teams.get(aliasForKey(key) ?? '');
     if (direct) return direct;
     if (key.length < 4) return undefined;
     const hits = new Map<string, EspnTeam>();
@@ -426,6 +383,10 @@ function buildClient(base: string, style: EvidenceStyle) {
     return `${name} injury report: ${lines.join('; ')}${more}.`;
   }
 
+  function markOf(team: EspnTeam): TeamMark {
+    return { espnId: team.id, abbr: team.abbr, logo: team.logo };
+  }
+
   async function teamBrief(name: string, commence: number, teams: Map<string, EspnTeam>, injuries: { map: Map<string, Injury[]>; failed: boolean }): Promise<{ prose: string; side: SideBrief }> {
     const unavailable = (label: string): { prose: string; side: SideBrief } => ({
       prose: `${name}: ${label}. No recent games. No significant injuries listed.`,
@@ -441,7 +402,7 @@ function buildClient(base: string, style: EvidenceStyle) {
     if (!season) {
       return {
         prose: `${team.name}: schedule unavailable. No recent games. ${injuryProse}`,
-        side: { name: team.name, short: team.short, record: 'record unavailable', rest: 'rest unavailable', injury, margin: null, scored: null, allowed: null },
+        side: { name: team.name, short: team.short, record: 'record unavailable', rest: 'rest unavailable', injury, margin: null, scored: null, allowed: null, mark: markOf(team) },
       };
     }
     const record = recordOf(season.games);
@@ -449,7 +410,7 @@ function buildClient(base: string, style: EvidenceStyle) {
     const form = recentForm(season.games);
     return {
       prose: `${team.name} are ${record}, last 5: ${lastFive(season.games)}, ${rest}. ${form.sentence} ${injuryProse}`,
-      side: { name: team.name, short: team.short, record, rest, injury, margin: form.margin, scored: form.scored, allowed: form.allowed },
+      side: { name: team.name, short: team.short, record, rest, injury, margin: form.margin, scored: form.scored, allowed: form.allowed, mark: markOf(team) },
     };
   }
 
@@ -491,6 +452,12 @@ function buildClient(base: string, style: EvidenceStyle) {
     return findTeam(teams, name)?.short ?? null;
   }
 
+  async function teamMark(name: string): Promise<TeamMark | null> {
+    const teams = await loadTeams();
+    const team = findTeam(teams, name);
+    return team ? markOf(team) : null;
+  }
+
   async function teamPath(name: string): Promise<string | null> {
     const teams = await loadTeams();
     const team = findTeam(teams, name);
@@ -512,7 +479,7 @@ function buildClient(base: string, style: EvidenceStyle) {
     return detail ? `${status} (${detail})` : status;
   }
 
-  return { getBrief, getEvidence, teamAbbr, teamPath, teamShort, injuryFor };
+  return { getBrief, getEvidence, teamAbbr, teamMark, teamPath, teamShort, injuryFor };
 }
 
 export type SideBrief = {
@@ -526,6 +493,8 @@ export type SideBrief = {
   allowed: number | null;
   /** League table line. Soccer fills this from FotMob. Other sports leave it unset. */
   table?: string;
+  /** ESPN id, abbreviation, and logo href when the team list matched. Absent when it did not. */
+  mark?: TeamMark;
 };
 
 export type GameBrief = {
@@ -549,6 +518,7 @@ const nfl = createEvidence(NFL_BASE, NFL_EVIDENCE);
 export const getBrief = nfl.getBrief;
 export const getEvidence = nfl.getEvidence;
 export const teamAbbr = nfl.teamAbbr;
+export const teamMark = nfl.teamMark;
 export const injuryFor = nfl.injuryFor;
 
 export function evidenceFor(espnSlug: string) {

@@ -58,6 +58,7 @@ const profile: PropProfile = {
   logLabel: 'MLB',
   allowOneSide: true,
   teamShort: evidence.teamShort,
+  teamMark: evidence.teamMark,
   loadRosters: players.loadRosters,
   injuryFor: evidence.injuryFor,
   recentStat: players.recentStat,

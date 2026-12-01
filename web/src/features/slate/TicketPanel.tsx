@@ -6,14 +6,20 @@ import { fadeRise } from '../../motion/animate';
 import { useMotion } from '../../motion/preferences';
 import { SceneHost } from '../../three/SceneHost';
 import { ticketLegId, type SceneHostProps, type TicketSceneData } from '../../three/contract';
+import { CrestMark } from './Crest';
+import { resolveCrest } from './crests';
 import styles from './tickets.module.css';
 
 export function TicketPanel({
   tickets,
   scene,
+  league,
+  sport,
 }: {
   tickets: readonly TicketDto[];
   scene: Omit<SceneHostProps, 'mode' | 'ticket' | 'selectedLegId' | 'onSelectLeg'>;
+  league: string;
+  sport: string;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedLegId, setSelectedLegId] = useState<string | null>(null);
@@ -52,6 +58,7 @@ export function TicketPanel({
                 <button
                   type="button"
                   className={styles.pick}
+                  data-glass=""
                   aria-pressed={ticket.id === selected.id}
                   onClick={() => setSelectedId(ticket.id)}
                 >
@@ -61,7 +68,7 @@ export function TicketPanel({
             ))}
           </ul>
         ) : null}
-        <article ref={cardRef} className={styles.card}>
+        <article ref={cardRef} className={styles.card} data-pane="">
           <h2>{selected.summary || 'Saved ticket'}</h2>
           {selected.legacy ? (
             <p>Stored ticket text. Legs were not recorded on this save, so none are shown.</p>
@@ -75,11 +82,15 @@ export function TicketPanel({
                       type="button"
                       id={legButtonId(id)}
                       className={styles.leg}
+                      data-glass=""
                       aria-pressed={selectedLegId === id}
                       onClick={() => setSelectedLegId(id)}
                     >
                       <span className={styles.num}>Leg {index + 1}</span>
-                      <span className={styles.team}>{leg.team}</span>
+                      <span className={styles.teamLine}>
+                        <CrestMark crests={[resolveCrest(leg.team, sport === 'Formula 1' ? null : league, leg.teamMark ?? null, { formula: sport === 'Formula 1' })]} />
+                        <span className={styles.team}>{leg.team}</span>
+                      </span>
                       <span>{[leg.priceText, leg.book, leg.kickoff].filter(Boolean).join(' · ') || 'Quote not recorded'}</span>
                     </button>
                   </li>

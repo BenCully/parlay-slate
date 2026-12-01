@@ -63,6 +63,7 @@ export function footballProfile(sport: string, tools: {
   injuryFor: PropProfile['injuryFor'];
   recentStat: PropProfile['recentStat'];
   teamShort?: PropProfile['teamShort'];
+  teamMark?: PropProfile['teamMark'];
 }): PropProfile {
   return {
     sport,
@@ -75,6 +76,7 @@ export function footballProfile(sport: string, tools: {
     injuryFor: tools.injuryFor,
     recentStat: tools.recentStat,
     teamShort: tools.teamShort,
+    teamMark: tools.teamMark,
     realExtra,
     featureExtra,
   };

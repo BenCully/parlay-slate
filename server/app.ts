@@ -466,7 +466,12 @@ export async function createApp(options: AppOptions = {}) {
 
   const webRoot = options.webRoot === undefined ? null : options.webRoot;
   if (webRoot) {
-    await app.register(fastifyStatic, { root: webRoot, wildcard: false, dotfiles: 'deny', index: false });
+    await app.register(fastifyStatic, {
+      root: join(webRoot, 'assets'),
+      prefix: '/assets/',
+      dotfiles: 'deny',
+      index: false,
+    });
     app.setNotFoundHandler(async (request, reply) => {
       if (request.url.startsWith('/api/')) return reply.code(404).send(apiError('NOT_FOUND', 'That resource was not found.', request.id));
       const path = request.url.split('?')[0] ?? '/';

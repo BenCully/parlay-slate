@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-01T22:57:28Z
+
+`.gitignore` anchors `runs/` at the repository root. Saved slate files stay in `/runs/`. `web/src/features/runs/` is the browser run pages and is tracked.
+
 ## 2026-12-01T22:06:10Z
 
 The night-desk routes for Runs, New run, and live progress had imports and no modules, so `npm run typecheck` failed. Those pages are back. Progress and Cancel stay on a starting, running, or cancelling slate. The event stream opens only for a live `run_` id, refreshes the slate when the revision changes, and closes after a terminal event. A lost stream says the browser disconnected. New run still lists mode, model, source, and scope before Start analysis, and opening the form does not post. History keeps a corrupt file on the list without an Open link and loads the next page with `runs(cursor)`.
@@ -9,6 +13,46 @@ The night-desk routes for Runs, New run, and live progress had imports and no mo
 ## 2026-12-01T21:57:35Z
 
 The family-cache window test stamps its saves from the current time. A `savedAt` of 2026-11-21 had aged past the 168-hour lifetime, so the covering file was stale and the hit assertion failed. The wide save stays one minute older than the narrow one. The test pins `ODDS_CACHE_HOURS` to 168 for that check.
+
+## 2026-12-01T06:06:29Z
+
+### Feathered control rim
+
+The highlight inside a glass control fades toward the label instead of stopping on a hard inner rectangle.
+
+## 2026-12-01T06:01:21Z
+
+### Still room light
+
+The mint and ice lamps no longer follow the pointer. They stay in the upper corners, with a low wash so a short page is not a flat void. A control still takes a rim on the edge nearest the pointer.
+
+## 2026-12-01T05:58:06Z
+
+### Desk light
+
+The night field has a mint key light and an ice fill. They ease after the pointer and park in the top corners when motion is reduced or Pause is on. A glass control paints a specular rim on the edge nearest the pointer, over about 160ms. Nav, tabs, rows, chips, fields, ghost buttons, Replay, and Open use that rim. The mint gloss on a primary button finishes in 240ms. Press stays a 0.98 scale.
+
+Crest discs catch the rim. The logo stays still. The slate column header and the phone nav blur and darken what passes underneath. At 390px the nav is one floating glass row and leaves the title clear. The sport scene frame uses the same room light, and its controls take the rim. The canvas stays inside the frame. Settings, Runs, and an empty tickets pane show the lamps in the open field.
+
+## 2026-12-01T05:06:10Z
+
+### Liquid glass on the night desk
+
+The browser app keeps the near-black field and the mint, gold, and rose decision colors. Panes are translucent glass over a fixed mint and ice field. A hover moves a light inside the pane. Reduced motion and Pause leave that light still and skip the lift and the mint gloss. The terminal screen is unchanged.
+
+Games, props, ticket legs, the detail dialog, and compare show a team crest in a glass disc. The crest is the ESPN logo when the shipped catalog or a stored team mark can name the team, and initials otherwise. A total shows both crests. Formula 1 does not invent a club badge. Opening a slate still does not call ESPN. A new save copies the ESPN team id, abbreviation, and logo href onto the decision and the ticket leg. NCAA and soccer crests use the team id.
+
+The phone nav is one scrolling row. Scene controls stay inside the scene frame. A missing prop row shows the stored line. Compare prints a one-decimal agreement and the same Eastern clock as the slate. Saved odds puts each sport key on its own chip, and Replay is a button. Run cards name the model and the save time, and the id wraps inside the card.
+
+The built server serves the browser files under `/assets/`. Client routes still return the app page.
+
+## 2026-12-01T03:05:00Z
+
+### Dependency advisories
+
+`@fastify/static` is 11.0.0. That replaces 8.3.0, which was inside the path-traversal and route-guard advisories through 10.1.1. The plugin still targets Fastify 5. The app already sets `dotfiles: 'deny'`, which stays stricter than the 11.0.0 default of `ignore`. The static plugin now brings `glob` 14.0.7 and `minimatch` 11.0.10, past the abort-signal and glob-parts advisories.
+
+Vitest is 4.1.12. That drops `tinypool` 1.1.1 and moves `@vitest/mocker` to 4.1.12, the patched release for the redirect mock and the manual-mock injection advisories. Browser tests still use `web/vitest.config.ts` and jsdom. `npm audit` reports no vulnerabilities. Koffi's install script stays out of `allowScripts`.
 
 ## 2026-11-22T09:36:38Z
 

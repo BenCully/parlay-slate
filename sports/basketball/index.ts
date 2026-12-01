@@ -60,6 +60,7 @@ const profile: PropProfile = {
   loadRosters: players.loadRosters,
   injuryFor: evidence.injuryFor,
   recentStat: players.recentStat,
+  teamMark: evidence.teamMark,
   realExtra,
   featureExtra,
 };

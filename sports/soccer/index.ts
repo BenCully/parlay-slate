@@ -70,6 +70,7 @@ function profileFor(league: SoccerLeague): PropProfile | null {
     logLabel: league.label,
     allowOneSide: true,
     teamShort: evidence.teamShort,
+    teamMark: evidence.teamMark,
     loadRosters: players.loadRosters,
     injuryFor: evidence.injuryFor,
     recentStat: players.recentStat,
