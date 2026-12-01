@@ -1,6 +1,27 @@
 # UI polish plan
 
-Second pass on the browser app, after the glass treatment in `ui-improvements-plan.md`. That pass is done. This file is the next list. Update it in the same turn as the work.
+Second pass on the browser app, after the glass treatment in `ui-improvements-plan.md`. That pass is done. This file is the working list. The rule is in `Agents.md` under "UI improvements".
+
+## Keeping track
+
+Update this file in the same turn as the work, before starting the next item.
+
+- Set the row to `In progress` when you start it. Say what is left if you stop before it lands.
+- Set the row to `Done` when it lands. Name the date and what changed.
+- One item at a time. The next open row stays `Todo`.
+- Do not delete an open note. Move a finished note into that row or into the log.
+- Add one log line for each item that lands.
+- A status edit here does not get a changelog entry. A visual change still gets `changelog.md`.
+
+## Standard
+
+Go the extra mile. Take the time to make this impressive.
+
+A row is not done when the CSS exists. It is done when a still shot, taken with the pointer on that control, shows a light that a person would notice. If the first version looks like the current faint wash, stay on it. Tune the rim, the timing, and the room light until the desk feels lit. Then look at the neighboring control so the new light does not make the next one look unfinished.
+
+Check the live page as you go, with the watch-chrome skill, on a saved run that has boards. Look at 1440 and at 390. Sit with the hover. Do not mark the row `Done` and move on from a pass you have not watched.
+
+Keep the gates, the decision colors, and the type inside the pane. Extra craft goes into the light and the motion, not into a new theme or a new behavior.
 
 Watched `http://127.0.0.1:8787/` on 2026-12-01 in a separate Chrome window, on `run_e5513a0d9a19aceae34a4c5a73a99364`. Desk shots: NCAA Games, the detail dialog, NCAA Props, Hockey tickets, Runs, Compare, Saved odds, and Settings. The green ring in those shots is the preview cursor, not part of the app. Do not press Start analysis.
 
@@ -50,7 +71,7 @@ Worth taking from the same writing: progressive blur under a sticky bar, a specu
 
 ## Work order
 
-Do these in order. One shared light, then the controls that use it.
+Do these in order. One shared light, then the controls that use it. The tracker below is the status. Mark that row, not this list.
 
 1. Room light. On the fixed field, a mint light and an ice light. `--lx` and `--ly` follow the pointer on the viewport, eased, not snapped. Reduced motion and Pause leave them at the resting corners.
 2. Specular rim. Extend the sheen helper so a glass control also gets a rim angle from the pointer. CSS paints a crescent on the near edge. Duration about 160ms.
@@ -59,6 +80,20 @@ Do these in order. One shared light, then the controls that use it.
 5. Sticky frost. The column header and the phone nav blur and darken the rows that pass underneath. The nav can sit as one floating glass row at 390px without covering the title.
 6. Scene. The scene frame uses the same room light. Its controls take the rim. The canvas is not a backdrop for the whole page.
 7. Short pages. Settings, Runs, and an empty tickets pane should show the room light in the empty field, not a second flat void.
+
+## Tracker
+
+Status is `Todo`, `In progress`, or `Done`. A Done line names the date and what changed.
+
+| Item | Status | Where it shows |
+| --- | --- | --- |
+| Room light on the fixed field | Done | 2026-12-01. Mint and ice stay fixed in the room. They do not follow the pointer. |
+| Specular rim from the pointer | Done | 2026-12-01. A glass control paints a bright crescent on the edge nearest the pointer. It fades in over 160ms. Reduced motion and Pause leave it still. |
+| Hover answers, including the shorter mint gloss | Done | 2026-12-01. Nav, tabs, rows, chips, fields, ghost buttons, Replay, and Open take the rim. The mint gloss is 240ms. Press stays a 0.98 scale. |
+| Crest disc catches the rim | Done | 2026-12-01. The disc paints the rim. The logo stays still, including when motion is reduced or Pause is on. |
+| Sticky frost on the header and the phone nav | Done | 2026-12-01. The column header blurs and darkens rows that pass under it. At 390px the nav is one floating glass row and leaves the title clear. |
+| Scene frame shares the room light | Done | 2026-12-01. The scene frame uses the room lamps. Its controls take the rim. The canvas stays inside the frame. |
+| Short pages show the room light | Done | 2026-12-01. Settings, Runs, and an empty tickets pane show the mint and ice lamps in the open field. |
 
 ## Verify
 
@@ -70,4 +105,15 @@ Confirm a long matchup still stays off the badge, the dialog still scrolls to th
 
 ## Log
 
+- 2026-12-01: The control rim feathers toward the label. The inner edge is no longer a hard rectangle.
+- 2026-12-01: The room lamps no longer follow the pointer. Mint stays upper left, ice stays upper right, and a low wash keeps short pages lit.
+- 2026-12-01: Short pages. Settings, Runs, and an empty tickets pane show the room light in the open field.
+- 2026-12-01: Scene frame. The sport scene uses the same room lamps. Its controls take the rim. The canvas stays inside the frame.
+- 2026-12-01: Sticky frost. The column header and the phone nav blur and darken what passes underneath. At 390px the nav is a floating glass row and does not cover the title.
+- 2026-12-01: Crest light. The disc catches the rim. The image stays still.
+- 2026-12-01: Hover answers. Nav, tabs, rows, chips, fields, ghost buttons, Replay, and Open use the rim. The mint gloss finishes in 240ms. Press stays a 0.98 scale.
+- 2026-12-01: Specular rim. Glass controls paint a crescent on the edge nearest the pointer, over 160ms. Reduced motion and Pause do not move it.
+- 2026-12-01: Room light. A mint key and an ice fill ease after the pointer on the fixed field and park at the top corners when motion is reduced or Pause is on.
+- 2026-12-01: Standard added. Take the time. A row is done when a still shot shows a light a person would notice. No visual change.
+- 2026-12-01: Tracker added. Each row is marked in this file in the same turn it starts or lands. No visual change.
 - 2026-12-01: Plan written from the watch-chrome walk. No visual change yet. The glass pass is the floor. This pass is light and a shorter hover answer.

@@ -122,8 +122,10 @@ Run `npm test` and `npm run typecheck` after a code change. `npm test` includes 
 
 ## UI improvements
 
-`ui-improvements-plan.md` is the beautification plan for the browser app. Liquid glass, hover light, and the surface list live there.
+`ui-improvements-plan.md` is the finished glass pass. `ui-polish-plan.md` is the active list: room light, the specular rim, and the shorter hover.
 
-When you work on that plan, update `ui-improvements-plan.md` in the same turn. Mark the item you touched, say what landed, and leave the next open item clear. Do not delete an open note. A status edit in that plan does not get a changelog entry. A visual change still gets `changelog.md`.
+When you work on the polish plan, update `ui-polish-plan.md` in the same turn, before you move on. Mark the row you touched. `In progress` means it is started and names what is left. `Done` names the date and what landed. Leave the next open row clear. Do not delete an open note. A status edit in that plan does not get a changelog entry. A visual change still gets `changelog.md`.
+
+Take the time. The standard is in `ui-polish-plan.md` under "Standard". A row is done when a still shot shows a light a person would notice. If the first pass still looks like a faint wash, stay on it and tune it. Watch the live page as you go. Do not rush the list.
 
 Keep the decision colors, the 0.60 and 0.80 gates, and the slip words. Do not start a paid run to check the look. Browse a saved run that has boards. The home slate can open on an empty NFL tab.

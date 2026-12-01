@@ -147,6 +147,7 @@ export function SceneHost(props: SceneHostProps) {
       ref={hostRef}
       className={styles.host}
       data-pane=""
+      data-scene=""
       aria-label={props.mode === 'ticket' ? 'Ticket scene' : 'Sport showcase'}
       data-scene-ready={ready ? 'yes' : 'no'}
       data-scene-failed={failed ? 'yes' : 'no'}

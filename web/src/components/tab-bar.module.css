@@ -45,8 +45,6 @@
 
 .tab:hover {
   color: var(--text);
-  border-color: var(--glass-edge);
-  background-image: radial-gradient(140px circle at var(--px) var(--py), rgba(255, 255, 255, 0.16), transparent 62%);
 }
 
 :root[data-motion='reduced'] .tab:hover,

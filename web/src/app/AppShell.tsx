@@ -45,7 +45,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <>
       <a className={styles.skip} href="#content">Skip to content</a>
       <div className={styles.shell}>
-        <nav className={styles.rail} data-pane="" aria-label="Primary">
+        <nav className={styles.rail} data-pane="" data-frost="" aria-label="Primary">
           <div className={styles.brandRow}>
             <Mark />
             <p className={styles.brand}>Parlay Slate</p>

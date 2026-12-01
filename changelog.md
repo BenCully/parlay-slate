@@ -2,6 +2,26 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-01T06:06:29Z
+
+### Feathered control rim
+
+The highlight inside a glass control fades toward the label instead of stopping on a hard inner rectangle.
+
+## 2026-12-01T06:01:21Z
+
+### Still room light
+
+The mint and ice lamps no longer follow the pointer. They stay in the upper corners, with a low wash so a short page is not a flat void. A control still takes a rim on the edge nearest the pointer.
+
+## 2026-12-01T05:58:06Z
+
+### Desk light
+
+The night field has a mint key light and an ice fill. They ease after the pointer and park in the top corners when motion is reduced or Pause is on. A glass control paints a specular rim on the edge nearest the pointer, over about 160ms. Nav, tabs, rows, chips, fields, ghost buttons, Replay, and Open use that rim. The mint gloss on a primary button finishes in 240ms. Press stays a 0.98 scale.
+
+Crest discs catch the rim. The logo stays still. The slate column header and the phone nav blur and darken what passes underneath. At 390px the nav is one floating glass row and leaves the title clear. The sport scene frame uses the same room light, and its controls take the rim. The canvas stays inside the frame. Settings, Runs, and an empty tickets pane show the lamps in the open field.
+
 ## 2026-12-01T05:06:10Z
 
 ### Liquid glass on the night desk

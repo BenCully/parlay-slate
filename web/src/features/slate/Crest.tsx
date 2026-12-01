@@ -14,7 +14,7 @@ function Disc({ crest, small }: { crest: CrestView; small: boolean }) {
   const [failed, setFailed] = useState(false);
   const show = Boolean(crest.src) && !failed;
   return (
-    <span className={small ? styles.discSmall : styles.disc} title={crest.name}>
+    <span className={small ? styles.discSmall : styles.disc} data-glass="still" title={crest.name}>
       {show ? <img src={crest.src ?? ''} alt="" onError={() => setFailed(true)} /> : <span className={styles.initials}>{crest.initials || initialsOf(crest.name)}</span>}
     </span>
   );

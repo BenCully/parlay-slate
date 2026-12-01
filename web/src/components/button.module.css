@@ -37,7 +37,7 @@
 }
 
 .primary:hover:not(:disabled)::after {
-  animation: gloss 700ms var(--ease-out);
+  animation: gloss var(--dur-enter) var(--ease-out);
 }
 
 @keyframes gloss {

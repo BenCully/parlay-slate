@@ -43,7 +43,7 @@ export function DecisionList({
     <section ref={ref} className={styles.list} aria-label={label}>
       {note ? <p className={styles.note}>{note}</p> : null}
       {rows.length ? (
-        <div className={styles.head} data-pane="" aria-hidden="true">
+        <div className={styles.head} data-pane="" data-sticky="" aria-hidden="true">
           <span>Selection</span>
           <span>Kickoff</span>
           <span>Market</span>
