@@ -24,6 +24,18 @@ const ALIASES: Record<string, string> = {
   'oakland athletics': 'athletics',
   'sacramento athletics': 'athletics',
   'las vegas athletics': 'athletics',
+  'st johns': 'st john s red storm',
+  'seattle': 'seattle u redhawks',
+  'albany': 'ualbany great danes',
+  'new orleans': 'lsu new orleans privateers',
+  'citadel': 'the citadel bulldogs',
+  'nebraska omaha mavericks': 'omaha mavericks',
+  'nebraska omaha': 'omaha mavericks',
+  'miami ohio': 'miami oh redhawks',
+  'union college': 'union garnet chargers',
+  'umass': 'massachusetts minutemen',
+  'alaska fairbanks': 'alaska nanooks',
+  'alcorn': 'alcorn state braves',
 };
 
 export function foldName(name: string) {
@@ -41,9 +53,14 @@ export function nameKey(name: string) {
   return foldName(name).toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b/g, '').replace(/[^a-z0-9]/g, '');
 }
 
+/** A trailing women's mark posted by a book, such as `Iowa (W)` or `Maryland [W]`. */
+function withoutWomenMark(name: string) {
+  return name.replace(/\s*[\[(]w[\])]\s*$/i, '');
+}
+
 /** Folded team name that keeps spaces. Apostrophes and punctuation become spaces. */
 export function matchKey(name: string) {
-  return foldName(name).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  return foldName(withoutWomenMark(name)).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
 export function canonName(name: string) {

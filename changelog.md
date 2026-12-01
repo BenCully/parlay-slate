@@ -2,6 +2,16 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-01T23:40:26Z
+
+Starting analysis opens the run page on a loading slate. The page follows the run progress until the first board is saved. A run that has not saved a board answers `SLATE_NOT_READY` instead of a missing-file error. A run that finishes without a board says so. A run id that does not exist still says the slate could not be read.
+
+## 2026-12-01T23:33:28Z
+
+Basketball adds NCAA Men (`basketball_ncaab`) and NCAA Women (`basketball_wncaab`). Hockey adds NCAA Men (`icehockey_ncaah`) and NCAA Women (`icehockey_wncaah`). Each uses the ESPN scoreboard window, from one hour before the first game still ahead to six hours after the last. Slips use the ESPN short name. College basketball uses the NBA prop list. College hockey props are a note and make no prop request. Moneylines stay 2-way. The 0.60 and 0.80 gates stay.
+
+FanDuel has no NCAA hockey game competition, so that read is empty. DraftKings posts men's college hockey. The other books are not posting women's college hockey games, so that league stays empty until one does. A trailing `(W)` or `[W]` is ignored when a team name is matched. A BetMGM college grid that omits HomeTeam and AwayTeam reads the two club names as away, then home.
+
 ## 2026-12-01T22:57:28Z
 
 `.gitignore` anchors `runs/` at the repository root. Saved slate files stay in `/runs/`. `web/src/features/runs/` is the browser run pages and is tracked.

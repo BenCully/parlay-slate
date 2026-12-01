@@ -75,6 +75,10 @@ export function slate(runId: string, zone: string) {
   return apiGet<SlateDto>(`/api/v1/runs/${runId}/slate?zone=${zone}`);
 }
 
+export function runSummary(runId: string) {
+  return apiGet<RunSummaryDto>(`/api/v1/runs/${runId}`);
+}
+
 export function runs(cursor?: string | null) {
   const query = new URLSearchParams({ limit: '50' });
   if (cursor) query.set('cursor', cursor);

@@ -335,7 +335,7 @@ export async function createApp(options: AppOptions = {}) {
     const entry = await entryById(runId);
     if (!entry) {
       const job = await jobs.getJob(runId);
-      if (job) return reply.code(404).send(apiError('RUN_NOT_FOUND', 'That run has not saved a board yet.', request.id));
+      if (job) return reply.code(404).send(apiError('SLATE_NOT_READY', 'That run has not saved a board yet.', request.id, true));
       return reply.code(404).send(apiError('RUN_NOT_FOUND', 'No saved run uses that id.', request.id));
     }
     if (entry.invalid) return reply.code(422).send(apiError('SAVED_DATA_INVALID', 'This saved file could not be read.', request.id));

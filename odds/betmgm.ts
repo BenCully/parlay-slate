@@ -39,13 +39,17 @@ export type BetMgmFixture = {
   region?: { name?: { value?: string } | string };
 };
 
-type SportRef = { sportId: string; competitionId?: string; name?: string; region?: string; soccer?: boolean };
+type SportRef = { sportId: string; competitionId?: string; name?: string; region?: string; soccer?: boolean; empty?: boolean };
 
 const SPORTS: Record<string, SportRef> = {
   americanfootball_nfl: { sportId: '11', competitionId: '103489' },
   americanfootball_ncaaf: { sportId: '11', competitionId: '103495' },
   basketball_nba: { sportId: '7', competitionId: '6004' },
+  basketball_ncaab: { sportId: '7', competitionId: '264' },
+  basketball_wncaab: { sportId: '7', competitionId: '5241' },
   icehockey_nhl: { sportId: '12', competitionId: '34' },
+  icehockey_ncaah: { sportId: '12', competitionId: '12500' },
+  icehockey_wncaah: { sportId: '12', empty: true },
   baseball_mlb: { sportId: '23', name: 'MLB' },
   soccer_epl: { sportId: '4', name: 'Premier League', region: 'England', soccer: true },
   soccer_uefa_champs_league: { sportId: '4', name: 'UEFA Champions League', region: 'Europe', soccer: true },
@@ -324,11 +328,18 @@ function isListedGame(fixture: BetMgmFixture) {
 function teams(fixture: BetMgmFixture, resolve: (name: string) => string) {
   let home = '';
   let away = '';
+  const ordered: string[] = [];
+  let typed = false;
   for (const person of fixture.participants ?? []) {
     const name = resolve(textValue(person.name));
+    if (!name) continue;
+    ordered.push(name);
+    if (person.properties?.type) typed = true;
     if (person.properties?.type === 'HomeTeam') home = name;
     if (person.properties?.type === 'AwayTeam') away = name;
   }
+  // Some college grids list the two clubs and omit HomeTeam and AwayTeam. Away is first.
+  if ((!home || !away) && !typed && ordered.length === 2) return { away: ordered[0] ?? '', home: ordered[1] ?? '' };
   return { home, away };
 }
 
@@ -577,6 +588,7 @@ function matches(fixture: BetMgmFixture, sport: SportRef) {
 async function slate(sportKey: string, from: string, to: string) {
   const sport = SPORTS[sportKey];
   if (!sport) throw new Error(`BetMGM has no odds for ${sportKey}.`);
+  if (sport.empty) return [];
   const fixtures = (await loadSport(sport.sportId)).filter((fixture) => matches(fixture, sport));
   if (sport.soccer && fixtures.length) {
     await mapPool(fixtures, 3, async (fixture) => {
@@ -596,7 +608,7 @@ async function slate(sportKey: string, from: string, to: string) {
 
 async function props(sportKey: string, eventId: string, wanted: Set<string>) {
   const sport = SPORTS[sportKey];
-  if (!sport || !wanted.size) return placeholderEvent(eventId, 'betmgm');
+  if (!sport || sport.empty || !wanted.size) return placeholderEvent(eventId, 'betmgm');
   const view = await loadView(eventId);
   if (!view) return placeholderEvent(eventId, 'betmgm');
   const resolve = await teamResolver(sportKey);

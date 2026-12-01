@@ -158,9 +158,12 @@ export function NewRunPage() {
             <p>Missing server configuration: {selectedModel.missing.join(', ')}. Values stay in .env.</p>
           ) : null}
         </div>
+        {mutation.isPending ? <p className={`${shell.help} ${styles.span}`} role="status">Starting the run.</p> : null}
         {error ? <p className={`${shell.error} ${styles.span}`} role="alert">{error}</p> : null}
         <div className={`${shell.actions} ${styles.span}`}>
-          <Button type="submit" disabled={mutation.isPending || Boolean(caps.activeRunId)}>Start analysis</Button>
+          <Button type="submit" disabled={mutation.isPending || Boolean(caps.activeRunId)} aria-busy={mutation.isPending}>
+            {mutation.isPending ? 'Starting analysis' : 'Start analysis'}
+          </Button>
         </div>
       </form>
     </section>

@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { readStartArgs, requireRunKeys, selectDecisionModel, verify } from '../decisions/judge.js';
 import { espnCacheFresh, ESPN_DAY_HOURS, ESPN_INJURY_HOURS, readEspnCache, writeEspnCache } from '../espn/cache.js';
-import { aliasTarget, clubKey, createEvidence, nameKey, NFL_EVIDENCE, type GameBrief } from '../espn/evidence.js';
+import { aliasTarget, clubKey, createEvidence, matchKey, nameKey, NFL_EVIDENCE, type GameBrief } from '../espn/evidence.js';
 import { bookLabel, postedMarket } from '../odds/books.js';
 import { listSavedOdds, oddsCacheName, oddsGet, oddsReplayCommand, oddsRequestKey, oddsRequestSource, oddsSlateFamily, oddsSourceLabel, parseOddsBody, preferFreshRecord, recordMergedBook, resetMergedBooks, setOddsReplay } from '../odds/cache.js';
 import { attachSpreads, betMgmCacheSize, betMgmSessionOpen, holdBetMgmSport, normalizeBetMgm } from '../odds/betmgm.js';
@@ -22,13 +22,13 @@ import { mapPool } from '../slate/pool.js';
 import { archiveStamp, saveDecisionSnapshot } from '../scripts/snapshot.js';
 import { loadPropBoard, pickLayeredExtra, type PropProfile } from '../props/board.js';
 import { realExtra as mlbRealExtra } from '../sports/baseball/index.js';
-import { realExtra as nbaRealExtra } from '../sports/basketball/index.js';
+import { basketball, realExtra as nbaRealExtra } from '../sports/basketball/index.js';
 import { realExtra as footballRealExtra } from '../sports/football/props.js';
 import { nflLeague } from '../sports/football/nfl.js';
 import { ncaaLeague } from '../sports/football/ncaa.js';
 import { soccer } from '../sports/soccer/index.js';
 import { describeDriver, driverLine, driverLines, matchDriver } from '../sports/formula1/brief.js';
-import { realExtra as nhlRealExtra } from '../sports/hockey/index.js';
+import { hockey, realExtra as nhlRealExtra } from '../sports/hockey/index.js';
 import { absenceText, applyFotmob, matchClub, openAbsences, parseLeague, pickFixture, type FotmobLeague } from '../sports/soccer/fotmob.js';
 import { headerText, type ScreenPage } from '../ui/table.js';
 
@@ -92,6 +92,11 @@ test('name keys and team aliases', () => {
   assert.equal(aliasTarget('Inter Milan'), 'internazionale');
   assert.equal(aliasTarget('Las Vegas Athletics'), 'athletics');
   assert.equal(aliasTarget('Kansas City Chiefs'), undefined);
+  assert.equal(aliasTarget('St. Johns'), 'st john s red storm');
+  assert.equal(aliasTarget('Miami Ohio'), 'miami oh redhawks');
+  assert.equal(aliasTarget('Alcorn'), 'alcorn state braves');
+  assert.equal(matchKey('Iowa (W)'), 'iowa');
+  assert.equal(matchKey('Maryland [W]'), 'maryland');
 });
 
 function sampleLeague(): FotmobLeague {
@@ -666,6 +671,10 @@ test('FanDuel prop types map onto the markets the boards ask for', () => {
   assert.deepEqual(classifyProp('PLAYER_LOW_RECEIVING_YARDS_CFB'), { key: 'player_reception_yds', kind: 'ou' });
   assert.deepEqual(classifyProp('PLAYER_M_TOTAL_MADE_3_POINT_FIELD_GOALS'), { key: 'player_threes', kind: 'ou' });
   assert.deepEqual(classifyProp('PLAYER_TOTAL_SHOTS'), { key: 'player_shots_on_goal', kind: 'ou' });
+  assert.deepEqual(classifyProp('PLAYER_TOTAL_POINTS'), { key: 'player_points', kind: 'ou' });
+  assert.deepEqual(classifyProp('PLAYER_TOTAL_REBOUNDS'), { key: 'player_rebounds', kind: 'ou' });
+  assert.deepEqual(classifyProp('PLAYER_TOTAL_ASSISTS'), { key: 'player_assists', kind: 'ou' });
+  assert.equal(classifyProp('TO_SCORE_25+_POINTS_CBB'), null);
   assert.deepEqual(classifyProp('TO_SCORE'), { key: 'player_goal_scorer_anytime', kind: 'yes' });
   assert.deepEqual(classifyProp('PLAYER_TO_HAVE_2_OR_MORE_SHOTS'), { key: 'player_shots', kind: 'milestone', point: 1.5 });
   assert.deepEqual(classifyProp('PLAYER_TO_HAVE_1_OR_MORE_SHOTS_ON_TARGET'), { key: 'player_shots_on_target', kind: 'milestone', point: 0.5 });
@@ -1793,6 +1802,36 @@ test('BetMGM baseball keeps MLB and drops the other league', () => {
   assert.deepEqual(events.map((event) => event.id), ['mlb']);
 });
 
+test('BetMGM college grid without team types reads away then home', () => {
+  const events = normalizeBetMgm([{
+    id: 'college',
+    startDate: '2026-12-02T00:00:00Z',
+    fixtureType: 'Standard',
+    stage: 'PreMatch',
+    isOpenForBetting: true,
+    name: { value: 'Bemidji State at Augustana South Dakota' },
+    competition: { id: 12500, name: { value: 'College Ice Hockey' } },
+    participants: [
+      { name: { value: 'Bemidji State' } },
+      { name: { value: 'Augustana South Dakota' } },
+    ],
+    optionMarkets: [{
+      name: { value: 'Moneyline' },
+      parameters: [
+        { key: 'MarketType', value: '2way' },
+        { key: 'Period', value: 'FullTime' },
+      ],
+      options: [
+        { name: { value: 'Bemidji State' }, price: { americanOdds: 140 }, status: 'Visible' },
+        { name: { value: 'Augustana South Dakota' }, price: { americanOdds: -160 }, status: 'Visible' },
+      ],
+    }],
+  }], { from: '', to: '', resolve: (name: string) => name, soccer: false, mode: 'slate', sportKey: 'icehockey_ncaah' });
+  assert.equal(events[0]?.away_team, 'Bemidji State');
+  assert.equal(events[0]?.home_team, 'Augustana South Dakota');
+  assert.equal(events[0]?.bookmakers[0]?.markets[0]?.outcomes.length, 2);
+});
+
 test('an extra prop prefers 0.60 and can use a lower featured price', () => {
   const row = (player: string, impliedPrice: number) => ({ implied: impliedPrice, market: 'player_steals', player });
   assert.equal(pickLayeredExtra('Lakers', [[row('Star', 0.55)]])?.player, 'Star');
@@ -2223,6 +2262,65 @@ test('mapPool stops starting work after a failure', async () => {
   await assert.rejects(run, /fail/);
   await new Promise((resolve) => setTimeout(resolve, 200));
   assert.ok(started <= 3);
+});
+
+test('college book names resolve, and a pro city still wins a direct hit', () => {
+  const college = buildTeamIndex([
+    { displayName: 'Duke Blue Devils', shortDisplayName: 'Duke', location: 'Duke', abbreviation: 'DUKE', name: 'Blue Devils' },
+    { displayName: 'Iowa Hawkeyes', shortDisplayName: 'Iowa', location: 'Iowa', abbreviation: 'IOWA', name: 'Hawkeyes' },
+    { displayName: 'UAlbany Great Danes', shortDisplayName: 'UAlbany', location: 'UAlbany', abbreviation: 'ALB', name: 'Great Danes' },
+    { displayName: "St. John's Red Storm", shortDisplayName: "St John's", location: "St. John's", abbreviation: 'SJU', name: 'Red Storm' },
+    { displayName: 'Seattle U Redhawks', shortDisplayName: 'Seattle U', location: 'Seattle U', abbreviation: 'SEA', name: 'Redhawks' },
+    { displayName: 'Augustana (SD) Vikings', shortDisplayName: 'Augustana (SD)', location: 'Augustana (SD)', abbreviation: 'AUG', name: 'Vikings' },
+    { displayName: 'Alcorn State Braves', shortDisplayName: 'Alcorn St', location: 'Alcorn State', abbreviation: 'ALCN', name: 'Braves' },
+  ], 'football');
+  const posted = (name: string, aliases?: Record<string, string>) => resolvePostedName(name, college, 'football', aliases);
+  assert.equal(posted('Duke'), 'Duke Blue Devils');
+  assert.equal(posted('Iowa (W)'), 'Iowa Hawkeyes');
+  assert.equal(posted('Iowa [W]'), 'Iowa Hawkeyes');
+  assert.equal(posted('Albany'), 'UAlbany Great Danes');
+  assert.equal(posted('St. Johns'), "St. John's Red Storm");
+  assert.equal(posted('Seattle'), 'Seattle U Redhawks');
+  assert.equal(posted('Alcorn'), 'Alcorn State Braves');
+  assert.equal(posted('Augustana', { augustana: 'augustana (sd) vikings' }), 'Augustana (SD) Vikings');
+  const both = buildTeamIndex([
+    { displayName: 'Seattle Mariners', shortDisplayName: 'Seattle', location: 'Seattle', abbreviation: 'SEA', name: 'Mariners' },
+    { displayName: 'Seattle U Redhawks', shortDisplayName: 'Seattle U', location: 'Seattle U', abbreviation: 'SEAU', name: 'Redhawks' },
+  ], 'football');
+  assert.equal(resolvePostedName('Seattle', both, 'football'), 'Seattle Mariners');
+});
+
+test('basketball and hockey include the college leagues', () => {
+  assert.equal(basketball.kind, 'leagues');
+  assert.equal(hockey.kind, 'leagues');
+  if (basketball.kind !== 'leagues' || hockey.kind !== 'leagues') return;
+  assert.deepEqual(basketball.leagues.map((league) => league.label), ['NBA', 'NCAA Men', 'NCAA Women']);
+  assert.deepEqual(hockey.leagues.map((league) => league.label), ['NHL', 'NCAA Men', 'NCAA Women']);
+  const men = basketball.leagues[1]?.source;
+  const women = basketball.leagues[2]?.source;
+  assert.equal(men?.oddsKey, 'basketball_ncaab');
+  assert.equal(women?.oddsKey, 'basketball_wncaab');
+  assert.equal(men?.shortNames, true);
+  assert.equal(women?.shortNames, true);
+  assert.equal(men?.threeWay, false);
+  assert.equal(men?.unit, 'points');
+  assert.equal(men?.query, "Which NCAA men's basketball team is very likely to win this game?");
+  assert.equal(women?.query, "Which NCAA women's basketball team is very likely to win this game?");
+  assert.deepEqual(men?.profile?.markets, women?.profile?.markets);
+  assert.equal(men?.profile?.logLabel, 'NCAA Men');
+  assert.equal(basketball.leagues[2]?.short, 'Women');
+  const hockeyMen = hockey.leagues[1]?.source;
+  const hockeyWomen = hockey.leagues[2]?.source;
+  assert.equal(hockeyMen?.oddsKey, 'icehockey_ncaah');
+  assert.equal(hockeyWomen?.oddsKey, 'icehockey_wncaah');
+  assert.equal(hockeyMen?.profile, null);
+  assert.equal(hockeyWomen?.profile, null);
+  assert.match(hockeyMen?.propsNote ?? '', /college hockey player props/);
+  assert.equal(hockeyMen?.unit, 'goals');
+  assert.equal(hockeyMen?.shortNames, true);
+  assert.equal(hockeyMen?.threeWay, false);
+  assert.equal(hockey.leagues[1]?.short, 'Men');
+  assert.equal(hockeyMen?.query, "Which NCAA men's hockey team is very likely to win this game?");
 });
 
 test('mls is the last soccer league and uses the domestic prop list', () => {

@@ -54,6 +54,8 @@ Closing the page does not cancel the run. Cancel run asks the worker to stop. A 
 
 A disconnected progress banner means the browser lost the event stream. It does not mean the worker stopped. Reload the run page to attach again.
 
+Start analysis opens the run page. Until the first board is saved, that page shows the run progress and a loading slate. A missing board is not a read failure. If the run finishes without a board, the page says so.
+
 ## History and compare
 
 Each admitted run is `runs/history/<runId>/`. The runs list keeps that id after a later run replaces the same-day snapshot. Archived snapshots stay in the list. Compare joins structured rows on the event and the selection. The same team on two dates is not one row. Legacy rows are marked incomparable instead of forced together. Agreement is omitted when evidence identity was not stored.

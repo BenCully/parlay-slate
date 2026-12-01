@@ -1,17 +1,59 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import type { CapabilitiesDto } from '../../../../shared/contracts.js';
-import { ButtonLink } from '../../components/Button';
+import type { CapabilitiesDto, RunSummaryDto } from '../../../../shared/contracts.js';
+import { Button, ButtonLink } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { Retry } from '../../components/Retry';
 import { Skeleton } from '../../components/Skeleton';
 import shell from '../../styles/ui.module.css';
-import { ApiError, cancelRun, slate } from '../../app/api';
+import { ApiError, cancelRun, runSummary, slate } from '../../app/api';
 import { SlateView } from '../SlateView';
 import { RunProgressPanel } from '../runs/RunProgress';
-import { useRunEvents } from '../runs/use-run-events';
+import { useRunEvents, type RunProgressSnapshot } from '../runs/use-run-events';
 import { cleanedParams, paramsForSport, selectionFromParams, setParam } from './params';
+
+const LIVE = new Set(['starting', 'running', 'cancelling']);
+
+export function slateNotReady(error: unknown) {
+  return error instanceof ApiError && error.code === 'SLATE_NOT_READY';
+}
+
+function waitingCopy(progress: RunProgressSnapshot): RunProgressSnapshot {
+  if (progress.message && progress.message !== 'Waiting for progress.') return progress;
+  return { ...progress, message: 'The first board is saved when the first sport finishes.' };
+}
+
+function RunLoading({
+  status,
+  progress,
+  disconnected,
+  cancelPending,
+  cancelError,
+  onCancel,
+}: {
+  status: string;
+  progress: RunProgressSnapshot;
+  disconnected: boolean;
+  cancelPending: boolean;
+  cancelError: string;
+  onCancel: () => void;
+}) {
+  return (
+    <section>
+      <h1 className={shell.pageTitle}>Analysis is running</h1>
+      <RunProgressPanel
+        status={status}
+        progress={waitingCopy(progress)}
+        disconnected={disconnected}
+        cancelPending={cancelPending}
+        cancelError={cancelError}
+        onCancel={onCancel}
+      />
+      <Skeleton variant="slate" label="Waiting for the first saved board." />
+    </section>
+  );
+}
 
 export function NoSlate({ caps }: { caps: CapabilitiesDto }) {
   const missing = caps.models.flatMap((model) => model.missing.map((name) => `${model.label}: ${name}`));
@@ -27,14 +69,38 @@ export function SlateRoute({ runId, serverTime }: { runId: string; serverTime?: 
   const zone = localStorage.getItem('parlay-time') === 'local' ? 'local' : 'et';
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
-  const query = useQuery({ queryKey: ['slate', runId, zone], queryFn: () => slate(runId, zone) });
-  const live = query.data?.status === 'starting' || query.data?.status === 'running' || query.data?.status === 'cancelling';
-  const events = useRunEvents(runId, live);
+  const query = useQuery({
+    queryKey: ['slate', runId, zone],
+    queryFn: () => slate(runId, zone),
+    retry: (count, error) => !slateNotReady(error) && count < 1,
+    retryDelay: 0,
+    refetchInterval: (current) => {
+      if (current.state.data || !slateNotReady(current.state.error)) return false;
+      const summary = queryClient.getQueryData<RunSummaryDto>(['run', runId]);
+      if (summary && !LIVE.has(summary.status)) return false;
+      return 2000;
+    },
+  });
+  const pendingBoard = !query.data && slateNotReady(query.error);
+  const summary = useQuery({
+    queryKey: ['run', runId],
+    queryFn: () => runSummary(runId),
+    enabled: pendingBoard,
+    refetchInterval: (current) => {
+      const status = current.state.data?.status;
+      return status && LIVE.has(status) ? 2000 : false;
+    },
+  });
+  const runStatus = summary.data?.status ?? '';
+  const slateLive = query.data?.status === 'starting' || query.data?.status === 'running' || query.data?.status === 'cancelling';
+  const working = pendingBoard && !summary.isError && (summary.isPending || !runStatus || LIVE.has(runStatus));
+  const events = useRunEvents(runId, (slateLive || working) && /^run_/.test(runId));
   const cancel = useMutation({
     mutationFn: () => cancelRun(runId),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['bootstrap'] });
       void queryClient.invalidateQueries({ queryKey: ['slate', runId] });
+      void queryClient.invalidateQueries({ queryKey: ['run', runId] });
     },
   });
 
@@ -44,7 +110,41 @@ export function SlateRoute({ runId, serverTime }: { runId: string; serverTime?: 
     if (cleaned.changed) setParams(cleaned.next, { replace: true });
   }, [params, query.data, setParams]);
 
+  const cancelError = cancel.error instanceof Error ? cancel.error.message : '';
+  const onCancel = () => cancel.mutate();
+
   if (query.isPending) return <Skeleton variant="slate" label="Loading the saved slate." />;
+  if (working || (pendingBoard && query.isFetching)) {
+    return (
+      <RunLoading
+        status={runStatus || 'starting'}
+        progress={events.progress}
+        disconnected={events.disconnected}
+        cancelPending={cancel.isPending}
+        cancelError={cancelError}
+        onCancel={onCancel}
+      />
+    );
+  }
+  if (pendingBoard && summary.data && !LIVE.has(summary.data.status)) {
+    const note = events.progress.message && events.progress.message !== 'Waiting for progress.'
+      ? events.progress.message
+      : `The run ${summary.data.status}.`;
+    return (
+      <EmptyState
+        title="This run finished without a board."
+        heading="h1"
+        action={(
+          <div className={shell.actions}>
+            <Button variant="ghost" onClick={() => void query.refetch()}>Try again</Button>
+            <ButtonLink to="/runs/new">New run</ButtonLink>
+          </div>
+        )}
+      >
+        <p>{note}</p>
+      </EmptyState>
+    );
+  }
   if (query.error instanceof ApiError && query.error.code === 'SAVED_DATA_INVALID') {
     return <p className={shell.error} role="alert">This saved file is corrupt and was not shown as a slate.</p>;
   }
@@ -53,18 +153,17 @@ export function SlateRoute({ runId, serverTime }: { runId: string; serverTime?: 
   const data = query.data;
   const selected = selectionFromParams(params, data.sports);
   const zoneLabel = zone === 'local' ? 'Local time, display only' : 'Eastern time';
-  const cancelError = cancel.error instanceof Error ? cancel.error.message : '';
 
   return (
     <section>
-      {live ? (
+      {slateLive ? (
         <RunProgressPanel
           status={data.status}
           progress={events.progress}
           disconnected={events.disconnected}
           cancelPending={cancel.isPending}
           cancelError={cancelError}
-          onCancel={() => cancel.mutate()}
+          onCancel={onCancel}
         />
       ) : null}
       <SlateView

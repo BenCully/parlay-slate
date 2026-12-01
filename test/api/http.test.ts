@@ -125,6 +125,10 @@ test('a submission key starts one fake run and a repeat does not start another',
     const first = await post();
     assert.equal(first.status, 202);
     const started = await first.json() as { runId: string };
+    const early = await fetch(`${server.base}/api/v1/runs/${started.runId}/slate`, { headers: { host: new URL(server.base).host } });
+    const earlyBody = await early.json() as { code: string };
+    assert.equal(early.status, 404);
+    assert.equal(earlyBody.code, 'SLATE_NOT_READY');
     const second = await post();
     const again = await second.json() as { runId: string };
     assert.equal(again.runId, started.runId);

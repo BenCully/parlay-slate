@@ -81,6 +81,7 @@ export function useRunEvents(runId: string, live: boolean) {
       if (body.terminal) {
         invalidateSlate();
         void queryClient.invalidateQueries({ queryKey: ['bootstrap'] });
+        void queryClient.invalidateQueries({ queryKey: ['run', runId] });
         stop();
       }
     });
