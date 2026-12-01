@@ -2,6 +2,14 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-01T03:05:00Z
+
+### Dependency advisories
+
+`@fastify/static` is 11.0.0. That replaces 8.3.0, which was inside the path-traversal and route-guard advisories through 10.1.1. The plugin still targets Fastify 5. The app already sets `dotfiles: 'deny'`, which stays stricter than the 11.0.0 default of `ignore`. The static plugin now brings `glob` 14.0.7 and `minimatch` 11.0.10, past the abort-signal and glob-parts advisories.
+
+Vitest is 4.1.12. That drops `tinypool` 1.1.1 and moves `@vitest/mocker` to 4.1.12, the patched release for the redirect mock and the manual-mock injection advisories. Browser tests still use `web/vitest.config.ts` and jsdom. `npm audit` reports no vulnerabilities. Koffi's install script stays out of `allowScripts`.
+
 ## 2026-11-22T09:36:38Z
 
 ### Night desk
