@@ -2069,16 +2069,20 @@ test('a family cache hit has to cover the requested window', async () => {
       source: 'books',
     })}\n`);
   };
+  const previousHours = process.env.ODDS_CACHE_HOURS;
   process.env.ODDS_CACHE_DIR = dir;
   process.env.ODDS_CACHE = '1';
+  process.env.ODDS_CACHE_HOURS = '168';
   process.env.ODDS_SOURCE = 'books';
   setOddsReplay(null);
   try {
-    const savedAt = new Date().toISOString();
-    await save(narrow, savedAt, [event('nov-21', '2026-11-21T18:00:00Z')]);
+    // savedAt has to stay inside the cache lifetime. The wide file is older so a newer miss cannot hide it.
+    const newer = new Date().toISOString();
+    const older = new Date(Date.now() - 60_000).toISOString();
+    await save(narrow, newer, [event('nov-21', '2026-11-21T18:00:00Z')]);
     const missed = await oddsGet(wide, undefined, { cacheOnly: true });
     assert.equal(missed.skipped, true);
-    await save(wide, savedAt, [
+    await save(wide, older, [
       event('nov-21', '2026-11-21T18:00:00Z'),
       event('nov-22', '2026-11-22T18:00:00Z'),
       event('nov-25', '2026-11-25T18:00:00Z'),
@@ -2097,6 +2101,8 @@ test('a family cache hit has to cover the requested window', async () => {
     else process.env.ODDS_SOURCE = previousSource;
     if (previousCache == null) delete process.env.ODDS_CACHE;
     else process.env.ODDS_CACHE = previousCache;
+    if (previousHours == null) delete process.env.ODDS_CACHE_HOURS;
+    else process.env.ODDS_CACHE_HOURS = previousHours;
     await rm(dir, { recursive: true, force: true });
   }
 });

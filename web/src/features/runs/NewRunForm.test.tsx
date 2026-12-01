@@ -1,0 +1,88 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { CapabilitiesDto } from '../../../../shared/contracts.js';
+import { NewRunPage } from './NewRunForm';
+
+const api = vi.hoisted(() => ({
+  bootstrap: vi.fn(),
+  rememberSession: vi.fn(),
+  startRun: vi.fn(),
+  currentSubmissionKey: vi.fn(() => 'submission-key'),
+  rotateSubmissionKey: vi.fn(),
+}));
+
+vi.mock('../../app/api', () => ({
+  ...api,
+  ApiError: class ApiError extends Error {
+    status = 0;
+    code = '';
+    runId: string | null = null;
+  },
+}));
+
+const caps: CapabilitiesDto = {
+  schemaVersion: 1,
+  serverTime: '2026-12-01T00:00:00Z',
+  models: [
+    { id: 'jev', label: 'Jev', configured: true, missing: [] },
+    { id: 'tail-jev', label: 'Tail-Jev', configured: false, missing: ['AUTOJEV_URL', 'AUTOJEV_API_KEY'] },
+  ],
+  sources: [
+    { id: 'books', label: 'All books', live: true },
+    { id: 'the-odds-api', label: 'The Odds API', live: false },
+  ],
+  sports: [
+    { label: 'Football', leagues: [{ label: 'NFL', short: 'NFL', props: true, fanduelOnly: false }] },
+  ],
+  actions: [],
+  activeRunId: null,
+  latestRunId: null,
+  csrfToken: 'csrf-token-value-ok',
+  submissionTtlMs: 1000,
+  clockSkewMs: 0,
+  curl: 'present',
+  storage: 'ready',
+};
+
+function renderPage() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={['/runs/new?mode=odds-replay&oddsDay=2026-11-21&source=the-odds-api']}>{children}</MemoryRouter>
+    </QueryClientProvider>
+  );
+  return render(<NewRunPage />, { wrapper });
+}
+
+afterEach(() => {
+  cleanup();
+  api.bootstrap.mockReset();
+  api.startRun.mockReset();
+});
+
+describe('NewRunPage', () => {
+  it('shows the summary and does not start a run while the form is edited', async () => {
+    const user = userEvent.setup();
+    api.bootstrap.mockResolvedValue(caps);
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'New run' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Start analysis' })).toBeTruthy();
+    expect(screen.getByText(/Mode Saved odds replay. Model Jev. Source The Odds API. Scope All sports./)).toBeTruthy();
+    expect(screen.getByText(/Formula 1 still reads FanDuel/)).toBeTruthy();
+    expect(api.startRun).not.toHaveBeenCalled();
+
+    await user.selectOptions(screen.getByLabelText('Mode'), 'day');
+    fireEvent.change(screen.getByLabelText('Eastern day'), { target: { value: '2026-12-01' } });
+    await user.selectOptions(screen.getByLabelText('Mode'), 'odds-replay');
+    expect((screen.getByLabelText('Odds save day') as HTMLInputElement).value).toBe('2026-11-21');
+    await user.selectOptions(screen.getByLabelText('Mode'), 'day');
+    expect((screen.getByLabelText('Eastern day') as HTMLInputElement).value).toBe('2026-12-01');
+    await user.selectOptions(screen.getByLabelText('Model'), 'tail-jev');
+    expect(screen.getByText('Missing server configuration: AUTOJEV_URL, AUTOJEV_API_KEY. Values stay in .env.')).toBeTruthy();
+    expect(api.startRun).not.toHaveBeenCalled();
+  });
+});

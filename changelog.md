@@ -2,6 +2,18 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-01T22:57:28Z
+
+`.gitignore` anchors `runs/` at the repository root. Saved slate files stay in `/runs/`. `web/src/features/runs/` is the browser run pages and is tracked.
+
+## 2026-12-01T22:06:10Z
+
+The night-desk routes for Runs, New run, and live progress had imports and no modules, so `npm run typecheck` failed. Those pages are back. Progress and Cancel stay on a starting, running, or cancelling slate. The event stream opens only for a live `run_` id, refreshes the slate when the revision changes, and closes after a terminal event. A lost stream says the browser disconnected. New run still lists mode, model, source, and scope before Start analysis, and opening the form does not post. History keeps a corrupt file on the list without an Open link and loads the next page with `runs(cursor)`.
+
+## 2026-12-01T21:57:35Z
+
+The family-cache window test stamps its saves from the current time. A `savedAt` of 2026-11-21 had aged past the 168-hour lifetime, so the covering file was stale and the hit assertion failed. The wide save stays one minute older than the narrow one. The test pins `ODDS_CACHE_HOURS` to 168 for that check.
+
 ## 2026-12-01T06:06:29Z
 
 ### Feathered control rim

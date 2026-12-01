@@ -1,0 +1,24 @@
+.form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.span { grid-column: 1 / -1; }
+
+.summary {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 15px;
+}
+
+@media (max-width: 720px) {
+  .form { grid-template-columns: minmax(0, 1fr); }
+}
