@@ -1,0 +1,228 @@
+import { mkdir } from 'node:fs/promises';
+import { dirname } from 'node:path';
+import { requireRunKeys, selectDecisionModel } from '../decisions/judge.js';
+import { oddsSource, setOddsFresh, setOddsReplay } from '../odds/cache.js';
+import { resetBookReads } from '../odds/direct.js';
+import { scrubError } from '../scripts/scrub.js';
+import { saveDecisionSnapshot, writeAtomic } from '../scripts/snapshot.js';
+import { buildBoard, type BuiltBoard } from '../slate/board.js';
+import { todayEastern } from '../slate/window.js';
+import { SPORTS, type LeagueDef, type Sport } from '../sports/index.js';
+import type { SavedBoard, SavedLeague, SavedSlate, SavedSport } from '../shared/saved-slate.js';
+import type { RunContext, RunOutcome, RunScope, ValidatedRunOptions } from './context.js';
+import { configureRun, info, isCancelled, problem, resetRun, throwIfStopped } from './progress.js';
+
+export type { RunContext, RunOutcome, ValidatedRunOptions } from './context.js';
+
+function gamesOf(board: BuiltBoard): SavedBoard {
+  return {
+    title: board.title,
+    groups: board.groups,
+    note: board.note,
+    ticketGroups: board.ticketGroups,
+    tickets: board.tickets,
+    decisions: board.decisions,
+    availability: board.availability,
+    ...(board.oddsAt ? { oddsAt: board.oddsAt } : {}),
+    ...(typeof board.cached === 'boolean' ? { cached: board.cached } : {}),
+  };
+}
+
+function wanted(scope: RunScope, sport: string, league: string) {
+  if (scope.type === 'all') return true;
+  return scope.leagues.some((item) => item.sport === sport && item.league === league);
+}
+
+function sportWanted(scope: RunScope, sport: Sport) {
+  if (scope.type === 'all') return true;
+  if (sport.kind === 'board') return wanted(scope, sport.label, sport.label);
+  return sport.leagues.some((league) => wanted(scope, sport.label, league.label));
+}
+
+async function runLeague(league: LeagueDef, slateDay: string | undefined, includeProps: boolean, sport: string): Promise<{ league: SavedLeague; built: boolean }> {
+  throwIfStopped();
+  info(league.label, { stage: 'league', sport, league: league.label });
+  try {
+    const board = await buildBoard(league.source, slateDay, { includeProps });
+    return {
+      built: true,
+      league: { label: league.label, short: league.short, games: gamesOf(board), props: board.props },
+    };
+  } catch (error) {
+    if (isCancelled(error)) throw error;
+    const safe = scrubError(error, 'This league failed.');
+    problem(`${league.label}: ${safe}`, { stage: 'league', sport, league: league.label });
+    return {
+      built: false,
+      league: {
+        label: league.label,
+        short: league.short,
+        games: { title: league.label, groups: [], note: safe, availability: 'failed' },
+        props: { title: 'Player props', groups: [], note: safe, availability: 'failed' },
+      },
+    };
+  }
+}
+
+function latestOddsAt(sports: SavedSport[]) {
+  let latest = '';
+  const boards = sports.flatMap((sport) => sport.leagues?.map((league) => league.games) ?? (sport.games ? [sport.games] : []));
+  for (const board of boards) {
+    const stamp = board.oddsAt;
+    if (!stamp || !Number.isFinite(Date.parse(stamp))) continue;
+    if (!latest || Date.parse(stamp) > Date.parse(latest)) latest = stamp;
+  }
+  return latest;
+}
+
+function openedBoard(sports: SavedSport[]) {
+  for (const sport of sports) {
+    if (sport.games) return sport;
+    const league = sport.leagues?.find((item) => item.label === 'NFL') ?? sport.leagues?.[0];
+    if (league) return league;
+  }
+  return undefined;
+}
+
+function currentSlate(sports: SavedSport[], options: ValidatedRunOptions, runId: string, startedAt: string, status: SavedSlate['status'], source: string): SavedSlate {
+  const first = openedBoard(sports);
+  const oddsAt = latestOddsAt(sports);
+  return {
+    schemaVersion: 1,
+    runId,
+    status,
+    startedAt,
+    savedAt: new Date().toISOString(),
+    model: options.model,
+    oddsSource: source,
+    ...(oddsAt ? { oddsAt } : {}),
+    ...(options.oddsDay ? { oddsDay: options.oddsDay } : {}),
+    title: first?.games?.title ?? '',
+    groups: first?.games?.groups ?? [],
+    note: first?.games?.note,
+    ticketGroups: first?.games?.ticketGroups,
+    props: first?.props,
+    sports,
+  };
+}
+
+async function writeJson(path: string, value: unknown) {
+  await mkdir(dirname(path), { recursive: true });
+  await writeAtomic(path, `${JSON.stringify(value, null, 2)}\n`);
+}
+
+/**
+ * Walk the sports and save the boards. Does not open a screen, set an exit code, or own the process lock.
+ */
+export async function executeSlate(options: ValidatedRunOptions, context: RunContext): Promise<RunOutcome> {
+  const previousSource = process.env.ODDS_SOURCE;
+  const sourceSet = options.source !== '';
+  if (sourceSet) process.env.ODDS_SOURCE = options.source;
+  setOddsFresh(options.fresh);
+  resetBookReads();
+  if (options.oddsDay) setOddsReplay(options.oddsDay);
+  configureRun({
+    signal: context.signal,
+    sink: (note) => {
+      if (note.level === 'error') console.error(note.message);
+      else if (note.message) console.log(note.message);
+      context.onProgress?.(note);
+    },
+  });
+  const problems: string[] = [];
+  const startedAt = new Date().toISOString();
+  const sports: SavedSport[] = [];
+  let built = false;
+  let failed = false;
+  let source = options.source;
+  const remember = async (status: SavedSlate['status']) => {
+    if (!built) return;
+    const saved = currentSlate(sports, options, context.runId, startedAt, status, source);
+    await writeJson(context.paths.lastRun, saved);
+    await writeJson(`${context.paths.history}/${context.runId}/slate.json`, saved);
+    await writeJson(`${context.paths.history}/${context.runId}/manifest.json`, {
+      runId: context.runId,
+      status,
+      options,
+      startedAt,
+      savedAt: saved.savedAt,
+    });
+    console.log(`Saved ${context.paths.lastRun}`);
+    info('Checkpoint saved.', { stage: 'checkpoint' });
+  };
+  try {
+    source = oddsSource();
+    const chosen = selectDecisionModel(options.model);
+    requireRunKeys(chosen);
+    info(options.oddsDay ? `Decisions: ${chosen}. Odds saved on ${options.oddsDay}.` : `Decisions: ${chosen}.`, { stage: 'starting' });
+    const label = options.oddsDay ?? options.day ?? todayEastern();
+    for (const sport of SPORTS) {
+      throwIfStopped();
+      if (!sportWanted(options.scope, sport)) continue;
+      if (sport.kind === 'board') {
+        if (!wanted(options.scope, sport.label, sport.label)) continue;
+        try {
+          info(sport.label, { stage: 'league', sport: sport.label, league: sport.label });
+          const board = await buildBoard(sport.source, options.oddsDay ?? options.day, { includeProps: options.includeProps });
+          built = true;
+          sports.push({ label: sport.label, games: gamesOf(board), props: board.props });
+        } catch (error) {
+          if (isCancelled(error)) throw error;
+          failed = true;
+          const safe = scrubError(error, 'This sport failed.');
+          problems.push(safe);
+          problem(`${sport.label}: ${safe}`, { stage: 'league', sport: sport.label });
+          sports.push({
+            label: sport.label,
+            games: { title: sport.label, groups: [], note: safe, availability: 'failed' },
+            props: { title: 'Player props', groups: [], note: safe, availability: 'failed' },
+          });
+        }
+        await remember('running');
+        continue;
+      }
+      const leagues: SavedLeague[] = [];
+      for (const league of sport.leagues) {
+        if (!wanted(options.scope, sport.label, league.label)) continue;
+        const result = await runLeague(league, options.oddsDay ?? options.day, options.includeProps, sport.label);
+        built = built || result.built;
+        if (!result.built) {
+          failed = true;
+          if (result.league.games.note) problems.push(result.league.games.note);
+        }
+        leagues.push(result.league);
+      }
+      if (leagues.length) sports.push({ label: sport.label, leagues });
+      await remember('running');
+    }
+
+    if (!built) {
+      const message = 'No sport produced a board. Left runs/last-run.json unchanged.';
+      problem(message, { stage: 'finished' });
+      return { status: 'failed', slate: null, message, problems };
+    }
+
+    const status = failed ? 'partial' : 'succeeded';
+    const saved = currentSlate(sports, options, context.runId, startedAt, status, source);
+    await remember(status);
+    const { path, archived } = await saveDecisionSnapshot(context.paths.snapshots, label, saved.model ?? 'jev', saved);
+    if (archived) console.log(`Archived ${archived}`);
+    console.log(`Saved ${path}`);
+    info('Snapshot saved.', { stage: 'finished' });
+    return { status, slate: saved, message: '', problems };
+  } catch (error) {
+    if (!isCancelled(error)) throw error;
+    const message = 'The run was cancelled. Completed boards were kept.';
+    if (built) await remember('cancelled');
+    info(message, { stage: 'cancelled' });
+    return { status: 'cancelled', slate: built ? currentSlate(sports, options, context.runId, startedAt, 'cancelled', source) : null, message, problems };
+  } finally {
+    resetRun();
+    setOddsFresh(false);
+    setOddsReplay(null);
+    if (sourceSet) {
+      if (previousSource === undefined) delete process.env.ODDS_SOURCE;
+      else process.env.ODDS_SOURCE = previousSource;
+    }
+  }
+}

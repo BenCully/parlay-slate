@@ -1,0 +1,13 @@
+.groups { display: grid; gap: 16px; }
+.group {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+}
+.group h2 { margin: 0; font-size: 18px; }
+.details { border-top: 1px solid var(--border); padding-top: 8px; }
+.details summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+.checks { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }

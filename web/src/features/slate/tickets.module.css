@@ -1,0 +1,65 @@
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 480px);
+  gap: 16px;
+  align-items: start;
+}
+
+.sceneSlot { height: 220px; min-width: 0; }
+
+.picks { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; }
+
+.pick {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--panel);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.pick[aria-pressed='true'] { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+
+.card {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+}
+
+.card h2 { margin: 0; font-size: 20px; overflow-wrap: anywhere; }
+.card p { margin: 0; color: var(--muted); font-size: 14px; }
+
+.legs { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+
+.leg {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--rail);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.leg[aria-pressed='true'] { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.num { color: var(--faint); font-size: 12px; }
+.team { overflow-wrap: anywhere; font-weight: 650; }
+
+@media (min-width: 1200px) {
+  .layout { grid-template-columns: minmax(0, 1fr) minmax(420px, 520px); }
+  .sceneSlot { height: 240px; }
+}
+
+@media (max-width: 899px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .sceneSlot { height: 96px; }
+}

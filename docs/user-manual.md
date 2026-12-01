@@ -29,6 +29,10 @@ Cache settings live in `.env.settings`:
 
 There is no odds key. ESPN's public site is the evidence source and does not need an account.
 
+## Browser
+
+`npm run dev:web` serves the same saved slates in a browser at http://127.0.0.1:5173. Browsing does not call a book or a model. A new analysis starts only from the New run form. The guide is [docs/web-app.md](web-app.md). The terminal launcher below is unchanged.
+
 ## Open the launcher
 
 In a terminal, `npm start` plays a short logo, then opens the options screen. Any key or a click skips the logo. `npm start -- --no-splash` skips it. `PARLAY_SLATE_NO_ANIM=1` holds a still logo. `npm run tui` opens the same screen. A pipe, or any run that is not a terminal, skips the launcher and prints the current slate as text.

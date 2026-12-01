@@ -1,0 +1,86 @@
+# Browser app
+
+Parlay Slate can run in a local browser. The terminal launcher still works. The browser never calls a sportsbook, Jev, or Tail-Jev itself. Those calls stay in the local API's worker.
+
+## Start
+
+From the repository, with Node 22.23.4 or newer:
+
+```bash
+npm install
+cp .env.example .env
+cp .env.settings.example .env.settings
+npm run dev:web
+```
+
+Open http://127.0.0.1:5173. That command does not start a slate. Ctrl-C stops both the API and the Vite process.
+
+The built app does not need Vite:
+
+```bash
+npm run build:web
+npm run web
+```
+
+Open http://127.0.0.1:8787. The server listens on 127.0.0.1 only. Refreshing `/`, `/runs`, `/runs/new`, `/compare`, `/saved-odds`, or `/settings` returns the app. `/api/...` does not return the HTML page.
+
+`PARLAY_DATA_ROOT` can point the saved files somewhere else. When it is unset, the server uses the repository: `runs/`, `snapshots/`, `odds-cache/`, and `espn-cache/`. A compiled build uses that same root. It does not write caches under `build/`.
+
+## What is free
+
+Opening the app, changing sport, league, Games, Props, or Tickets, searching, comparing two saved runs, and listing saved odds only read local files. None of those call a book, ESPN, Jev, or Tail-Jev.
+
+A save from before this version is shown as stored text. `Take Chiefs -150` stays that sentence. The page does not invent an event id, a price, or a win probability from it. Counts that were not stored stay unknown.
+
+A slate with no ticket is a normal result. The 0.60 price gate and the 0.80 support gate are unchanged.
+
+## What spends a model call
+
+The New run page is read-only until you press **Start analysis**. That can use Jev tokens. The form shows the mode, model, source, and scope first. There is no second confirmation click.
+
+Modes:
+
+- Current slate uses each sport's normal window.
+- One Eastern day is midnight to the next midnight in America/New_York.
+- Saved odds replay reads prices saved on that Eastern day. The save day is not the kickoff day. Evidence may be current. This is not a frozen backtest.
+
+The Odds API source is replay-only. Formula 1 prices stay on FanDuel. Include props is on by default. Clearing it skips prop requests. Read books again is the existing fresh read. A replay cannot refresh prices.
+
+If Jev or Tail-Jev is not configured, the form names the missing variable (`TYPESAFE_API_KEY`, `AUTOJEV_URL`, or `AUTOJEV_API_KEY`). It does not show the value. There is no key form in the browser. Edit `.env` and restart the server.
+
+One run can be active. A second browser, or a CLI `npm start` that is already walking sports, gets a busy response and a link to the active run. Starting the same submission again, including after a lost response, returns the original run. Changing the form and submitting is a new submission.
+
+Closing the page does not cancel the run. Cancel run asks the worker to stop. A model request that already started can still be charged. Completed boards stay. A cancelled run does not replace `snapshots/<day>-<model>.json`.
+
+A disconnected progress banner means the browser lost the event stream. It does not mean the worker stopped. Reload the run page to attach again.
+
+## History and compare
+
+Each admitted run is `runs/history/<runId>/`. The runs list keeps that id after a later run replaces the same-day snapshot. Archived snapshots stay in the list. Compare joins structured rows on the event and the selection. The same team on two dates is not one row. Legacy rows are marked incomparable instead of forced together. Agreement is omitted when evidence identity was not stored.
+
+Saved odds lists the local cache. Opening a day fills the replay form. It does not fetch prices.
+
+## Display
+
+Times default to Eastern. Settings can show local time. That preference is in the browser only. It does not change the slate day, and it does not write `runs/tui-settings.json`.
+
+Settings also stores two browser-only choices. Motion is System, Reduced, or Full (`parlay-motion`). System follows the operating system. Reduced keeps short fades and turns off spatial page and scene motion. Full plays the short entrances and the sport intro. 3D visuals (`parlay-3d`) can be turned off. The slate then keeps the still sport illustration and the same rows. Pause stops automatic scene motion for the session and is not stored. The shell has the same Pause control.
+
+The Games and Props summary shows one sport scene: a football, soccer ball, puck, basketball, baseball, or Formula 1 wheel. Tickets replace that scene with the selected ticket's legs. Labels, prices, and caveats stay in the page. The scene is loaded after the page is readable. A phone starts on the still illustration and can open a 3D preview.
+
+Verification confidence is the model's confidence in the verdict. It is not a win probability. The market percentage is the posted price with vig. Usage is shown only when the run recorded tokens. A missing total is not zero.
+
+## Checks
+
+```bash
+npm test
+npm run typecheck
+npm run test:api
+npm run test:web
+npm run test:e2e
+npm run build:web
+```
+
+`npm test`, `test:api`, and `test:web` stay offline. `test:e2e` uses a fake engine so it does not call a book or a model. Playwright needs Chromium: `npx playwright install chromium`.
+
+The web UI does not change the decision gates, the markets, the book order, or the ticket rules. Those still live in the engine. A browser run uses the same engine as `npm run slate`.

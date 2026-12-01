@@ -14,3 +14,5 @@ npm start
 ```
 
 Put `TYPESAFE_API_KEY` in `.env` before a Jev run. `npm start` opens the launcher.
+
+The browser app is separate from the launcher. `npm run dev:web` opens http://127.0.0.1:5173. It can show a saved slate without a model call. Starting an analysis is a button on the New run page. See [the web guide](docs/web-app.md).

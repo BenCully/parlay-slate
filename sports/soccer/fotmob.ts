@@ -1,5 +1,6 @@
 // League table, expected goals, and unavailable players from FotMob's public web routes.
 // No key. A miss leaves the ESPN brief unchanged. The previous match lineup is not a projection.
+import { linkedTimeout, rethrowIfStopped } from '../../core/progress.js';
 import { clubKey, type EvidenceLeg, type GameBrief } from '../../espn/evidence.js';
 
 const EMPTY_INJURY = 'no significant injuries listed';
@@ -55,7 +56,7 @@ async function fotmobGet(url: string, label: string): Promise<any | null> {
   try {
     const res = await fetch(url, {
       headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
-      signal: AbortSignal.timeout(10_000),
+      signal: linkedTimeout(10_000),
     });
     if (!res.ok) {
       console.error(`FotMob ${label} returned ${res.status}.`);
@@ -63,6 +64,7 @@ async function fotmobGet(url: string, label: string): Promise<any | null> {
     }
     return await res.json();
   } catch (error) {
+    rethrowIfStopped(error);
     const name = error instanceof Error ? error.name : '';
     console.error(name === 'TimeoutError' || name === 'AbortError' ? `FotMob ${label} timed out.` : `FotMob ${label} did not answer.`);
     return null;

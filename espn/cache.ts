@@ -19,7 +19,10 @@ type EspnRecord = {
 };
 
 function cacheDir() {
-  return process.env.ESPN_CACHE_DIR || fileURLToPath(new URL('../espn-cache/', import.meta.url));
+  if (process.env.ESPN_CACHE_DIR) return process.env.ESPN_CACHE_DIR;
+  const root = process.env.PARLAY_DATA_ROOT?.trim();
+  if (root) return `${root.replace(/\/$/, '')}/espn-cache`;
+  return fileURLToPath(new URL('../espn-cache/', import.meta.url));
 }
 
 function espnHost(url: string) {

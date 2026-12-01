@@ -1,3 +1,5 @@
+import { linkedTimeout, rethrowIfStopped } from '../core/progress.js';
+
 // Eastern slate windows. A sport picks the scoreboard and how far past the last kickoff to look.
 
 export type OddsWindow = { from: string; to: string; label: string };
@@ -121,8 +123,9 @@ export async function scoreboardEvents(url: string, failure: (status: number) =>
   const empty = { board: {} as { events?: { date?: string }[]; week?: { number?: number } }, stamps: [] as number[] };
   let res: Response;
   try {
-    res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+    res = await fetch(url, { signal: linkedTimeout(10_000) });
   } catch (error) {
+    rethrowIfStopped(error);
     const name = error instanceof Error ? error.name : '';
     const timedOut = name === 'TimeoutError' || name === 'AbortError';
     console.error(timedOut ? `ESPN ${scoreboardLabel(url)} timed out.` : `ESPN ${scoreboardLabel(url)} did not answer.`);

@@ -1,0 +1,378 @@
+import { Type, type Static, type TSchema } from '@sinclair/typebox';
+
+const nul = <T extends TSchema>(schema: T) => Type.Union([schema, Type.Null()]);
+
+export const SOURCE_IDS = ['books', 'fanduel', 'draftkings', 'betmgm', 'caesars', 'the-odds-api'] as const;
+export const MODEL_IDS = ['jev', 'tail-jev', 'autojev'] as const;
+
+export const RunStatusSchema = Type.Union([
+  Type.Literal('starting'),
+  Type.Literal('running'),
+  Type.Literal('succeeded'),
+  Type.Literal('partial'),
+  Type.Literal('failed'),
+  Type.Literal('cancelling'),
+  Type.Literal('cancelled'),
+  Type.Literal('interrupted'),
+  Type.Literal('stored'),
+]);
+
+const Day = Type.String({ pattern: '^\\d{4}-\\d{2}-\\d{2}$', maxLength: 10 });
+const Id = Type.String({ minLength: 8, maxLength: 80, pattern: '^[a-z][a-z0-9_]{7,79}$' });
+
+const LeagueScope = Type.Object({
+  sport: Type.String({ minLength: 1, maxLength: 40 }),
+  league: Type.String({ minLength: 1, maxLength: 40 }),
+}, { additionalProperties: false });
+
+export const ScopeSchema = Type.Union([
+  Type.Object({ type: Type.Literal('all') }, { additionalProperties: false }),
+  Type.Object({
+    type: Type.Literal('leagues'),
+    leagues: Type.Array(LeagueScope, { minItems: 1, maxItems: 24 }),
+  }, { additionalProperties: false }),
+]);
+
+const ModelSchema = Type.Union(MODEL_IDS.map((id) => Type.Literal(id)));
+const SourceSchema = Type.Union(SOURCE_IDS.map((id) => Type.Literal(id)));
+
+const runFields = {
+  model: ModelSchema,
+  source: SourceSchema,
+  scope: ScopeSchema,
+  includeProps: Type.Boolean(),
+};
+
+export const RunRequestSchema = Type.Union([
+  Type.Object({
+    mode: Type.Literal('current'),
+    ...runFields,
+    fresh: Type.Boolean(),
+  }, { additionalProperties: false }),
+  Type.Object({
+    mode: Type.Literal('day'),
+    day: Day,
+    ...runFields,
+    fresh: Type.Boolean(),
+  }, { additionalProperties: false }),
+  Type.Object({
+    mode: Type.Literal('odds-replay'),
+    oddsDay: Day,
+    ...runFields,
+  }, { additionalProperties: false }),
+]);
+
+export const ApiErrorSchema = Type.Object({
+  code: Type.String({ minLength: 1, maxLength: 64 }),
+  message: Type.String({ minLength: 1, maxLength: 400 }),
+  requestId: Type.String({ maxLength: 80 }),
+  retryable: Type.Boolean(),
+  runId: Type.Union([Id, Type.Null()]),
+}, { additionalProperties: false });
+
+const ActionSchema = Type.Union([
+  Type.Literal('take'),
+  Type.Literal('lean'),
+  Type.Literal('pass'),
+  Type.Literal('no-call'),
+  Type.Literal('no-line'),
+  Type.Literal('dropped'),
+]);
+
+export const StructuredRowSchema = Type.Object({
+  legacy: Type.Literal(false),
+  id: Type.String({ minLength: 1, maxLength: 240 }),
+  eventId: Type.String({ maxLength: 160 }),
+  market: Type.Union([
+    Type.Literal('moneyline'),
+    Type.Literal('spread'),
+    Type.Literal('total'),
+    Type.Literal('prop'),
+  ]),
+  matchup: Type.String({ maxLength: 240 }),
+  team: Type.String({ maxLength: 120 }),
+  opponent: Type.String({ maxLength: 120 }),
+  player: nul(Type.String({ maxLength: 120 })),
+  side: nul(Type.String({ maxLength: 40 })),
+  point: nul(Type.Number()),
+  kickoff: Type.String({ maxLength: 40 }),
+  kickoffLabel: Type.String({ maxLength: 80 }),
+  book: nul(Type.String({ maxLength: 80 })),
+  americanPrice: nul(Type.Number()),
+  priceText: nul(Type.String({ maxLength: 20 })),
+  implied: nul(Type.Number()),
+  action: ActionSchema,
+  actionLabel: Type.String({ maxLength: 80 }),
+  slip: Type.String({ maxLength: 400 }),
+  comment: Type.String({ maxLength: 4000 }),
+  relevance: nul(Type.Number()),
+  verdict: nul(Type.Union([
+    Type.Literal('supported'),
+    Type.Literal('contradicted'),
+    Type.Literal('unsupported'),
+  ])),
+  confidence: nul(Type.Number()),
+  confidenceMeaning: Type.Union([
+    Type.Literal('verification-confidence'),
+    Type.Literal('not-recorded'),
+  ]),
+  eligibility: Type.String({ maxLength: 600 }),
+  evidenceHash: nul(Type.String({ maxLength: 64 })),
+  warning: nul(Type.String({ maxLength: 400 })),
+}, { additionalProperties: false });
+
+export const LegacyRowSchema = Type.Object({
+  legacy: Type.Literal(true),
+  id: Type.String({ minLength: 1, maxLength: 160 }),
+  columns: Type.Array(Type.String({ maxLength: 40 }), { maxItems: 8 }),
+  cells: Type.Array(Type.String({ maxLength: 4000 }), { maxItems: 8 }),
+  team: Type.String({ maxLength: 160 }),
+  dateText: nul(Type.String({ maxLength: 80 })),
+  player: nul(Type.String({ maxLength: 120 })),
+  lineText: nul(Type.String({ maxLength: 160 })),
+  marketText: nul(Type.String({ maxLength: 80 })),
+  decisionText: Type.String({ maxLength: 160 }),
+  slipText: Type.String({ maxLength: 400 }),
+  commentText: Type.String({ maxLength: 4000 }),
+}, { additionalProperties: false });
+
+export const RowSchema = Type.Union([StructuredRowSchema, LegacyRowSchema]);
+
+export const TicketSchema = Type.Object({
+  legacy: Type.Boolean(),
+  id: Type.String({ minLength: 1, maxLength: 160 }),
+  summary: Type.String({ maxLength: 800 }),
+  legs: Type.Array(Type.Object({
+    team: Type.String({ maxLength: 160 }),
+    priceText: nul(Type.String({ maxLength: 20 })),
+    book: nul(Type.String({ maxLength: 80 })),
+    kickoff: nul(Type.String({ maxLength: 40 })),
+    eventId: nul(Type.String({ maxLength: 160 })),
+  }, { additionalProperties: false }), { maxItems: 6 }),
+  marketProduct: nul(Type.Number()),
+  decimalProduct: nul(Type.Number()),
+  assumptions: Type.Array(Type.String({ maxLength: 400 }), { maxItems: 8 }),
+  comment: nul(Type.String({ maxLength: 800 })),
+}, { additionalProperties: false });
+
+export const BoardSchema = Type.Object({
+  title: Type.String({ maxLength: 400 }),
+  note: nul(Type.String({ maxLength: 4000 })),
+  kind: Type.Union([Type.Literal('games'), Type.Literal('props')]),
+  rows: Type.Array(RowSchema),
+  tickets: Type.Array(TicketSchema),
+  quoteAt: nul(Type.String({ maxLength: 40 })),
+  quoteAge: nul(Type.String({ maxLength: 40 })),
+  cached: nul(Type.Boolean()),
+  sourceHealth: Type.Union([Type.Literal('not-recorded'), Type.Literal('recorded')]),
+  booksAnswered: nul(Type.Array(Type.String({ maxLength: 40 }), { maxItems: 8 })),
+}, { additionalProperties: false });
+
+export const LeagueSchema = Type.Object({
+  label: Type.String({ maxLength: 80 }),
+  short: nul(Type.String({ maxLength: 20 })),
+  games: BoardSchema,
+  props: BoardSchema,
+}, { additionalProperties: false });
+
+export const SportSchema = Type.Object({
+  label: Type.String({ maxLength: 40 }),
+  leagues: Type.Array(LeagueSchema),
+}, { additionalProperties: false });
+
+export const CountsSchema = Type.Object({
+  favorites: nul(Type.Integer({ minimum: 0 })),
+  take: nul(Type.Integer({ minimum: 0 })),
+  lean: nul(Type.Integer({ minimum: 0 })),
+  pass: nul(Type.Integer({ minimum: 0 })),
+  noCall: nul(Type.Integer({ minimum: 0 })),
+  tickets: nul(Type.Integer({ minimum: 0 })),
+  legacy: Type.Boolean(),
+}, { additionalProperties: false });
+
+export const SlateSchema = Type.Object({
+  runId: Id,
+  revision: Type.Integer({ minimum: 0 }),
+  savedAt: Type.String({ maxLength: 40 }),
+  status: RunStatusSchema,
+  model: nul(Type.String({ maxLength: 40 })),
+  modelLabel: nul(Type.String({ maxLength: 40 })),
+  oddsSource: nul(Type.String({ maxLength: 40 })),
+  oddsSourceLabel: nul(Type.String({ maxLength: 120 })),
+  oddsDay: nul(Type.String({ maxLength: 40 })),
+  oddsAt: nul(Type.String({ maxLength: 40 })),
+  provenance: Type.Union([Type.Literal('structured'), Type.Literal('legacy'), Type.Literal('mixed')]),
+  sports: Type.Array(SportSchema),
+  counts: CountsSchema,
+  warnings: Type.Array(Type.String({ maxLength: 400 })),
+}, { additionalProperties: false });
+
+export const RunSummarySchema = Type.Object({
+  id: Id,
+  alias: nul(Type.String({ maxLength: 80 })),
+  immutable: Type.Boolean(),
+  status: RunStatusSchema,
+  mode: nul(Type.String({ maxLength: 40 })),
+  model: nul(Type.String({ maxLength: 40 })),
+  modelLabel: nul(Type.String({ maxLength: 40 })),
+  source: nul(Type.String({ maxLength: 40 })),
+  sourceLabel: nul(Type.String({ maxLength: 120 })),
+  scopeLabel: Type.String({ maxLength: 160 }),
+  savedAt: nul(Type.String({ maxLength: 40 })),
+  startedAt: nul(Type.String({ maxLength: 40 })),
+  finishedAt: nul(Type.String({ maxLength: 40 })),
+  oddsDay: nul(Type.String({ maxLength: 40 })),
+  quoteAt: nul(Type.String({ maxLength: 40 })),
+  quoteAge: nul(Type.String({ maxLength: 40 })),
+  warnings: Type.Integer({ minimum: 0 }),
+  usageKnown: Type.Boolean(),
+  inputTokens: nul(Type.Integer({ minimum: 0 })),
+  outputTokens: nul(Type.Integer({ minimum: 0 })),
+  invalid: Type.Boolean(),
+}, { additionalProperties: false });
+
+export const RunListSchema = Type.Object({
+  runs: Type.Array(RunSummarySchema),
+  nextCursor: nul(Type.String({ maxLength: 240 })),
+}, { additionalProperties: false });
+
+export const AcceptedRunSchema = Type.Object({
+  runId: Id,
+  status: RunStatusSchema,
+  eventsUrl: Type.String({ maxLength: 160 }),
+  slateUrl: Type.String({ maxLength: 160 }),
+}, { additionalProperties: false });
+
+const LeagueInfoSchema = Type.Object({
+  label: Type.String({ maxLength: 80 }),
+  short: nul(Type.String({ maxLength: 20 })),
+  props: Type.Boolean(),
+  fanduelOnly: Type.Boolean(),
+}, { additionalProperties: false });
+
+export const CapabilitiesSchema = Type.Object({
+  schemaVersion: Type.Literal(1),
+  serverTime: Type.String({ maxLength: 40 }),
+  models: Type.Array(Type.Object({
+    id: Type.Union([Type.Literal('jev'), Type.Literal('tail-jev')]),
+    label: Type.String({ maxLength: 40 }),
+    configured: Type.Boolean(),
+    missing: Type.Array(Type.String({ maxLength: 40 })),
+  }, { additionalProperties: false })),
+  sources: Type.Array(Type.Object({
+    id: SourceSchema,
+    label: Type.String({ maxLength: 80 }),
+    live: Type.Boolean(),
+  }, { additionalProperties: false })),
+  sports: Type.Array(Type.Object({
+    label: Type.String({ maxLength: 40 }),
+    leagues: Type.Array(LeagueInfoSchema),
+  }, { additionalProperties: false })),
+  actions: Type.Array(Type.String({ maxLength: 40 })),
+  activeRunId: nul(Id),
+  latestRunId: nul(Id),
+  csrfToken: Type.String({ minLength: 16, maxLength: 128 }),
+  submissionTtlMs: Type.Integer({ minimum: 1 }),
+  clockSkewMs: Type.Integer({ minimum: 0 }),
+  curl: Type.Union([Type.Literal('present'), Type.Literal('missing')]),
+  storage: Type.Union([Type.Literal('ready'), Type.Literal('unavailable')]),
+}, { additionalProperties: false });
+
+export const SavedOddsSchema = Type.Object({
+  days: Type.Array(Type.Object({
+    day: Type.String({ maxLength: 10 }),
+    source: Type.String({ maxLength: 40 }),
+    sourceLabel: Type.String({ maxLength: 80 }),
+    slates: Type.Array(Type.Object({
+      sport: Type.String({ maxLength: 80 }),
+      games: Type.Integer({ minimum: 0 }),
+      from: nul(Type.String({ maxLength: 40 })),
+      to: nul(Type.String({ maxLength: 40 })),
+    }, { additionalProperties: false })),
+    props: Type.Integer({ minimum: 0 }),
+    f1Note: Type.String({ maxLength: 240 }),
+  }, { additionalProperties: false })),
+}, { additionalProperties: false });
+
+const CompareSideSchema = Type.Object({
+  id: Id,
+  label: Type.String({ maxLength: 120 }),
+  model: nul(Type.String({ maxLength: 40 })),
+  oddsDay: nul(Type.String({ maxLength: 40 })),
+  provenance: Type.Union([Type.Literal('structured'), Type.Literal('legacy'), Type.Literal('mixed')]),
+}, { additionalProperties: false });
+
+export const CompareSchema = Type.Object({
+  left: CompareSideSchema,
+  right: CompareSideSchema,
+  inputMismatch: Type.Array(Type.String({ maxLength: 300 })),
+  agreement: Type.Object({
+    comparable: Type.Integer({ minimum: 0 }),
+    agreed: Type.Integer({ minimum: 0 }),
+    rate: nul(Type.Number()),
+    reason: nul(Type.String({ maxLength: 300 })),
+  }, { additionalProperties: false }),
+  rows: Type.Array(Type.Object({
+    key: Type.String({ maxLength: 300 }),
+    state: Type.Union([
+      Type.Literal('comparable'),
+      Type.Literal('different-line'),
+      Type.Literal('different-evidence'),
+      Type.Literal('one-missing'),
+      Type.Literal('ambiguous'),
+      Type.Literal('incomparable'),
+    ]),
+    note: Type.String({ maxLength: 400 }),
+    left: nul(Type.Object({
+      label: Type.String({ maxLength: 240 }),
+      action: nul(Type.String({ maxLength: 40 })),
+      priceText: nul(Type.String({ maxLength: 20 })),
+      lineText: nul(Type.String({ maxLength: 80 })),
+      confidence: nul(Type.Number()),
+    }, { additionalProperties: false })),
+    right: nul(Type.Object({
+      label: Type.String({ maxLength: 240 }),
+      action: nul(Type.String({ maxLength: 40 })),
+      priceText: nul(Type.String({ maxLength: 20 })),
+      lineText: nul(Type.String({ maxLength: 80 })),
+      confidence: nul(Type.Number()),
+    }, { additionalProperties: false })),
+  }, { additionalProperties: false })),
+}, { additionalProperties: false });
+
+export const ProgressSchema = Type.Object({
+  runId: Id,
+  sequence: Type.Integer({ minimum: 1 }),
+  stage: Type.String({ maxLength: 40 }),
+  message: Type.String({ maxLength: 400 }),
+  sport: nul(Type.String({ maxLength: 40 })),
+  league: nul(Type.String({ maxLength: 80 })),
+  completed: nul(Type.Integer({ minimum: 0 })),
+  total: nul(Type.Integer({ minimum: 0 })),
+  at: Type.String({ maxLength: 40 }),
+  revision: Type.Integer({ minimum: 0 }),
+  terminal: Type.Boolean(),
+}, { additionalProperties: false });
+
+export const HealthSchema = Type.Object({
+  ok: Type.Boolean(),
+  storage: Type.Union([Type.Literal('ready'), Type.Literal('unavailable')]),
+  schemaVersion: Type.Literal(1),
+  curl: Type.Union([Type.Literal('present'), Type.Literal('missing')]),
+}, { additionalProperties: false });
+
+export type RunRequest = Static<typeof RunRequestSchema>;
+export type ApiError = Static<typeof ApiErrorSchema>;
+export type SlateDto = Static<typeof SlateSchema>;
+export type RowDto = Static<typeof RowSchema>;
+export type StructuredRowDto = Static<typeof StructuredRowSchema>;
+export type LegacyRowDto = Static<typeof LegacyRowSchema>;
+export type TicketDto = Static<typeof TicketSchema>;
+export type BoardDto = Static<typeof BoardSchema>;
+export type RunSummaryDto = Static<typeof RunSummarySchema>;
+export type CapabilitiesDto = Static<typeof CapabilitiesSchema>;
+export type SavedOddsDto = Static<typeof SavedOddsSchema>;
+export type CompareDto = Static<typeof CompareSchema>;
+export type ProgressDto = Static<typeof ProgressSchema>;
+export type RunStatus = Static<typeof RunStatusSchema>;
+export type AcceptedRun = Static<typeof AcceptedRunSchema>;

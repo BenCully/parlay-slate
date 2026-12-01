@@ -1,0 +1,85 @@
+import { mkdir } from 'node:fs/promises';
+import { dirname } from 'node:path';
+import type { RunContext, RunOutcome, ValidatedRunOptions } from '../core/context.js';
+import { writeAtomic } from '../scripts/snapshot.js';
+import type { SavedSlate } from '../shared/saved-slate.js';
+
+/** Test seam. Production never sets PARLAY_ENGINE=fake. It does not call a book or a model. */
+export async function runFake(options: ValidatedRunOptions, context: RunContext): Promise<RunOutcome> {
+  context.onProgress?.({ level: 'info', message: 'Test engine started.', stage: 'running', sport: 'Football', league: 'NFL', completed: 0, total: 1 });
+  await new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, 200);
+    context.signal.addEventListener('abort', () => {
+      clearTimeout(timer);
+      resolve();
+    }, { once: true });
+  });
+  if (context.signal.aborted) {
+    context.onProgress?.({ level: 'info', message: 'Test engine cancelled.', stage: 'cancelled' });
+    return { status: 'cancelled', slate: null, message: 'The run was cancelled.', problems: [] };
+  }
+  const saved: SavedSlate = {
+    schemaVersion: 1,
+    runId: context.runId,
+    status: 'succeeded',
+    startedAt: new Date().toISOString(),
+    savedAt: new Date().toISOString(),
+    model: options.model,
+    oddsSource: options.source,
+    ...(options.oddsDay ? { oddsDay: options.oddsDay } : {}),
+    title: 'Test engine slate',
+    groups: [],
+    sports: [{
+      label: 'Football',
+      leagues: [{
+        label: 'NFL',
+        short: 'NFL',
+        games: {
+          title: 'Test engine slate',
+          groups: [[['Harbor FC', 'Sat Nov 22, 1:00 PM', '-150', '60.0%', 'Ready 0.91', 'Take Harbor FC -150', 'Test engine. Not a book price.']]],
+          availability: 'ready',
+          decisions: [{
+            id: 'harbor:moneyline',
+            eventId: 'harbor-event',
+            market: 'moneyline',
+            matchup: 'Harbor FC vs Inland',
+            team: 'Harbor FC',
+            opponent: 'Inland',
+            player: null,
+            side: null,
+            point: null,
+            kickoff: '2026-11-22T18:00:00Z',
+            book: 'FanDuel',
+            americanPrice: -150,
+            implied: 0.6,
+            action: 'take',
+            actionLabel: 'Ready 0.91',
+            slip: 'Take Harbor FC -150',
+            comment: 'Test engine. Verification confidence is not a win probability.',
+            relevance: 0.9,
+            verdict: 'supported',
+            confidence: 0.91,
+            eligibility: 'Verify supports the win at 0.91, which clears 0.80.',
+            evidenceHash: 'testengine',
+            warning: null,
+          }],
+        },
+        props: { title: 'Player props', groups: [], note: 'Props were not requested for this test engine.', availability: 'empty' },
+      }],
+    }],
+  };
+  const body = `${JSON.stringify(saved, null, 2)}\n`;
+  await mkdir(dirname(context.paths.lastRun), { recursive: true });
+  await mkdir(`${context.paths.history}/${context.runId}`, { recursive: true });
+  await writeAtomic(context.paths.lastRun, body);
+  await writeAtomic(`${context.paths.history}/${context.runId}/slate.json`, body);
+  await writeAtomic(`${context.paths.history}/${context.runId}/manifest.json`, `${JSON.stringify({
+    runId: context.runId,
+    status: 'succeeded',
+    options,
+    startedAt: saved.startedAt,
+    savedAt: saved.savedAt,
+  }, null, 2)}\n`);
+  context.onProgress?.({ level: 'info', message: 'Test engine finished.', stage: 'finished', completed: 1, total: 1 });
+  return { status: 'succeeded', slate: saved, message: '', problems: [] };
+}

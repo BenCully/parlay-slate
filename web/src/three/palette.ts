@@ -1,0 +1,42 @@
+/** Artwork colors shared by the sculptures and the still illustrations. */
+export const INK = {
+  night: '#151d26',
+  graphite: '#10161c',
+  plinth: '#12181f',
+  raised: '#1c2733',
+  leather: '#8d4e32',
+  leatherDeep: '#6b3a26',
+  lace: '#f3e6cf',
+  yard: '#d7c7a2',
+  mint: '#72e6ba',
+  ball: '#f4f1e8',
+  panel: '#1c2430',
+  pitch: '#1c6b45',
+  pitchDeep: '#123828',
+  paint: '#d5e8da',
+  fieldFootball: '#2a221c',
+  fieldHockey: '#1a2836',
+  fieldBasketball: '#2a2118',
+  fieldBaseball: '#1c221c',
+  fieldF1: '#16181c',
+  puckSide: '#161b22',
+  puckTop: '#2c3444',
+  ice: '#78bfff',
+  orange: '#e0702f',
+  channel: '#2a211c',
+  court: '#c9a36a',
+  baseball: '#f4f1ea',
+  stitch: '#e23b3b',
+  chalk: '#e7e1d6',
+  rubber: '#23282f',
+  sidewall: '#1a1e24',
+  hub: '#8e99a8',
+  rim: '#d5dbe3',
+  coral: '#f28f91',
+  text: '#f3f7fa',
+  mute: '#a7b5c5',
+} as const;
+
+export function hexColor(hex: string) {
+  return Number.parseInt(hex.slice(1), 16);
+}

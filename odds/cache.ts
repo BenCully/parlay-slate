@@ -228,7 +228,10 @@ export function setOddsFresh(fresh: boolean) {
 }
 
 function cacheDir() {
-  return process.env.ODDS_CACHE_DIR || fileURLToPath(new URL('../odds-cache/', import.meta.url));
+  if (process.env.ODDS_CACHE_DIR) return process.env.ODDS_CACHE_DIR;
+  const root = process.env.PARLAY_DATA_ROOT?.trim();
+  if (root) return `${root.replace(/\/$/, '')}/odds-cache`;
+  return fileURLToPath(new URL('../odds-cache/', import.meta.url));
 }
 
 export function cacheBypass() {

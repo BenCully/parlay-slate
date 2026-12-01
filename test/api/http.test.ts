@@ -1,0 +1,136 @@
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { createApp } from '../../server/app.js';
+
+const SECRET = 'synthetic-typesafe-key-do-not-leak';
+
+async function listen() {
+  const root = await mkdtemp(join(tmpdir(), 'parlay-web-'));
+  await mkdir(join(root, 'runs'), { recursive: true });
+  const previous = process.env.TYPESAFE_API_KEY;
+  const previousOdds = process.env.ODDS_CACHE_DIR;
+  const previousEspn = process.env.ESPN_CACHE_DIR;
+  const previousRoot = process.env.PARLAY_DATA_ROOT;
+  process.env.TYPESAFE_API_KEY = SECRET;
+  delete process.env.ODDS_CACHE_DIR;
+  delete process.env.ESPN_CACHE_DIR;
+  const app = await createApp({ dataRoot: root, engine: 'fake', heartbeatMs: 1000 });
+  await app.listen({ host: '127.0.0.1', port: 0 });
+  const address = app.server.address();
+  const port = address && typeof address === 'object' ? address.port : 0;
+  const base = `http://127.0.0.1:${port}`;
+  return {
+    app,
+    base,
+    root,
+    async close() {
+      await app.close();
+      if (previous == null) delete process.env.TYPESAFE_API_KEY;
+      else process.env.TYPESAFE_API_KEY = previous;
+      if (previousOdds == null) delete process.env.ODDS_CACHE_DIR;
+      else process.env.ODDS_CACHE_DIR = previousOdds;
+      if (previousEspn == null) delete process.env.ESPN_CACHE_DIR;
+      else process.env.ESPN_CACHE_DIR = previousEspn;
+      if (previousRoot == null) delete process.env.PARLAY_DATA_ROOT;
+      else process.env.PARLAY_DATA_ROOT = previousRoot;
+      await rm(root, { recursive: true, force: true });
+    },
+  };
+}
+
+async function session(base: string) {
+  const response = await fetch(`${base}/api/v1/bootstrap`, { headers: { host: new URL(base).host } });
+  const body = await response.json() as { csrfToken: string; latestRunId: string | null };
+  const cookie = (response.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
+  return { token: body.csrfToken, cookie, body };
+}
+
+test('reads do not call the network and legacy text is not parsed into a price', async () => {
+  const server = await listen();
+  const calls: string[] = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url.startsWith(server.base)) return original(input);
+    calls.push(url);
+    throw new Error('external fetch');
+  };
+  try {
+    await writeFile(join(server.root, 'runs', 'last-run.json'), JSON.stringify({
+      savedAt: '2026-11-15T18:00:00.000Z',
+      model: 'jev',
+      oddsSource: 'books',
+      title: 'NFL',
+      groups: [[['Chiefs', '-150', '60.0%', 'Pass', 'Take Chiefs -150', 'stored']]],
+    }));
+    const opened = await session(server.base);
+    assert.equal(calls.length, 0);
+    assert.equal(opened.body.latestRunId?.startsWith('file_'), true);
+    const slate = await original(`${server.base}/api/v1/runs/${opened.body.latestRunId}/slate`, { headers: { host: new URL(server.base).host } });
+    const text = await slate.text();
+    assert.equal(text.includes(SECRET), false);
+    assert.equal(text.includes('americanPrice'), false);
+    assert.match(text, /Take Chiefs -150/);
+    assert.match(text, /not recorded|Stored decision text|configured source is all books/i);
+    const hostile = await original(`${server.base}/api/v1/runs/..%2F..%2F.env`, { headers: { host: new URL(server.base).host } });
+    assert.equal(hostile.status, 404);
+    const badHost = await new Promise<number>((resolve, reject) => {
+      const req = http.request({
+        hostname: '127.0.0.1',
+        port: new URL(server.base).port,
+        path: '/api/v1/health',
+        headers: { host: 'evil.example' },
+      }, (res) => {
+        res.resume();
+        resolve(res.statusCode ?? 0);
+      });
+      req.on('error', reject);
+      req.end();
+    });
+    assert.equal(badHost, 400);
+  } finally {
+    globalThis.fetch = original;
+    await server.close();
+  }
+});
+
+test('a submission key starts one fake run and a repeat does not start another', async () => {
+  const server = await listen();
+  try {
+    const opened = await session(server.base);
+    const key = `t${Date.now()}.abcDEF123456`;
+    const body = { mode: 'current', model: 'jev', source: 'books', scope: { type: 'all' }, includeProps: false, fresh: false };
+    const post = () => fetch(`${server.base}/api/v1/runs`, {
+      method: 'POST',
+      headers: {
+        host: new URL(server.base).host,
+        origin: server.base,
+        'content-type': 'application/json',
+        'x-csrf-token': opened.token,
+        cookie: opened.cookie,
+        'idempotency-key': key,
+      },
+      body: JSON.stringify(body),
+    });
+    const denied = await fetch(`${server.base}/api/v1/runs`, {
+      method: 'POST',
+      headers: { host: new URL(server.base).host, origin: 'https://evil.example', 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    assert.equal(denied.status, 403);
+    const first = await post();
+    assert.equal(first.status, 202);
+    const started = await first.json() as { runId: string };
+    const second = await post();
+    const again = await second.json() as { runId: string };
+    assert.equal(again.runId, started.runId);
+    const text = JSON.stringify(again);
+    assert.equal(text.includes(SECRET), false);
+  } finally {
+    await server.close();
+  }
+});

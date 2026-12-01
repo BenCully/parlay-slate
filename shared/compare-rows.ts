@@ -1,0 +1,177 @@
+import type { CompareDto, RowDto, SlateDto } from './contracts.js';
+import { decisionKey, legacyKey } from './legacy.js';
+
+type Side = NonNullable<CompareDto['rows'][number]['left']>;
+
+function sideOf(row: RowDto): Side {
+  if (row.legacy) {
+    return {
+      label: [row.team, row.player, row.marketText].filter(Boolean).join(' · '),
+      action: null,
+      priceText: null,
+      lineText: row.lineText,
+      confidence: null,
+    };
+  }
+  const line = row.point == null ? row.side : `${row.side ?? ''} ${row.point}`.trim();
+  return {
+    label: [row.matchup, row.player, row.market].filter(Boolean).join(' · '),
+    action: row.action,
+    priceText: row.priceText,
+    lineText: line || null,
+    confidence: row.confidence,
+  };
+}
+
+function pushMap(map: Map<string, RowDto[]>, key: string, row: RowDto) {
+  const list = map.get(key) ?? [];
+  list.push(row);
+  map.set(key, list);
+}
+
+function indexRows(slate: SlateDto) {
+  const structured = new Map<string, RowDto[]>();
+  const legacy = new Map<string, RowDto[]>();
+  for (const sport of slate.sports) {
+    for (const league of sport.leagues) {
+      for (const row of [...league.games.rows, ...league.props.rows]) {
+        if (row.legacy) pushMap(legacy, legacyKey(row), row);
+        else {
+          const key = decisionKey(row);
+          if (key) pushMap(structured, key, row);
+        }
+      }
+    }
+  }
+  return { structured, legacy };
+}
+
+function mismatch(left: SlateDto, right: SlateDto) {
+  const notes: string[] = [];
+  if ((left.oddsDay ?? '') !== (right.oddsDay ?? '')) notes.push('The odds days differ.');
+  if ((left.oddsSource ?? '') !== (right.oddsSource ?? '')) notes.push('The odds sources differ.');
+  if ((left.model ?? '') !== (right.model ?? '')) notes.push('The models differ.');
+  const leftScope = left.sports.map((sport) => sport.label).join(', ');
+  const rightScope = right.sports.map((sport) => sport.label).join(', ');
+  if (leftScope !== rightScope) notes.push('The saved sports differ.');
+  return notes;
+}
+
+/**
+ * Join on canonical event and selection ids.
+ * Legacy rows join only when team, date, market, and line text are unique on each side.
+ */
+export function compareSlates(left: SlateDto, right: SlateDto, labels: { left: string; right: string }): CompareDto {
+  const a = indexRows(left);
+  const b = indexRows(right);
+  const rows: CompareDto['rows'] = [];
+  const seen = new Set<string>();
+  let comparable = 0;
+  let agreed = 0;
+  let evidenceMissing = false;
+
+  const take = (key: string, leftRows: RowDto[] | undefined, rightRows: RowDto[] | undefined, kind: 'structured' | 'legacy') => {
+    seen.add(key);
+    const leftAmbiguous = (leftRows?.length ?? 0) > 1;
+    const rightAmbiguous = (rightRows?.length ?? 0) > 1;
+    if (leftAmbiguous || rightAmbiguous) {
+      rows.push({
+        key,
+        state: 'ambiguous',
+        note: 'More than one saved row shares this identity, so they are not matched.',
+        left: leftRows?.[0] ? sideOf(leftRows[0]) : null,
+        right: rightRows?.[0] ? sideOf(rightRows[0]) : null,
+      });
+      return;
+    }
+    const leftRow = leftRows?.[0];
+    const rightRow = rightRows?.[0];
+    if (!leftRow || !rightRow) {
+      rows.push({
+        key,
+        state: 'one-missing',
+        note: leftRow ? 'Only the left save has this row.' : 'Only the right save has this row.',
+        left: leftRow ? sideOf(leftRow) : null,
+        right: rightRow ? sideOf(rightRow) : null,
+      });
+      return;
+    }
+    if (kind === 'legacy' || leftRow.legacy || rightRow.legacy) {
+      rows.push({
+        key,
+        state: 'incomparable',
+        note: 'Legacy text cannot be compared as the same decision. The stored cells are shown side by side.',
+        left: sideOf(leftRow),
+        right: sideOf(rightRow),
+      });
+      return;
+    }
+    if (!leftRow.evidenceHash || !rightRow.evidenceHash) evidenceMissing = true;
+    if (leftRow.evidenceHash && rightRow.evidenceHash && leftRow.evidenceHash !== rightRow.evidenceHash) {
+      rows.push({
+        key,
+        state: 'different-evidence',
+        note: 'The stored evidence differs, so this row is left out of agreement.',
+        left: sideOf(leftRow),
+        right: sideOf(rightRow),
+      });
+      return;
+    }
+    const lineDiffers = leftRow.priceText !== rightRow.priceText || leftRow.point !== rightRow.point || leftRow.side !== rightRow.side;
+    if (lineDiffers) {
+      rows.push({
+        key,
+        state: 'different-line',
+        note: 'The posted price or line differs. Action is shown for each save.',
+        left: sideOf(leftRow),
+        right: sideOf(rightRow),
+      });
+      return;
+    }
+    const sameAction = leftRow.action === rightRow.action;
+    comparable += 1;
+    if (sameAction) agreed += 1;
+    rows.push({
+      key,
+      state: 'comparable',
+      note: sameAction ? 'Same selection, line, and action.' : 'Same selection and line. The actions differ.',
+      left: sideOf(leftRow),
+      right: sideOf(rightRow),
+    });
+  };
+
+  if (a.structured.size || b.structured.size) {
+    const keys = new Set([...a.structured.keys(), ...b.structured.keys()]);
+    for (const key of keys) take(key, a.structured.get(key), b.structured.get(key), 'structured');
+  } else {
+    const keys = new Set([...a.legacy.keys(), ...b.legacy.keys()]);
+    for (const key of keys) take(`legacy:${key}`, a.legacy.get(key), b.legacy.get(key), 'legacy');
+  }
+
+  const inputMismatch = mismatch(left, right);
+  let reason: string | null = null;
+  let rate: number | null = null;
+  if (evidenceMissing) reason = 'Evidence identity was not recorded on every compared row, so agreement is not shown.';
+  else if (!comparable) reason = 'No rows were comparable, so agreement is not shown.';
+  else rate = agreed / comparable;
+
+  return {
+    left: {
+      id: left.runId,
+      label: labels.left,
+      model: left.model,
+      oddsDay: left.oddsDay,
+      provenance: left.provenance,
+    },
+    right: {
+      id: right.runId,
+      label: labels.right,
+      model: right.model,
+      oddsDay: right.oddsDay,
+      provenance: right.provenance,
+    },
+    inputMismatch,
+    agreement: { comparable: evidenceMissing ? 0 : comparable, agreed: evidenceMissing ? 0 : agreed, rate: evidenceMissing ? null : rate, reason },
+    rows,
+  };
+}

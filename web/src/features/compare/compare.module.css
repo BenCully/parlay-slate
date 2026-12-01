@@ -1,0 +1,32 @@
+.filters { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
+.filters label { display: grid; gap: 4px; flex: 1 1 220px; color: var(--muted); font-size: 13px; }
+.filters select {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--rail);
+  color: var(--text);
+}
+.dim { opacity: 0.55; }
+.list { display: grid; gap: 10px; }
+.card {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.side { margin: 0; color: var(--faint); font-size: 12px; }
+.line { margin: 0; overflow-wrap: anywhere; }
+.note { margin: 0; color: var(--muted); font-size: 14px; }
+
+@media (max-width: 720px) {
+  .pair { grid-template-columns: minmax(0, 1fr); }
+}

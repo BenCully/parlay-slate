@@ -2,6 +2,44 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-11-22T09:36:38Z
+
+### Night desk
+
+The browser app is a dark sports desk instead of the gold glass panels. Slate, Runs, Compare, Saved odds, and Settings share one shell. Decisions are compact rows, with one detail dialog. A live progress panel and Cancel appear only while a run is starting, running, or cancelling.
+
+Motion is System, Reduced, or Full, stored in the browser as `parlay-motion`. 3D visuals are a separate `parlay-3d` switch. Pause is for the session. The full-screen backdrop is gone. Games and Props show one sport scene, and Tickets show the selected ticket's legs. Three.js loads in its own file after the page is readable. With 3D off, or when WebGL fails, the still illustration stays in the same frame.
+
+The Vite dev proxy reads `PARLAY_API_ORIGIN` when a second local API is not on port 8787. The default is still `http://127.0.0.1:8787`.
+
+## 2026-11-22T08:12:35Z
+
+### Liquid glass
+
+The browser panels, rail, tabs, chips, search bar, and decision cards are translucent glass. A highlight follows the pointer across each pane, and the Three.js field shows through the blur. The slate text and controls are the same.
+
+## 2026-11-22T08:09:00Z
+
+### Three.js streamers
+
+The browser backdrop is a Three.js scene: a gold grid, drifting dust, and three ribbons that follow the pointer. Sparks shed off the cursor. Scroll still shifts the camera. `prefers-reduced-motion` draws one still frame and skips the trail. The slate controls stay HTML on top of the canvas.
+
+## 2026-11-22T07:40:00Z
+
+### Browser motion
+
+The local browser app now has a fixed night-field backdrop. Mouse movement and page scroll move the lights, yard line, and grid at different speeds. Cards, tabs, and the gold action button animate in. `prefers-reduced-motion` still turns the motion off. The slate text and the run controls are unchanged.
+
+## 2026-11-22T07:18:23Z
+
+### Browser app
+
+`npm run dev:web` starts the local API and the Vite app at http://127.0.0.1:5173. `npm run build:web` then `npm run web` serves the built app and the API together on http://127.0.0.1:8787. The CLI is unchanged: `npm start` still opens the launcher, and the slate lock is still held through the terminal screen.
+
+The browser reads saved slates, history, compare, and saved odds without calling a book or a model. Start analysis is a form submission. One run is admitted at a time across the browser and the CLI. A repeated submission key returns the same run. Closing the tab does not cancel the worker. Legacy saves stay stored text: slip strings are not parsed into prices or probabilities. New runs also store structured decisions beside the existing cells. `runs/history/<runId>/` is the immutable copy. The same-day snapshot alias is still `snapshots/<day>-<model>.json`, and a cancelled run does not replace it.
+
+The server binds to 127.0.0.1. Mutations need the local Origin, JSON, and the session token from bootstrap. Data stays under the repository, or `PARLAY_DATA_ROOT` when that is set, including after the server is compiled. Credentials stay in `.env`. The page names a missing variable and does not show its value.
+
 ## 2026-11-20T22:54:20Z
 
 ### Odds date and kickoff column

@@ -1,5 +1,6 @@
 // Championship form for one Formula 1 driver. ESPN's standings page, no key.
 // A miss leaves a short brief so the race still reaches the decision model.
+import { linkedTimeout, rethrowIfStopped } from '../../core/progress.js';
 import { readEspnCache, writeEspnCache } from '../../espn/cache.js';
 import { nameKey, type EvidenceLeg, type GameBrief, type SideBrief } from '../../espn/evidence.js';
 
@@ -108,8 +109,9 @@ async function fetchDrivers() {
   if (cached !== undefined) return driverLines(cached);
   let res: Response;
   try {
-    res = await fetch(STANDINGS, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    res = await fetch(STANDINGS, { signal: linkedTimeout(TIMEOUT_MS) });
   } catch (error) {
+    rethrowIfStopped(error);
     const name = error instanceof Error ? error.name : '';
     console.error(name === 'TimeoutError' || name === 'AbortError'
       ? 'ESPN Formula 1 standings timed out.'

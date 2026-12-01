@@ -1,0 +1,363 @@
+import type { BoardDto, LegacyRowDto, RowDto, SlateDto, StructuredRowDto, TicketDto } from './contracts.js';
+import { textHash } from './hash.js';
+import type { SavedBoard, SavedDecision, SavedSlate, SavedSport, SavedTicket } from './saved-slate.js';
+import { rowsHaveDate, sportsOf } from './saved-slate.js';
+import { easternDay, kickoffLabel, quoteAge } from './time.js';
+
+const GAME_DATED = ['Team', 'Date', 'Price', 'Market', 'Decision', 'Slip', 'Comment'];
+const GAME_PLAIN = ['Team', 'Price', 'Market', 'Decision', 'Slip', 'Comment'];
+const PROP_DATED = ['Team', 'Date', 'Player', 'Line', 'Decision', 'Slip', 'Comment'];
+const PROP_PLAIN = ['Team', 'Player', 'Line', 'Decision', 'Slip', 'Comment'];
+const TICKET_COLUMNS = ['Hit', 'Payout', 'Ticket', 'Comment'];
+
+export type SavedLoad =
+  | { ok: true; slate: SavedSlate }
+  | { ok: false; message: string };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isGroups(value: unknown): value is string[][][] {
+  if (!Array.isArray(value)) return false;
+  return value.every((group) => Array.isArray(group) && group.every((row) => (
+    Array.isArray(row) && row.every((cell) => typeof cell === 'string')
+  )));
+}
+
+function isBoard(value: unknown): value is SavedBoard {
+  if (!isRecord(value) || typeof value.title !== 'string' || !isGroups(value.groups)) return false;
+  if (value.note != null && typeof value.note !== 'string') return false;
+  if (value.ticketGroups != null && !isGroups(value.ticketGroups)) return false;
+  if (value.decisions != null && !Array.isArray(value.decisions)) return false;
+  if (value.tickets != null && !Array.isArray(value.tickets)) return false;
+  return true;
+}
+
+function isDecision(value: unknown): value is SavedDecision {
+  if (!isRecord(value)) return false;
+  return typeof value.id === 'string'
+    && typeof value.eventId === 'string'
+    && typeof value.market === 'string'
+    && typeof value.team === 'string'
+    && typeof value.action === 'string'
+    && typeof value.slip === 'string';
+}
+
+/** Read an old or new save. Does not invent event ids, prices, or probabilities from slip text. */
+export function loadSavedSlate(value: unknown): SavedLoad {
+  if (!isRecord(value)) return { ok: false, message: 'This saved file is not a slate object.' };
+  if (value.savedAt != null && typeof value.savedAt !== 'string') return { ok: false, message: 'This saved file has an unreadable savedAt.' };
+  if (value.groups != null && !isGroups(value.groups)) return { ok: false, message: 'This saved file has unreadable game rows.' };
+  if (value.ticketGroups != null && !isGroups(value.ticketGroups)) return { ok: false, message: 'This saved file has unreadable tickets.' };
+  if (value.sports != null) {
+    if (!Array.isArray(value.sports)) return { ok: false, message: 'This saved file has an unreadable sports list.' };
+    for (const sport of value.sports) {
+      if (!isRecord(sport) || typeof sport.label !== 'string') return { ok: false, message: 'This saved file has an unreadable sport.' };
+      if (sport.leagues != null) {
+        if (!Array.isArray(sport.leagues)) return { ok: false, message: 'This saved file has an unreadable league list.' };
+        for (const league of sport.leagues) {
+          if (!isRecord(league) || typeof league.label !== 'string' || !isBoard(league.games) || !isBoard(league.props)) {
+            return { ok: false, message: 'This saved file has an unreadable league board.' };
+          }
+        }
+      }
+      if (sport.games != null && !isBoard(sport.games)) return { ok: false, message: 'This saved file has an unreadable games board.' };
+      if (sport.props != null && !isBoard(sport.props)) return { ok: false, message: 'This saved file has an unreadable props board.' };
+    }
+  }
+  if (value.groups == null && value.sports == null) return { ok: false, message: 'This saved file has no board.' };
+  const slate = value as SavedSlate;
+  if (!slate.savedAt) slate.savedAt = '';
+  if (!slate.groups) slate.groups = [];
+  if (!slate.title) slate.title = '';
+  return { ok: true, slate };
+}
+
+function cell(row: string[], index: number) {
+  return row[index] ?? '';
+}
+
+function legacyGameRow(row: string[], dated: boolean, id: string): LegacyRowDto {
+  const columns = dated ? GAME_DATED : GAME_PLAIN;
+  const dateAt = dated ? 1 : -1;
+  const priceAt = dated ? 2 : 1;
+  const marketAt = dated ? 3 : 2;
+  const decisionAt = dated ? 4 : 3;
+  const slipAt = dated ? 5 : 4;
+  const commentAt = dated ? 6 : 5;
+  return {
+    legacy: true,
+    id,
+    columns,
+    cells: row,
+    team: cell(row, 0),
+    dateText: dateAt >= 0 ? cell(row, dateAt) : null,
+    player: null,
+    lineText: cell(row, priceAt) || null,
+    marketText: cell(row, marketAt) || null,
+    decisionText: cell(row, decisionAt),
+    slipText: cell(row, slipAt),
+    commentText: cell(row, commentAt),
+  };
+}
+
+function legacyPropRow(row: string[], dated: boolean, id: string): LegacyRowDto {
+  const columns = dated ? PROP_DATED : PROP_PLAIN;
+  const dateAt = dated ? 1 : -1;
+  const playerAt = dated ? 2 : 1;
+  const lineAt = dated ? 3 : 2;
+  const decisionAt = dated ? 4 : 3;
+  const slipAt = dated ? 5 : 4;
+  const commentAt = dated ? 6 : 5;
+  return {
+    legacy: true,
+    id,
+    columns,
+    cells: row,
+    team: cell(row, 0),
+    dateText: dateAt >= 0 ? cell(row, dateAt) : null,
+    player: cell(row, playerAt) || null,
+    lineText: cell(row, lineAt) || null,
+    marketText: null,
+    decisionText: cell(row, decisionAt),
+    slipText: cell(row, slipAt),
+    commentText: cell(row, commentAt),
+  };
+}
+
+function priceText(price: number | null) {
+  if (price == null || !Number.isFinite(price)) return null;
+  return `${price > 0 ? '+' : ''}${price}`;
+}
+
+function structuredRow(decision: SavedDecision, timeZone: string): StructuredRowDto {
+  const confidence = typeof decision.confidence === 'number' ? decision.confidence : null;
+  return {
+    legacy: false,
+    id: decision.id,
+    eventId: decision.eventId,
+    market: decision.market,
+    matchup: decision.matchup,
+    team: decision.team,
+    opponent: decision.opponent,
+    player: decision.player,
+    side: decision.side,
+    point: decision.point,
+    kickoff: decision.kickoff,
+    kickoffLabel: kickoffLabel(decision.kickoff, timeZone),
+    book: decision.book,
+    americanPrice: decision.americanPrice,
+    priceText: priceText(decision.americanPrice),
+    implied: decision.implied,
+    action: decision.action,
+    actionLabel: decision.actionLabel,
+    slip: decision.slip,
+    comment: decision.comment,
+    relevance: decision.relevance,
+    verdict: decision.verdict,
+    confidence,
+    confidenceMeaning: confidence == null ? 'not-recorded' : 'verification-confidence',
+    eligibility: decision.eligibility,
+    evidenceHash: decision.evidenceHash,
+    warning: decision.warning,
+  };
+}
+
+function legacyTicket(group: string[][], index: number): TicketDto {
+  const row = group[0] ?? [];
+  return {
+    legacy: true,
+    id: `legacy-ticket-${index + 1}`,
+    summary: row[2] ?? '',
+    legs: [],
+    marketProduct: null,
+    decimalProduct: null,
+    assumptions: [
+      'Stored ticket text. The book, quote time, and event id were not recorded on this save.',
+      'The hit and payout cells are the text that was saved. They are not recalculated here.',
+    ],
+    comment: row[3] ?? null,
+  };
+}
+
+function structuredTicket(ticket: SavedTicket): TicketDto {
+  return {
+    legacy: false,
+    id: ticket.id,
+    summary: ticket.legs.map((leg) => {
+      const price = priceText(leg.americanPrice);
+      return price ? `${leg.team} ${price}` : leg.team;
+    }).join(' + '),
+    legs: ticket.legs.map((leg) => ({
+      team: leg.team,
+      priceText: priceText(leg.americanPrice),
+      book: leg.book,
+      kickoff: leg.kickoff,
+      eventId: leg.eventId,
+    })),
+    marketProduct: ticket.marketProduct,
+    decimalProduct: ticket.decimalProduct,
+    assumptions: ticket.assumptions,
+    comment: ticket.comment,
+  };
+}
+
+function boardRows(board: SavedBoard, kind: 'games' | 'props', prefix: string, timeZone: string): RowDto[] {
+  const decisions = (board.decisions ?? []).filter(isDecision);
+  if (decisions.length) return decisions.map((decision) => structuredRow(decision, timeZone));
+  const dated = rowsHaveDate(board.groups);
+  return board.groups.flatMap((group, groupIndex) => group.map((row, rowIndex) => {
+    const id = `${prefix}-${groupIndex + 1}-${rowIndex + 1}`;
+    return kind === 'props' ? legacyPropRow(row, dated, id) : legacyGameRow(row, dated, id);
+  }));
+}
+
+function boardDto(board: SavedBoard | undefined, kind: 'games' | 'props', prefix: string, timeZone: string, now: number): BoardDto {
+  const source = board ?? { title: kind === 'props' ? 'Props' : 'Games', groups: [] };
+  const decisions = (source.decisions ?? []).filter(isDecision);
+  const tickets = kind === 'games'
+    ? (source.tickets?.length
+      ? source.tickets.map(structuredTicket)
+      : (source.ticketGroups ?? []).map(legacyTicket))
+    : [];
+  return {
+    title: source.title,
+    note: source.note ?? null,
+    kind,
+    rows: boardRows(source, kind, prefix, timeZone),
+    tickets,
+    quoteAt: source.oddsAt ?? null,
+    quoteAge: quoteAge(source.oddsAt, now),
+    cached: typeof source.cached === 'boolean' ? source.cached : null,
+    sourceHealth: 'not-recorded',
+    booksAnswered: null,
+  };
+}
+
+export function sourceLabel(source: string | null | undefined) {
+  if (source === 'fanduel') return 'FanDuel';
+  if (source === 'draftkings') return 'DraftKings';
+  if (source === 'betmgm') return 'BetMGM';
+  if (source === 'caesars') return 'Caesars';
+  if (source === 'books') return 'All books';
+  if (source === 'the-odds-api') return 'The Odds API';
+  return null;
+}
+
+export function modelLabel(model: string | null | undefined) {
+  if (model === 'jev') return 'Jev';
+  if (model === 'tail-jev' || model === 'autojev') return 'Tail-Jev';
+  return null;
+}
+
+function provenanceOf(sports: SavedSport[], dtoSports: SlateDto['sports']): SlateDto['provenance'] {
+  let structured = 0;
+  let legacy = 0;
+  for (const sport of dtoSports) {
+    for (const league of sport.leagues) {
+      for (const row of [...league.games.rows, ...league.props.rows]) {
+        if (row.legacy) legacy += 1;
+        else structured += 1;
+      }
+    }
+  }
+  if (structured && legacy) return 'mixed';
+  if (structured) return 'structured';
+  if (legacy || sports.length) return 'legacy';
+  return 'legacy';
+}
+
+function countsOf(slate: SlateDto): SlateDto['counts'] {
+  if (slate.provenance !== 'structured') {
+    return { favorites: null, take: null, lean: null, pass: null, noCall: null, tickets: null, legacy: true };
+  }
+  const counts = { favorites: 0, take: 0, lean: 0, pass: 0, noCall: 0, tickets: 0, legacy: false };
+  for (const sport of slate.sports) {
+    for (const league of sport.leagues) {
+      counts.tickets += league.games.tickets.length;
+      for (const row of [...league.games.rows, ...league.props.rows]) {
+        if (row.legacy) continue;
+        if (row.market === 'moneyline') counts.favorites += 1;
+        if (row.action === 'take') counts.take += 1;
+        else if (row.action === 'lean') counts.lean += 1;
+        else if (row.action === 'pass' || row.action === 'dropped') counts.pass += 1;
+        else counts.noCall += 1;
+      }
+    }
+  }
+  return counts;
+}
+
+export type SlateViewOptions = {
+  runId: string;
+  revision?: number;
+  timeZone?: string;
+  now?: number;
+};
+
+/** Adapt a save for the browser. Legacy rows keep their stored text and do not gain numeric fields. */
+export function slateDto(saved: SavedSlate, options: SlateViewOptions): SlateDto {
+  const timeZone = options.timeZone === 'local' ? Intl.DateTimeFormat().resolvedOptions().timeZone : 'America/New_York';
+  const now = options.now ?? Date.now();
+  const sports = sportsOf(saved);
+  const dtoSports = sports.map((sport) => ({
+    label: sport.label,
+    leagues: (sport.leagues ?? [{
+      label: sport.label,
+      short: undefined,
+      games: sport.games ?? { title: sport.label, groups: [] },
+      props: sport.props ?? { title: 'Props', groups: [] },
+    }]).map((league) => ({
+      label: league.label,
+      short: league.short ?? null,
+      games: boardDto(league.games, 'games', `${sport.label}-${league.label}-games`, timeZone, now),
+      props: boardDto(league.props, 'props', `${sport.label}-${league.label}-props`, timeZone, now),
+    })),
+  }));
+  const provenance = provenanceOf(sports, dtoSports);
+  const warnings: string[] = [];
+  if (provenance !== 'structured') {
+    warnings.push('This save stores decision text. Relevance, verification confidence, and book quotes were not recorded as numbers.');
+  }
+  if (saved.oddsSource === 'books') {
+    warnings.push('The configured source is all books. Which books answered was not recorded on this save.');
+  }
+  if (saved.oddsDay) {
+    warnings.push(`Prices are the odds saved on ${saved.oddsDay} (Eastern). Evidence may be current. This is not a frozen backtest.`);
+  }
+  const slate: SlateDto = {
+    runId: options.runId,
+    revision: options.revision ?? 0,
+    savedAt: saved.savedAt,
+    status: saved.status ?? 'stored',
+    model: saved.model ?? null,
+    modelLabel: modelLabel(saved.model),
+    oddsSource: saved.oddsSource ?? null,
+    oddsSourceLabel: sourceLabel(saved.oddsSource),
+    oddsDay: saved.oddsDay ?? (saved.oddsAt || saved.savedAt ? easternDay(saved.oddsAt || saved.savedAt) : null),
+    oddsAt: saved.oddsAt ?? null,
+    provenance,
+    sports: dtoSports,
+    counts: { favorites: null, take: null, lean: null, pass: null, noCall: null, tickets: null, legacy: true },
+    warnings,
+  };
+  slate.counts = countsOf(slate);
+  return slate;
+}
+
+export function decisionKey(row: RowDto) {
+  if (row.legacy) return null;
+  return [row.eventId, row.market, row.player ?? '', row.side ?? '', row.point ?? ''].join('|');
+}
+
+export function legacyKey(row: LegacyRowDto) {
+  return [row.dateText ?? '', row.team.trim().toLowerCase(), row.player ?? '', row.marketText ?? '', row.lineText ?? ''].join('|');
+}
+
+export function evidenceIdentity(row: RowDto) {
+  if (row.legacy) return null;
+  return row.evidenceHash;
+}
+
+export { textHash };

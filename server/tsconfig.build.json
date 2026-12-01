@@ -1,0 +1,23 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "../build",
+    "rootDir": "..",
+    "sourceMap": true
+  },
+  "include": [
+    "../server/**/*.ts",
+    "../core/**/*.ts",
+    "../shared/**/*.ts",
+    "../scripts/**/*.ts",
+    "../slate/**/*.ts",
+    "../props/**/*.ts",
+    "../decisions/**/*.ts",
+    "../odds/**/*.ts",
+    "../espn/**/*.ts",
+    "../sports/**/*.ts",
+    "../ui/**/*.ts"
+  ],
+  "exclude": ["../node_modules", "../web", "../test", "../build"]
+}
