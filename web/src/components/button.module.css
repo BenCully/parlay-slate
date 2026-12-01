@@ -5,6 +5,7 @@
   gap: 8px;
   min-height: 44px;
   min-width: 44px;
+  max-width: 100%;
   padding: 0 14px;
   border: 1px solid transparent;
   border-radius: var(--radius-control);
@@ -12,22 +13,50 @@
   font-weight: 650;
   line-height: 1.2;
   text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
-  transition: background var(--dur-hover) var(--ease-out), border-color var(--dur-hover) var(--ease-out), transform var(--dur-press) var(--ease-out);
+  transition: border-color var(--dur-hover) var(--ease-out), transform var(--dur-press) var(--ease-out);
 }
 
 .button:disabled { cursor: not-allowed; opacity: 0.55; }
 
-.primary { background: var(--accent); color: var(--accent-ink); }
-.primary:hover:not(:disabled) { filter: brightness(1.05); }
-.ghost {
-  background: var(--panel);
-  color: var(--text);
-  border-color: var(--border);
+.primary {
+  position: relative;
+  overflow: hidden;
+  background: var(--accent);
+  color: var(--accent-ink);
 }
-.ghost:hover:not(:disabled) { border-color: var(--border-strong); background: var(--raised); }
+
+.primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 28%, rgba(255, 255, 255, 0.48) 50%, transparent 72%);
+  transform: translateX(-130%);
+  pointer-events: none;
+}
+
+.primary:hover:not(:disabled)::after {
+  animation: gloss 700ms var(--ease-out);
+}
+
+@keyframes gloss {
+  to { transform: translateX(130%); }
+}
+
+.ghost {
+  color: var(--text);
+}
 
 .button:active:not(:disabled) { transform: scale(0.98); }
 
-:root[data-motion='reduced'] .button:active { transform: none; }
-:root[data-motion='reduced'] .primary:hover { filter: none; }
+:root[data-motion='reduced'] .button:active,
+:root[data-paused='on'] .button:active { transform: none; }
+
+:root[data-motion='reduced'] .primary:hover::after,
+:root[data-paused='on'] .primary:hover::after,
+:root[data-motion='reduced'] .primary::after { animation: none; transform: none; opacity: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) .primary:hover::after { animation: none; opacity: 0; }
+}

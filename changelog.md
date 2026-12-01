@@ -2,6 +2,18 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-01T05:06:10Z
+
+### Liquid glass on the night desk
+
+The browser app keeps the near-black field and the mint, gold, and rose decision colors. Panes are translucent glass over a fixed mint and ice field. A hover moves a light inside the pane. Reduced motion and Pause leave that light still and skip the lift and the mint gloss. The terminal screen is unchanged.
+
+Games, props, ticket legs, the detail dialog, and compare show a team crest in a glass disc. The crest is the ESPN logo when the shipped catalog or a stored team mark can name the team, and initials otherwise. A total shows both crests. Formula 1 does not invent a club badge. Opening a slate still does not call ESPN. A new save copies the ESPN team id, abbreviation, and logo href onto the decision and the ticket leg. NCAA and soccer crests use the team id.
+
+The phone nav is one scrolling row. Scene controls stay inside the scene frame. A missing prop row shows the stored line. Compare prints a one-decimal agreement and the same Eastern clock as the slate. Saved odds puts each sport key on its own chip, and Replay is a button. Run cards name the model and the save time, and the id wraps inside the card.
+
+The built server serves the browser files under `/assets/`. Client routes still return the app page.
+
 ## 2026-12-01T03:05:00Z
 
 ### Dependency advisories

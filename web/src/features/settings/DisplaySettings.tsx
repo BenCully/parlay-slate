@@ -19,10 +19,10 @@ export function SettingsPage() {
       <h1 className={shell.pageTitle}>Settings</h1>
       <p className={shell.help}>This page does not call a book or a model, and it does not edit server credentials or the terminal settings file.</p>
       <div className={styles.groups}>
-        <section className={styles.group}>
+        <section className={styles.group} data-pane="">
           <h2>Display</h2>
           <label className={shell.field}>Display times
-            <select value={zone} aria-label="Display times" onChange={(event) => {
+            <select data-glass="sunken" value={zone} aria-label="Display times" onChange={(event) => {
               const value = event.target.value;
               setZone(value);
               localStorage.setItem('parlay-time', value);
@@ -32,7 +32,7 @@ export function SettingsPage() {
             </select>
           </label>
         </section>
-        <section className={styles.group}>
+        <section className={styles.group} data-pane="">
           <h2>Motion</h2>
           <SegmentedControl
             label="Motion"
@@ -52,7 +52,7 @@ export function SettingsPage() {
             <Button variant="ghost" aria-pressed={motion.paused} onClick={motion.togglePaused}>{motion.paused ? 'Paused' : 'Pause'}</Button>
           </div>
         </section>
-        <section className={styles.group}>
+        <section className={styles.group} data-pane="">
           <h2>Setup</h2>
           <details className={styles.details}>
             <summary>Diagnostics</summary>

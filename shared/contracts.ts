@@ -70,6 +70,12 @@ export const ApiErrorSchema = Type.Object({
   runId: Type.Union([Id, Type.Null()]),
 }, { additionalProperties: false });
 
+const TeamMarkSchema = Type.Object({
+  espnId: Type.String({ minLength: 1, maxLength: 24 }),
+  abbr: Type.String({ maxLength: 12 }),
+  logo: nul(Type.String({ maxLength: 240 })),
+}, { additionalProperties: false });
+
 const ActionSchema = Type.Union([
   Type.Literal('take'),
   Type.Literal('lean'),
@@ -119,6 +125,8 @@ export const StructuredRowSchema = Type.Object({
   eligibility: Type.String({ maxLength: 600 }),
   evidenceHash: nul(Type.String({ maxLength: 64 })),
   warning: nul(Type.String({ maxLength: 400 })),
+  teamMark: Type.Optional(nul(TeamMarkSchema)),
+  opponentMark: Type.Optional(nul(TeamMarkSchema)),
 }, { additionalProperties: false });
 
 export const LegacyRowSchema = Type.Object({
@@ -148,6 +156,7 @@ export const TicketSchema = Type.Object({
     book: nul(Type.String({ maxLength: 80 })),
     kickoff: nul(Type.String({ maxLength: 40 })),
     eventId: nul(Type.String({ maxLength: 160 })),
+    teamMark: Type.Optional(nul(TeamMarkSchema)),
   }, { additionalProperties: false }), { maxItems: 6 }),
   marketProduct: nul(Type.Number()),
   decimalProduct: nul(Type.Number()),

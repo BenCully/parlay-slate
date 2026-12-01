@@ -1,4 +1,5 @@
 .host {
+  position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -6,8 +7,6 @@
   min-height: 96px;
   overflow: hidden;
   border-radius: var(--radius-panel);
-  background: var(--panel);
-  border: 1px solid var(--border);
 }
 
 .stage {
@@ -31,8 +30,10 @@
   position: static;
   z-index: 1;
   display: flex;
+  flex: 0 0 auto;
   flex-wrap: wrap;
   gap: 8px;
+  max-width: 100%;
   padding: 8px;
 }
 
@@ -41,25 +42,11 @@
   min-width: 44px;
   padding: 0 12px;
   border-radius: var(--radius-control);
-  border: 1px solid var(--border-strong);
-  background: var(--raised);
   color: var(--text);
   font-size: 12px;
   letter-spacing: 0.01em;
+  white-space: nowrap;
 }
 
-.control:hover { border-color: var(--accent); }
-.control:active { transform: translateY(1px); }
-
-@media (max-width: 899px) {
-  .controls {
-    position: absolute;
-    left: 8px;
-    right: auto;
-    bottom: 8px;
-    max-width: calc(100% - 16px);
-    padding: 0;
-  }
-}
-
-:root[data-motion='reduced'] .control:active { transform: none; }
+:root[data-motion='reduced'] .control:active,
+:root[data-paused='on'] .control:active { transform: none; }

@@ -4,6 +4,7 @@ import { NavLink, useLocation } from 'react-router-dom';
 import { Button } from '../components/Button';
 import { fadeRise } from '../motion/animate';
 import { useMotion } from '../motion/preferences';
+import { bindSheen } from '../motion/sheen';
 import styles from '../styles/ui.module.css';
 import { bootstrap, rememberSession } from './api';
 
@@ -38,11 +39,13 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (regionRef.current) fadeRise(regionRef.current, resolved);
   }, [location.pathname, resolved]);
 
+  useEffect(() => bindSheen(document), []);
+
   return (
     <>
       <a className={styles.skip} href="#content">Skip to content</a>
       <div className={styles.shell}>
-        <nav className={styles.rail} aria-label="Primary">
+        <nav className={styles.rail} data-pane="" aria-label="Primary">
           <div className={styles.brandRow}>
             <Mark />
             <p className={styles.brand}>Parlay Slate</p>
@@ -53,6 +56,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               to={link.to}
               end={link.end}
               className={({ isActive }) => `${styles.navLink} ${isActive ? styles.active : ''}`}
+              data-glass=""
             >
               {link.label}
             </NavLink>
@@ -63,11 +67,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
         <main id="content" tabIndex={-1} className={styles.main}>
           <div className={styles.workspace}>
-            {boot.isError ? <p className={styles.error} role="alert">The API is disconnected. Start it with npm run dev:web or npm run web.</p> : null}
+            {boot.isError ? <p className={styles.banner} data-pane="" role="alert">The API is disconnected. Start it with npm run dev:web or npm run web.</p> : null}
             {active && !onActiveRun ? (
-              <div className={styles.banner} role="status">
+              <div className={styles.banner} data-pane="" role="status">
                 <span>A run is in progress. Opening this page did not start it.</span>
-                <NavLink className={styles.navLink} to={`/runs/${active}`}>Attach to run</NavLink>
+                <NavLink className={styles.navLink} data-glass="" to={`/runs/${active}`}>Attach to run</NavLink>
               </div>
             ) : null}
             <div ref={regionRef} className={styles.page}>{children}</div>

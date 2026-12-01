@@ -2,12 +2,12 @@
 .group {
   display: grid;
   gap: 12px;
+  min-width: 0;
   padding: 16px;
-  border: 1px solid var(--border);
   border-radius: var(--radius-panel);
-  background: var(--panel);
 }
 .group h2 { margin: 0; font-size: 18px; }
-.details { border-top: 1px solid var(--border); padding-top: 8px; }
+.details { border-top: 1px solid var(--glass-edge); padding-top: 8px; }
 .details summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+.details p, .details li { overflow-wrap: anywhere; }
 .checks { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }

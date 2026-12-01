@@ -9,6 +9,9 @@ import { MOTION, fadeRise } from '../../motion/animate';
 import { useMotion } from '../../motion/preferences';
 import shell from '../../styles/ui.module.css';
 import { compare, runs } from '../../app/api';
+import { savedClock, shortPercent } from '../format';
+import { CrestMark } from '../slate/Crest';
+import { crestsInLabel } from '../slate/crests';
 import styles from './compare.module.css';
 
 const PAGE = 80;
@@ -42,15 +45,15 @@ export function ComparePage() {
       {list.isError ? <Retry label="Saved runs could not be read." onRetry={() => void list.refetch()} /> : null}
       <form className={styles.filters}>
         <label>Left
-          <select value={left} onChange={(event) => setLeft(event.target.value)} aria-label="Left run">
+          <select data-glass="sunken" value={left} onChange={(event) => setLeft(event.target.value)} aria-label="Left run">
             <option value="">Choose</option>
-            {list.data?.runs.filter((run) => !run.invalid).map((run) => <option key={run.id} value={run.id}>{run.modelLabel} {run.savedAt}</option>)}
+            {list.data?.runs.filter((run) => !run.invalid).map((run) => <option key={run.id} value={run.id}>{runOption(run.modelLabel, run.savedAt)}</option>)}
           </select>
         </label>
         <label>Right
-          <select value={right} onChange={(event) => setRight(event.target.value)} aria-label="Right run">
+          <select data-glass="sunken" value={right} onChange={(event) => setRight(event.target.value)} aria-label="Right run">
             <option value="">Choose</option>
-            {list.data?.runs.filter((run) => !run.invalid).map((run) => <option key={run.id} value={run.id}>{run.modelLabel} {run.savedAt}</option>)}
+            {list.data?.runs.filter((run) => !run.invalid).map((run) => <option key={run.id} value={run.id}>{runOption(run.modelLabel, run.savedAt)}</option>)}
           </select>
         </label>
       </form>
@@ -64,21 +67,15 @@ export function ComparePage() {
           style={{ transition: `opacity ${MOTION.filter}ms var(--ease-out)` }}
         >
           {query.data.inputMismatch.map((line) => <p key={line}>{line}</p>)}
-          <p>{agreementText(query.data.agreement)}</p>
+          <p className={styles.agreement}>{agreementText(query.data.agreement)}</p>
           <div className={styles.list}>
             {query.data.rows.slice(0, shown).map((row) => (
-              <article key={row.key} className={styles.card}>
-                <Badge>{row.state}</Badge>
+              <article key={row.key} className={styles.card} data-glass="">
+                <Badge>{stateLabel(row.state)}</Badge>
                 <p className={styles.note}>{row.note}</p>
                 <div className={styles.pair}>
-                  <div>
-                    <p className={styles.side}>Left</p>
-                    <p className={styles.line}>{row.left?.label ?? 'Missing'} {row.left?.action ?? ''} {row.left?.priceText ?? ''}</p>
-                  </div>
-                  <div>
-                    <p className={styles.side}>Right</p>
-                    <p className={styles.line}>{row.right?.label ?? 'Missing'} {row.right?.action ?? ''} {row.right?.priceText ?? ''}</p>
-                  </div>
+                  <CompareSide title="Left" label={row.left?.label} action={row.left?.action} price={row.left?.priceText} />
+                  <CompareSide title="Right" label={row.right?.label} action={row.right?.action} price={row.right?.priceText} />
                 </div>
               </article>
             ))}
@@ -91,8 +88,39 @@ export function ComparePage() {
   );
 }
 
+const STATE_LABEL: Record<CompareDto['rows'][number]['state'], string> = {
+  comparable: 'Agree',
+  'different-line': 'Different line',
+  'different-evidence': 'Different evidence',
+  'one-missing': 'One missing',
+  ambiguous: 'Ambiguous',
+  incomparable: 'Incomparable',
+};
+
+function stateLabel(state: CompareDto['rows'][number]['state']) {
+  return STATE_LABEL[state];
+}
+
+function runOption(model: string | null, savedAt: string | null) {
+  const clock = savedAt ? savedClock(savedAt) : 'time not recorded';
+  return `${model ?? 'Saved'} · ${clock}`;
+}
+
+function CompareSide({ title, label, action, price }: { title: string; label?: string | null; action?: string | null; price?: string | null }) {
+  const text = label ?? 'Missing';
+  return (
+    <div className={styles.sideBlock}>
+      <p className={styles.side}>{title}</p>
+      <p className={styles.line}>
+        {label ? <CrestMark crests={crestsInLabel(label)} small /> : null}
+        <span>{text} {action ?? ''} {price ?? ''}</span>
+      </p>
+    </div>
+  );
+}
+
 export function agreementText(agreement: CompareDto['agreement']) {
   if (agreement.reason) return agreement.reason;
   if (agreement.rate == null) return 'Agreement is unknown.';
-  return `Agreement ${agreement.rate * 100}% of ${agreement.comparable} comparable rows.`;
+  return `Agreement ${shortPercent(agreement.rate)} of ${agreement.comparable} comparable rows.`;
 }

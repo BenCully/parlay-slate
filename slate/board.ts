@@ -404,7 +404,7 @@ async function propTab(pending: ReturnType<typeof loadPropBoard>): Promise<Saved
     const board = await pending;
     const verified = board.claims.length ? await verifyAll(board.claims) : { checks: [] };
     if (board.remaining != null) info(`Odds API credits remaining: ${board.remaining}.`, { stage: 'odds' });
-    return board.finish(verified.checks, verified.problem);
+    return await board.finish(verified.checks, verified.problem);
   } catch (error) {
     const message = scrubText(error instanceof Error ? error.message : 'Player props failed.');
     return { title: 'Player props', groups: [], note: message };
@@ -621,14 +621,18 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
     decimalProduct: payout,
     sharedEvent: new Set(parlay.map((leg) => leg.eventId)).size < parlay.length,
     comment: `${listNames(parlay.map((leg) => nick(leg.team)))} each cleared 0.80. The hit rate multiplies their market prices. It is not a separate prediction.`,
-    legs: parlay.map((leg) => ({
-      decisionId: leg.id,
-      eventId: leg.eventId,
-      team: nick(leg.team),
-      book: leg.book,
-      americanPrice: leg.price,
-      kickoff: leg.commence,
-    })),
+    legs: parlay.map((leg) => {
+      const teamMark = savedMark(briefs.find((item) => item.leg.id === leg.id)?.brief.pick.mark);
+      return {
+        decisionId: leg.id,
+        eventId: leg.eventId,
+        team: nick(leg.team),
+        book: leg.book,
+        americanPrice: leg.price,
+        kickoff: leg.commence,
+        ...(teamMark ? { teamMark } : {}),
+      };
+    }),
   }));
   return { title, groups, ticketGroups, tickets: savedTickets, note: noteFor(problem || undefined), props, oddsAt, ...meta };
 }
@@ -681,7 +685,7 @@ function gameDecisions(
     evidence,
     warning: null,
   });
-  if (outright) return [moneyline];
+  if (outright) return [stampMarks(moneyline, brief)];
   const spread = !leg.spread
     ? decisionRecord({
       id: `${leg.id}:spread`,
@@ -736,7 +740,23 @@ function gameDecisions(
       warning: null,
     });
   const total = totalDecision(leg, overCheck, underCheck, evidence);
-  return [moneyline, spread, total];
+  return [moneyline, spread, total].map((decision) => stampMarks(decision, brief));
+}
+
+function savedMark(mark: GameBrief['pick']['mark']) {
+  if (!mark?.espnId) return undefined;
+  return { espnId: mark.espnId, abbr: mark.abbr, logo: mark.logo };
+}
+
+function stampMarks(decision: SavedDecision, brief: GameBrief): SavedDecision {
+  const teamMark = savedMark(brief.pick.mark);
+  const opponentMark = savedMark(brief.opponent.mark);
+  if (!teamMark && !opponentMark) return decision;
+  return {
+    ...decision,
+    ...(teamMark ? { teamMark } : {}),
+    ...(opponentMark ? { opponentMark } : {}),
+  };
 }
 
 function totalDecision(leg: Leg, overCheck: Check | undefined, underCheck: Check | undefined, evidence: string): SavedDecision {

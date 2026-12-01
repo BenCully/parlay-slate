@@ -59,7 +59,7 @@ Computed styles on the live page: body `#0b0f14`, rail `#10161d`, scene and card
 
 The desk is readable and the mint, gold, and rose chips are the right accent. It feels like flat panels on a void. Short pages end in a large empty black area. Hover on a nav link or a decision row is a small fill change and is easy to miss.
 
-Specific notes, all still open:
+Specific notes from the walk. The 2026-12-01 pass below addresses them:
 
 - The rail is an opaque column. The active item is a flat inset mint bar. Pause sits alone at the bottom with no glass.
 - The slate header, meta grid, and count chips are loose type on the page background. The chips are the strongest color on the page and do not respond to the pointer.
@@ -101,32 +101,32 @@ Status is `Todo`, `In progress`, or `Done`. A Done line names the date and what 
 
 | Item | Status | Where it shows |
 | --- | --- | --- |
-| Quiet field behind the shell | Todo | Every page, including the empty area under short pages |
-| Glass tokens and one shared pane treatment | Todo | `web/src/styles/tokens.css`, then the modules below |
-| Pointer sheen on hover, still under reduced motion and Pause | Todo | Every glass control |
-| Rail, brand, nav, Pause | Todo | `web/src/styles/ui.module.css`, `web/src/app/AppShell.tsx` |
-| Banners and the skip link | Todo | Shell |
-| Slate header, meta, count chips, New run chip | Todo | `web/src/features/slate/slate.module.css` |
-| Scene frame and controls, including the phone overlap | Todo | `web/src/three/host.module.css` |
-| Data notes | Todo | `web/src/components/data-notice.module.css` |
-| Sport, league, and Games / Props / Tickets | Todo | `web/src/components/tab-bar.module.css` |
-| Search, selects, Reset | Todo | Slate filters and `ui.module.css` fields |
-| Decision rows and the column header | Todo | `slate.module.css` |
-| Team logos | Todo | Games, props, ticket legs, the detail dialog, and compare. See the section below. |
-| Repeated prop rows that do not show a line | Todo | `web/src/features/slate/DecisionList.tsx` |
-| Empty states | Todo | `web/src/components/empty.module.css` |
-| Detail dialog, backdrop, scroll, phone sheet | Todo | `web/src/components/dialog.module.css` |
-| Ticket picks, legs, and the empty ticket state | Todo | `web/src/features/slate/tickets.module.css` |
-| Buttons, including Start analysis | Todo | `web/src/components/button.module.css` |
-| Badges stay the decision colors and gain a glass edge only on Pass and neutral | Todo | `web/src/components/badge.module.css` |
-| Runs cards | Todo | `ui.module.css` row cards, `RunHistory.tsx` |
-| Compare selects, agreement line, pair cards | Todo | `web/src/features/compare/compare.module.css` |
-| Saved odds cards and Replay | Todo | `SavedOddsView.tsx` |
-| Settings groups and Diagnostics | Todo | `web/src/features/settings/settings.module.css` |
-| New run fieldsets and summary | Todo | `web/src/features/runs/form.module.css` |
-| Progress, skeleton, retry | Todo | `progress.module.css`, `skeleton.module.css`, `retry.module.css` |
-| Phone nav, phone rows, phone dialog | Todo | The same modules at `max-width: 899px` and `390px` |
-| Text stays inside the pane | Todo | Every surface. Rules are in the section below. |
+| Quiet field behind the shell | Done 2026-12-01. Fixed mint and ice lights on the viewport | Every page, including the empty area under short pages |
+| Glass tokens and one shared pane treatment | Done 2026-12-01. `[data-pane]` and `[data-glass]` in `tokens.css` | `web/src/styles/tokens.css`, then the modules below |
+| Pointer sheen on hover, still under reduced motion and Pause | Done 2026-12-01. `bindSheen` sets `--px` and `--py`. Reduced and Pause lighten in place | Every glass control |
+| Rail, brand, nav, Pause | Done 2026-12-01. Glass rail, sheen on the links, Pause stays in the row | `web/src/styles/ui.module.css`, `web/src/app/AppShell.tsx` |
+| Banners and the skip link | Done 2026-12-01. Banners use the pane. The skip link stays mint | Shell |
+| Slate header, meta, count chips, New run chip | Done 2026-12-01. Meta is a pane. Chips are glass and still only show counts | `web/src/features/slate/slate.module.css` |
+| Scene frame and controls, including the phone overlap | Done 2026-12-01. Controls stay in the frame. The phone slot is 168px | `web/src/three/host.module.css` |
+| Data notes | Done 2026-12-01. The disclosure is a pane | `web/src/components/data-notice.module.css` |
+| Sport, league, and Games / Props / Tickets | Done 2026-12-01. Unselected tabs take a sheen. Markers stay glass | `web/src/components/tab-bar.module.css` |
+| Search, selects, Reset | Done 2026-12-01. Fields are sunken glass. The slate button says Reset filters | Slate filters and `ui.module.css` fields |
+| Decision rows and the column header | Done 2026-12-01. Rows are glass and lift without shifting the next row. The header is a pane | `slate.module.css` |
+| Team logos | Done 2026-12-01. Crests from a shipped ESPN catalog, or initials. New saves also store the id, abbreviation, and logo href | Games, props, ticket legs, the detail dialog, and compare. See the section below. |
+| Repeated prop rows that do not show a line | Done 2026-12-01. A missing prop shows the stored line, such as Anytime TD | `web/src/features/slate/DecisionList.tsx` |
+| Empty states | Done 2026-12-01. The empty card is a pane | `web/src/components/empty.module.css` |
+| Detail dialog, backdrop, scroll, phone sheet | Done 2026-12-01. Title and Close stay put. The body scrolls. The phone sheet fills the viewport | `web/src/components/dialog.module.css` |
+| Ticket picks, legs, and the empty ticket state | Done 2026-12-01. Picks, legs, and the empty card use the same glass | `web/src/features/slate/tickets.module.css` |
+| Buttons, including Start analysis | Done 2026-12-01. Mint keeps a gloss sweep. Ghost buttons are glass. Press stays at 0.98 | `web/src/components/button.module.css` |
+| Badges stay the decision colors and gain a glass edge only on Pass and neutral | Done 2026-12-01 | `web/src/components/badge.module.css` |
+| Runs cards | Done 2026-12-01. The title is the model and the slate clock. The id is its own wrapping line | `ui.module.css` row cards, `RunHistory.tsx` |
+| Compare selects, agreement line, pair cards | Done 2026-12-01. Clocks replace raw timestamps. Agreement prints one decimal. Pair cards hover | `web/src/features/compare/compare.module.css` |
+| Saved odds cards and Replay | Done 2026-12-01. One chip per sport key. Replay is a ghost button | `SavedOddsView.tsx` |
+| Settings groups and Diagnostics | Done 2026-12-01. Groups are panes | `web/src/features/settings/settings.module.css` |
+| New run fieldsets and summary | Done 2026-12-01. Fieldsets and the summary are panes. The mint button keeps the gloss | `web/src/features/runs/form.module.css` |
+| Progress, skeleton, retry | Done 2026-12-01. The same pane and glass edge | `progress.module.css`, `skeleton.module.css`, `retry.module.css` |
+| Phone nav, phone rows, phone dialog | Done 2026-12-01. One scrolling nav row. Rows stack. The sheet fits 390px | The same modules at `max-width: 899px` and `390px` |
+| Text stays inside the pane | Done 2026-12-01. Matchups break after @. Ids and sport keys wrap inside the card. Prices stay whole | Every surface. Rules are in the section below. |
 
 ## Team logos
 
@@ -187,6 +187,8 @@ Run `npm run test:web` and `npm run typecheck` when CSS modules or components ch
 
 ## Log
 
+- 2026-12-01: Next pass is `ui-polish-plan.md`. Light on the field, a specular rim, and a shorter hover. No visual change in that note.
+- 2026-12-01: Glass pass landed. The shell has a fixed mint and ice field. Panes use one translucent treatment with blur, a light top edge, and a pointer sheen. Reduced motion and Pause leave the sheen still. Team crests come from a shipped ESPN catalog, with initials when a name or an image misses. New saves copy the ESPN id, abbreviation, and logo href onto the decision and the ticket leg. The built app serves `/assets/` so the browser files load.
 - 2026-12-01: Plan written from the Chrome walk. No visual change yet. Glass is off in the current tokens.
 - 2026-12-01: Team logos added. Rows store a team name only. Crests are a later item, with initials when a save has no logo. No visual change yet.
 - 2026-12-01: Text layout added. Each surface is done only when its type fits the pane at desk and phone width. No visual change yet.

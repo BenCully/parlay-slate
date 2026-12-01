@@ -23,6 +23,7 @@ const profile = footballProfile('americanfootball_ncaaf', {
   injuryFor: evidence.injuryFor,
   recentStat: players.recentStat,
   teamShort: evidence.teamShort,
+  teamMark: evidence.teamMark,
 });
 
 export const ncaaLeague: LeagueDef = {

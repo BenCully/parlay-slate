@@ -14,7 +14,7 @@ export function EmptyState({
 }) {
   const Title = heading === 'p' ? 'p' : heading;
   return (
-    <section className={styles.panel}>
+    <section className={styles.panel} data-pane="">
       <Title className={heading === 'p' ? styles.quiet : styles.title}>{title}</Title>
       {children ? <div className={styles.copy}>{children}</div> : null}
       {action}

@@ -6,11 +6,13 @@ import styles from './dialog.module.css';
 export function DetailDialog({
   open,
   titleId,
+  title,
   onClose,
   children,
 }: {
   open: boolean;
   titleId: string;
+  title: ReactNode;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -62,14 +64,12 @@ export function DetailDialog({
 
   if (!open) return null;
   return (
-    <dialog ref={ref} className={styles.dialog} aria-labelledby={titleId}>
-      <div className={styles.scroll}>
-        <div className={styles.head}>
-          <div />
-          <button type="button" className={styles.close} onClick={() => closeRef.current()}>Close</button>
-        </div>
-        {children}
+    <dialog ref={ref} className={styles.dialog} data-pane="" aria-labelledby={titleId}>
+      <div className={styles.head}>
+        <div className={styles.heading}>{title}</div>
+        <button type="button" className={styles.close} data-glass="still" onClick={() => closeRef.current()}>Close</button>
       </div>
+      <div className={styles.body}>{children}</div>
     </dialog>
   );
 }

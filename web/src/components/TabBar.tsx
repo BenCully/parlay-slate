@@ -78,6 +78,7 @@ export function TabBar({
       role="tablist"
       aria-label={label}
       className={styles[variant]}
+      data-pane={variant === 'segment' ? 'sunken' : undefined}
       style={{
         ['--x' as string]: `${box.x}px`,
         ['--y' as string]: `${box.y}px`,
@@ -97,6 +98,7 @@ export function TabBar({
             aria-selected={selected}
             tabIndex={index === tabbable ? 0 : -1}
             className={styles.tab}
+            data-glass="still"
             onClick={() => onChange(option.value)}
             onKeyDown={(event) => onKey(event, index)}
           >

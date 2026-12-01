@@ -2,12 +2,10 @@
   display: grid;
   gap: 8px;
   padding: 16px;
-  border: 1px solid var(--border);
   border-radius: var(--radius-panel);
-  background: var(--panel);
 }
 
-.title { margin: 0; font-size: 20px; }
-.quiet { margin: 0; color: var(--text); font-size: 16px; }
+.title { margin: 0; font-size: 20px; overflow-wrap: break-word; }
+.quiet { margin: 0; color: var(--text); font-size: 16px; overflow-wrap: break-word; }
 .copy { display: grid; gap: 8px; color: var(--muted); font-size: 14px; }
-.copy p { margin: 0; }
+.copy p { margin: 0; overflow-wrap: break-word; }

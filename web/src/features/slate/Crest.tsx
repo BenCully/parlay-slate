@@ -1,0 +1,21 @@
+import { useState } from 'react';
+import styles from './crest.module.css';
+import { initialsOf, type Crest as CrestView } from './crests';
+
+export function CrestMark({ crests, small = false }: { crests: readonly CrestView[]; small?: boolean }) {
+  return (
+    <span className={styles.row}>
+      {crests.map((crest) => <Disc key={`${crest.name}-${crest.src ?? crest.initials}`} crest={crest} small={small || crests.length > 1} />)}
+    </span>
+  );
+}
+
+function Disc({ crest, small }: { crest: CrestView; small: boolean }) {
+  const [failed, setFailed] = useState(false);
+  const show = Boolean(crest.src) && !failed;
+  return (
+    <span className={small ? styles.discSmall : styles.disc} title={crest.name}>
+      {show ? <img src={crest.src ?? ''} alt="" onError={() => setFailed(true)} /> : <span className={styles.initials}>{crest.initials || initialsOf(crest.name)}</span>}
+    </span>
+  );
+}

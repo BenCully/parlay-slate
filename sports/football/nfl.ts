@@ -1,4 +1,4 @@
-import { injuryFor, teamAbbr, getBrief } from '../../espn/evidence.js';
+import { injuryFor, teamAbbr, teamMark, getBrief } from '../../espn/evidence.js';
 import { createPlayers } from '../../espn/players.js';
 import type { LeagueDef } from '../types.js';
 import { upcomingWindow } from '../../slate/window.js';
@@ -20,6 +20,7 @@ const profile = footballProfile('americanfootball_nfl', {
   loadRosters: players.loadRosters,
   injuryFor,
   recentStat: players.recentStat,
+  teamMark,
 });
 
 export const nflLeague: LeagueDef = {

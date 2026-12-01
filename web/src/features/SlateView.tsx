@@ -12,8 +12,8 @@ import { useMotion } from '../motion/preferences';
 import { SceneHost } from '../three/SceneHost';
 import type { SceneHostProps } from '../three/contract';
 import { sportId } from './sport-id';
-import { matchesAction, matchesQuery } from './format';
-import { DecisionDetail } from './slate/DecisionDetail';
+import { matchesAction, matchesQuery, savedClock } from './format';
+import { DecisionDetail, DecisionTitle } from './slate/DecisionDetail';
 import { DecisionList } from './slate/DecisionList';
 import { splitWarnings } from './slate/notices';
 import { sportChoices } from './slate/params';
@@ -103,7 +103,7 @@ export function SlateView({
               slate.status,
             ].filter(Boolean).join(' · ')}
           </p>
-          <dl className={styles.meta}>
+          <dl className={styles.meta} data-pane="">
             <div>
               <dt>Odds source</dt>
               <dd>{slate.oddsSourceLabel ?? 'Not recorded'}</dd>
@@ -187,11 +187,11 @@ export function SlateView({
       ) : null}
       {selectedSport ? <form className={styles.filters} role="search" onSubmit={(event) => event.preventDefault()}>
         <label htmlFor={searchId}>Search
-          <input id={searchId} value={query} onChange={(event) => onQuery(event.target.value)} placeholder="Team or player" />
+          <input id={searchId} data-glass="sunken" value={query} onChange={(event) => onQuery(event.target.value)} placeholder="Team or player" />
         </label>
         {view === 'tickets' ? null : (
           <label>Action
-            <select value={action} onChange={(event) => onAction(event.target.value)} aria-label="Action">
+            <select data-glass="sunken" value={action} onChange={(event) => onAction(event.target.value)} aria-label="Action">
               <option value="">Any action</option>
               <option value="take">Take</option>
               <option value="lean">Lean</option>
@@ -200,12 +200,12 @@ export function SlateView({
             </select>
           </label>
         )}
-        <Button variant="ghost" onClick={() => { onQuery(''); onAction(''); }}>Reset</Button>
+        <Button variant="ghost" onClick={() => { onQuery(''); onAction(''); }}>Reset filters</Button>
         <span className={styles.shown} aria-live="polite">
           {view === 'tickets' ? `${matchedTickets.length} ${matchedTickets.length === 1 ? 'ticket' : 'tickets'}` : `${rows.length} shown`}
         </span>
       </form> : null}
-      {selectedSport && view === 'tickets' ? <TicketPanel tickets={matchedTickets} scene={scene} /> : null}
+      {selectedSport && view === 'tickets' ? <TicketPanel tickets={matchedTickets} scene={scene} league={selectedLeague?.label ?? ''} sport={sport} /> : null}
       {selectedSport && view !== 'tickets' ? (
         <>
           {!rows.length ? (
@@ -219,6 +219,8 @@ export function SlateView({
             note={board?.note ?? null}
             selectedId={selected?.id ?? null}
             staggerKey={`${selectedSport?.label ?? ''}|${selectedLeague?.label ?? ''}|${view}`}
+            league={selectedLeague?.label ?? ''}
+            sport={sport}
             onOpen={(row, trigger) => {
               triggerRef.current = trigger;
               setSelected(row);
@@ -226,25 +228,17 @@ export function SlateView({
           />
         </>
       ) : null}
-      <DetailDialog open={selected != null} titleId={titleId} onClose={closeDetail}>
-        {selected ? <DecisionDetail row={selected} titleId={titleId} /> : null}
+      <DetailDialog
+        open={selected != null}
+        titleId={titleId}
+        title={selected ? <DecisionTitle row={selected} titleId={titleId} league={selectedLeague?.label ?? ''} sport={sport} /> : null}
+        onClose={closeDetail}
+      >
+        {selected ? <DecisionDetail row={selected} league={selectedLeague?.label ?? ''} sport={sport} /> : null}
       </DetailDialog>
       {serverTime ? <p className={styles.server}>Server time at load: {serverTime}</p> : null}
     </div>
   );
-}
-
-function savedClock(value: string) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/New_York',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZoneName: 'short',
-  }).format(date);
 }
 
 function CountStrip({ slate }: { slate: SlateDto }) {
@@ -259,7 +253,7 @@ function CountStrip({ slate }: { slate: SlateDto }) {
   return (
     <ul className={styles.counts} aria-label="Run-wide counts">
       {items.map(([label, value, tone]) => (
-        <li key={label} className={styles.count}>
+        <li key={label} className={styles.count} data-glass="still">
           <Badge tone={tone === 'neutral' ? 'neutral' : tone}>{label}</Badge>
           <span>{value == null ? 'Not recorded' : value}</span>
         </li>

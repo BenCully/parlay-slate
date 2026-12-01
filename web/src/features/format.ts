@@ -12,6 +12,30 @@ export function rowTitle(row: RowDto) {
   return row.player ? `${row.player} · ${row.team}` : row.matchup;
 }
 
+/** Prop type stored on a row that has no player and no posted number. */
+export function missingPropLine(row: RowDto) {
+  if (row.legacy || row.market !== 'prop' || row.player || row.side || row.point != null) return null;
+  const fromId = row.id.match(/:([^:]+):missing$/);
+  return fromId?.[1] ?? null;
+}
+
+export function savedClock(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZoneName: 'short',
+  }).format(date);
+}
+
+export function shortPercent(rate: number) {
+  return `${(rate * 100).toFixed(1)}%`;
+}
+
 export function rowAction(row: RowDto) {
   return row.legacy ? row.decisionText : row.actionLabel;
 }

@@ -146,6 +146,7 @@ export function SceneHost(props: SceneHostProps) {
     <section
       ref={hostRef}
       className={styles.host}
+      data-pane=""
       aria-label={props.mode === 'ticket' ? 'Ticket scene' : 'Sport showcase'}
       data-scene-ready={ready ? 'yes' : 'no'}
       data-scene-failed={failed ? 'yes' : 'no'}
@@ -170,6 +171,7 @@ export function SceneHost(props: SceneHostProps) {
           <button
             type="button"
             className={styles.control}
+            data-glass=""
             onClick={() => {
               if (open && !failed) {
                 setOpen(false);
@@ -183,13 +185,13 @@ export function SceneHost(props: SceneHostProps) {
           </button>
         ) : null}
         {showCanvas && props.mode === 'sport' ? (
-          <button type="button" className={styles.control} onClick={() => setIntroToken((value) => value + 1)}>Play intro</button>
+          <button type="button" className={styles.control} data-glass="" onClick={() => setIntroToken((value) => value + 1)}>Play intro</button>
         ) : null}
         {showCanvas ? (
           <>
-            <button type="button" className={styles.control} onClick={() => setYawSteps((value) => value - 1)}>Rotate left</button>
-            <button type="button" className={styles.control} onClick={() => setYawSteps((value) => value + 1)}>Rotate right</button>
-            <button type="button" className={styles.control} onClick={() => { setYawSteps(0); setResetToken((value) => value + 1); }}>Reset view</button>
+            <button type="button" className={styles.control} data-glass="" onClick={() => setYawSteps((value) => value - 1)}>Rotate left</button>
+            <button type="button" className={styles.control} data-glass="" onClick={() => setYawSteps((value) => value + 1)}>Rotate right</button>
+            <button type="button" className={styles.control} data-glass="" onClick={() => { setYawSteps(0); setResetToken((value) => value + 1); }}>Reset view</button>
           </>
         ) : null}
       </div>

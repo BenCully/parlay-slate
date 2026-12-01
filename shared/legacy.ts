@@ -161,6 +161,8 @@ function structuredRow(decision: SavedDecision, timeZone: string): StructuredRow
     eligibility: decision.eligibility,
     evidenceHash: decision.evidenceHash,
     warning: decision.warning,
+    ...(decision.teamMark ? { teamMark: decision.teamMark } : {}),
+    ...(decision.opponentMark ? { opponentMark: decision.opponentMark } : {}),
   };
 }
 
@@ -195,6 +197,7 @@ function structuredTicket(ticket: SavedTicket): TicketDto {
       book: leg.book,
       kickoff: leg.kickoff,
       eventId: leg.eventId,
+      ...(leg.teamMark ? { teamMark: leg.teamMark } : {}),
     })),
     marketProduct: ticket.marketProduct,
     decimalProduct: ticket.decimalProduct,
