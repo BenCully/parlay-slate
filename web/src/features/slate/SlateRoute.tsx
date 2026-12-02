@@ -56,11 +56,13 @@ function RunLoading({
 }
 
 export function NoSlate({ caps }: { caps: CapabilitiesDto }) {
-  const missing = caps.models.flatMap((model) => model.missing.map((name) => `${model.label}: ${name}`));
+  const jev = caps.models.find((model) => model.id === 'jev');
+  const unset = caps.models.filter((model) => model.id !== 'jev' && model.missing.length > 0);
   return (
     <EmptyState title="No slate saved yet" heading="h1" action={<ButtonLink to="/runs/new">New run</ButtonLink>}>
       <p>Reading this page does not call a book or a model. Start an analysis when you want a new slate.</p>
-      {missing.length ? <p>Missing server configuration: {missing.join(', ')}. Values stay in .env.</p> : <p>Jev is configured on the server.</p>}
+      {jev?.configured ? <p>Jev is configured on the server.</p> : <p>Missing server configuration: {(jev?.missing ?? ['TYPESAFE_API_KEY']).join(', ')}.</p>}
+      {unset.length ? <p>{unset.map((model) => `${model.label} is not set on this host`).join('. ')}.</p> : null}
     </EmptyState>
   );
 }

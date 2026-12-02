@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-02T20:56:20Z
+
+The empty slate says Jev is configured when the TypeSafe key is present. Tail-Jev, when it is unset, is named on its own and is not described as missing server configuration.
+
 ## 2026-12-02T20:28:36Z
 
 The server listens on `HOST` when that variable is set, and otherwise stays on 127.0.0.1. `PARLAY_PUBLIC_HOST` is an accepted host, and the session cookie is marked secure when it is set. When Cognito is configured, pages and API calls require a signed-in account. Local runs leave Cognito unset and stay open on localhost.
