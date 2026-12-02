@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-02T21:06:58Z
+
+The analysis screen keeps one still column of placeholders instead of a grid that reflows while the run is in progress. The slate header no longer has its own scroll box. It sits above the decision list, and that list is the pane that scrolls.
+
 ## 2026-12-02T20:56:20Z
 
 The empty slate says Jev is configured when the TypeSafe key is present. Tail-Jev, when it is unset, is named on its own and is not described as missing server configuration.

@@ -40,7 +40,7 @@ function RunLoading({
   onCancel: () => void;
 }) {
   return (
-    <section>
+    <section className={shell.fill}>
       <h1 className={shell.pageTitle}>Analysis is running</h1>
       <RunProgressPanel
         status={status}

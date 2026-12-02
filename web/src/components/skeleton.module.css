@@ -1,8 +1,11 @@
 .slate,
 .list,
 .form {
-  display: grid;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
   gap: 12px;
+  width: 100%;
 }
 
 .label { margin: 0; color: var(--muted); font-size: 14px; }
@@ -17,10 +20,10 @@
   box-shadow: inset 0 1px 0 var(--glass-edge-top);
 }
 
-.title { height: 32px; width: min(280px, 70%); }
-.scene { height: 96px; }
+.title { height: 28px; width: min(280px, 70%); }
+.scene { height: 96px; width: min(280px, 100%); }
 .bar { height: 14px; }
-.row { height: 48px; }
+.row { height: 48px; width: 100%; }
 .wide { width: 100%; }
 .mid { width: min(420px, 80%); }
 
@@ -39,10 +42,4 @@
 @keyframes pulse {
   0%, 100% { opacity: 0.55; }
   50% { opacity: 1; }
-}
-
-@media (min-width: 900px) {
-  .slate { grid-template-columns: minmax(0, 1fr) 220px; }
-  .scene { grid-column: 2; grid-row: 1 / span 3; height: 220px; }
-  .title, .label, .bar { grid-column: 1; }
 }
