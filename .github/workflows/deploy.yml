@@ -29,8 +29,7 @@ jobs:
 
       - name: Build and push the arm64 image
         run: |
-          sudo apt-get update
-          sudo apt-get install -y qemu-user-static
+          docker run --privileged --rm tonistiigi/binfmt --install arm64
           docker buildx create --name parlay --use
           docker buildx build --platform linux/arm64 --push \
             -t "$IMAGE:${GITHUB_SHA}" \
