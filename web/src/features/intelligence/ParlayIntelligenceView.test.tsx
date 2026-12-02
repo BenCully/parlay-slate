@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
   analyzeParlaySlip: vi.fn(),
   listParlaySlips: vi.fn(),
   getParlaySlip: vi.fn(),
+  deleteParlaySlip: vi.fn(),
 }));
 
 vi.mock('../../app/api', () => api);
@@ -189,7 +190,7 @@ describe('Parlay intelligence', () => {
     renderPage();
     expect(await screen.findByRole('heading', { name: 'Parlay intelligence' })).toBeTruthy();
     await user.type(screen.getByLabelText('Share link'), 'https://share.hardrock.bet/Pt0T/bet?deep_link_value=hardrock://betslip/1');
-    expect(screen.getByText('Hard Rock Bet')).toBeTruthy();
+    expect(screen.getByText('Hard Rock Bet', { selector: 'span' }).getAttribute('data-detected')).toBe('true');
     await user.click(screen.getByRole('button', { name: 'Load slip' }));
     expect((await screen.findAllByText(/Kansas City Chiefs/)).length).toBeGreaterThan(0);
     expect(screen.getByText(/spread -3\.5/)).toBeTruthy();
@@ -239,6 +240,9 @@ describe('Parlay intelligence', () => {
     expect(screen.getByLabelText('Leg 1 home')).toBeTruthy();
     expect(screen.getByLabelText('Leg 1 player')).toBeTruthy();
     expect(screen.getByLabelText('Leg 1 price')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(screen.queryByText('0 of 4 selections came back from Hard Rock Bet.')).toBeNull();
+    expect(screen.getByLabelText('Share link')).toBeTruthy();
   });
 
   it('an unread DraftKings post does not use the post id as the pick', async () => {
@@ -291,7 +295,19 @@ describe('Parlay intelligence', () => {
     expect(await screen.findByText(/spread -3\.5/)).toBeTruthy();
     expect(screen.getByText(/1 leg/)).toBeTruthy();
     expect(screen.getByText(/4 legs/)).toBeTruthy();
-    expect(screen.getByText(/2 selections · Unpriced/)).toBeTruthy();
+    expect(screen.getByText('2 selections', { selector: 'span' })).toBeTruthy();
+    expect(screen.getByText('Unpriced', { selector: 'span' })).toBeTruthy();
+    await user.selectOptions(screen.getByLabelText('Filter slips'), 'Analyzed');
+    expect(screen.queryByText('1 leg')).toBeNull();
+    expect(screen.getByText('4 legs')).toBeTruthy();
+    await user.selectOptions(screen.getByLabelText('Filter slips'), 'all');
+    await user.type(screen.getByLabelText('Search slips'), 'zzzz');
+    expect(screen.getByText('No slips match.')).toBeTruthy();
+    await user.clear(screen.getByLabelText('Search slips'));
+    await user.click(screen.getByRole('button', { name: 'Delete FanDuel 2 selections' }));
+    expect(screen.getByText('Delete this slip?')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByText('Delete this slip?')).toBeNull();
     expect(screen.getByRole('link', { current: 'page' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Paste another link' }));
     await user.clear(screen.getByLabelText('Share link'));

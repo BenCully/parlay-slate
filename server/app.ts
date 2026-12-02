@@ -52,6 +52,21 @@ export type AppOptions = {
   heartbeatMs?: number;
 };
 
+/** ngrok's public host. A lookalike such as ngrok-free.app.evil.example does not match. */
+function isTunnelHost(host: string) {
+  const name = host.replace(/:\d+$/, '').toLowerCase();
+  return /^(?:[a-z0-9-]+\.)+(?:ngrok-free\.app|ngrok-free\.dev|ngrok\.app|ngrok\.io|ngrok\.dev)$/.test(name);
+}
+
+function isTunnelOrigin(origin: string) {
+  try {
+    const url = new URL(origin);
+    return url.protocol === 'https:' && isTunnelHost(url.host) && url.username === '' && url.pathname === '/' && url.search === '';
+  } catch {
+    return false;
+  }
+}
+
 function apiError(code: string, message: string, requestId: string, retryable = false, runId: string | null = null): ApiError {
   return { code, message, requestId, retryable, runId };
 }
@@ -201,7 +216,7 @@ export async function createApp(options: AppOptions = {}) {
 
   app.addHook('onRequest', async (request, reply) => {
     const host = request.headers.host;
-    if (!host || !allowedHost().has(host)) {
+    if (!host || (!allowedHost().has(host) && !isTunnelHost(host))) {
       return reply.code(400).send(apiError('BAD_HOST', 'This server only accepts its configured local host.', request.id));
     }
     reply.header('Cache-Control', request.url.startsWith('/api/') ? 'no-store' : 'no-cache');
@@ -234,7 +249,7 @@ export async function createApp(options: AppOptions = {}) {
 
   function requireMutation(request: { headers: Record<string, string | string[] | undefined>; cookies: Record<string, string | undefined>; id: string }, reply: { code: Function; send: Function; setCookie: Function }) {
     const origin = typeof request.headers.origin === 'string' ? request.headers.origin : '';
-    if (!origin || !allowedOrigin().has(origin)) {
+    if (!origin || (!allowedOrigin().has(origin) && !isTunnelOrigin(origin))) {
       reply.code(403).send(apiError('BAD_ORIGIN', 'This action only accepts the local application origin.', request.id));
       return null;
     }

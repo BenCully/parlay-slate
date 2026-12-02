@@ -564,7 +564,7 @@ export const ParlayListSchema = Type.Object({
     updatedAt: Type.String({ maxLength: 40 }),
     analyzed: Type.Boolean(),
     headline: Type.String({ maxLength: 400 }),
-  }, { additionalProperties: false }), { maxItems: 25 }),
+  }, { additionalProperties: false }), { maxItems: 100 }),
 }, { additionalProperties: false });
 
 export const ResolveSlipRequestSchema = Type.Object({

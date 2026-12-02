@@ -13,7 +13,7 @@ import {
 } from '../shared/contracts.js';
 import { fakeAnalyze, fakeResolve } from '../intelligence/fake.js';
 import { analyzeRecord, applyEdits, resolveText, SlipInputError } from '../intelligence/service.js';
-import { listSlips, readSlip, saveSlip } from '../intelligence/store.js';
+import { deleteSlip, listSlips, readSlip, saveSlip } from '../intelligence/store.js';
 import { ShareUrlError } from '../intelligence/url-guard.js';
 import { scrubText } from '../scripts/scrub.js';
 import { seal } from './seal.js';
@@ -64,8 +64,17 @@ export function registerParlayRoutes(
     }
   });
 
+  app.delete('/api/v1/parlay-intelligence/:slipId', async (request, reply) => {
+    if (!options.requireMutation(request, reply)) return;
+    const { slipId } = request.params as { slipId: string };
+    if (!/^slip_[a-f0-9]{16}$/.test(slipId)) return reply.code(404).send(options.apiError('SLIP_NOT_FOUND', 'That slip is not saved on this machine.', request.id));
+    const removed = await deleteSlip(dir, slipId);
+    if (!removed) return reply.code(404).send(options.apiError('SLIP_NOT_FOUND', 'That slip is not saved on this machine.', request.id));
+    return reply.code(204).send();
+  });
+
   app.get('/api/v1/parlay-intelligence', async () => {
-    const records = await listSlips(dir, 25);
+    const records = await listSlips(dir, 100);
     return seal(ParlayListSchema, {
       slips: records.map((record) => ({
         slipId: record.slip.slipId,

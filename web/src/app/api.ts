@@ -116,3 +116,17 @@ export function listParlaySlips() {
 export function getParlaySlip(slipId: string) {
   return apiGet<ParlayRecordDto>(`/api/v1/parlay-intelligence/${slipId}`);
 }
+
+export async function deleteParlaySlip(slipId: string) {
+  const response = await fetch(`/api/v1/parlay-intelligence/${slipId}`, {
+    method: 'DELETE',
+    credentials: 'same-origin',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      'X-CSRF-Token': csrf,
+    },
+    body: '{}',
+  });
+  await parse(response);
+}

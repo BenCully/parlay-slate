@@ -86,6 +86,21 @@ test('resolve previews a slip without a model call, then analyze stores it', asy
     const list = await original(`${server.base}/api/v1/parlay-intelligence`, { headers: { host: new URL(server.base).host } });
     const rows = await list.json() as { slips: { slipId: string }[] };
     assert.equal(rows.slips[0]?.slipId, slip.slipId);
+    const removed = await fetch(`${server.base}/api/v1/parlay-intelligence/${slip.slipId}`, {
+      method: 'DELETE',
+      headers: {
+        host: new URL(server.base).host,
+        origin: server.base,
+        'content-type': 'application/json',
+        'x-csrf-token': opened.token,
+        cookie: opened.cookie,
+      },
+      body: '{}',
+    });
+    assert.equal(removed.status, 204);
+    const after = await original(`${server.base}/api/v1/parlay-intelligence`, { headers: { host: new URL(server.base).host } });
+    const left = await after.json() as { slips: { slipId: string }[] };
+    assert.equal(left.slips.some((item) => item.slipId === slip.slipId), false);
   } finally {
     globalThis.fetch = original;
     await server.close();

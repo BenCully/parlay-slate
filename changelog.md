@@ -2,6 +2,14 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-02T02:22:08Z
+
+`npm run web` accepts an ngrok host (`*.ngrok-free.app`, `*.ngrok.app`, `*.ngrok.io`, `*.ngrok.dev`, `*.ngrok-free.dev`) and an https origin on that host. Other hosts still get `BAD_HOST`. A name that only contains those words, such as `ngrok-free.app.evil.example`, stays rejected.
+
+## 2026-12-02T02:11:11Z
+
+Parlay intelligence can clear the open slip. Recent slips sit in a scrolling list with search, state and book filters, sort, and a delete confirm on each row. Book names and slip states use the mint, ice, amber, and coral already on the slate. Deleting a slip removes its file under `runs/parlay-intelligence/`.
+
 ## 2026-12-02T01:55:50Z
 
 FanDuel share codes price the sportsbook market from the facet. The share id stays the external id. A loaded slip keeps every selection, including a named leg that has no price yet, and a moneyline handicap of 0 is not a line. The page does not add a blank leg when the book returns none. Recent slips say Unpriced when nothing was priced, and an unread row shows the notice. A disabled Analyze button is a ghost button with the reason on the page. On a phone the rail fades where it is cut off, and the loaded-link row stacks.

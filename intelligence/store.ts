@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ParlayAnalysisDto, ParlayRecordDto, ParlaySlipDto } from '../shared/contracts.js';
 
@@ -39,7 +39,17 @@ export async function readSlip(dir: string, slipId: string): Promise<ParlayRecor
   }
 }
 
-export async function listSlips(dir: string, limit = 25): Promise<{ slip: ParlaySlipDto; analysis: ParlayAnalysisDto | null }[]> {
+export async function deleteSlip(dir: string, slipId: string) {
+  try {
+    await unlink(fileFor(dir, slipId));
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+    throw error;
+  }
+}
+
+export async function listSlips(dir: string, limit = 100): Promise<{ slip: ParlaySlipDto; analysis: ParlayAnalysisDto | null }[]> {
   let names: string[];
   try {
     names = await readdir(dir);

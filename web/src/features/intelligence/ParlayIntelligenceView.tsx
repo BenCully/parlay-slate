@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import type { AnalyzedLegDto, ParlayAnalysisDto, ParlaySlipDto, ResolvedLegDto } from '../../../../shared/contracts.js';
+import type { AnalyzedLegDto, ParlayAnalysisDto, ParlayListDto, ParlaySlipDto, ResolvedLegDto } from '../../../../shared/contracts.js';
 import { formatAmerican, formatMoney, formatPercent, gradeRank, quoteSlip, type SlipQuote } from '../../../../shared/parlay-math.js';
 import { BOOK_LABEL, detectBook } from '../../../../shared/share-link.js';
 import { kickoffLabel } from '../../../../shared/time.js';
-import { ApiError, analyzeParlaySlip, getParlaySlip, listParlaySlips, resolveParlayLink } from '../../app/api';
+import { ApiError, analyzeParlaySlip, deleteParlaySlip, getParlaySlip, listParlaySlips, resolveParlayLink } from '../../app/api';
 import { useBootstrap } from '../../app/AppShell';
 import { Badge, type BadgeTone } from '../../components/Badge';
 import { Button } from '../../components/Button';
@@ -60,7 +60,16 @@ export function ParlayIntelligencePage() {
   const recent = useQuery({ queryKey: ['parlay-slips'], queryFn: listParlaySlips });
 
   useEffect(() => {
-    if (!saved.data) return;
+    if (!/^slip_[a-f0-9]{16}$/.test(slipId)) {
+      setSlip(null);
+      setAnalysis(null);
+      setLegs([]);
+      setChecked({});
+      setPasteOpen(true);
+      setError('');
+      return;
+    }
+    if (!saved.data || saved.data.slip.slipId !== slipId) return;
     setSlip(saved.data.slip);
     setAnalysis(saved.data.analysis);
     const next = saved.data.analysis?.legs ?? saved.data.slip.legs;
@@ -69,7 +78,7 @@ export function ParlayIntelligencePage() {
     setText('');
     setPasteOpen(false);
     setError('');
-  }, [saved.data]);
+  }, [saved.data, slipId]);
 
   const resolve = useMutation({
     mutationFn: () => resolveParlayLink(text),
@@ -145,6 +154,7 @@ export function ParlayIntelligencePage() {
       <div className={styles.header}>
         <div>
           <h1 className={shell.pageTitle}>Parlay intelligence</h1>
+          <div className={styles.stripe} aria-hidden="true" />
           <p className={shell.help}>Paste a share link from DraftKings, Hard Rock Bet, BetMGM, or FanDuel. Previewing the slip is free. Analyzing picks uses Jev.</p>
         </div>
       </div>
@@ -158,8 +168,10 @@ export function ParlayIntelligencePage() {
             </Button>
           </div>
           <p className={styles.books}>
-            <span>DraftKings · Hard Rock Bet · BetMGM · FanDuel</span>
-            {book ? <span className={styles.badge}>{BOOK_LABEL[book]}</span> : null}
+            <span className={`${styles.bookChip} ${styles.bookDraftkings} ${book === 'draftkings' ? styles.detected : ''}`} data-detected={book === 'draftkings' ? 'true' : undefined}>DraftKings</span>
+            <span className={`${styles.bookChip} ${styles.bookHardrock} ${book === 'hardrock' ? styles.detected : ''}`} data-detected={book === 'hardrock' ? 'true' : undefined}>Hard Rock Bet</span>
+            <span className={`${styles.bookChip} ${styles.bookBetmgm} ${book === 'betmgm' ? styles.detected : ''}`} data-detected={book === 'betmgm' ? 'true' : undefined}>BetMGM</span>
+            <span className={`${styles.bookChip} ${styles.bookFanduel} ${book === 'fanduel' ? styles.detected : ''}`} data-detected={book === 'fanduel' ? 'true' : undefined}>FanDuel</span>
           </p>
           {error ? <p className={shell.error} role="alert">{error}</p> : null}
         </form>
@@ -171,7 +183,7 @@ export function ParlayIntelligencePage() {
       )}
       {saved.isError ? <p className={shell.error} role="alert">That saved slip could not be opened.</p> : null}
       {slip ? (
-        <section className={styles.summary} data-pane="" aria-label="Extracted slip">
+        <section className={styles.summary} data-pane="" data-book={slip.book} aria-label="Extracted slip">
           {resolvedCount ? (
             <div className={styles.titleRow}>
               <h2>{slip.bookLabel} · {resolvedCount === 1 ? '1-leg parlay' : `${resolvedCount}-leg parlay`}</h2>
@@ -192,7 +204,7 @@ export function ParlayIntelligencePage() {
               <p className={styles.headline}>{headline}</p>
             </>
           ) : (
-            <p className={styles.headline}>{slip.notice ?? 'The link did not include a readable line.'}</p>
+            <p className={`${styles.headline} ${styles.miss}`}>{slip.notice ?? 'The link did not include a readable line.'}</p>
           )}
           <div className={styles.actions}>
             <label className={styles.model}>
@@ -205,6 +217,7 @@ export function ParlayIntelligencePage() {
             <Button variant={analyzable ? 'primary' : 'ghost'} type="button" aria-label={analyzeName} disabled={!analyzable || analyze.isPending} onClick={() => analyze.mutate()}>
               {analyze.isPending ? 'Analyzing' : 'Analyze parlay'}
             </Button>
+            <Button variant="ghost" type="button" onClick={() => navigate('/parlay-intelligence')}>Clear</Button>
             {selectedModel && !selectedModel.configured ? <p className={shell.help}>Set {selectedModel.missing.join(' and ')} in .env before {selectedModel.label} can analyze.</p> : null}
           </div>
           {!analyzable && !analyze.isPending ? <p className={shell.help}>Add a price to each checked leg before analyzing.</p> : null}
@@ -233,28 +246,138 @@ export function ParlayIntelligencePage() {
           <Button variant="ghost" type="button" onClick={() => setLegs((current) => [...current, blankLeg(current.length + 1)])}>Add leg</Button>
         </div>
       ) : null}
-      <section className={styles.history} aria-label="Recent slips">
-        <h2>Recent slips</h2>
-        <ul className={styles.historyList}>
-          {(recent.data?.slips ?? []).slice(0, 10).map((item) => {
-            const count = historyCount(item);
-            const state = historyState(item);
-            const current = item.slipId === slip?.slipId;
-            return (
-              <li key={item.slipId}>
-                <Link className={current ? styles.current : styles.historyLink} data-glass="" aria-current={current ? 'page' : undefined} to={`/parlay-intelligence/${item.slipId}`}>
-                  <span>{item.bookLabel} · {count} · {state}</span>
-                  <span className={styles.historyMeta}>{kickoffLabel(item.createdAt) || item.createdAt}</span>
-                  <span className={styles.historyMeta}>{item.headline}</span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-        {recent.data && recent.data.slips.length === 0 ? <p className={shell.help}>No saved slips yet.</p> : null}
-      </section>
+      <RecentSlips
+        slips={recent.data?.slips ?? []}
+        ready={recent.data != null}
+        currentId={slip?.slipId ?? ''}
+        onDeleted={(slipIdToDrop) => {
+          if (slipIdToDrop === slip?.slipId) navigate('/parlay-intelligence');
+        }}
+      />
     </section>
   );
+}
+
+type SlipRow = ParlayListDto['slips'][number];
+type SlipState = 'Analyzed' | 'Read' | 'Unpriced' | 'Not read';
+type SortKey = 'newest' | 'oldest' | 'legs' | 'book';
+
+function RecentSlips({ slips, ready, currentId, onDeleted }: {
+  slips: SlipRow[];
+  ready: boolean;
+  currentId: string;
+  onDeleted: (slipId: string) => void;
+}) {
+  const queryClient = useQueryClient();
+  const [query, setQuery] = useState('');
+  const [stateFilter, setStateFilter] = useState<'all' | SlipState>('all');
+  const [bookFilter, setBookFilter] = useState<'all' | SlipRow['book']>('all');
+  const [sort, setSort] = useState<SortKey>('newest');
+  const [pending, setPending] = useState('');
+  const remove = useMutation({
+    mutationFn: (id: string) => deleteParlaySlip(id),
+    onSuccess: async (_data, id) => {
+      setPending('');
+      queryClient.removeQueries({ queryKey: ['parlay-slip', id] });
+      await queryClient.invalidateQueries({ queryKey: ['parlay-slips'] });
+      onDeleted(id);
+    },
+  });
+  const rows = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    const filtered = slips.filter((item) => {
+      const state = historyState(item);
+      if (stateFilter !== 'all' && state !== stateFilter) return false;
+      if (bookFilter !== 'all' && item.book !== bookFilter) return false;
+      if (!needle) return true;
+      return `${item.bookLabel} ${historyCount(item)} ${state} ${item.headline}`.toLowerCase().includes(needle);
+    });
+    return filtered.sort((left, right) => {
+      if (sort === 'oldest') return left.updatedAt.localeCompare(right.updatedAt);
+      if (sort === 'legs') return right.legCount - left.legCount || right.updatedAt.localeCompare(left.updatedAt);
+      if (sort === 'book') return left.bookLabel.localeCompare(right.bookLabel) || right.updatedAt.localeCompare(left.updatedAt);
+      return right.updatedAt.localeCompare(left.updatedAt);
+    });
+  }, [bookFilter, query, slips, sort, stateFilter]);
+
+  return (
+    <section className={styles.history} data-pane="" aria-label="Recent slips">
+      <div className={styles.historyHead}>
+        <h2>Recent slips</h2>
+        <p className={styles.historyMeta}>{rows.length === 1 ? '1 slip' : `${rows.length} slips`}</p>
+      </div>
+      <div className={styles.toolbar}>
+        <input className={styles.search} data-glass="sunken" aria-label="Search slips" placeholder="Search slips" value={query} onChange={(event) => setQuery(event.target.value)} />
+        <select className={styles.picker} data-glass="sunken" aria-label="Filter slips" value={stateFilter} onChange={(event) => setStateFilter(event.target.value as 'all' | SlipState)}>
+          <option value="all">All states</option>
+          <option value="Analyzed">Analyzed</option>
+          <option value="Read">Read</option>
+          <option value="Unpriced">Unpriced</option>
+          <option value="Not read">Not read</option>
+        </select>
+        <select className={styles.picker} data-glass="sunken" aria-label="Filter book" value={bookFilter} onChange={(event) => setBookFilter(event.target.value as 'all' | SlipRow['book'])}>
+          <option value="all">All books</option>
+          <option value="fanduel">FanDuel</option>
+          <option value="draftkings">DraftKings</option>
+          <option value="hardrock">Hard Rock Bet</option>
+          <option value="betmgm">BetMGM</option>
+        </select>
+        <select className={styles.picker} data-glass="sunken" aria-label="Sort slips" value={sort} onChange={(event) => setSort(event.target.value as SortKey)}>
+          <option value="newest">Newest</option>
+          <option value="oldest">Oldest</option>
+          <option value="legs">Most legs</option>
+          <option value="book">Book</option>
+        </select>
+      </div>
+      <ul className={styles.historyList}>
+        {rows.map((item) => {
+          const count = historyCount(item);
+          const state = historyState(item);
+          const current = item.slipId === currentId;
+          return (
+            <li key={item.slipId} className={styles.historyItem}>
+              <Link className={current ? styles.current : styles.historyLink} data-glass="" data-book={item.book} aria-current={current ? 'page' : undefined} to={`/parlay-intelligence/${item.slipId}`}>
+                <span className={styles.historyTop}>
+                  <span className={`${styles.bookChip} ${bookTone(item.book)}`}>{item.bookLabel}</span>
+                  <span>{count}</span>
+                  <span className={`${styles.stateChip} ${stateTone(state)}`}>{state}</span>
+                </span>
+                <span className={styles.historyMeta}>{kickoffLabel(item.updatedAt) || item.updatedAt}</span>
+                <span className={styles.historyMeta}>{item.headline}</span>
+              </Link>
+              {pending === item.slipId ? (
+                <div className={styles.confirm}>
+                  <span>Delete this slip?</span>
+                  <Button variant="ghost" type="button" onClick={() => remove.mutate(item.slipId)}>Delete</Button>
+                  <Button variant="ghost" type="button" onClick={() => setPending('')}>Cancel</Button>
+                </div>
+              ) : (
+                <Button variant="ghost" type="button" aria-label={`Delete ${item.bookLabel} ${count}`} onClick={() => setPending(item.slipId)}>Delete</Button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {ready && slips.length === 0 ? <p className={shell.help}>No saved slips yet.</p> : null}
+      {ready && slips.length > 0 && rows.length === 0 ? <p className={shell.help}>No slips match.</p> : null}
+      {remove.isError ? <p className={shell.error} role="alert">{remove.error instanceof Error ? remove.error.message : 'That slip was not deleted.'}</p> : null}
+    </section>
+  );
+}
+
+function bookTone(book: string) {
+  if (book === 'fanduel') return styles.bookFanduel ?? '';
+  if (book === 'draftkings') return styles.bookDraftkings ?? '';
+  if (book === 'hardrock') return styles.bookHardrock ?? '';
+  if (book === 'betmgm') return styles.bookBetmgm ?? '';
+  return '';
+}
+
+function stateTone(state: string) {
+  if (state === 'Analyzed') return styles.stateAnalyzed ?? '';
+  if (state === 'Read') return styles.stateRead ?? '';
+  if (state === 'Unpriced') return styles.stateUnpriced ?? '';
+  return styles.stateMiss ?? '';
 }
 
 function askedCount(headline: string) {
@@ -289,7 +412,7 @@ function LegCard({ leg, index, checked, onChecked, onChange, onRemove }: {
   const who = leg.player || leg.team || leg.selectionLabel;
   const line = leg.point == null ? '' : ` ${leg.point > 0 && leg.market === 'spread' ? '+' : ''}${leg.point}`;
   return (
-    <article className={`${styles.leg} ${checked ? '' : styles.dim}`} data-glass="">
+    <article className={`${styles.leg} ${checked ? '' : styles.dim}`} data-glass="" data-status={leg.status}>
       <div className={styles.legTop}>
         <label className={styles.check}>
           <input type="checkbox" checked={checked} onChange={(event) => onChecked(event.target.checked)} />
