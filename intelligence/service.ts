@@ -1,0 +1,202 @@
+import { requireRunKeys } from '../decisions/judge.js';
+import { scrubText } from '../scripts/scrub.js';
+import type { AnalyzeSlipRequest, AnalyzedLegDto, ParlayAnalysisDto, ParlaySlipDto, ResolvedLegDto } from '../shared/contracts.js';
+import { fairFromSides } from '../shared/parlay-math.js';
+import { BOOK_LABEL, type SlipBook } from '../shared/share-link.js';
+import { kickoffLabel } from '../shared/time.js';
+import { loadSavedEvents, savedQuotesFor } from './crossbook.js';
+import { claimFor, evidenceForLeg, type LegFacts } from './evidence.js';
+import { clientFor, judgeLeg, judgePair, type JudgeClient, type LegJudgement } from './judge.js';
+import { identifyLeague } from './leagues.js';
+import { explainLeg, explainSlip, pairKey, type Relation } from './reasoning.js';
+import { resolveBook, type ResolverDeps } from './resolvers/index.js';
+import { finishLeg } from './resolvers/shape.js';
+import { newLegId, newSlipId } from './store.js';
+import { targetFromPaste } from './url-guard.js';
+
+export class SlipInputError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'SlipInputError';
+  }
+}
+
+export async function resolveText(text: string, options: { oddsDir?: string; deps?: ResolverDeps } = {}): Promise<ParlaySlipDto> {
+  const target = targetFromPaste(text);
+  const draft = await resolveBook(target.book, target.href, target.deepLink, options.deps);
+  const events = options.oddsDir ? await loadSavedEvents(options.oddsDir) : [];
+  const legs = draft.legs.slice(0, 20).map((leg) => finishLeg(leg, savedQuotesFor(leg, events)));
+  const now = new Date().toISOString();
+  return {
+    slipId: newSlipId(),
+    book: draft.book,
+    bookLabel: BOOK_LABEL[draft.book],
+    sourceUrl: target.href.startsWith('hardrock:') ? null : target.href,
+    createdAt: now,
+    updatedAt: now,
+    sharedParlayAmerican: draft.sharedParlayAmerican,
+    legs,
+    summary: explainSlip(legs, draft.sharedParlayAmerican, new Map(), false),
+    notice: draft.notice,
+  };
+}
+
+export function applyEdits(legs: ResolvedLegDto[], edits: AnalyzeSlipRequest['legs']): ResolvedLegDto[] {
+  if (!edits) return legs;
+  return edits.slice(0, 20).map((edit, index) => {
+    const current = edit.legId ? legs.find((leg) => leg.legId === edit.legId) : legs[index];
+    const base = current ?? blankLeg();
+    const price = edit.americanPrice === undefined ? base.effectiveAmericanPrice : edit.americanPrice;
+    const repriced = price !== base.effectiveAmericanPrice ? reprice(base, price) : base;
+    const league = identifyLeague({
+      sport: edit.sport === undefined ? repriced.sport : edit.sport,
+      league: edit.league === undefined ? repriced.league : edit.league,
+      oddsKey: repriced.oddsKey,
+    });
+    const kickoff = edit.kickoff === undefined ? repriced.kickoff : edit.kickoff;
+    const next: ResolvedLegDto = {
+      ...repriced,
+      selectionLabel: edit.selectionLabel ?? repriced.selectionLabel,
+      team: edit.team === undefined ? repriced.team : edit.team,
+      player: edit.player === undefined ? repriced.player : edit.player,
+      homeTeam: edit.homeTeam === undefined ? repriced.homeTeam : edit.homeTeam,
+      awayTeam: edit.awayTeam === undefined ? repriced.awayTeam : edit.awayTeam,
+      matchup: edit.matchup ?? matchupOf(edit.awayTeam === undefined ? repriced.awayTeam : edit.awayTeam, edit.homeTeam === undefined ? repriced.homeTeam : edit.homeTeam, repriced.matchup),
+      market: edit.market ?? repriced.market,
+      side: edit.side === undefined ? repriced.side : edit.side,
+      point: edit.point === undefined ? repriced.point : edit.point,
+      sport: league?.sport ?? (edit.sport === undefined ? repriced.sport : edit.sport),
+      league: league?.league ?? (edit.league === undefined ? repriced.league : edit.league),
+      oddsKey: league?.oddsKey ?? repriced.oddsKey,
+      statKey: edit.statKey === undefined ? repriced.statKey : edit.statKey,
+      kickoff,
+      kickoffLabel: kickoff ? kickoffLabel(kickoff) || null : null,
+      status: price == null ? 'needs-edit' : 'resolved',
+    };
+    return next;
+  });
+}
+
+function matchupOf(away: string | null, home: string | null, fallback: string) {
+  if (away && home) return `${away} @ ${home}`;
+  return fallback;
+}
+
+function blankLeg(): ResolvedLegDto {
+  return finishLeg({
+    selectionRef: null,
+    sport: null,
+    league: null,
+    oddsKey: null,
+    eventId: null,
+    matchup: 'Unknown matchup',
+    homeTeam: null,
+    awayTeam: null,
+    kickoff: null,
+    market: 'other',
+    statKey: null,
+    selectionLabel: 'New leg',
+    team: null,
+    player: null,
+    side: null,
+    point: null,
+    sharedAmericanPrice: null,
+    liveAmericanPrice: null,
+    sides: [],
+    status: 'needs-edit',
+    note: 'Add the team, market, line, and price.',
+    book: null,
+  });
+}
+
+function reprice(leg: ResolvedLegDto, price: number | null): ResolvedLegDto {
+  const fair = fairFromSides(price, price == null ? [] : [price]);
+  return {
+    ...leg,
+    liveAmericanPrice: price,
+    effectiveAmericanPrice: price,
+    rawImpliedProb: fair.rawImpliedProb,
+    fairWinProb: null,
+    probMethod: price == null ? 'unknown' : 'raw-onesided',
+    note: price == null ? leg.note : 'Price edited on this slip. One-sided market (includes book hold).',
+  };
+}
+
+export async function analyzeRecord(
+  slip: ParlaySlipDto,
+  model: 'jev' | 'tail-jev',
+  options: {
+    client?: JudgeClient;
+    evidence?: (leg: ResolvedLegDto) => Promise<{ claim: string; facts: LegFacts }>;
+    judge?: (claim: string, facts: LegFacts, market: string, client: JudgeClient) => Promise<LegJudgement>;
+    pair?: (left: string, right: string, client: JudgeClient) => Promise<Relation>;
+  } = {},
+): Promise<ParlayAnalysisDto> {
+  const client = options.client ?? clientFor(model);
+  if (!options.client) requireRunKeys(model);
+  const evidence = options.evidence ?? evidenceForLeg;
+  const judge = options.judge ?? judgeLeg;
+  const pair = options.pair ?? judgePair;
+  const analyzed: AnalyzedLegDto[] = [];
+  let inputTokens = 0;
+  let outputTokens = 0;
+  let tokensKnown = false;
+  for (const leg of slip.legs) {
+    const found = await evidence(leg);
+    const judgement = await judge(found.claim, found.facts, leg.market, client);
+    if (judgement.inputTokens != null || judgement.outputTokens != null) {
+      tokensKnown = true;
+      inputTokens += judgement.inputTokens ?? 0;
+      outputTokens += judgement.outputTokens ?? 0;
+    }
+    const explained = explainLeg(leg, found.facts, judgement);
+    analyzed.push({
+      ...leg,
+      ...explained,
+      verdict: judgement.verdict,
+      confidence: judgement.confidence,
+      probabilities: judgement.probabilities,
+      evidenceStrength: judgement.evidenceStrength,
+      rawEvidenceBrief: found.facts.brief,
+      note: judgement.problem ? joinNote(leg.note, scrubText(judgement.problem)) : leg.note,
+    });
+  }
+  const relations = new Map<string, Relation>();
+  const groups = new Map<string, AnalyzedLegDto[]>();
+  for (const leg of analyzed) {
+    const key = [leg.eventId, leg.matchup].filter(Boolean).join('|');
+    const list = groups.get(key) ?? [];
+    list.push(leg);
+    groups.set(key, list);
+  }
+  for (const list of groups.values()) {
+    if (list.length < 2) continue;
+    for (let index = 0; index < list.length - 1; index += 1) {
+      const left = list[index]!;
+      const right = list[index + 1]!;
+      relations.set(pairKey(left.legId, right.legId), await pair(left.selectionLabel, right.selectionLabel, client));
+    }
+  }
+  return {
+    slipId: slip.slipId,
+    model,
+    modelLabel: model === 'tail-jev' ? 'Tail-Jev' : 'Jev',
+    analyzedAt: new Date().toISOString(),
+    legs: analyzed,
+    summary: explainSlip(analyzed, slip.sharedParlayAmerican, relations, true),
+    inputTokens: tokensKnown ? inputTokens : null,
+    outputTokens: tokensKnown ? outputTokens : null,
+    notice: slip.notice,
+  };
+}
+
+function joinNote(note: string | null, problem: string) {
+  const text = [note, problem].filter(Boolean).join(' ');
+  return text.slice(0, 400) || null;
+}
+
+export function bookOf(book: SlipBook) {
+  return BOOK_LABEL[book];
+}
+
+export { claimFor, newSlipId };

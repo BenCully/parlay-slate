@@ -21,6 +21,7 @@ export function useBootstrap() {
 
 const LINKS = [
   { to: '/', label: 'Slate', end: true },
+  { to: '/parlay-intelligence', label: 'Parlay intelligence', end: false },
   { to: '/runs', label: 'Runs', end: true },
   { to: '/compare', label: 'Compare', end: true },
   { to: '/saved-odds', label: 'Saved odds', end: true },

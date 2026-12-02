@@ -14,12 +14,14 @@ const CONFIG = 'https://www.il.betmgm.com/en/api/clientconfig?browserUrl=http%3A
 type Param = { key?: string; value?: string };
 
 export type BetMgmOption = {
+  id?: string | number;
   name?: { value?: string } | string;
   status?: string;
   price?: { americanOdds?: number };
 };
 
 export type BetMgmMarket = {
+  id?: string | number;
   name?: { value?: string } | string;
   status?: string;
   parameters?: Param[];
@@ -621,6 +623,11 @@ async function props(sportKey: string, eventId: string, wanted: Set<string>) {
     wanted,
   });
   return normalized[0] ?? placeholderEvent(eventId, 'betmgm', view.startDate);
+}
+
+/** One fixture-view, used when a BetMGM share link names a fixture id. */
+export async function betMgmFixtureById(id: string) {
+  return loadView(id);
 }
 
 /** Read a slate URL or an events URL and answer from BetMGM. */

@@ -22,13 +22,15 @@ npm run build:web
 npm run web
 ```
 
-Open http://127.0.0.1:8787. The server listens on 127.0.0.1 only. Refreshing `/`, `/runs`, `/runs/new`, `/compare`, `/saved-odds`, or `/settings` returns the app. `/api/...` does not return the HTML page.
+Open http://127.0.0.1:8787. The server listens on 127.0.0.1 only. Refreshing `/`, `/parlay-intelligence`, `/runs`, `/runs/new`, `/compare`, `/saved-odds`, or `/settings` returns the app. `/api/...` does not return the HTML page.
 
 `PARLAY_DATA_ROOT` can point the saved files somewhere else. When it is unset, the server uses the repository: `runs/`, `snapshots/`, `odds-cache/`, and `espn-cache/`. A compiled build uses that same root. It does not write caches under `build/`.
 
 ## What is free
 
 Opening the app, changing sport, league, Games, Props, or Tickets, searching, comparing two saved runs, and listing saved odds only read local files. None of those call a book, ESPN, Jev, or Tail-Jev.
+
+Parlay intelligence is the other free preview. Pasting a DraftKings, Hard Rock Bet, BetMGM, or FanDuel share link and pressing **Load slip** reads that link on the local server and shows the legs, prices, and parlay math. Unchecking a leg recalculates the payout in the browser. Reopening a slip from Recent slips reads the saved file. None of that calls Jev or Tail-Jev.
 
 A save from before this version is shown as stored text. `Take Chiefs -150` stays that sentence. The page does not invent an event id, a price, or a win probability from it. Counts that were not stored stay unknown.
 
@@ -37,6 +39,8 @@ A slate with no ticket is a normal result. The 0.60 price gate and the 0.80 supp
 ## What spends a model call
 
 The New run page is read-only until you press **Start analysis**. That can use Jev tokens. The form shows the mode, model, source, and scope first. There is no second confirmation click.
+
+**Analyze parlay** on Parlay intelligence is the other model call. It grades the loaded legs with Jev or Tail-Jev and spends tokens. Load slip does not. The page names a missing `TYPESAFE_API_KEY`, `AUTOJEV_URL`, or `AUTOJEV_API_KEY` the same way New run does. A saved slip stays under `runs/parlay-intelligence/` and does not take `runs/slate.lock` or rewrite `runs/last-run.json`.
 
 Modes:
 

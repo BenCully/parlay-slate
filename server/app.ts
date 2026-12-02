@@ -28,6 +28,8 @@ import {
 import { isCalendarDay } from '../shared/time.js';
 import { compareEntries, listCatalog, pageRuns, slateFor, type CatalogEntry } from './catalog.js';
 import { CLOCK_SKEW_MS, JobSupervisor, SUBMISSION_TTL_MS, type JobRecord } from './jobs.js';
+import { playwrightState } from '../intelligence/browser-resolver.js';
+import { registerParlayRoutes } from './intelligence-routes.js';
 import { seal } from './seal.js';
 
 const execFileAsync = promisify(execFile);
@@ -156,7 +158,7 @@ export async function createApp(options: AppOptions = {}) {
   const jobs = new JobSupervisor(paths, engine);
   await jobs.reconcile();
   const sessions = new Map<string, Session>();
-  const curl = await curlState();
+  const [curl, playwright] = await Promise.all([curlState(), playwrightState()]);
   let storage: 'ready' | 'unavailable' = 'ready';
   try {
     await access(paths.root);
@@ -295,6 +297,7 @@ export async function createApp(options: AppOptions = {}) {
       submissionTtlMs: SUBMISSION_TTL_MS,
       clockSkewMs: CLOCK_SKEW_MS,
       curl,
+      playwright,
       storage,
     }, 'bootstrap');
   });
@@ -462,6 +465,14 @@ export async function createApp(options: AppOptions = {}) {
     const compared = await compareEntries(paths, left, right, query.zone === 'local' ? 'local' : 'et');
     if ('error' in compared) return reply.code(422).send(apiError('SAVED_DATA_INVALID', compared.error, request.id));
     return seal(CompareSchema, compared, 'compare');
+  });
+
+  registerParlayRoutes(app, {
+    runsDir: paths.runs,
+    oddsDir: paths.oddsCache,
+    engine,
+    apiError,
+    requireMutation: requireMutation as (request: unknown, reply: unknown) => unknown,
   });
 
   const webRoot = options.webRoot === undefined ? null : options.webRoot;

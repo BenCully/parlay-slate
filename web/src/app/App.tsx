@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router-dom';
 import { ComparePage } from '../features/compare/CompareView';
+import { ParlayIntelligencePage } from '../features/intelligence/ParlayIntelligenceView';
 import { OddsPage } from '../features/odds/SavedOddsView';
 import { NewRunPage } from '../features/runs/NewRunForm';
 import { RunsPage } from '../features/runs/RunHistory';
@@ -32,6 +33,8 @@ export function App() {
       <AppShell>
         <Routes>
           <Route path="/" element={<HomePage />} />
+          <Route path="/parlay-intelligence" element={<ParlayIntelligencePage />} />
+          <Route path="/parlay-intelligence/:slipId" element={<ParlayIntelligencePage />} />
           <Route path="/runs" element={<RunsPage />} />
           <Route path="/runs/new" element={<NewRunPage />} />
           <Route path="/runs/:runId" element={<RunPage />} />

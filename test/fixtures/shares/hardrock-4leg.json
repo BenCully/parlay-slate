@@ -1,0 +1,50 @@
+{
+  "url": "https://share.hardrock.bet/Pt0T/bet?deep_link_value=hardrock://betslip/891421064219984292,8524803380690944416,2171092886297379214,1721086519627874728",
+  "selectionIds": ["891421064219984292", "8524803380690944416", "2171092886297379214", "1721086519627874728"],
+  "selections": [
+    {
+      "id": "891421064219984292",
+      "eventName": "Las Vegas Raiders @ Kansas City Chiefs",
+      "startTime": "2026-12-07T21:25:00.000Z",
+      "sport": "Football",
+      "league": "NFL",
+      "market": "Spread",
+      "name": "Kansas City Chiefs -3.5",
+      "american": -110,
+      "opposites": [{ "name": "Las Vegas Raiders +3.5", "american": -110 }]
+    },
+    {
+      "id": "8524803380690944416",
+      "eventName": "Chicago Bulls @ Milwaukee Bucks",
+      "startTime": "2026-12-09T00:30:00.000Z",
+      "sport": "Basketball",
+      "league": "NBA",
+      "market": "Moneyline",
+      "name": "Chicago Bulls",
+      "american": 195,
+      "opposites": []
+    },
+    {
+      "id": "2171092886297379214",
+      "eventName": "Washington Wizards @ Boston Celtics",
+      "startTime": "2026-12-08T00:00:00.000Z",
+      "sport": "Basketball",
+      "league": "NBA",
+      "market": "Points",
+      "name": "Jayson Tatum Over 26.5",
+      "american": -115,
+      "opposites": [{ "name": "Jayson Tatum Under 26.5", "american": -105 }]
+    },
+    {
+      "id": "1721086519627874728",
+      "eventName": "Buffalo Bills @ Kansas City Chiefs",
+      "startTime": "2026-12-14T21:20:00.000Z",
+      "sport": "Football",
+      "league": "NFL",
+      "market": "Total",
+      "name": "Over 46.5",
+      "american": -110,
+      "opposites": [{ "name": "Under 46.5", "american": -110 }]
+    }
+  ]
+}

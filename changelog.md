@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-02T00:10:31Z
+
+Parlay intelligence is a new browser page at `/parlay-intelligence`. Paste a DraftKings, Hard Rock Bet, BetMGM, or FanDuel share link and Load slip shows the legs, prices, and parlay math before any model call. Unchecking a leg recalculates the payout in the browser. Analyze parlay grades every leg with Jev or Tail-Jev, including underdogs, spreads, totals, and props, and writes the slip under `runs/parlay-intelligence/`. That folder stays inside gitignored `runs/`. The page does not take `runs/slate.lock` or rewrite `runs/last-run.json`. The 0.60 and 0.80 slate gates are unchanged. A supported verdict at 0.80 or better is still Good pick. Share links are https-only, allowlisted to those four books, and tracking parameters are stripped before the slip is saved.
+
 ## 2026-12-01T23:40:26Z
 
 Starting analysis opens the run page on a loading slate. The page follows the run progress until the first board is saved. A run that has not saved a board answers `SLATE_NOT_READY` instead of a missing-file error. A run that finishes without a board says so. A run id that does not exist still says the slate could not be read.

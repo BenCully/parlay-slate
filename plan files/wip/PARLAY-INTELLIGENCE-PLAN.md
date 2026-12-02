@@ -2,7 +2,7 @@
 
 Prepared December 1, 2026, for `parlay-slate`.
 
-Status: **Plan ready; implementation not started.**
+Status: **Implemented on `college-update`.** Load slip is free. Analyze parlay is the Jev call. The slate gates are unchanged. The page is in the app, and the pull does not read a real slip. The repair list is [`PARLAY-INTELLIGENCE-FIX-PLAN.md`](PARLAY-INTELLIGENCE-FIX-PLAN.md).
 
 ## 1. Goal & Product Summary
 

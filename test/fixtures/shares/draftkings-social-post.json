@@ -1,0 +1,30 @@
+{
+  "url": "https://sportsbook.draftkings.com/social/post/6f63ed06-4ea0-440c-a1d2-6f6c7115cef7?slipAdd",
+  "parlayAmerican": 650,
+  "legs": [
+    {
+      "outcomeId": "0QA123",
+      "eventId": "3411",
+      "eventName": "Chicago Bulls @ Milwaukee Bucks",
+      "startDate": "2026-12-09T00:30:00.000Z",
+      "league": "NBA",
+      "marketName": "Moneyline",
+      "selection": "Chicago Bulls",
+      "american": 195,
+      "point": null
+    },
+    {
+      "outcomeId": "0QA124",
+      "eventId": "3412",
+      "eventName": "Washington Wizards @ Boston Celtics",
+      "startDate": "2026-12-09T00:00:00.000Z",
+      "league": "NBA",
+      "marketName": "Points",
+      "selection": "Jayson Tatum Over 26.5",
+      "player": "Jayson Tatum",
+      "american": -115,
+      "point": 26.5,
+      "opposites": [{ "selection": "Jayson Tatum Under 26.5", "american": -105 }]
+    }
+  ]
+}

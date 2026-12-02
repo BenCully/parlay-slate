@@ -1,4 +1,4 @@
-import type { CapabilitiesDto, CompareDto, RunRequest, RunSummaryDto, SavedOddsDto, SlateDto } from '../../../shared/contracts.js';
+import type { AnalyzeSlipRequest, CapabilitiesDto, CompareDto, ParlayAnalysisDto, ParlayListDto, ParlayRecordDto, ParlaySlipDto, RunRequest, RunSummaryDto, SavedOddsDto, SlateDto } from '../../../shared/contracts.js';
 
 export class ApiError extends Error {
   status: number;
@@ -99,4 +99,20 @@ export function startRun(body: RunRequest, key: string) {
 
 export function cancelRun(runId: string) {
   return apiPost<RunSummaryDto>(`/api/v1/runs/${runId}/cancel`, {});
+}
+
+export function resolveParlayLink(text: string) {
+  return apiPost<ParlaySlipDto>('/api/v1/parlay-intelligence/resolve', { text });
+}
+
+export function analyzeParlaySlip(body: AnalyzeSlipRequest) {
+  return apiPost<ParlayAnalysisDto>('/api/v1/parlay-intelligence/analyze', body);
+}
+
+export function listParlaySlips() {
+  return apiGet<ParlayListDto>('/api/v1/parlay-intelligence');
+}
+
+export function getParlaySlip(slipId: string) {
+  return apiGet<ParlayRecordDto>(`/api/v1/parlay-intelligence/${slipId}`);
 }
