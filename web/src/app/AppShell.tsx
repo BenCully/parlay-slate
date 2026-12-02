@@ -37,6 +37,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const onActiveRun = Boolean(active && location.pathname === `/runs/${active}`);
 
   useEffect(() => {
+    window.scrollTo(0, 0);
+    const main = document.getElementById('content');
+    if (main) main.scrollTop = 0;
+  }, [location.pathname]);
+
+  useEffect(() => {
     if (regionRef.current) fadeRise(regionRef.current, resolved);
   }, [location.pathname, resolved]);
 

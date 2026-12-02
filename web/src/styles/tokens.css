@@ -68,6 +68,18 @@
 * { box-sizing: border-box; }
 html, body, #root { height: 100dvh; min-height: 100dvh; overflow: hidden; }
 html { scroll-behavior: auto; }
+
+/* A locked 100dvh shell clips the slate once the phone header fills the
+   screen, and iOS does not pan an overflow pane nested under that lock.
+   The document scrolls instead. Ancestors stay overflow:visible so the
+   phone bar can stick. Wide, tall windows keep the inner panes. */
+@media (max-width: 799px), (max-height: 700px) {
+  html, body, #root {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+}
 body {
   margin: 0;
   background: var(--bg);
@@ -88,7 +100,7 @@ body::before {
 }
 
 button, input, select, textarea { font: inherit; color: inherit; }
-button, a { -webkit-tap-highlight-color: transparent; }
+button, a { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 * {

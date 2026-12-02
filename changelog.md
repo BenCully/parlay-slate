@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-02T23:22:40Z
+
+On a phone, and on a window shorter than 700px, the page scrolls with the document. The game list is no longer clipped under a locked header, and the phone bar stays at the top. Opening another tab returns to the top of that page. The six phone destinations are 30px tall, so the slate title fits under them. A game detail on a phone uses the small viewport, and its body scrolls.
+
 ## 2026-12-02T22:06:40Z
 
 A signed-in account sees its email and a Sign out link at the bottom of the sidebar. On a phone the link sits under the tabs. Sign out clears the session and sends the browser to the Cognito logout page. A local server without Cognito leaves the link off. Bootstrap now includes `accountEmail`, null when there is no signed-in account.
