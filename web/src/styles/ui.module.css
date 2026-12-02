@@ -414,12 +414,17 @@
 
 @media (max-width: 799px) {
   .shell {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-    align-content: stretch;
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
   }
-  .rail {
-    align-self: start;
+  .shell > .rail {
+    position: sticky;
+    top: 0;
+    flex: none;
+    align-self: stretch;
     z-index: 6;
     height: auto;
     flex-direction: row;
@@ -429,9 +434,9 @@
     margin: 0;
     overflow: visible;
     padding:
-      calc(8px + env(safe-area-inset-top, 0px))
+      calc(4px + env(safe-area-inset-top, 0px))
       max(10px, env(safe-area-inset-right, 0px))
-      8px
+      4px
       max(10px, env(safe-area-inset-left, 0px));
     border: 0;
     border-bottom: 1px solid var(--glass-edge);
@@ -441,16 +446,18 @@
   }
   .rail .navLink {
     justify-content: center;
-    padding: 0 8px;
+    min-height: 30px;
+    padding: 2px 6px;
     border-color: transparent;
-    border-radius: 10px;
+    border-radius: 8px;
     background: transparent;
     background-image: none;
     box-shadow: none;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
     color: var(--muted);
-    font-size: 14px;
+    font-size: 12px;
+    line-height: 1.15;
   }
   .rail .active {
     background: var(--accent);
@@ -460,7 +467,7 @@
   }
   .brandRow,
   .navLink { flex-shrink: 0; }
-  .brandRow { margin: 0 4px 0 0; }
+  .brandRow { min-height: 28px; margin: 0 4px 0 0; }
   .account {
     flex-direction: row;
     align-items: center;
@@ -495,7 +502,7 @@
       "links"
       "account";
     align-items: center;
-    row-gap: 8px;
+    row-gap: 4px;
   }
   .brandRow { grid-area: brand; margin: 0; }
   .account {
@@ -512,11 +519,11 @@
     display: grid;
     grid-area: links;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
+    gap: 3px;
     width: 100%;
-    padding: 4px;
+    padding: 3px;
     border: 1px solid var(--glass-edge);
-    border-radius: 14px;
+    border-radius: 12px;
     background: var(--glass-sunken);
   }
 }
@@ -528,5 +535,45 @@
       max(20px, env(safe-area-inset-right, 0px))
       calc(64px + env(safe-area-inset-bottom, 0px))
       max(20px, env(safe-area-inset-left, 0px));
+  }
+}
+
+/* Short windows, including a sideways phone, use the same document scroll.
+   A 1fr row inside an auto-height grid collapses, so the row is content-sized. */
+@media (max-height: 700px) {
+  .shell {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+    grid-template-rows: auto;
+    align-items: start;
+  }
+}
+
+@media (max-width: 799px), (max-height: 700px) {
+  .main,
+  .workspace,
+  .page,
+  .fill,
+  .scrollPage,
+  .scrollBody,
+  .cardFrame,
+  .cardScroll {
+    flex: none;
+    height: auto;
+    max-height: none;
+    min-height: 0;
+    overflow: visible;
+  }
+  .cardPage { overflow: visible; }
+}
+
+@media (max-height: 700px) and (min-width: 800px) {
+  .rail {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: auto;
+    max-height: 100dvh;
   }
 }

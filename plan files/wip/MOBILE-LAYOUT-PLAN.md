@@ -20,6 +20,7 @@ Update this list in the same turn as the code. `Not started` means untouched. `I
 10. Saved odds. Done 2026-12-02. Pills use the league label. The raw key stays on the title.
 11. Hover, and the settings motion row if it clips. Done 2026-12-02. Lift and sheen require `(hover: hover) and (pointer: fine)`. System, Reduced, and Full still fit at 390px.
 12. Checks. Done 2026-12-02. `npm test`, `npm run typecheck`, and `npm run test:web` passed. Chrome viewports and the booted iPhone 18 Pro and iPad (A16) were walked. Stills are linked under After.
+13. Phone scroll and tab size. Done 2026-12-02. Under 800px wide, and under 700px tall, the document scrolls and the phone bar sticks. A route change returns to the top. The six destinations are 30px tall on a phone. The detail sheet uses the small viewport and its body scrolls.
 
 ## How an agent works this plan
 

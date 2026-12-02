@@ -330,6 +330,16 @@
 
 .addRow { margin-top: 8px; }
 
+@media (max-width: 799px), (max-height: 700px) {
+  .history,
+  .historyList {
+    flex: none;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+}
+
 @media (max-width: 729px) {
   .toolbar { display: grid; grid-template-columns: minmax(0, 1fr); }
   .search, .picker { width: 100%; min-width: 0; }

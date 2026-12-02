@@ -298,6 +298,24 @@
   .notice { order: 8; }
 }
 
+@media (max-width: 799px), (max-height: 700px) {
+  .board {
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+  .scroll {
+    display: block;
+    flex: none;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+}
+
 @media (max-width: 899px) {
   .summary { grid-template-columns: minmax(0, 1fr); }
   .board { display: flex; flex-direction: column; }
