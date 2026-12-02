@@ -8,7 +8,7 @@ import { fanduelPairs, legsFromFanDuelMarkets, mergeFanDuel, readFanDuelShare, r
 import { fanduelPriceMarketIds } from '../odds/fanduel.js';
 import { legsFromHardRock } from '../intelligence/resolvers/hardrock.js';
 import { picksFromDraftKings } from '../odds/draftkings.js';
-import { hardRockSelectionIds, readHardRockSelections } from '../odds/hardrock.js';
+import { hardRockOfferVariables, hardRockSelectionIds, readHardRockPlace, readHardRockSelections } from '../odds/hardrock.js';
 import type { BetMgmFixture } from '../odds/betmgm.js';
 import type { DraftKingsBody } from '../odds/draftkings.js';
 
@@ -128,6 +128,21 @@ test('Hard Rock selection ids stay strings and map the captured markets', () => 
   assert.equal(legs[1]?.point, 8.5);
   assert.equal(legs[1]?.sharedAmericanPrice, -200);
   assert.equal(legs.filter((leg) => leg.status === 'resolved').length, 2);
+});
+
+test('Hard Rock offer ids stay strings and the public segment names the channel', () => {
+  const place = readHardRockPlace({
+    Result: { cmsCode: 'FL', channelCode: 'FLORIDA_ONLINE', regionCode: 'US', defaultLocale: 'en-us' },
+  });
+  assert.equal(place?.segment, 'FL');
+  assert.equal(place?.channel, 'FLORIDA_ONLINE');
+  assert.equal(place?.region, 'us');
+  assert.equal(place?.language, 'en');
+  const variables = hardRockOfferVariables(['8524803380690944416'], place!);
+  const encoded = JSON.stringify(variables);
+  assert.equal(encoded.includes('"8524803380690944416"'), true);
+  assert.equal(encoded.includes('8524803380690944400'), false);
+  assert.equal(readHardRockPlace({ Result: {} }), null);
 });
 
 test('a capture keeps a nested betslip and drops a menu', () => {

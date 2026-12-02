@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-02T23:49:07Z
+
+Hard Rock share links are read through the public GetEvents offer with curl. Node fetch was stopped at the edge, so a link with selection ids was saved as unread. The selection filter returns the game with no markets, and a second read of that event supplies the name, line, and price. The reader takes the channel from the public segment call, then the other Hard Rock states when that channel does not have the selection. Selection ids stay strings. A book that answers and has none of the ids says how many came back. The unread sentence stays for a blocked read. A named selection with no price stays on the slip.
+
 ## 2026-12-02T23:22:40Z
 
 On a phone, and on a window shorter than 700px, the page scrolls with the document. The game list is no longer clipped under a locked header, and the phone bar stays at the top. Opening another tab returns to the top of that page. The six phone destinations are 30px tall, so the slate title fits under them. A game detail on a phone uses the small viewport, and its body scrolls.
