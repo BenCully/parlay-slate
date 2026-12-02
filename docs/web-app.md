@@ -26,6 +26,8 @@ npm run web
 
 Open http://127.0.0.1:8787. The server listens on 127.0.0.1 only. Refreshing `/`, `/parlay-intelligence`, `/runs`, `/runs/new`, `/compare`, `/saved-odds`, or `/settings` returns the app. `/api/...` does not return the HTML page.
 
+When Cognito is configured, the sidebar shows the signed-in email and a Sign out link. That link clears the session and returns to the sign-in page. A local server without Cognito leaves the link off.
+
 `PARLAY_DATA_ROOT` can point the saved files somewhere else. When it is unset, the server uses the repository: `runs/`, `snapshots/`, `odds-cache/`, and `espn-cache/`. A compiled build uses that same root. It does not write caches under `build/`.
 
 ## What is free

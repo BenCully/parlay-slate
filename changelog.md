@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-02T22:06:40Z
+
+A signed-in account sees its email and a Sign out link at the bottom of the sidebar. On a phone the link sits under the tabs. Sign out clears the session and sends the browser to the Cognito logout page. A local server without Cognito leaves the link off. Bootstrap now includes `accountEmail`, null when there is no signed-in account.
+
 ## 2026-12-02T21:06:58Z
 
 The analysis screen keeps one still column of placeholders instead of a grid that reflows while the run is in progress. The slate header no longer has its own scroll box. It sits above the decision list, and that list is the pane that scrolls.

@@ -44,7 +44,7 @@ async function listen() {
 
 async function session(base: string) {
   const response = await fetch(`${base}/api/v1/bootstrap`, { headers: { host: new URL(base).host } });
-  const body = await response.json() as { csrfToken: string; latestRunId: string | null };
+  const body = await response.json() as { csrfToken: string; latestRunId: string | null; accountEmail: string | null };
   const cookie = (response.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
   return { token: body.csrfToken, cookie, body };
 }
@@ -70,6 +70,7 @@ test('reads do not call the network and legacy text is not parsed into a price',
     const opened = await session(server.base);
     assert.equal(calls.length, 0);
     assert.equal(opened.body.latestRunId?.startsWith('file_'), true);
+    assert.equal(opened.body.accountEmail, null);
     const slate = await original(`${server.base}/api/v1/runs/${opened.body.latestRunId}/slate`, { headers: { host: new URL(server.base).host } });
     const text = await slate.text();
     assert.equal(text.includes(SECRET), false);

@@ -71,6 +71,12 @@ export function AppShell({ children }: { children: ReactNode }) {
               </NavLink>
             ))}
           </div>
+          {boot.data?.accountEmail ? (
+            <div className={styles.account}>
+              <p className={styles.accountEmail}>{boot.data.accountEmail}</p>
+              <a className={`${styles.navLink} ${styles.signOut}`} href="/auth/logout">Sign out</a>
+            </div>
+          ) : null}
         </nav>
         <main id="content" tabIndex={-1} className={styles.main}>
           <div className={styles.workspace}>

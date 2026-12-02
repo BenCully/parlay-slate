@@ -281,6 +281,7 @@ export const CapabilitiesSchema = Type.Object({
   activeRunId: nul(Id),
   latestRunId: nul(Id),
   csrfToken: Type.String({ minLength: 16, maxLength: 128 }),
+  accountEmail: nul(Type.String({ maxLength: 254 })),
   submissionTtlMs: Type.Integer({ minimum: 1 }),
   clockSkewMs: Type.Integer({ minimum: 0 }),
   curl: Type.Union([Type.Literal('present'), Type.Literal('missing')]),

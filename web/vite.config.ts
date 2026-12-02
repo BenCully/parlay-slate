@@ -16,6 +16,7 @@ export default defineConfig({
     allowedHosts: tunnelHosts,
     proxy: {
       '/api': { target: process.env.PARLAY_API_ORIGIN ?? 'http://127.0.0.1:8787', changeOrigin: false },
+      '/auth': { target: process.env.PARLAY_API_ORIGIN ?? 'http://127.0.0.1:8787', changeOrigin: false },
     },
   },
   build: {

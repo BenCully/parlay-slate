@@ -90,6 +90,27 @@
 
 .navLinks { display: contents; }
 
+.account {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  margin-top: auto;
+  padding-top: 12px;
+}
+
+.accountEmail {
+  margin: 0;
+  padding: 0 12px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.signOut { width: 100%; }
+
 .railWidget { display: none; }
 
 .railStage {
@@ -440,6 +461,16 @@
   .brandRow,
   .navLink { flex-shrink: 0; }
   .brandRow { margin: 0 4px 0 0; }
+  .account {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    margin-top: 0;
+    margin-left: auto;
+    padding-top: 0;
+  }
+  .accountEmail { display: none; }
+  .signOut { width: auto; }
   .brand { font-size: 14px; }
   .navFull { display: none; }
   .navShort { display: inline; }
@@ -461,11 +492,22 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
       "brand"
-      "links";
+      "links"
+      "account";
     align-items: center;
     row-gap: 8px;
   }
   .brandRow { grid-area: brand; margin: 0; }
+  .account {
+    grid-area: account;
+    margin-left: 0;
+    justify-content: space-between;
+  }
+  .accountEmail {
+    display: block;
+    flex: 1;
+    min-width: 0;
+  }
   .navLinks {
     display: grid;
     grid-area: links;

@@ -322,6 +322,7 @@ export async function createApp(options: AppOptions = {}) {
       activeRunId: jobs.activeJob()?.id ?? null,
       latestRunId: latest?.id ?? null,
       csrfToken: session.csrf,
+      accountEmail: session.email ?? null,
       submissionTtlMs: SUBMISSION_TTL_MS,
       clockSkewMs: CLOCK_SKEW_MS,
       curl,

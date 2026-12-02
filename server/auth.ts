@@ -86,8 +86,10 @@ export function registerAuth(app: FastifyInstance, sessions: Map<string, AuthSes
     return reply.redirect('/');
   });
 
-  app.get('/auth/logout', async (_request, reply) => {
-    reply.clearCookie('ps_session', { path: '/' });
+  app.get('/auth/logout', async (request, reply) => {
+    const id = request.cookies.ps_session;
+    if (id) sessions.delete(id);
+    reply.clearCookie('ps_session', { path: '/', httpOnly: true, sameSite: 'lax', secure });
     const url = new URL(`${cognito.domain}/logout`);
     url.searchParams.set('client_id', cognito.clientId);
     url.searchParams.set('logout_uri', new URL('/', cognito.redirectUri).toString());
