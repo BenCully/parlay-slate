@@ -2,6 +2,72 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-02T05:05:52Z
+
+The sidebar orb is glass, with a few wisps, and it is not a sport. Touching it steps the tint through magenta, red, orange, yellow, lime, green, cyan, blue, and violet, then back to clear glass. Reduced motion and Pause hold the motion still. The color still changes on touch.
+
+## 2026-12-02T04:59:14Z
+
+From 800px wide, the sidebar shows a widget under the title and above the tabs. It is the height of three tabs. The time is the viewer's local clock, to the second. A small football turns in that block. Reduced motion and Pause hold it still. With 3D off, the still illustration stays. The phone bar does not show the widget.
+
+## 2026-12-02T04:52:32Z
+
+Pause lives only on Settings, next to a note that it stops the moving highlights and the 3D scene for this visit, leaves a run going, and comes back on when pressed again. The sidebar and the phone bar no longer have that button.
+
+## 2026-12-02T04:48:55Z
+
+The note above Pause explains the button. It stops the moving highlights and the 3D scene for this visit, leaves a run going, and comes back on when you press it again. The paste-a-slip instructions stay on the Parlays page. The note stays off the phone bar.
+
+## 2026-12-02T04:47:18Z
+
+The Vite dev server accepts the same ngrok hosts as the API. `ngrok http 5173` can open `npm run dev:web`. A lookalike host is still blocked. The dev app is on 5173. Nothing in this project listens on 5137.
+
+## 2026-12-02T04:44:23Z
+
+Runs and Saved odds keep the heading in place and scroll the card list in the space under it. That list is padded, 12px on the top and sides and 16px on the bottom, so the cards stay off the edges of the window. Under 800px the side padding is 8px. Every scrollbar track in the app is transparent. The thumb uses the muted text color, with a transparent border as its gutter. The two card lists also reserve a stable gutter so the thumb does not sit on a card.
+
+## 2026-12-02T04:36:24Z
+
+Scroll regions fill the space under their headers. The slate game list, the Parlays slip list, Runs, Saved odds, and a Compare result all grow into the leftover window and scroll there. The Parlays list is no longer capped at 360px.
+
+## 2026-12-02T04:29:50Z
+
+The sidebar tabs show a small stroke icon beside the label from 800px up, which is the iPad column and the desktop column. The phone bar stays text only.
+
+## 2026-12-02T04:27:42Z
+
+The sidebar note above Pause is on every tab. It says a pasted slip can be previewed for free, Analyze uses Jev, and Pause holds the moving lights for this visit without stopping a run. The note stays off the phone bar.
+
+## 2026-12-02T04:26:04Z
+
+On the Parlays tab, the sidebar shows a short note above Pause: previewing a pasted slip is free, and Analyze uses Jev. The note stays off the phone bar.
+
+## 2026-12-02T04:23:37Z
+
+The Parlays share link field has a Paste button on its trailing edge. It reads the clipboard into the field. If the clipboard cannot be read, the field says to paste by hand.
+
+## 2026-12-02T04:21:37Z
+
+The shell stays the height of the window. The sidebar no longer stretches with the slate, so it stays pinned while the rest of the app scrolls inside the main column. On the slate, the game list is its own scroll container. Adding rows does not make the page taller.
+
+## 2026-12-02T04:14:30Z
+
+Slate cards have 12px between them and 14px of padding inside. The phone stack and the narrow board column both use that spacing. The five-column table is unchanged.
+
+## 2026-12-02T04:11:50Z
+
+The board picker is one group. Sports sit in the top band. The league row and Games, Props, and Tickets sit in the band under it, and that lower band rises in when the sport changes. Sport and league labels stagger in. Reduced motion and Pause skip the movement. A wrapped league underline stays on the selected league.
+
+On a phone the top destinations are an even three-across set, with Pause beside the mark. The current page is the mint chip. A sideways phone keeps them on one row.
+
+## 2026-12-02T03:51:41Z
+
+The web layout follows the window instead of one phone width. Under 730px the rail and the sports wrap, counts stack, and New run is full width. From 730px to 799px the rail stays one row. The sidebar starts at 800px, so iPad portrait is a column and a sideways phone stays on the bar. The shell and the rail use `100dvh`. `viewport-fit=cover` paints the background to the edges, and the safe area insets the rail and the page once.
+
+A window shorter than 800px, and any window under 900px wide, keeps the 3D slot as the Show 3D preview button until it is opened. Game rows are cards on a short window, under 720px, and when the board column is under 640px. iPad landscape and a tall desktop keep the five-column table. The sticky board head uses the phone rail's height, and sits at the top of the content beside the sidebar. The detail sheet is only under 700px. Wider windows keep the centered card.
+
+Parlay intelligence stacks its filters under 730px and puts Delete under the headline. A window shorter than 500px shrinks the share field to about two lines. Runs opens with a ghost button, on the title row when the window is that short. Saved-odds pills use the league label and keep the odds key on the title. The server line uses the Eastern clock. Hover lift and sheen apply only for a fine pointer that can hover. The 0.60 and 0.80 gates and the slip words are unchanged.
+
 ## 2026-12-02T02:22:08Z
 
 `npm run web` accepts an ngrok host (`*.ngrok-free.app`, `*.ngrok.app`, `*.ngrok.io`, `*.ngrok.dev`, `*.ngrok-free.dev`) and an https origin on that host. Other hosts still get `BAD_HOST`. A name that only contains those words, such as `ngrok-free.app.evil.example`, stays rejected.

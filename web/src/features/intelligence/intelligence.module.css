@@ -23,17 +23,36 @@
   align-items: flex-end;
 }
 
-.field {
+.fieldWrap {
+  position: relative;
+  display: flex;
   flex: 1 1 240px;
+  min-width: 0;
+  align-items: center;
+}
+
+.field {
+  width: 100%;
   min-width: 0;
   min-height: 72px;
   max-height: 140px;
-  padding: 10px 12px;
+  padding: 10px 104px 10px 12px;
   resize: none;
   overflow: auto;
   color: var(--text);
   font: inherit;
   overflow-wrap: anywhere;
+}
+
+.fieldWrap .pasteBtn {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  z-index: 1;
+  transform: translateY(-50%);
+  min-height: 36px;
+  height: 36px;
+  padding: 0 12px;
 }
 
 .load {
@@ -42,8 +61,10 @@
   align-self: flex-end;
 }
 
-.load:hover:not(:disabled) {
-  box-shadow: 0 0 18px rgba(214, 255, 238, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+@media (hover: hover) and (pointer: fine) {
+  .load:hover:not(:disabled) {
+    box-shadow: 0 0 18px rgba(214, 255, 238, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  }
 }
 
 .books {
@@ -231,7 +252,7 @@
 }
 
 .search, .picker {
-  min-height: 40px;
+  min-height: 44px;
   padding: 8px 10px;
   color: var(--text);
   font: inherit;
@@ -241,13 +262,23 @@
 
 .picker { flex: 0 1 auto; }
 
+.history {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .historyList {
   display: grid;
   gap: 8px;
-  max-height: 360px;
+  flex: 1 1 auto;
+  min-height: 180px;
   margin: 12px 0 0;
   padding: 0 4px 0 0;
   overflow: auto;
+  align-content: start;
   list-style: none;
 }
 
@@ -257,6 +288,8 @@
   gap: 8px;
   align-items: center;
 }
+
+.historyHeadline { min-width: 0; overflow-wrap: break-word; }
 
 .historyTop {
   display: flex;
@@ -296,6 +329,30 @@
 .historyMeta { color: var(--muted); font-size: 13px; }
 
 .addRow { margin-top: 8px; }
+
+@media (max-width: 729px) {
+  .toolbar { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .search, .picker { width: 100%; min-width: 0; }
+  .historyItem { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+}
+
+@media (min-width: 730px) {
+  .toolbar { flex-wrap: nowrap; }
+  .search, .picker { min-width: 0; }
+}
+
+@media (max-height: 499px) {
+  .header { margin-bottom: 8px; }
+  .header :global(h1) { margin-bottom: 0; font-size: 26px; }
+  .stripe { display: none; }
+  .paste { margin-top: 8px; padding: 10px; gap: 8px; }
+  .field {
+    min-height: 0;
+    height: calc(2.9em + 20px);
+    max-height: calc(2.9em + 20px);
+  }
+  .books { margin: 0; }
+}
 
 @media (max-width: 720px) {
   .row { display: grid; }

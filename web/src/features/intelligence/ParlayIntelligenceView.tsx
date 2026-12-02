@@ -33,6 +33,11 @@ function ready(leg: Leg) {
     && Boolean(leg.league);
 }
 
+async function readClipboard() {
+  if (!navigator.clipboard?.readText) throw new Error('clipboard unavailable');
+  return navigator.clipboard.readText();
+}
+
 function previewHeadline(quote: SlipQuote) {
   if (quote.fairCombinedWinProb == null) return 'The link did not include a readable line.';
   const one = quote.oneInN == null ? '' : ` (~1 in ${quote.oneInN})`;
@@ -149,8 +154,22 @@ export function ParlayIntelligencePage() {
   const headline = display?.summary.overallHeadline ?? previewHeadline(quote);
   const analyzeName = analyzable ? 'Analyze parlay' : 'Analyze parlay, complete each checked leg first';
 
+  async function pasteClipboard() {
+    try {
+      const next = (await readClipboard()).trim();
+      if (!next) {
+        setError('The clipboard is empty.');
+        return;
+      }
+      setText(next);
+      setError('');
+    } catch {
+      setError('The clipboard could not be read. Paste into the field instead.');
+    }
+  }
+
   return (
-    <section>
+    <section className={shell.scrollPage}>
       <div className={styles.header}>
         <div>
           <h1 className={shell.pageTitle}>Parlay intelligence</h1>
@@ -162,7 +181,10 @@ export function ParlayIntelligencePage() {
         <form className={styles.paste} data-pane="" aria-busy={resolve.isPending} onSubmit={(event) => { event.preventDefault(); resolve.mutate(); }}>
           <label className={shell.help} htmlFor="share-link">Share link</label>
           <div className={styles.row}>
-            <textarea id="share-link" className={styles.field} data-glass="sunken" value={text} onChange={(event) => setText(event.target.value)} placeholder="Paste a share link or message" />
+            <div className={styles.fieldWrap}>
+              <textarea id="share-link" className={styles.field} data-glass="sunken" value={text} onChange={(event) => setText(event.target.value)} placeholder="Paste a share link or message" />
+              <Button variant="ghost" className={styles.pasteBtn} type="button" disabled={resolve.isPending} onClick={() => void pasteClipboard()}>Paste</Button>
+            </div>
             <Button className={styles.load} type="submit" disabled={text.trim().length < 8 || resolve.isPending}>
               {resolve.isPending ? `Reading ${book ? BOOK_LABEL[book] : 'the book'}` : 'Load slip'}
             </Button>
@@ -343,7 +365,7 @@ function RecentSlips({ slips, ready, currentId, onDeleted }: {
                   <span className={`${styles.stateChip} ${stateTone(state)}`}>{state}</span>
                 </span>
                 <span className={styles.historyMeta}>{kickoffLabel(item.updatedAt) || item.updatedAt}</span>
-                <span className={styles.historyMeta}>{item.headline}</span>
+                <span className={`${styles.historyMeta} ${styles.historyHeadline}`}>{item.headline}</span>
               </Link>
               {pending === item.slipId ? (
                 <div className={styles.confirm}>

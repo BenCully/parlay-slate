@@ -102,7 +102,7 @@ export function TabBar({
             onClick={() => onChange(option.value)}
             onKeyDown={(event) => onKey(event, index)}
           >
-            {renderLabel ? renderLabel(option) : option.label}
+            <span className={styles.face} style={{ ['--i' as string]: index }}>{renderLabel ? renderLabel(option) : option.label}</span>
           </button>
         );
       })}

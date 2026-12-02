@@ -36,8 +36,10 @@
   pointer-events: none;
 }
 
-.primary:hover:not(:disabled)::after {
-  animation: gloss var(--dur-enter) var(--ease-out);
+@media (hover: hover) and (pointer: fine) {
+  .primary:hover:not(:disabled)::after {
+    animation: gloss var(--dur-enter) var(--ease-out);
+  }
 }
 
 @keyframes gloss {

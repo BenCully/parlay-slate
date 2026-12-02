@@ -8,14 +8,34 @@
 }
 
 .key {
+  position: relative;
   max-width: 100%;
   padding: 6px 10px;
   border: 1px solid var(--glass-edge);
   border-radius: 999px;
   background: var(--glass-sunken);
   color: var(--text);
-  font-family: var(--mono);
-  font-size: 12px;
+  font-family: var(--sans);
+  font-size: 13px;
   line-height: 1.35;
   overflow-wrap: anywhere;
+}
+
+.key:hover::after,
+.key:focus-visible::after {
+  content: attr(title);
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  top: calc(100% + 4px);
+  max-width: min(280px, 80vw);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--raised);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }

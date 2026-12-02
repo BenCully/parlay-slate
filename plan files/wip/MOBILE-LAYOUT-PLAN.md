@@ -8,18 +8,18 @@ Not started. The walks are recorded below. No layout code has changed.
 
 Update this list in the same turn as the code. `Not started` means untouched. `In progress` names what is left. `Done` names the UTC date and what landed. Leave the note. A status edit in this file does not get a changelog entry. A visual change does.
 
-1. Viewport, safe area, and `dvh`. Not started.
-2. Rail. Not started.
-3. Sport row and the Games / Props / Tickets control. Not started.
-4. Slate header, meta, and the 3D well. Not started.
-5. Game rows. Not started.
-6. Sticky board header. Not started.
-7. Dialog. Not started.
-8. Parlay intelligence. Not started.
-9. Runs. Not started.
-10. Saved odds. Not started.
-11. Hover, and the settings motion row if it clips. Not started.
-12. Checks. Not started.
+1. Viewport, safe area, and `dvh`. Done 2026-12-02. `viewport-fit=cover`, theme color `#0b0f14`, `100dvh`, and one safe-area inset on the rail and the page.
+2. Rail. Done 2026-12-02. The phone bar wraps under 730px, stays one row from 730px to 799px, and the sidebar starts at 800px. Short pages no longer stretch the bar.
+3. Sport row and the Games / Props / Tickets control. Done 2026-12-02. Sports wrap under 730px. The segment grows up to 560px.
+4. Slate header, meta, and the 3D well. Done 2026-12-02. Counts stack under 730px. The empty well is the preview button until it is opened, including a wide window shorter than 800px. The server line is an Eastern clock. Meta values wrap.
+5. Game rows. Done 2026-12-02. Cards on a narrow or short window, and when the board column is under 640px. The five-column table stays at iPad landscape and desktop.
+6. Sticky board header. Done 2026-12-02. The offset is the measured phone-rail height. A sidebar sticks the head at the top of the content.
+7. Dialog. Done 2026-12-02. The sheet is under 700px. Wider windows keep the centered card, inset by the safe area. The body scrolls.
+8. Parlay intelligence. Done 2026-12-02. Filters are one column under 730px. Delete sits under the headline there. A short window shrinks the share field to two lines.
+9. Runs. Done 2026-12-02. Open is a ghost button. On a window shorter than 500px it sits on the title row.
+10. Saved odds. Done 2026-12-02. Pills use the league label. The raw key stays on the title.
+11. Hover, and the settings motion row if it clips. Done 2026-12-02. Lift and sheen require `(hover: hover) and (pointer: fine)`. System, Reduced, and Full still fit at 390px.
+12. Checks. Done 2026-12-02. `npm test`, `npm run typecheck`, and `npm run test:web` passed. Chrome viewports and the booted iPhone 18 Pro and iPad (A16) were walked. Stills are linked under After.
 
 ## How an agent works this plan
 
@@ -518,3 +518,25 @@ iPad (A16) landscape in Device Hub. The sidebar is on. Odds day and Saved ellips
 Landscape Compare uses the sidebar. Pause is not on the screen. The two selects fit.
 
 ![iPad landscape, Compare](screenshots/mobile/ipad-land-compare.png)
+
+## After
+
+Phone portrait on the iPhone 18 Pro. The rail wraps, Pause is on the second row, and the sports sit in two rows. New run is full width. The 3D slot is the preview button.
+
+![Phone portrait after the rail wrap](screenshots/mobile/after-sim-phone-portrait.png)
+
+Phone landscape, 750×340. One rail row, including Pause. The sport row is on the first screen.
+
+![Phone landscape first screen](screenshots/mobile/after-phone-landscape-first.png)
+
+iPad portrait Compare. The sidebar is a column. Pause sits above the home indicator. The two selects stay on one row.
+
+![iPad portrait Compare](screenshots/mobile/after-sim-ipad-compare.png)
+
+iPad portrait width, game detail. The dialog is a centered card. Close stays in the head. The body scrolls.
+
+![iPad portrait dialog](screenshots/mobile/after-ipad-portrait-dialog.png)
+
+iPad landscape in Device Hub. Pause is in the sidebar. The odds day and the saved time are fully visible. Sunderland is on the first screen.
+
+![iPad landscape sidebar and first game](screenshots/mobile/after-sim-ipad-landscape.png)

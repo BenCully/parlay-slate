@@ -41,7 +41,7 @@ export function TicketPanel({
         <EmptyState title="No tickets in this slate" heading="p">
           <p>A ticket is two or three moneyline legs that already cleared the gates, one leg per game. An empty list is a normal result.</p>
         </EmptyState>
-        <div className={styles.sceneSlot}>
+        <div className={scene.presentation === 'collapsed' ? styles.sceneSlotCollapsed : styles.sceneSlot}>
           <SceneHost {...scene} mode="empty" ticket={null} selectedLegId={null} />
         </div>
       </div>
@@ -105,7 +105,7 @@ export function TicketPanel({
           <CopyButton text={[selected.summary, ...selected.assumptions].join('\n')} />
         </article>
       </div>
-      <div className={styles.sceneSlot}>
+      <div className={scene.presentation === 'collapsed' ? styles.sceneSlotCollapsed : styles.sceneSlot}>
         <SceneHost
           {...scene}
           mode="ticket"

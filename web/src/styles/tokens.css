@@ -66,7 +66,7 @@
 }
 
 * { box-sizing: border-box; }
-html, body, #root { min-height: 100%; }
+html, body, #root { height: 100dvh; min-height: 100dvh; overflow: hidden; }
 html { scroll-behavior: auto; }
 body {
   margin: 0;
@@ -90,6 +90,34 @@ body::before {
 button, input, select, textarea { font: inherit; color: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--muted) 72%, transparent) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+  background: transparent;
+}
+
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-track-piece,
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--muted) 72%, transparent);
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--text) 55%, transparent);
+}
 
 [data-pane],
 [data-glass] {
@@ -145,7 +173,9 @@ button, a { -webkit-tap-highlight-color: transparent; }
   transition: opacity 160ms var(--ease-out);
 }
 
-[data-glass]:hover::before { opacity: 1; }
+@media (hover: hover) and (pointer: fine) {
+  [data-glass]:hover::before { opacity: 1; }
+}
 
 input[data-glass],
 select[data-glass],
@@ -168,27 +198,29 @@ textarea[data-glass='sunken'] {
     linear-gradient(var(--glass-edge), var(--glass-edge));
 }
 
-input[data-glass]:hover,
-select[data-glass]:hover,
-textarea[data-glass]:hover {
-  background-image:
-    linear-gradient(var(--glass-fill), var(--glass-fill)),
-    conic-gradient(from var(--rim), rgba(255, 255, 255, 0.98) 0deg, rgba(198, 255, 234, 0.7) 36deg, transparent 84deg, transparent 276deg, rgba(198, 255, 234, 0.7) 324deg, rgba(255, 255, 255, 0.98) 360deg);
-  box-shadow: 0 0 18px rgba(214, 255, 238, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.85), var(--glass-shadow);
-}
+@media (hover: hover) and (pointer: fine) {
+  input[data-glass]:hover,
+  select[data-glass]:hover,
+  textarea[data-glass]:hover {
+    background-image:
+      linear-gradient(var(--glass-fill), var(--glass-fill)),
+      conic-gradient(from var(--rim), rgba(255, 255, 255, 0.98) 0deg, rgba(198, 255, 234, 0.7) 36deg, transparent 84deg, transparent 276deg, rgba(198, 255, 234, 0.7) 324deg, rgba(255, 255, 255, 0.98) 360deg);
+    box-shadow: 0 0 18px rgba(214, 255, 238, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.85), var(--glass-shadow);
+  }
 
-input[data-glass='sunken']:hover,
-select[data-glass='sunken']:hover,
-textarea[data-glass='sunken']:hover {
-  background-image:
-    linear-gradient(var(--glass-sunken), var(--glass-sunken)),
-    conic-gradient(from var(--rim), rgba(255, 255, 255, 0.98) 0deg, rgba(198, 255, 234, 0.55) 28deg, transparent 72deg, transparent 288deg, rgba(198, 255, 234, 0.55) 332deg, rgba(255, 255, 255, 0.98) 360deg);
-}
+  input[data-glass='sunken']:hover,
+  select[data-glass='sunken']:hover,
+  textarea[data-glass='sunken']:hover {
+    background-image:
+      linear-gradient(var(--glass-sunken), var(--glass-sunken)),
+      conic-gradient(from var(--rim), rgba(255, 255, 255, 0.98) 0deg, rgba(198, 255, 234, 0.55) 28deg, transparent 72deg, transparent 288deg, rgba(198, 255, 234, 0.55) 332deg, rgba(255, 255, 255, 0.98) 360deg);
+  }
 
-[data-glass]:hover:not([data-glass='still']):not(:active) {
-  transform: translateY(-1px);
-  box-shadow: var(--glass-shadow-lift), inset 0 1px 0 var(--glass-edge-top);
-  transition: transform var(--dur-hover) var(--ease-out), box-shadow var(--dur-hover) var(--ease-out);
+  [data-glass]:hover:not([data-glass='still']):not(:active) {
+    transform: translateY(-1px);
+    box-shadow: var(--glass-shadow-lift), inset 0 1px 0 var(--glass-edge-top);
+    transition: transform var(--dur-hover) var(--ease-out), box-shadow var(--dur-hover) var(--ease-out);
+  }
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -204,6 +236,9 @@ textarea[data-glass='sunken']:hover {
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: reduce) {
   :root:not([data-motion='full']) [data-glass]:hover,
   :root:not([data-motion='full']) [data-glass]:hover:not(:active) {
     --sheen: 0;
@@ -223,18 +258,20 @@ textarea[data-glass='sunken']:hover {
 
 :root[data-motion='reduced'] { scroll-behavior: auto; }
 
-:root[data-motion='reduced'] [data-glass]:hover,
-:root[data-paused='on'] [data-glass]:hover,
-:root[data-motion='reduced'] [data-glass]:hover:not(:active),
-:root[data-paused='on'] [data-glass]:hover:not(:active) {
-  --sheen: 0;
-  transform: none;
-  background-color: color-mix(in srgb, var(--glass-fill) 86%, white);
-  box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-edge-top);
-}
+@media (hover: hover) and (pointer: fine) {
+  :root[data-motion='reduced'] [data-glass]:hover,
+  :root[data-paused='on'] [data-glass]:hover,
+  :root[data-motion='reduced'] [data-glass]:hover:not(:active),
+  :root[data-paused='on'] [data-glass]:hover:not(:active) {
+    --sheen: 0;
+    transform: none;
+    background-color: color-mix(in srgb, var(--glass-fill) 86%, white);
+    box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-edge-top);
+  }
 
-:root[data-motion='reduced'] [data-glass]:hover::before,
-:root[data-paused='on'] [data-glass]:hover::before { opacity: 0; }
+  :root[data-motion='reduced'] [data-glass]:hover::before,
+  :root[data-paused='on'] [data-glass]:hover::before { opacity: 0; }
+}
 
 [data-pane][data-scene] {
   background-color: rgba(10, 16, 24, 0.46);
@@ -254,7 +291,7 @@ textarea[data-glass='sunken']:hover {
   box-shadow: 0 18px 24px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(243, 247, 250, 0.34);
 }
 
-@media (max-width: 899px) {
+@media (max-width: 799px) {
   [data-pane][data-frost] {
     background-color: rgba(6, 10, 15, 0.86);
     background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.1), transparent 48%);
@@ -262,16 +299,17 @@ textarea[data-glass='sunken']:hover {
     -webkit-backdrop-filter: blur(18px) saturate(1.55);
     box-shadow: 0 16px 28px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(243, 247, 250, 0.38);
   }
-  [data-pane][data-sticky] { top: 78px; }
 }
 
-:root[data-motion='reduced'] input[data-glass]:hover,
-:root[data-paused='on'] input[data-glass]:hover,
-:root[data-motion='reduced'] select[data-glass]:hover,
-:root[data-paused='on'] select[data-glass]:hover,
-:root[data-motion='reduced'] textarea[data-glass]:hover,
-:root[data-paused='on'] textarea[data-glass]:hover {
-  background-image:
-    linear-gradient(color-mix(in srgb, var(--glass-fill) 86%, white), color-mix(in srgb, var(--glass-fill) 86%, white)),
-    linear-gradient(rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.62));
+@media (hover: hover) and (pointer: fine) {
+  :root[data-motion='reduced'] input[data-glass]:hover,
+  :root[data-paused='on'] input[data-glass]:hover,
+  :root[data-motion='reduced'] select[data-glass]:hover,
+  :root[data-paused='on'] select[data-glass]:hover,
+  :root[data-motion='reduced'] textarea[data-glass]:hover,
+  :root[data-paused='on'] textarea[data-glass]:hover {
+    background-image:
+      linear-gradient(color-mix(in srgb, var(--glass-fill) 86%, white), color-mix(in srgb, var(--glass-fill) 86%, white)),
+      linear-gradient(rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.62));
+  }
 }

@@ -17,7 +17,7 @@
 
 .segment {
   display: flex;
-  width: min(100%, 420px);
+  width: min(100%, 560px);
   padding: 4px;
   border-radius: 10px;
 }
@@ -43,14 +43,46 @@
   cursor: pointer;
 }
 
-.tab:hover {
-  color: var(--text);
+@media (hover: hover) and (pointer: fine) {
+  .tab:hover { color: var(--text); }
 }
 
-:root[data-motion='reduced'] .tab:hover,
-:root[data-paused='on'] .tab:hover {
-  background-image: none;
-  background-color: color-mix(in srgb, var(--glass-fill) 88%, white);
+@media (hover: hover) and (pointer: fine) {
+  :root[data-motion='reduced'] .tab:hover,
+  :root[data-paused='on'] .tab:hover {
+    background-image: none;
+    background-color: color-mix(in srgb, var(--glass-fill) 88%, white);
+  }
+}
+
+.face {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sport .face,
+.league .face {
+  animation: chipIn 280ms var(--ease-out) both;
+  animation-delay: calc(var(--i) * 32ms);
+}
+
+@keyframes chipIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+:global(:root[data-motion='reduced']) .face,
+:global(:root[data-paused='on']) .face,
+:global(:root[data-motion='reduced']) .sport .face,
+:global(:root[data-paused='on']) .sport .face {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global(:root:not([data-motion='full'])) .face { animation: none; }
 }
 
 .sport .tab {
@@ -58,12 +90,13 @@
   font-weight: 650;
 }
 
-@media (max-width: 899px) {
-  .sport {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-  }
-  .sport .tab { flex: 0 0 auto; }
+@media (max-width: 729px) {
+  .sport .tab { flex: 1 1 30%; }
+}
+
+@media (min-width: 730px) and (max-width: 799px) {
+  .sport { flex-wrap: nowrap; gap: 6px; }
+  .sport .tab { padding: 0 8px; }
 }
 
 .sport .tab[aria-selected='true'] { color: var(--text); }
@@ -102,12 +135,12 @@
 }
 
 .leagueMarker {
-  bottom: 0;
+  top: 0;
   left: 0;
   width: var(--w);
   height: 2px;
   background: var(--ice);
-  transform: translateX(var(--x));
+  transform: translate(var(--x), calc(var(--y) + var(--h) - 2px));
 }
 
 .segmentMarker {
@@ -131,3 +164,4 @@
 }
 
 :root[data-motion='reduced'] .sportMarker { top: var(--y); }
+:root[data-motion='reduced'] .leagueMarker { top: calc(var(--y) + var(--h) - 2px); }

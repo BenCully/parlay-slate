@@ -142,31 +142,35 @@ export function SceneHost(props: SceneHostProps) {
   }, [state]);
 
   const showCanvas = active;
+  const collapsedClosed = props.presentation === 'collapsed' && !open;
   return (
     <section
       ref={hostRef}
       className={styles.host}
       data-pane=""
       data-scene=""
+      data-collapsed={collapsedClosed ? '' : undefined}
       aria-label={props.mode === 'ticket' ? 'Ticket scene' : 'Sport showcase'}
       data-scene-ready={ready ? 'yes' : 'no'}
       data-scene-failed={failed ? 'yes' : 'no'}
     >
-      <div className={styles.stage} ref={stageRef}>
-        {!showCanvas || !ready ? (
-          <div className={styles.fallback}>
-            <SportFallback sport={props.sport} mode={props.mode} ticket={props.ticket} />
-          </div>
-        ) : null}
-        {showCanvas ? (
-          <canvas
-            ref={canvasRef}
-            className={styles.canvas}
-            aria-hidden={props.mode === 'ticket' ? undefined : true}
-            aria-label={props.mode === 'ticket' ? 'Selected ticket diagram. The leg list next to this scene has the same selection.' : undefined}
-          />
-        ) : null}
-      </div>
+      {collapsedClosed ? null : (
+        <div className={styles.stage} ref={stageRef}>
+          {!showCanvas || !ready ? (
+            <div className={styles.fallback}>
+              <SportFallback sport={props.sport} mode={props.mode} ticket={props.ticket} />
+            </div>
+          ) : null}
+          {showCanvas ? (
+            <canvas
+              ref={canvasRef}
+              className={styles.canvas}
+              aria-hidden={props.mode === 'ticket' ? undefined : true}
+              aria-label={props.mode === 'ticket' ? 'Selected ticket diagram. The leg list next to this scene has the same selection.' : undefined}
+            />
+          ) : null}
+        </div>
+      )}
       <div className={styles.controls} hidden={props.presentation !== 'collapsed' && !showCanvas}>
         {props.presentation === 'collapsed' ? (
           <button

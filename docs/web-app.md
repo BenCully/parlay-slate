@@ -15,6 +15,8 @@ npm run dev:web
 
 Open http://127.0.0.1:5173. That command does not start a slate. Ctrl-C stops both the API and the Vite process.
 
+`ngrok http 5173` opens that dev app on an ngrok host. Vite accepts `*.ngrok-free.app`, `*.ngrok-free.dev`, `*.ngrok.app`, `*.ngrok.io`, and `*.ngrok.dev`. The page's `/api` calls stay on that same host and are proxied to the local API. Nothing listens on 5137. `ngrok http 8787` is for the built server from `npm run web`.
+
 The built app does not need Vite:
 
 ```bash
@@ -70,7 +72,9 @@ Saved odds lists the local cache. Opening a day fills the replay form. It does n
 
 Times default to Eastern. Settings can show local time. That preference is in the browser only. It does not change the slate day, and it does not write `runs/tui-settings.json`.
 
-Settings also stores two browser-only choices. Motion is System, Reduced, or Full (`parlay-motion`). System follows the operating system. Reduced keeps short fades and turns off spatial page and scene motion. Full plays the short entrances and the sport intro. 3D visuals (`parlay-3d`) can be turned off. The slate then keeps the still sport illustration and the same rows. Pause stops automatic scene motion for the session and is not stored. The shell has the same Pause control.
+Settings also stores two browser-only choices. Motion is System, Reduced, or Full (`parlay-motion`). System follows the operating system. Reduced keeps short fades and turns off spatial page and scene motion. Full plays the short entrances and the sport intro. 3D visuals (`parlay-3d`) can be turned off. The slate then keeps the still sport illustration and the same rows. Pause, on the Settings page, stops the moving highlights and the 3D scene for this visit. It does not stop a run, and it is not stored. Press it again to turn them back on.
+
+From 800px wide, the sidebar shows a clock under the title and above the tabs. The time is the viewer's local time, to the second. A glass orb turns above the time, with a few wisps. Touching it steps the tint through a neon rainbow and then back to clear glass. Reduced motion and Pause hold the motion still. The color still changes on touch. With 3D off, a still glass orb stays. The phone bar does not show this block.
 
 The Games and Props summary shows one sport scene: a football, soccer ball, puck, basketball, baseball, or Formula 1 wheel. Tickets replace that scene with the selected ticket's legs. Labels, prices, and caveats stay in the page. The scene is loaded after the page is readable. A phone starts on the still illustration and can open a 3D preview.
 

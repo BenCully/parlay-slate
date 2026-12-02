@@ -180,6 +180,19 @@ afterEach(() => {
 });
 
 describe('Parlay intelligence', () => {
+  it('pastes the clipboard into the share link field', async () => {
+    const user = userEvent.setup();
+    api.bootstrap.mockResolvedValue(caps);
+    api.listParlaySlips.mockResolvedValue({ slips: [] });
+    const readText = vi.fn().mockResolvedValue(' https://sportsbook.fanduel.com/addToBetslip?marketId=1 ');
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { readText } });
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'Parlay intelligence' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Paste' }));
+    expect(readText).toHaveBeenCalled();
+    expect((screen.getByLabelText('Share link') as HTMLTextAreaElement).value).toBe('https://sportsbook.fanduel.com/addToBetslip?marketId=1');
+  });
+
   it('shows the extracted lines before analysis and recomputes when a leg is unchecked', async () => {
     const user = userEvent.setup();
     api.bootstrap.mockResolvedValue(caps);

@@ -6,6 +6,7 @@
 }
 
 .sceneSlot { height: 220px; min-width: 0; }
+.sceneSlotCollapsed { height: auto; min-height: 0; min-width: 0; }
 
 .picks { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; }
 
@@ -59,5 +60,8 @@
 
 @media (max-width: 899px) {
   .layout { grid-template-columns: minmax(0, 1fr); }
-  .sceneSlot { height: 168px; }
+}
+
+@media (max-height: 799px) {
+  .sceneSlot { height: auto; min-height: 0; }
 }

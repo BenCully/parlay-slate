@@ -155,7 +155,7 @@ export function SlateRoute({ runId, serverTime }: { runId: string; serverTime?: 
   const zoneLabel = zone === 'local' ? 'Local time, display only' : 'Eastern time';
 
   return (
-    <section>
+    <section className={shell.fill}>
       {slateLive ? (
         <RunProgressPanel
           status={data.status}

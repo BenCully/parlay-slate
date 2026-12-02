@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 
-export function useMinWidth(width: number) {
-  const query = `(min-width: ${width}px)`;
+function useMedia(query: string) {
   const [matches, setMatches] = useState(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
     return window.matchMedia(query).matches;
@@ -15,4 +14,12 @@ export function useMinWidth(width: number) {
     return () => media.removeEventListener('change', apply);
   }, [query]);
   return matches;
+}
+
+export function useMinWidth(width: number) {
+  return useMedia(`(min-width: ${width}px)`);
+}
+
+export function useMinHeight(height: number) {
+  return useMedia(`(min-height: ${height}px)`);
 }

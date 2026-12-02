@@ -38,7 +38,7 @@ export function ComparePage() {
   }, [query.data, resolved]);
 
   return (
-    <section>
+    <section className={shell.scrollPage}>
       <h1 className={shell.pageTitle}>Compare</h1>
       <p className={shell.help}>Comparing saved runs is free. Agreement is shown only when the selection, line, and stored evidence identity match.</p>
       {list.isPending ? <Skeleton variant="form" label="Loading history." /> : null}
@@ -62,7 +62,7 @@ export function ComparePage() {
       {query.data ? (
         <div
           ref={regionRef}
-          className={query.isFetching ? styles.dim : undefined}
+          className={`${shell.scrollBody} ${query.isFetching ? styles.dim : ''}`}
           aria-busy={query.isFetching}
           style={{ transition: `opacity ${MOTION.filter}ms var(--ease-out)` }}
         >
