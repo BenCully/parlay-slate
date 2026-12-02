@@ -12,7 +12,7 @@ const CLUB = new Set(['Premier League', 'Champions League', 'La Liga', 'Serie A'
 
 /** Paths confirmed on one ESPN team in each league. NCAA and soccer use the team id. The US leagues use the abbreviation. */
 function constructedLogo(league: string, mark: TeamMark) {
-  if (league === 'NCAA') return idLogo('ncaa', mark.espnId);
+  if (league === 'NCAA' || league === 'NCAA Men' || league === 'NCAA Women') return idLogo('ncaa', mark.espnId);
   if (CLUB.has(league)) return idLogo('soccer', mark.espnId);
   if (league === 'NFL') return abbrLogo('nfl', mark.abbr);
   if (league === 'NHL') return abbrLogo('nhl', mark.abbr);

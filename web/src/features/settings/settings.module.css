@@ -11,3 +11,5 @@
 .details summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
 .details p, .details li { overflow-wrap: anywhere; }
 .checks { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
+.pauseRow { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.pauseRow p { flex: 1 1 220px; min-width: 0; }

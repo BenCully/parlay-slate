@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { devig, fairFromSides, implied, quoteSlip, toDecimal } from '../shared/parlay-math.js';
+
+test('a two-way -110 market devigs to 50 percent', () => {
+  const fair = fairFromSides(-110, [-110, -110]);
+  assert.equal(fair.probMethod, 'devig-2way');
+  assert.ok(Math.abs((fair.rawImpliedProb ?? 0) - 0.5238095238) < 0.0001);
+  assert.ok(Math.abs((fair.fairWinProb ?? 0) - 0.5) < 0.0001);
+  assert.ok(Math.abs((devig([implied(-110)!, implied(-110)!])?.[0] ?? 0) - 0.5) < 0.0001);
+});
+
+test('a one-sided price does not invent a hold', () => {
+  const fair = fairFromSides(185, [185]);
+  assert.equal(fair.probMethod, 'raw-onesided');
+  assert.equal(fair.fairWinProb, null);
+  assert.ok((fair.rawImpliedProb ?? 0) > 0.3);
+});
+
+test('three soccer prices devig together', () => {
+  const fair = fairFromSides(-120, [-120, 280, 240]);
+  assert.equal(fair.probMethod, 'devig-3way');
+  assert.ok(fair.fairWinProb != null && fair.fairWinProb < (fair.rawImpliedProb ?? 1));
+});
+
+test('the parlay product and the drop-one preview use the fair chances', () => {
+  const quote = quoteSlip([
+    { legId: 'leg_aaa1', label: 'Chiefs -3.5', american: -110, fairWinProb: 0.5, rawImpliedProb: 0.524, included: true },
+    { legId: 'leg_aaa2', label: 'Bulls ML', american: 195, fairWinProb: null, rawImpliedProb: implied(195), included: true, gradeRank: 3 },
+  ]);
+  assert.equal(quote.activeLegCount, 2);
+  assert.ok((quote.fairCombinedWinProb ?? 0) < 0.2);
+  assert.equal(quote.weakestLegId, 'leg_aaa2');
+  assert.ok((quote.dropWeakest?.newFairWinProb ?? 0) > (quote.fairCombinedWinProb ?? 1));
+  assert.equal(toDecimal(-110)! > 1.9, true);
+  assert.equal(quote.tenPayout != null, true);
+});

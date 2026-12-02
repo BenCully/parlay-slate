@@ -25,13 +25,29 @@ export type FanDuelSport = {
   match: 'football' | 'club';
   /** Driver prices for one race, not a home and away moneyline. Formula 1 uses this. */
   outright?: boolean;
+  /** This book does not post the league. The teams path still resolves names for the other books. */
+  empty?: boolean;
+  /** Match keys for this league only. A direct ESPN hit still wins. */
+  aliases?: Record<string, string>;
 };
 
 const SPORTS: Record<string, FanDuelSport> = {
   americanfootball_nfl: { page: 'CUSTOM', customPageId: 'nfl', eventTypeId: 6423, competitionId: 12282733, teams: 'football/nfl', match: 'football' },
   americanfootball_ncaaf: { page: 'CUSTOM', customPageId: 'ncaaf', eventTypeId: 6423, competitionId: 12529073, teams: 'football/college-football', match: 'football' },
   basketball_nba: { page: 'CUSTOM', customPageId: 'nba', eventTypeId: 7522, competitionId: 10547864, teams: 'basketball/nba', match: 'football' },
+  basketball_ncaab: { page: 'CUSTOM', customPageId: 'ncaab', eventTypeId: 7522, competitionId: 10861937, teams: 'basketball/mens-college-basketball', match: 'football' },
+  basketball_wncaab: { page: 'CUSTOM', customPageId: 'ncaaw', eventTypeId: 7522, competitionId: 11844241, teams: 'basketball/womens-college-basketball', match: 'football' },
   icehockey_nhl: { page: 'CUSTOM', customPageId: 'nhl', eventTypeId: 7524, competitionId: 12550521, teams: 'hockey/nhl', match: 'football' },
+  // The hockey board has no NCAA game competition. The championship outright is not a slate.
+  icehockey_ncaah: {
+    page: 'SPORT',
+    eventTypeId: 7524,
+    teams: 'hockey/mens-college-hockey',
+    match: 'football',
+    empty: true,
+    aliases: { augustana: 'augustana (sd) vikings', 'augustana south dakota': 'augustana sd vikings' },
+  },
+  icehockey_wncaah: { page: 'SPORT', eventTypeId: 7524, teams: 'hockey/womens-college-hockey', match: 'football', empty: true },
   baseball_mlb: { page: 'CUSTOM', customPageId: 'mlb', eventTypeId: 7511, teams: 'baseball/mlb', match: 'football' },
   soccer_epl: { page: 'SPORT', eventTypeId: 1, competitionId: 10932509, teams: 'soccer/eng.1', match: 'club' },
   soccer_uefa_champs_league: { page: 'SPORT', eventTypeId: 1, competitionId: 228, teams: 'soccer/uefa.champions', match: 'club' },
@@ -180,9 +196,9 @@ function pickIndexed(list: EspnTeam[], key: string, match: 'football' | 'club') 
  * ESPN display name for a posted team, or the posted name when nothing matches.
  * A short form such as "IND Colts" tries the nickname and the abbreviation after the full name misses.
  */
-export function resolvePostedName(name: string, index: Map<string, EspnTeam[]>, match: 'football' | 'club') {
+export function resolvePostedName(name: string, index: Map<string, EspnTeam[]>, match: 'football' | 'club', aliases?: Record<string, string>) {
   const attempt = (value: string) => {
-    const hit = resolveTeamName(value, index, match);
+    const hit = resolveTeamName(value, index, match, aliases);
     return hit === value ? null : hit;
   };
   const posted = name.trim();
@@ -210,18 +226,18 @@ export async function teamResolver(sportKey: string): Promise<(name: string) => 
   return (name: string) => {
     const hit = cache.get(name);
     if (hit != null) return hit;
-    const value = resolvePostedName(name, index, sport.match);
+    const value = resolvePostedName(name, index, sport.match, sport.aliases);
     cache.set(name, value);
     return value;
   };
 }
 
 /** ESPN display name for a FanDuel team, or the FanDuel name when nothing matches. */
-export function resolveTeamName(name: string, index: Map<string, EspnTeam[]>, match: 'football' | 'club') {
+export function resolveTeamName(name: string, index: Map<string, EspnTeam[]>, match: 'football' | 'club', aliases?: Record<string, string>) {
   const key = match === 'football' ? matchKey(name) : clubKey(name);
   const direct = pickIndexed(index.get(key) ?? [], key, match);
   if (direct) return String(direct.displayName);
-  const alias = TEAM_ALIASES[key] ?? aliasTarget(name);
+  const alias = TEAM_ALIASES[key] ?? aliases?.[key] ?? aliasTarget(name);
   if (alias) {
     const aliasKey = match === 'football' ? matchKey(alias) : clubKey(alias);
     const via = pickIndexed(index.get(aliasKey) ?? [], aliasKey, match);
@@ -357,6 +373,9 @@ const YES_PROPS: Record<string, string> = {
 const OU_PROPS: Record<string, string> = {
   PLAYER_TOTAL_SHOTS: 'player_shots_on_goal',
   PLAYER_TOTAL_SAVES: 'player_total_saves',
+  PLAYER_TOTAL_POINTS: 'player_points',
+  PLAYER_TOTAL_REBOUNDS: 'player_rebounds',
+  PLAYER_TOTAL_ASSISTS: 'player_assists',
 };
 
 const STAT_KEYS: Record<string, string> = {
@@ -659,6 +678,7 @@ async function outrightSlate(sportKey: string, sport: FanDuelSport, from: string
 export async function fanduelSlate(sportKey: string, from: string, to: string): Promise<any[]> {
   const sport = SPORTS[sportKey];
   if (!sport) throw new Error(`FanDuel has no odds for ${sportKey}.`);
+  if (sport.empty) return [];
   if (sport.outright) return outrightSlate(sportKey, sport, from, to);
   const layout = await getJson(layoutUrl(sport));
   const events: Record<string, any> = layout.attachments?.events ?? {};
@@ -851,11 +871,60 @@ export async function fanduelProps(eventId: string, wanted: Set<string>) {
   return eventShell(eventId, event, [...grouped.entries()].map(([key, outcomes]) => ({ key, last_update: now, outcomes })));
 }
 
+const SHARE = 'https://api.sportsbook.fanduel.com/share-bet/decode-short-url/';
+
+/** Market and selection ids from a share code. The customer id on that response is dropped. */
+export async function fanduelDecodeShare(code: string): Promise<{ marketId: string; selectionId: string }[]> {
+  const body = await getJson(`${SHARE}${encodeURIComponent(code)}`, {
+    headers: { 'x-application': SPORTSBOOK_APP },
+  }).catch(() => null);
+  const content = body && typeof body === 'object' ? (body as { content?: unknown }).content : null;
+  if (!Array.isArray(content)) return [];
+  return content.flatMap((row) => {
+    const item = row as { marketId?: unknown; selectionId?: unknown };
+    const marketId = item.marketId == null ? '' : String(item.marketId);
+    const selectionId = item.selectionId == null ? '' : String(item.selectionId);
+    return marketId && selectionId ? [{ marketId, selectionId }] : [];
+  });
+}
+
+/** Sportsbook market ids to price. A share code's id is the external id on the facet market. */
+export function fanduelPriceMarketIds(facet: unknown, requested: string[]): string[] {
+  const found = new Set<string>();
+  const record = facet && typeof facet === 'object' ? facet as { results?: unknown; attachments?: { sportsBookMarkets?: Record<string, { marketId?: unknown }> } } : null;
+  for (const market of Object.values(record?.attachments?.sportsBookMarkets ?? {})) {
+    const id = String(market?.marketId ?? '');
+    if (id) found.add(id);
+  }
+  for (const row of Array.isArray(record?.results) ? record.results : []) {
+    const id = String((row as { sportsbookMarketId?: unknown }).sportsbookMarketId ?? '');
+    if (id) found.add(id);
+  }
+  return found.size ? [...found] : requested.filter(Boolean);
+}
+
+/** Prices and the facet attachment for market ids already on a share link. */
+export async function fanduelShareQuote(marketIds: string[]): Promise<{ prices: unknown; facet: unknown }> {
+  const unique = [...new Set(marketIds.filter(Boolean))];
+  if (!unique.length) return { prices: [], facet: null };
+  const facet = await facetSearch(
+    { marketIds: unique, attachments: ['MARKET', 'EVENT', 'COMPETITION'] },
+    [{ type: 'MARKET' }],
+  ).catch(() => null);
+  const prices = await fetchPrices(fanduelPriceMarketIds(facet, unique));
+  return { prices: [...prices.values()], facet };
+}
+
 /** Read either a slate URL or an events URL from The Odds API shape and answer from FanDuel. */
 export async function fanduelFetch(url: string): Promise<unknown> {
   const parsed = new URL(url);
   const sportKey = /\/sports\/([^/]+)/.exec(parsed.pathname)?.[1];
   if (!sportKey) throw new Error(`FanDuel could not read the sport from ${parsed.pathname}.`);
+  if (SPORTS[sportKey]?.empty) {
+    if (!parsed.pathname.includes('/events/')) return [];
+    const raw = /\/events\/([^/]+)/.exec(parsed.pathname)?.[1] ?? '';
+    return placeholderEvent(bookEventId(raw, 'fd') || raw || sportKey, 'fanduel');
+  }
   if (parsed.pathname.includes('/events/')) {
     const raw = /\/events\/([^/]+)/.exec(parsed.pathname)?.[1];
     if (!raw) throw new Error('FanDuel could not read the event.');

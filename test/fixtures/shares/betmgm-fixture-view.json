@@ -1,0 +1,76 @@
+{
+  "url": "https://www.il.betmgm.com/en/sports?options=20132093-1583664361-2364869887",
+  "promo": "https://promo.il.betmgm.com/en/sports?options=20132093-1583664361-2364869887",
+  "fixture": {
+    "id": "20132093",
+    "name": {
+      "value": "Minnesota Timberwolves at Portland Trail Blazers"
+    },
+    "startDate": "2026-12-02T04:00:00.000Z",
+    "competition": {
+      "name": {
+        "value": "NBA",
+        "sign": "pL+WdA=="
+      }
+    },
+    "participants": [
+      {
+        "name": {
+          "value": "Portland Trail Blazers",
+          "short": "Blazers"
+        },
+        "properties": {
+          "type": "HomeTeam"
+        }
+      },
+      {
+        "name": {
+          "value": "Minnesota Timberwolves",
+          "short": "Timberwolves"
+        },
+        "properties": {
+          "type": "AwayTeam"
+        }
+      }
+    ],
+    "optionMarkets": [
+      {
+        "id": 1583664361,
+        "name": {
+          "value": "Spread"
+        },
+        "status": "Visible",
+        "options": [
+          {
+            "id": 2364869887,
+            "name": {
+              "value": "Minnesota Timberwolves -2.5"
+            },
+            "status": "Visible",
+            "price": {
+              "id": -1,
+              "numerator": 29,
+              "denominator": 20,
+              "odds": 2.45,
+              "americanOdds": 145
+            }
+          },
+          {
+            "id": 2364869888,
+            "name": {
+              "value": "Portland Trail Blazers +2.5"
+            },
+            "status": "Visible",
+            "price": {
+              "id": -1,
+              "numerator": 8,
+              "denominator": 15,
+              "odds": 1.53,
+              "americanOdds": -190
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

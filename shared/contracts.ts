@@ -284,6 +284,7 @@ export const CapabilitiesSchema = Type.Object({
   submissionTtlMs: Type.Integer({ minimum: 1 }),
   clockSkewMs: Type.Integer({ minimum: 0 }),
   curl: Type.Union([Type.Literal('present'), Type.Literal('missing')]),
+  playwright: Type.Union([Type.Literal('present'), Type.Literal('missing')]),
   storage: Type.Union([Type.Literal('ready'), Type.Literal('unavailable')]),
 }, { additionalProperties: false });
 
@@ -370,6 +371,230 @@ export const HealthSchema = Type.Object({
   curl: Type.Union([Type.Literal('present'), Type.Literal('missing')]),
 }, { additionalProperties: false });
 
+const SlipBookSchema = Type.Union([
+  Type.Literal('draftkings'),
+  Type.Literal('hardrock'),
+  Type.Literal('betmgm'),
+  Type.Literal('fanduel'),
+  Type.Literal('manual'),
+]);
+
+const MarketKindSchema = Type.Union([
+  Type.Literal('moneyline'),
+  Type.Literal('spread'),
+  Type.Literal('total'),
+  Type.Literal('prop'),
+  Type.Literal('other'),
+]);
+
+const ProbMethodSchema = Type.Union([
+  Type.Literal('devig-2way'),
+  Type.Literal('devig-3way'),
+  Type.Literal('raw-onesided'),
+  Type.Literal('unknown'),
+]);
+
+const LegStatusSchema = Type.Union([
+  Type.Literal('resolved'),
+  Type.Literal('needs-edit'),
+  Type.Literal('expired'),
+]);
+
+const SlipIdSchema = Type.String({ pattern: '^slip_[a-f0-9]{16}$', minLength: 21, maxLength: 21 });
+const LegIdSchema = Type.String({ minLength: 4, maxLength: 40, pattern: '^[a-z][a-z0-9_]{3,39}$' });
+
+const BestPriceSchema = Type.Object({
+  american: Type.Number(),
+  book: Type.String({ minLength: 1, maxLength: 40 }),
+}, { additionalProperties: false });
+
+export const ResolvedLegSchema = Type.Object({
+  legId: LegIdSchema,
+  selectionRef: nul(Type.String({ maxLength: 80 })),
+  sport: nul(Type.String({ maxLength: 40 })),
+  league: nul(Type.String({ maxLength: 40 })),
+  oddsKey: nul(Type.String({ maxLength: 80 })),
+  eventId: nul(Type.String({ maxLength: 80 })),
+  matchup: Type.String({ maxLength: 240 }),
+  homeTeam: nul(Type.String({ maxLength: 120 })),
+  awayTeam: nul(Type.String({ maxLength: 120 })),
+  kickoff: nul(Type.String({ maxLength: 40 })),
+  kickoffLabel: nul(Type.String({ maxLength: 80 })),
+  market: MarketKindSchema,
+  statKey: nul(Type.String({ maxLength: 80 })),
+  selectionLabel: Type.String({ maxLength: 200 }),
+  team: nul(Type.String({ maxLength: 120 })),
+  player: nul(Type.String({ maxLength: 120 })),
+  side: nul(Type.String({ maxLength: 40 })),
+  point: nul(Type.Number()),
+  sharedAmericanPrice: nul(Type.Number()),
+  liveAmericanPrice: nul(Type.Number()),
+  effectiveAmericanPrice: nul(Type.Number()),
+  effectiveBook: nul(Type.String({ maxLength: 40 })),
+  bestPrice: nul(BestPriceSchema),
+  rawImpliedProb: nul(Type.Number()),
+  fairWinProb: nul(Type.Number()),
+  probMethod: ProbMethodSchema,
+  status: LegStatusSchema,
+  note: nul(Type.String({ maxLength: 400 })),
+}, { additionalProperties: false });
+
+const BulletSchema = Type.Object({
+  tone: Type.Union([Type.Literal('positive'), Type.Literal('neutral'), Type.Literal('negative')]),
+  label: Type.String({ maxLength: 40 }),
+  text: Type.String({ maxLength: 400 }),
+}, { additionalProperties: false });
+
+const GradeSchema = Type.Union([
+  Type.Literal('take'),
+  Type.Literal('lean'),
+  Type.Literal('pass'),
+  Type.Literal('fade'),
+  Type.Literal('no-call'),
+]);
+
+const VerdictSchema = Type.Union([
+  Type.Literal('supported'),
+  Type.Literal('contradicted'),
+  Type.Literal('unsupported'),
+]);
+
+const StrengthSchema = Type.Union([
+  Type.Literal('none'),
+  Type.Literal('weak'),
+  Type.Literal('moderate'),
+  Type.Literal('strong'),
+  Type.Literal('conclusive'),
+]);
+
+export const AnalyzedLegSchema = Type.Composite([ResolvedLegSchema, Type.Object({
+  grade: GradeSchema,
+  gradeLabel: Type.String({ maxLength: 40 }),
+  headline: Type.String({ maxLength: 400 }),
+  bullets: Type.Array(BulletSchema, { maxItems: 6 }),
+  verdict: nul(VerdictSchema),
+  confidence: nul(Type.Number()),
+  probabilities: nul(Type.Object({
+    supported: Type.Number(),
+    contradicted: Type.Number(),
+    unsupported: Type.Number(),
+  }, { additionalProperties: false })),
+  evidenceStrength: nul(StrengthSchema),
+  rawEvidenceBrief: nul(Type.String({ maxLength: 4000 })),
+}, { additionalProperties: false })]);
+
+const SameGameSchema = Type.Object({
+  matchup: Type.String({ maxLength: 240 }),
+  legIds: Type.Array(LegIdSchema, { maxItems: 12 }),
+  relation: Type.Union([
+    Type.Literal('correlated_boost'),
+    Type.Literal('independent'),
+    Type.Literal('conflicting_legs'),
+    Type.Literal('unchecked'),
+  ]),
+  note: Type.String({ maxLength: 400 }),
+}, { additionalProperties: false });
+
+export const ParlaySummarySchema = Type.Object({
+  legCount: Type.Integer({ minimum: 0, maximum: 20 }),
+  activeLegCount: Type.Integer({ minimum: 0, maximum: 20 }),
+  sharedParlayAmerican: nul(Type.Number()),
+  calculatedAmerican: nul(Type.Number()),
+  calculatedDecimal: nul(Type.Number()),
+  rawCombinedImpliedProb: nul(Type.Number()),
+  fairCombinedWinProb: nul(Type.Number()),
+  oneInN: nul(Type.Number()),
+  estimatedHoldPct: nul(Type.Number()),
+  tenPayout: nul(Type.Number()),
+  hundredPayout: nul(Type.Number()),
+  sameGameGroups: Type.Array(SameGameSchema, { maxItems: 10 }),
+  overallRating: Type.Union([
+    Type.Literal('strong'),
+    Type.Literal('mixed'),
+    Type.Literal('longshot'),
+    Type.Literal('conflicting'),
+  ]),
+  overallHeadline: Type.String({ maxLength: 400 }),
+  weakestLegId: nul(LegIdSchema),
+  dropWeakestPreview: nul(Type.Object({
+    legLabel: Type.String({ maxLength: 200 }),
+    newFairWinProb: Type.Number(),
+    newAmericanPrice: Type.Number(),
+  }, { additionalProperties: false })),
+}, { additionalProperties: false });
+
+export const ParlaySlipSchema = Type.Object({
+  slipId: SlipIdSchema,
+  book: SlipBookSchema,
+  bookLabel: Type.String({ maxLength: 40 }),
+  sourceUrl: nul(Type.String({ maxLength: 2000 })),
+  createdAt: Type.String({ maxLength: 40 }),
+  updatedAt: Type.String({ maxLength: 40 }),
+  sharedParlayAmerican: nul(Type.Number()),
+  legs: Type.Array(ResolvedLegSchema, { maxItems: 20 }),
+  summary: ParlaySummarySchema,
+  notice: nul(Type.String({ maxLength: 400 })),
+}, { additionalProperties: false });
+
+export const ParlayAnalysisSchema = Type.Object({
+  slipId: SlipIdSchema,
+  model: Type.Union([Type.Literal('jev'), Type.Literal('tail-jev')]),
+  modelLabel: Type.String({ maxLength: 40 }),
+  analyzedAt: Type.String({ maxLength: 40 }),
+  legs: Type.Array(AnalyzedLegSchema, { maxItems: 20 }),
+  summary: ParlaySummarySchema,
+  inputTokens: nul(Type.Integer({ minimum: 0 })),
+  outputTokens: nul(Type.Integer({ minimum: 0 })),
+  notice: nul(Type.String({ maxLength: 400 })),
+}, { additionalProperties: false });
+
+export const ParlayRecordSchema = Type.Object({
+  slip: ParlaySlipSchema,
+  analysis: nul(ParlayAnalysisSchema),
+}, { additionalProperties: false });
+
+export const ParlayListSchema = Type.Object({
+  slips: Type.Array(Type.Object({
+    slipId: SlipIdSchema,
+    book: SlipBookSchema,
+    bookLabel: Type.String({ maxLength: 40 }),
+    legCount: Type.Integer({ minimum: 0, maximum: 20 }),
+    pricedCount: Type.Integer({ minimum: 0, maximum: 20 }),
+    createdAt: Type.String({ maxLength: 40 }),
+    updatedAt: Type.String({ maxLength: 40 }),
+    analyzed: Type.Boolean(),
+    headline: Type.String({ maxLength: 400 }),
+  }, { additionalProperties: false }), { maxItems: 100 }),
+}, { additionalProperties: false });
+
+export const ResolveSlipRequestSchema = Type.Object({
+  text: Type.String({ minLength: 8, maxLength: 4000 }),
+}, { additionalProperties: false });
+
+const EditableLegSchema = Type.Object({
+  legId: Type.Optional(LegIdSchema),
+  selectionLabel: Type.Optional(Type.String({ maxLength: 200 })),
+  team: Type.Optional(nul(Type.String({ maxLength: 120 }))),
+  player: Type.Optional(nul(Type.String({ maxLength: 120 }))),
+  homeTeam: Type.Optional(nul(Type.String({ maxLength: 120 }))),
+  awayTeam: Type.Optional(nul(Type.String({ maxLength: 120 }))),
+  matchup: Type.Optional(Type.String({ maxLength: 240 })),
+  market: Type.Optional(MarketKindSchema),
+  side: Type.Optional(nul(Type.String({ maxLength: 40 }))),
+  point: Type.Optional(nul(Type.Number())),
+  americanPrice: Type.Optional(nul(Type.Number())),
+  sport: Type.Optional(nul(Type.String({ maxLength: 40 }))),
+  league: Type.Optional(nul(Type.String({ maxLength: 40 }))),
+  kickoff: Type.Optional(nul(Type.String({ maxLength: 40 }))),
+  statKey: Type.Optional(nul(Type.String({ maxLength: 80 }))),
+}, { additionalProperties: false });
+
+export const AnalyzeSlipRequestSchema = Type.Object({
+  slipId: SlipIdSchema,
+  model: Type.Union([Type.Literal('jev'), Type.Literal('tail-jev')]),
+  legs: Type.Optional(Type.Array(EditableLegSchema, { maxItems: 20 })),
+}, { additionalProperties: false });
+
 export type RunRequest = Static<typeof RunRequestSchema>;
 export type ApiError = Static<typeof ApiErrorSchema>;
 export type SlateDto = Static<typeof SlateSchema>;
@@ -385,3 +610,12 @@ export type CompareDto = Static<typeof CompareSchema>;
 export type ProgressDto = Static<typeof ProgressSchema>;
 export type RunStatus = Static<typeof RunStatusSchema>;
 export type AcceptedRun = Static<typeof AcceptedRunSchema>;
+export type ResolvedLegDto = Static<typeof ResolvedLegSchema>;
+export type AnalyzedLegDto = Static<typeof AnalyzedLegSchema>;
+export type ParlaySummaryDto = Static<typeof ParlaySummarySchema>;
+export type ParlaySlipDto = Static<typeof ParlaySlipSchema>;
+export type ParlayAnalysisDto = Static<typeof ParlayAnalysisSchema>;
+export type ParlayRecordDto = Static<typeof ParlayRecordSchema>;
+export type ParlayListDto = Static<typeof ParlayListSchema>;
+export type ResolveSlipRequest = Static<typeof ResolveSlipRequestSchema>;
+export type AnalyzeSlipRequest = Static<typeof AnalyzeSlipRequestSchema>;

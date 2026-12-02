@@ -1,6 +1,6 @@
 # Parlay Slate user manual
 
-Parlay Slate finds 2-leg and 3-leg moneyline parlays for the NFL, NCAA football, seven soccer leagues, the NHL, the NBA, MLB, and Formula 1. Each league has a Games page and a Props page.
+Parlay Slate finds 2-leg and 3-leg moneyline parlays for the NFL, NCAA football, seven soccer leagues, the NHL, NCAA men's and women's hockey, the NBA, NCAA men's and women's basketball, MLB, and Formula 1. Each league has a Games page and a Props page.
 
 Prices come from FanDuel, DraftKings, BetMGM, and Caesars. The slate keeps a moneyline when the book already prices that side at 60% or better. It writes a short brief from ESPN, then asks a decision model whether the brief supports the pick. The default model is [jev-recipes](https://github.com/agencyenterprise/jev-recipes) on TypeSafe. `model=tail-jev` asks Autojev on the tailnet instead.
 
@@ -123,7 +123,7 @@ A second slate exits while the first is still running, including while its scree
 
 The top row is the sport: Football, Soccer, Hockey, Basketball, Baseball, Formula 1. The model sits just left of the odds source. The odds source names the book or books that filled the slate. Just left of the x button, `Odds:` is the Eastern day those prices were saved. A replay shows the `odds=` day. An old save from The Odds API still says `Odds Source: The Odds API`. A save with no model or no odds source leaves that spot blank. The odds date drops when the sport names would not fit, and the model stays.
 
-Football then shows NFL and NCAA. Soccer shows Premier League, Champions League, La Liga, Serie A, Bundesliga, Ligue 1, and MLS. Hockey shows NHL, Basketball shows NBA, Baseball shows MLB, and Formula 1 shows F1. A parent with one league still shows that league. Each league has Games and Props. Games stays first. The Games table adds a Date column after Team. Props adds Date after Team. That cell is the Eastern kickoff, with the weekday and the time. An older save without the cell keeps the columns it was stored with.
+Football then shows NFL and NCAA. Soccer shows Premier League, Champions League, La Liga, Serie A, Bundesliga, Ligue 1, and MLS. Hockey shows NHL, NCAA Men, and NCAA Women. Basketball shows NBA, NCAA Men, and NCAA Women. Baseball shows MLB, and Formula 1 shows F1. A parent with one league still shows that league. Each league has Games and Props. Games stays first. The Games table adds a Date column after Team. Props adds Date after Team. That cell is the Eastern kickoff, with the weekday and the time. An older save without the cell keeps the columns it was stored with.
 
 Click a tab, or use the keys:
 
@@ -144,7 +144,7 @@ A moneyline stays on the board when its implied win probability is at least 0.60
 
 The model then answers two questions.
 
-1. Rerank keeps up to 8 favorites with relevance at least 0.60. The NFL asks which NFL team is very likely to win. NCAA asks the same about a college team. Soccer asks which team is very likely to win the match. The NHL, NBA, and MLB ask which team in that league is very likely to win the game. Formula 1 asks which driver is very likely to win the race, finish top 2, or finish on the podium. A favorite under that cutoff, or outside the top 8, is `Dropped`. The Decision cell includes the relevance.
+1. Rerank keeps up to 8 favorites with relevance at least 0.60. The NFL asks which NFL team is very likely to win. NCAA asks the same about a college team. Soccer asks which team is very likely to win the match. The NHL, NBA, and MLB ask which team in that league is very likely to win the game. NCAA men's and women's basketball, and NCAA men's and women's hockey, ask the same about that college team. Formula 1 asks which driver is very likely to win the race, finish top 2, or finish on the podium. A favorite under that cutoff, or outside the top 8, is `Dropped`. The Decision cell includes the relevance.
 2. Verify reads the brief. The leg is ready for a ticket when the verdict supports the pick and the confidence is at least 0.80. On Autojev that confidence is the probability of the chosen verdict, not a separate confidence field on the response.
 
 A missing score or a missing verify result is `No call`. It is not a failed gate.
@@ -154,11 +154,11 @@ Each favorite is three rows inside one border.
 - The moneyline names the team. Price is the American odds. Market is the implied win probability. Decision is `Ready 0.82` when verify clears 0.80, `Review 0.70` when the brief was checked and the confidence is under 0.80, or `Dropped` when rerank left it out.
 - Slip is `Take Rams -510` when verify supports the win at 0.80 or better. It is `Lean Rams -510` when verify supports the win under 0.80. Anything else is `Pass`. A Lean leg stays off the tickets, and the comment says so.
 - The next row is the spread. Price is the point and Market is the juice. A supported spread is `Take` at 0.80 or better and `Lean` under 0.80. A contradicted spread flips to the other side's opposite number, as `Take` when that side clears 0.80 and `Lean` when it does not. A missing spread shows `n/a`, `No line`, and `Pass`.
-- The third row is Over or Under, whichever side the evidence supports more. The number is points in football and the NBA, goals in soccer and the NHL, and runs in MLB.
+- The third row is Over or Under, whichever side the evidence supports more. The number is points in football, the NBA, and college basketball, goals in soccer, the NHL, and college hockey, and runs in MLB.
 
 On the 2026-11-20 NFL board the Bills are -1600, a 94.1% favorite, and verify leans toward the win at 0.38. That is short of 0.80, so the row says `Left out`. The slip in the picture still says `Take Bills -1600` because that file was saved before Lean. A run today says `Lean Bills -1600`. The Chiefs are `Pass` because verify did not establish the win. The Bears are `Dropped 0.61` because they missed the top 8. This page has no ticket.
 
-The comment names the book, so a moneyline and a spread on the same game can come from different books. NCAA, soccer, and MLB slips use the ESPN short name, so a slip can read `Take Man City -180` or `Take Red Sox -150`.
+The comment names the book, so a moneyline and a spread on the same game can come from different books. NCAA football, college basketball, college hockey, soccer, and MLB slips use the ESPN short name, so a slip can read `Take Man City -180` or `Take Red Sox -150`.
 
 Soccer moneylines include the draw. The draw is not a leg. A team still has to be priced at 60% or better. Spreads and totals are goals. The brief adds the FotMob league table, the home or away place, expected goals per game, and players FotMob still lists as unavailable at kickoff. A FotMob miss leaves the ESPN brief.
 
@@ -192,7 +192,7 @@ Football, for the NFL and NCAA, shows an anytime touchdown, passing yards, recei
 
 Soccer shows an anytime goal, shots, shots on target, assists, and a card. A line posted on only one side is shown. The Champions League page says US books do not post player props for that competition, and it does not request them.
 
-The NHL shows an anytime goal, points, shots on goal, assists, and one extra of goalie saves or power-play points. The NBA shows points, rebounds, assists, threes, and one extra of blocks or steals. MLB shows hits, home runs, RBIs, pitcher strikeouts, and one extra of total bases or stolen bases. The extra follows the same featured-player rule as football. Player props come from the same books as the game lines.
+The NHL shows an anytime goal, points, shots on goal, assists, and one extra of goalie saves or power-play points. NCAA men's and women's hockey say US books are not posting college hockey player props, and those tabs do not request them. The NBA, and NCAA men's and women's basketball, show points, rebounds, assists, threes, and one extra of blocks or steals. College slips use the ESPN short name. MLB shows hits, home runs, RBIs, pitcher strikeouts, and one extra of total bases or stolen bases. The extra follows the same featured-player rule as football. Player props come from the same books as the game lines.
 
 ## Formula 1
 
@@ -216,7 +216,7 @@ Both models keep the 0.60 rerank gate and the 0.80 verify gate. The `Take` slips
 
 With no date, the NFL and NCAA use the current ESPN week and skip games that have already kicked off. A finished game does not set that window. Each soccer league uses its ESPN scoreboard, from one hour before the first game still ahead to four days past the last of those, so the rest of that matchweek is included. A soccer scoreboard with nothing still ahead uses four Eastern days.
 
-The NHL, NBA, MLB, and Formula 1 use the ESPN scoreboard, from one hour before the first game still ahead to six hours after the last. A finished game does not set that window. A scoreboard with nothing still ahead uses one Eastern day.
+The NHL, NCAA men's and women's hockey, the NBA, NCAA men's and women's basketball, MLB, and Formula 1 use the ESPN scoreboard, from one hour before the first game still ahead to six hours after the last. A finished game does not set that window. A scoreboard with nothing still ahead uses one Eastern day.
 
 A `YYYY-MM-DD` argument is one America/New_York calendar day for every league. Sunday night is included and Monday night is not.
 

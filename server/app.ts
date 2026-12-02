@@ -28,6 +28,8 @@ import {
 import { isCalendarDay } from '../shared/time.js';
 import { compareEntries, listCatalog, pageRuns, slateFor, type CatalogEntry } from './catalog.js';
 import { CLOCK_SKEW_MS, JobSupervisor, SUBMISSION_TTL_MS, type JobRecord } from './jobs.js';
+import { playwrightState } from '../intelligence/browser-resolver.js';
+import { registerParlayRoutes } from './intelligence-routes.js';
 import { seal } from './seal.js';
 
 const execFileAsync = promisify(execFile);
@@ -49,6 +51,21 @@ export type AppOptions = {
   engine?: 'real' | 'fake';
   heartbeatMs?: number;
 };
+
+/** ngrok's public host. A lookalike such as ngrok-free.app.evil.example does not match. */
+function isTunnelHost(host: string) {
+  const name = host.replace(/:\d+$/, '').toLowerCase();
+  return /^(?:[a-z0-9-]+\.)+(?:ngrok-free\.app|ngrok-free\.dev|ngrok\.app|ngrok\.io|ngrok\.dev)$/.test(name);
+}
+
+function isTunnelOrigin(origin: string) {
+  try {
+    const url = new URL(origin);
+    return url.protocol === 'https:' && isTunnelHost(url.host) && url.username === '' && url.pathname === '/' && url.search === '';
+  } catch {
+    return false;
+  }
+}
 
 function apiError(code: string, message: string, requestId: string, retryable = false, runId: string | null = null): ApiError {
   return { code, message, requestId, retryable, runId };
@@ -156,7 +173,7 @@ export async function createApp(options: AppOptions = {}) {
   const jobs = new JobSupervisor(paths, engine);
   await jobs.reconcile();
   const sessions = new Map<string, Session>();
-  const curl = await curlState();
+  const [curl, playwright] = await Promise.all([curlState(), playwrightState()]);
   let storage: 'ready' | 'unavailable' = 'ready';
   try {
     await access(paths.root);
@@ -199,7 +216,7 @@ export async function createApp(options: AppOptions = {}) {
 
   app.addHook('onRequest', async (request, reply) => {
     const host = request.headers.host;
-    if (!host || !allowedHost().has(host)) {
+    if (!host || (!allowedHost().has(host) && !isTunnelHost(host))) {
       return reply.code(400).send(apiError('BAD_HOST', 'This server only accepts its configured local host.', request.id));
     }
     reply.header('Cache-Control', request.url.startsWith('/api/') ? 'no-store' : 'no-cache');
@@ -232,7 +249,7 @@ export async function createApp(options: AppOptions = {}) {
 
   function requireMutation(request: { headers: Record<string, string | string[] | undefined>; cookies: Record<string, string | undefined>; id: string }, reply: { code: Function; send: Function; setCookie: Function }) {
     const origin = typeof request.headers.origin === 'string' ? request.headers.origin : '';
-    if (!origin || !allowedOrigin().has(origin)) {
+    if (!origin || (!allowedOrigin().has(origin) && !isTunnelOrigin(origin))) {
       reply.code(403).send(apiError('BAD_ORIGIN', 'This action only accepts the local application origin.', request.id));
       return null;
     }
@@ -295,6 +312,7 @@ export async function createApp(options: AppOptions = {}) {
       submissionTtlMs: SUBMISSION_TTL_MS,
       clockSkewMs: CLOCK_SKEW_MS,
       curl,
+      playwright,
       storage,
     }, 'bootstrap');
   });
@@ -335,7 +353,7 @@ export async function createApp(options: AppOptions = {}) {
     const entry = await entryById(runId);
     if (!entry) {
       const job = await jobs.getJob(runId);
-      if (job) return reply.code(404).send(apiError('RUN_NOT_FOUND', 'That run has not saved a board yet.', request.id));
+      if (job) return reply.code(404).send(apiError('SLATE_NOT_READY', 'That run has not saved a board yet.', request.id, true));
       return reply.code(404).send(apiError('RUN_NOT_FOUND', 'No saved run uses that id.', request.id));
     }
     if (entry.invalid) return reply.code(422).send(apiError('SAVED_DATA_INVALID', 'This saved file could not be read.', request.id));
@@ -462,6 +480,14 @@ export async function createApp(options: AppOptions = {}) {
     const compared = await compareEntries(paths, left, right, query.zone === 'local' ? 'local' : 'et');
     if ('error' in compared) return reply.code(422).send(apiError('SAVED_DATA_INVALID', compared.error, request.id));
     return seal(CompareSchema, compared, 'compare');
+  });
+
+  registerParlayRoutes(app, {
+    runsDir: paths.runs,
+    oddsDir: paths.oddsCache,
+    engine,
+    apiError,
+    requireMutation: requireMutation as (request: unknown, reply: unknown) => unknown,
   });
 
   const webRoot = options.webRoot === undefined ? null : options.webRoot;

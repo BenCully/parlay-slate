@@ -49,7 +49,10 @@ export function SettingsPage() {
               <input type="checkbox" checked={motion.threeD} onChange={(event) => motion.setThreeD(event.target.checked)} />
               3D visuals
             </label>
+          </div>
+          <div className={styles.pauseRow}>
             <Button variant="ghost" aria-pressed={motion.paused} onClick={motion.togglePaused}>{motion.paused ? 'Paused' : 'Pause'}</Button>
+            <p className={shell.help}>Pause stops the moving highlights and the 3D scene for this visit. It does not stop a run. Press it again to turn them back on.</p>
           </div>
         </section>
         <section className={styles.group} data-pane="">

@@ -1,0 +1,100 @@
+// Headless capture for a share page whose JSON is not in the first response.
+// The browser only opens allowlisted sportsbook hosts, blocks downloads and service workers, and stops at 12 seconds.
+import { access } from 'node:fs/promises';
+import { bookFromHostname } from '../shared/share-link.js';
+
+const TIMEOUT_MS = 12_000;
+
+const EXTRA_HOSTS = ['hardrocksportsbook.com'];
+
+export function captureHostAllowed(hostname: string) {
+  if (bookFromHostname(hostname)) return true;
+  const host = hostname.trim().toLowerCase().replace(/\.$/, '');
+  return EXTRA_HOSTS.some((suffix) => host === suffix || host.endsWith(`.${suffix}`));
+}
+
+export async function playwrightState(): Promise<'present' | 'missing'> {
+  try {
+    const playwright = await import('playwright');
+    await access(playwright.chromium.executablePath());
+    return 'present';
+  } catch {
+    return 'missing';
+  }
+}
+
+export type ShareCapture = { json: unknown | null; text: string };
+
+export async function captureSharePage(href: string): Promise<ShareCapture> {
+  const url = new URL(href);
+  if (url.protocol !== 'https:' || !captureHostAllowed(url.hostname)) return { json: null, text: '' };
+  const playwright = await import('playwright');
+  const browser = await playwright.chromium.launch({ headless: true });
+  const found: unknown[] = [];
+  try {
+    const context = await browser.newContext({
+      acceptDownloads: false,
+      serviceWorkers: 'block',
+    });
+    const page = await context.newPage();
+    await page.route('**/*', (route) => {
+      try {
+        const target = new URL(route.request().url());
+        if (target.protocol === 'https:' && captureHostAllowed(target.hostname)) return route.continue();
+      } catch {
+        // Drop a URL the browser could not parse.
+      }
+      return route.abort();
+    });
+    page.on('response', async (response) => {
+      const type = response.headers()['content-type'] ?? '';
+      if (!type.includes('json')) return;
+      try {
+        const host = new URL(response.url()).hostname;
+        if (!captureHostAllowed(host)) return;
+        const body = await response.json();
+        if (looksLikeSlip(body)) found.push(body);
+      } catch {
+        // A failed JSON read is not the slip.
+      }
+    });
+    await page.goto(href, { waitUntil: 'domcontentloaded', timeout: TIMEOUT_MS });
+    await page.waitForTimeout(1500);
+    const text = await page.locator('body').innerText().catch(() => '');
+    return { json: found.at(-1) ?? null, text };
+  } finally {
+    await browser.close();
+  }
+}
+
+export async function captureShareJson(href: string): Promise<unknown | null> {
+  const page = await captureSharePage(href);
+  return page.json ?? (page.text ? page.text : null);
+}
+
+export function looksLikeSlip(body: unknown) {
+  if (!body || typeof body !== 'object') return false;
+  const record = body as {
+    legs?: unknown;
+    selections?: unknown;
+    posts?: unknown;
+    content?: unknown;
+    fixture?: unknown;
+    fixtures?: unknown;
+    events?: unknown;
+    markets?: unknown;
+    data?: { legs?: unknown; selections?: unknown; betslip?: { selections?: unknown }; betSync?: { events?: unknown } };
+  };
+  if (Array.isArray(record.legs) || Array.isArray(record.selections) || Array.isArray(record.posts)) return true;
+  if (Array.isArray(record.fixtures) || record.fixture) return true;
+  if (Array.isArray(record.events) && (Array.isArray(record.markets) || Array.isArray(record.selections))) return true;
+  if (Array.isArray(record.content) && record.content.some((row) => isPair(row))) return true;
+  if (Array.isArray(record.data?.legs) || Array.isArray(record.data?.selections) || Array.isArray(record.data?.betslip?.selections)) return true;
+  return !!record.data?.betSync?.events;
+}
+
+function isPair(value: unknown) {
+  if (!value || typeof value !== 'object') return false;
+  const row = value as { marketId?: unknown; selectionId?: unknown };
+  return row.marketId != null && row.selectionId != null;
+}

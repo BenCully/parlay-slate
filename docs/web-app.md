@@ -15,6 +15,8 @@ npm run dev:web
 
 Open http://127.0.0.1:5173. That command does not start a slate. Ctrl-C stops both the API and the Vite process.
 
+`ngrok http 5173` opens that dev app on an ngrok host. Vite accepts `*.ngrok-free.app`, `*.ngrok-free.dev`, `*.ngrok.app`, `*.ngrok.io`, and `*.ngrok.dev`. The page's `/api` calls stay on that same host and are proxied to the local API. Nothing listens on 5137. `ngrok http 8787` is for the built server from `npm run web`.
+
 The built app does not need Vite:
 
 ```bash
@@ -22,13 +24,15 @@ npm run build:web
 npm run web
 ```
 
-Open http://127.0.0.1:8787. The server listens on 127.0.0.1 only. Refreshing `/`, `/runs`, `/runs/new`, `/compare`, `/saved-odds`, or `/settings` returns the app. `/api/...` does not return the HTML page.
+Open http://127.0.0.1:8787. The server listens on 127.0.0.1 only. Refreshing `/`, `/parlay-intelligence`, `/runs`, `/runs/new`, `/compare`, `/saved-odds`, or `/settings` returns the app. `/api/...` does not return the HTML page.
 
 `PARLAY_DATA_ROOT` can point the saved files somewhere else. When it is unset, the server uses the repository: `runs/`, `snapshots/`, `odds-cache/`, and `espn-cache/`. A compiled build uses that same root. It does not write caches under `build/`.
 
 ## What is free
 
 Opening the app, changing sport, league, Games, Props, or Tickets, searching, comparing two saved runs, and listing saved odds only read local files. None of those call a book, ESPN, Jev, or Tail-Jev.
+
+Parlay intelligence is the other free preview. Pasting a DraftKings, Hard Rock Bet, BetMGM, or FanDuel share link and pressing **Load slip** reads that link on the local server and shows the legs, prices, and parlay math. Unchecking a leg recalculates the payout in the browser. Reopening a slip from Recent slips reads the saved file. None of that calls Jev or Tail-Jev.
 
 A save from before this version is shown as stored text. `Take Chiefs -150` stays that sentence. The page does not invent an event id, a price, or a win probability from it. Counts that were not stored stay unknown.
 
@@ -37,6 +41,8 @@ A slate with no ticket is a normal result. The 0.60 price gate and the 0.80 supp
 ## What spends a model call
 
 The New run page is read-only until you press **Start analysis**. That can use Jev tokens. The form shows the mode, model, source, and scope first. There is no second confirmation click.
+
+**Analyze parlay** on Parlay intelligence is the other model call. It grades the loaded legs with Jev or Tail-Jev and spends tokens. Load slip does not. The page names a missing `TYPESAFE_API_KEY`, `AUTOJEV_URL`, or `AUTOJEV_API_KEY` the same way New run does. A saved slip stays under `runs/parlay-intelligence/` and does not take `runs/slate.lock` or rewrite `runs/last-run.json`.
 
 Modes:
 
@@ -54,6 +60,8 @@ Closing the page does not cancel the run. Cancel run asks the worker to stop. A 
 
 A disconnected progress banner means the browser lost the event stream. It does not mean the worker stopped. Reload the run page to attach again.
 
+Start analysis opens the run page. Until the first board is saved, that page shows the run progress and a loading slate. A missing board is not a read failure. If the run finishes without a board, the page says so.
+
 ## History and compare
 
 Each admitted run is `runs/history/<runId>/`. The runs list keeps that id after a later run replaces the same-day snapshot. Archived snapshots stay in the list. Compare joins structured rows on the event and the selection. The same team on two dates is not one row. Legacy rows are marked incomparable instead of forced together. Agreement is omitted when evidence identity was not stored.
@@ -64,7 +72,9 @@ Saved odds lists the local cache. Opening a day fills the replay form. It does n
 
 Times default to Eastern. Settings can show local time. That preference is in the browser only. It does not change the slate day, and it does not write `runs/tui-settings.json`.
 
-Settings also stores two browser-only choices. Motion is System, Reduced, or Full (`parlay-motion`). System follows the operating system. Reduced keeps short fades and turns off spatial page and scene motion. Full plays the short entrances and the sport intro. 3D visuals (`parlay-3d`) can be turned off. The slate then keeps the still sport illustration and the same rows. Pause stops automatic scene motion for the session and is not stored. The shell has the same Pause control.
+Settings also stores two browser-only choices. Motion is System, Reduced, or Full (`parlay-motion`). System follows the operating system. Reduced keeps short fades and turns off spatial page and scene motion. Full plays the short entrances and the sport intro. 3D visuals (`parlay-3d`) can be turned off. The slate then keeps the still sport illustration and the same rows. Pause, on the Settings page, stops the moving highlights and the 3D scene for this visit. It does not stop a run, and it is not stored. Press it again to turn them back on.
+
+From 800px wide, the sidebar shows a clock under the title and above the tabs. The time is the viewer's local time, to the second. A glass orb turns above the time, with a few wisps. Touching it steps the tint through a neon rainbow and then back to clear glass. Reduced motion and Pause hold the motion still. The color still changes on touch. With 3D off, a still glass orb stays. The phone bar does not show this block.
 
 The Games and Props summary shows one sport scene: a football, soccer ball, puck, basketball, baseball, or Formula 1 wheel. Tickets replace that scene with the selected ticket's legs. Labels, prices, and caveats stay in the page. The scene is loaded after the page is readable. A phone starts on the still illustration and can open a 3D preview.
 

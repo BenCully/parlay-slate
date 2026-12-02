@@ -2,6 +2,102 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-02T05:05:52Z
+
+The sidebar orb is glass, with a few wisps, and it is not a sport. Touching it steps the tint through magenta, red, orange, yellow, lime, green, cyan, blue, and violet, then back to clear glass. Reduced motion and Pause hold the motion still. The color still changes on touch.
+
+## 2026-12-02T04:59:14Z
+
+From 800px wide, the sidebar shows a widget under the title and above the tabs. It is the height of three tabs. The time is the viewer's local clock, to the second. A small football turns in that block. Reduced motion and Pause hold it still. With 3D off, the still illustration stays. The phone bar does not show the widget.
+
+## 2026-12-02T04:52:32Z
+
+Pause lives only on Settings, next to a note that it stops the moving highlights and the 3D scene for this visit, leaves a run going, and comes back on when pressed again. The sidebar and the phone bar no longer have that button.
+
+## 2026-12-02T04:48:55Z
+
+The note above Pause explains the button. It stops the moving highlights and the 3D scene for this visit, leaves a run going, and comes back on when you press it again. The paste-a-slip instructions stay on the Parlays page. The note stays off the phone bar.
+
+## 2026-12-02T04:47:18Z
+
+The Vite dev server accepts the same ngrok hosts as the API. `ngrok http 5173` can open `npm run dev:web`. A lookalike host is still blocked. The dev app is on 5173. Nothing in this project listens on 5137.
+
+## 2026-12-02T04:44:23Z
+
+Runs and Saved odds keep the heading in place and scroll the card list in the space under it. That list is padded, 12px on the top and sides and 16px on the bottom, so the cards stay off the edges of the window. Under 800px the side padding is 8px. Every scrollbar track in the app is transparent. The thumb uses the muted text color, with a transparent border as its gutter. The two card lists also reserve a stable gutter so the thumb does not sit on a card.
+
+## 2026-12-02T04:36:24Z
+
+Scroll regions fill the space under their headers. The slate game list, the Parlays slip list, Runs, Saved odds, and a Compare result all grow into the leftover window and scroll there. The Parlays list is no longer capped at 360px.
+
+## 2026-12-02T04:29:50Z
+
+The sidebar tabs show a small stroke icon beside the label from 800px up, which is the iPad column and the desktop column. The phone bar stays text only.
+
+## 2026-12-02T04:27:42Z
+
+The sidebar note above Pause is on every tab. It says a pasted slip can be previewed for free, Analyze uses Jev, and Pause holds the moving lights for this visit without stopping a run. The note stays off the phone bar.
+
+## 2026-12-02T04:26:04Z
+
+On the Parlays tab, the sidebar shows a short note above Pause: previewing a pasted slip is free, and Analyze uses Jev. The note stays off the phone bar.
+
+## 2026-12-02T04:23:37Z
+
+The Parlays share link field has a Paste button on its trailing edge. It reads the clipboard into the field. If the clipboard cannot be read, the field says to paste by hand.
+
+## 2026-12-02T04:21:37Z
+
+The shell stays the height of the window. The sidebar no longer stretches with the slate, so it stays pinned while the rest of the app scrolls inside the main column. On the slate, the game list is its own scroll container. Adding rows does not make the page taller.
+
+## 2026-12-02T04:14:30Z
+
+Slate cards have 12px between them and 14px of padding inside. The phone stack and the narrow board column both use that spacing. The five-column table is unchanged.
+
+## 2026-12-02T04:11:50Z
+
+The board picker is one group. Sports sit in the top band. The league row and Games, Props, and Tickets sit in the band under it, and that lower band rises in when the sport changes. Sport and league labels stagger in. Reduced motion and Pause skip the movement. A wrapped league underline stays on the selected league.
+
+On a phone the top destinations are an even three-across set, with Pause beside the mark. The current page is the mint chip. A sideways phone keeps them on one row.
+
+## 2026-12-02T03:51:41Z
+
+The web layout follows the window instead of one phone width. Under 730px the rail and the sports wrap, counts stack, and New run is full width. From 730px to 799px the rail stays one row. The sidebar starts at 800px, so iPad portrait is a column and a sideways phone stays on the bar. The shell and the rail use `100dvh`. `viewport-fit=cover` paints the background to the edges, and the safe area insets the rail and the page once.
+
+A window shorter than 800px, and any window under 900px wide, keeps the 3D slot as the Show 3D preview button until it is opened. Game rows are cards on a short window, under 720px, and when the board column is under 640px. iPad landscape and a tall desktop keep the five-column table. The sticky board head uses the phone rail's height, and sits at the top of the content beside the sidebar. The detail sheet is only under 700px. Wider windows keep the centered card.
+
+Parlay intelligence stacks its filters under 730px and puts Delete under the headline. A window shorter than 500px shrinks the share field to about two lines. Runs opens with a ghost button, on the title row when the window is that short. Saved-odds pills use the league label and keep the odds key on the title. The server line uses the Eastern clock. Hover lift and sheen apply only for a fine pointer that can hover. The 0.60 and 0.80 gates and the slip words are unchanged.
+
+## 2026-12-02T02:22:08Z
+
+`npm run web` accepts an ngrok host (`*.ngrok-free.app`, `*.ngrok.app`, `*.ngrok.io`, `*.ngrok.dev`, `*.ngrok-free.dev`) and an https origin on that host. Other hosts still get `BAD_HOST`. A name that only contains those words, such as `ngrok-free.app.evil.example`, stays rejected.
+
+## 2026-12-02T02:11:11Z
+
+Parlay intelligence can clear the open slip. Recent slips sit in a scrolling list with search, state and book filters, sort, and a delete confirm on each row. Book names and slip states use the mint, ice, amber, and coral already on the slate. Deleting a slip removes its file under `runs/parlay-intelligence/`.
+
+## 2026-12-02T01:55:50Z
+
+FanDuel share codes price the sportsbook market from the facet. The share id stays the external id. A loaded slip keeps every selection, including a named leg that has no price yet, and a moneyline handicap of 0 is not a line. The page does not add a blank leg when the book returns none. Recent slips say Unpriced when nothing was priced, and an unread row shows the notice. A disabled Analyze button is a ghost button with the reason on the page. On a phone the rail fades where it is cut off, and the loaded-link row stacks.
+
+## 2026-12-02T01:31:53Z
+
+Parlay intelligence reads the share instead of storing the id. Hard Rock uses the book's GetEvents query and the root ladder, and selection ids stay strings. DraftKings outcome ids are looked up on the Nash sportscontent feed. A social post that comes back without legs stays an empty slip. FanDuel share codes go through decode-short-url, then the existing price and facet reads. BetMGM option ids match the fixture-view body, including HomeTeam and AwayTeam. A blocked or empty read says which step failed and does not offer Analyze. The editor can set sport, league, both teams, the player, the market, the side, the line, the price, and the kickoff. Unchecking a leg changes the payout. Recent slips show the book, the leg count, whether the slip was read or analyzed, the time, and the headline. On a narrow rail the link is Parlays.
+
+## 2026-12-02T00:10:31Z
+
+Parlay intelligence is a new browser page at `/parlay-intelligence`. Paste a DraftKings, Hard Rock Bet, BetMGM, or FanDuel share link and Load slip shows the legs, prices, and parlay math before any model call. Unchecking a leg recalculates the payout in the browser. Analyze parlay grades every leg with Jev or Tail-Jev, including underdogs, spreads, totals, and props, and writes the slip under `runs/parlay-intelligence/`. That folder stays inside gitignored `runs/`. The page does not take `runs/slate.lock` or rewrite `runs/last-run.json`. The 0.60 and 0.80 slate gates are unchanged. A supported verdict at 0.80 or better is still Good pick. Share links are https-only, allowlisted to those four books, and tracking parameters are stripped before the slip is saved.
+
+## 2026-12-01T23:40:26Z
+
+Starting analysis opens the run page on a loading slate. The page follows the run progress until the first board is saved. A run that has not saved a board answers `SLATE_NOT_READY` instead of a missing-file error. A run that finishes without a board says so. A run id that does not exist still says the slate could not be read.
+
+## 2026-12-01T23:33:28Z
+
+Basketball adds NCAA Men (`basketball_ncaab`) and NCAA Women (`basketball_wncaab`). Hockey adds NCAA Men (`icehockey_ncaah`) and NCAA Women (`icehockey_wncaah`). Each uses the ESPN scoreboard window, from one hour before the first game still ahead to six hours after the last. Slips use the ESPN short name. College basketball uses the NBA prop list. College hockey props are a note and make no prop request. Moneylines stay 2-way. The 0.60 and 0.80 gates stay.
+
+FanDuel has no NCAA hockey game competition, so that read is empty. DraftKings posts men's college hockey. The other books are not posting women's college hockey games, so that league stays empty until one does. A trailing `(W)` or `[W]` is ignored when a team name is matched. A BetMGM college grid that omits HomeTeam and AwayTeam reads the two club names as away, then home.
+
 ## 2026-12-01T22:57:28Z
 
 `.gitignore` anchors `runs/` at the repository root. Saved slate files stay in `/runs/`. `web/src/features/runs/` is the browser run pages and is tracked.

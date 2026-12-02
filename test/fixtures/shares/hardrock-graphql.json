@@ -1,0 +1,97 @@
+{
+  "url": "https://share.hardrock.bet/Pt0T/bet?deep_link_value=hardrock://betslip/8524803380690944416",
+  "selectionIds": [
+    "8524803380690944416"
+  ],
+  "graphql": {
+    "data": {
+      "betSync": {
+        "events": {
+          "data": [
+            {
+              "id": "8928614672926638472",
+              "name": "New Jersey Devils vs. San Jose Sharks",
+              "sport": "ICE_HOCKEY",
+              "compName": "NHL",
+              "eventTime": 1796171400000,
+              "markets": [
+                {
+                  "id": "4361225525186920864",
+                  "name": "Winner (incl. overtime and penalties)",
+                  "type": "ICE_HOCKEY:FTOT:ML",
+                  "subtype": null,
+                  "line": null,
+                  "selection": [
+                    {
+                      "id": "3188037822256906656",
+                      "name": "San Jose Sharks",
+                      "type": null,
+                      "rootIdx": 113
+                    },
+                    {
+                      "id": "8524803380690944416",
+                      "name": "New Jersey Devils",
+                      "type": null,
+                      "rootIdx": 21
+                    }
+                  ]
+                },
+                {
+                  "id": "5793620825548652953",
+                  "name": "Total 8.5 (incl. overtime and penalties)",
+                  "type": "ICE_HOCKEY:FTOT:OU",
+                  "subtype": null,
+                  "line": null,
+                  "selection": [
+                    {
+                      "id": "7610823275192648089",
+                      "name": "Under 8.5",
+                      "type": null,
+                      "rootIdx": 80
+                    },
+                    {
+                      "id": "1445395385322439065",
+                      "name": "Over 8.5",
+                      "type": null,
+                      "rootIdx": 52
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  "ladder": [
+    {
+      "decimal": "1.08333333",
+      "fractional": "1/12",
+      "moneyline": "-1200",
+      "percentage": "92.4%",
+      "rootIndex": 21
+    },
+    {
+      "decimal": "1.50",
+      "fractional": "1/2",
+      "moneyline": "-200",
+      "percentage": "66.7%",
+      "rootIndex": 52
+    },
+    {
+      "decimal": "2.40",
+      "fractional": "7/5",
+      "moneyline": "140.0",
+      "percentage": "41.7%",
+      "rootIndex": 80
+    },
+    {
+      "decimal": "7.00",
+      "fractional": "6/1",
+      "moneyline": "600",
+      "percentage": "14.3%",
+      "rootIndex": 113
+    }
+  ]
+}

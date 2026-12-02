@@ -1,0 +1,44 @@
+{
+  "url": "https://sportsbook.fanduel.com/addToBetslip?shareCode=QDqareU",
+  "accountUrl": "https://account.sportsbook.fanduel.com/sportsbook/addToBetslip?shareCode=QDqareU",
+  "decode": {
+    "content": [
+      {
+        "marketId": "42.612227728",
+        "selectionId": "42291178"
+      },
+      {
+        "marketId": "42.612227729",
+        "selectionId": "73139248"
+      },
+      {
+        "marketId": "42.612227740",
+        "selectionId": "48309371"
+      },
+      {
+        "marketId": "42.612227741",
+        "selectionId": "73617482"
+      },
+      {
+        "marketId": "42.612227756",
+        "selectionId": "73139286"
+      },
+      {
+        "marketId": "42.612227757",
+        "selectionId": "87743367"
+      },
+      {
+        "marketId": "42.612227759",
+        "selectionId": "73404558"
+      },
+      {
+        "marketId": "42.612873112",
+        "selectionId": "40913699"
+      },
+      {
+        "marketId": "42.613677826",
+        "selectionId": "41074256"
+      }
+    ]
+  }
+}

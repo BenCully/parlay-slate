@@ -45,6 +45,7 @@ const caps: CapabilitiesDto = {
   submissionTtlMs: 1000,
   clockSkewMs: 0,
   curl: 'present',
+  playwright: 'missing',
   storage: 'ready',
 };
 

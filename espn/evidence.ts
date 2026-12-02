@@ -6,7 +6,8 @@ export { aliasTarget, clubKey, matchKey, nameKey };
 
 // Team form and injuries from ESPN's public site API. No key.
 // A sport calls createEvidence with its site API base and an EvidenceStyle.
-// NFL_EVIDENCE, NCAA_EVIDENCE, SOCCER_EVIDENCE, HOCKEY_EVIDENCE, BASKETBALL_EVIDENCE, and BASEBALL_EVIDENCE are the styles in use.
+// NFL_EVIDENCE, NCAA_EVIDENCE, SOCCER_EVIDENCE, HOCKEY_EVIDENCE, COLLEGE_HOCKEY_EVIDENCE,
+// BASKETBALL_EVIDENCE, COLLEGE_BASKETBALL_EVIDENCE, and BASEBALL_EVIDENCE are the styles in use.
 // The league news feed is unused.
 
 const NFL_BASE = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
@@ -85,10 +86,30 @@ export const HOCKEY_EVIDENCE: EvidenceStyle = {
   noun: 'goals',
 };
 
+/** College hockey. The directory covers every division. Short names keep the Eagles apart. */
+export const COLLEGE_HOCKEY_EVIDENCE: EvidenceStyle = {
+  teamLimit: 1000,
+  short: 'espn-short',
+  match: 'football',
+  schedule: 'nfl-abbr',
+  longRest: 'off a break',
+  noun: 'goals',
+};
+
 /** NBA. Last words are unique. Odds API says Los Angeles Clippers; ESPN says LA Clippers. */
 export const BASKETBALL_EVIDENCE: EvidenceStyle = {
   teamLimit: 40,
   short: 'last-word',
+  match: 'football',
+  schedule: 'nfl-abbr',
+  longRest: 'off a break',
+  noun: 'points',
+};
+
+/** College basketball. The directory covers every division. Short names keep the Wildcats apart. */
+export const COLLEGE_BASKETBALL_EVIDENCE: EvidenceStyle = {
+  teamLimit: 1000,
+  short: 'espn-short',
   match: 'football',
   schedule: 'nfl-abbr',
   longRest: 'off a break',

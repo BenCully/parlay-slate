@@ -19,7 +19,7 @@ import { splitWarnings } from './slate/notices';
 import { sportChoices } from './slate/params';
 import { TicketPanel } from './slate/TicketPanel';
 import styles from './slate/slate.module.css';
-import { useMinWidth } from './slate/use-min-width';
+import { useMinHeight, useMinWidth } from './slate/use-min-width';
 
 const CRITICAL_STATUS = new Set(['partial', 'failed', 'cancelled', 'interrupted']);
 
@@ -76,18 +76,28 @@ export function SlateView({
   }, []);
   const motion = useMotion();
   const wide = useMinWidth(900);
+  const tall = useMinHeight(800);
+  const inlineScene = wide && tall;
   const scene: Omit<SceneHostProps, 'mode' | 'ticket' | 'selectedLegId' | 'onSelectLeg'> = {
     sport: sportId(sport || selectedSport?.label || ''),
     motion: { mode: motion.resolved, paused: motion.paused, enabled: motion.threeD },
     quality: wide ? 'desktop' : 'mobile',
-    presentation: wide ? 'inline' : 'collapsed',
+    presentation: inlineScene ? 'inline' : 'collapsed',
   };
   const notices = splitWarnings(slate.warnings);
   const showScene = view !== 'tickets';
+  const phoneMeta = [
+    slate.modelLabel ?? 'Model not recorded',
+    slate.oddsSourceLabel ?? 'Source not recorded',
+    slate.oddsDay ? `${slate.oddsDay} Eastern` : null,
+    selectedLeague?.games.quoteAge ? `Quotes ${selectedLeague.games.quoteAge}` : null,
+    slate.status,
+  ].filter((part): part is string => Boolean(part));
 
   return (
     <div className={styles.board}>
-      <header className={showScene ? styles.summary : undefined}>
+      <div className={styles.mast}>
+      <header className={!showScene ? undefined : inlineScene ? styles.summary : wide ? styles.summaryCompact : styles.summaryFlat}>
         <div className={styles.summaryText}>
           <h1 className={styles.title}>
             <span className={styles.kicker}>Slate</span>
@@ -95,13 +105,9 @@ export function SlateView({
           </h1>
           <p className={styles.model}>Model {slate.modelLabel ?? 'Not recorded'}</p>
           <p className={styles.phoneMeta}>
-            {[
-              slate.modelLabel ?? 'Model not recorded',
-              slate.oddsSourceLabel ?? 'Source not recorded',
-              slate.oddsDay ? `${slate.oddsDay} Eastern` : null,
-              selectedLeague?.games.quoteAge ? `Quotes ${selectedLeague.games.quoteAge}` : null,
-              slate.status,
-            ].filter(Boolean).join(' · ')}
+            {phoneMeta.map((part, index) => (
+              <span key={`${index}-${part}`} className={styles.phoneBit}>{index > 0 ? `· ${part}` : part}</span>
+            ))}
           </p>
           <dl className={styles.meta} data-pane="">
             <div>
@@ -137,7 +143,7 @@ export function SlateView({
           {actions ? <div className={styles.tools}>{actions}</div> : null}
         </div>
         {showScene ? (
-          <div className={styles.sceneSlot}>
+          <div className={inlineScene ? styles.sceneSlot : styles.sceneSlotCollapsed}>
             <SceneHost {...scene} mode="sport" ticket={null} selectedLegId={null} />
           </div>
         ) : null}
@@ -146,45 +152,46 @@ export function SlateView({
         <p className={styles.status} role="status">This run is {slate.status}. Completed boards stay visible. It was not marked complete.</p>
       ) : null}
       <div className={styles.notice}><DataNotice warnings={notices.all} critical={notices.critical} /></div>
-      <div className={styles.nav}>
-        <TabBar
-          label="Sports"
-          variant="sport"
-          value={sport || selectedSport?.label || ''}
-          options={sportChoices(slate.sports).map((label) => ({ value: label, label }))}
-          onChange={onSport}
-          renderLabel={(option) => (
-            <>
-              <SportIcon sport={sportId(option.label)} />
-              <span>{option.label}</span>
-            </>
-          )}
-        />
-        {selectedSport && selectedSport.leagues.length > 1 ? (
+      <nav className={styles.chooser} aria-label="Board">
+        <div className={styles.sportBand}>
           <TabBar
-            label="Leagues"
-            variant="league"
-            value={selectedLeague?.label ?? ''}
-            options={selectedSport.leagues.map((item) => ({ value: item.label, label: item.label }))}
-            onChange={onLeague}
+            label="Sports"
+            variant="sport"
+            value={sport || selectedSport?.label || ''}
+            options={sportChoices(slate.sports).map((label) => ({ value: label, label }))}
+            onChange={onSport}
+            renderLabel={(option) => (
+              <>
+                <SportIcon sport={sportId(option.label)} />
+                <span>{option.label}</span>
+              </>
+            )}
           />
-        ) : selectedLeague ? <p className={styles.leagueLabel}>{selectedLeague.label}</p> : null}
-        {selectedSport ? <SegmentedControl
-          label="View"
-          value={view === 'props' || view === 'tickets' ? view : 'games'}
-          options={[
-            { value: 'games', label: 'Games' },
-            { value: 'props', label: 'Props' },
-            { value: 'tickets', label: 'Tickets' },
-          ]}
-          onChange={onView}
-        /> : null}
-      </div>
-      {!selectedSport ? (
-        <EmptyState title={`${sport} is not in this save`} heading="p">
-          <p>This run did not record a {sport} board. Nothing here was invented to fill the gap.</p>
-        </EmptyState>
-      ) : null}
+        </div>
+        {selectedSport ? (
+          <div className={styles.boardBand} key={selectedSport.label}>
+            {selectedSport.leagues.length > 1 ? (
+              <TabBar
+                label="Leagues"
+                variant="league"
+                value={selectedLeague?.label ?? ''}
+                options={selectedSport.leagues.map((item) => ({ value: item.label, label: item.label }))}
+                onChange={onLeague}
+              />
+            ) : selectedLeague ? <p className={styles.leagueLabel}>{selectedLeague.label}</p> : null}
+            <SegmentedControl
+              label="View"
+              value={view === 'props' || view === 'tickets' ? view : 'games'}
+              options={[
+                { value: 'games', label: 'Games' },
+                { value: 'props', label: 'Props' },
+                { value: 'tickets', label: 'Tickets' },
+              ]}
+              onChange={onView}
+            />
+          </div>
+        ) : null}
+      </nav>
       {selectedSport ? <form className={styles.filters} role="search" onSubmit={(event) => event.preventDefault()}>
         <label htmlFor={searchId}>Search
           <input id={searchId} data-glass="sunken" value={query} onChange={(event) => onQuery(event.target.value)} placeholder="Team or player" />
@@ -205,29 +212,38 @@ export function SlateView({
           {view === 'tickets' ? `${matchedTickets.length} ${matchedTickets.length === 1 ? 'ticket' : 'tickets'}` : `${rows.length} shown`}
         </span>
       </form> : null}
-      {selectedSport && view === 'tickets' ? <TicketPanel tickets={matchedTickets} scene={scene} league={selectedLeague?.label ?? ''} sport={sport} /> : null}
-      {selectedSport && view !== 'tickets' ? (
-        <>
-          {!rows.length ? (
-            <EmptyState title={query || action ? 'Nothing matches' : 'Nothing is listed'} heading="p">
-              <p>{query || action ? 'Nothing in this view matches the filter. A slate with no tickets can still be a normal result.' : 'Nothing is listed in this view.'}</p>
-            </EmptyState>
-          ) : null}
-          <DecisionList
-            label={view === 'props' ? 'Props' : 'Games'}
-            rows={rows}
-            note={board?.note ?? null}
-            selectedId={selected?.id ?? null}
-            staggerKey={`${selectedSport?.label ?? ''}|${selectedLeague?.label ?? ''}|${view}`}
-            league={selectedLeague?.label ?? ''}
-            sport={sport}
-            onOpen={(row, trigger) => {
-              triggerRef.current = trigger;
-              setSelected(row);
-            }}
-          />
-        </>
-      ) : null}
+      </div>
+      <div className={styles.scroll}>
+        {!selectedSport ? (
+          <EmptyState title={`${sport} is not in this save`} heading="p">
+            <p>This run did not record a {sport} board. Nothing here was invented to fill the gap.</p>
+          </EmptyState>
+        ) : null}
+        {selectedSport && view === 'tickets' ? <TicketPanel tickets={matchedTickets} scene={scene} league={selectedLeague?.label ?? ''} sport={sport} /> : null}
+        {selectedSport && view !== 'tickets' ? (
+          <>
+            {!rows.length ? (
+              <EmptyState title={query || action ? 'Nothing matches' : 'Nothing is listed'} heading="p">
+                <p>{query || action ? 'Nothing in this view matches the filter. A slate with no tickets can still be a normal result.' : 'Nothing is listed in this view.'}</p>
+              </EmptyState>
+            ) : null}
+            <DecisionList
+              label={view === 'props' ? 'Props' : 'Games'}
+              rows={rows}
+              note={board?.note ?? null}
+              selectedId={selected?.id ?? null}
+              staggerKey={`${selectedSport?.label ?? ''}|${selectedLeague?.label ?? ''}|${view}`}
+              league={selectedLeague?.label ?? ''}
+              sport={sport}
+              onOpen={(row, trigger) => {
+                triggerRef.current = trigger;
+                setSelected(row);
+              }}
+            />
+          </>
+        ) : null}
+        {serverTime ? <p className={styles.server}>Server time at load: {savedClock(serverTime)}</p> : null}
+      </div>
       <DetailDialog
         open={selected != null}
         titleId={titleId}
@@ -236,7 +252,6 @@ export function SlateView({
       >
         {selected ? <DecisionDetail row={selected} league={selectedLeague?.label ?? ''} sport={sport} /> : null}
       </DetailDialog>
-      {serverTime ? <p className={styles.server}>Server time at load: {serverTime}</p> : null}
     </div>
   );
 }

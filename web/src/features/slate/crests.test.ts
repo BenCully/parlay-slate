@@ -7,6 +7,10 @@ describe('team crests', () => {
     const built = resolveCrest('Hoosiers', 'NCAA', { espnId: '84', abbr: 'IND', logo: null });
     expect(built.src).toBe('https://a.espncdn.com/i/teamlogos/ncaa/500/84.png');
     expect(built.src).not.toContain('/ind.png');
+    expect(resolveCrest('Duke Blue Devils', 'NCAA Men', { espnId: '150', abbr: 'DUKE', logo: null }).src)
+      .toBe('https://a.espncdn.com/i/teamlogos/ncaa/500/150.png');
+    expect(resolveCrest('Wisconsin Badgers', 'NCAA Women', { espnId: '275', abbr: 'WISC', logo: null }).src)
+      .toBe('https://a.espncdn.com/i/teamlogos/ncaa/500/275.png');
   });
 
   it('follows the name aliases and leaves an unknown name as initials', () => {

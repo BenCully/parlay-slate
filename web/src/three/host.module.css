@@ -13,8 +13,8 @@
 
 .stage {
   position: relative;
-  flex: 1 1 auto;
-  min-height: 0;
+  flex: 1 1 160px;
+  min-height: 120px;
   overflow: hidden;
   border-radius: 10px;
 }
@@ -54,3 +54,24 @@
 
 :root[data-motion='reduced'] .control:active,
 :root[data-paused='on'] .control:active { transform: none; }
+
+.host[data-collapsed][data-pane] {
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  background-image: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+@media (max-height: 799px) {
+  .host:not([data-collapsed]) .stage {
+    flex-basis: 120px;
+    min-height: 96px;
+    height: 120px;
+  }
+}

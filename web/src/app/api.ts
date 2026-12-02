@@ -1,4 +1,4 @@
-import type { CapabilitiesDto, CompareDto, RunRequest, RunSummaryDto, SavedOddsDto, SlateDto } from '../../../shared/contracts.js';
+import type { AnalyzeSlipRequest, CapabilitiesDto, CompareDto, ParlayAnalysisDto, ParlayListDto, ParlayRecordDto, ParlaySlipDto, RunRequest, RunSummaryDto, SavedOddsDto, SlateDto } from '../../../shared/contracts.js';
 
 export class ApiError extends Error {
   status: number;
@@ -75,6 +75,10 @@ export function slate(runId: string, zone: string) {
   return apiGet<SlateDto>(`/api/v1/runs/${runId}/slate?zone=${zone}`);
 }
 
+export function runSummary(runId: string) {
+  return apiGet<RunSummaryDto>(`/api/v1/runs/${runId}`);
+}
+
 export function runs(cursor?: string | null) {
   const query = new URLSearchParams({ limit: '50' });
   if (cursor) query.set('cursor', cursor);
@@ -95,4 +99,34 @@ export function startRun(body: RunRequest, key: string) {
 
 export function cancelRun(runId: string) {
   return apiPost<RunSummaryDto>(`/api/v1/runs/${runId}/cancel`, {});
+}
+
+export function resolveParlayLink(text: string) {
+  return apiPost<ParlaySlipDto>('/api/v1/parlay-intelligence/resolve', { text });
+}
+
+export function analyzeParlaySlip(body: AnalyzeSlipRequest) {
+  return apiPost<ParlayAnalysisDto>('/api/v1/parlay-intelligence/analyze', body);
+}
+
+export function listParlaySlips() {
+  return apiGet<ParlayListDto>('/api/v1/parlay-intelligence');
+}
+
+export function getParlaySlip(slipId: string) {
+  return apiGet<ParlayRecordDto>(`/api/v1/parlay-intelligence/${slipId}`);
+}
+
+export async function deleteParlaySlip(slipId: string) {
+  const response = await fetch(`/api/v1/parlay-intelligence/${slipId}`, {
+    method: 'DELETE',
+    credentials: 'same-origin',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      'X-CSRF-Token': csrf,
+    },
+    body: '{}',
+  });
+  await parse(response);
 }

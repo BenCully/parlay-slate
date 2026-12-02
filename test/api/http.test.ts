@@ -92,6 +92,51 @@ test('reads do not call the network and legacy text is not parsed into a price',
       req.end();
     });
     assert.equal(badHost, 400);
+    const tunnel = await new Promise<number>((resolve, reject) => {
+      const req = http.request({
+        hostname: '127.0.0.1',
+        port: new URL(server.base).port,
+        path: '/api/v1/health',
+        headers: { host: 'slate.ngrok-free.app' },
+      }, (res) => {
+        res.resume();
+        resolve(res.statusCode ?? 0);
+      });
+      req.on('error', reject);
+      req.end();
+    });
+    assert.equal(tunnel, 200);
+    const lookalike = await new Promise<number>((resolve, reject) => {
+      const req = http.request({
+        hostname: '127.0.0.1',
+        port: new URL(server.base).port,
+        path: '/api/v1/health',
+        headers: { host: 'slate.ngrok-free.app.evil.example' },
+      }, (res) => {
+        res.resume();
+        resolve(res.statusCode ?? 0);
+      });
+      req.on('error', reject);
+      req.end();
+    });
+    assert.equal(lookalike, 400);
+    const tunnelBoot = await original(`${server.base}/api/v1/bootstrap`, { headers: { host: 'slate.ngrok-free.app' } });
+    const boot = await tunnelBoot.json() as { csrfToken: string };
+    const tunnelCookie = (tunnelBoot.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
+    const posted = await original(`${server.base}/api/v1/parlay-intelligence/resolve`, {
+      method: 'POST',
+      headers: {
+        host: 'slate.ngrok-free.app',
+        origin: 'https://slate.ngrok-free.app',
+        'content-type': 'application/json',
+        'x-csrf-token': boot.csrfToken,
+        cookie: tunnelCookie,
+      },
+      body: JSON.stringify({ text: 'https://example.com/not-a-book' }),
+    });
+    const postedBody = await posted.json() as { code: string };
+    assert.equal(posted.status, 400);
+    assert.equal(postedBody.code, 'BAD_LINK');
   } finally {
     globalThis.fetch = original;
     await server.close();
@@ -125,6 +170,10 @@ test('a submission key starts one fake run and a repeat does not start another',
     const first = await post();
     assert.equal(first.status, 202);
     const started = await first.json() as { runId: string };
+    const early = await fetch(`${server.base}/api/v1/runs/${started.runId}/slate`, { headers: { host: new URL(server.base).host } });
+    const earlyBody = await early.json() as { code: string };
+    assert.equal(early.status, 404);
+    assert.equal(earlyBody.code, 'SLATE_NOT_READY');
     const second = await post();
     const again = await second.json() as { runId: string };
     assert.equal(again.runId, started.runId);

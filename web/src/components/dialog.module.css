@@ -2,8 +2,17 @@
 .dialog:modal {
   display: flex;
   flex-direction: column;
-  width: min(560px, calc(100vw - 24px));
-  max-height: min(85dvh, 720px);
+  position: fixed;
+  inset:
+    max(12px, env(safe-area-inset-top, 0px))
+    max(12px, env(safe-area-inset-right, 0px))
+    max(12px, env(safe-area-inset-bottom, 0px))
+    max(12px, env(safe-area-inset-left, 0px));
+  width: auto;
+  max-width: min(560px, 100%);
+  height: auto;
+  min-height: 0;
+  max-height: min(720px, calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 24px));
   margin: auto;
   padding: 0;
   overflow: hidden;
@@ -27,6 +36,7 @@
 .heading { min-width: 0; flex: 1 1 auto; }
 
 .body {
+  flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
   padding: 4px 18px 20px;
@@ -42,9 +52,8 @@
   cursor: pointer;
 }
 
-@media (max-width: 899px) {
+@media (max-width: 699px) {
   .dialog:modal {
-    position: fixed;
     inset: 0;
     width: 100%;
     max-width: 100%;
@@ -53,5 +62,14 @@
     margin: 0;
     border-radius: 18px 18px 0 0;
   }
-  .body { padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+  .head {
+    padding-top: calc(16px + env(safe-area-inset-top, 0px));
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .body {
+    padding-bottom: max(20px, env(safe-area-inset-bottom, 0px));
+    padding-left: max(18px, env(safe-area-inset-left, 0px));
+    padding-right: max(18px, env(safe-area-inset-right, 0px));
+  }
 }

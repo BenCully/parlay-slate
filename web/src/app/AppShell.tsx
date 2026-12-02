@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { Button } from '../components/Button';
+import { RailWidget } from './RailWidget';
 import { fadeRise } from '../motion/animate';
 import { useMotion } from '../motion/preferences';
 import { bindSheen } from '../motion/sheen';
@@ -20,18 +20,19 @@ export function useBootstrap() {
 }
 
 const LINKS = [
-  { to: '/', label: 'Slate', end: true },
-  { to: '/runs', label: 'Runs', end: true },
-  { to: '/compare', label: 'Compare', end: true },
-  { to: '/saved-odds', label: 'Saved odds', end: true },
-  { to: '/settings', label: 'Settings', end: true },
-];
+  { to: '/', label: 'Slate', end: true, icon: 'slate' },
+  { to: '/parlay-intelligence', label: 'Parlay intelligence', end: false, icon: 'parlays' },
+  { to: '/runs', label: 'Runs', end: true, icon: 'runs' },
+  { to: '/compare', label: 'Compare', end: true, icon: 'compare' },
+  { to: '/saved-odds', label: 'Saved odds', end: true, icon: 'odds' },
+  { to: '/settings', label: 'Settings', end: true, icon: 'settings' },
+] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
   const boot = useBootstrap();
   const location = useLocation();
   const regionRef = useRef<HTMLDivElement>(null);
-  const { resolved, paused, togglePaused } = useMotion();
+  const { resolved } = useMotion();
   const active = boot.data?.activeRunId;
   const onActiveRun = Boolean(active && location.pathname === `/runs/${active}`);
 
@@ -50,20 +51,26 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Mark />
             <p className={styles.brand}>Parlay Slate</p>
           </div>
-          {LINKS.map((link) => (
-            <NavLink
-              key={link.to}
-              to={link.to}
-              end={link.end}
-              className={({ isActive }) => `${styles.navLink} ${isActive ? styles.active : ''}`}
-              data-glass=""
-            >
-              {link.label}
-            </NavLink>
-          ))}
-          <Button variant="ghost" className={styles.pause} aria-pressed={paused} onClick={togglePaused}>
-            {paused ? 'Paused' : 'Pause'}
-          </Button>
+          <RailWidget />
+          <div className={styles.navLinks}>
+            {LINKS.map((link) => (
+              <NavLink
+                key={link.to}
+                to={link.to}
+                end={link.end}
+                className={({ isActive }) => `${styles.navLink} ${isActive ? styles.active : ''}`}
+                data-glass=""
+              >
+                <NavIcon name={link.icon} />
+                {link.to === '/parlay-intelligence' ? (
+                  <>
+                    <span className={styles.navFull}>{link.label}</span>
+                    <span className={styles.navShort}>Parlays</span>
+                  </>
+                ) : link.label}
+              </NavLink>
+            ))}
+          </div>
         </nav>
         <main id="content" tabIndex={-1} className={styles.main}>
           <div className={styles.workspace}>
@@ -79,6 +86,49 @@ export function AppShell({ children }: { children: ReactNode }) {
         </main>
       </div>
     </>
+  );
+}
+
+function NavIcon({ name }: { name: (typeof LINKS)[number]['icon'] }) {
+  return (
+    <svg className={styles.navIcon} viewBox="0 0 24 24" aria-hidden="true">
+      {name === 'slate' ? (
+        <g fill="none" stroke="currentColor" strokeWidth="1.6">
+          <rect x="4" y="4" width="16" height="16" rx="2" />
+          <path d="M8 9h8M8 13h8M8 17h5" />
+        </g>
+      ) : null}
+      {name === 'parlays' ? (
+        <g fill="none" stroke="currentColor" strokeWidth="1.6">
+          <path d="M8 4.5h6.2L18 8.2V18a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 7 18V6A1.5 1.5 0 0 1 8.5 4.5H8z" />
+          <path d="M14 4.5V8h3.6M10 12h5M10 15.5h3.5" />
+        </g>
+      ) : null}
+      {name === 'runs' ? (
+        <g fill="none" stroke="currentColor" strokeWidth="1.6">
+          <circle cx="12" cy="12" r="7" />
+          <path d="M12 8v4.5l3 2" />
+        </g>
+      ) : null}
+      {name === 'compare' ? (
+        <g fill="none" stroke="currentColor" strokeWidth="1.6">
+          <rect x="4" y="6" width="6.5" height="12" rx="1.5" />
+          <rect x="13.5" y="6" width="6.5" height="12" rx="1.5" />
+        </g>
+      ) : null}
+      {name === 'odds' ? (
+        <g fill="none" stroke="currentColor" strokeWidth="1.6">
+          <path d="M7 4.5h10a1 1 0 0 1 1 1V20l-6-3.2L6 20V5.5a1 1 0 0 1 1-1z" />
+        </g>
+      ) : null}
+      {name === 'settings' ? (
+        <g fill="none" stroke="currentColor" strokeWidth="1.6">
+          <path d="M4 8h16M4 16h16" />
+          <circle cx="9" cy="8" r="2" />
+          <circle cx="15" cy="16" r="2" />
+        </g>
+      ) : null}
+    </svg>
   );
 }
 

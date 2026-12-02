@@ -21,7 +21,11 @@ const LEAGUES: Record<string, League> = {
   americanfootball_nfl: { leagueId: '88808', subs: [{ id: '4518', kind: 'game' }] },
   americanfootball_ncaaf: { leagueId: '87637', subs: [{ id: '4518', kind: 'game' }] },
   basketball_nba: { leagueId: '42648', subs: [{ id: '4511', kind: 'game' }] },
+  basketball_ncaab: { leagueId: '92483', subs: [{ id: '4511', kind: 'game' }] },
+  basketball_wncaab: { leagueId: '36647', subs: [{ id: '4511', kind: 'game' }] },
   icehockey_nhl: { leagueId: '42133', subs: [{ id: '4525', kind: 'game' }] },
+  icehockey_ncaah: { leagueId: '84813', subs: [{ id: '4525', kind: 'game' }] },
+  icehockey_wncaah: { leagueId: '0', subs: [], empty: true },
   baseball_mlb: { leagueId: '84240', subs: [], empty: true },
   soccer_epl: { leagueId: '40253', subs: [{ id: '4514', kind: 'moneyline' }, { id: '13170', kind: 'spread' }, { id: '13171', kind: 'total' }] },
   soccer_uefa_champs_league: { leagueId: '40685', subs: [{ id: '4514', kind: 'moneyline' }, { id: '13170', kind: 'spread' }, { id: '13171', kind: 'total' }] },
@@ -75,6 +79,7 @@ type DkMarket = {
 };
 
 type DkSelection = {
+  id?: string;
   marketId?: string;
   label?: string;
   displayOdds?: { american?: string };
@@ -409,6 +414,114 @@ async function props(sportKey: string, eventId: string, wanted: Set<string>) {
   }
   const found = normalizeDraftKings(merged, { from: '', to: '', resolve, wanted, eventId, props: true });
   return found[0] ?? placeholderEvent(eventId, 'draftkings');
+}
+
+export type DraftKingsPick = {
+  outcomeId: string;
+  eventId: string | null;
+  eventName: string;
+  startDate: string | null;
+  league: string | null;
+  marketName: string;
+  selection: string;
+  american: number | null;
+  point: number | null;
+  opposites: { selection: string; american: number }[];
+};
+
+const LEAGUE_LABEL: Record<string, string> = {
+  americanfootball_nfl: 'NFL',
+  americanfootball_ncaaf: 'NCAA',
+  basketball_nba: 'NBA',
+  basketball_ncaab: 'NCAA Men',
+  basketball_wncaab: 'NCAA Women',
+  icehockey_nhl: 'NHL',
+  icehockey_ncaah: 'NCAA Men',
+  baseball_mlb: 'MLB',
+  soccer_epl: 'Premier League',
+  soccer_uefa_champs_league: 'Champions League',
+  soccer_spain_la_liga: 'La Liga',
+  soccer_italy_serie_a: 'Serie A',
+  soccer_germany_bundesliga: 'Bundesliga',
+  soccer_france_ligue_one: 'Ligue 1',
+  soccer_usa_mls: 'MLS',
+};
+
+/** Selections from a sportscontent markets body. Unknown ids are left out. */
+export function picksFromDraftKings(body: DraftKingsBody, ids: string[], league: string | null = null): DraftKingsPick[] {
+  const wanted = new Set(ids);
+  const events = new Map((body.events ?? []).filter((event) => event.id).map((event) => [String(event.id), event]));
+  const markets = new Map((body.markets ?? []).filter((market) => market.id).map((market) => [String(market.id), market]));
+  const grouped = new Map<string, DkSelection[]>();
+  for (const selection of body.selections ?? []) {
+    const list = grouped.get(String(selection.marketId ?? '')) ?? [];
+    list.push(selection);
+    grouped.set(String(selection.marketId ?? ''), list);
+  }
+  const picks: DraftKingsPick[] = [];
+  for (const selection of body.selections ?? []) {
+    const outcomeId = String(selection.id ?? '');
+    if (!wanted.has(outcomeId)) continue;
+    const market = markets.get(String(selection.marketId ?? ''));
+    const event = market?.eventId ? events.get(String(market.eventId)) : undefined;
+    const american = priceOf(selection);
+    picks.push({
+      outcomeId,
+      eventId: event?.id ? String(event.id) : null,
+      eventName: String(event?.name ?? 'Unknown matchup'),
+      startDate: event?.startEventDate ?? null,
+      league,
+      marketName: String(market?.name ?? market?.marketType?.name ?? 'Market'),
+      selection: String(selection.label ?? ''),
+      american,
+      point: typeof selection.points === 'number' ? selection.points : null,
+      opposites: (grouped.get(String(selection.marketId ?? '')) ?? []).flatMap((other) => {
+        if (String(other.id ?? '') === outcomeId) return [];
+        const price = priceOf(other);
+        return price == null ? [] : [{ selection: String(other.label ?? ''), american: price }];
+      }),
+    });
+  }
+  return picks;
+}
+
+/** Look up outcome ids on the same Nash markets feed the slate uses. */
+export async function loadDraftKingsPicks(ids: string[]): Promise<DraftKingsPick[]> {
+  const pending = new Set(ids);
+  const found: DraftKingsPick[] = [];
+  for (const [key, league] of Object.entries(LEAGUES)) {
+    if (!pending.size || league.empty) continue;
+    for (const sub of league.subs) {
+      if (!pending.size) break;
+      try {
+        const body = await load(marketsUrl(league.leagueId, sub.id));
+        for (const pick of picksFromDraftKings(body, [...pending], LEAGUE_LABEL[key] ?? null)) {
+          pending.delete(pick.outcomeId);
+          found.push(pick);
+        }
+      } catch {
+        // The next league may still have the outcome.
+      }
+    }
+  }
+  return found;
+}
+
+const COMMENTS = 'https://api.draftkings.com/comments/posts/';
+
+/** The public comments post. A missing post is null. An empty success body is returned as-is. */
+export async function loadDraftKingsComments(postId: string): Promise<unknown | null> {
+  const response = await fetch(`${COMMENTS}${encodeURIComponent(postId)}.json?limit=20`, {
+    headers: {
+      'User-Agent': BROWSER,
+      Accept: 'application/json',
+      Origin: 'https://sportsbook.draftkings.com',
+      Referer: 'https://sportsbook.draftkings.com/',
+    },
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`DraftKings ${response.status}`);
+  return response.json() as Promise<unknown>;
 }
 
 /** Read a slate URL or an events URL and answer from DraftKings. */

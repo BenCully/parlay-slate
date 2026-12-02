@@ -72,9 +72,9 @@ describe('RunsPage', () => {
       return { runs: [older], nextCursor: null };
     });
     renderPage();
-    expect(await screen.findByRole('link', { name: 'Open' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Open' })).toBeTruthy();
     const broken = screen.getByText('This file is corrupt.').closest('article');
-    expect(broken?.querySelector('a')).toBeNull();
+    expect(broken?.querySelector('a, button')).toBeNull();
     expect(screen.getByText(/Alias 2026-12-01-jev/)).toBeTruthy();
     expect(screen.getAllByText('Usage not recorded').length).toBeGreaterThan(0);
     await user.click(screen.getByRole('button', { name: 'Show more' }));
