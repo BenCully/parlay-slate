@@ -30,6 +30,7 @@ import { compareEntries, listCatalog, pageRuns, slateFor, type CatalogEntry } fr
 import { CLOCK_SKEW_MS, JobSupervisor, SUBMISSION_TTL_MS, type JobRecord } from './jobs.js';
 import { playwrightState } from '../intelligence/browser-resolver.js';
 import { registerParlayRoutes } from './intelligence-routes.js';
+import { cognitoFromEnv, registerAuth, type AuthSession, type CognitoConfig } from './auth.js';
 import { seal } from './seal.js';
 
 const execFileAsync = promisify(execFile);
@@ -42,11 +43,13 @@ const SOURCE_LABELS: Record<string, string> = {
   'the-odds-api': 'The Odds API',
 };
 
-type Session = { csrf: string };
+type Session = AuthSession;
 
 export type AppOptions = {
   dataRoot?: string;
   devOrigin?: string | null;
+  publicHost?: string | null;
+  cognito?: CognitoConfig | null;
   webRoot?: string | null;
   engine?: 'real' | 'fake';
   heartbeatMs?: number;
@@ -181,6 +184,8 @@ export async function createApp(options: AppOptions = {}) {
     storage = 'unavailable';
   }
   const devOrigin = options.devOrigin ?? process.env.PARLAY_DEV_ORIGIN?.trim() ?? null;
+  const publicHost = (options.publicHost ?? process.env.PARLAY_PUBLIC_HOST?.trim() ?? '').replace(/:\d+$/, '');
+  const secureCookie = publicHost.length > 0;
   const heartbeatMs = options.heartbeatMs ?? 15_000;
   const hits = new Map<string, number[]>();
 
@@ -196,6 +201,10 @@ export async function createApp(options: AppOptions = {}) {
     const address = app.server.address();
     const port = address && typeof address === 'object' ? address.port : 0;
     const hosts = new Set([`127.0.0.1:${port}`]);
+    if (publicHost) {
+      hosts.add(publicHost);
+      hosts.add(`${publicHost}:${port}`);
+    }
     if (devOrigin) {
       try {
         hosts.add(new URL(devOrigin).host);
@@ -210,6 +219,7 @@ export async function createApp(options: AppOptions = {}) {
     const address = app.server.address();
     const port = address && typeof address === 'object' ? address.port : 0;
     const origins = new Set([`http://127.0.0.1:${port}`]);
+    if (publicHost) origins.add(`https://${publicHost}`);
     if (devOrigin) origins.add(devOrigin);
     return origins;
   };
@@ -222,6 +232,9 @@ export async function createApp(options: AppOptions = {}) {
     reply.header('Cache-Control', request.url.startsWith('/api/') ? 'no-store' : 'no-cache');
     reply.header('X-Content-Type-Options', 'nosniff');
   });
+
+  const cognito = options.cognito === undefined ? cognitoFromEnv() : options.cognito;
+  if (cognito) registerAuth(app, sessions, cognito, secureCookie);
 
   app.setErrorHandler((error: unknown, request, reply) => {
     const err = error as { validation?: unknown; statusCode?: number };
@@ -243,7 +256,7 @@ export async function createApp(options: AppOptions = {}) {
     const id = randomBytes(24).toString('hex');
     const csrf = randomBytes(24).toString('hex');
     sessions.set(id, { csrf });
-    reply.setCookie('ps_session', id, { httpOnly: true, sameSite: 'lax', path: '/', secure: false });
+    reply.setCookie('ps_session', id, { httpOnly: true, sameSite: 'lax', path: '/', secure: secureCookie });
     return { id, csrf };
   }
 

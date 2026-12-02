@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { createApp } from './app.js';
 
 const port = Number(process.env.PORT ?? 8787);
-const host = '127.0.0.1';
+const host = process.env.HOST?.trim() || '127.0.0.1';
 const compiled = !import.meta.url.endsWith('.ts');
 const webRoot = compiled ? fileURLToPath(new URL('../web', import.meta.url)) : null;
 const app = await createApp({ webRoot });

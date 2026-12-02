@@ -1,0 +1,51 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::147630197635:role/parlay-slate-deploy
+          aws-region: us-east-1
+
+      - name: Log in to ECR
+        run: |
+          registry=147630197635.dkr.ecr.us-east-1.amazonaws.com
+          aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin "$registry"
+          echo "IMAGE=$registry/parlay-slate" >> "$GITHUB_ENV"
+
+      - name: Build and push the arm64 image
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-user-static
+          docker buildx create --name parlay --use
+          docker buildx build --platform linux/arm64 --push \
+            -t "$IMAGE:${GITHUB_SHA}" \
+            -t "$IMAGE:main" \
+            .
+
+      - name: Restart the server
+        run: |
+          instance=$(aws ec2 describe-instances \
+            --filters Name=tag:Name,Values=parlay-bencully Name=instance-state-name,Values=running \
+            --query 'Reservations[0].Instances[0].InstanceId' --output text)
+          command_id=$(aws ssm send-command \
+            --instance-ids "$instance" \
+            --document-name AWS-RunShellScript \
+            --comment "deploy ${GITHUB_SHA}" \
+            --parameters 'commands=["/usr/local/bin/parlay-deploy"]' \
+            --query Command.CommandId --output text)
+          aws ssm wait command-executed --command-id "$command_id" --instance-id "$instance"

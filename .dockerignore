@@ -1,0 +1,13 @@
+.git
+.env
+.env.*
+node_modules
+build
+runs
+snapshots
+odds-cache
+espn-cache
+test
+web/test-results
+web/playwright-report
+*.md
