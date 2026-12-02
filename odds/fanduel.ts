@@ -871,6 +871,50 @@ export async function fanduelProps(eventId: string, wanted: Set<string>) {
   return eventShell(eventId, event, [...grouped.entries()].map(([key, outcomes]) => ({ key, last_update: now, outcomes })));
 }
 
+const SHARE = 'https://api.sportsbook.fanduel.com/share-bet/decode-short-url/';
+
+/** Market and selection ids from a share code. The customer id on that response is dropped. */
+export async function fanduelDecodeShare(code: string): Promise<{ marketId: string; selectionId: string }[]> {
+  const body = await getJson(`${SHARE}${encodeURIComponent(code)}`, {
+    headers: { 'x-application': SPORTSBOOK_APP },
+  }).catch(() => null);
+  const content = body && typeof body === 'object' ? (body as { content?: unknown }).content : null;
+  if (!Array.isArray(content)) return [];
+  return content.flatMap((row) => {
+    const item = row as { marketId?: unknown; selectionId?: unknown };
+    const marketId = item.marketId == null ? '' : String(item.marketId);
+    const selectionId = item.selectionId == null ? '' : String(item.selectionId);
+    return marketId && selectionId ? [{ marketId, selectionId }] : [];
+  });
+}
+
+/** Sportsbook market ids to price. A share code's id is the external id on the facet market. */
+export function fanduelPriceMarketIds(facet: unknown, requested: string[]): string[] {
+  const found = new Set<string>();
+  const record = facet && typeof facet === 'object' ? facet as { results?: unknown; attachments?: { sportsBookMarkets?: Record<string, { marketId?: unknown }> } } : null;
+  for (const market of Object.values(record?.attachments?.sportsBookMarkets ?? {})) {
+    const id = String(market?.marketId ?? '');
+    if (id) found.add(id);
+  }
+  for (const row of Array.isArray(record?.results) ? record.results : []) {
+    const id = String((row as { sportsbookMarketId?: unknown }).sportsbookMarketId ?? '');
+    if (id) found.add(id);
+  }
+  return found.size ? [...found] : requested.filter(Boolean);
+}
+
+/** Prices and the facet attachment for market ids already on a share link. */
+export async function fanduelShareQuote(marketIds: string[]): Promise<{ prices: unknown; facet: unknown }> {
+  const unique = [...new Set(marketIds.filter(Boolean))];
+  if (!unique.length) return { prices: [], facet: null };
+  const facet = await facetSearch(
+    { marketIds: unique, attachments: ['MARKET', 'EVENT', 'COMPETITION'] },
+    [{ type: 'MARKET' }],
+  ).catch(() => null);
+  const prices = await fetchPrices(fanduelPriceMarketIds(facet, unique));
+  return { prices: [...prices.values()], facet };
+}
+
 /** Read either a slate URL or an events URL from The Odds API shape and answer from FanDuel. */
 export async function fanduelFetch(url: string): Promise<unknown> {
   const parsed = new URL(url);

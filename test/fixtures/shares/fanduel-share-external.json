@@ -1,0 +1,164 @@
+{
+  "url": "https://sportsbook.fanduel.com/addToBetslip?shareCode=FX2JVXT",
+  "accountUrl": "https://account.sportsbook.fanduel.com/addToBetslip?shareCode=FX2JVXT",
+  "decode": {
+    "content": [
+      {
+        "marketId": "42.629636045",
+        "selectionId": "237494"
+      },
+      {
+        "marketId": "42.630061444",
+        "selectionId": "7017823"
+      }
+    ]
+  },
+  "prices": [
+    {
+      "marketId": "717.200254585",
+      "runnerDetails": [
+        {
+          "selectionId": 237482,
+          "handicap": 0,
+          "runnerStatus": "ACTIVE",
+          "winRunnerOdds": {
+            "americanDisplayOdds": {
+              "americanOdds": -120
+            }
+          }
+        },
+        {
+          "selectionId": 237494,
+          "handicap": 0,
+          "runnerStatus": "ACTIVE",
+          "winRunnerOdds": {
+            "americanDisplayOdds": {
+              "americanOdds": -106
+            }
+          }
+        }
+      ]
+    },
+    {
+      "marketId": "717.200523236",
+      "runnerDetails": [
+        {
+          "selectionId": 7017823,
+          "handicap": 230.5,
+          "runnerStatus": "ACTIVE",
+          "winRunnerOdds": {
+            "americanDisplayOdds": {
+              "americanOdds": -140
+            }
+          }
+        },
+        {
+          "selectionId": 7017824,
+          "handicap": 230.5,
+          "runnerStatus": "ACTIVE",
+          "winRunnerOdds": {
+            "americanDisplayOdds": {
+              "americanOdds": 106
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "facet": {
+    "results": [
+      {
+        "eventId": 36377756,
+        "sportsbookMarketId": "717.200523236",
+        "competitionId": 10547864,
+        "eventTypeId": 7522
+      },
+      {
+        "eventId": 36377756,
+        "sportsbookMarketId": "717.200254585",
+        "competitionId": 10547864,
+        "eventTypeId": 7522
+      }
+    ],
+    "attachments": {
+      "sportsBookMarkets": {
+        "717.200254585": {
+          "marketId": "717.200254585",
+          "marketName": "Moneyline",
+          "marketType": "MONEY_LINE",
+          "eventId": 36377756,
+          "competitionId": 10547864,
+          "associatedMarkets": [
+            {
+              "eventId": 36377756,
+              "eventTypeId": 7522,
+              "externalMarketId": "42.629636045"
+            }
+          ],
+          "runners": [
+            {
+              "selectionId": 237482,
+              "runnerName": "New York Knicks",
+              "handicap": 0,
+              "result": {
+                "type": "AWAY"
+              }
+            },
+            {
+              "selectionId": 237494,
+              "runnerName": "Chicago Bulls",
+              "handicap": 0,
+              "result": {
+                "type": "HOME"
+              }
+            }
+          ]
+        },
+        "717.200523236": {
+          "marketId": "717.200523236",
+          "marketName": "Total Points",
+          "marketType": "TOTAL_POINTS_(OVER/UNDER)",
+          "eventId": 36377756,
+          "competitionId": 10547864,
+          "associatedMarkets": [
+            {
+              "eventId": 36377756,
+              "eventTypeId": 7522,
+              "externalMarketId": "42.630061444"
+            }
+          ],
+          "runners": [
+            {
+              "selectionId": 7017823,
+              "runnerName": "Over",
+              "handicap": 230.5,
+              "result": {
+                "type": "OVER"
+              }
+            },
+            {
+              "selectionId": 7017824,
+              "runnerName": "Under",
+              "handicap": 230.5,
+              "result": {
+                "type": "UNDER"
+              }
+            }
+          ]
+        }
+      },
+      "events": {
+        "36377756": {
+          "name": "New York Knicks @ Chicago Bulls",
+          "openDate": "2026-12-02T01:13:00.000Z",
+          "competitionId": 10547864
+        }
+      },
+      "competitions": {
+        "10547864": {
+          "name": "NBA"
+        }
+      }
+    }
+  }
+}

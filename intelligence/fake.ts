@@ -1,141 +1,69 @@
 // Deterministic slips for the offline API and browser tests. No book and no model call.
+// Legs come from the captured share fixtures, through the same readers the live resolvers use.
+import { readFileSync } from 'node:fs';
 import type { ParlayAnalysisDto, ParlaySlipDto, ResolvedLegDto } from '../shared/contracts.js';
+import { picksFromDraftKings } from '../odds/draftkings.js';
+import { readHardRockSelections } from '../odds/hardrock.js';
+import type { BetMgmFixture } from '../odds/betmgm.js';
 import type { LegFacts } from './evidence.js';
 import type { LegJudgement } from './judge.js';
 import { explainLeg, explainSlip, pairKey } from './reasoning.js';
+import { legsFromBetMgm } from './resolvers/betmgm.js';
+import { legsFromDraftKings } from './resolvers/draftkings.js';
+import { legsFromFanDuelMarkets, mergeFanDuel } from './resolvers/fanduel.js';
+import { legsFromHardRock } from './resolvers/hardrock.js';
 import { finishLeg, type DraftLeg } from './resolvers/shape.js';
 import { newSlipId } from './store.js';
 import { targetFromPaste } from './url-guard.js';
 
-const CHIEFS: DraftLeg = {
-  selectionRef: '891421064219984292',
-  sport: 'Football',
-  league: 'NFL',
-  oddsKey: 'americanfootball_nfl',
-  eventId: 'nfl-kc-lv',
-  matchup: 'Las Vegas Raiders @ Kansas City Chiefs',
-  homeTeam: 'Kansas City Chiefs',
-  awayTeam: 'Las Vegas Raiders',
-  kickoff: '2026-12-07T21:25:00.000Z',
-  market: 'spread',
-  statKey: null,
-  selectionLabel: 'Kansas City Chiefs -3.5',
-  team: 'Kansas City Chiefs',
-  player: null,
-  side: 'Kansas City Chiefs',
-  point: -3.5,
-  sharedAmericanPrice: -110,
-  liveAmericanPrice: -110,
-  sides: [
-    { label: 'Kansas City Chiefs -3.5', american: -110 },
-    { label: 'Las Vegas Raiders +3.5', american: -110 },
-  ],
-  status: 'resolved',
-  note: null,
-  book: 'Hard Rock Bet',
-};
+function fixture(name: string) {
+  return JSON.parse(readFileSync(new URL(`../test/fixtures/shares/${name}`, import.meta.url), 'utf8')) as Record<string, unknown>;
+}
 
-const BULLS: DraftLeg = {
-  selectionRef: '8524803380690944416',
-  sport: 'Basketball',
-  league: 'NBA',
-  oddsKey: 'basketball_nba',
-  eventId: 'nba-chi-mil',
-  matchup: 'Chicago Bulls @ Milwaukee Bucks',
-  homeTeam: 'Milwaukee Bucks',
-  awayTeam: 'Chicago Bulls',
-  kickoff: '2026-12-09T00:30:00.000Z',
-  market: 'moneyline',
-  statKey: null,
-  selectionLabel: 'Chicago Bulls ML',
-  team: 'Chicago Bulls',
-  player: null,
-  side: 'Chicago Bulls',
-  point: null,
-  sharedAmericanPrice: 195,
-  liveAmericanPrice: 195,
-  sides: [{ label: 'Chicago Bulls', american: 195 }],
-  status: 'resolved',
-  note: null,
-  book: 'Hard Rock Bet',
-};
-
-const TATUM: DraftLeg = {
-  selectionRef: '2171092886297379214',
-  sport: 'Basketball',
-  league: 'NBA',
-  oddsKey: 'basketball_nba',
-  eventId: 'nba-bos-wsh',
-  matchup: 'Washington Wizards @ Boston Celtics',
-  homeTeam: 'Boston Celtics',
-  awayTeam: 'Washington Wizards',
-  kickoff: '2026-12-08T00:00:00.000Z',
-  market: 'prop',
-  statKey: 'player_points',
-  selectionLabel: 'Jayson Tatum Over 26.5 Points',
-  team: 'Boston Celtics',
-  player: 'Jayson Tatum',
-  side: 'Over',
-  point: 26.5,
-  sharedAmericanPrice: -115,
-  liveAmericanPrice: -115,
-  sides: [
-    { label: 'Over 26.5', american: -115 },
-    { label: 'Under 26.5', american: -105 },
-  ],
-  status: 'resolved',
-  note: null,
-  book: 'Hard Rock Bet',
-};
-
-const TOTAL: DraftLeg = {
-  selectionRef: '1721086519627874728',
-  sport: 'Football',
-  league: 'NFL',
-  oddsKey: 'americanfootball_nfl',
-  eventId: 'nfl-buf-kc',
-  matchup: 'Buffalo Bills @ Kansas City Chiefs',
-  homeTeam: 'Kansas City Chiefs',
-  awayTeam: 'Buffalo Bills',
-  kickoff: '2026-12-14T21:20:00.000Z',
-  market: 'total',
-  statKey: null,
-  selectionLabel: 'Over 46.5',
-  team: null,
-  player: null,
-  side: 'Over',
-  point: 46.5,
-  sharedAmericanPrice: -110,
-  liveAmericanPrice: -110,
-  sides: [
-    { label: 'Over 46.5', american: -110 },
-    { label: 'Under 46.5', american: -110 },
-  ],
-  status: 'resolved',
-  note: null,
-  book: 'Hard Rock Bet',
-};
-
-export function fakeSlip(text: string, bookLabel: string, book: ParlaySlipDto['book']): ParlaySlipDto {
-  const legs = [CHIEFS, BULLS, TATUM, TOTAL].map((leg) => finishLeg({ ...leg, book: bookLabel }));
-  const now = '2026-12-01T23:00:00.000Z';
+function slipFrom(book: ParlaySlipDto['book'], href: string, drafts: DraftLeg[], notice: string | null, parlay: number | null): ParlaySlipDto {
+  const legs = drafts.map((leg) => finishLeg(leg));
   return {
     slipId: newSlipId(),
     book,
-    bookLabel,
-    sourceUrl: text.startsWith('hardrock:') ? null : text.slice(0, 2000),
-    createdAt: now,
-    updatedAt: now,
-    sharedParlayAmerican: 1140,
+    bookLabel: bookName(book),
+    sourceUrl: href.startsWith('hardrock:') ? null : href.slice(0, 2000),
+    createdAt: '2026-12-01T23:00:00.000Z',
+    updatedAt: '2026-12-01T23:00:00.000Z',
+    sharedParlayAmerican: parlay,
     legs,
-    summary: explainSlip(legs, 1140, new Map(), false),
-    notice: null,
+    summary: explainSlip(legs, parlay, new Map(), false),
+    notice,
   };
 }
 
 export function fakeResolve(text: string): ParlaySlipDto {
   const target = targetFromPaste(text);
-  return fakeSlip(target.href, bookName(target.book), target.book);
+  if (target.book === 'hardrock') {
+    const saved = fixture('hardrock-graphql.json');
+    const ids = ['8524803380690944416', '1445395385322439065'];
+    const selections = readHardRockSelections(saved.graphql, saved.ladder as { rootIndex: number; moneyline: string }[]);
+    return slipFrom('hardrock', target.href, legsFromHardRock(ids, selections), null, null);
+  }
+  if (target.book === 'draftkings') {
+    const outcomes = new URL(target.href).searchParams.get('outcomes');
+    if (!outcomes) return slipFrom('draftkings', target.href, [], 'The DraftKings link was seen and the slip was not read.', null);
+    const saved = fixture('draftkings-outcomes.json');
+    const picks = picksFromDraftKings(saved.sportscontent as never, outcomes.split(','), 'NBA');
+    return slipFrom('draftkings', target.href, legsFromDraftKings({ legs: picks.map((pick) => ({ ...pick, player: null })) }), null, null);
+  }
+  if (target.book === 'fanduel') {
+    const saved = fixture('fanduel-prices.json');
+    const markets = mergeFanDuel(saved.prices, saved.facet);
+    const pairs = markets.flatMap((market) => market.runners.slice(0, 1).map((runner) => ({ marketId: market.marketId, selectionId: runner.selectionId })));
+    return slipFrom('fanduel', target.href, legsFromFanDuelMarkets(pairs, markets), null, null);
+  }
+  if (target.book === 'betmgm') {
+    const saved = fixture('betmgm-fixture-view.json');
+    const fixtureUrl = String(saved.url);
+    const triplets = [{ fixtureId: '20132093', marketId: '1583664361', optionId: '2364869887' }];
+    return slipFrom('betmgm', fixtureUrl, legsFromBetMgm(triplets, [saved.fixture as BetMgmFixture]), null, null);
+  }
+  return slipFrom(target.book, target.href, [], 'That link did not include a readable line.', null);
 }
 
 function bookName(book: ParlaySlipDto['book']) {
@@ -145,6 +73,7 @@ function bookName(book: ParlaySlipDto['book']) {
   if (book === 'hardrock') return 'Hard Rock Bet';
   return 'Manual';
 }
+
 
 export async function fakeAnalyze(slip: ParlaySlipDto, model: 'jev' | 'tail-jev'): Promise<ParlayAnalysisDto> {
   const relations = new Map<string, 'correlated_boost' | 'independent' | 'conflicting_legs' | 'unchecked'>();

@@ -132,6 +132,9 @@ export async function analyzeRecord(
     pair?: (left: string, right: string, client: JudgeClient) => Promise<Relation>;
   } = {},
 ): Promise<ParlayAnalysisDto> {
+  if (slip.legs.some((leg) => leg.status === 'needs-edit' || leg.effectiveAmericanPrice == null || !leg.league)) {
+    throw new SlipInputError('Complete each checked leg before analyzing.');
+  }
   const client = options.client ?? clientFor(model);
   if (!options.client) requireRunKeys(model);
   const evidence = options.evidence ?? evidenceForLeg;

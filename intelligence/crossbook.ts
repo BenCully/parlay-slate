@@ -47,18 +47,20 @@ export function savedQuotesFor(leg: DraftLeg, events: OddsEvent[]): BookQuote[] 
 }
 
 function quotesFromEvent(event: OddsEvent, leg: DraftLeg): BookQuote[] {
-  const marketKey = leg.market === 'moneyline' ? 'h2h' : leg.market === 'spread' ? 'spreads' : leg.market === 'total' ? 'totals' : '';
+  const marketKey = leg.market === 'moneyline' ? 'h2h' : leg.market === 'spread' ? 'spreads' : leg.market === 'total' ? 'totals' : leg.statKey ?? '';
   if (!marketKey) return [];
+  const player = matchKey(leg.player ?? '');
   const want = matchKey(leg.side ?? leg.team ?? '');
   const rows: BookQuote[] = [];
   for (const book of event.bookmakers) {
     const market = book.markets.find((item) => item.key === marketKey);
     if (!market) continue;
     for (const outcome of market.outcomes) {
-      const name = matchKey(outcome.name);
+      const name = matchKey(`${outcome.name} ${outcome.description ?? ''}`);
       const pointOk = leg.point == null || outcome.point == null || Math.abs(outcome.point - leg.point) < 0.01;
       const sideOk = !want || name === want || name.includes(want) || want.includes(name);
-      if (!pointOk || !sideOk) continue;
+      const playerOk = !player || name.includes(player);
+      if (!pointOk || !sideOk || !playerOk) continue;
       rows.push({ book: BOOK_NAMES[book.key] ?? book.title ?? book.key, american: outcome.price });
     }
   }

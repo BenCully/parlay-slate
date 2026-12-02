@@ -1,9 +1,8 @@
 import { hardRockSelectionIds, hardRockSelections, readHardRockSelections, type HardRockSelection } from '../../odds/hardrock.js';
-import { classifySelection, splitMatchup, type DraftLeg } from './shape.js';
+import { classifySelection, renderedLegs, splitMatchup, type DraftLeg } from './shape.js';
 import type { ShareFetch } from './transport.js';
 
 export function legsFromHardRock(ids: string[], selections: HardRockSelection[]): DraftLeg[] {
-  if (!ids.length) return [emptyLeg(null, 'That Hard Rock link did not include selection ids.')];
   return ids.map((id) => {
     const selection = selections.find((item) => item.id === id);
     if (!selection) return emptyLeg(id, 'Hard Rock Bet did not return this selection. Add the team, line, and price.');
@@ -67,7 +66,7 @@ function emptyLeg(id: string | null, note: string): DraftLeg {
   };
 }
 
-export async function resolveHardRock(href: string, deepLink: string | null, fetchShare: ShareFetch, capture?: (url: string) => Promise<unknown | null>): Promise<DraftLeg[]> {
+export async function resolveHardRock(href: string, deepLink: string | null, fetchShare: ShareFetch, capture?: (url: string) => Promise<unknown | null>): Promise<{ legs: DraftLeg[]; notice: string | null }> {
   let ids = hardRockSelectionIds(deepLink ?? href);
   if (!ids.length && !href.startsWith('hardrock:')) {
     try {
@@ -78,13 +77,13 @@ export async function resolveHardRock(href: string, deepLink: string | null, fet
       const embedded = readHardRockSelections(opened.body);
       if (embedded.length) {
         const known = embedded.map((row) => row.id);
-        return legsFromHardRock(ids.length ? ids : known, embedded);
+        return counted(ids.length ? ids : known, embedded);
       }
     } catch {
       // The share host often answers 403. The selection ids may still be in the pasted URL.
     }
   }
-  if (!ids.length) return [emptyLeg(null, 'That Hard Rock link did not include selection ids.')];
+  if (!ids.length) return { legs: [], notice: 'That Hard Rock link did not include selection ids.' };
   let selections: HardRockSelection[] = [];
   try {
     selections = await hardRockSelections(ids);
@@ -93,10 +92,25 @@ export async function resolveHardRock(href: string, deepLink: string | null, fet
   }
   if (!selections.length && capture && !href.startsWith('hardrock:')) {
     try {
-      selections = readHardRockSelections(await capture(href));
+      const captured = await capture(href);
+      if (typeof captured === 'string') {
+        const visible = renderedLegs(captured, 'Hard Rock Bet');
+        if (visible.length) return { legs: visible, notice: 'The Hard Rock page was read as text. Check each leg.' };
+      } else {
+        selections = readHardRockSelections(captured);
+      }
     } catch {
       selections = [];
     }
   }
-  return legsFromHardRock(ids, selections);
+  if (!selections.length) return { legs: [], notice: 'The Hard Rock link was seen and the slip was not read.' };
+  return counted(ids, selections);
+}
+
+function counted(ids: string[], selections: HardRockSelection[]) {
+  const legs = legsFromHardRock(ids, selections);
+  const resolved = legs.filter((leg) => leg.status === 'resolved').length;
+  if (!resolved) return { legs: [], notice: `0 of ${ids.length} selections came back from Hard Rock Bet.` };
+  const notice = resolved === ids.length ? null : `${resolved} of ${ids.length} selections came back from Hard Rock Bet.`;
+  return { legs, notice };
 }

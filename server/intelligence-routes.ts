@@ -72,10 +72,11 @@ export function registerParlayRoutes(
         book: record.slip.book,
         bookLabel: record.slip.bookLabel,
         legCount: record.slip.legs.length,
+        pricedCount: record.slip.legs.filter((leg) => leg.status === 'resolved' && leg.effectiveAmericanPrice != null).length,
         createdAt: record.slip.createdAt,
         updatedAt: record.slip.updatedAt,
         analyzed: record.analysis != null,
-        headline: record.analysis?.summary.overallHeadline ?? record.slip.summary.overallHeadline,
+        headline: listHeadline(record),
       })),
     }, 'parlay-list');
   });
@@ -87,6 +88,14 @@ export function registerParlayRoutes(
     if (!record) return reply.code(404).send(options.apiError('SLIP_NOT_FOUND', 'That slip is not saved on this machine.', request.id));
     return seal(ParlayRecordSchema, record, 'parlay-record');
   });
+}
+
+function listHeadline(record: { analysis: { summary: { overallHeadline: string } } | null; slip: { notice: string | null; summary: { overallHeadline: string } } }) {
+  if (record.analysis) return record.analysis.summary.overallHeadline;
+  if (record.slip.notice) return record.slip.notice;
+  const stored = record.slip.summary.overallHeadline;
+  if (stored.includes('Analyzing grades')) return 'The link did not include a readable line.';
+  return stored;
 }
 
 function fail(reply: { code: (status: number) => { send: (body: unknown) => unknown } }, requestId: string, error: unknown, apiError: (code: string, message: string, requestId: string) => ApiError) {

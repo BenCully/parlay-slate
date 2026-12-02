@@ -189,10 +189,11 @@ describe('Parlay intelligence', () => {
     renderPage();
     expect(await screen.findByRole('heading', { name: 'Parlay intelligence' })).toBeTruthy();
     await user.type(screen.getByLabelText('Share link'), 'https://share.hardrock.bet/Pt0T/bet?deep_link_value=hardrock://betslip/1');
-    expect(screen.getByText(/Detected Hard Rock Bet/)).toBeTruthy();
+    expect(screen.getByText('Hard Rock Bet')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Load slip' }));
-    expect(await screen.findByText(/Kansas City Chiefs -3.5/)).toBeTruthy();
-    expect(screen.getAllByText(/Chicago Bulls ML/).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/Kansas City Chiefs/)).length).toBeGreaterThan(0);
+    expect(screen.getByText(/spread -3\.5/)).toBeTruthy();
+    expect(screen.getAllByText(/Chicago Bulls/).length).toBeGreaterThan(0);
     expect(api.analyzeParlaySlip).not.toHaveBeenCalled();
     expect(screen.getByLabelText('Extracted slip').textContent).toMatch(/12\.5%/);
     await user.click(screen.getByRole('checkbox', { name: /Leg 2/ }));
@@ -203,5 +204,100 @@ describe('Parlay intelligence', () => {
     expect(screen.getByText(/\+ Recent form/)).toBeTruthy();
     await user.click(screen.getAllByText('Show model details')[0]!);
     expect(screen.getAllByText(/Stored brief/).length).toBeGreaterThan(0);
+  });
+
+  it('an unread Hard Rock slip stays closed and offers the editor', async () => {
+    api.bootstrap.mockResolvedValue(caps);
+    api.listParlaySlips.mockResolvedValue({ slips: [] });
+    api.resolveParlayLink.mockResolvedValue({
+      ...slip,
+      legs: [],
+      notice: '0 of 4 selections came back from Hard Rock Bet.',
+      summary: { ...summary, legCount: 0, activeLegCount: 0, fairCombinedWinProb: null, overallHeadline: 'The link did not include a readable line.' },
+    });
+    api.getParlaySlip.mockResolvedValue({
+      slip: {
+        ...slip,
+        legs: [],
+        notice: '0 of 4 selections came back from Hard Rock Bet.',
+        summary: { ...summary, legCount: 0, activeLegCount: 0, fairCombinedWinProb: null, overallHeadline: 'The link did not include a readable line.' },
+      },
+      analysis: null,
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await user.type(screen.getByLabelText('Share link'), 'https://share.hardrock.bet/Pt0T/bet?deep_link_value=hardrock://betslip/1');
+    await user.click(screen.getByRole('button', { name: 'Load slip' }));
+    expect(await screen.findByText('0 of 4 selections came back from Hard Rock Bet.')).toBeTruthy();
+    expect(screen.queryByText(/4-leg parlay/)).toBeNull();
+    expect(screen.getByRole('button', { name: /complete each checked leg/ }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText('Add a price to each checked leg before analyzing.')).toBeTruthy();
+    expect(screen.getByText('https://share.hardrock.bet/Pt0T/bet')).toBeTruthy();
+    expect(screen.queryByText('Leg 1')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Add leg' }));
+    expect(screen.getByLabelText('Leg 1 away')).toBeTruthy();
+    expect(screen.getByLabelText('Leg 1 home')).toBeTruthy();
+    expect(screen.getByLabelText('Leg 1 player')).toBeTruthy();
+    expect(screen.getByLabelText('Leg 1 price')).toBeTruthy();
+  });
+
+  it('an unread DraftKings post does not use the post id as the pick', async () => {
+    const postId = '6f63ed06-4ea0-440c-a1d2-6f6c7115cef7';
+    api.bootstrap.mockResolvedValue(caps);
+    api.listParlaySlips.mockResolvedValue({ slips: [] });
+    api.resolveParlayLink.mockResolvedValue({
+      ...slip,
+      book: 'draftkings',
+      bookLabel: 'DraftKings',
+      legs: [],
+      notice: 'The DraftKings link was seen and the slip was not read.',
+    });
+    api.getParlaySlip.mockResolvedValue({
+      slip: {
+        ...slip,
+        book: 'draftkings',
+        bookLabel: 'DraftKings',
+        legs: [],
+        notice: 'The DraftKings link was seen and the slip was not read.',
+      },
+      analysis: null,
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await user.type(screen.getByLabelText('Share link'), `https://sportsbook.draftkings.com/social/post/${postId}`);
+    await user.click(screen.getByRole('button', { name: 'Load slip' }));
+    expect(await screen.findByText('The DraftKings link was seen and the slip was not read.')).toBeTruthy();
+    expect(screen.queryByText(postId)).toBeNull();
+    expect(screen.queryByText('Leg 1')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add leg' })).toBeTruthy();
+  });
+
+  it('history names the open slip and a rejected host leaves it mounted', async () => {
+    api.bootstrap.mockResolvedValue(caps);
+    api.listParlaySlips.mockResolvedValue({
+      slips: [
+        { slipId: slip.slipId, book: 'hardrock', bookLabel: 'Hard Rock Bet', legCount: 1, pricedCount: 1, createdAt: slip.createdAt, updatedAt: slip.updatedAt, analyzed: false, headline: 'One priced leg.' },
+        { slipId: 'slip_fedcba9876543210', book: 'draftkings', bookLabel: 'DraftKings', legCount: 4, pricedCount: 4, createdAt: '2026-12-01T22:00:00.000Z', updatedAt: '2026-12-01T22:00:00.000Z', analyzed: true, headline: 'Four legs analyzed.' },
+        { slipId: 'slip_0011223344556677', book: 'fanduel', bookLabel: 'FanDuel', legCount: 0, pricedCount: 0, createdAt: '2026-12-01T22:05:00.000Z', updatedAt: '2026-12-01T22:05:00.000Z', analyzed: false, headline: '0 of 2 selections came back from FanDuel.' },
+      ],
+    });
+    api.resolveParlayLink.mockResolvedValueOnce(slip);
+    api.resolveParlayLink.mockRejectedValueOnce(new Error('Paste a DraftKings, Hard Rock Bet, BetMGM, or FanDuel link.'));
+    api.getParlaySlip.mockResolvedValue({ slip, analysis: null });
+    const user = userEvent.setup();
+    renderPage();
+    await user.type(screen.getByLabelText('Share link'), 'https://share.hardrock.bet/Pt0T/bet?deep_link_value=hardrock://betslip/1');
+    await user.click(screen.getByRole('button', { name: 'Load slip' }));
+    expect(await screen.findByText(/spread -3\.5/)).toBeTruthy();
+    expect(screen.getByText(/1 leg/)).toBeTruthy();
+    expect(screen.getByText(/4 legs/)).toBeTruthy();
+    expect(screen.getByText(/2 selections · Unpriced/)).toBeTruthy();
+    expect(screen.getByRole('link', { current: 'page' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Paste another link' }));
+    await user.clear(screen.getByLabelText('Share link'));
+    await user.type(screen.getByLabelText('Share link'), 'https://example.com/not-a-book');
+    await user.click(screen.getByRole('button', { name: 'Load slip' }));
+    expect((await screen.findByRole('alert')).textContent ?? '').toMatch(/FanDuel link/);
+    expect(screen.getAllByText(/Kansas City Chiefs/).length).toBeGreaterThan(0);
   });
 });

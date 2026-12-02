@@ -200,8 +200,8 @@ function overallHeadline(
   graded: boolean,
   grades: AnalyzedLegDto['grade'][],
 ) {
-  const chance = fair == null ? 'The fair hit chance needs a price on every checked leg.' : `${formatPercent(fair)} fair chance${oneInN == null ? '' : ` (~1 in ${oneInN})`}`;
-  if (!graded) return `Slip loaded. ${chance}. Analyzing grades each leg and does not run until you ask.`;
+  const chance = fair == null ? 'The link did not include a readable line.' : `${formatPercent(fair)} fair chance${oneInN == null ? '' : ` (~1 in ${oneInN})`}.`;
+  if (!graded) return chance;
   if (rating === 'conflicting') return `Conflicting legs — ${chance}.`;
   if (rating === 'longshot') return `Longshot ticket — ${chance}.`;
   if (rating === 'strong') {

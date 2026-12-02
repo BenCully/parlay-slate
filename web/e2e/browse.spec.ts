@@ -7,7 +7,7 @@ test('browse a saved slate and open the run form without starting work', async (
   });
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1, name: /Slate/ })).toBeVisible();
-  await expect(page.getByText('Jev')).toBeVisible();
+  await expect(page.getByText('Model Jev')).toBeVisible();
   await expect(page.getByRole('button', { name: /Harbor FC/ })).toBeVisible();
   await page.getByRole('link', { name: 'New run' }).click();
   await expect(page.getByRole('heading', { name: 'New run' })).toBeVisible();

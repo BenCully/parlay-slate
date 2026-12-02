@@ -1,9 +1,6 @@
-import { fetchJson } from '../../odds/http.js';
+import { fanduelDecodeShare, fanduelShareQuote } from '../../odds/fanduel.js';
 import { americanFrom, classifySelection, splitMatchup, type DraftLeg } from './shape.js';
 import { pairsFromQuery, type ShareFetch } from './transport.js';
-
-const PRICES = 'https://smp.il.sportsbook.fanduel.com/api/sports/fixedodds/readonly/v1/getMarketPrices?priceHistory=0';
-const FACET = 'https://scan.il.sportsbook.fanduel.com/api/sports/navigation/facet/v1.0/search';
 
 export type FanDuelRunner = {
   selectionId: string;
@@ -15,6 +12,8 @@ export type FanDuelRunner = {
 
 export type FanDuelShareMarket = {
   marketId: string;
+  /** Share-code market id, when the sportsbook id is different. */
+  externalMarketId: string | null;
   marketName: string;
   marketType: string;
   eventId: string | null;
@@ -31,14 +30,14 @@ export function fanduelPairs(href: string) {
 
 export function legsFromFanDuelMarkets(pairs: { marketId: string; selectionId: string }[], markets: FanDuelShareMarket[]): DraftLeg[] {
   return pairs.map((pair) => {
-    const market = markets.find((item) => item.marketId === pair.marketId);
+    const market = markets.find((item) => item.marketId === pair.marketId || item.externalMarketId === pair.marketId);
     const runner = market?.runners.find((item) => item.selectionId === pair.selectionId);
     if (!market || !runner) {
       return emptyLeg(pair.marketId, pair.selectionId, 'FanDuel did not return that selection. Add the team, line, and price.');
     }
     const sides = splitMatchup(market.eventName);
     const classified = classifySelection(market.marketName || market.marketType, runner.runnerName);
-    const point = runner.handicap ?? classified.point;
+    const point = classified.market === 'moneyline' ? null : (runner.handicap ?? classified.point);
     const label = selectionLabel(classified.player, classified.side, point, runner.runnerName, market.marketName);
     return {
       selectionRef: pair.selectionId,
@@ -60,8 +59,8 @@ export function legsFromFanDuelMarkets(pairs: { marketId: string; selectionId: s
       sharedAmericanPrice: runner.american,
       liveAmericanPrice: runner.american,
       sides: market.runners.flatMap((item) => item.american == null ? [] : [{ label: item.runnerName, american: item.american }]),
-      status: runner.american == null ? 'expired' as const : 'resolved' as const,
-      note: runner.american == null ? 'FanDuel has no current price for this selection.' : null,
+      status: runner.american == null ? 'needs-edit' as const : 'resolved' as const,
+      note: runner.american == null ? 'FanDuel has no current price for this selection. Add the American price.' : null,
       book: 'FanDuel',
     };
   });
@@ -120,6 +119,7 @@ function readMarket(value: unknown): FanDuelShareMarket | null {
     eventId: row.eventId == null ? null : String(row.eventId),
     eventName: String(row.eventName ?? 'Unknown matchup'),
     openDate: typeof row.openDate === 'string' ? row.openDate : null,
+    externalMarketId: null,
     competition: row.competition == null ? null : String(row.competition),
     runners: row.runners.map((runner) => {
       const item = runner as Record<string, unknown>;
@@ -136,30 +136,22 @@ function readMarket(value: unknown): FanDuelShareMarket | null {
 
 /** Live FanDuel prices and event names for market ids already on the link. */
 export async function loadFanDuelMarkets(marketIds: string[]): Promise<FanDuelShareMarket[]> {
-  const prices = await fetchJson(PRICES, { 'content-type': 'application/json', 'x-sportsbook-region': 'IL' }, 'FanDuel', {
-    method: 'POST',
-    body: JSON.stringify({ marketIds }),
-  });
-  const facet = await fetchJson(FACET, {
-    'content-type': 'application/json',
-    'x-sportsbook-region': 'IL',
-    'x-application': 'FhMFpcPWXMeyZxOx',
-  }, 'FanDuel', {
-    method: 'POST',
-    body: JSON.stringify({
-      filter: { marketIds, productTypes: ['SPORTSBOOK'], attachments: ['MARKET', 'EVENT', 'COMPETITION'] },
-      facets: [{ type: 'MARKET' }],
-      currencyCode: 'USD',
-    }),
-  }).catch(() => null);
-  return mergeFanDuel(prices, facet);
+  const quote = await fanduelShareQuote(marketIds);
+  return mergeFanDuel(quote.prices, quote.facet);
+}
+
+function competitionName(competitions: Record<string, { name?: string }>, id: unknown) {
+  if (id == null) return null;
+  const name = competitions[String(id)]?.name;
+  return name ? String(name) : null;
 }
 
 export function mergeFanDuel(prices: unknown, facet: unknown): FanDuelShareMarket[] {
   const priceRows = Array.isArray(prices) ? prices : [];
-  const attachments = facet && typeof facet === 'object' ? (facet as { attachments?: { sportsBookMarkets?: Record<string, unknown>; events?: Record<string, unknown> } }).attachments : undefined;
+  const attachments = facet && typeof facet === 'object' ? (facet as { attachments?: { sportsBookMarkets?: Record<string, unknown>; events?: Record<string, unknown>; competitions?: Record<string, { name?: string }> } }).attachments : undefined;
   const markets = attachments?.sportsBookMarkets ?? {};
   const events = attachments?.events ?? {};
+  const competitions = attachments?.competitions ?? {};
   const ids = new Set<string>([
     ...priceRows.map((row) => String((row as { marketId?: unknown }).marketId ?? '')),
     ...Object.values(markets).map((row) => String((row as { marketId?: unknown }).marketId ?? '')),
@@ -192,38 +184,83 @@ export function mergeFanDuel(prices: unknown, facet: unknown): FanDuelShareMarke
     }
     merged.push({
       marketId,
+      externalMarketId: externalMarketId(market),
       marketName: String(market?.marketName ?? 'Market'),
       marketType: String(market?.marketType ?? ''),
       eventId: market?.eventId == null ? null : String(market.eventId),
       eventName: String(event?.name ?? market?.eventName ?? 'Unknown matchup'),
       openDate: typeof event?.openDate === 'string' ? event.openDate : null,
-      competition: null,
+      competition: competitionName(competitions, market?.competitionId ?? event?.competitionId),
       runners: [...runners.values()],
     });
   }
   return merged;
 }
 
-export async function resolveFanDuel(href: string, fetchShare: ShareFetch, load = loadFanDuelMarkets): Promise<DraftLeg[]> {
+export function readFanDuelShare(body: unknown): { marketId: string; selectionId: string }[] {
+  if (!body || typeof body !== 'object') return [];
+  const content = (body as { content?: unknown }).content;
+  if (!Array.isArray(content)) return [];
+  return content.flatMap((row) => {
+    const item = row as { marketId?: unknown; selectionId?: unknown };
+    const marketId = item.marketId == null ? '' : String(item.marketId);
+    const selectionId = item.selectionId == null ? '' : String(item.selectionId);
+    return marketId && selectionId ? [{ marketId, selectionId }] : [];
+  });
+}
+
+export async function resolveFanDuel(href: string, fetchShare: ShareFetch, load = loadFanDuelMarkets): Promise<{ legs: DraftLeg[]; notice: string | null }> {
   let current = href;
-  let pairs = fanduelPairs(current).pairs;
-  if (!pairs.length) {
-    const opened = await fetchShare(current);
-    const next = opened.location ? new URL(opened.location, current).toString() : current;
-    const embedded = readFanDuelMarkets(opened.body);
-    pairs = fanduelPairs(next).pairs;
-    if (!pairs.length && embedded.length) {
-      pairs = embedded.flatMap((market) => market.runners.map((runner) => ({ marketId: market.marketId, selectionId: runner.selectionId })));
+  let parsed = fanduelPairs(current);
+  let pairs = parsed.pairs;
+  if (!pairs.length && parsed.shareCode) {
+    try {
+      pairs = await fanduelDecodeShare(parsed.shareCode);
+    } catch {
+      pairs = [];
     }
-    if (embedded.length && pairs.length) return legsFromFanDuelMarkets(pairs, embedded);
-    current = next;
   }
-  if (!pairs.length) return [emptyLeg('share', 'code', 'FanDuel did not expand that share code. Add each leg below.')];
+  if (!pairs.length) {
+    try {
+      const opened = await fetchShare(current);
+      const next = opened.location ? new URL(opened.location, current).toString() : current;
+      const decoded = readFanDuelShare(opened.body);
+      const embedded = readFanDuelMarkets(opened.body);
+      pairs = fanduelPairs(next).pairs;
+      if (!pairs.length && decoded.length) pairs = decoded;
+      if (!pairs.length && embedded.length) {
+        pairs = embedded.flatMap((market) => market.runners.map((runner) => ({ marketId: market.marketId, selectionId: runner.selectionId })));
+      }
+      if (embedded.length && pairs.length) return counted(legsFromFanDuelMarkets(pairs, embedded), pairs.length);
+      current = next;
+    } catch {
+      pairs = [];
+    }
+  }
+  if (!pairs.length) return { legs: [], notice: 'FanDuel did not expand that share code.' };
   try {
     const markets = await load([...new Set(pairs.map((pair) => pair.marketId))]);
-    if (!markets.length) return pairs.map((pair) => emptyLeg(pair.marketId, pair.selectionId, 'FanDuel did not return that market. Add the team, line, and price.'));
-    return legsFromFanDuelMarkets(pairs, markets);
+    if (!markets.length) return counted(pairs.map((pair) => emptyLeg(pair.marketId, pair.selectionId, 'FanDuel did not return that market. Add the team, line, and price.')), pairs.length);
+    return counted(legsFromFanDuelMarkets(pairs, markets), pairs.length);
   } catch {
-    return pairs.map((pair) => emptyLeg(pair.marketId, pair.selectionId, 'FanDuel did not return that market. Add the team, line, and price.'));
+    return { legs: [], notice: 'The FanDuel link was seen and the slip was not read.' };
   }
+}
+
+function counted(legs: DraftLeg[], requested: number): { legs: DraftLeg[]; notice: string | null } {
+  const resolved = legs.filter((leg) => leg.status === 'resolved').length;
+  if (!requested) return { legs, notice: 'FanDuel did not expand that share code.' };
+  if (!resolved) return { legs, notice: `0 of ${requested} selections came back from FanDuel.` };
+  if (resolved === requested) return { legs, notice: null };
+  return { legs, notice: `${resolved} of ${requested} selections came back from FanDuel.` };
+}
+
+function externalMarketId(market: Record<string, unknown> | undefined): string | null {
+  const associated = market?.associatedMarkets;
+  if (!Array.isArray(associated)) return null;
+  for (const row of associated) {
+    const id = (row as { externalMarketId?: unknown }).externalMarketId;
+    if (id != null && String(id)) return String(id);
+  }
+  return null;
 }

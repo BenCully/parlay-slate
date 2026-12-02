@@ -2,6 +2,100 @@
 
 Prepared December 1, 2026, after using `/parlay-intelligence` on the local app at `http://127.0.0.1:8787`.
 
+## Progress
+
+Done December 2, 2026, on `college-update`.
+
+1. Read the parlay. Done. Captured fixtures are `hardrock-graphql.json`, `draftkings-outcomes.json`, `draftkings-social-post.json`, `fanduel-decode.json`, `fanduel-prices.json`, and `betmgm-fixture-view.json`. Live checks after the tests: DraftKings outcome `MEM Grizzlies`, FanDuel `San Antonio Spurs`, BetMGM `Minnesota Timberwolves -2.5`. The DraftKings social post came back without legs. Hard Rock GraphQL answered once and that body is the fixture. A later confirmation from this machine got 403, and the page says the link was seen and the slip was not read.
+2. A failed pull is not a parlay. Done. Empty reads do not say "N-leg parlay" and Analyze stays disabled.
+3. The editor can finish a leg. Done. Away, home, player, and price are on an unresolved card. Remove does not ask.
+4. Page behavior. Done. The paste card names the book while it reads, errors stay on that card, and history uses the list fields.
+5. Polish. Done in the page styles. Playwright walked 1440×900 and 390×844, including Load slip under the field on the phone width. A still with the pointer on the rim was not captured.
+6. Tests. Done with the sections they cover. `npm test`, `npm run typecheck`, `npm run test:api`, `npm run test:web`, and `npm run test:e2e` passed.
+
+## Next: FanDuel share `FX2JVXT`
+
+Done December 2, 2026, on `college-update`.
+
+The share id is priced through the sportsbook market on the facet (`associatedMarkets[].externalMarketId`). Both legs stay, both sides stay, and a moneyline handicap of 0 is not a line. An empty price keeps one card per selection. The page does not invent a blank leg. History says Unpriced when the book answered and no price landed, and an unread row shows the notice. Analyze is a ghost button until every checked leg has a price, and the reason is on the page. The phone rail fades at the cut. The loaded-link row stacks at 390.
+
+Chrome, automated, on `http://127.0.0.1:5173/parlay-intelligence`, at 1440×900 and 390×844. Load slip resolved the share. Unchecking Over changed the combined price from +301 to -108. Analyze was left unpressed. The board at 8:54 PM Eastern was Chicago Bulls -108 and Over 230.5 +108. The fixture `test/fixtures/shares/fanduel-share-external.json` is an earlier capture of the same markets, Bulls -106 and Over 230.5 -140. The game was already underway, so the number moved. The market ids did not.
+
+### Preview
+
+Pasted, then Reading FanDuel.
+
+![Share link pasted](screenshots/fx2-01-pasted-1440.png)
+
+![Reading FanDuel](screenshots/fx2-02-reading-1440.png)
+
+Loaded slip at 1440. Same game is named before Analyze. Edit leg stays closed.
+
+![Loaded Knicks at Bulls slip](screenshots/fx2-03-loaded-1440.png)
+
+![Bulls moneyline and Over 230.5](screenshots/fx2-04-legs-1440.png)
+
+Over unchecked. The combined price follows the Bulls leg.
+
+![Over unchecked](screenshots/fx2-05-unchecked-1440.png)
+
+The new row is FanDuel · 2 legs · Read. The earlier empty read is 2 selections · Unpriced.
+
+![Recent slips](screenshots/fx2-06-history-1440.png)
+
+Phone width. Paste another link is under the loaded line, and the rail fades after Runs.
+
+![Phone summary](screenshots/fx2-07-phone-390.png)
+
+![Phone legs](screenshots/fx2-08-phone-leg-390.png)
+
+Watched December 1, 2026, in Chrome, on the dev app at `http://127.0.0.1:5173/parlay-intelligence`, at 1440×900 and 390×844. Pasted `https://sportsbook.fanduel.com/addToBetslip?shareCode=FX2JVXT`. Did not press Analyze.
+
+The code expands. The prices are on a different market id than the one the decoder returns. The page throws both legs away and draws one blank card.
+
+### What the link contains
+
+Decode returns two pairs:
+
+- Market `42.629636045`, selection `237494`.
+- Market `42.630061444`, selection `7017823`.
+
+A facet search on those ids finds the game. Each sportsbook market keeps the share id on `associatedMarkets[].externalMarketId` and its own id on `marketId`:
+
+- `717.200254585` is Moneyline for New York Knicks @ Chicago Bulls, NBA, open `2026-12-02T01:13:00.000Z`. Knicks `237482` is -220. Bulls `237494` is +168.
+- `717.200523236` is Total Points on that same event. Over `7017823` is -112 at 230.5. Under `7017824` is -118 at 230.5.
+
+`getMarketPrices` with the `42.*` ids returns no rows. The same call with the `717.*` ids returns both American prices. `mergeFanDuel` matches the share id to `market.marketId`, so the Bulls and Over runners never attach. `counted()` then sees zero resolved legs and returns `legs: []` with "0 of 2 selections came back from FanDuel."
+
+The screen after Load slip:
+
+- The button correctly reads "Reading FanDuel" while the request is in flight, and the FanDuel badge sits on the book line.
+- The summary is only "0 of 2 selections came back from FanDuel."
+- Under that is one checked card, "Leg 1", status Needs edit, selection "New leg", market `other`, every field empty.
+- History adds "FanDuel · 0 legs · Not read" and the headline "The link did not include a readable line."
+- Analyze is disabled. At 0.55 opacity the mint button still looks like the action.
+
+### Read this slip
+
+1. Treat the decoded market id as the external id. After the facet returns, price `market.marketId` (`717.*`). Do not price `externalMarketId` (`42.*`).
+2. Match each decoded selection to the runner on the market whose `associatedMarkets[].externalMarketId` equals the share market id. The selection ids already match.
+3. Keep both sides so devig can run. Knicks -220 sits opposite Bulls +168. Under -118 sits opposite Over -112.
+4. A moneyline handicap of 0 is not a line. The Bulls card is `Chicago Bulls · moneyline · +168`. The total card is `Over · total 230.5 · -112`. League is NBA. Matchup is New York Knicks @ Chicago Bulls. Kickoff is that open date in Eastern time.
+5. The summary says the two legs are the same game before Analyze. Both cards already know the event id.
+6. If the facet names the runner and the price call is empty, keep one Needs edit card per selection with the runner, market, matchup, and line filled in. `counted()` can still say "0 of N" when nothing is priced, and it returns those N cards.
+7. The page offers Add leg when the book returns `legs: []`. It does not invent a checked "New leg" under that notice. `setLegs` today does that whenever the saved list is empty.
+8. Save a sanitized fixture of this shape: the decode pairs, the facet market that carries `externalMarketId`, and the priced `717.*` body. `fanduel-prices.json` is an indexed `717.*` moneyline and does not cover a share code whose market id is `42.*`.
+
+### Polish from the same walk
+
+- Book, saved Eastern time, and the source link render on an unread summary too. They currently render only when at least one leg has a price, so this slip hides the link that was just loaded. The link stays copyable text.
+- "Not read" is for a link the book did not answer. This book answered. History uses the selection count and "Unpriced" when no price landed. "Read" stays for a slip with a priced leg. "Analyzed" stays as it is.
+- Older rows still show "every checked leg.. Analyzing grades each leg and does not run until you ask." That sentence is stored on those slips. New resolves no longer write it. A row that was not analyzed shows the notice. An analyzed row shows its stored headline.
+- A disabled Analyze uses the ghost treatment. The reason is visible in the summary: "Add a price to each checked leg before analyzing." The accessible name already says this. The mint fill at 0.55 opacity does not.
+- At 390 the rail scrolls, and nothing shows that Compare, Saved odds, Settings, and Pause are off to the right. The last visible label is "Co". Fade the rail edge so the cut is obvious, and keep Pause reachable.
+- The collapsed paste row stacks at 390. "Loaded from FanDuel." and "Paste another link" sit side by side, and the sentence wraps inside the pane. Full width, same as Load slip under the field.
+- A resolved card stays closed. The editor does not open on Bulls or Over once the price is there.
+
 The first build is in the app. This file is the repair. Do the pull first. The page can look finished after a link resolves into real legs.
 
 Watched on December 1, 2026, in Chrome, at 1440×900 and 390×844.

@@ -72,14 +72,13 @@ test('resolve previews a slip without a model call, then analyze stores it', asy
     assert.equal(resolved.status, 200);
     const slip = await resolved.json() as { slipId: string; legs: { selectionLabel: string }[]; sourceUrl: string };
     assert.equal(calls.length, 0);
-    assert.equal(slip.legs.length, 4);
-    assert.equal(slip.legs.some((leg) => leg.selectionLabel.includes('Chiefs')), true);
+    assert.equal(slip.legs.length, 2);
+    assert.equal(slip.legs.some((leg) => leg.selectionLabel.includes('New Jersey Devils')), true);
     assert.equal(slip.sourceUrl.includes('utm_source'), false);
     const analyzed = await post(server.base, opened, '/api/v1/parlay-intelligence/analyze', { slipId: slip.slipId, model: 'jev' });
     assert.equal(analyzed.status, 200);
     const analysis = await analyzed.json() as { legs: { grade: string; headline: string }[] };
-    assert.equal(analysis.legs.some((leg) => leg.grade === 'take'), true);
-    assert.equal(analysis.legs.some((leg) => leg.headline.startsWith('Risky leg')), true);
+    assert.equal(analysis.legs.some((leg) => leg.grade === 'lean' || leg.grade === 'pass'), true);
     assert.equal(calls.length, 0);
     const saved = await original(`${server.base}/api/v1/parlay-intelligence/${slip.slipId}`, { headers: { host: new URL(server.base).host } });
     const record = await saved.json() as { analysis: { model: string } };

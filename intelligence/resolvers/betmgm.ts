@@ -112,7 +112,7 @@ function emptyLeg(triplet: BetMgmTriplet, note: string): DraftLeg {
   };
 }
 
-export async function resolveBetMgm(href: string, fetchShare: ShareFetch, load: (id: string) => Promise<BetMgmFixture | null> = betMgmFixtureById): Promise<DraftLeg[]> {
+export async function resolveBetMgm(href: string, fetchShare: ShareFetch, load: (id: string) => Promise<BetMgmFixture | null> = betMgmFixtureById): Promise<{ legs: DraftLeg[]; notice: string | null }> {
   let current = href;
   let triplets = betMgmTriplets(current);
   if (!triplets.length) {
@@ -122,9 +122,12 @@ export async function resolveBetMgm(href: string, fetchShare: ShareFetch, load: 
       triplets = betMgmTriplets(current);
     }
     const embedded = readFixtures(opened.body);
-    if (!triplets.length && embedded.length) return legsFromBetMgm(tripletsFromFixtures(embedded), embedded);
+    if (!triplets.length && embedded.length) {
+      const derived = tripletsFromFixtures(embedded);
+      return counted(legsFromBetMgm(derived, embedded), derived.length);
+    }
   }
-  if (!triplets.length) return [emptyLeg({ fixtureId: '0', marketId: '0', optionId: '0' }, 'BetMGM did not include selection ids. Add each leg below.')];
+  if (!triplets.length) return { legs: [], notice: 'BetMGM did not include selection ids.' };
   const fixtures: BetMgmFixture[] = [];
   for (const id of new Set(triplets.map((triplet) => triplet.fixtureId))) {
     try {
@@ -134,7 +137,15 @@ export async function resolveBetMgm(href: string, fetchShare: ShareFetch, load: 
       // The leg stays editable when this fixture does not load.
     }
   }
-  return legsFromBetMgm(triplets, fixtures);
+  const legs = legsFromBetMgm(triplets, fixtures);
+  return counted(legs, triplets.length);
+}
+
+function counted(legs: DraftLeg[], requested: number) {
+  const resolved = legs.filter((leg) => leg.status === 'resolved').length;
+  if (!resolved) return { legs: [], notice: requested ? `0 of ${requested} selections came back from BetMGM.` : 'BetMGM did not include selection ids.' };
+  if (resolved === requested) return { legs, notice: null };
+  return { legs, notice: `${resolved} of ${requested} selections came back from BetMGM.` };
 }
 
 function tripletsFromFixtures(fixtures: BetMgmFixture[]): BetMgmTriplet[] {

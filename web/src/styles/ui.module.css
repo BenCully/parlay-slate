@@ -56,6 +56,9 @@
   transition: color var(--dur-hover) var(--ease-out), box-shadow var(--dur-hover) var(--ease-out);
 }
 
+.navFull { display: inline; }
+.navShort { display: none; }
+
 .navLink:hover { color: var(--text); }
 
 .active {
@@ -219,12 +222,16 @@
     margin: 8px 10px 0;
     overflow-x: auto;
     padding: 8px;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
     border: 1px solid var(--glass-edge);
     border-radius: 16px;
   }
   .brandRow { margin: 0 8px 0 4px; }
   .brand { font-size: 14px; }
   .navLink { padding: 0 10px; white-space: nowrap; }
+  .navFull { display: none; }
+  .navShort { display: inline; }
   .pause { margin-top: 0; }
   .workspace { padding: 16px 16px 48px; }
   .pageTitle { font-size: 28px; }

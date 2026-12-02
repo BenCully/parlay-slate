@@ -29,24 +29,17 @@ export async function resolveBook(book: SlipBook, href: string, deepLink: string
   const fetchShare = deps.fetchShare ?? shareFetch(deps.lookup);
   const capture = deps.capture ?? ((url: string) => captureShareJson(url).catch(() => null));
   if (book === 'fanduel') {
-    const legs = await resolveFanDuel(href, fetchShare);
-    return { book, legs, sharedParlayAmerican: null, notice: noticeFor(legs) };
+    const result = await resolveFanDuel(href, fetchShare);
+    return { book, legs: result.legs, sharedParlayAmerican: null, notice: result.notice };
   }
   if (book === 'betmgm') {
-    const legs = await resolveBetMgm(href, fetchShare);
-    return { book, legs, sharedParlayAmerican: null, notice: noticeFor(legs) };
+    const result = await resolveBetMgm(href, fetchShare);
+    return { book, legs: result.legs, sharedParlayAmerican: null, notice: result.notice };
   }
   if (book === 'draftkings') {
     const result = await resolveDraftKings(href, fetchShare, capture);
-    return { book, legs: result.legs, sharedParlayAmerican: result.parlayAmerican, notice: noticeFor(result.legs) };
+    return { book, legs: result.legs, sharedParlayAmerican: result.parlayAmerican, notice: result.notice };
   }
-  const legs = await resolveHardRock(href, deepLink, fetchShare, capture);
-  return { book: 'hardrock', legs, sharedParlayAmerican: null, notice: noticeFor(legs) };
-}
-
-function noticeFor(legs: DraftLeg[]) {
-  const missing = legs.filter((leg) => leg.status !== 'resolved').length;
-  if (!missing) return null;
-  if (missing === legs.length) return 'None of the legs could be read from the link. Complete them below. Previewing a link does not call Jev.';
-  return `${legs.length - missing} of ${legs.length} legs loaded from the link. Complete or edit the rest below.`;
+  const result = await resolveHardRock(href, deepLink, fetchShare, capture);
+  return { book: 'hardrock', legs: result.legs, sharedParlayAmerican: null, notice: result.notice };
 }

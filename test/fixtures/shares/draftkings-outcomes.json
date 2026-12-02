@@ -1,0 +1,75 @@
+{
+  "url": "https://sportsbook.draftkings.com/event/mem-grizzlies-phi-76ers/35109943?outcomes=0ML87502421_3,0ML87502421_1",
+  "outcomeIds": [
+    "0ML87502421_3",
+    "0ML87502421_1"
+  ],
+  "sportscontent": {
+    "events": [
+      {
+        "id": "35109943",
+        "name": "MEM Grizzlies @ PHI 76ers",
+        "startEventDate": "2026-12-02T00:10:32.0000000Z",
+        "participants": [
+          {
+            "name": "PHI 76ers",
+            "venueRole": "Home"
+          },
+          {
+            "name": "MEM Grizzlies",
+            "venueRole": "Away"
+          }
+        ]
+      }
+    ],
+    "markets": [
+      {
+        "id": "1_87502421",
+        "eventId": "35109943",
+        "name": "Moneyline",
+        "marketType": {
+          "name": "Moneyline"
+        }
+      }
+    ],
+    "selections": [
+      {
+        "id": "0ML87502421_3",
+        "marketId": "1_87502421",
+        "label": "MEM Grizzlies",
+        "displayOdds": {
+          "american": "−125"
+        },
+        "outcomeType": "Away",
+        "points": null,
+        "participants": [
+          {
+            "name": "MEM Grizzlies",
+            "venueRole": "Away"
+          }
+        ]
+      },
+      {
+        "id": "0ML87502421_1",
+        "marketId": "1_87502421",
+        "label": "PHI 76ers",
+        "displayOdds": {
+          "american": "−105"
+        },
+        "outcomeType": "Home",
+        "points": null,
+        "participants": [
+          {
+            "name": "PHI 76ers",
+            "venueRole": "Home"
+          }
+        ]
+      }
+    ],
+    "sports": [
+      {
+        "name": "Basketball"
+      }
+    ]
+  }
+}

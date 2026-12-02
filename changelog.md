@@ -2,6 +2,14 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-02T01:55:50Z
+
+FanDuel share codes price the sportsbook market from the facet. The share id stays the external id. A loaded slip keeps every selection, including a named leg that has no price yet, and a moneyline handicap of 0 is not a line. The page does not add a blank leg when the book returns none. Recent slips say Unpriced when nothing was priced, and an unread row shows the notice. A disabled Analyze button is a ghost button with the reason on the page. On a phone the rail fades where it is cut off, and the loaded-link row stacks.
+
+## 2026-12-02T01:31:53Z
+
+Parlay intelligence reads the share instead of storing the id. Hard Rock uses the book's GetEvents query and the root ladder, and selection ids stay strings. DraftKings outcome ids are looked up on the Nash sportscontent feed. A social post that comes back without legs stays an empty slip. FanDuel share codes go through decode-short-url, then the existing price and facet reads. BetMGM option ids match the fixture-view body, including HomeTeam and AwayTeam. A blocked or empty read says which step failed and does not offer Analyze. The editor can set sport, league, both teams, the player, the market, the side, the line, the price, and the kickoff. Unchecking a leg changes the payout. Recent slips show the book, the leg count, whether the slip was read or analyzed, the time, and the headline. On a narrow rail the link is Parlays.
+
 ## 2026-12-02T00:10:31Z
 
 Parlay intelligence is a new browser page at `/parlay-intelligence`. Paste a DraftKings, Hard Rock Bet, BetMGM, or FanDuel share link and Load slip shows the legs, prices, and parlay math before any model call. Unchecking a leg recalculates the payout in the browser. Analyze parlay grades every leg with Jev or Tail-Jev, including underdogs, spreads, totals, and props, and writes the slip under `runs/parlay-intelligence/`. That folder stays inside gitignored `runs/`. The page does not take `runs/slate.lock` or rewrite `runs/last-run.json`. The 0.60 and 0.80 slate gates are unchanged. A supported verdict at 0.80 or better is still Good pick. Share links are https-only, allowlisted to those four books, and tracking parameters are stripped before the slip is saved.

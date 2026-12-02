@@ -5,6 +5,14 @@ import { bookFromHostname } from '../shared/share-link.js';
 
 const TIMEOUT_MS = 12_000;
 
+const EXTRA_HOSTS = ['hardrocksportsbook.com'];
+
+export function captureHostAllowed(hostname: string) {
+  if (bookFromHostname(hostname)) return true;
+  const host = hostname.trim().toLowerCase().replace(/\.$/, '');
+  return EXTRA_HOSTS.some((suffix) => host === suffix || host.endsWith(`.${suffix}`));
+}
+
 export async function playwrightState(): Promise<'present' | 'missing'> {
   try {
     const playwright = await import('playwright');
@@ -15,9 +23,11 @@ export async function playwrightState(): Promise<'present' | 'missing'> {
   }
 }
 
-export async function captureShareJson(href: string): Promise<unknown | null> {
+export type ShareCapture = { json: unknown | null; text: string };
+
+export async function captureSharePage(href: string): Promise<ShareCapture> {
   const url = new URL(href);
-  if (url.protocol !== 'https:' || !bookFromHostname(url.hostname)) return null;
+  if (url.protocol !== 'https:' || !captureHostAllowed(url.hostname)) return { json: null, text: '' };
   const playwright = await import('playwright');
   const browser = await playwright.chromium.launch({ headless: true });
   const found: unknown[] = [];
@@ -30,7 +40,7 @@ export async function captureShareJson(href: string): Promise<unknown | null> {
     await page.route('**/*', (route) => {
       try {
         const target = new URL(route.request().url());
-        if (target.protocol === 'https:' && bookFromHostname(target.hostname)) return route.continue();
+        if (target.protocol === 'https:' && captureHostAllowed(target.hostname)) return route.continue();
       } catch {
         // Drop a URL the browser could not parse.
       }
@@ -41,7 +51,7 @@ export async function captureShareJson(href: string): Promise<unknown | null> {
       if (!type.includes('json')) return;
       try {
         const host = new URL(response.url()).hostname;
-        if (!bookFromHostname(host)) return;
+        if (!captureHostAllowed(host)) return;
         const body = await response.json();
         if (looksLikeSlip(body)) found.push(body);
       } catch {
@@ -50,14 +60,41 @@ export async function captureShareJson(href: string): Promise<unknown | null> {
     });
     await page.goto(href, { waitUntil: 'domcontentloaded', timeout: TIMEOUT_MS });
     await page.waitForTimeout(1500);
-    return found.at(-1) ?? null;
+    const text = await page.locator('body').innerText().catch(() => '');
+    return { json: found.at(-1) ?? null, text };
   } finally {
     await browser.close();
   }
 }
 
-function looksLikeSlip(body: unknown) {
+export async function captureShareJson(href: string): Promise<unknown | null> {
+  const page = await captureSharePage(href);
+  return page.json ?? (page.text ? page.text : null);
+}
+
+export function looksLikeSlip(body: unknown) {
   if (!body || typeof body !== 'object') return false;
-  const record = body as { legs?: unknown; selections?: unknown; data?: { legs?: unknown; selections?: unknown } };
-  return Array.isArray(record.legs) || Array.isArray(record.selections) || Array.isArray(record.data?.legs) || Array.isArray(record.data?.selections);
+  const record = body as {
+    legs?: unknown;
+    selections?: unknown;
+    posts?: unknown;
+    content?: unknown;
+    fixture?: unknown;
+    fixtures?: unknown;
+    events?: unknown;
+    markets?: unknown;
+    data?: { legs?: unknown; selections?: unknown; betslip?: { selections?: unknown }; betSync?: { events?: unknown } };
+  };
+  if (Array.isArray(record.legs) || Array.isArray(record.selections) || Array.isArray(record.posts)) return true;
+  if (Array.isArray(record.fixtures) || record.fixture) return true;
+  if (Array.isArray(record.events) && (Array.isArray(record.markets) || Array.isArray(record.selections))) return true;
+  if (Array.isArray(record.content) && record.content.some((row) => isPair(row))) return true;
+  if (Array.isArray(record.data?.legs) || Array.isArray(record.data?.selections) || Array.isArray(record.data?.betslip?.selections)) return true;
+  return !!record.data?.betSync?.events;
+}
+
+function isPair(value: unknown) {
+  if (!value || typeof value !== 'object') return false;
+  const row = value as { marketId?: unknown; selectionId?: unknown };
+  return row.marketId != null && row.selectionId != null;
 }

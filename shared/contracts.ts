@@ -559,6 +559,7 @@ export const ParlayListSchema = Type.Object({
     book: SlipBookSchema,
     bookLabel: Type.String({ maxLength: 40 }),
     legCount: Type.Integer({ minimum: 0, maximum: 20 }),
+    pricedCount: Type.Integer({ minimum: 0, maximum: 20 }),
     createdAt: Type.String({ maxLength: 40 }),
     updatedAt: Type.String({ maxLength: 40 }),
     analyzed: Type.Boolean(),

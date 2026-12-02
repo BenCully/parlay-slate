@@ -1,0 +1,195 @@
+{
+  "indexed": "https://sportsbook.fanduel.com/addToBetslip?marketId[0]=717.200097614&selectionId[0]=237471",
+  "prices": [
+    {
+      "marketId": "717.200097614",
+      "turnInPlayEnabled": true,
+      "inplay": false,
+      "bspMarket": false,
+      "livePriceAvailable": true,
+      "guaranteedPriceAvailable": false,
+      "runnerDetails": [
+        {
+          "selectionId": 237471,
+          "runnerOrder": 10,
+          "winRunnerOdds": {
+            "trueOdds": {
+              "decimalOdds": {
+                "decimalOdds": 1.3125
+              },
+              "fractionalOdds": {
+                "numerator": 10,
+                "denominator": 32
+              }
+            },
+            "decimalDisplayOdds": {
+              "decimalOdds": 1.31
+            },
+            "fractionalDisplayOdds": {
+              "numerator": 10,
+              "denominator": 32
+            },
+            "americanDisplayOdds": {
+              "americanOdds": -320.0,
+              "americanOddsInt": -320
+            }
+          },
+          "handicap": 0.0,
+          "runnerStatus": "ACTIVE"
+        },
+        {
+          "selectionId": 237472,
+          "runnerOrder": 1010,
+          "winRunnerOdds": {
+            "trueOdds": {
+              "decimalOdds": {
+                "decimalOdds": 3.6
+              },
+              "fractionalOdds": {
+                "numerator": 26,
+                "denominator": 10
+              }
+            },
+            "decimalDisplayOdds": {
+              "decimalOdds": 3.6
+            },
+            "fractionalDisplayOdds": {
+              "numerator": 26,
+              "denominator": 10
+            },
+            "americanDisplayOdds": {
+              "americanOdds": 260.0,
+              "americanOddsInt": 260
+            }
+          },
+          "handicap": 0.0,
+          "runnerStatus": "ACTIVE"
+        }
+      ],
+      "eachwayAvailable": false,
+      "legTypes": [
+        "SIMPLE_SELECTION"
+      ],
+      "hasBPE": false,
+      "hasSGM": false,
+      "linkedMarketId": "1.266173984",
+      "betDelay": 3,
+      "rule4Deductions": [],
+      "marketStatus": "OPEN",
+      "bettingType": "FIXED_ODDS"
+    }
+  ],
+  "facet": {
+    "facets": [
+      {
+        "values": [
+          {
+            "key": {
+              "sportsbookMarketId": "717.200097614"
+            },
+            "cardinality": 1
+          }
+        ],
+        "totalResults": 1,
+        "type": "MARKET"
+      }
+    ],
+    "results": [
+      {
+        "eventId": 36372524,
+        "sportsbookMarketId": "717.200097614",
+        "competitionId": 10547864,
+        "eventTypeId": 7522
+      }
+    ],
+    "attachments": {
+      "sportsBookMarkets": {
+        "717.200097614": {
+          "marketId": "717.200097614",
+          "key": "SPORTSBOOK_MARKET:717.200097614",
+          "eventTypeId": 7522,
+          "eventId": 36372524,
+          "upperLevelEventId": 28049020,
+          "topLevelEventId": 28049020,
+          "numberOfUpperLevels": 1,
+          "competitionId": 10547864,
+          "marketName": "Moneyline",
+          "marketTime": "2026-12-05T02:40:00.000Z",
+          "canTurnInPlay": true,
+          "marketType": "MONEY_LINE",
+          "bspMarket": false,
+          "inPlay": false,
+          "sgmMarket": true,
+          "runners": [
+            {
+              "selectionId": 237471,
+              "handicap": 0.0,
+              "runnerName": "San Antonio Spurs",
+              "sortPriority": 1,
+              "result": {
+                "type": "AWAY"
+              },
+              "runnerStatus": "ACTIVE"
+            },
+            {
+              "selectionId": 237472,
+              "handicap": 0.0,
+              "runnerName": "Dallas Mavericks",
+              "sortPriority": 2,
+              "result": {
+                "type": "HOME"
+              },
+              "runnerStatus": "ACTIVE"
+            }
+          ],
+          "betDelay": 3,
+          "numberOfRunners": 2,
+          "numberOfActiveRunners": 2,
+          "numberOfWinners": 1,
+          "exchangeMarketId": "1.266173984",
+          "associatedMarkets": [
+            {
+              "eventId": 36372524,
+              "eventTypeId": 7522,
+              "externalMarketId": "42.629319836"
+            }
+          ],
+          "marketTypeName": "MONEY_LINE",
+          "marketLevels": [
+            "AVB_EVENT"
+          ],
+          "sortPriority": -9000,
+          "isSuperSubEnabled": false,
+          "isAccaFreezeEligible": false,
+          "isBetProtectEligible": false,
+          "bettingType": "ODDS",
+          "marketStatus": "OPEN",
+          "productType": "SPORTSBOOK"
+        }
+      },
+      "events": {
+        "36372524": {
+          "eventId": 36372524,
+          "key": "EVENT:36372524",
+          "name": "San Antonio Spurs @ Dallas Mavericks",
+          "eventTypeId": 7522,
+          "competitionId": 10547864,
+          "countryCode": "GB",
+          "timezone": "GMT",
+          "openDate": "2026-12-05T02:40:00.000Z",
+          "videoAvailable": false
+        }
+      },
+      "competitions": {
+        "10547864": {
+          "key": "COMP:10547864",
+          "name": "NBA",
+          "competitionId": 10547864,
+          "eventId": 28049020,
+          "eventTypeId": 7522,
+          "region": "USA"
+        }
+      }
+    }
+  }
+}

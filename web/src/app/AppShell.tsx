@@ -59,7 +59,12 @@ export function AppShell({ children }: { children: ReactNode }) {
               className={({ isActive }) => `${styles.navLink} ${isActive ? styles.active : ''}`}
               data-glass=""
             >
-              {link.label}
+              {link.to === '/parlay-intelligence' ? (
+                <>
+                  <span className={styles.navFull}>{link.label}</span>
+                  <span className={styles.navShort}>Parlays</span>
+                </>
+              ) : link.label}
             </NavLink>
           ))}
           <Button variant="ghost" className={styles.pause} aria-pressed={paused} onClick={togglePaused}>

@@ -33,10 +33,53 @@ export type DraftLeg = {
   book: string | null;
 };
 
+/** Visible slip lines from a page whose JSON could not be parsed. Each row stays editable. */
+export function renderedLegs(text: string, book: string): DraftLeg[] {
+  const legs: DraftLeg[] = [];
+  for (const line of text.split('\n')) {
+    const trimmed = line.trim();
+    const price = /(?:^|\s)([+−–-]?\d{2,5})$/.exec(trimmed);
+    if (!price?.[1]) continue;
+    const american = americanFrom(price[1]);
+    const label = trimmed.slice(0, trimmed.length - price[1].length).trim();
+    if (label.length < 3 || /cookie|sign in|log in/i.test(label)) continue;
+    legs.push({
+      selectionRef: null,
+      sport: null,
+      league: null,
+      oddsKey: null,
+      eventId: null,
+      matchup: 'Unknown matchup',
+      homeTeam: null,
+      awayTeam: null,
+      kickoff: null,
+      market: 'other',
+      statKey: null,
+      selectionLabel: label,
+      team: null,
+      player: null,
+      side: null,
+      point: null,
+      sharedAmericanPrice: american,
+      liveAmericanPrice: american,
+      sides: [],
+      status: 'needs-edit',
+      note: `${book} showed this line on the page. Add the league and confirm the price.`,
+      book,
+    });
+    if (legs.length >= 12) break;
+  }
+  return legs;
+}
+
 export function splitMatchup(name: string) {
   const text = name.trim();
   const at = text.split(/\s+@\s+/);
   if (at.length === 2) return { away: at[0]!.trim(), home: at[1]!.trim(), matchup: `${at[0]!.trim()} @ ${at[1]!.trim()}` };
+  const atWord = text.split(/\s+at\s+/i);
+  if (atWord.length === 2 && atWord[0] && atWord[1]) {
+    return { away: atWord[0].trim(), home: atWord[1].trim(), matchup: `${atWord[0].trim()} @ ${atWord[1].trim()}` };
+  }
   const vs = text.split(/\s+(?:vs\.?|v)\s+/i);
   if (vs.length === 2) return { home: vs[0]!.trim(), away: vs[1]!.trim(), matchup: `${vs[1]!.trim()} @ ${vs[0]!.trim()}` };
   const dash = text.split(/\s+-\s+/);
