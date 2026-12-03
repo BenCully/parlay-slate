@@ -112,7 +112,8 @@ async function getLegs(oddsKey: string, from: string, to: string, threeWay: bool
     const totals = totalMarket?.outcomes ?? [];
     const over = totals.find((outcome) => outcome.name === 'Over');
     const under = totals.find((outcome) => outcome.name === 'Under');
-    const total = over && under && typeof over.point === 'number' && typeof under.point === 'number'
+    // Both sides must carry the same line: mismatched points are not a total (R08).
+    const total = over && under && typeof over.point === 'number' && typeof under.point === 'number' && over.point === under.point
       ? { point: over.point, overPrice: over.price, underPrice: under.price }
       : null;
     /** Every book's quote for one selection, in book order. The winning book is left in. */

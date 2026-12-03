@@ -144,7 +144,11 @@ function parseOutcome(value: unknown): OddsOutcome {
   if (!value || typeof value !== 'object') throw new Error(unexpected);
   const row = value as Record<string, unknown>;
   const name = textOf(row.name);
-  if (!name || typeof row.price !== 'number' || !Number.isFinite(row.price)) throw new Error(unexpected);
+  // American odds are never below 100 in magnitude: a 0 or +/-1 price would
+  // read as a near-certain win, so it is corrupt (R08).
+  if (!name || typeof row.price !== 'number' || !Number.isFinite(row.price) || Math.abs(row.price) < 100) {
+    throw new Error(unexpected);
+  }
   const outcome: OddsOutcome = { name, price: row.price };
   if (row.point != null) {
     if (typeof row.point !== 'number' || !Number.isFinite(row.point)) throw new Error(unexpected);
@@ -168,7 +172,13 @@ function parseBook(value: unknown): OddsBook {
     const item = market as Record<string, unknown>;
     const marketKey = textOf(item.key);
     if (!marketKey || !Array.isArray(item.outcomes)) throw new Error(unexpected);
-    return { key: marketKey, outcomes: item.outcomes.map(parseOutcome) };
+    const outcomes = item.outcomes.map(parseOutcome);
+    // One market row carries each side once: a duplicated home outcome or a
+    // spread paired with itself is corrupt (R08). Alternate lines arrive as
+    // separate market rows, so this does not touch them.
+    const names = outcomes.map((outcome) => `${outcome.name}:${outcome.description ?? ''}`);
+    if (new Set(names).size !== names.length) throw new Error(unexpected);
+    return { key: marketKey, outcomes };
   });
   const title = textOf(row.title);
   return { key, ...(title ? { title } : {}), markets };
@@ -182,6 +192,8 @@ function parseEvent(value: unknown): OddsEvent {
   const home_team = textOf(row.home_team);
   const away_team = textOf(row.away_team);
   if (!id || !commence_time || !home_team || !away_team) throw new Error(unexpected);
+  // A kickoff that is not a real instant would poison every window check (R08).
+  if (!Number.isFinite(Date.parse(commence_time))) throw new Error(unexpected);
   if (row.bookmakers != null && !Array.isArray(row.bookmakers)) throw new Error(unexpected);
   const bookmakers = Array.isArray(row.bookmakers) ? row.bookmakers.map(parseBook) : [];
   return { id, commence_time, home_team, away_team, bookmakers };
@@ -559,6 +571,16 @@ function familyBody(body: unknown, request: string): unknown | null {
   return body;
 }
 
+/** A saved body that no longer parses is a corrupt cache, not a network
+ *  problem: the message names the cache and there is still no fetch (R08). */
+function parseSavedBody(body: unknown): OddsEvent[] | OddsEvent {
+  try {
+    return parseOddsBody(body);
+  } catch {
+    throw new Error('The saved odds cache is corrupt: Odds API returned an unexpected payload. Re-run with --fresh or delete the saved file.');
+  }
+}
+
 export async function oddsGet(url: string, _init?: RequestInit, options?: { cacheOnly?: boolean }): Promise<OddsResponse> {
   const source = oddsRequestSource(url);
   const identity = oddsRequestKey(url);
@@ -566,7 +588,7 @@ export async function oddsGet(url: string, _init?: RequestInit, options?: { cach
     const hit = await readReplay(identity.request, source);
     if (!hit) throw new Error(await replayMissError(identity.request, source));
     await appendQuota(quotaEntry(identity.request, 'cached', null));
-    return { body: parseOddsBody(hit.body), remaining: null, cached: true, savedAt: hit.savedAt, omitted: hit.omitted };
+    return { body: parseSavedBody(hit.body), remaining: null, cached: true, savedAt: hit.savedAt, omitted: hit.omitted };
   }
   const file = `${cacheDir()}/${oddsCacheName(identity.hash, source)}`;
   if (!cacheBypass()) {
@@ -576,7 +598,7 @@ export async function oddsGet(url: string, _init?: RequestInit, options?: { cach
     const hit = exact ?? (narrowed == null ? null : { ...family!, body: narrowed });
     if (hit) {
       await appendQuota(quotaEntry(identity.request, 'cached', null));
-      return { body: parseOddsBody(hit.body), remaining: null, cached: true, savedAt: hit.savedAt, omitted: hit.omitted };
+      return { body: parseSavedBody(hit.body), remaining: null, cached: true, savedAt: hit.savedAt, omitted: hit.omitted };
     }
   }
   if (options?.cacheOnly) return { body: null, remaining: null, cached: false, savedAt: '', skipped: true };

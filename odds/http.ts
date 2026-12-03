@@ -19,15 +19,22 @@ export class BookError extends Error {
   }
 }
 
-/** American price. A unicode minus (U+2212) counts as a hyphen. A plus sign is dropped. */
+/** American price. A unicode minus (U+2212) counts as a hyphen. A plus sign is dropped.
+ *  American odds are never below 100 in magnitude, so anything else is a
+ *  malformed display value and reads as no price (R08). */
 export function americanPrice(raw: unknown): number | null {
-  if (typeof raw === 'number' && Number.isFinite(raw)) return Math.round(raw);
-  if (typeof raw !== 'string') return null;
-  const text = raw.trim().replace(/\u2212/g, '-').replace(/^\+/, '');
-  if (!text || text === '-') return null;
-  const value = Number(text);
-  if (!Number.isFinite(value)) return null;
-  return Math.round(value);
+  let value: number | null = null;
+  if (typeof raw === 'number' && Number.isFinite(raw)) value = raw;
+  if (typeof raw === 'string') {
+    const text = raw.trim().replace(/\u2212/g, '-').replace(/^\+/, '');
+    if (text && text !== '-') {
+      const parsed = Number(text);
+      if (Number.isFinite(parsed)) value = parsed;
+    }
+  }
+  if (value == null) return null;
+  const rounded = Math.round(value);
+  return Math.abs(rounded) >= 100 ? rounded : null;
 }
 
 /** True when a kickoff is inside the Odds API window: from <= kickoff < to.

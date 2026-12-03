@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-03T23:20:06Z
+
+R08 landed: the odds boundary validates domain values, not only object shape. A price under 100 in magnitude — including a plain `0` or `+1`, which used to read as implied probability 1 — is now corrupt: the shared `americanPrice` helper drops it and the payload parser rejects it. A commence time that is not a real instant, a duplicated home outcome, and a spread paired with itself are corrupt too, while alternate prop lines in separate market rows stay valid. A total is only quoted when over and under carry the same point; mismatched or one-sided totals fall back to the existing no-line row. A corrupt saved body on a cache hit or an `odds=` replay now names the cache and still never fetches, and a malformed favored book is omitted with a safe diagnostic so a valid later book prices the slate.
+
 ## 2026-12-03T23:06:13Z
 
 R07 landed: one canonical event identity for merges and tickets. Merge buckets now fold accents, punctuation, and the alias table, so book spelling differences such as `LA Clippers` and `Los Angeles Clippers` merge into one event that keeps both books, and swapped home/away listings merge instead of splitting. Tickets and the board's games count dedupe on that canonical key instead of the display phrase, so duplicate alias listings of one game can never become two legs of the same ticket, while Formula 1 keeps one key per driver selection so same-race tickets stay allowed. Different leagues, doubleheaders, and the same two teams on different dates stay apart, and the existing doubleheader and merged-id behavior is unchanged.

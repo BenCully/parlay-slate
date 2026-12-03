@@ -674,3 +674,112 @@ test('duplicate alias listings of one game never pair into one ticket (R07)', as
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('mismatched total points are not a total, and matching ones still are (R08)', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-r08-`);
+  const previousDir = process.env.ODDS_CACHE_DIR;
+  const previousCache = process.env.ODDS_CACHE;
+  const previousSource = process.env.ODDS_SOURCE;
+  const previousUrl = process.env.AUTOJEV_URL;
+  const previousKey = process.env.AUTOJEV_API_KEY;
+  const original = globalThis.fetch;
+  const kickoff = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const { from, to } = easternRange(easternDay(kickoff));
+  const commence = oddsStamp(kickoff.toISOString());
+  const oddsKey = 'americanfootball_nfl';
+  const url = `https://api.the-odds-api.com/v4/sports/${oddsKey}/odds?regions=us&markets=h2h,spreads,totals&oddsFormat=american&commenceTimeFrom=${from}&commenceTimeTo=${to}`;
+  process.env.ODDS_CACHE_DIR = dir;
+  process.env.ODDS_CACHE = '1';
+  process.env.ODDS_SOURCE = 'the-odds-api';
+  process.env.AUTOJEV_URL = 'http://stub/v1';
+  process.env.AUTOJEV_API_KEY = 'r08-stub-key';
+  setOddsReplay(null);
+  setOddsFresh(false);
+  selectDecisionModel('tail-jev');
+  const game = (id: string, favorite: string, underdog: string, overPoint: number, underPoint: number | null) => ({
+    id,
+    commence_time: commence,
+    home_team: favorite,
+    away_team: underdog,
+    bookmakers: [{
+      key: 'fanduel',
+      markets: [
+        { key: 'h2h', outcomes: [{ name: favorite, price: -300 }, { name: underdog, price: 240 }] },
+        {
+          key: 'totals',
+          outcomes: underPoint == null
+            ? [{ name: 'Over', price: -110, point: overPoint }]
+            : [
+              { name: 'Over', price: -110, point: overPoint },
+              { name: 'Under', price: -115, point: underPoint },
+            ],
+        },
+      ],
+    }],
+  });
+  const key = oddsRequestKey(url);
+  await writeFile(`${dir}/${key.hash}.json`, `${JSON.stringify({
+    savedAt: new Date().toISOString(),
+    remaining: null,
+    request: key.request,
+    body: [
+      game('bad-total', 'Mismatch Club', 'Mismatch Opp', 44, 45),
+      game('good-total', 'Matched Club', 'Matched Opp', 44, 44),
+      game('half-total', 'Half Club', 'Half Opp', 41, null),
+    ],
+  })}\n`);
+  globalThis.fetch = async (_input, init) => {
+    const body = JSON.parse(String(init?.body ?? '{}')) as {
+      questions?: { answer?: { type?: string } };
+    };
+    if (body.questions?.answer?.type === 'noul') {
+      return Response.json({ answers: { answer: { noul: 0.99 } } });
+    }
+    return Response.json({
+      answers: { answer: { choice: 'supported', probabilities: { supported: 0.85, contradicted: 0.05, unsupported: 0.1 } } },
+    });
+  };
+  const source: BoardSource = {
+    oddsKey,
+    unit: 'points',
+    query: 'Which NFL team is very likely to win this game?',
+    threeWay: false,
+    shortNames: false,
+    window: async () => ({ from, to, label: 'NFL test' }),
+    getBrief: async (leg) => ({
+      text: 'rel=0.99',
+      pick: side(leg.team),
+      opponent: side(leg.opponent),
+    }),
+    profile: null,
+    propsNote: 'No props in this test.',
+  };
+  try {
+    const board = await buildBoard(source, undefined);
+    const totals = (board.decisions ?? []).filter((decision) => decision.market === 'total' && decision.point != null);
+    assert.equal(totals.length, 1);
+    assert.equal(totals[0]?.team, 'Matched Club');
+    assert.equal(totals[0]?.point, 44);
+    assert.equal(totals[0]?.book, 'FanDuel');
+    // The mismatched and one-sided games keep a total row, but it is a
+    // no-line row, never a quote from a broken pair.
+    const noLine = (board.decisions ?? []).filter((decision) => decision.market === 'total' && decision.action === 'no-line');
+    assert.equal(noLine.length, 2);
+  } finally {
+    selectDecisionModel('jev');
+    setOddsReplay(null);
+    setOddsFresh(false);
+    globalThis.fetch = original;
+    if (previousDir == null) delete process.env.ODDS_CACHE_DIR;
+    else process.env.ODDS_CACHE_DIR = previousDir;
+    if (previousCache == null) delete process.env.ODDS_CACHE;
+    else process.env.ODDS_CACHE = previousCache;
+    if (previousSource == null) delete process.env.ODDS_SOURCE;
+    else process.env.ODDS_SOURCE = previousSource;
+    if (previousUrl == null) delete process.env.AUTOJEV_URL;
+    else process.env.AUTOJEV_URL = previousUrl;
+    if (previousKey == null) delete process.env.AUTOJEV_API_KEY;
+    else process.env.AUTOJEV_API_KEY = previousKey;
+    await rm(dir, { recursive: true, force: true });
+  }
+});

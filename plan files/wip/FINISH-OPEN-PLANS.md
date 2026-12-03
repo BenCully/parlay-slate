@@ -15,7 +15,7 @@ Not started. Update this table in the same turn as the work. A status edit in th
 | 1 | `review.md` (O-L4 only) | `finish-plans-12-03-26` | Done 2026-12-03T15:53:16Z, branch `finish-plans-12-03-26`, tip f7dd010 |
 | 2 | `APP-BUG-PLAN.md` | `finish-plans-12-03-26` | Done 2026-12-03T18:10:03Z, branch `finish-plans-12-03-26`, tip 4aed0da |
 | 3 | `WEB-UI-IMPROVEMENTS-PLAN.md` (rows 6, 7, 15, 21) | `finish-plans-12-03-26` | Done 2026-12-03T18:45:12Z, branch `finish-plans-12-03-26`, tip 24eda2a |
-| 4 | `PARLAY-SLATE-RELIABILITY-AND-DECISION-QUALITY-PLAN.md` | `finish-plans-12-03-26` | In progress on `finish-plans-12-03-26` (user override), pushed; batch 1 done (R01, R05, R09, R10, R11, R16, tip 3c09091); batch 2 in progress: R13, R02, R03, R04, R07 done 2026-12-03 (R13 tip e48dee2), R08 remains |
+| 4 | `PARLAY-SLATE-RELIABILITY-AND-DECISION-QUALITY-PLAN.md` | `finish-plans-12-03-26` | Batch 2 done 2026-12-03: R13, R02, R03, R04, R07, R08 at tip 993c0df (plus earlier R08 commit) on `finish-plans-12-03-26`, pushed. Batch 1 (R01, R05, R09, R10, R11, R16, tip 3c09091) done earlier. |
 | 5 | `FUTURE-IDEAS.md` (the remainder) | `future-ideas` | Not started |
 | 6 | `SECURITY-PLAN.md` (live checks only) | `security-plan` | Not started |
 | 7 | `REACT-WEB-APP-MIGRATION-PLAN.md` (W18 only) | `react-web-app-migration-plan` | Not started |

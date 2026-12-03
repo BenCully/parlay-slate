@@ -3249,3 +3249,145 @@ test('alias spellings, swapped sides, and dates keep one canonical event identit
     eventKeyOf('basketball_nhl', { home_team: 'LA Clippers', away_team: 'Sacramento Kings', commence_time: wednesday }),
   );
 });
+
+test('domain values are validated, not only object shape (R08)', () => {
+  const book = (outcomes: unknown[]) => [{
+    key: 'fanduel',
+    markets: [{ key: 'h2h', outcomes }],
+  }];
+  // A price of 0, a magnitude under 100, or a non-finite price reads as a
+  // near-certain win, so the body is corrupt.
+  for (const price of [0, 1, -1, 50, -99, Number.POSITIVE_INFINITY, Number.NaN]) {
+    assert.throws(() => parseOddsBody([oddsGame('bad-price', book([{ name: 'Home', price }]))]), /unexpected payload/);
+  }
+  // A kickoff that is not a real instant poisons every window check.
+  const badTime = oddsGame('bad-time');
+  (badTime as { commence_time: string }).commence_time = 'not-a-date';
+  assert.throws(() => parseOddsBody([badTime]), /unexpected payload/);
+  // A duplicated home outcome and a spread paired with itself are corrupt.
+  assert.throws(() => parseOddsBody([oddsGame('dup-home', book([
+    { name: 'Home', price: -150 }, { name: 'Home', price: 130 },
+  ]))]), /unexpected payload/);
+  assert.throws(() => parseOddsBody([oddsGame('self-spread', [{
+    key: 'fanduel',
+    markets: [{ key: 'spreads', outcomes: [
+      { name: 'Home', price: -110, point: -6.5 }, { name: 'Home', price: -110, point: 6.5 },
+    ] }],
+  }])]), /unexpected payload/);
+  // Alternate lines live in separate market rows and stay valid.
+  assert.doesNotThrow(() => parseOddsBody([oddsGame('alternates', [
+    {
+      key: 'fanduel',
+      markets: [
+        { key: 'player_points', outcomes: [{ name: 'Over', description: 'A Player', price: -110, point: 20.5 }] },
+        { key: 'player_points', outcomes: [{ name: 'Over', description: 'A Player', price: 120, point: 22.5 }] },
+      ],
+    },
+  ])]));
+});
+
+test('americanPrice drops prices below the American floor (R08)', async () => {
+  const { americanPrice } = await import('../odds/http.js');
+  assert.equal(americanPrice(0), null);
+  assert.equal(americanPrice(50), null);
+  assert.equal(americanPrice(-30), null);
+  assert.equal(americanPrice('EVEN'), null);
+  assert.equal(americanPrice(-110), -110);
+  assert.equal(americanPrice(100), 100);
+  assert.equal(americanPrice('+105'), 105);
+  assert.equal(americanPrice('\u2212150'), -150);
+});
+
+test('a corrupt replay save reports the cache and never fetches (R08)', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-replay-`);
+  const previousDir = process.env.ODDS_CACHE_DIR;
+  const previousSource = process.env.ODDS_SOURCE;
+  const original = globalThis.fetch;
+  process.env.ODDS_CACHE_DIR = dir;
+  process.env.ODDS_SOURCE = 'the-odds-api';
+  let fetched = 0;
+  globalThis.fetch = async () => {
+    fetched += 1;
+    throw new Error('odds fetch should not run');
+  };
+  const url = 'https://api.the-odds-api.com/v4/sports/icehockey_nhl/odds?regions=us&markets=h2h';
+  try {
+    await writeOdds(dir, url, new Date().toISOString(), { nope: true });
+    setOddsReplay(easternDay(new Date().toISOString()));
+    await assert.rejects(oddsGet(url), /corrupt/);
+    await assert.rejects(oddsGet(url), /unexpected payload/);
+    assert.equal(fetched, 0);
+  } finally {
+    setOddsReplay(null);
+    globalThis.fetch = original;
+    if (previousDir == null) delete process.env.ODDS_CACHE_DIR;
+    else process.env.ODDS_CACHE_DIR = previousDir;
+    if (previousSource == null) delete process.env.ODDS_SOURCE;
+    else process.env.ODDS_SOURCE = previousSource;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a malformed favored book loses to a valid later book (R08)', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-r08b-`);
+  const previousDir = process.env.ODDS_CACHE_DIR;
+  const previousSource = process.env.ODDS_SOURCE;
+  const previousCache = process.env.ODDS_CACHE;
+  const original = globalThis.fetch;
+  const game = {
+    id: 'mlb-8',
+    startDate: '2026-11-21T18:00:00Z',
+    fixtureType: 'PairGame',
+    stage: 'PreMatch',
+    isOpenForBetting: true,
+    competition: { name: { value: 'MLB' } },
+    participants: [
+      { name: { value: 'New York Yankees' }, properties: { type: 'HomeTeam' } },
+      { name: { value: 'Boston Red Sox' }, properties: { type: 'AwayTeam' } },
+    ],
+    optionMarkets: [{
+      name: { value: 'Moneyline' },
+      parameters: [
+        { key: 'MarketType', value: '2way' },
+        { key: 'Period', value: 'FullTime' },
+      ],
+      options: [
+        { name: { value: 'New York Yankees' }, price: { americanOdds: -150 }, status: 'Visible' },
+        { name: { value: 'Boston Red Sox' }, price: { americanOdds: 130 }, status: 'Visible' },
+      ],
+    }],
+  };
+  const url = 'https://api.the-odds-api.com/v4/sports/baseball_mlb/odds?regions=us&markets=h2h&oddsFormat=american';
+  process.env.ODDS_CACHE_DIR = dir;
+  process.env.ODDS_CACHE = '1';
+  delete process.env.ODDS_SOURCE;
+  globalThis.fetch = async (input) => {
+    const target = String(input);
+    // FanDuel answers with garbage; every other host is refused.
+    if (target.includes('fanduel')) return new Response('<html>no</html>');
+    throw new Error('book refused');
+  };
+  try {
+    holdBetMgmSport('23', [game]);
+    const result = await oddsGet(url);
+    const body = result.body as { id?: string }[];
+    // The valid later book still prices the slate.
+    assert.equal(Array.isArray(body), true);
+    assert.match(body[0]?.id ?? '', /mlb-8/);
+    const notes = (result.omitted ?? []).join(' ');
+    assert.match(notes, /FanDuel/);
+    // The diagnostics stay safe.
+    assert.equal(notes.includes('api.the-odds-api.com'), false);
+  } finally {
+    resetBookReads();
+    setOddsReplay(null);
+    globalThis.fetch = original;
+    if (previousDir == null) delete process.env.ODDS_CACHE_DIR;
+    else process.env.ODDS_CACHE_DIR = previousDir;
+    if (previousSource == null) delete process.env.ODDS_SOURCE;
+    else process.env.ODDS_SOURCE = previousSource;
+    if (previousCache == null) delete process.env.ODDS_CACHE;
+    else process.env.ODDS_CACHE = previousCache;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
