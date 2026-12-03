@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { RowDto, SlateDto } from '../../../shared/contracts.js';
-import { Badge } from '../components/Badge';
+import { Badge, type BadgeTone } from '../components/Badge';
 import { Button } from '../components/Button';
 import { DataNotice } from '../components/DataNotice';
 import { DetailDialog } from '../components/DetailDialog';
@@ -197,7 +197,7 @@ export function SlateView({
               <dd>{slate.provenance === 'legacy' ? 'Stored text' : slate.provenance === 'mixed' ? 'Mixed records' : 'Structured'}</dd>
             </div>
           </dl>
-          <CountStrip slate={slate} />
+          <CountStrip slate={slate} action={action} onAction={onAction} />
           {actions ? <div className={styles.tools}>{actions}</div> : null}
         </div>
         {showScene ? (
@@ -335,23 +335,43 @@ export function SlateView({
   );
 }
 
-function CountStrip({ slate }: { slate: SlateDto }) {
+function CountStrip({ slate, action, onAction }: { slate: SlateDto; action: string; onAction: (value: string) => void }) {
   if (slate.counts.legacy) return <p className={styles.unknown}>Run-wide counts: Not recorded</p>;
   const items = [
     ['Take', slate.counts.take, 'take'],
     ['Lean', slate.counts.lean, 'lean'],
     ['Pass', slate.counts.pass, 'pass'],
-    ['No call', slate.counts.noCall, 'call'],
+    ['No call', slate.counts.noCall, 'no-call'],
     ['Tickets', slate.counts.tickets, 'neutral'],
   ] as const;
+  const badgeTone: Record<(typeof items)[number][2], BadgeTone> = { take: 'take', lean: 'lean', pass: 'pass', 'no-call': 'call', neutral: 'neutral' };
   return (
     <ul className={styles.counts} aria-label="Run-wide counts">
-      {items.map(([label, value, tone]) => (
-        <li key={label} className={styles.count} data-glass="still">
-          <Badge tone={tone === 'neutral' ? 'neutral' : tone}>{label}</Badge>
-          <span>{value == null ? 'Not recorded' : value}</span>
-        </li>
-      ))}
+      {items.map(([label, value, id]) => {
+        if (id === 'neutral') {
+          return (
+            <li key={label} className={styles.count} data-glass="still">
+              <Badge tone="neutral">{label}</Badge>
+              <span>{value == null ? 'Not recorded' : value}</span>
+            </li>
+          );
+        }
+        const pressed = action === id;
+        return (
+          <li key={label} className={styles.count} data-glass="still">
+            {/* The chip sets the action select; a second press clears it. */}
+            <button
+              type="button"
+              className={styles.countChip}
+              aria-pressed={pressed}
+              onClick={() => onAction(pressed ? '' : id)}
+            >
+              <Badge tone={badgeTone[id]}>{label}</Badge>
+              <span>{value == null ? 'Not recorded' : value}</span>
+            </button>
+          </li>
+        );
+      })}
     </ul>
   );
 }

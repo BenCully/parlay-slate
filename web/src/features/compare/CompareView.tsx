@@ -9,7 +9,7 @@ import { MOTION, fadeRise } from '../../motion/animate';
 import { useMotion } from '../../motion/preferences';
 import shell from '../../styles/ui.module.css';
 import { compare, runs } from '../../app/api';
-import { displayTimeZone, savedClock, shortPercent } from '../format';
+import { dayLabel, displayTimeZone, savedClock, shortPercent } from '../format';
 import { CrestMark } from '../slate/Crest';
 import { crestsInLabel } from '../slate/crests';
 import styles from './compare.module.css';
@@ -38,7 +38,6 @@ export function ComparePage() {
     queryFn: () => compare(left, right),
     enabled: Boolean(left && right),
   });
-
   useEffect(() => {
     setShown(PAGE);
   }, [left, right]);
@@ -47,6 +46,40 @@ export function ComparePage() {
     if (regionRef.current && query.data) fadeRise(regionRef.current, resolved);
   }, [query.data, resolved]);
 
+  // Rows group under a heading per sport and league. Groups keep their row
+  // order, and Show more appends whole groups rather than splitting a league.
+  const groups = useMemo(() => {
+    const rows = query.data?.rows ?? [];
+    const map = new Map<string, CompareDto['rows']>();
+    const order: string[] = [];
+    for (const row of rows) {
+      const sport = row.left?.sport ?? row.right?.sport ?? 'Not recorded';
+      const league = row.left?.league ?? row.right?.league ?? 'Not recorded';
+      const key = `${sport}\u0000${league}`;
+      if (!map.has(key)) {
+        map.set(key, []);
+        order.push(key);
+      }
+      map.get(key)!.push(row);
+    }
+    return order.map((key) => {
+      const [sport, league] = key.split('\u0000');
+      return { sport: sport!, league: league!, rows: map.get(key)! };
+    });
+  }, [query.data]);
+  const visible = useMemo(() => {
+    const out: typeof groups = [];
+    let count = 0;
+    for (const group of groups) {
+      out.push(group);
+      count += group.rows.length;
+      if (count >= shown) break;
+    }
+    return out;
+  }, [groups, shown]);
+  const visibleRows = visible.reduce((sum, group) => sum + group.rows.length, 0);
+  const totalRows = query.data?.rows.length ?? 0;
+
   return (
     <section className={shell.scrollPage}>
       <h1 className={shell.pageTitle}>Compare</h1>
@@ -54,17 +87,18 @@ export function ComparePage() {
       {list.isPending ? <Skeleton variant="form" label="Loading history." /> : null}
       {list.isError ? <Retry label="Saved runs could not be read." onRetry={() => void list.refetch()} /> : null}
       {list.isFetchNextPageError ? <Retry label="Older runs could not be read." onRetry={() => void list.fetchNextPage()} /> : null}
+      {allRuns.length && (!left || !right) ? <p className={shell.help}>Choose a left run and a right run.</p> : null}
       <form className={styles.filters}>
         <label>Left
           <select data-glass="sunken" value={left} onChange={(event) => setLeft(event.target.value)} aria-label="Left run">
             <option value="">Choose</option>
-            {allRuns.filter((run) => !run.invalid).map((run) => <option key={run.id} value={run.id}>{runOption(run.modelLabel, run.savedAt)}</option>)}
+            {allRuns.filter((run) => !run.invalid).map((run) => <option key={run.id} value={run.id}>{runOption(run.modelLabel, run.savedAt, run.oddsDay, run.id)}</option>)}
           </select>
         </label>
         <label>Right
           <select data-glass="sunken" value={right} onChange={(event) => setRight(event.target.value)} aria-label="Right run">
             <option value="">Choose</option>
-            {allRuns.filter((run) => !run.invalid).map((run) => <option key={run.id} value={run.id}>{runOption(run.modelLabel, run.savedAt)}</option>)}
+            {allRuns.filter((run) => !run.invalid).map((run) => <option key={run.id} value={run.id}>{runOption(run.modelLabel, run.savedAt, run.oddsDay, run.id)}</option>)}
           </select>
         </label>
       </form>
@@ -78,21 +112,27 @@ export function ComparePage() {
           style={{ transition: `opacity ${MOTION.filter}ms var(--ease-out)` }}
         >
           {query.data.inputMismatch.map((line) => <p key={line}>{line}</p>)}
+          {query.data.inputMismatch.map((line) => <p key={line}>{line}</p>)}
           <p className={styles.agreement}>{agreementText(query.data.agreement)}</p>
           <div className={styles.list}>
-            {query.data.rows.slice(0, shown).map((row) => (
-              <article key={row.key} className={styles.card} data-glass="">
-                <Badge>{stateLabel(row.state)}</Badge>
-                <p className={styles.note}>{row.note}</p>
-                <div className={styles.pair}>
-                  <CompareSide title="Left" label={row.left?.label} action={row.left?.action} price={row.left?.priceText} />
-                  <CompareSide title="Right" label={row.right?.label} action={row.right?.action} price={row.right?.priceText} />
-                </div>
-              </article>
+            {visible.map((group) => (
+              <section key={`${group.sport}\u0000${group.league}`} className={styles.group} aria-label={`${group.sport} · ${group.league}`}>
+                <h2 className={styles.groupHead}>{group.sport} · {group.league}</h2>
+                {group.rows.map((row) => (
+                  <article key={row.key} className={styles.card} data-glass="">
+                    <Badge>{stateLabel(row.state)}</Badge>
+                    <p className={styles.note}>{row.note}</p>
+                    <div className={styles.pair}>
+                      <CompareSide title="Left" label={row.left?.label} action={row.left?.action} price={row.left?.priceText} />
+                      <CompareSide title="Right" label={row.right?.label} action={row.right?.action} price={row.right?.priceText} />
+                    </div>
+                  </article>
+                ))}
+              </section>
             ))}
           </div>
-          <p className={shell.help}>Showing {Math.min(shown, query.data.rows.length)} of {query.data.rows.length}.</p>
-          {shown < query.data.rows.length ? <Button variant="ghost" onClick={() => setShown((value) => value + PAGE)}>Show more</Button> : null}
+          <p className={shell.help}>Showing {visibleRows} of {totalRows}.</p>
+          {visibleRows < totalRows ? <Button variant="ghost" onClick={() => setShown((value) => value + PAGE)}>Show more</Button> : null}
         </div>
       ) : null}
     </section>
@@ -112,9 +152,14 @@ function stateLabel(state: CompareDto['rows'][number]['state']) {
   return STATE_LABEL[state];
 }
 
-function runOption(model: string | null, savedAt: string | null) {
+function runOption(model: string | null, savedAt: string | null, oddsDay: string | null, id: string) {
   const clock = savedAt ? savedClock(savedAt, displayTimeZone()) : 'time not recorded';
-  return `${model ?? 'Saved'} · ${clock}`;
+  // Two runs in the same minute look the same, so the option also names the
+  // odds day and the last four characters of the id.
+  const parts = [model ?? 'Saved', clock];
+  if (oddsDay) parts.push(`odds ${dayLabel(oddsDay)}`);
+  parts.push(id.slice(-4));
+  return parts.join(' · ');
 }
 
 function CompareSide({ title, label, action, price }: { title: string; label?: string | null; action?: string | null; price?: string | null }) {

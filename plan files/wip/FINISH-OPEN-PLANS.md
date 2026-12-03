@@ -14,7 +14,7 @@ Not started. Update this table in the same turn as the work. A status edit in th
 | --- | --- | --- | --- |
 | 1 | `review.md` (O-L4 only) | `finish-plans-12-03-26` | Done 2026-12-03T15:53:16Z, branch `finish-plans-12-03-26`, tip f7dd010 |
 | 2 | `APP-BUG-PLAN.md` | `finish-plans-12-03-26` | Done 2026-12-03T18:10:03Z, branch `finish-plans-12-03-26`, tip 4aed0da |
-| 3 | `WEB-UI-IMPROVEMENTS-PLAN.md` (rows 6, 7, 15, 21) | `web-ui-improvements-plan` | Not started |
+| 3 | `WEB-UI-IMPROVEMENTS-PLAN.md` (rows 6, 7, 15, 21) | `web-ui-improvements-plan` | In progress on `finish-plans-12-03-26` (user override: all plans on this branch): rows 6, 7, 15, 21 |
 | 4 | `PARLAY-SLATE-RELIABILITY-AND-DECISION-QUALITY-PLAN.md` | `reliability-and-decision-quality-plan` | Not started |
 | 5 | `FUTURE-IDEAS.md` (the remainder) | `future-ideas` | Not started |
 | 6 | `SECURITY-PLAN.md` (live checks only) | `security-plan` | Not started |

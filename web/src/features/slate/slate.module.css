@@ -103,6 +103,32 @@
   white-space: nowrap;
 }
 
+/* The chip is a button so it can set the action filter. It keeps the pill
+   look and shows the pressed state with the same tint the filters use. */
+.countChip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  margin: -4px -10px -4px -4px;
+  padding: 4px 10px 4px 4px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.countChip[aria-pressed='true'] {
+  background: color-mix(in oklab, var(--accent, #7ce3c8) 18%, transparent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .countChip:hover { background: color-mix(in oklab, var(--accent, #7ce3c8) 12%, transparent); }
+}
+
 .unknown { margin: 14px 0 0; color: var(--muted); font-size: 14px; }
 
 .sceneSlot { height: 276px; min-width: 0; }

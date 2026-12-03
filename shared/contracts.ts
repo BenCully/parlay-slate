@@ -311,6 +311,8 @@ const CompareSideSchema = Type.Object({
   model: nul(Type.String({ maxLength: 40 })),
   oddsDay: nul(Type.String({ maxLength: 40 })),
   provenance: Type.Union([Type.Literal('structured'), Type.Literal('legacy'), Type.Literal('mixed')]),
+  sport: nul(Type.String({ maxLength: 80 })),
+  league: nul(Type.String({ maxLength: 80 })),
 }, { additionalProperties: false });
 
 export const CompareSchema = Type.Object({
@@ -340,6 +342,8 @@ export const CompareSchema = Type.Object({
       priceText: nul(Type.String({ maxLength: 20 })),
       lineText: nul(Type.String({ maxLength: 80 })),
       confidence: nul(Type.Number()),
+      sport: nul(Type.String({ maxLength: 80 })),
+      league: nul(Type.String({ maxLength: 80 })),
     }, { additionalProperties: false })),
     right: nul(Type.Object({
       label: Type.String({ maxLength: 240 }),
@@ -347,6 +351,8 @@ export const CompareSchema = Type.Object({
       priceText: nul(Type.String({ maxLength: 20 })),
       lineText: nul(Type.String({ maxLength: 80 })),
       confidence: nul(Type.Number()),
+      sport: nul(Type.String({ maxLength: 80 })),
+      league: nul(Type.String({ maxLength: 80 })),
     }, { additionalProperties: false })),
   }, { additionalProperties: false })),
 }, { additionalProperties: false });

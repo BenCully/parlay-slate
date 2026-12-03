@@ -218,6 +218,22 @@ describe('SlateRoute', () => {
     expect(await screen.findByText('1 shown')).toBeTruthy();
   });
 
+  it('sets the action filter from a count chip and clears it on a second press', async () => {
+    const user = userEvent.setup();
+    api.slate.mockResolvedValue(oneLeagueSlate());
+    renderRouteAt('');
+    expect(await screen.findByText('1 shown')).toBeTruthy();
+    const takeChip = screen.getAllByRole('button', { name: /Take/ }).find((el) => el.className.includes('countChip'));
+    expect(takeChip).toBeTruthy();
+    expect(takeChip!.getAttribute('aria-pressed')).toBe('false');
+    await user.click(takeChip!);
+    const select = screen.getByLabelText('Action') as HTMLSelectElement;
+    expect(select.value).toBe('take');
+    expect(takeChip!.getAttribute('aria-pressed')).toBe('true');
+    await user.click(takeChip!);
+    expect((screen.getByLabelText('Action') as HTMLSelectElement).value).toBe('');
+  });
+
   it('returns the board scroller to the top when a filter changes', async () => {
     const user = userEvent.setup();
     api.slate.mockResolvedValue(oneLeagueSlate());

@@ -128,7 +128,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className={styles.workspace}>
             {boot.isError ? <p className={styles.banner} data-pane="" role="alert">The API is disconnected. Start it with npm run dev:web or npm run web.</p> : null}
             {active && !onActiveRun ? (
-              <div className={styles.banner} data-pane="" role="status">
+              <div className={`${styles.banner} ${styles.bannerRun}`} data-pane="" role="status">
                 <div>
                   <span>A run is in progress. Opening this page did not start it.</span>
                   {workingLabel ? <p className={styles.bannerSport}>{workingLabel}</p> : null}

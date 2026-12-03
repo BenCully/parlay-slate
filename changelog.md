@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-03T18:45:12Z
+
+Four web-ui rows landed on top of the bug-plan findings. The run-wide count chips (Take, Lean, Pass, No call) are buttons that set the action select, with `aria-pressed` when the chip matches and a second press clearing it; the Tickets chip stays text. Compare explains itself with `Choose a left run and a right run.` while a select is empty, and each run option now names the odds day and the last four characters of the id so two runs in the same minute differ. Compare rows group under a `Sport · League` heading — each compare side carries the sport and league its row came from — and Show more appends whole groups rather than splitting a league; agreement math is unchanged. The in-progress banner is sticky under the phone rail below 800 px, reading the measured `--rail-h` the rail publishes, and stays at the top of the content on the sidebar.
+
 ## 2026-12-03T18:10:03Z
 
 The APP-BUG-PLAN findings landed (1–23). Behavior changes, grouped:
