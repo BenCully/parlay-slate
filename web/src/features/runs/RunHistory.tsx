@@ -1,11 +1,19 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
+import type { RunSummaryDto } from '../../../../shared/contracts.js';
 import { Button } from '../../components/Button';
 import { Retry } from '../../components/Retry';
 import { Skeleton } from '../../components/Skeleton';
 import shell from '../../styles/ui.module.css';
 import { runs } from '../../app/api';
-import { savedClock } from '../format';
+import { CopyButton } from '../../components/CopyButton';
+import { dayLabel, savedClock } from '../format';
+
+// The card leads with the day: the odds day when the save has one, else the saved clock. The source closes it.
+function cardTitle(run: RunSummaryDto) {
+  const day = run.oddsDay ? dayLabel(run.oddsDay) : run.savedAt ? savedClock(run.savedAt) : 'time not recorded';
+  return `${day} · ${run.modelLabel ?? 'Saved'} · ${run.sourceLabel ?? 'Source not recorded'}`;
+}
 
 export function RunsPage() {
   const query = useInfiniteQuery({
@@ -29,12 +37,15 @@ export function RunsPage() {
         <div className={`${shell.stack} ${shell.cardScroll}`}>
           {items.map((run) => (
             <article key={run.id} className={`${shell.rowCard} ${shell.runCard}`} data-glass="">
-              <h2 className={shell.sectionTitle}>{run.modelLabel ?? 'Saved'} · {run.savedAt ? savedClock(run.savedAt) : (run.oddsDay ?? 'time not recorded')}</h2>
-              <p>{run.status} · {run.scopeLabel} · {run.sourceLabel ?? 'Source not recorded'}</p>
+              <h2 className={shell.sectionTitle}>{cardTitle(run)}</h2>
+              <p>{run.status} · {run.scopeLabel}</p>
               <p className={shell.help}>
                 {run.alias ? `Alias ${run.alias}` : 'Immutable id'} · {run.immutable ? 'kept' : 'current alias'}
               </p>
-              <p className={shell.idLine}>{run.id}</p>
+              <p className={shell.idLine}>
+                {run.id}
+                <CopyButton text={run.id} label="Copy id" />
+              </p>
               <p className={shell.help}>{run.usageKnown ? 'Usage recorded' : 'Usage not recorded'}</p>
               {run.invalid ? <p className={shell.error}>This file is corrupt.</p> : (
                 <Button variant="ghost" className={shell.openRun} onClick={() => navigate(`/runs/${run.id}`)}>Open</Button>

@@ -7,12 +7,14 @@ export function DetailDialog({
   open,
   titleId,
   title,
+  meta,
   onClose,
   children,
 }: {
   open: boolean;
   titleId: string;
   title: ReactNode;
+  meta?: ReactNode;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -64,9 +66,21 @@ export function DetailDialog({
 
   if (!open) return null;
   return (
-    <dialog ref={ref} className={styles.dialog} data-pane="" aria-labelledby={titleId}>
+    <dialog
+      ref={ref}
+      className={styles.dialog}
+      data-pane=""
+      aria-labelledby={titleId}
+      onClick={(event) => {
+        // A click on the backdrop is a click on the dialog element itself, so the target is the dialog.
+        if (event.target === ref.current) closeRef.current();
+      }}
+    >
       <div className={styles.head}>
-        <div className={styles.heading}>{title}</div>
+        <div className={styles.heading}>
+          {title}
+          {meta ? <div className={styles.headMetaSlot}>{meta}</div> : null}
+        </div>
         <button type="button" className={styles.close} data-glass="still" onClick={() => closeRef.current()}>Close</button>
       </div>
       <div className={styles.body}>{children}</div>

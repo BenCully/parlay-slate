@@ -14,6 +14,7 @@ export function OddsPage() {
   return (
     <section className={`${shell.scrollPage} ${shell.cardPage}`}>
       <h1 className={shell.pageTitle}>Saved odds</h1>
+      <p className={shell.help}>Opening a day fills the replay form and does not fetch prices. Reading this page does not call a book.</p>
       <div className={shell.cardFrame}>
         <div className={`${shell.stack} ${shell.cardScroll}`}>
           {query.data.days.map((day) => (

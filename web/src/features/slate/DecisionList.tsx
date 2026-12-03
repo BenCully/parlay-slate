@@ -18,6 +18,7 @@ export function DecisionList({
   staggerKey,
   league,
   sport,
+  query,
   onOpen,
 }: {
   label: string;
@@ -27,6 +28,7 @@ export function DecisionList({
   staggerKey: string;
   league: string;
   sport: string;
+  query: string;
   onOpen: (row: RowDto, trigger: HTMLButtonElement) => void;
 }) {
   const ref = useRef<HTMLElement>(null);
@@ -62,16 +64,17 @@ export function DecisionList({
             data-decision-row=""
             aria-haspopup="dialog"
             aria-expanded={selectedId === row.id}
+            aria-labelledby={`${row.id}-sel ${row.id}-act`}
             onClick={(event) => onOpen(row, event.currentTarget)}
           >
-            <span className={styles.selection}>
+            <span className={styles.selection} id={`${row.id}-sel`}>
               <CrestMark crests={rowCrests(row, league, sport)} />
-              <SelectionText text={rowTitle(row)} stored={row.legacy} />
+              <SelectionText text={rowTitle(row)} stored={row.legacy} query={query} />
             </span>
             <span className={styles.kick}>{row.legacy ? (row.dateText || 'Not recorded') : row.kickoffLabel}</span>
             <span className={styles.market}>{row.legacy ? (row.marketText || 'Not recorded') : marketLine(row)}</span>
             <span className={styles.price}>{row.legacy ? (row.lineText || 'Not recorded') : priceBook(row)}</span>
-            <span className={styles.action}><Badge tone={tone}>{row.legacy ? rowAction(row) : row.actionLabel}</Badge></span>
+            <span className={styles.action} id={`${row.id}-act`}><Badge tone={tone}>{row.legacy ? rowAction(row) : row.actionLabel}</Badge></span>
           </button>
         );
       })}
@@ -79,18 +82,33 @@ export function DecisionList({
   );
 }
 
-function SelectionText({ text, stored }: { text: string; stored: boolean }) {
+/** The one place the search matched, wrapped in a quiet lean mark. The comment is not on the row, so it never highlights. */
+function Hit({ text, query }: { text: string; query: string }) {
+  const needle = query.trim();
+  if (!needle) return <>{text}</>;
+  const at = text.toLowerCase().indexOf(needle.toLowerCase());
+  if (at < 0) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, at)}
+      <mark className={styles.hit}>{text.slice(at, at + needle.length)}</mark>
+      {text.slice(at + needle.length)}
+    </>
+  );
+}
+
+function SelectionText({ text, stored, query }: { text: string; stored: boolean; query: string }) {
   const at = text.split(/\s@\s/);
   return (
     <span className={styles.selectionText}>
       {stored ? <Badge>Stored</Badge> : null}
       {at.length === 2 ? (
         <span className={styles.match}>
-          <span>{at[0]}</span>
+          <span><Hit text={at[0]} query={query} /></span>
           <span className={styles.at}>@</span>
-          <span>{at[1]}</span>
+          <span><Hit text={at[1]} query={query} /></span>
         </span>
-      ) : <span className={styles.wrap}>{text}</span>}
+      ) : <span className={styles.wrap}><Hit text={text} query={query} /></span>}
     </span>
   );
 }

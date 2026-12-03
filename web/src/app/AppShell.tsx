@@ -5,6 +5,7 @@ import { RailWidget } from './RailWidget';
 import { fadeRise } from '../motion/animate';
 import { useMotion } from '../motion/preferences';
 import { bindSheen } from '../motion/sheen';
+import { useRunEvents } from '../features/runs/use-run-events';
 import styles from '../styles/ui.module.css';
 import { bootstrap, rememberSession } from './api';
 
@@ -28,6 +29,20 @@ const LINKS = [
   { to: '/settings', label: 'Settings', end: true, icon: 'settings' },
 ] as const;
 
+/** One line for the browser tab. A history run shows the short form of its id. */
+export function pageTitle(pathname: string): string {
+  if (pathname === '/') return 'Slate';
+  if (pathname.startsWith('/parlay-intelligence')) return 'Parlay intelligence';
+  if (pathname === '/runs') return 'Runs';
+  if (pathname === '/runs/new') return 'New run';
+  const run = /^\/runs\/([^/]+)$/.exec(pathname);
+  if (run) return `Run ${run[1].slice(-6)}`;
+  if (pathname === '/compare') return 'Compare';
+  if (pathname === '/saved-odds') return 'Saved odds';
+  if (pathname === '/settings') return 'Settings';
+  return 'Parlay Slate';
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const boot = useBootstrap();
   const location = useLocation();
@@ -35,6 +50,16 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { resolved } = useMotion();
   const active = boot.data?.activeRunId;
   const onActiveRun = Boolean(active && location.pathname === `/runs/${active}`);
+  // The banner names the sport while the worker moves. On the run page the page's own
+  // stream is already open, so the shell's stays closed.
+  const events = useRunEvents(active ?? '', Boolean(active) && !onActiveRun);
+  const workingLabel = events.progress.sport
+    ? `${events.progress.sport}${events.progress.league ? ` · ${events.progress.league}` : ''}`
+    : null;
+
+  useEffect(() => {
+    document.title = `${pageTitle(location.pathname)} · Parlay Slate`;
+  }, [location.pathname]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -89,7 +114,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             {boot.isError ? <p className={styles.banner} data-pane="" role="alert">The API is disconnected. Start it with npm run dev:web or npm run web.</p> : null}
             {active && !onActiveRun ? (
               <div className={styles.banner} data-pane="" role="status">
-                <span>A run is in progress. Opening this page did not start it.</span>
+                <div>
+                  <span>A run is in progress. Opening this page did not start it.</span>
+                  {workingLabel ? <p className={styles.bannerSport}>{workingLabel}</p> : null}
+                </div>
                 <NavLink className={styles.navLink} data-glass="" to={`/runs/${active}`}>Attach to run</NavLink>
               </div>
             ) : null}

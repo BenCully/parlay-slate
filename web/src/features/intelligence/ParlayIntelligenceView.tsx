@@ -9,6 +9,7 @@ import { ApiError, analyzeParlaySlip, deleteParlaySlip, getParlaySlip, listParla
 import { useBootstrap } from '../../app/AppShell';
 import { Badge, type BadgeTone } from '../../components/Badge';
 import { Button } from '../../components/Button';
+import { CopyButton } from '../../components/CopyButton';
 import shell from '../../styles/ui.module.css';
 import styles from './intelligence.module.css';
 
@@ -154,6 +155,20 @@ export function ParlayIntelligencePage() {
   const headline = display?.summary.overallHeadline ?? previewHeadline(quote);
   const analyzeName = analyzable ? 'Analyze parlay' : 'Analyze parlay, complete each checked leg first';
 
+  // Book, each checked leg, the combined price, and the fair chance, as one plain-text copy.
+  const summaryText = useMemo(() => {
+    if (!slip) return '';
+    const lines = [slip.bookLabel];
+    for (const leg of checkedLegs) {
+      if (!priced(leg)) continue;
+      const price = leg.effectiveAmericanPrice != null ? formatAmerican(leg.effectiveAmericanPrice) : null;
+      lines.push([leg.selectionLabel, price].filter(Boolean).join(' · '));
+    }
+    if (quote.calculatedAmerican != null) lines.push(`Combined ${formatAmerican(quote.calculatedAmerican)}`);
+    if (quote.fairCombinedWinProb != null) lines.push(`Fair hit chance ${formatPercent(quote.fairCombinedWinProb)}`);
+    return lines.join('\n');
+  }, [slip, checkedLegs, quote]);
+
   async function pasteClipboard() {
     try {
       const next = (await readClipboard()).trim();
@@ -172,7 +187,7 @@ export function ParlayIntelligencePage() {
     <section className={shell.scrollPage}>
       <div className={styles.header}>
         <div>
-          <h1 className={shell.pageTitle}>Parlay intelligence</h1>
+          <h1 className={shell.pageTitle}>{slip ? `Parlay intelligence · ${slip.bookLabel}` : 'Parlay intelligence'}</h1>
           <div className={styles.stripe} aria-hidden="true" />
           <p className={shell.help}>Paste a share link from DraftKings, Hard Rock Bet, BetMGM, or FanDuel. Previewing the slip is free. Analyzing picks uses Jev.</p>
         </div>
@@ -240,6 +255,7 @@ export function ParlayIntelligencePage() {
               {analyze.isPending ? 'Analyzing' : 'Analyze parlay'}
             </Button>
             <Button variant="ghost" type="button" onClick={() => navigate('/parlay-intelligence')}>Clear</Button>
+            {slip ? <CopyButton text={summaryText} label="Copy summary" /> : null}
             {selectedModel && !selectedModel.configured ? <p className={shell.help}>Set {selectedModel.missing.join(' and ')} in .env before {selectedModel.label} can analyze.</p> : null}
           </div>
           {!analyzable && !analyze.isPending ? <p className={shell.help}>Add a price to each checked leg before analyzing.</p> : null}

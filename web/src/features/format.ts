@@ -32,6 +32,14 @@ export function savedClock(value: string) {
   }).format(date);
 }
 
+/** A stored `YYYY-MM-DD` day, such as `Dec 1`. Values that are not a date stay as they are. */
+export function dayLabel(day: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return day;
+  const date = new Date(`${day}T12:00:00Z`);
+  if (Number.isNaN(date.getTime())) return day;
+  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(date);
+}
+
 export function shortPercent(rate: number) {
   return `${(rate * 100).toFixed(1)}%`;
 }
