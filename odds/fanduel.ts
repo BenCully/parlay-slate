@@ -714,7 +714,8 @@ async function outrightSlate(sportKey: string, sport: FanDuelSport, from: string
     if (!event.openDate) continue;
     const commence = Date.parse(event.openDate);
     if (from && commence < Date.parse(from)) continue;
-    if (to && commence > Date.parse(to)) continue;
+    // Half-open window: the next Eastern midnight is the next day (R09).
+    if (to && commence >= Date.parse(to)) continue;
     const found = byEvent.get(String(event.eventId)) ?? [];
     if (!found.length) continue;
     races.push({ event, openDate: event.openDate, markets: found });
@@ -771,7 +772,8 @@ export async function fanduelSlate(sportKey: string, from: string, to: string): 
     if (!event.openDate) continue;
     const commence = Date.parse(event.openDate);
     if (from && commence < Date.parse(from)) continue;
-    if (to && commence > Date.parse(to)) continue;
+    // Half-open window: the next Eastern midnight is the next day (R09).
+    if (to && commence >= Date.parse(to)) continue;
     const found = gameMarkets(byEvent.get(String(event.eventId)) ?? []);
     if (!found.h2h) continue;
     games.push({ event, h2h: found.h2h, spreads: found.spreads, totals: found.totals });
@@ -805,9 +807,9 @@ export async function fanduelSlate(sportKey: string, from: string, to: string): 
     const openDate = event.openDate ?? '';
     const raw = marketOutcomes(game.h2h, prices.get(String(game.h2h.marketId)), resolve);
     const { home, away } = eventSides(String(event.name ?? ''), raw, resolve);
-    const h2h = raw
-      .filter((outcome) => outcome.kind !== 'DRAW' && outcome.kind !== 'TIE')
-      .map((outcome) => ({ name: outcome.name, price: outcome.price }));
+    // The draw stays in the canonical h2h so FanDuel's three-way soccer market
+    // is complete and can win over a later book. Leg selection skips Draw.
+    const h2h = raw.map((outcome) => ({ name: outcome.name, price: outcome.price }));
     const extra = soccerLines.get(String(event.eventId));
     const spreadQuotes = game.spreads
       ? marketOutcomes(game.spreads, prices.get(String(game.spreads.marketId)), resolve)

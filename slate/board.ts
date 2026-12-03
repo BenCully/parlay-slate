@@ -15,6 +15,7 @@ import { actionFromVerdict, decisionRecord, ticketRecord } from './records.js';
 const MIN_IMPLIED = 0.6;
 const RERANK_TOP_K = 8;
 const RERANK_MIN = 0.6;
+const VERIFY_MIN = 0.8;
 
 type Quote = { point: number; price: number };
 
@@ -170,13 +171,26 @@ export function droppedCall(relevance: number | null, reason: DropReason, thing 
   return `Rerank scored the brief at ${formatRelevance(relevance)}, under 0.60, so the ${thing} was never checked. Left out.`;
 }
 
+/** Two decimals, unless rounding would move the score across the 0.80 gate
+ *  and the label would contradict the Take/Lean verb. */
+export function formatConfidence(value: number) {
+  const text = value.toFixed(2);
+  const shown = Number(text);
+  if ((shown >= VERIFY_MIN && value < VERIFY_MIN) || (shown < VERIFY_MIN && value >= VERIFY_MIN)) return value.toFixed(3);
+  return text;
+}
+
+/** The Decision label reads the verdict first. An unsupported or contradicted
+ *  check is a Pass at any confidence; only supported verdicts can say Ready
+ *  (0.80 cleared) or Review (short of it). */
 function decisionLabel(judgment: Judgment) {
   if (judgment.kind === 'missed') return 'No call';
   if (judgment.kind === 'dropped') {
     return judgment.relevance == null ? 'Dropped' : `Dropped ${formatRelevance(judgment.relevance)}`;
   }
-  const word = judgment.status === 'ready' ? 'Ready' : 'Review';
-  return `${word} ${judgment.confidence.toFixed(2)}`;
+  const confidence = formatConfidence(judgment.confidence);
+  if (judgment.verdict !== 'supported') return `Pass ${confidence}`;
+  return `${judgment.status === 'ready' ? 'Ready' : 'Review'} ${confidence}`;
 }
 
 function points(value: number) {
@@ -229,7 +243,7 @@ type Check = {
 };
 
 function gateSentence(check: Check, thing: string) {
-  const confidence = check.confidence.toFixed(2);
+  const confidence = formatConfidence(check.confidence);
   if (check.verdict === 'supported' && check.status === 'ready') return `Verify supports the ${thing} at ${confidence}, which clears 0.80.`;
   if (check.verdict === 'supported') return `Verify leans toward the ${thing} at ${confidence}, short of 0.80.`;
   if (check.verdict === 'contradicted') return `Verify says the brief cuts against the ${thing} at ${confidence}.`;
@@ -237,7 +251,7 @@ function gateSentence(check: Check, thing: string) {
 }
 
 function sideLabel(check: Check) {
-  const confidence = check.confidence.toFixed(2);
+  const confidence = formatConfidence(check.confidence);
   if (check.verdict === 'supported' && check.status === 'ready') return `Ready ${confidence}`;
   if (check.verdict === 'supported') return `Review ${confidence}`;
   return `Pass ${confidence}`;
@@ -285,11 +299,11 @@ function callSentence(judgment: Judgment, thing: string) {
   }
   if (judgment.kind === 'dropped') return droppedCall(judgment.relevance, judgment.reason, thing);
   if (judgment.verdict === 'supported' && judgment.status === 'ready') {
-    return `Verify says the brief supports the ${thing} at ${judgment.confidence.toFixed(2)}, which clears 0.80. Eligible for a parlay.`;
+    return `Verify says the brief supports the ${thing} at ${formatConfidence(judgment.confidence)}, which clears 0.80. Eligible for a parlay.`;
   }
-  if (judgment.verdict === 'supported') return `Verify leans toward the ${thing} at ${judgment.confidence.toFixed(2)}, short of 0.80. Left out.`;
-  if (judgment.verdict === 'contradicted') return `Verify says the brief cuts against the ${thing} at ${judgment.confidence.toFixed(2)}. Left out.`;
-  return `Verify says the brief does not establish the ${thing} at ${judgment.confidence.toFixed(2)}. Left out.`;
+  if (judgment.verdict === 'supported') return `Verify leans toward the ${thing} at ${formatConfidence(judgment.confidence)}, short of 0.80. Left out.`;
+  if (judgment.verdict === 'contradicted') return `Verify says the brief cuts against the ${thing} at ${formatConfidence(judgment.confidence)}. Left out.`;
+  return `Verify says the brief does not establish the ${thing} at ${formatConfidence(judgment.confidence)}. Left out.`;
 }
 
 function decisionComment(leg: Leg, brief: GameBrief, judgment: Judgment, nick: Nick, shortNames: boolean) {

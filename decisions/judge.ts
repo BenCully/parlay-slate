@@ -7,6 +7,8 @@ import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { info, linkedTimeout, problem as reportProblem, rethrowIfStopped, throwIfStopped } from '../core/progress.js';
 import { isTailnetAddress } from '../intelligence/url-guard.js';
+import { scrubText } from '../scripts/scrub.js';
+import { isCalendarDay } from '../slate/window.js';
 import { createClient } from 'jev-recipes/client';
 import { rerank as jevRerank } from 'jev-recipes/rerank';
 import { verify as jevVerify } from 'jev-recipes/verify';
@@ -103,11 +105,13 @@ export function readStartArgs(argv: string[]) {
     const named = /^(?:--)?model=(.*)$/.exec(arg);
     if (named) {
       model = named[1].trim();
+      if (!model) throw new Error('model= needs a model name, jev or tail-jev.');
       continue;
     }
     const saved = /^(?:--)?odds=(.*)$/.exec(arg);
     if (saved) {
       odds = saved[1].trim();
+      if (!odds) throw new Error('odds= needs a YYYY-MM-DD day, the Eastern day the prices were saved.');
       continue;
     }
     if (arg.startsWith('--')) throw new Error(`Unknown option "${arg}". Use --fresh, model=, or odds=.`);
@@ -115,9 +119,9 @@ export function readStartArgs(argv: string[]) {
   }
   const dates = positional.filter((arg) => !arg.endsWith('.json'));
   if (dates.length > 1) throw new Error('Pass one date.');
-  if (dates[0] && !/^\d{4}-\d{2}-\d{2}$/.test(dates[0])) throw new Error('Date must be YYYY-MM-DD.');
-  if (odds && !/^\d{4}-\d{2}-\d{2}$/.test(odds)) {
-    throw new Error('odds= must be YYYY-MM-DD, the Eastern day the prices were saved.');
+  if (dates[0] && !isCalendarDay(dates[0])) throw new Error('Date must be a real YYYY-MM-DD day.');
+  if (odds && !isCalendarDay(odds)) {
+    throw new Error('odds= must be a real YYYY-MM-DD day, the Eastern day the prices were saved.');
   }
   if (odds && fresh) throw new Error('odds= reads saved prices only. Leave off --fresh.');
   if (odds && dates[0]) throw new Error('Pass a slate date or odds=YYYY-MM-DD, not both.');
@@ -183,7 +187,9 @@ function joinProblems(problems: string[]) {
 }
 
 function failureText(error: unknown, fallback: string) {
-  return error instanceof Error ? error.message : fallback;
+  // Scrub at the first boundary: the raw provider message reaches this string
+  // before the board's later scrub, and it can echo the endpoint or the key.
+  return scrubText(error instanceof Error ? error.message : fallback);
 }
 
 export async function rerank(input: {
@@ -254,6 +260,7 @@ export async function verify(input: { claims: Claim[]; minConfidence: number }):
     return { checks: result.checks };
   }
   if (!input.claims.length) throw new Error('Verify needs at least one claim.');
+  if (input.claims.length > 100) throw new Error('Verify takes at most 100 claims in one call.');
   const seen = new Set<string>();
   for (const claim of input.claims) {
     if (seen.has(claim.id)) throw new Error(`Claim ids must be unique. Repeated id: ${claim.id}`);
@@ -359,8 +366,9 @@ async function decide(body: {
   }
   if (response.status === 401) throw new Error('Autojev rejected AUTOJEV_API_KEY.');
   if (!response.ok) {
-    const message = (errorMessage(payload) ?? `HTTP ${response.status}`).split(key).join('AUTOJEV_API_KEY');
-    throw new Error(`Autojev decide failed: ${message}`);
+    // Scrub the endpoint, the key, and any bearer or query credentials before
+    // this message reaches stderr or a board note (R11).
+    throw new Error(`Autojev decide failed: ${scrubText(errorMessage(payload) ?? `HTTP ${response.status}`)}`);
   }
   return asDecide(body.kind, options, payload);
 }
@@ -391,9 +399,15 @@ function readAnswer(payload: unknown) {
 
 function noulResult(answer: { noul?: unknown }): DecideResponse {
   const yes = answer.noul;
-  if (typeof yes !== 'number' || !Number.isFinite(yes)) throw new Error('Autojev noul response did not include a probability.');
+  // A probability outside [0,1] is a contract failure, not a clamp (R10).
+  if (typeof yes !== 'number' || !Number.isFinite(yes) || yes < 0 || yes > 1) {
+    throw new Error('Autojev noul response did not include a probability between 0 and 1.');
+  }
   return { options: ['true', 'false'], probabilities: [yes, 1 - yes], choice: yes >= 0.5 ? 'true' : 'false' };
 }
+
+/** Rounding slack for a provider that rounds each probability to a few places. */
+const PROBABILITY_TOLERANCE = 0.01;
 
 function choiceResult(options: string[], answer: { choice?: unknown; probabilities?: unknown }): DecideResponse {
   const raw = answer.probabilities;
@@ -401,15 +415,28 @@ function choiceResult(options: string[], answer: { choice?: unknown; probabiliti
     throw new Error('Autojev decide returned probabilities that do not match the options.');
   }
   const map = raw as Record<string, unknown>;
+  for (const key of Object.keys(map)) {
+    if (!options.includes(key)) throw new Error(`Autojev decide returned an unknown option: ${key}`);
+  }
   const probabilities = options.map((option) => {
     const value = map[option];
-    if (typeof value !== 'number' || !Number.isFinite(value)) {
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1) {
       throw new Error('Autojev decide returned probabilities that do not match the options.');
     }
     return value;
   });
+  const mass = probabilities.reduce((sum, value) => sum + value, 0);
+  if (Math.abs(mass - 1) > PROBABILITY_TOLERANCE) {
+    throw new Error(`Autojev decide probabilities sum to ${mass.toFixed(4)}, not 1 within ${PROBABILITY_TOLERANCE}.`);
+  }
   if (typeof answer.choice !== 'string' || !options.includes(answer.choice)) {
     throw new Error('Autojev decide returned a choice outside the options.');
+  }
+  const chosen = probabilities[options.indexOf(answer.choice)]!;
+  const best = Math.max(...probabilities);
+  // The choice must agree with the highest probability, ties allowed.
+  if (chosen + 1e-6 < best) {
+    throw new Error('Autojev decide chose an option that is not the highest probability.');
   }
   return { options, probabilities, choice: answer.choice };
 }

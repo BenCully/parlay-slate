@@ -13,7 +13,9 @@ async function direct(args: string[]) {
 }
 
 const opening = route.mode === 'slate' || !process.stdin.isTTY || !process.stdout.isTTY
-  ? direct(route.mode === 'slate' ? route.args : [])
+  ? // The arguments still go through readStartArgs, so an unknown option fails
+    // before any key check, lock, network, or model call (R09).
+    direct(route.mode === 'slate' ? route.args : route.prefill)
   : launchTui({ splash: route.splash, prefill: route.prefill });
 
 opening.catch((error) => {

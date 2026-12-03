@@ -226,9 +226,34 @@ test('start args accept model before or after the day', () => {
   assert.throws(() => readStartArgs(['odds=2026-11-15', '--fresh']), /fresh/);
   assert.throws(() => readStartArgs(['odds=2026-11-15', '2026-11-16']), /not both/);
   assert.throws(() => readStartArgs(['odds=yesterday']), /YYYY-MM-DD/);
-  assert.throws(() => readStartArgs(['11/20']), /Date must be YYYY-MM-DD/);
+  assert.throws(() => readStartArgs(['11/20']), /Date must be a real YYYY-MM-DD/);
   assert.throws(() => readStartArgs(['--freshh']), /Unknown option "--freshh"/);
   assert.throws(() => readStartArgs(['2026-11-20', '2026-11-21']), /Pass one date/);
+  // A real calendar day, leap years included; impossible dates fail (R09).
+  assert.deepEqual(readStartArgs(['2028-02-29']), { day: '2028-02-29', model: 'jev', odds: undefined, fresh: false });
+  assert.throws(() => readStartArgs(['2026-02-30']), /real YYYY-MM-DD/);
+  assert.throws(() => readStartArgs(['2025-02-29']), /real YYYY-MM-DD/);
+  // An empty named argument fails instead of silently becoming live (R09).
+  assert.throws(() => readStartArgs(['odds=']), /odds= needs/);
+  assert.throws(() => readStartArgs(['model=']), /model= needs/);
+});
+
+test('the actual start entry rejects a typo in non-TTY mode (R09)', async () => {
+  const previousKey = process.env.TYPESAFE_API_KEY;
+  delete process.env.TYPESAFE_API_KEY;
+  const child = await new Promise<{ code: number | null; stderr: string }>((resolve, reject) => {
+    const spawned = spawn(process.execPath, ['--import', 'tsx', 'scripts/start.ts', '--typo'], {
+      env: { ...process.env, TYPESAFE_API_KEY: '' },
+      stdio: ['pipe', 'ignore', 'pipe'],
+    });
+    let stderr = '';
+    spawned.stderr?.on('data', (chunk) => { stderr += String(chunk); });
+    spawned.on('error', reject);
+    spawned.on('close', (code) => resolve({ code, stderr }));
+  });
+  assert.equal(child.code, 1);
+  assert.match(child.stderr, /Unknown option "--typo"/);
+  if (previousKey != null) process.env.TYPESAFE_API_KEY = previousKey;
 });
 
 test('slip text follows the verdict', () => {
@@ -331,6 +356,42 @@ test('a failed ESPN read degrades the brief instead of throwing', async () => {
   }
 });
 
+test('the game evidence states the fixture, never the proposed outcome (R01)', async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url.includes('/injuries')) return new Response(JSON.stringify({ items: [] }));
+    if (url.includes('/teams')) {
+      const body = {
+        sports: [{
+          leagues: [{
+            teams: [
+              { team: { displayName: 'Kansas City Chiefs', abbreviation: 'KC', id: '1', shortDisplayName: 'Chiefs' } },
+              { team: { displayName: 'Buffalo Bills', abbreviation: 'BUF', id: '2', shortDisplayName: 'Bills' } },
+            ],
+          }],
+        }],
+      };
+      return new Response(JSON.stringify(body));
+    }
+    if (url.includes('/schedule')) return new Response(JSON.stringify({ items: [] }));
+    throw new Error(`unexpected ${url}`);
+  };
+  try {
+    const evidence = createEvidence('https://example.test/factual', NFL_EVIDENCE);
+    const brief = await evidence.getBrief({
+      team: 'Kansas City Chiefs',
+      opponent: 'Buffalo Bills',
+      home: true,
+      commence: '2026-11-15T18:00:00Z',
+    });
+    assert.match(brief.text, /Kansas City Chiefs hosting Buffalo Bills\. Kickoff/);
+    assert.doesNotMatch(brief.text, /to win|to cover|will win/);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
 test('one Autojev failure leaves the other claim', async () => {
   const original = globalThis.fetch;
   const previousUrl = process.env.AUTOJEV_URL;
@@ -378,8 +439,78 @@ test('one Autojev failure leaves the other claim', async () => {
   }
 });
 
-test('three Autojev failures stop the rest of the checks', async () => {
+test('an invalid Autojev probability or a disagreeing choice is a contract failure (R10)', async () => {
+  const previousUrl = process.env.AUTOJEV_URL;
+  const previousKey = process.env.AUTOJEV_API_KEY;
   const original = globalThis.fetch;
+  process.env.AUTOJEV_URL = 'http://100.64.0.8/v1';
+  process.env.AUTOJEV_API_KEY = 'test-key';
+  selectDecisionModel('tail-jev');
+  const answers: unknown[] = [
+    // Over one, negative, NaN mass, and a choice that is not the maximum.
+    { choice: 'supported', probabilities: { supported: 1.2, contradicted: -0.1, unsupported: -0.1 } },
+    { choice: 'supported', probabilities: { supported: 0.6, contradicted: 0.5, unsupported: -0.1 } },
+    { choice: 'supported', probabilities: { supported: 0.9, contradicted: 0.05, unsupported: 0.02 } },
+    { choice: 'contradicted', probabilities: { supported: 0.9, contradicted: 0.05, unsupported: 0.05 } },
+    { choice: 'supported', probabilities: { supported: 0.9, contradicted: 0.05, unsupported: 0.05, extra: 0.0 } },
+    { choice: 'supported', probabilities: { supported: 0.6, contradicted: 0.3, unsupported: 0.1 } },
+  ];
+  let calls = 0;
+  globalThis.fetch = async () => Response.json({ answers: { answer: answers[calls++] } });
+  try {
+    for (let index = 0; index < answers.length - 1; index++) {
+      const result = await verify({ claims: [{ id: `a${index}`, claim: 'Chiefs win.', evidence: 'Chiefs are 8-2.' }], minConfidence: 0.8 });
+      assert.equal(result.checks.length, 0, `case ${index} must not produce a check`);
+      assert.match(result.problem ?? '', /Autojev decide/);
+    }
+    // The last case is a valid distribution: it produces a check, and the
+    // 0.60 support is a review, not a ready take.
+    const valid = await verify({ claims: [{ id: 'ok', claim: 'Chiefs win.', evidence: 'Chiefs are 8-2.' }], minConfidence: 0.8 });
+    assert.equal(valid.checks.length, 1);
+    assert.equal(valid.checks[0]?.verdict, 'supported');
+    assert.equal(valid.checks[0]?.confidence, 0.6);
+    assert.equal(valid.checks[0]?.status, 'review');
+    // The batch contracts sit before any provider call.
+    await assert.rejects(verify({ claims: [], minConfidence: 0.8 }), /at least one claim/);
+    const claims = Array.from({ length: 101 }, (_, index) => ({ id: `c${index}`, claim: 'x', evidence: 'y' }));
+    await assert.rejects(verify({ claims, minConfidence: 0.8 }), /at most 100 claims/);
+  } finally {
+    globalThis.fetch = original;
+    selectDecisionModel('jev');
+    if (previousUrl == null) delete process.env.AUTOJEV_URL;
+    else process.env.AUTOJEV_URL = previousUrl;
+    if (previousKey == null) delete process.env.AUTOJEV_API_KEY;
+    else process.env.AUTOJEV_API_KEY = previousKey;
+  }
+});
+
+test('a provider error is scrubbed of the endpoint and key at the first boundary (R11)', async () => {
+  const previousUrl = process.env.AUTOJEV_URL;
+  const previousKey = process.env.AUTOJEV_API_KEY;
+  const original = globalThis.fetch;
+  process.env.AUTOJEV_URL = 'http://100.64.0.99:8443/v1';
+  process.env.AUTOJEV_API_KEY = 'synthetic-autojev-key-do-not-leak';
+  selectDecisionModel('tail-jev');
+  const leak = 'POST http://100.64.0.99:8443/v1/systemone Authorization=Bearer synthetic-autojev-key-do-not-leak body {"apiKey":"synthetic-autojev-key-do-not-leak"} <html>down</html>';
+  globalThis.fetch = async () => new Response(leak, { status: 502 });
+  try {
+    const result = await verify({ claims: [{ id: 'a', claim: 'Chiefs win.', evidence: 'Chiefs are 8-2.' }], minConfidence: 0.8 });
+    assert.equal(result.checks.length, 0);
+    const problem = result.problem ?? '';
+    assert.doesNotMatch(problem, /100\.64\.0\.99|8443|synthetic-autojev-key-do-not-leak/);
+    assert.match(problem, /AUTOJEV_URL/);
+    assert.match(problem, /AUTOJEV_API_KEY/);
+  } finally {
+    globalThis.fetch = original;
+    selectDecisionModel('jev');
+    if (previousUrl == null) delete process.env.AUTOJEV_URL;
+    else process.env.AUTOJEV_URL = previousUrl;
+    if (previousKey == null) delete process.env.AUTOJEV_API_KEY;
+    else process.env.AUTOJEV_API_KEY = previousKey;
+  }
+});
+
+test('three Autojev failures stop the rest of the checks', async () => {  const original = globalThis.fetch;
   const previousUrl = process.env.AUTOJEV_URL;
   const previousKey = process.env.AUTOJEV_API_KEY;
   let calls = 0;
@@ -1357,7 +1488,9 @@ test('a Formula 1 brief uses championship points from the last five races', () =
   const text = describeDriver('Max Verstappen', line ?? undefined, 'to finish top 2', 'Las Vegas Grand Prix');
   assert.match(text, /P2 in the 2026 championship with 279 points/);
   assert.match(text, /15, 25, and DNF points/);
-  assert.match(text, /to finish top 2 at the Las Vegas Grand Prix/);
+  // The evidence states the race, never the proposed finish (R01).
+  assert.match(text, /The race is the Las Vegas Grand Prix/);
+  assert.doesNotMatch(text, /to finish top 2|to win/);
   assert.match(describeDriver('Oscar Piastri', undefined, 'to win the race', 'Las Vegas Grand Prix'), /no 2026 championship line/);
 });
 
@@ -2467,7 +2600,7 @@ test('a bad slate date prints one line', async () => {
     });
   });
   assert.equal(code, 1);
-  assert.match(err, /Date must be YYYY-MM-DD\./);
+  assert.match(err, /Date must be a real YYYY-MM-DD day\./);
   assert.equal(err.includes('at readStartArgs'), false);
 });
 

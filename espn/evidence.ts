@@ -447,13 +447,15 @@ function buildClient(base: string, style: EvidenceStyle) {
       minute: '2-digit',
       timeZoneName: 'short',
     });
+    // The evidence is factual only: the claim already asserts the outcome, and
+    // this text must not supply the support for it (R01).
     const site = leg.home ? `${leg.team} hosting ${leg.opponent}` : `${leg.team} playing at ${leg.opponent}`;
     const [ours, theirs] = await Promise.all([
       teamBrief(leg.team, commence, teams, injuries),
       teamBrief(leg.opponent, commence, teams, injuries),
     ]);
     return {
-      text: `${leg.team} to win, ${site}. Kickoff ${kick}. ${ours.prose} ${theirs.prose}`,
+      text: `${site}. Kickoff ${kick}. ${ours.prose} ${theirs.prose}`,
       pick: ours.side,
       opponent: theirs.side,
     };

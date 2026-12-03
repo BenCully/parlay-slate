@@ -7,6 +7,7 @@ import { nameKey } from '../espn/evidence.js';
 import { isDirectOddsSource, oddsGet, oddsReplayDay, oddsSource, oddsSourceLabel, type OddsBook, type OddsOutcome } from '../odds/cache.js';
 import { scrubText } from '../scripts/scrub.js';
 import { mapPool } from '../slate/pool.js';
+import { formatConfidence } from '../slate/board.js';
 import { actionFromVerdict, decisionRecord } from '../slate/records.js';
 import type { SavedDecision, SavedTeamMark } from '../shared/saved-slate.js';
 import { kickoffCell } from '../slate/window.js';
@@ -248,7 +249,7 @@ function support(check: PropCheck) {
 
 function sideLabel(check: PropCheck | undefined) {
   if (!check) return 'No call';
-  const confidence = check.confidence.toFixed(2);
+  const confidence = formatConfidence(check.confidence);
   if (check.verdict === 'supported' && check.status === 'ready') return `Ready ${confidence}`;
   if (check.verdict === 'supported') return `Review ${confidence}`;
   return `Pass ${confidence}`;
@@ -256,7 +257,7 @@ function sideLabel(check: PropCheck | undefined) {
 
 function gateSentence(check: PropCheck | undefined, thing: string) {
   if (!check) return 'Verify did not return a decision.';
-  const confidence = check.confidence.toFixed(2);
+  const confidence = formatConfidence(check.confidence);
   if (check.verdict === 'supported' && check.status === 'ready') return `Verify supports the ${thing} at ${confidence}, which clears 0.80.`;
   if (check.verdict === 'supported') return `Verify leans toward the ${thing} at ${confidence}, short of 0.80.`;
   if (check.verdict === 'contradicted') return `Verify says the log cuts against the ${thing} at ${confidence}.`;

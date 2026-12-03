@@ -3,6 +3,7 @@ import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { normalizeModelName } from '../../decisions/judge.js';
 import { oddsSource } from '../../odds/cache.js';
+import { isCalendarDay } from '../../slate/window.js';
 
 export const ODDS_SOURCES = ['books', 'fanduel', 'draftkings', 'betmgm', 'caesars', 'the-odds-api'] as const;
 
@@ -23,7 +24,6 @@ export type TuiSettings = {
   compareDay?: string;
 };
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const ACTIONS = new Set<TuiAction>(['start', 'replay', 'view-last', 'view-snapshot', 'compare', 'list-odds', 'clear-snapshots']);
 const WARN = 'Could not read runs/tui-settings.json, using defaults.';
 
@@ -68,9 +68,9 @@ export function parseSettings(value: unknown, fallbackSource: OddsSourceId): Tui
     oddsSource: source,
     fresh: raw.fresh === true,
   };
-  if (typeof raw.day === 'string' && DAY.test(raw.day)) settings.day = raw.day;
-  if (typeof raw.oddsDay === 'string' && DAY.test(raw.oddsDay)) settings.oddsDay = raw.oddsDay;
-  if (typeof raw.compareDay === 'string' && DAY.test(raw.compareDay)) settings.compareDay = raw.compareDay;
+  if (typeof raw.day === 'string' && isCalendarDay(raw.day)) settings.day = raw.day;
+  if (typeof raw.oddsDay === 'string' && isCalendarDay(raw.oddsDay)) settings.oddsDay = raw.oddsDay;
+  if (typeof raw.compareDay === 'string' && isCalendarDay(raw.compareDay)) settings.compareDay = raw.compareDay;
   if (typeof raw.snapshot === 'string' && safeSnapshot(raw.snapshot)) settings.snapshot = raw.snapshot;
   return settings;
 }

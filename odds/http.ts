@@ -30,12 +30,13 @@ export function americanPrice(raw: unknown): number | null {
   return Math.round(value);
 }
 
-/** True when a kickoff is inside the Odds API window. An empty bound does not limit that side. */
+/** True when a kickoff is inside the Odds API window: from <= kickoff < to.
+ *  An empty bound does not limit that side. */
 export function inWindow(iso: string, from: string, to: string) {
   const time = Date.parse(iso);
   if (!Number.isFinite(time)) return false;
   if (from && time < Date.parse(from)) return false;
-  if (to && time > Date.parse(to)) return false;
+  if (to && time >= Date.parse(to)) return false;
   return true;
 }
 

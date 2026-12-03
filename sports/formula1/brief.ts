@@ -70,14 +70,17 @@ export function matchDriver(lines: DriverLine[], name: string) {
 
 /** The brief the decision model reads. Recent numbers are championship points, not finishing places. */
 export function describeDriver(driver: string, line: DriverLine | undefined, phrase: string, race: string) {
-  const bet = `${driver} ${phrase} at the ${race}.`;
-  if (!line) return `ESPN has no 2026 championship line for ${driver}. ${bet}`;
+  void phrase;
+  // The evidence is factual only. The proposed finish lives in the claim, so
+  // the text names the race without asserting the bet (R01).
+  const raceContext = `The race is the ${race}.`;
+  if (!line) return `ESPN has no 2026 championship line for ${driver}. ${raceContext}`;
   const place = line.rank ? `P${line.rank}` : 'unranked';
   const points = line.points ? `${line.points} points` : 'no points listed';
   const recent = line.recent.length
     ? `Last five races scored ${listWords(line.recent)} points.`
     : 'ESPN lists no finished races.';
-  return `${line.name} is ${place} in the 2026 championship with ${points}. ${recent} ${bet}`;
+  return `${line.name} is ${place} in the 2026 championship with ${points}. ${recent} ${raceContext}`;
 }
 
 function side(name: string, record: string, short?: string): SideBrief {

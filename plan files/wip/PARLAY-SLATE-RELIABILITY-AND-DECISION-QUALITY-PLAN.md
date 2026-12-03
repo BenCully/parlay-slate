@@ -72,22 +72,22 @@ P0 means fix first because the decision may be supported by its own generated te
 
 | ID | Priority | Work item | Evidence | Status | Implementation / checks |
 | --- | --- | --- | --- | --- | --- |
-| R01 | P0 | Separate proposed outcomes from factual evidence | Live + code | Open | |
+| R01 | P0 | Separate proposed outcomes from factual evidence | Live + code | Done 2026-12-03 | `espn/evidence.ts` getBrief states the fixture (`X hosting Y. Kickoff …`) with no asserted result; `sports/formula1/brief.ts` describeDriver names the race without the bet sentence. Tests in `test/pure.test.ts` (`R01`) and the F1 describeDriver assertions. Gates, tickets, and slip words unchanged. |
 | R02 | P1 | Preserve unknown evidence and injury status | Offline + code | Open | |
 | R03 | P1 | Make historical evidence and replay semantics honest | Offline + code | Open | |
 | R04 | P1 | Expire/reset evidence memoization between runs | Offline + code | Open | |
-| R05 | P1 | Preserve FanDuel soccer draw until leg selection | Fresh live + cache + code | Open | |
+| R05 | P1 | Preserve FanDuel soccer draw until leg selection | Fresh live + cache + code | Done 2026-12-03 | `odds/fanduel.ts` no longer strips DRAW/TIE from the canonical h2h, so FanDuel's three-way soccer market is complete and wins over a later book; `slate/board.ts` already skips Draw at leg construction, so Draw is never a parlay candidate. Test `test/soccer-draw.test.ts` runs FanDuel layout/prices stubs through `fanduelSlate -> parseOddsBody -> postedMarket -> buildBoard`: Brighton -220 reaches the board, three outcomes in the market, no Draw row. |
 | R06 | P1 | Select usable prop markets per team | Offline + code | Open | |
 | R07 | P1 | Use stable event identities for merge and tickets | Offline + code | Open | |
 | R08 | P1 | Validate normalized payloads and market pairs | Offline + code | Open | |
-| R09 | P1 | Validate CLI/calendar dates and day boundaries | Offline + code | Open | |
-| R10 | P1 | Validate Tail-Jev probabilities and result identity | Offline + code | Open | |
-| R11 | P1 | Scrub errors before every output boundary | Offline + code | Open | |
+| R09 | P1 | Validate CLI/calendar dates and day boundaries | Offline + code | Done 2026-12-03 | `slate/window.ts` gains `isCalendarDay` (round-trip, leap years); `readStartArgs` uses it for the slate date and `odds=`, rejects empty `model=`/`odds=` before any key check, and `scripts/start.ts` passes launcher prefill through the same parse in non-TTY mode so a typo fails before keys, locks, network, or model calls. `inWindow`, FanDuel's two slate filters are half-open (`from <= kickoff < to`). `isCalendarDay` replaces the shape-only regex in the TUI commands/settings/options and `scripts/compare.ts`. Tests in `test/pure.test.ts` (`R09`): leap day accepted, 2026-02-30/2025-02-29 rejected, empty named args rejected, and the real `scripts/start.ts` entry spawns and exits 1 on `--typo` with no key check. Eastern-day definition unchanged. |
+| R10 | P1 | Validate Tail-Jev probabilities and result identity | Offline + code | Done 2026-12-03 | `decisions/judge.ts` noul/choice results now require probabilities in `[0,1]`, exact known option keys, a mass within 0.01 of 1, and a choice that agrees with the highest probability (ties allowed); `verify` rejects 0 and more than 100 claims per call. Invalid rows leave `No call` through the existing failure path. Tests in `test/pure.test.ts` (`R10`). Gates unchanged. |
+| R11 | P1 | Scrub errors before every output boundary | Offline + code | Done 2026-12-03 | `decisions/judge.ts` failureText scrubs through `scripts/scrub.ts` before a problem is reported, and the decide() HTTP error path scrubs the provider message (endpoint, key, bearer, query credentials) before throwing. Test in `test/pure.test.ts` (`R11`): a 502 body carrying the synthetic endpoint, key, bearer, apiKey param, and HTML produces a problem naming neither value. |
 | R12 | P1 | Share provider failure handling across a run | Code; targeted mock acceptance needed | Open | |
 | R13 | P1 | Store structured picks, evidence, and run provenance | Improvement; prerequisite | Open | |
 | R14 | P1 | Compare the same events, markets, and evidence | Offline + code | Open | |
 | R15 | P1 | Show actual price age and durable source health | Live + code; policy choice | Open | |
-| R16 | P1 | Make verdict, confidence, and eligibility explicit | Offline + live + code | Open | |
+| R16 | P1 | Make verdict, confidence, and eligibility explicit | Offline + live + code | Done 2026-12-03 | `slate/board.ts` decisionLabel reads the verdict first: supported + 0.80 cleared is `Ready`, supported short of it is `Review`, and an unsupported or contradicted check is `Pass <confidence>` at any confidence, matching props/spreads. Confidence display uses a new threshold-aware `formatConfidence` (three decimals near 0.80) in the label, gate sentences, and props labels, so 0.799 no longer prints as a cleared 0.80. Slip verbs, the saved action (`actionFromVerdict`), tickets, and gate semantics unchanged. Tests: `test/board.test.ts` R16 case (unsupported 0.95 reads `Pass 0.95`, never Ready, and stays out of tickets) and the existing gates test. |
 | R17 | P2 | Make the terminal scannable at common widths | Real PTY | Open | |
 | R18 | P2 | Meter provider work and expose useful progress | Live; improvement | Open | |
 | R19 | P2 | Cache decisions by exact input and provider version | Improvement; existing idea | Open | |

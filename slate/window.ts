@@ -42,6 +42,16 @@ export function todayEastern() {
   return easternDay();
 }
 
+/** A real calendar day: YYYY-MM-DD that round-trips through Date, leap years included. */
+export function isCalendarDay(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, date] = value.split('-').map(Number);
+  if (month < 1 || month > 12 || date < 1) return false;
+  const round = new Date(Date.UTC(year, month - 1, date));
+  if (Number.isNaN(round.getTime())) return false;
+  return round.getUTCFullYear() === year && round.getUTCMonth() === month - 1 && round.getUTCDate() === date;
+}
+
 function startOfEasternDay(day: string) {
   const utcMidnight = Date.parse(`${day}T00:00:00Z`);
   const fmt = new Intl.DateTimeFormat('en-US', {

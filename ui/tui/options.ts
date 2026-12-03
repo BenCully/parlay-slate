@@ -1,4 +1,4 @@
-import { addDays } from '../../slate/window.js';
+import { addDays, isCalendarDay } from '../../slate/window.js';
 import {
   SOURCE_LABELS,
   SOURCE_ORDER,
@@ -189,7 +189,7 @@ function cycle<T>(items: T[], current: T, delta: number) {
 }
 
 function stepDay(day: string, delta: number, today: string) {
-  const base = /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : today;
+  const base = isCalendarDay(day) ? day : today;
   return addDays(base, delta);
 }
 

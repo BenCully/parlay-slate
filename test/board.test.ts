@@ -110,7 +110,7 @@ test('the favorite gate, the top 8, and the tickets stay at the documented numbe
       answers: {
         answer: {
           choice: verdict,
-          probabilities: { supported, contradicted: 0.05, unsupported: ready || review ? 0.1 : 0.9 },
+          probabilities: { supported, contradicted: 0.05, unsupported: ready || review ? (review ? 0.16 : 0.1) : 0.9 },
         },
       },
     });
@@ -160,11 +160,109 @@ test('the favorite gate, the top 8, and the tickets stay at the documented numbe
     assert.match(slip, /ReadyAlpha/);
     assert.match(slip, /ReadyBravo/);
     assert.equal(slips.some((row) => row.includes('ReviewClub')), false);
+    assert.equal(slips.some((row) => row.includes('PassOne')), false);
     assert.equal(slips.some((row) => row.includes('VigHome') && row.includes('VigAway')), false);
     for (const row of slips) {
       const legs = row.split(' + ');
       assert.equal(new Set(legs).size, legs.length);
     }
+  } finally {
+    selectDecisionModel('jev');
+    setOddsReplay(null);
+    setOddsFresh(false);
+    globalThis.fetch = original;
+    if (previousDir == null) delete process.env.ODDS_CACHE_DIR;
+    else process.env.ODDS_CACHE_DIR = previousDir;
+    if (previousCache == null) delete process.env.ODDS_CACHE;
+    else process.env.ODDS_CACHE = previousCache;
+    if (previousSource == null) delete process.env.ODDS_SOURCE;
+    else process.env.ODDS_SOURCE = previousSource;
+    if (previousUrl == null) delete process.env.AUTOJEV_URL;
+    else process.env.AUTOJEV_URL = previousUrl;
+    if (previousKey == null) delete process.env.AUTOJEV_API_KEY;
+    else process.env.AUTOJEV_API_KEY = previousKey;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a confident verdict against the pick reads Pass, never Ready, and stays out of tickets (R16)', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-r16-`);
+  const previousDir = process.env.ODDS_CACHE_DIR;
+  const previousCache = process.env.ODDS_CACHE;
+  const previousSource = process.env.ODDS_SOURCE;
+  const previousUrl = process.env.AUTOJEV_URL;
+  const previousKey = process.env.AUTOJEV_API_KEY;
+  const original = globalThis.fetch;
+  const kickoff = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const { from, to } = easternRange(easternDay(kickoff));
+  const url = `https://api.the-odds-api.com/v4/sports/americanfootball_nfl/odds?regions=us&markets=h2h,spreads,totals&oddsFormat=american&commenceTimeFrom=${from}&commenceTimeTo=${to}`;
+  process.env.ODDS_CACHE_DIR = dir;
+  process.env.ODDS_CACHE = '1';
+  process.env.ODDS_SOURCE = 'the-odds-api';
+  process.env.AUTOJEV_URL = 'http://stub/v1';
+  process.env.AUTOJEV_API_KEY = 'test-key';
+  setOddsReplay(null);
+  setOddsFresh(false);
+  selectDecisionModel('tail-jev');
+  const game = (id: string, home: string, price: number) => ({
+    id,
+    commence_time: kickoff.toISOString().replace(/\.\d{3}Z$/, 'Z'),
+    home_team: home,
+    away_team: `${home} Opp`,
+    bookmakers: [{
+      key: 'fanduel',
+      markets: [{ key: 'h2h', outcomes: [{ name: home, price }, { name: `${home} Opp`, price: 200 }] }],
+    }],
+  });
+  const key = oddsRequestKey(url);
+  await writeFile(`${dir}/${key.hash}.json`, `${JSON.stringify({
+    savedAt: new Date().toISOString(),
+    remaining: null,
+    request: key.request,
+    body: [game('a', 'TakeClub', -300), game('b', 'PassClub', -300)],
+  })}\n`);
+  globalThis.fetch = async (_input, init) => {
+    const body = JSON.parse(String(init?.body ?? '{}')) as { state?: { item?: string; claim?: string }; questions?: { answer?: { type?: string } } };
+    if (body.questions?.answer?.type === 'noul') {
+      const yes = body.state?.item?.includes('TakeClub') ? 0.99 : 0.98;
+      return Response.json({ answers: { answer: { noul: yes } } });
+    }
+    const ready = (body.state?.claim ?? '').includes('TakeClub');
+    return Response.json({
+      answers: {
+        answer: {
+          choice: ready ? 'supported' : 'unsupported',
+          // An unsupported verdict at 0.95 is still a Pass (R16).
+          probabilities: ready
+            ? { supported: 0.85, contradicted: 0.05, unsupported: 0.1 }
+            : { supported: 0.025, contradicted: 0.025, unsupported: 0.95 },
+        },
+      },
+    });
+  };
+  try {
+    const source: BoardSource = {
+      oddsKey: 'americanfootball_nfl',
+      unit: 'points',
+      query: 'Which NFL team is very likely to win this game?',
+      threeWay: false,
+      shortNames: false,
+      window: async () => ({ from, to, label: 'R16 test' }),
+      getBrief: async (leg) => ({
+        text: `rel=${leg.team === 'TakeClub' ? '0.99' : '0.98'}`,
+        pick: side(leg.team),
+        opponent: side(leg.opponent),
+      }),
+      profile: null,
+      propsNote: 'No props in this test.',
+    };
+    const board = await buildBoard(source, undefined);
+    const text = board.groups.flat().map((row) => row.join(' | ')).join('\n');
+    assert.match(text, /TakeClub/);
+    assert.match(text, /Pass 0\.95/);
+    assert.equal(text.includes('Ready 0.95'), false);
+    const tickets = board.ticketGroups ?? [];
+    assert.equal(tickets.some((group) => (group[0]?.[2] ?? '').includes('PassClub')), false);
   } finally {
     selectDecisionModel('jev');
     setOddsReplay(null);
