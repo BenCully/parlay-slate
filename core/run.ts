@@ -43,7 +43,7 @@ async function runLeague(league: LeagueDef, slateDay: string | undefined, includ
   throwIfStopped();
   info(league.label, { stage: 'league', sport, league: league.label });
   try {
-    const board = await buildBoard(league.source, slateDay, { includeProps });
+    const board = await buildBoard(league.source, slateDay, { includeProps, league: league.label });
     return {
       built: true,
       league: { label: league.label, short: league.short, games: gamesOf(board), props: board.props },
@@ -163,7 +163,7 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
         if (!wanted(options.scope, sport.label, sport.label)) continue;
         try {
           info(sport.label, { stage: 'league', sport: sport.label, league: sport.label });
-          const board = await buildBoard(sport.source, options.oddsDay ?? options.day, { includeProps: options.includeProps });
+          const board = await buildBoard(sport.source, options.oddsDay ?? options.day, { includeProps: options.includeProps, league: sport.label });
           built = true;
           sports.push({ label: sport.label, games: gamesOf(board), props: board.props });
         } catch (error) {

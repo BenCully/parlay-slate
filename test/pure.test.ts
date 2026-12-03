@@ -20,6 +20,7 @@ import { acquireRunLock } from '../scripts/lock.js';
 import { scrubError, scrubText } from '../scripts/scrub.js';
 import { mapPool } from '../slate/pool.js';
 import { archiveStamp, saveDecisionSnapshot } from '../scripts/snapshot.js';
+import { readSavedSlateFile } from '../scripts/view.js';
 import { loadPropBoard, pickLayeredExtra, type PropProfile } from '../props/board.js';
 import { realExtra as mlbRealExtra } from '../sports/baseball/index.js';
 import { basketball, realExtra as nbaRealExtra } from '../sports/basketball/index.js';
@@ -42,6 +43,9 @@ import {
   totalSlip,
   type Judgment,
 } from '../slate/board.js';
+import { decisionRecord } from '../slate/records.js';
+import { DECISION_PROMPT_VERSION } from '../decisions/judge.js';
+import { loadSavedSlate } from '../shared/legacy.js';
 import { easternDay, easternRange, kickoffCell, oddsStamp, scoreboardEvents, upcomingWindow } from '../slate/window.js';
 import { oddsDayOf, renderBoard, savedOddsLabel, slateHeaders, type SavedSlate } from '../ui/screen.js';
 
@@ -2757,6 +2761,96 @@ test('a supported prop under 0.80 says Lean', async () => {
     else process.env.ODDS_SOURCE = previousSource;
     if (previousCache == null) delete process.env.ODDS_CACHE;
     else process.env.ODDS_CACHE = previousCache;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a decision input hash covers the provider, the prompt, the claim, and the evidence (R13)', () => {
+  const base = {
+    id: 'a:Team',
+    eventId: 'a',
+    market: 'moneyline' as const,
+    matchup: 'Team at Team Opp',
+    team: 'Team',
+    opponent: 'Team Opp',
+    player: null,
+    side: null,
+    point: null,
+    kickoff: '2026-12-05T18:00:00Z',
+    book: 'FanDuel',
+    americanPrice: -200,
+    implied: 2 / 3,
+    action: 'take' as const,
+    actionLabel: 'Ready 0.90',
+    slip: 'Take Team -200',
+    comment: 'c',
+    relevance: 0.9,
+    verdict: 'supported' as const,
+    confidence: 0.9,
+    eligibility: 'e',
+    warning: null,
+    provider: 'jev',
+    promptVersion: DECISION_PROMPT_VERSION,
+  };
+  const first = decisionRecord({ ...base, evidence: 'evidence text', claim: 'Team wins' });
+  const same = decisionRecord({ ...base, evidence: 'evidence text', claim: 'Team wins' });
+  const otherClaim = decisionRecord({ ...base, evidence: 'evidence text', claim: 'Team loses' });
+  const otherEvidence = decisionRecord({ ...base, evidence: 'other evidence', claim: 'Team wins' });
+  assert.equal(first.inputHash, same.inputHash);
+  assert.notEqual(first.inputHash, otherClaim.inputHash);
+  assert.notEqual(first.inputHash, otherEvidence.inputHash);
+  // The input hash is not the evidence hash: the claim and the prompt ride in it too.
+  assert.notEqual(first.inputHash, first.evidenceHash);
+  assert.ok(first.evidenceHash);
+});
+
+test('a saved file with an unreadable decision row fails with a clear invalid-saved-slate error (R13)', () => {
+  const decision = {
+    id: 'a:Team',
+    eventId: 'a',
+    market: 'moneyline',
+    matchup: 'Team at Team Opp',
+    team: 'Team',
+    opponent: 'Team Opp',
+    player: null,
+    side: null,
+    point: null,
+    kickoff: '2026-12-05T18:00:00Z',
+    book: 'FanDuel',
+    americanPrice: -200,
+    implied: 2 / 3,
+    action: 'take',
+    actionLabel: 'Ready 0.90',
+    slip: 'Take Team -200',
+    comment: 'c',
+    relevance: 0.9,
+    verdict: 'supported',
+    confidence: 0.9,
+    eligibility: 'e',
+    evidenceHash: 'aaaa1111',
+    warning: null,
+  };
+  const good = loadSavedSlate({ savedAt: '2026-12-03T20:00:00.000Z', groups: [], sports: [{ label: 'Football', leagues: [{ label: 'NFL', games: { title: 'NFL', groups: [], decisions: [decision] }, props: { title: 'Props', groups: [] } }] }] });
+  assert.equal(good.ok, true);
+  const bad = loadSavedSlate({ savedAt: '2026-12-03T20:00:00.000Z', groups: [], sports: [{ label: 'Football', leagues: [{ label: 'NFL', games: { title: 'NFL', groups: [], decisions: [{ ...decision, confidence: 'high' }] }, props: { title: 'Props', groups: [] } }] }] });
+  assert.equal(bad.ok, false);
+  if (bad.ok) return;
+  assert.match(bad.message, /Invalid saved slate/);
+  const badProbability = loadSavedSlate({ savedAt: '2026-12-03T20:00:00.000Z', groups: [], sports: [{ label: 'Football', leagues: [{ label: 'NFL', games: { title: 'NFL', groups: [], decisions: [{ ...decision, probabilities: { supported: 'x' } }] }, props: { title: 'Props', groups: [] } }] }] });
+  assert.equal(badProbability.ok, false);
+});
+
+test('npm run view fails with a clear invalid-saved-slate error, not No saved slate (R13)', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-view-`);
+  try {
+    const bad = `${dir}/bad.json`;
+    await writeFile(bad, '{"savedAt":"2026-12-03T20:00:00.000Z","groups":"broken"}');
+    await assert.rejects(readSavedSlateFile(bad), /Invalid saved slate at .*: Invalid saved slate: the game rows are unreadable/);
+    const junk = `${dir}/junk.json`;
+    await writeFile(junk, '{not json');
+    await assert.rejects(readSavedSlateFile(junk), /Invalid saved slate at .*: the file is not valid JSON/);
+    await assert.rejects(readSavedSlateFile(`${dir}/absent.json`), /No saved slate at/);
+  } finally {
     await rm(dir, { recursive: true, force: true });
   }
 });

@@ -1,12 +1,12 @@
 // One Games board and its Props board. The sport module supplies the odds key, the window, and the brief.
 import { info, isCancelled, problem as reportProblem, rethrowIfStopped, throwIfStopped } from '../core/progress.js';
-import { rerank, verify } from '../decisions/judge.js';
-import { postedMarket } from '../odds/books.js';
+import { rerank, verify, DECISION_PROMPT_VERSION, decisionModel, type DecisionUsage } from '../decisions/judge.js';
+import { postedMarket, bookLabel } from '../odds/books.js';
 import type { GameBrief } from '../espn/evidence.js';
-import { ageLabel, isDirectOddsSource, oddsGet, oddsReplayDay, oddsRequestSource, oddsSource, oddsSourceLabel } from '../odds/cache.js';
+import { ageLabel, isDirectOddsSource, oddsGet, oddsReplayDay, oddsRequestSource, oddsSource, oddsSourceLabel, type OddsOutcome } from '../odds/cache.js';
 import { loadPropBoard, type SlateGame } from '../props/board.js';
 import { scrubText } from '../scripts/scrub.js';
-import type { SavedBoard, SavedDecision, SavedProps, SavedTicket } from '../shared/saved-slate.js';
+import type { SavedBoard, SavedDecision, SavedProps, SavedQuoteAlt, SavedTicket } from '../shared/saved-slate.js';
 import type { BoardSource } from '../sports/types.js';
 import { kickoffCell } from './window.js';
 import { mapPool } from './pool.js';
@@ -18,6 +18,15 @@ const RERANK_MIN = 0.6;
 const VERIFY_MIN = 0.8;
 
 type Quote = { point: number; price: number };
+
+/** Another book's quote for the same selection. The chosen book keeps its own fields. */
+type AltQuote = {
+  market: 'moneyline' | 'spread' | 'total';
+  side: string;
+  book: string;
+  americanPrice: number;
+  point: number | null;
+};
 
 type Leg = {
   id: string;
@@ -36,6 +45,8 @@ type Leg = {
   spreadBook: string | null;
   total: { point: number; overPrice: number; underPrice: number } | null;
   totalBook: string | null;
+  /** Other books' quotes for the moneyline, the spread, and both total sides (R13). */
+  alternatives: AltQuote[];
 };
 
 export function implied(american: number) {
@@ -98,6 +109,30 @@ async function getLegs(oddsKey: string, from: string, to: string, threeWay: bool
     const total = over && under && typeof over.point === 'number' && typeof under.point === 'number'
       ? { point: over.point, overPrice: over.price, underPrice: under.price }
       : null;
+    /** Every book's quote for one selection, in book order. The winning book is left in. */
+    const altsOf = (
+      market: AltQuote['market'],
+      match: (outcome: OddsOutcome) => string | null,
+    ): AltQuote[] => {
+      const alts: AltQuote[] = [];
+      for (const book of books) {
+        for (const bookMarket of book.markets ?? []) {
+          for (const outcome of bookMarket.outcomes ?? []) {
+            const side = match(outcome);
+            if (side == null) continue;
+            alts.push({
+              market,
+              side,
+              book: bookLabel(book),
+              americanPrice: outcome.price,
+              point: typeof outcome.point === 'number' ? outcome.point : null,
+            });
+            break;
+          }
+        }
+      }
+      return alts;
+    };
     return moneylines.flatMap((outcome) => {
       if (threeWay && /^(draw|tie)$/i.test(String(outcome.name))) return [];
       if (outright && outcome.name !== game.home_team) return [];
@@ -106,6 +141,13 @@ async function getLegs(oddsKey: string, from: string, to: string, threeWay: bool
         ? { point: spreadOutcome.point, price: spreadOutcome.price }
         : null;
       const phrase = outright ? outcome.description?.trim() || undefined : undefined;
+      const moneyAlts = altsOf('moneyline', (quote) => quote.name === outcome.name ? outcome.name : null);
+      const spreadAlts = spread
+        ? altsOf('spread', (quote) => quote.name === outcome.name && typeof quote.point === 'number' ? outcome.name : null)
+        : [];
+      const totalAlts = total
+        ? altsOf('total', (quote) => quote.name === 'Over' || quote.name === 'Under' ? quote.name : null)
+        : [];
       return [{
         id: `${game.id}:${outcome.name}`,
         eventId: String(game.id),
@@ -123,6 +165,7 @@ async function getLegs(oddsKey: string, from: string, to: string, threeWay: bool
         spreadBook: spread ? spreadMarket?.book ?? null : null,
         total: outright ? null : total,
         totalBook: !outright && total ? totalMarket?.book ?? null : null,
+        alternatives: [...moneyAlts, ...spreadAlts, ...totalAlts],
       }];
     });
   });
@@ -240,6 +283,11 @@ type Check = {
   confidence: number;
   status: 'ready' | 'review';
   probabilities?: { supported?: number };
+  /** Provider metadata for the call that produced this check (R13). */
+  providerModel?: string | null;
+  usage?: DecisionUsage | null;
+  providerConfidence?: number | null;
+  executionMs?: number | null;
 };
 
 function gateSentence(check: Check, thing: string) {
@@ -427,13 +475,13 @@ async function propTab(pending: ReturnType<typeof loadPropBoard>): Promise<Saved
 
 export type BuiltBoard = SavedBoard & { props: SavedProps };
 
-export type BoardBuildOptions = { includeProps?: boolean };
+export type BoardBuildOptions = { includeProps?: boolean; league?: string };
 
 export async function buildBoard(source: BoardSource, day: string | undefined, options?: BoardBuildOptions): Promise<BuiltBoard> {
-  return buildBoardInner(source, day, options?.includeProps !== false);
+  return buildBoardInner(source, day, options?.includeProps !== false, options?.league ?? null);
 }
 
-async function buildBoardInner(source: BoardSource, day: string | undefined, includeProps: boolean): Promise<BuiltBoard> {
+async function buildBoardInner(source: BoardSource, day: string | undefined, includeProps: boolean, league: string | null): Promise<BuiltBoard> {
   const slate = await source.window(day);
   const outright = source.outright === true;
   const pulled = await getLegs(source.oddsKey, slate.from, slate.to, source.threeWay, outright);
@@ -464,7 +512,10 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
     return { title, groups: [], note: noteFor('No qualifying legs.'), props, oddsAt, availability: 'empty', cached: cachedAt != null, decisions: [] };
   }
 
-  const briefs = await mapPool(legs, 6, async (leg) => ({ leg, brief: await source.getBrief(leg) }));
+  const briefs = await mapPool(legs, 6, async (leg) => {
+    const brief = await source.getBrief(leg);
+    return { leg, brief, observedAt: new Date().toISOString() };
+  });
   const shorts = new Map<string, string>();
   if (source.shortNames) {
     for (const { leg, brief } of briefs) {
@@ -501,8 +552,7 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
           claim: `${leg.pick} on ${kickoffLabel(leg.commence)}.`,
           evidence: brief.text,
         }]
-      : [];
-    if (leg.spread) {
+      : [];    if (leg.spread) {
       rows.push({
         id: `${leg.id}:spread`,
         claim: spreadClaim(leg, source.unit),
@@ -532,6 +582,19 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
   const problem = [rankProblem, verified.problem].filter(Boolean).join(' ');
   const verdict = new Map(verified.checks.map((check) => [check.id, check]));
   const ordered = [...briefs].sort((a, b) => b.leg.implied - a.leg.implied);
+  const claimOf = new Map(claims.map((row) => [row.id, row.claim]));
+  // Provenance shared by every decision on this board (R13). The provider model
+  // version, the full probabilities, and the call timing ride on each check.
+  const prov = {
+    sport: source.oddsKey,
+    league: league ?? null,
+    provider: decisionModel(),
+    promptVersion: DECISION_PROMPT_VERSION,
+    gates: { rerankMin: RERANK_MIN, topK: RERANK_TOP_K, verifyMin: VERIFY_MIN },
+    quoteAt: oddsAt || null,
+    quoteState: (cachedAt != null ? 'cached' : 'live') as 'cached' | 'live',
+    evidenceCutoff: null as string | null,
+  };
 
   const judgmentFor = (id: string): Judgment => {
     const check = verdict.get(id);
@@ -578,10 +641,11 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
       return [moneyline, spread, total];
     });
 
-  const decisions = ordered.flatMap(({ leg, brief }) => gameDecisions(
+  const decisions = ordered.flatMap(({ leg, brief, observedAt }) => gameDecisions(
     leg,
     brief,
     judgmentFor(leg.id),
+    verdict.get(leg.id),
     verdict.get(`${leg.id}:spread`),
     verdict.get(`${leg.id}:over`),
     verdict.get(`${leg.id}:under`),
@@ -590,6 +654,9 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
     source.shortNames,
     scoreOf.get(leg.id) ?? null,
     brief.text,
+    { ...prov, evidenceObservedAt: observedAt },
+    ranked,
+    claimOf,
   ));
   const meta = { decisions, cached: cachedAt != null, availability: groups.length ? 'ready' as const : 'empty' as const };
 
@@ -651,10 +718,24 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
   return { title, groups, ticketGroups, tickets: savedTickets, note: noteFor(problem || undefined), props, oddsAt, ...meta };
 }
 
+/** Provenance shared by every decision on one board (R13). */
+type DecisionProv = {
+  sport: string;
+  league: string | null;
+  provider: string;
+  promptVersion: string;
+  gates: { rerankMin: number; topK: number; verifyMin: number };
+  quoteAt: string | null;
+  quoteState: 'cached' | 'live';
+  evidenceObservedAt: string | null;
+  evidenceCutoff: string | null;
+};
+
 function gameDecisions(
   leg: Leg,
   brief: GameBrief,
   judgment: Judgment,
+  moneyCheck: Check | undefined,
   spreadCheck: Check | undefined,
   overCheck: Check | undefined,
   underCheck: Check | undefined,
@@ -663,7 +744,42 @@ function gameDecisions(
   shortNames: boolean,
   relevance: number | null,
   evidence: string,
+  prov: DecisionProv,
+  ranked: Awaited<ReturnType<typeof rerank>>,
+  claimOf: Map<string, string>,
 ): SavedDecision[] {
+  // The rerank call produced the relevance for every row on this board; the
+  // verify call produced each check. Timing and usage come from that call (R13).
+  const rankMeta = {
+    providerModel: ranked.providerModel ?? null,
+    usage: ranked.usage ?? null,
+    executionMs: ranked.executionMs ?? null,
+  };
+  const metaOf = (check: Check | undefined, dropReason: 'gate' | 'cap' | null) => {
+    if (dropReason) {
+      return { ...rankMeta, providerConfidence: null, probabilities: null, chosenProbability: null, dropReason };
+    }
+    if (!check) {
+      return { providerModel: null, usage: null, executionMs: null, providerConfidence: null, probabilities: null, chosenProbability: null, dropReason: null };
+    }
+    const probabilities = check.probabilities && Object.keys(check.probabilities).length
+      ? { ...check.probabilities } as Record<string, number>
+      : null;
+    const chosenProbability = judgment.kind === 'checked'
+      ? probabilities?.[judgment.verdict] ?? judgment.confidence
+      : null;
+    return {
+      providerModel: check.providerModel ?? null,
+      usage: check.usage ?? null,
+      executionMs: check.executionMs ?? null,
+      providerConfidence: check.providerConfidence ?? null,
+      probabilities,
+      chosenProbability,
+      dropReason: null,
+    };
+  };
+  const moneyMeta = metaOf(moneyCheck, judgment.kind === 'dropped' ? judgment.reason : null);
+  const spreadMeta = metaOf(spreadCheck, null);
   const moneyline = decisionRecord({
     id: leg.id,
     eventId: leg.eventId,
@@ -698,6 +814,10 @@ function gameDecisions(
         : gateSentence({ verdict: judgment.verdict, confidence: judgment.confidence, status: judgment.status }, 'win'),
     evidence,
     warning: null,
+    ...prov,
+    ...moneyMeta,
+    quotedAlternatives: leg.alternatives.filter((alt) => alt.market === 'moneyline'),
+    claim: claimOf.get(leg.id) ?? null,
   });
   if (outright) return [stampMarks(moneyline, brief)];
   const spread = !leg.spread
@@ -725,6 +845,16 @@ function gameDecisions(
       eligibility: 'No book posted a spread.',
       evidence,
       warning: 'No posted spread.',
+      ...prov,
+      providerModel: null,
+      usage: null,
+      executionMs: null,
+      providerConfidence: null,
+      probabilities: null,
+      chosenProbability: null,
+      dropReason: null,
+      quotedAlternatives: [],
+      claim: null,
     })
     : decisionRecord({
       id: `${leg.id}:spread`,
@@ -752,8 +882,12 @@ function gameDecisions(
       eligibility: spreadCheck ? gateSentence(spreadCheck, 'spread') : 'No call. Verify did not return a spread decision.',
       evidence,
       warning: null,
+      ...prov,
+      ...spreadMeta,
+      quotedAlternatives: leg.alternatives.filter((alt) => alt.market === 'spread'),
+      claim: claimOf.get(`${leg.id}:spread`) ?? null,
     });
-  const total = totalDecision(leg, overCheck, underCheck, evidence);
+  const total = totalDecision(leg, overCheck, underCheck, evidence, prov, claimOf);
   return [moneyline, spread, total].map((decision) => stampMarks(decision, brief));
 }
 
@@ -773,7 +907,14 @@ function stampMarks(decision: SavedDecision, brief: GameBrief): SavedDecision {
   };
 }
 
-function totalDecision(leg: Leg, overCheck: Check | undefined, underCheck: Check | undefined, evidence: string): SavedDecision {
+function totalDecision(
+  leg: Leg,
+  overCheck: Check | undefined,
+  underCheck: Check | undefined,
+  evidence: string,
+  prov: DecisionProv,
+  claimOf: Map<string, string>,
+): SavedDecision {
   const base = {
     id: `${leg.id}:total`,
     eventId: leg.eventId,
@@ -785,6 +926,8 @@ function totalDecision(leg: Leg, overCheck: Check | undefined, underCheck: Check
     kickoff: leg.commence,
     relevance: null,
     evidence,
+    ...prov,
+    quotedAlternatives: [] as SavedQuoteAlt[],
   };
   if (!leg.total) {
     return decisionRecord({
@@ -802,6 +945,14 @@ function totalDecision(leg: Leg, overCheck: Check | undefined, underCheck: Check
       confidence: null,
       eligibility: 'No book posted a total.',
       warning: 'No posted total.',
+      providerModel: null,
+      usage: null,
+      executionMs: null,
+      providerConfidence: null,
+      probabilities: null,
+      chosenProbability: null,
+      dropReason: null,
+      claim: null,
     });
   }
   if (!overCheck || !underCheck) {
@@ -820,12 +971,24 @@ function totalDecision(leg: Leg, overCheck: Check | undefined, underCheck: Check
       confidence: null,
       eligibility: 'No call. Verify did not return an over/under decision.',
       warning: null,
+      providerModel: null,
+      usage: null,
+      executionMs: null,
+      providerConfidence: null,
+      probabilities: null,
+      chosenProbability: null,
+      dropReason: null,
+      quotedAlternatives: leg.alternatives.filter((alt) => alt.market === 'total'),
+      claim: null,
     });
   }
   const overLeans = supportChance(overCheck) >= supportChance(underCheck);
   const side = overLeans ? 'Over' : 'Under';
   const check = overLeans ? overCheck : underCheck;
   const price = side === 'Over' ? leg.total.overPrice : leg.total.underPrice;
+  const probabilities = check.probabilities && Object.keys(check.probabilities).length
+    ? { ...check.probabilities } as Record<string, number>
+    : null;
   return decisionRecord({
     ...base,
     side,
@@ -841,6 +1004,15 @@ function totalDecision(leg: Leg, overCheck: Check | undefined, underCheck: Check
     confidence: check.confidence,
     eligibility: gateSentence(check, `${side.toLowerCase()} total`),
     warning: null,
+    providerModel: check.providerModel ?? null,
+    usage: check.usage ?? null,
+    executionMs: check.executionMs ?? null,
+    providerConfidence: check.providerConfidence ?? null,
+    probabilities,
+    chosenProbability: probabilities?.[check.verdict] ?? check.confidence,
+    dropReason: null,
+    quotedAlternatives: leg.alternatives.filter((alt) => alt.market === 'total' && alt.side === side),
+    claim: claimOf.get(`${leg.id}:${side.toLowerCase()}`) ?? null,
   });
 }
 

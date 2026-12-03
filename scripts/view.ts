@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { showSlate, type SavedSlate } from '../ui/screen.js';
+import { loadSavedSlate } from '../shared/legacy.js';
 import type { ScreenClose } from '../ui/term.js';
 import { isDirectRun } from './entry.js';
 
@@ -21,16 +22,27 @@ export function missingSlateLines(path: string) {
   ];
 }
 
-export async function viewSavedSlate(name?: string): Promise<ScreenClose> {
-  const path = slateFile(name);
-  let saved: SavedSlate;
+/**
+ * Read and validate one saved file. A missing file names the save command; a
+ * file that is present but wrong names the problem instead of opening (R13).
+ */
+export async function readSavedSlateFile(path: string): Promise<SavedSlate> {
+  let parsed: unknown;
   try {
-    saved = JSON.parse(await readFile(path, 'utf8')) as SavedSlate;
-  } catch {
-    const error = new Error(missingSlateLines(path).join('\n'));
-    throw error;
+    parsed = JSON.parse(await readFile(path, 'utf8')) as unknown;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      throw new Error(missingSlateLines(path).join('\n'));
+    }
+    throw new Error(`Invalid saved slate at ${path}: the file is not valid JSON.`);
   }
-  return showSlate(saved);
+  const loaded = loadSavedSlate(parsed);
+  if (!loaded.ok) throw new Error(`Invalid saved slate at ${path}: ${loaded.message}`);
+  return loaded.slate;
+}
+
+export async function viewSavedSlate(name?: string): Promise<ScreenClose> {
+  return showSlate(await readSavedSlateFile(slateFile(name)));
 }
 
 if (isDirectRun(import.meta.url)) {

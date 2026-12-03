@@ -25,48 +25,96 @@ function isGroups(value: unknown): value is string[][][] {
   )));
 }
 
+function isDecisionList(value: unknown): value is SavedDecision[] {
+  return Array.isArray(value) && value.every((item) => isDecision(item));
+}
+
 function isBoard(value: unknown): value is SavedBoard {
   if (!isRecord(value) || typeof value.title !== 'string' || !isGroups(value.groups)) return false;
   if (value.note != null && typeof value.note !== 'string') return false;
   if (value.ticketGroups != null && !isGroups(value.ticketGroups)) return false;
-  if (value.decisions != null && !Array.isArray(value.decisions)) return false;
+  if (value.decisions != null && !isDecisionList(value.decisions)) return false;
   if (value.tickets != null && !Array.isArray(value.tickets)) return false;
   return true;
 }
 
 function isDecision(value: unknown): value is SavedDecision {
   if (!isRecord(value)) return false;
-  return typeof value.id === 'string'
-    && typeof value.eventId === 'string'
-    && typeof value.market === 'string'
-    && typeof value.team === 'string'
-    && typeof value.action === 'string'
-    && typeof value.slip === 'string';
+  if (typeof value.id !== 'string'
+    || typeof value.eventId !== 'string'
+    || typeof value.market !== 'string'
+    || typeof value.team !== 'string'
+    || typeof value.action !== 'string'
+    || typeof value.slip !== 'string') return false;
+  // Provenance numbers have to stay numbers: a string or a NaN that slipped in
+  // would fail grading later, so the whole file is rejected here (R13).
+  for (const field of ['relevance', 'confidence', 'implied', 'americanPrice', 'chosenProbability', 'providerConfidence', 'executionMs'] as const) {
+    const raw = value[field];
+    if (raw != null && (typeof raw !== 'number' || !Number.isFinite(raw))) return false;
+  }
+  if (value.point != null && (typeof value.point !== 'number' || !Number.isFinite(value.point))) return false;
+  const probabilities = value.probabilities;
+  if (probabilities != null) {
+    if (!isRecord(probabilities)) return false;
+    for (const raw of Object.values(probabilities)) {
+      if (raw == null || typeof raw !== 'number' || !Number.isFinite(raw)) return false;
+    }
+  }
+  if (value.gates != null) {
+    if (!isRecord(value.gates) || typeof value.gates.verifyMin !== 'number' || !Number.isFinite(value.gates.verifyMin)) return false;
+    for (const field of ['rerankMin', 'topK'] as const) {
+      const raw = value.gates[field];
+      if (raw != null && (typeof raw !== 'number' || !Number.isFinite(raw))) return false;
+    }
+  }
+  if (value.usage != null) {
+    if (!isRecord(value.usage)) return false;
+    for (const field of ['inputTokens', 'outputTokens'] as const) {
+      const raw = value.usage[field];
+      if (raw != null && (typeof raw !== 'number' || !Number.isFinite(raw))) return false;
+    }
+  }
+  if (value.quotedAlternatives != null) {
+    if (!Array.isArray(value.quotedAlternatives)) return false;
+    for (const alt of value.quotedAlternatives) {
+      if (!isRecord(alt) || typeof alt.book !== 'string' || typeof alt.americanPrice !== 'number'
+        || !Number.isFinite(alt.americanPrice)
+        || (alt.point != null && (typeof alt.point !== 'number' || !Number.isFinite(alt.point)))) return false;
+    }
+  }
+  for (const field of ['quoteAt', 'evidenceObservedAt', 'evidenceCutoff', 'provider', 'providerModel', 'promptVersion', 'inputHash'] as const) {
+    const raw = value[field];
+    if (raw != null && typeof raw !== 'string') return false;
+  }
+  return true;
 }
 
-/** Read an old or new save. Does not invent event ids, prices, or probabilities from slip text. */
+/**
+ * Read an old or new save. Does not invent event ids, prices, or probabilities from slip text.
+ * A file whose decision rows do not validate fails here instead of opening (R13).
+ */
 export function loadSavedSlate(value: unknown): SavedLoad {
-  if (!isRecord(value)) return { ok: false, message: 'This saved file is not a slate object.' };
-  if (value.savedAt != null && typeof value.savedAt !== 'string') return { ok: false, message: 'This saved file has an unreadable savedAt.' };
-  if (value.groups != null && !isGroups(value.groups)) return { ok: false, message: 'This saved file has unreadable game rows.' };
-  if (value.ticketGroups != null && !isGroups(value.ticketGroups)) return { ok: false, message: 'This saved file has unreadable tickets.' };
+  if (!isRecord(value)) return { ok: false, message: 'Invalid saved slate: this file is not a slate object.' };
+  if (value.savedAt != null && typeof value.savedAt !== 'string') return { ok: false, message: 'Invalid saved slate: savedAt is unreadable.' };
+  if (value.groups != null && !isGroups(value.groups)) return { ok: false, message: 'Invalid saved slate: the game rows are unreadable.' };
+  if (value.ticketGroups != null && !isGroups(value.ticketGroups)) return { ok: false, message: 'Invalid saved slate: the tickets are unreadable.' };
   if (value.sports != null) {
-    if (!Array.isArray(value.sports)) return { ok: false, message: 'This saved file has an unreadable sports list.' };
+    if (!Array.isArray(value.sports)) return { ok: false, message: 'Invalid saved slate: the sports list is unreadable.' };
     for (const sport of value.sports) {
-      if (!isRecord(sport) || typeof sport.label !== 'string') return { ok: false, message: 'This saved file has an unreadable sport.' };
+      if (!isRecord(sport) || typeof sport.label !== 'string') return { ok: false, message: 'Invalid saved slate: a sport is unreadable.' };
       if (sport.leagues != null) {
-        if (!Array.isArray(sport.leagues)) return { ok: false, message: 'This saved file has an unreadable league list.' };
+        if (!Array.isArray(sport.leagues)) return { ok: false, message: 'Invalid saved slate: the league list is unreadable.' };
         for (const league of sport.leagues) {
           if (!isRecord(league) || typeof league.label !== 'string' || !isBoard(league.games) || !isBoard(league.props)) {
-            return { ok: false, message: 'This saved file has an unreadable league board.' };
+            return { ok: false, message: 'Invalid saved slate: a league board or one of its decision rows is unreadable.' };
           }
         }
       }
-      if (sport.games != null && !isBoard(sport.games)) return { ok: false, message: 'This saved file has an unreadable games board.' };
-      if (sport.props != null && !isBoard(sport.props)) return { ok: false, message: 'This saved file has an unreadable props board.' };
+      if (sport.games != null && !isBoard(sport.games)) return { ok: false, message: 'Invalid saved slate: a games board or one of its decision rows is unreadable.' };
+      if (sport.props != null && !isBoard(sport.props)) return { ok: false, message: 'Invalid saved slate: a props board or one of its decision rows is unreadable.' };
     }
   }
-  if (value.groups == null && value.sports == null) return { ok: false, message: 'This saved file has no board.' };
+  if (value.groups == null && value.sports == null) return { ok: false, message: 'Invalid saved slate: this file has no board.' };
   const slate = value as SavedSlate;
   if (!slate.savedAt) slate.savedAt = '';
   if (!slate.groups) slate.groups = [];
