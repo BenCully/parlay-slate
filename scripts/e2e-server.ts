@@ -19,6 +19,7 @@ const env = {
   PARLAY_DATA_ROOT: root,
   PARLAY_DEV_ORIGIN: 'http://127.0.0.1:5173',
   PARLAY_ENGINE: 'fake',
+  PARLAY_E2E: '1',
   TYPESAFE_API_KEY: 'synthetic-e2e-key',
   ODDS_CACHE_DIR: join(root, 'odds-cache'),
   ESPN_CACHE_DIR: join(root, 'espn-cache'),

@@ -12,20 +12,31 @@ export const BOOK_LABEL: Record<SlipBook, string> = {
   manual: 'Manual',
 };
 
-const HOSTS: { suffix: string; book: SlipBook }[] = [
-  { suffix: 'hardrock.bet', book: 'hardrock' },
-  { suffix: 'draftkings.com', book: 'draftkings' },
-  { suffix: 'fanduel.com', book: 'fanduel' },
-  { suffix: 'betmgm.com', book: 'betmgm' },
+// Exact hosts the share resolvers fetch. A dangling subdomain of a book is not on this list.
+// intelligence/resolvers/hosts.ts re-exports bookFromHostname for those callers.
+const HOSTS: { host: string; book: SlipBook }[] = [
+  { host: 'share.hardrock.bet', book: 'hardrock' },
+  { host: 'app.hardrock.bet', book: 'hardrock' },
+  { host: 'api.hardrocksportsbook.com', book: 'hardrock' },
+  { host: 'sportsbook.draftkings.com', book: 'draftkings' },
+  { host: 'sportsbook-nash.draftkings.com', book: 'draftkings' },
+  { host: 'api.draftkings.com', book: 'draftkings' },
+  { host: 'sportsbook.fanduel.com', book: 'fanduel' },
+  { host: 'account.sportsbook.fanduel.com', book: 'fanduel' },
+  { host: 'api.sportsbook.fanduel.com', book: 'fanduel' },
+  { host: 'smp.il.sportsbook.fanduel.com', book: 'fanduel' },
+  { host: 'scan.il.sportsbook.fanduel.com', book: 'fanduel' },
 ];
+
+const BETMGM_STATE = /^(?:www|promo|sports)\.[a-z]{2}\.betmgm\.com$/;
 
 const TRACKING = /^(?:wm|tdpeh|pid|fbclid|gclid|mc_cid|mc_eid)$/i;
 
 export function bookFromHostname(hostname: string): SlipBook | null {
   const host = hostname.trim().toLowerCase().replace(/\.$/, '');
-  for (const row of HOSTS) {
-    if (host === row.suffix || host.endsWith(`.${row.suffix}`)) return row.book;
-  }
+  const exact = HOSTS.find((row) => row.host === host);
+  if (exact) return exact.book;
+  if (BETMGM_STATE.test(host)) return 'betmgm';
   return null;
 }
 

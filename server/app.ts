@@ -3,6 +3,7 @@ import { execFile } from 'node:child_process';
 import { access, readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { promisify } from 'node:util';
+import { cognitoDomainError, cognitoFields, isLoopbackHost, isNodeTest, redirectUriError, type CognitoConfig } from './exposure.js';
 import cookie from '@fastify/cookie';
 import fastifyStatic from '@fastify/static';
 import { type TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
@@ -30,7 +31,7 @@ import { compareEntries, listCatalog, pageRuns, slateFor, type CatalogEntry } fr
 import { CLOCK_SKEW_MS, JobSupervisor, SUBMISSION_TTL_MS, type JobRecord } from './jobs.js';
 import { playwrightState } from '../intelligence/browser-resolver.js';
 import { registerParlayRoutes } from './intelligence-routes.js';
-import { cognitoFromEnv, registerAuth, type AuthSession, type CognitoConfig } from './auth.js';
+import { readSession, registerAuth, sameToken, sessionCookieName, SESSION_CAP, SESSION_MAX_AGE_MS, type AuthSession, type VerifyIdToken } from './auth.js';
 import { seal } from './seal.js';
 
 const execFileAsync = promisify(execFile);
@@ -50,6 +51,8 @@ export type AppOptions = {
   devOrigin?: string | null;
   publicHost?: string | null;
   cognito?: CognitoConfig | null;
+  accountEmail?: string | null;
+  verifyIdToken?: VerifyIdToken;
   webRoot?: string | null;
   engine?: 'real' | 'fake';
   heartbeatMs?: number;
@@ -68,6 +71,46 @@ function isTunnelOrigin(origin: string) {
   } catch {
     return false;
   }
+}
+
+function configuredCognito(options: AppOptions, publicHost: string): CognitoConfig | null {
+  if (options.cognito === null) return null;
+  const fields = cognitoFields(process.env);
+  const cognito = options.cognito === undefined
+    ? (fields.COGNITO_DOMAIN && fields.COGNITO_CLIENT_ID && fields.COGNITO_CLIENT_SECRET && fields.COGNITO_REDIRECT_URI
+      ? {
+          domain: fields.COGNITO_DOMAIN,
+          clientId: fields.COGNITO_CLIENT_ID,
+          clientSecret: fields.COGNITO_CLIENT_SECRET,
+          redirectUri: fields.COGNITO_REDIRECT_URI,
+        }
+      : null)
+    : options.cognito;
+  if (!cognito) {
+    const names = ['COGNITO_DOMAIN', 'COGNITO_CLIENT_ID', 'COGNITO_CLIENT_SECRET', 'COGNITO_REDIRECT_URI'] as const;
+    const present = names.filter((name) => fields[name]);
+    const missing = names.filter((name) => !fields[name]);
+    if (present.length && missing.length) throw new Error(`Refusing to start. Cognito is only partly set. Missing ${missing.join(', ')}.`);
+    return null;
+  }
+  const domainError = cognitoDomainError(cognito.domain);
+  if (domainError) throw new Error(domainError);
+  if (publicHost) {
+    const redirectError = redirectUriError(cognito.redirectUri, publicHost);
+    if (redirectError) throw new Error(redirectError);
+  }
+  return cognito;
+}
+
+/** A leftover PARLAY_ENGINE=fake on a public host must not skip the books and the model. */
+function selectEngine(options: AppOptions, publicHost: string): 'real' | 'fake' {
+  if (options.engine) return options.engine;
+  if (process.env.PARLAY_ENGINE !== 'fake') return 'real';
+  const loopback = isLoopbackHost(process.env.HOST?.trim() || '127.0.0.1');
+  const test = process.env.PARLAY_E2E === '1' || isNodeTest();
+  if (!publicHost && loopback && test) return 'fake';
+  console.error('Ignoring PARLAY_ENGINE=fake. The fake engine runs only in a local test.');
+  return 'real';
 }
 
 function apiError(code: string, message: string, requestId: string, retryable = false, runId: string | null = null): ApiError {
@@ -172,7 +215,12 @@ export async function createApp(options: AppOptions = {}) {
   process.env.PARLAY_DATA_ROOT = paths.root;
   if (!process.env.ODDS_CACHE_DIR) process.env.ODDS_CACHE_DIR = paths.oddsCache;
   if (!process.env.ESPN_CACHE_DIR) process.env.ESPN_CACHE_DIR = paths.espnCache;
-  const engine = options.engine ?? (process.env.PARLAY_ENGINE === 'fake' ? 'fake' : 'real');
+  const devOrigin = options.devOrigin ?? process.env.PARLAY_DEV_ORIGIN?.trim() ?? null;
+  const publicHost = (options.publicHost ?? process.env.PARLAY_PUBLIC_HOST?.trim() ?? '').replace(/:\d+$/, '');
+  const cognito = configuredCognito(options, publicHost);
+  const accountEmail = (options.accountEmail ?? cognitoFields(process.env).PARLAY_ACCOUNT_EMAIL).trim().toLowerCase();
+  if (cognito && !accountEmail) throw new Error('Refusing to start. Missing PARLAY_ACCOUNT_EMAIL.');
+  const engine = selectEngine(options, publicHost);
   const jobs = new JobSupervisor(paths, engine);
   await jobs.reconcile();
   const sessions = new Map<string, Session>();
@@ -183,14 +231,16 @@ export async function createApp(options: AppOptions = {}) {
   } catch {
     storage = 'unavailable';
   }
-  const devOrigin = options.devOrigin ?? process.env.PARLAY_DEV_ORIGIN?.trim() ?? null;
-  const publicHost = (options.publicHost ?? process.env.PARLAY_PUBLIC_HOST?.trim() ?? '').replace(/:\d+$/, '');
   const secureCookie = publicHost.length > 0;
+  const cookieName = sessionCookieName(secureCookie);
   const heartbeatMs = options.heartbeatMs ?? 15_000;
   const hits = new Map<string, number[]>();
+  const analyzeHits = new Map<string, number[]>();
+  const streams = new Map<string, number>();
 
   const app = Fastify({
     trustProxy: false,
+    logger: false,
     bodyLimit: 16 * 1024,
     ajv: { customOptions: { allErrors: true, removeAdditional: false, coerceTypes: false } },
   }).withTypeProvider<TypeBoxTypeProvider>();
@@ -224,17 +274,37 @@ export async function createApp(options: AppOptions = {}) {
     return origins;
   };
 
+  const tunnelOpen = () => {
+    if (process.env.PARLAY_TUNNEL !== '1' || cognito) return false;
+    const address = app.server.address();
+    if (address && typeof address === 'object') {
+      return address.address === '127.0.0.1' || address.address === '::1' || address.address === '::ffff:127.0.0.1';
+    }
+    return isLoopbackHost(process.env.HOST?.trim() || '127.0.0.1');
+  };
+
   app.addHook('onRequest', async (request, reply) => {
+    reply.header('X-Content-Type-Options', 'nosniff');
+    reply.header('Content-Security-Policy', "frame-ancestors 'none'");
+    reply.header('Referrer-Policy', 'no-referrer');
+    reply.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    if (secureCookie) reply.header('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
     const host = request.headers.host;
-    if (!host || (!allowedHost().has(host) && !isTunnelHost(host))) {
+    const tunnel = tunnelOpen() && !!host && isTunnelHost(host);
+    if (!host || (!allowedHost().has(host) && !tunnel)) {
       return reply.code(400).send(apiError('BAD_HOST', 'This server only accepts its configured local host.', request.id));
     }
     reply.header('Cache-Control', request.url.startsWith('/api/') ? 'no-store' : 'no-cache');
-    reply.header('X-Content-Type-Options', 'nosniff');
   });
 
-  const cognito = options.cognito === undefined ? cognitoFromEnv() : options.cognito;
-  if (cognito) registerAuth(app, sessions, cognito, secureCookie);
+  if (cognito && accountEmail) {
+    registerAuth(app, sessions, cognito, {
+      secure: secureCookie,
+      accountEmail,
+      origins: allowedOrigin,
+      ...(options.verifyIdToken ? { verifyIdToken: options.verifyIdToken } : {}),
+    });
+  }
 
   app.setErrorHandler((error: unknown, request, reply) => {
     const err = error as { validation?: unknown; statusCode?: number };
@@ -250,19 +320,48 @@ export async function createApp(options: AppOptions = {}) {
   });
 
   function sessionFor(request: { cookies: Record<string, string | undefined> }, reply: { setCookie: Function }) {
-    const current = request.cookies.ps_session;
-    const found = current ? sessions.get(current) : undefined;
-    if (current && found) return { id: current, ...found };
+    const current = readSession(request, sessions, secureCookie);
+    if (current) return current;
+    if (cognito) return null;
+    while (sessions.size >= SESSION_CAP) {
+      const oldest = sessions.keys().next().value;
+      if (!oldest) break;
+      sessions.delete(oldest);
+    }
     const id = randomBytes(24).toString('hex');
     const csrf = randomBytes(24).toString('hex');
-    sessions.set(id, { csrf });
-    reply.setCookie('ps_session', id, { httpOnly: true, sameSite: 'lax', path: '/', secure: secureCookie });
-    return { id, csrf };
+    sessions.set(id, { csrf, createdAt: Date.now() });
+    reply.setCookie(cookieName, id, {
+      httpOnly: true,
+      sameSite: 'lax',
+      path: '/',
+      secure: secureCookie,
+      maxAge: SESSION_MAX_AGE_MS / 1000,
+    });
+    return { id, csrf, createdAt: Date.now() };
+  }
+
+  function noteHit(id: string, bucket: Map<string, number[]>, windowMs: number, limit: number, cap: number) {
+    const now = Date.now();
+    const recent = (bucket.get(id) ?? []).filter((stamp) => now - stamp < windowMs);
+    if (recent.length >= limit) {
+      bucket.set(id, recent);
+      return false;
+    }
+    recent.push(now);
+    bucket.set(id, recent);
+    while (bucket.size > cap) {
+      const oldest = bucket.keys().next().value;
+      if (!oldest) break;
+      bucket.delete(oldest);
+    }
+    return true;
   }
 
   function requireMutation(request: { headers: Record<string, string | string[] | undefined>; cookies: Record<string, string | undefined>; id: string }, reply: { code: Function; send: Function; setCookie: Function }) {
     const origin = typeof request.headers.origin === 'string' ? request.headers.origin : '';
-    if (!origin || (!allowedOrigin().has(origin) && !isTunnelOrigin(origin))) {
+    const tunnelOrigin = tunnelOpen() && isTunnelOrigin(origin);
+    if (!origin || (!allowedOrigin().has(origin) && !tunnelOrigin)) {
       reply.code(403).send(apiError('BAD_ORIGIN', 'This action only accepts the local application origin.', request.id));
       return null;
     }
@@ -272,20 +371,24 @@ export async function createApp(options: AppOptions = {}) {
       return null;
     }
     const session = sessionFor(request, reply);
+    if (!session) {
+      reply.code(401).send(apiError('UNAUTHORIZED', 'Sign in to use Parlay Slate.', request.id));
+      return null;
+    }
     const token = typeof request.headers['x-csrf-token'] === 'string' ? request.headers['x-csrf-token'] : '';
-    if (!token || token !== session.csrf) {
+    if (!sameToken(token, session.csrf)) {
       reply.code(403).send(apiError('CSRF', 'The session token did not match. Reload the page and try again.', request.id));
       return null;
     }
-    const now = Date.now();
-    const recent = (hits.get(session.id) ?? []).filter((stamp) => now - stamp < 60_000);
-    if (recent.length >= 30) {
+    if (!noteHit(session.id, hits, 60_000, 30, 100)) {
       reply.code(429).send(apiError('RATE_LIMITED', 'Too many run requests. Wait a minute and try again.', request.id, true));
       return null;
     }
-    recent.push(now);
-    hits.set(session.id, recent);
     return session;
+  }
+
+  function claimAnalyze(id: string) {
+    return noteHit(id, analyzeHits, 60 * 60 * 1000, 6, SESSION_CAP);
   }
 
   async function entryById(id: string): Promise<CatalogEntry | undefined> {
@@ -303,6 +406,7 @@ export async function createApp(options: AppOptions = {}) {
 
   app.get('/api/v1/bootstrap', async (request, reply) => {
     const session = sessionFor(request, reply);
+    if (!session) return reply.code(401).send(apiError('UNAUTHORIZED', 'Sign in to use Parlay Slate.', request.id));
     const entries = storage === 'ready' ? await listCatalog(paths) : [];
     const latest = entries.find((entry) => entry.summary.alias === 'last') ?? entries[0];
     return seal(CapabilitiesSchema, {
@@ -423,9 +527,24 @@ export async function createApp(options: AppOptions = {}) {
     const header = request.headers['last-event-id'];
     const raw = query.after ?? (typeof header === 'string' ? header : '0');
     if (!/^\d+$/.test(raw)) return reply.code(400).send(apiError('INVALID_OPTIONS', 'The event cursor must be a sequence number.', request.id));
+    if ((streams.get(runId) ?? 0) >= 1) {
+      return reply.code(429).send(apiError('RATE_LIMITED', 'That run already has a live progress stream.', request.id, true));
+    }
+    streams.set(runId, (streams.get(runId) ?? 0) + 1);
+    let released = false;
+    const releaseStream = () => {
+      if (released) return;
+      released = true;
+      const left = (streams.get(runId) ?? 1) - 1;
+      if (left <= 0) streams.delete(runId);
+      else streams.set(runId, left);
+    };
     const after = Number(raw);
     const job = await jobs.getJob(runId);
-    if (!job) return reply.code(404).send(apiError('RUN_NOT_FOUND', 'No saved run uses that id.', request.id));
+    if (!job) {
+      releaseStream();
+      return reply.code(404).send(apiError('RUN_NOT_FOUND', 'No saved run uses that id.', request.id));
+    }
     const replay = await jobs.eventsAfter(runId, after);
     reply.hijack();
     reply.raw.writeHead(200, {
@@ -435,33 +554,52 @@ export async function createApp(options: AppOptions = {}) {
     });
     let writes = 0;
     const send = (event: string, data: unknown, id?: number) => {
-      if (id != null) reply.raw.write(`id: ${id}\n`);
-      reply.raw.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+      if (reply.raw.writableEnded || reply.raw.destroyed) return false;
+      const idLine = id != null ? `id: ${id}\n` : '';
+      const ok = reply.raw.write(`${idLine}event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
       writes += 1;
-      if (writes > 500) reply.raw.end();
+      if (!ok || writes > 500) {
+        reply.raw.end();
+        return false;
+      }
+      return true;
+    };
+    let unsubscribe = () => {};
+    let heart: ReturnType<typeof setInterval> | undefined;
+    const close = () => {
+      releaseStream();
+      if (heart) clearInterval(heart);
+      heart = undefined;
+      unsubscribe();
+      unsubscribe = () => {};
     };
     if (replay.reset) {
       send('reset', { runId });
       reply.raw.end();
+      close();
       return;
     }
-    for (const event of replay.events) send('progress', event, event.sequence);
-    if (replay.events.at(-1)?.terminal) {
+    for (const event of replay.events) {
+      if (!send('progress', event, event.sequence)) break;
+    }
+    if (replay.events.at(-1)?.terminal || reply.raw.writableEnded) {
       reply.raw.end();
+      close();
       return;
     }
-    const unsubscribe = jobs.subscribe(runId, (event) => {
+    unsubscribe = jobs.subscribe(runId, (event) => {
       if (event.sequence <= after) return;
-      send('progress', event, event.sequence);
-      if (event.terminal) reply.raw.end();
+      if (!send('progress', event, event.sequence) || event.terminal) {
+        reply.raw.end();
+        close();
+      }
     });
-    const heart = setInterval(() => {
-      if (!reply.raw.write(': heartbeat\n\n')) reply.raw.end();
+    heart = setInterval(() => {
+      if (reply.raw.writableEnded || reply.raw.destroyed || !reply.raw.write(': heartbeat\n\n')) {
+        reply.raw.end();
+        close();
+      }
     }, heartbeatMs);
-    const close = () => {
-      clearInterval(heart);
-      unsubscribe();
-    };
     request.raw.on('close', close);
     reply.raw.on('close', close);
   });
@@ -501,7 +639,8 @@ export async function createApp(options: AppOptions = {}) {
     oddsDir: paths.oddsCache,
     engine,
     apiError,
-    requireMutation: requireMutation as (request: unknown, reply: unknown) => unknown,
+    requireMutation: requireMutation as (request: unknown, reply: unknown) => { id: string } | null,
+    claimAnalyze,
   });
 
   const webRoot = options.webRoot === undefined ? null : options.webRoot;

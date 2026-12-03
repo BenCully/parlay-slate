@@ -131,3 +131,30 @@ These are real, and they are behind the items above.
 6. Headers, logout CSRF, PKCE, scrub list, cache disk caps.
 
 Do not lower the 0.60 or 0.80 gates while doing this. Do not log a key, a Cognito secret, a BetMGM access id, or `AUTOJEV_URL`.
+
+## Progress
+
+Landed on `security/hardening`. The other checkout was not modified. Live EC2, the security group, Cognito pool settings, and `/usr/local/bin/parlay-deploy` were still not read.
+
+1. Done. `assertExposure` runs before `listen`. A non-loopback `HOST`, or any `PARLAY_PUBLIC_HOST`, exits and prints the missing names unless all four Cognito values and `PARLAY_ACCOUNT_EMAIL` are set. A partial Cognito setup exits on loopback too. `COGNITO_DOMAIN` must be `https://<tenant>.auth.<region>.amazoncognito.com`, with no userinfo and no port other than 443. `COGNITO_REDIRECT_URI` must be `https://<PARLAY_PUBLIC_HOST>/auth/callback`. Local `npm run dev:web` and `npm run web` stay on `127.0.0.1` with Cognito unset. The public-host tests keep `auth.example.test` by setting `PARLAY_COGNITO_TEST_DOMAIN=1`. That flag is ignored unless Node's test runner set `NODE_TEST_CONTEXT`.
+
+2. Done. The id token is verified with Cognito's JWKS (`iss`, `aud`, `exp`, `token_use=id`, `nonce`). A token with no email is refused. The email must match `PARLAY_ACCOUNT_EMAIL`, compared case-insensitively. Anyone else gets "Sign-in was rejected." Sessions store `createdAt`, last 8 hours, and the map caps at 20. The cookie `Max-Age` matches. A secure cookie is named `__Host-ps_session` with `Path=/`, `Secure`, and no `Domain`. CSRF uses `timingSafeEqual`. Login sends PKCE `S256` and a nonce. The token request uses `redirect: 'manual'`, and a 3xx is a failure. Logout is a POST that requires the CSRF header and a same-site origin. A GET does not delete the session. The session does not store the id token, refresh token, or client secret. `scrubText` also covers `COGNITO_CLIENT_SECRET`, `x-bwin-accessid`, and `client_secret`.
+
+3. Done. An ngrok host is accepted only when `PARLAY_TUNNEL=1`, Cognito is off, and the listening address is loopback. `trustProxy` stays `false`. A secure cookie sends `Strict-Transport-Security`. Every response sends `Content-Security-Policy: frame-ancestors 'none'`, `Referrer-Policy: no-referrer`, and a `Permissions-Policy` that disables camera, microphone, and geolocation.
+
+4. Done. One Playwright browser runs at a time, with one request allowed to wait. A third capture is rejected. `/parlay-intelligence/analyze` allows 6 calls an hour per session. Share fetches cap at 4 in flight. The mutation rate-limit map caps at 100, and anonymous sessions cap at 20. One SSE client is allowed per run. A progress write that returns false ends the stream. Idempotency files older than `SUBMISSION_TTL_MS` are deleted. A new run is refused when `odds-cache`, `espn-cache`, and slip JSON together pass 1 GiB. Share bodies are read from the socket and stopped at 2 MB. `PARLAY_ENGINE=fake` is ignored unless the process is a test. The e2e server sets `PARLAY_E2E=1` so its child can use the fake engine on loopback.
+
+5. Done. A share request connects to the addresses that were checked, and aborts if the socket's address is private. `isPrivateAddress` now includes `100.64.0.0/10`, `192.0.0.0/24`, `198.18.0.0/15`, IPv4 multicast and reserved space, IPv6 multicast, site-local `fec0::/10`, `::`, and NAT64 `64:ff9b::/96`. The fetch allowlist is the exact hosts the resolvers call, kept in `shared/share-link.ts` and re-exported from `intelligence/resolvers/hosts.ts`, plus BetMGM's `www`, `promo`, and `sports` state sites. BetMGM curl accepts only `https://www.il.betmgm.com/cds-api...`, buffers at most 8 MB, and does not inherit the server environment. Autojev, the TypeSafe client, and `odds/http.ts` use `redirect: 'error'`. `AUTOJEV_URL` must be http(s), with no userinfo, and must not be a public address. The URL is not logged. FotMob match ids have to be digits, and a redirect is not followed.
+
+6. Done in the repo. The Dockerfile builds in one stage and runs from a second. The runtime image uses `npm ci --omit=dev`, copies Playwright so share capture still works, installs Chromium, and runs as user `parlay`. It does not add `--no-sandbox`. The image comment says to keep the container read-only except a volume at `/data`, and not to pass `--privileged` or `CAP_SYS_ADMIN`. The `--privileged` flag in `deploy.yml` is the runner's arm64 emulator installer, not the app container. GitHub Actions are pinned to commit SHAs. Gitleaks also runs on a push to `main`. The check workflow runs `npm audit --omit=dev --audit-level=high`. A local audit on 2026-12-03 found 0 vulnerabilities. `.env.example` documents `COGNITO_*`, `PARLAY_PUBLIC_HOST`, `PARLAY_ACCOUNT_EMAIL`, and `PARLAY_TUNNEL` with empty values.
+
+7. The worker now receives the book and model variables it needs, not a copy of every environment variable. Fastify is constructed with `logger: false`, so request logs do not include the body, the cookie, or `Authorization`. `scripts/view.ts` was not reused by the HTTP server. Slip text is still untrusted and the model was not given a tool. `jsonFiles` and `allowScripts` were left as they were. No Cognito or model secret was added to `check.yml`.
+
+Still unverified, so this does not make the deployed app safe on its own:
+
+- The security group and any proxy expose 443 only. Port 8787 is not open to the internet.
+- `parlay-deploy` does not run the container privileged, does not mount the Docker socket, and does not print the env file.
+- The Cognito app client is a confidential client, self-registration is off, and only this operator's email can be created.
+- The live process does not add `--no-sandbox`. The launch in this repo does not.
+
+Checks after the change: `npm test` passed 134, `npm run test:api` passed 10, `npm run test:web` passed 86, and `npm run typecheck` passed. The 0.60 and 0.80 gates were not changed.

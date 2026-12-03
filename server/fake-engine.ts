@@ -4,7 +4,7 @@ import type { RunContext, RunOutcome, ValidatedRunOptions } from '../core/contex
 import { writeAtomic } from '../scripts/snapshot.js';
 import type { SavedSlate } from '../shared/saved-slate.js';
 
-/** Test seam. Production never sets PARLAY_ENGINE=fake. It does not call a book or a model. */
+/** Test seam. The server ignores PARLAY_ENGINE=fake unless the process is a test. It does not call a book or a model. */
 export async function runFake(options: ValidatedRunOptions, context: RunContext): Promise<RunOutcome> {
   context.onProgress?.({ level: 'info', message: 'Test engine started.', stage: 'running', sport: 'Football', league: 'NFL', completed: 0, total: 1 });
   await new Promise<void>((resolve) => {

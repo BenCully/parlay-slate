@@ -1,16 +1,37 @@
 // Headless capture for a share page whose JSON is not in the first response.
 // The browser only opens allowlisted sportsbook hosts, blocks downloads and service workers, and stops at 12 seconds.
 import { access } from 'node:fs/promises';
-import { bookFromHostname } from '../shared/share-link.js';
+import { isIP } from 'node:net';
+import { fetchHostBook } from './resolvers/hosts.js';
+import { isPrivateAddress, publicLookup, ShareUrlError } from './url-guard.js';
 
 const TIMEOUT_MS = 12_000;
-
-const EXTRA_HOSTS = ['hardrocksportsbook.com'];
+const MAX_RUNNING = 1;
+const MAX_WAITING = 1;
+let running = 0;
+const waiting: Array<(release: () => void) => void> = [];
 
 export function captureHostAllowed(hostname: string) {
-  if (bookFromHostname(hostname)) return true;
-  const host = hostname.trim().toLowerCase().replace(/\.$/, '');
-  return EXTRA_HOSTS.some((suffix) => host === suffix || host.endsWith(`.${suffix}`));
+  return fetchHostBook(hostname) != null;
+}
+
+function takeBrowser(): () => void {
+  running += 1;
+  return () => {
+    running -= 1;
+    const next = waiting.shift();
+    if (next) next(takeBrowser());
+  };
+}
+
+function acquireBrowser() {
+  if (running < MAX_RUNNING) return Promise.resolve(takeBrowser());
+  if (waiting.length >= MAX_WAITING) {
+    return Promise.reject(new ShareUrlError('A share page is already open. Try again in a moment.'));
+  }
+  return new Promise<() => void>((resolve) => {
+    waiting.push(resolve);
+  });
 }
 
 export async function playwrightState(): Promise<'present' | 'missing'> {
@@ -28,10 +49,25 @@ export type ShareCapture = { json: unknown | null; text: string };
 export async function captureSharePage(href: string): Promise<ShareCapture> {
   const url = new URL(href);
   if (url.protocol !== 'https:' || !captureHostAllowed(url.hostname)) return { json: null, text: '' };
+  let addresses: string[] = [];
+  try {
+    addresses = await publicLookup(url.hostname);
+  } catch {
+    return { json: null, text: '' };
+  }
+  if (!addresses.length || addresses.some((address) => isPrivateAddress(address))) return { json: null, text: '' };
+  const pinned = addresses.find((address) => isIP(address) === 4) ?? addresses[0];
+  if (!pinned) return { json: null, text: '' };
+  const release = await acquireBrowser();
   const playwright = await import('playwright');
-  const browser = await playwright.chromium.launch({ headless: true });
+  let browser: Awaited<ReturnType<typeof playwright.chromium.launch>> | null = null;
   const found: unknown[] = [];
   try {
+    const mapped = isIP(pinned) === 6 ? `[${pinned}]` : pinned;
+    browser = await playwright.chromium.launch({
+      headless: true,
+      args: [`--host-resolver-rules=MAP ${url.hostname} ${mapped}`],
+    });
     const context = await browser.newContext({
       acceptDownloads: false,
       serviceWorkers: 'block',
@@ -63,7 +99,8 @@ export async function captureSharePage(href: string): Promise<ShareCapture> {
     const text = await page.locator('body').innerText().catch(() => '');
     return { json: found.at(-1) ?? null, text };
   } finally {
-    await browser.close();
+    await browser?.close();
+    release();
   }
 }
 

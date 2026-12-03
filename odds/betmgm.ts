@@ -133,6 +133,14 @@ function configHeaders() {
   };
 }
 
+function cdsHostAllowed(url: URL) {
+  return url.protocol === 'https:'
+    && !url.username
+    && !url.password
+    && url.hostname === 'www.il.betmgm.com'
+    && (url.pathname === '/cds-api' || url.pathname.startsWith('/cds-api/'));
+}
+
 function curlConfig(url: string) {
   let parsed: URL;
   try {
@@ -140,13 +148,21 @@ function curlConfig(url: string) {
   } catch {
     throw new BookError('BetMGM', null, false);
   }
-  if (parsed.protocol !== 'https:' || /[\r\n"]/.test(url)) throw new BookError('BetMGM', null, false);
+  if (!cdsHostAllowed(parsed) || /[\r\n"]/.test(url)) throw new BookError('BetMGM', null, false);
   return `url = "${url}"\n`;
 }
 
 function runCurl(args: string[], input: string): Promise<string> {
   return new Promise((resolve, reject) => {
-    const child = execFile('curl', args, { maxBuffer: 64 * 1024 * 1024, timeout: 35_000 }, (error, stdout) => {
+    const child = execFile('curl', args, {
+      maxBuffer: 8 * 1024 * 1024,
+      timeout: 35_000,
+      env: {
+        PATH: process.env.PATH ?? '',
+        LANG: process.env.LANG ?? 'C.UTF-8',
+        ...(process.env.SSL_CERT_FILE ? { SSL_CERT_FILE: process.env.SSL_CERT_FILE } : {}),
+      },
+    }, (error, stdout) => {
       if (settled) return;
       settled = true;
       signal?.removeEventListener('abort', onAbort);
@@ -219,7 +235,7 @@ async function clientConfig(force = false) {
   } catch {
     throw new BookError('BetMGM', null, true);
   }
-  if (parsed.protocol !== 'https:') throw new BookError('BetMGM', null, true);
+  if (!cdsHostAllowed(parsed)) throw new BookError('BetMGM', null, true);
   session = { access, base };
   return session;
 }
