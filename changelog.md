@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-03T04:17:48Z
+
+`AUTOJEV_URL` no longer uses the share-fetch denylist as its allowlist. An IPv4-mapped address is accepted only when the embedded IPv4 is loopback, link-local, RFC 1918, or `100.64.0.0/10`, including the hex form Node stores for `[::ffff:8.8.8.8]`. NAT64 (`64:ff9b::/96`) and 6to4 are rejected. A hostname is rejected when lookup returns one of those addresses. A `.ts.net` name that does not resolve yet is still kept. Share fetches treat `fe80::/10` as link-local, and a 6to4 address (`2002::/16`) follows the embedded IPv4. The one share browser slot is released when Playwright fails to load or Chromium fails to close.
+
 ## 2026-12-03T03:04:30Z
 
 The server refuses to listen on a public address, or when `PARLAY_PUBLIC_HOST` is set, until `COGNITO_DOMAIN`, `COGNITO_CLIENT_ID`, `COGNITO_CLIENT_SECRET`, `COGNITO_REDIRECT_URI`, and `PARLAY_ACCOUNT_EMAIL` are all set. A loopback server with Cognito unset stays open. The domain has to be one tenant under `amazoncognito.com`. Sign-in checks the Cognito id token, allows that one email, and keeps the session for eight hours. Sign out is a POST from the account button. A cross-site GET cannot log the browser out. An ngrok host is accepted only when `PARLAY_TUNNEL=1`, Cognito is off, and the bind is loopback.

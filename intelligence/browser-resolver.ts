@@ -34,6 +34,25 @@ function acquireBrowser() {
   });
 }
 
+/** One browser at a time. The slot is returned when open() or close() throws. */
+export async function withOneBrowser<B extends { close(): Promise<unknown> }, T>(
+  open: () => Promise<B>,
+  run: (browser: B) => Promise<T>,
+): Promise<T> {
+  const release = await acquireBrowser();
+  let browser: B | null = null;
+  try {
+    browser = await open();
+    return await run(browser);
+  } finally {
+    try {
+      await browser?.close();
+    } finally {
+      release();
+    }
+  }
+}
+
 export async function playwrightState(): Promise<'present' | 'missing'> {
   try {
     const playwright = await import('playwright');
@@ -58,16 +77,15 @@ export async function captureSharePage(href: string): Promise<ShareCapture> {
   if (!addresses.length || addresses.some((address) => isPrivateAddress(address))) return { json: null, text: '' };
   const pinned = addresses.find((address) => isIP(address) === 4) ?? addresses[0];
   if (!pinned) return { json: null, text: '' };
-  const release = await acquireBrowser();
-  const playwright = await import('playwright');
-  let browser: Awaited<ReturnType<typeof playwright.chromium.launch>> | null = null;
-  const found: unknown[] = [];
-  try {
+  return withOneBrowser(async () => {
+    const playwright = await import('playwright');
     const mapped = isIP(pinned) === 6 ? `[${pinned}]` : pinned;
-    browser = await playwright.chromium.launch({
+    return playwright.chromium.launch({
       headless: true,
       args: [`--host-resolver-rules=MAP ${url.hostname} ${mapped}`],
     });
+  }, async (browser) => {
+    const found: unknown[] = [];
     const context = await browser.newContext({
       acceptDownloads: false,
       serviceWorkers: 'block',
@@ -98,10 +116,7 @@ export async function captureSharePage(href: string): Promise<ShareCapture> {
     await page.waitForTimeout(1500);
     const text = await page.locator('body').innerText().catch(() => '');
     return { json: found.at(-1) ?? null, text };
-  } finally {
-    await browser?.close();
-    release();
-  }
+  });
 }
 
 export async function captureShareJson(href: string): Promise<unknown | null> {

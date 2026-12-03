@@ -24,25 +24,58 @@ export function publicLookup(hostname: string): Promise<string[]> {
   return lookup(hostname, { all: true, verbatim: true }).then((rows) => rows.map((row) => row.address));
 }
 
-function isPrivateV6(value: string) {
-  if (value === '::' || value === '::1') return true;
-  if (value.startsWith('fe80:') || value.startsWith('ff')) return true;
-  if (value.startsWith('fc') || value.startsWith('fd')) return true;
-  if (/^fe[c-f]/.test(value)) return true;
-  if (value.startsWith('64:ff9b::') || value.startsWith('64:ff9b:')) return true;
-  return false;
+function normalizeIp(address: string) {
+  return address.trim().toLowerCase().replace(/^\[|\]$/g, '').split('%')[0] ?? '';
 }
 
-export function isPrivateAddress(address: string) {
-  const value = address.trim().toLowerCase();
-  if (value === '::' || value === '::1' || value === '0.0.0.0') return true;
-  if (value.startsWith('::ffff:')) return isPrivateAddress(value.slice('::ffff:'.length));
-  const kind = isIP(value);
-  if (kind === 6) return isPrivateV6(value);
-  if (kind !== 4) return true;
+/** Eight hextets. A dotted tail (`::ffff:8.8.8.8` or `64:ff9b::8.8.8.8`) is expanded first. */
+function parseIpv6(address: string): number[] | null {
+  let body = normalizeIp(address);
+  if (!body.includes(':')) return null;
+  if (body.includes('.')) {
+    const colon = body.lastIndexOf(':');
+    const dotted = body.slice(colon + 1).split('.').map(Number);
+    if (dotted.length !== 4 || dotted.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return null;
+    const hi = ((dotted[0] << 8) | dotted[1]).toString(16);
+    const lo = ((dotted[2] << 8) | dotted[3]).toString(16);
+    body = `${body.slice(0, colon + 1)}${hi}:${lo}`;
+  }
+  const halves = body.split('::');
+  if (halves.length > 2) return null;
+  const side = (text: string) => {
+    if (text === '') return [] as number[];
+    const groups = text.split(':');
+    if (groups.some((group) => !/^[0-9a-f]{1,4}$/.test(group))) return null;
+    return groups.map((group) => Number.parseInt(group, 16));
+  };
+  const left = side(halves[0] ?? '');
+  if (!left) return null;
+  if (halves.length === 1) return left.length === 8 ? left : null;
+  const right = side(halves[1] ?? '');
+  if (!right) return null;
+  const missing = 8 - left.length - right.length;
+  if (missing < 1) return null;
+  return [...left, ...Array<number>(missing).fill(0), ...right];
+}
+
+function ipv4FromHextets(hi: number, lo: number) {
+  return `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+}
+
+/** `::ffff:0:0/96`, including the hex form Node stores for `[::ffff:8.8.8.8]`. */
+function mappedIpv4(groups: number[]) {
+  if (groups[0] !== 0 || groups[1] !== 0 || groups[2] !== 0 || groups[3] !== 0 || groups[4] !== 0 || groups[5] !== 0xffff) return null;
+  return ipv4FromHextets(groups[6] ?? 0, groups[7] ?? 0);
+}
+
+function isNat64(groups: number[]) {
+  return groups[0] === 0x64 && groups[1] === 0xff9b;
+}
+
+function isPrivateV4(value: string) {
   const parts = value.split('.').map(Number);
   const [a, b, c] = parts;
-  if (a == null || b == null || c == null || parts.length !== 4 || parts.some((part) => !Number.isInteger(part))) return true;
+  if (a == null || b == null || c == null || parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return true;
   if (a === 10 || a === 127 || a === 0) return true;
   if (a === 100 && b >= 64 && b <= 127) return true;
   if (a === 169 && b === 254) return true;
@@ -52,6 +85,66 @@ export function isPrivateAddress(address: string) {
   if (a === 198 && (b === 18 || b === 19)) return true;
   if (a >= 224) return true;
   return false;
+}
+
+function isPrivateV6(groups: number[]) {
+  const first = groups[0] ?? 0;
+  if (groups.every((part) => part === 0) || (groups[7] === 1 && groups.slice(0, 7).every((part) => part === 0))) return true;
+  const mapped = mappedIpv4(groups);
+  if (mapped) return isPrivateV4(mapped);
+  if (isNat64(groups)) return true;
+  if (first === 0x2002) return isPrivateV4(ipv4FromHextets(groups[1] ?? 0, groups[2] ?? 0));
+  if (first >= 0xfe80 && first <= 0xfebf) return true;
+  if (first >= 0xfc00 && first <= 0xfdff) return true;
+  if (first >= 0xfec0 && first <= 0xfeff) return true;
+  if (first >= 0xff00) return true;
+  return false;
+}
+
+/** Loopback, link-local, unique-local, RFC 1918, or the tailnet range `100.64.0.0/10`. */
+function isRealPrivateV4(value: string) {
+  const parts = value.split('.').map(Number);
+  const [a, b] = parts;
+  if (a == null || b == null || parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return false;
+  if (a === 10 || a === 127) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  return false;
+}
+
+function isRealPrivateV6(groups: number[]) {
+  const first = groups[0] ?? 0;
+  if (groups[7] === 1 && groups.slice(0, 7).every((part) => part === 0)) return true;
+  if (first >= 0xfe80 && first <= 0xfebf) return true;
+  if (first >= 0xfc00 && first <= 0xfdff) return true;
+  return false;
+}
+
+export function isPrivateAddress(address: string) {
+  const value = normalizeIp(address);
+  if (value === '::' || value === '::1' || value === '0.0.0.0') return true;
+  if (isIP(value) === 4) return isPrivateV4(value);
+  const groups = value.includes(':') ? parseIpv6(value) : null;
+  if (groups) return isPrivateV6(groups);
+  return true;
+}
+
+/**
+ * Where `AUTOJEV_API_KEY` may be sent. Not the share-fetch denylist:
+ * NAT64 and 6to4 are routes to another address, and an IPv4-mapped
+ * address counts only when the embedded IPv4 is a real private range.
+ */
+export function isTailnetAddress(address: string) {
+  const value = normalizeIp(address);
+  if (isIP(value) === 4) return isRealPrivateV4(value);
+  const groups = value.includes(':') ? parseIpv6(value) : null;
+  if (!groups) return false;
+  if (isNat64(groups) || (groups[0] ?? 0) === 0x2002) return false;
+  const mapped = mappedIpv4(groups);
+  if (mapped) return isRealPrivateV4(mapped);
+  return isRealPrivateV6(groups);
 }
 
 export function assertShareUrl(raw: string): URL {

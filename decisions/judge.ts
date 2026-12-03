@@ -6,7 +6,7 @@
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { info, linkedTimeout, problem as reportProblem, rethrowIfStopped, throwIfStopped } from '../core/progress.js';
-import { isPrivateAddress } from '../intelligence/url-guard.js';
+import { isTailnetAddress } from '../intelligence/url-guard.js';
 import { createClient } from 'jev-recipes/client';
 import { rerank as jevRerank } from 'jev-recipes/rerank';
 import { verify as jevVerify } from 'jev-recipes/verify';
@@ -21,8 +21,10 @@ function jevCall() {
 
 const TAILNET_REJECTED = 'AUTOJEV_URL must be an http(s) tailnet address with no username.';
 
-/** Reject a public address. A Tailscale name that does not resolve yet is kept. The URL is not included in the error. */
-export async function assertTailnetBase(raw: string) {
+type TailnetLookup = (hostname: string) => Promise<ReadonlyArray<{ address: string }>>;
+
+/** Reject a public address, including IPv4-mapped and NAT64 forms. A Tailscale name that does not resolve yet is kept. The URL is not included in the error. */
+export async function assertTailnetBase(raw: string, resolve: TailnetLookup = (host) => lookup(host, { all: true, verbatim: true })) {
   let url: URL;
   try {
     url = new URL(raw);
@@ -34,12 +36,12 @@ export async function assertTailnetBase(raw: string) {
   }
   const host = url.hostname.replace(/^\[|\]$/g, '');
   if (isIP(host)) {
-    if (!isPrivateAddress(host)) throw new Error(TAILNET_REJECTED);
+    if (!isTailnetAddress(host)) throw new Error(TAILNET_REJECTED);
     return raw.replace(/\/+$/, '');
   }
   try {
-    const rows = await lookup(host, { all: true, verbatim: true });
-    if (rows.some((row) => !isPrivateAddress(row.address))) throw new Error(TAILNET_REJECTED);
+    const rows = await resolve(host);
+    if (rows.some((row) => !isTailnetAddress(row.address))) throw new Error(TAILNET_REJECTED);
   } catch (error) {
     if (error instanceof Error && error.message === TAILNET_REJECTED) throw error;
     if (!host.endsWith('.ts.net') && host.includes('.')) throw new Error(TAILNET_REJECTED);
