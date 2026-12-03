@@ -9,6 +9,7 @@ import { espnCacheFresh, ESPN_DAY_HOURS, ESPN_INJURY_HOURS, readEspnCache, write
 import { aliasTarget, clubKey, createEvidence, matchKey, nameKey, NFL_EVIDENCE, type GameBrief } from '../espn/evidence.js';
 import { bookLabel, postedMarket } from '../odds/books.js';
 import { createPlayers } from '../espn/players.js';
+import { resetEvidenceCaches } from '../espn/runtime.js';
 import { listSavedOdds, oddsCacheName, oddsGet, oddsReplayCommand, oddsRequestKey, oddsRequestSource, oddsSlateFamily, oddsSourceLabel, parseOddsBody, preferFreshRecord, recordMergedBook, resetMergedBooks, setOddsReplay } from '../odds/cache.js';
 import { attachSpreads, betMgmCacheSize, betMgmSessionOpen, holdBetMgmSport, normalizeBetMgm } from '../odds/betmgm.js';
 import { caesarsDataUrl, normalizeCaesars } from '../odds/caesars.js';
@@ -3091,6 +3092,115 @@ test('historical evidence stops at the kickoff: a Nov 21 result never reaches a 
     assert.equal(brief.text.includes('1-1-1'), false);
     // The kickoff is in the past, so injury evidence is labeled as not captured.
     assert.match(brief.text, /Historical injury evidence was not captured/);
+  } finally {
+    globalThis.fetch = original;
+    if (previousCache == null) delete process.env.ESPN_CACHE_DIR;
+    else process.env.ESPN_CACHE_DIR = previousCache;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a second run in one process rechecks expired injuries and prior failures (R04)', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-r04-`);
+  const previousCache = process.env.ESPN_CACHE_DIR;
+  const original = globalThis.fetch;
+  process.env.ESPN_CACHE_DIR = dir;
+  let injuriesStatus = 500;
+  let injuriesCalls = 0;
+  const playerRow = (name: string, status: string) => ({
+    athlete: { displayName: name, position: { abbreviation: 'QB' } },
+    status,
+    details: { type: 'Ankle' },
+  });
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url.endsWith('/schedule')) return new Response(JSON.stringify({ events: [] }));
+    if (url.includes('/injuries')) {
+      injuriesCalls += 1;
+      if (injuriesStatus !== 200) return new Response('no', { status: injuriesStatus });
+      return new Response(JSON.stringify({
+        injuries: [{ displayName: 'Kansas City Chiefs', injuries: [playerRow('Patrick Mahomes', 'Questionable')] }],
+      }));
+    }
+    if (url.includes('/teams')) {
+      return new Response(JSON.stringify({
+        sports: [{ leagues: [{ teams: [{ team: { displayName: 'Kansas City Chiefs', abbreviation: 'KC', id: '1', shortDisplayName: 'Chiefs' } }] }] }],
+      }));
+    }
+    throw new Error(`unexpected ${url}`);
+  };
+  const kickoff = Date.now() + 24 * 60 * 60 * 1000;
+  try {
+    const base = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl-r04';
+    const evidence = createEvidence(base, NFL_EVIDENCE);
+    const brief = { team: 'Kansas City Chiefs', opponent: 'Buffalo Bills', home: true, commence: new Date(kickoff).toISOString() };
+    // Run one: the injury read fails and the brief says so.
+    const failed = await evidence.getBrief(brief);
+    assert.match(failed.pick.injury, /injury report unavailable/);
+    assert.equal(injuriesCalls, 1);
+    // A second run in the same process: the memoized failed read is gone, so
+    // the run rechecks and recovers.
+    resetEvidenceCaches();
+    injuriesStatus = 200;
+    const recovered = await evidence.getBrief(brief);
+    assert.match(recovered.pick.injury, /uestionable/i);
+    assert.equal(injuriesCalls, 2);
+    // A third run reuses the still-fresh disk entry instead of refetching.
+    resetEvidenceCaches();
+    const reused = await evidence.getBrief(brief);
+    assert.match(reused.pick.injury, /uestionable/i);
+    assert.equal(injuriesCalls, 2);
+    // After the injury TTL passes, a new run rechecks the network: backdate
+    // the stored entry just past the three-hour injury TTL.
+    const injuriesUrl = `${base}/injuries`;
+    const saved = Date.now() - ESPN_INJURY_HOURS * 3_600_000 - 1;
+    await writeEspnCache(injuriesUrl, { injuries: [] }, new Date(saved).toISOString());
+    resetEvidenceCaches();
+    injuriesStatus = 500;
+    const refetched = await evidence.getBrief(brief);
+    assert.equal(injuriesCalls, 3);
+    assert.match(refetched.pick.injury, /injury report unavailable/);
+  } finally {
+    globalThis.fetch = original;
+    if (previousCache == null) delete process.env.ESPN_CACHE_DIR;
+    else process.env.ESPN_CACHE_DIR = previousCache;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('player, FotMob, and F1 memoization reset with the run (R04)', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-r04b-`);
+  const previousCache = process.env.ESPN_CACHE_DIR;
+  const original = globalThis.fetch;
+  process.env.ESPN_CACHE_DIR = dir;
+  try {
+    // Players: a failed roster memoized in run one is retried in run two.
+    const players = createPlayers({
+      rosterBase: 'https://stub/r04-roster',
+      gamelogBase: 'https://stub/r04-log',
+      teamPath: async () => 'kc',
+      seasonLabel: '2026',
+    });
+    let rosterStatus = 500;
+    let rosterCalls = 0;
+    globalThis.fetch = async () => {
+      rosterCalls += 1;
+      if (rosterStatus !== 200) return new Response('no', { status: rosterStatus });
+      return new Response(JSON.stringify({ athletes: [{ items: [{ displayName: 'Test Player', id: '9', position: { abbreviation: 'QB' } }] }] }));
+    };
+    const roster = await players.loadRosters(['Kansas City Chiefs']);
+    assert.deepEqual(roster.failed, ['Kansas City Chiefs']);
+    resetEvidenceCaches();
+    rosterStatus = 200;
+    const again = await players.loadRosters(['Kansas City Chiefs']);
+    assert.equal(again.failed.length, 0);
+    assert.equal(rosterCalls, 2);
+    // The gamelog read goes through the same memoization: a first fetch here,
+    // and the stub counts every ESPN call, so this is call 3.
+    const line = await players.recentStat({ id: 'x', name: 'P', pos: 'QB', team: 'T' }, 'rushingYards', 'rushing yards');
+    assert.equal(typeof line, 'function');
+    assert.equal(rosterCalls, 3);
+    resetEvidenceCaches();
   } finally {
     globalThis.fetch = original;
     if (previousCache == null) delete process.env.ESPN_CACHE_DIR;

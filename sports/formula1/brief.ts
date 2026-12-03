@@ -3,6 +3,7 @@
 import { linkedTimeout, rethrowIfStopped } from '../../core/progress.js';
 import { readEspnCache, writeEspnCache } from '../../espn/cache.js';
 import { nameKey, type EvidenceLeg, type GameBrief, type SideBrief } from '../../espn/evidence.js';
+import { registerEvidenceReset } from '../../espn/runtime.js';
 
 const STANDINGS = 'https://site.api.espn.com/apis/v2/sports/racing/f1/standings';
 const TIMEOUT_MS = 10_000;
@@ -98,6 +99,13 @@ function side(name: string, record: string, short?: string): SideBrief {
 }
 
 let pending: Promise<DriverLine[]> | undefined;
+
+// Run-scoped memoization (R04): the next run rechecks the disk cache instead
+// of holding this run's standings read for the process life. A failed read
+// already evicts itself; a successful one is cleared here.
+registerEvidenceReset(() => {
+  pending = undefined;
+});
 
 async function loadDrivers() {
   if (pending) return pending;

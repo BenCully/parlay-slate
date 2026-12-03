@@ -1,6 +1,7 @@
 import { linkedTimeout, rethrowIfStopped } from '../core/progress.js';
 import { aliasForKey, aliasTarget, canonName, clubKey, matchKey, nameKey } from '../shared/names.js';
 import { readEspnCache, writeEspnCache } from './cache.js';
+import { registerEvidenceReset } from './runtime.js';
 
 export { aliasTarget, clubKey, matchKey, nameKey };
 
@@ -173,6 +174,16 @@ function buildClient(base: string, style: EvidenceStyle) {
   let teamsPromise: Promise<Map<string, EspnTeam>> | undefined;
   let injuriesPromise: Promise<InjuryReport> | undefined;
   const seasons = new Map<string, Promise<Season | null>>();
+
+  // Run-scoped memoization (R04): clear the in-flight and finished promises so
+  // the next run rechecks the disk cache, the Eastern-day rollover, and prior
+  // failures instead of holding this run's results for the process life.
+  function reset() {
+    teamsPromise = undefined;
+    injuriesPromise = undefined;
+    seasons.clear();
+  }
+  registerEvidenceReset(reset);
 
   async function espn(path: string): Promise<any> {
     const url = `${base}${path}`;
@@ -577,10 +588,14 @@ export type GameBrief = {
 const clients = new Map<string, ReturnType<typeof buildClient>>();
 
 export function createEvidence(base: string, style: EvidenceStyle) {
-  const cached = clients.get(base);
+  // The style rides in the identity: two styles over one base must not share
+  // a client (R04). The style is fully serializable config, so its values are
+  // a stable key.
+  const key = `${base}|${Object.values(style).join('|')}`;
+  const cached = clients.get(key);
   if (cached) return cached;
   const client = buildClient(base, style);
-  clients.set(base, client);
+  clients.set(key, client);
   return client;
 }
 

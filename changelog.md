@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-03T22:57:04Z
+
+R04 landed: evidence memoization is now run-scoped. A new `espn/runtime.ts` registry resets the ESPN client promises (teams, injuries, seasons), the player roster and gamelog maps, the FotMob league and match reads, and the Formula 1 standings read once per run, beside the per-run book-read reset in `core/run.ts`. A second run in one process therefore rechecks the disk cache, the Eastern-day rollover, the 3-hour injury freshness window, and prior failures instead of holding the first run's promises forever, while concurrent requests inside one run still dedupe. Evidence clients are also keyed by style as well as base, so two styles over one ESPN base can no longer share memoized state. Behavior change: a long-lived process (the launcher opening several slates) now re-reads evidence that previously stayed frozen from the first run.
+
 ## 2026-12-03T22:44:54Z
 
 R03 landed: historical evidence stops at the kickoff. Team records, margins, rest labels, and last-5 form are built only from games strictly before the target kickoff, so a November 15 event can no longer count a November 21 result, the kickoff-day game itself included. Player hit counts get the same cutoff at the gamelog level, before any counting, not just in the displayed last five. A kickoff already in the past is labeled instead of faked: injuries read `historical injury report unavailable` alongside the current report explicitly marked not as of kickoff, the FotMob table line is marked current-not-as-of-kickoff, and Formula 1 standings say the same. No as-of report is manufactured. `odds=` is now labeled an odds-only replay: the run line and the board note both say the prices are frozen and the evidence is read now, not as of the saved day. `npm run view` stays a free exact display. Gates, slips, and tickets unchanged.

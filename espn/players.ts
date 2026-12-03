@@ -3,6 +3,7 @@
 import { linkedTimeout, rethrowIfStopped } from '../core/progress.js';
 import { readEspnCache, writeEspnCache } from './cache.js';
 import { nameKey } from './evidence.js';
+import { registerEvidenceReset } from './runtime.js';
 
 export type PlayerRef = {
   id: string;
@@ -39,6 +40,13 @@ export function createPlayers(options: {
 }): Players {
   const rosters = new Map<string, Promise<PlayerRef[]>>();
   const logs = new Map<string, Promise<Log | null>>();
+
+  // Run-scoped memoization (R04): a new run rechecks the disk cache and prior
+  // failures instead of holding these promises for the process life.
+  registerEvidenceReset(() => {
+    rosters.clear();
+    logs.clear();
+  });
 
   async function readJson(url: string): Promise<any | null> {
     const cached = await readEspnCache(url, 'day');
