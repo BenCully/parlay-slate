@@ -7,7 +7,7 @@ import { useMotion } from '../motion/preferences';
 import { bindSheen } from '../motion/sheen';
 import { useRunEvents } from '../features/runs/use-run-events';
 import styles from '../styles/ui.module.css';
-import { bootstrap, rememberSession } from './api';
+import { bootstrap, rememberSession, signOut } from './api';
 
 export function useBootstrap() {
   return useQuery({
@@ -105,7 +105,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {boot.data?.accountEmail ? (
             <div className={styles.account}>
               <p className={styles.accountEmail}>{boot.data.accountEmail}</p>
-              <a className={`${styles.navLink} ${styles.signOut}`} href="/auth/logout">Sign out</a>
+              <button type="button" className={`${styles.navLink} ${styles.signOut}`} onClick={() => { void signOut(); }}>Sign out</button>
             </div>
           ) : null}
         </nav>

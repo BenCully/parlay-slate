@@ -6,6 +6,10 @@ Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
 The fake engine accepts `PARLAY_FAKE_MS` to stretch its window, and the end-to-end server sets it to 4000 so a test can press Cancel inside it. Three specs join the harness: `web/e2e/slate.spec.ts` walks a second, structured save (Football NFL and NCAA, Premier League, a take, a pass, a prop, and one ticket) that the server now writes under `runs/history/`, `web/e2e/layout.spec.ts` holds 390, 750, and 820 widths with the phone sheet and the centered card, and `web/e2e/run.spec.ts` starts a fake run from the form, sees Start locked while it is the active run, lands on the Harbor FC board, cancels inside the window, and asserts nothing left localhost.
 
+## 2026-12-03T04:17:48Z
+
+`AUTOJEV_URL` no longer uses the share-fetch denylist as its allowlist. An IPv4-mapped address is accepted only when the embedded IPv4 is loopback, link-local, RFC 1918, or `100.64.0.0/10`, including the hex form Node stores for `[::ffff:8.8.8.8]`. NAT64 (`64:ff9b::/96`) and 6to4 are rejected. A hostname is rejected when lookup returns one of those addresses. A `.ts.net` name that does not resolve yet is still kept. Share fetches treat `fe80::/10` as link-local, and a 6to4 address (`2002::/16`) follows the embedded IPv4. The one share browser slot is released when Playwright fails to load or Chromium fails to close.
+
 ## 2026-12-03T04:17:30Z
 
 The run page holds one progress panel while a run is live instead of flashing the loading skeleton between polls. The wait now reads the run summary, which keeps its status between refreshes, rather than the slate error, which the query client clears each time it refetches; the Cancel button stays put and clickable. The event stream opens only once the run is known to be live.
@@ -65,6 +69,12 @@ Saved odds opens with one help line, like the other pages: opening a day fills t
 ## 2026-12-03T03:05:00Z
 
 A run card in Runs leads with the odds day: `Dec 1 · Jev · All books`, falling back to the saved clock when the day is not recorded. The id line carries a copy button, and a corrupt card shows no link to open.
+
+## 2026-12-03T03:04:30Z
+
+The server refuses to listen on a public address, or when `PARLAY_PUBLIC_HOST` is set, until `COGNITO_DOMAIN`, `COGNITO_CLIENT_ID`, `COGNITO_CLIENT_SECRET`, `COGNITO_REDIRECT_URI`, and `PARLAY_ACCOUNT_EMAIL` are all set. A loopback server with Cognito unset stays open. The domain has to be one tenant under `amazoncognito.com`. Sign-in checks the Cognito id token, allows that one email, and keeps the session for eight hours. Sign out is a POST from the account button. A cross-site GET cannot log the browser out. An ngrok host is accepted only when `PARLAY_TUNNEL=1`, Cognito is off, and the bind is loopback.
+
+Share fetches stay on the hosts the resolvers call, connect to the addresses that were checked, and refuse private ranges including `100.64.0.0/10`. One browser runs at a time. Analyze is capped at six model calls an hour. `PARLAY_ENGINE=fake` is ignored outside a test. `AUTOJEV_URL` has to be an http(s) tailnet address with no username, and those clients do not follow redirects. The production image runs as a non-root user with production dependencies. `npm audit --omit=dev` reported no high or critical advisories.
 
 ## 2026-12-03T03:00:00Z
 

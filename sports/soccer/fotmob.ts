@@ -51,13 +51,25 @@ function release() {
   waiters.shift()?.();
 }
 
-async function fotmobGet(url: string, label: string): Promise<any | null> {
+function fotmobUrl(path: string, query: Record<string, string>) {
+  const url = new URL(path, 'https://www.fotmob.com');
+  for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
+  if (url.protocol !== 'https:' || url.hostname !== 'www.fotmob.com') return null;
+  return url;
+}
+
+async function fotmobGet(url: URL, label: string): Promise<any | null> {
   await gate();
   try {
     const res = await fetch(url, {
       headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
+      redirect: 'manual',
       signal: linkedTimeout(10_000),
     });
+    if (res.status >= 300 && res.status < 400) {
+      console.error(`FotMob ${label} redirected.`);
+      return null;
+    }
     if (!res.ok) {
       console.error(`FotMob ${label} returned ${res.status}.`);
       return null;
@@ -307,7 +319,8 @@ export function createFotmob(leagueId: number) {
 
   function loadLeague() {
     return leaguePromise ??= (async () => {
-      const body = await fotmobGet(`https://www.fotmob.com/api/data/leagues?id=${leagueId}`, `league ${leagueId}`);
+      const leagueUrl = fotmobUrl('/api/data/leagues', { id: String(leagueId) });
+      const body = leagueUrl && Number.isInteger(leagueId) ? await fotmobGet(leagueUrl, `league ${leagueId}`) : null;
       if (!body) return null;
       const league = parseLeague(body);
       if (!league) console.error(`FotMob league ${leagueId} had no table.`);
@@ -319,7 +332,9 @@ export function createFotmob(leagueId: number) {
     const pending = matches.get(id);
     if (pending) return pending;
     const next = (async () => {
-      const body = await fotmobGet(`https://www.fotmob.com/api/data/matchDetails?matchId=${id}`, `match ${id}`);
+      if (!/^\d+$/.test(id)) return null;
+      const matchUrl = fotmobUrl('/api/data/matchDetails', { matchId: id });
+      const body = matchUrl ? await fotmobGet(matchUrl, `match ${id}`) : null;
       return body ? parseMatch(body) : null;
     })();
     matches.set(id, next);

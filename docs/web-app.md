@@ -15,7 +15,7 @@ npm run dev:web
 
 Open http://127.0.0.1:5173. That command does not start a slate. Ctrl-C stops both the API and the Vite process.
 
-`ngrok http 5173` opens that dev app on an ngrok host. Vite accepts `*.ngrok-free.app`, `*.ngrok-free.dev`, `*.ngrok.app`, `*.ngrok.io`, and `*.ngrok.dev`. The page's `/api` calls stay on that same host and are proxied to the local API. Nothing listens on 5137. `ngrok http 8787` is for the built server from `npm run web`.
+`ngrok http 5173` opens that dev app on an ngrok host. Vite accepts `*.ngrok-free.app`, `*.ngrok-free.dev`, `*.ngrok.app`, `*.ngrok.io`, and `*.ngrok.dev`. The page's `/api` calls stay on that same host and are proxied to the local API. Set `PARLAY_TUNNEL=1` for that proxy, because the API only accepts an ngrok host when the flag is set, Cognito is unset, and the API is bound to loopback. Nothing listens on 5137. `ngrok http 8787` is for the built server from `npm run web`, with the same flag.
 
 The built app does not need Vite:
 
@@ -26,7 +26,7 @@ npm run web
 
 Open http://127.0.0.1:8787. The server listens on 127.0.0.1 only. Refreshing `/`, `/parlay-intelligence`, `/runs`, `/runs/new`, `/compare`, `/saved-odds`, or `/settings` returns the app. `/api/...` does not return the HTML page.
 
-When Cognito is configured, the sidebar shows the signed-in email and a Sign out link. That link clears the session and returns to the sign-in page. A local server without Cognito leaves the link off.
+When Cognito is configured, the sidebar shows the signed-in email and a Sign out button. The button posts to the server with the session token, then sends the browser to Cognito. A cross-site visit cannot log the browser out. A local server without Cognito leaves the button off. A public bind, or `PARLAY_PUBLIC_HOST`, refuses to start until `COGNITO_DOMAIN`, `COGNITO_CLIENT_ID`, `COGNITO_CLIENT_SECRET`, `COGNITO_REDIRECT_URI`, and `PARLAY_ACCOUNT_EMAIL` are all set. The domain has to be one tenant under `amazoncognito.com`. Only that email can sign in. A session lasts eight hours.
 
 `PARLAY_DATA_ROOT` can point the saved files somewhere else. When it is unset, the server uses the repository: `runs/`, `snapshots/`, `odds-cache/`, and `espn-cache/`. A compiled build uses that same root. It does not write caches under `build/`.
 

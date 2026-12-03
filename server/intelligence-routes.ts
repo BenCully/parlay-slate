@@ -27,7 +27,8 @@ export function registerParlayRoutes(
     oddsDir: string;
     engine: 'real' | 'fake';
     apiError: (code: string, message: string, requestId: string, retryable?: boolean) => ApiError;
-    requireMutation: (request: unknown, reply: unknown) => unknown;
+    requireMutation: (request: unknown, reply: unknown) => { id: string } | null;
+    claimAnalyze: (sessionId: string) => boolean;
   },
 ) {
   const dir = join(options.runsDir, 'parlay-intelligence');
@@ -45,7 +46,11 @@ export function registerParlayRoutes(
   });
 
   app.post('/api/v1/parlay-intelligence/analyze', { schema: { body: AnalyzeSlipRequestSchema } }, async (request, reply) => {
-    if (!options.requireMutation(request, reply)) return;
+    const session = options.requireMutation(request, reply);
+    if (!session) return;
+    if (!options.claimAnalyze(session.id)) {
+      return reply.code(429).send(options.apiError('RATE_LIMITED', 'Too many model calls. Wait an hour and try again.', request.id, true));
+    }
     const body = request.body as AnalyzeSlipRequest;
     const record = await readSlip(dir, body.slipId);
     if (!record) return reply.code(404).send(options.apiError('SLIP_NOT_FOUND', 'That slip is not saved on this machine.', request.id));

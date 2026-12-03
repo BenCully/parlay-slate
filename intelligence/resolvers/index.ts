@@ -1,6 +1,6 @@
 import type { SlipBook } from '../../shared/share-link.js';
 import { captureShareJson } from '../browser-resolver.js';
-import { guardedRequest, type LookupFn } from '../url-guard.js';
+import { guardedRequest, ShareUrlError, type LookupFn } from '../url-guard.js';
 import { resolveBetMgm } from './betmgm.js';
 import { resolveDraftKings } from './draftkings.js';
 import { resolveFanDuel } from './fanduel.js';
@@ -27,7 +27,14 @@ function shareFetch(lookup?: LookupFn): ShareFetch {
 
 export async function resolveBook(book: SlipBook, href: string, deepLink: string | null, deps: ResolverDeps = {}): Promise<ResolveDraft> {
   const fetchShare = deps.fetchShare ?? shareFetch(deps.lookup);
-  const capture = deps.capture ?? ((url: string) => captureShareJson(url).catch(() => null));
+  const capture = deps.capture ?? (async (url: string) => {
+    try {
+      return await captureShareJson(url);
+    } catch (error) {
+      if (error instanceof ShareUrlError) throw error;
+      return null;
+    }
+  });
   if (book === 'fanduel') {
     const result = await resolveFanDuel(href, fetchShare);
     return { book, legs: result.legs, sharedParlayAmerican: null, notice: result.notice };

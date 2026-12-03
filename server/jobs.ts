@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
+import { DATA_BUDGET_BYTES, savedDataBytes } from './budget.js';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import type { DataPaths } from '../core/paths.js';
@@ -83,6 +84,7 @@ export class JobSupervisor {
   constructor(private readonly paths: DataPaths, private readonly engine: 'real' | 'fake') {}
 
   async reconcile() {
+    await this.purgeIdempotency();
     await mkdir(this.paths.jobs, { recursive: true });
     let names: string[] = [];
     try {
@@ -157,6 +159,17 @@ export class JobSupervisor {
     }
     if (this.admitting || this.activeJob()) {
       return { ok: false, code: 'RUN_BUSY', message: 'A slate is already running.', runId: this.activeJob()?.id ?? null, status: 409 };
+    }
+    await this.purgeIdempotency();
+    const used = await savedDataBytes(this.paths);
+    if (used >= DATA_BUDGET_BYTES) {
+      return {
+        ok: false,
+        code: 'STORAGE_FULL',
+        message: 'Saved odds, evidence, and slips are over the disk budget. Clear a cache before starting another run.',
+        runId: null,
+        status: 507,
+      };
     }
     this.admitting = true;
     const job: JobRecord = {
@@ -240,7 +253,7 @@ export class JobSupervisor {
     const args = ts ? ['--import', 'tsx', file] : [file];
     const child = spawn(process.execPath, args, {
       cwd: process.cwd(),
-      env: { ...process.env, PARLAY_DATA_ROOT: this.paths.root, PARLAY_ENGINE: this.engine },
+      env: workerEnv(this.paths.root, this.engine),
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     });
     const scrub = (chunk: Buffer) => {
@@ -399,6 +412,57 @@ export class JobSupervisor {
     await mkdir(this.paths.idempotency, { recursive: true });
     await writeAtomic(join(this.paths.idempotency, `${this.keyName(record.key)}.json`), `${JSON.stringify(record)}\n`);
   }
+
+  private async purgeIdempotency(now = Date.now()) {
+    let names: string[] = [];
+    try {
+      names = await readdir(this.paths.idempotency);
+    } catch {
+      return;
+    }
+    for (const name of names) {
+      if (!name.endsWith('.json') || name.startsWith('.')) continue;
+      const path = join(this.paths.idempotency, name);
+      try {
+        const record = JSON.parse(await readFile(path, 'utf8')) as { createdAt?: string };
+        const stamp = Date.parse(record.createdAt ?? '');
+        if (!Number.isFinite(stamp) || now - stamp > SUBMISSION_TTL_MS) await rm(path, { force: true });
+      } catch {
+        await rm(path, { force: true });
+      }
+    }
+  }
+}
+
+const WORKER_ENV = [
+  'PATH',
+  'HOME',
+  'LANG',
+  'TZ',
+  'TMPDIR',
+  'NODE_EXTRA_CA_CERTS',
+  'SSL_CERT_FILE',
+  'TYPESAFE_API_KEY',
+  'AUTOJEV_URL',
+  'AUTOJEV_API_KEY',
+  'ODDS_SOURCE',
+  'ODDS_CACHE',
+  'ODDS_CACHE_HOURS',
+  'ODDS_CACHE_DIR',
+  'ESPN_CACHE_DIR',
+  'QUOTA_LOG',
+  'QUOTA_LOG_PATH',
+] as const;
+
+function workerEnv(dataRoot: string, engine: 'real' | 'fake') {
+  const env: NodeJS.ProcessEnv = {};
+  for (const name of WORKER_ENV) {
+    const value = process.env[name];
+    if (value !== undefined) env[name] = value;
+  }
+  env.PARLAY_DATA_ROOT = dataRoot;
+  env.PARLAY_ENGINE = engine;
+  return env;
 }
 
 export async function removeJobDir(dir: string) {

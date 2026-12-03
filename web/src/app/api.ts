@@ -20,6 +20,26 @@ export function rememberSession(token: string) {
   csrf = token;
 }
 
+export function currentCsrf() {
+  return csrf;
+}
+
+export async function signOut() {
+  const response = await fetch('/auth/logout', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      'X-CSRF-Token': csrf,
+    },
+    body: '{}',
+  });
+  if (!response.ok) return;
+  const body = await response.json() as { location?: string };
+  if (body.location) window.location.assign(body.location);
+}
+
 export function currentSubmissionKey(body: string) {
   if (!submissionKey || submissionBody !== body) {
     submissionKey = `t${Date.now()}.${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`;

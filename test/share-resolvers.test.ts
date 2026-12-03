@@ -160,4 +160,6 @@ test('a capture keeps a nested betslip and drops a menu', () => {
   assert.equal(captureHostAllowed('api.hardrocksportsbook.com'), true);
   assert.equal(captureHostAllowed('sportsbook.draftkings.com'), true);
   assert.equal(captureHostAllowed('example.com'), false);
+  assert.equal(captureHostAllowed('evil.draftkings.com'), false);
+  assert.equal(captureHostAllowed('cdn.hardrocksportsbook.com'), false);
 });

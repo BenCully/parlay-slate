@@ -109,7 +109,13 @@
   white-space: nowrap;
 }
 
-.signOut { width: 100%; }
+.signOut {
+  width: 100%;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
 
 .railWidget { display: none; }
 

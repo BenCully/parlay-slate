@@ -51,6 +51,8 @@ async function session(base: string) {
 
 test('reads do not call the network and legacy text is not parsed into a price', async () => {
   const server = await listen();
+  const previousTunnel = process.env.PARLAY_TUNNEL;
+  delete process.env.PARLAY_TUNNEL;
   const calls: string[] = [];
   const original = globalThis.fetch;
   globalThis.fetch = async (input) => {
@@ -106,7 +108,22 @@ test('reads do not call the network and legacy text is not parsed into a price',
       req.on('error', reject);
       req.end();
     });
-    assert.equal(tunnel, 200);
+    assert.equal(tunnel, 400);
+    process.env.PARLAY_TUNNEL = '1';
+    const openedTunnel = await new Promise<number>((resolve, reject) => {
+      const req = http.request({
+        hostname: '127.0.0.1',
+        port: new URL(server.base).port,
+        path: '/api/v1/health',
+        headers: { host: 'slate.ngrok-free.app' },
+      }, (res) => {
+        res.resume();
+        resolve(res.statusCode ?? 0);
+      });
+      req.on('error', reject);
+      req.end();
+    });
+    assert.equal(openedTunnel, 200);
     const lookalike = await new Promise<number>((resolve, reject) => {
       const req = http.request({
         hostname: '127.0.0.1',
@@ -139,6 +156,8 @@ test('reads do not call the network and legacy text is not parsed into a price',
     assert.equal(posted.status, 400);
     assert.equal(postedBody.code, 'BAD_LINK');
   } finally {
+    if (previousTunnel == null) delete process.env.PARLAY_TUNNEL;
+    else process.env.PARLAY_TUNNEL = previousTunnel;
     globalThis.fetch = original;
     await server.close();
   }
