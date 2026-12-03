@@ -3,7 +3,7 @@
 // The brief is the player's ESPN game log. No extra account.
 import { info } from '../core/progress.js';
 import { postedMarket } from '../odds/books.js';
-import { nameKey } from '../espn/evidence.js';
+import { nameKey, type InjuryReading } from '../espn/evidence.js';
 import { isDirectOddsSource, oddsGet, oddsReplayDay, oddsSource, oddsSourceLabel, type OddsBook, type OddsOutcome } from '../odds/cache.js';
 import { scrubText } from '../scripts/scrub.js';
 import { mapPool } from '../slate/pool.js';
@@ -64,7 +64,25 @@ type Posted = {
   book: string;
 };
 
-type Brief = { evidence: string; blurb: string; observedAt: string };
+type Brief = { evidence: string; blurb: string; observedAt: string; injury: InjuryReading };
+
+/** One injury lookup sentence. Only a successful, relevant lookup may read as
+ *  clean health; a failed or unmatched report says the status is unknown (R02). */
+function injurySentence(playerName: string, team: string, reading: InjuryReading) {
+  if (reading.state === 'ok' && reading.text) return `${playerName} is ${reading.text} on the injury report.`;
+  if (reading.state === 'notListed') return `${playerName} is not listed Out, Doubtful, Questionable, or on IR.`;
+  if (reading.state === 'unmatched') {
+    return `The injury report could not be matched to ${team}, so ${playerName}'s status is unknown.`;
+  }
+  return `The injury report is unavailable${reading.reason ? ` (${reading.reason})` : ''}, so ${playerName}'s status is unknown.`;
+}
+
+/** Short warning label for a saved decision whose injury lookup failed. */
+export function injuryWarningOf(reading: InjuryReading) {
+  if (reading.state === 'unavailable') return `Injury report unavailable${reading.reason ? ` (${reading.reason})` : ''}`;
+  if (reading.state === 'unmatched') return 'Injury report unavailable (no team match)';
+  return null;
+}
 
 /** When the prices behind one prop event were read. */
 type QuoteRead = { at: string | null; state: 'cached' | 'live' };
@@ -226,7 +244,7 @@ export type PropProfile = {
     match: (team: string, player: string) => PlayerRef | null;
     failed: string[];
   }>;
-  injuryFor: (teamName: string, playerName: string) => Promise<string | null>;
+  injuryFor: (teamName: string, playerName: string) => Promise<InjuryReading>;
   recentStat: (
     player: PlayerRef,
     stat: string,
@@ -346,6 +364,7 @@ export async function loadPropBoard(games: SlateGame[], profile: PropProfile) {
   }
   const label = (name: string) => shorts.get(name) ?? nick(name);
   const rosters = await profile.loadRosters(teamNames);
+  const failedRosters = new Set(rosters.failed);
   if (rosters.failed.length) {
     notes.push(`ESPN roster missing for ${rosters.failed.map(nick).join(', ')}.`);
   }
@@ -367,16 +386,16 @@ export async function loadPropBoard(games: SlateGame[], profile: PropProfile) {
       { name: event.game.away, home: false, implied: event.game.awayImplied, opponent: event.game.home },
       { name: event.game.home, home: true, implied: event.game.homeImplied, opponent: event.game.away },
     ].sort((a, b) => b.implied - a.implied);
-    return teams.map((team) => ({ game: event.game, team, books: event.books, quote: event.quote }));
+    return teams.map((team) => ({ game: event.game, team, books: event.books, quote: event.quote, rosterFailed: failedRosters.has(team.name) }));
   });
   const built = await mapPool(jobs, 6, async (job) => {
     const markets = new Map(profile.markets.map((market) => {
       const posted = postedMarket(job.books, market);
       return [market, posted ? postedLines(posted.outcomes, posted.book) : []] as const;
     }));
-    const core = await Promise.all(profile.core.map((info) => coreRow(job.game, job.team, info, markets.get(info.market) ?? [], rosters.match, profile, label, job.quote)));
+    const core = await Promise.all(profile.core.map((info) => coreRow(job.game, job.team, info, markets.get(info.market) ?? [], rosters.match, profile, label, job.quote, job.rosterFailed)));
     const featured = new Set(core.flatMap((row) => row.kind === 'missing' ? [] : [nameKey(row.player.name)]));
-    const extra = await extraRow(job.game, job.team, markets, rosters.match, featured, profile, label, job.quote);
+    const extra = await extraRow(job.game, job.team, markets, rosters.match, featured, profile, label, job.quote, job.rosterFailed);
     return [...core, extra];
   });
 
@@ -434,14 +453,13 @@ async function describe(player: PlayerRef, info: MarketInfo, side: 'over' | 'und
   ]);
   const place = home ? 'at home' : 'on the road';
   const when = kickoffLabel(commence);
-  const health = injury
-    ? `${player.name} is ${injury} on the injury report.`
-    : `${player.name} is not listed Out, Doubtful, Questionable, or on IR.`;
+  const health = injurySentence(player.name, team, injury);
   const blurb = `${health} ${stat(side, point)}`;
   return {
     blurb,
     evidence: `${player.name} (${player.pos || 'player'}), ${team}, ${place} against ${opponent}, ${when}. ${blurb}`,
     observedAt: new Date().toISOString(),
+    injury,
   };
 }
 
@@ -454,13 +472,18 @@ async function coreRow(
   profile: PropProfile,
   label: (name: string) => string,
   quote: QuoteRead,
+  rosterFailed: boolean,
 ): Promise<Built> {
   const matched = lines.flatMap((line) => {
     const player = match(team.name, line.playerName);
     return player ? [{ line, player }] : [];
   });
   if (!matched.length) {
-    return { kind: 'missing', team: team.name, label: info.label, reason: `No ${info.label.toLowerCase()} line was posted for a ${label(team.name)} player.`, commence: game.commence, quote };
+    // A failed roster read cannot say the book posted nothing (R02).
+    const reason = rosterFailed
+      ? `The ${label(team.name)} roster was unavailable on ESPN, so a posted line could not be matched to a player.`
+      : `No ${info.label.toLowerCase()} line was posted for a ${label(team.name)} player.`;
+    return { kind: 'missing', team: team.name, label: info.label, reason, commence: game.commence, quote };
   }
   if (info.yes) {
     const priced = matched.flatMap((row) => {
@@ -575,6 +598,7 @@ async function extraRow(
   profile: PropProfile,
   label: (name: string) => string,
   quote: QuoteRead,
+  rosterFailed: boolean,
 ): Promise<Built> {
   const options: ExtraOption[] = [];
   for (const info of profile.extra) {
@@ -620,7 +644,10 @@ async function extraRow(
   const tiers = profile.extraFallback ? [featuredReal, real, options] : [featuredReal];
   const picked = pickLayeredExtra(team.name, tiers);
   if (!picked) {
-    return { kind: 'missing', team: team.name, label: 'Extra', reason: `No featured player had a usable extra for ${namedTeam(team.name, label, profile)}.`, commence: game.commence, quote };
+    const reason = rosterFailed
+      ? `The ${label(team.name)} roster was unavailable on ESPN, so no extra could be matched.`
+      : `No featured player had a usable extra for ${namedTeam(team.name, label, profile)}.`;
+    return { kind: 'missing', team: team.name, label: 'Extra', reason, commence: game.commence, quote };
   }
   const sideWord = picked.side === 'Over' ? 'over' : picked.side === 'Under' ? 'under' : 'yes';
   return {
@@ -754,7 +781,8 @@ function propDecision(
   const active = row.kind === 'yard' ? (underWins ? yardUnder : yardOver) : check;
   const player = row.player.name;
   const chosenId = row.kind === 'single' ? row.id : underWins ? row.underId : row.overId;
-  const observedAt = row.kind === 'single' ? row.brief.observedAt : underWins ? row.underBrief.observedAt : row.overBrief.observedAt;
+  const chosenBrief = row.kind === 'single' ? row.brief : underWins ? row.underBrief : row.overBrief;
+  const observedAt = chosenBrief.observedAt;
   return decisionRecord({
     id: chosenId,
     eventId: row.kind === 'single' ? row.id.split(':')[0] ?? '' : row.overId.split(':')[0] ?? '',
@@ -778,7 +806,7 @@ function propDecision(
     confidence: active?.confidence ?? null,
     eligibility: gateSentence(active, thingFor(row.info, side)),
     evidence: row.kind === 'single' ? row.brief.evidence : underWins ? row.underBrief.evidence : row.overBrief.evidence,
-    warning: null,
+    warning: injuryWarningOf(chosenBrief.injury),
     ...prov,
     ...metaOf(active),
     quotedAlternatives: [],

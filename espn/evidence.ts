@@ -24,6 +24,24 @@ export type EvidenceLeg = {
 type EspnTeam = { name: string; abbr: string; id: string; short: string; logo: string | null };
 
 export type TeamMark = { espnId: string; abbr: string; logo: string | null };
+
+/** One injury lookup. `notListed` means a successful report really did not list
+ *  the player. `unavailable` means the report could not be read and
+ *  `unmatched` means it could not be tied to the team; neither may read as a
+ *  clean bill of health (R02). */
+export type InjuryReading = {
+  state: 'ok' | 'unavailable' | 'unmatched' | 'notListed';
+  /** The player's status when the report listed them. Null otherwise. */
+  text: string | null;
+  reason: string | null;
+};
+
+/** The league-wide injury read behind a brief. */
+export type InjuryReport = {
+  state: 'ok' | 'unavailable';
+  reason: string | null;
+  map: Map<string, Injury[]>;
+};
 type Played = {
   date: number;
   win: boolean;
@@ -153,7 +171,7 @@ function espnFailure(error: unknown, path: string) {
 
 function buildClient(base: string, style: EvidenceStyle) {
   let teamsPromise: Promise<Map<string, EspnTeam>> | undefined;
-  let injuriesPromise: Promise<{ map: Map<string, Injury[]>; failed: boolean }> | undefined;
+  let injuriesPromise: Promise<InjuryReport> | undefined;
   const seasons = new Map<string, Promise<Season | null>>();
 
   async function espn(path: string): Promise<any> {
@@ -258,13 +276,15 @@ function buildClient(base: string, style: EvidenceStyle) {
   }
 
   function loadInjuries() {
-    return (injuriesPromise ??= (async () => {
+    return (injuriesPromise ??= (async (): Promise<InjuryReport> => {
       let body: any;
       try {
         body = await espn('/injuries');
       } catch (error) {
-        console.error(espnFailure(error, '/injuries'));
-        return { map: new Map<string, Injury[]>(), failed: true };
+        const reason = espnFailure(error, '/injuries');
+        console.error(reason);
+        // A failed report is unavailable, not clean (R02).
+        return { state: 'unavailable', reason, map: new Map<string, Injury[]>() };
       }
       const map = new Map<string, Injury[]>();
       for (const group of body.injuries ?? []) {
@@ -284,7 +304,7 @@ function buildClient(base: string, style: EvidenceStyle) {
         const label = String(group.displayName ?? '');
         map.set(style.match === 'football' ? norm(label) : canon(label), list);
       }
-      return { map, failed: false };
+      return { state: 'ok' as const, reason: null, map };
     })());
   }
 
@@ -408,18 +428,24 @@ function buildClient(base: string, style: EvidenceStyle) {
     return { espnId: team.id, abbr: team.abbr, logo: team.logo };
   }
 
-  async function teamBrief(name: string, commence: number, teams: Map<string, EspnTeam>, injuries: { map: Map<string, Injury[]>; failed: boolean }): Promise<{ prose: string; side: SideBrief }> {
-    const unavailable = (label: string): { prose: string; side: SideBrief } => ({
-      prose: `${name}: ${label}. No recent games. No significant injuries listed.`,
-      side: { name, short: name, record: 'record unavailable', rest: 'rest unavailable', injury: 'no significant injuries listed', margin: null, scored: null, allowed: null },
-    });
+  async function teamBrief(name: string, commence: number, teams: Map<string, EspnTeam>, injuries: InjuryReport): Promise<{ prose: string; side: SideBrief }> {
     const team = findTeam(teams, name);
-    if (!team) return unavailable('no ESPN team match');
+    if (!team) {
+      // Without a team match the report cannot be checked at all, so it must
+      // not read as a clean bill of health (R02).
+      const injury = 'injury report unavailable (no ESPN team match)';
+      return {
+        prose: `${name}: no ESPN team match. No recent games. The injury report could not be matched to ${name}, so injury status is unknown.`,
+        side: { name, short: name, record: 'record unavailable', rest: 'rest unavailable', injury, margin: null, scored: null, allowed: null },
+      };
+    }
     const season = await loadSeason(team);
     const reportKey = style.match === 'football' ? norm(team.name) : canon(team.name);
-    const report = injuries.map.get(reportKey) ?? [];
-    const injury = injuries.failed ? 'no significant injuries listed' : shortInjury(report);
-    const injuryProse = injuries.failed ? 'No significant injuries listed.' : injuryText(team.name, report);
+    const report = injuries.state === 'ok' ? injuries.map.get(reportKey) ?? [] : [];
+    const injury = injuries.state === 'unavailable' ? `injury report unavailable (${injuries.reason})` : shortInjury(report);
+    const injuryProse = injuries.state === 'unavailable'
+      ? `The injury report is unavailable (${injuries.reason}).`
+      : injuryText(team.name, report);
     if (!season) {
       return {
         prose: `${team.name}: schedule unavailable. No recent games. ${injuryProse}`,
@@ -488,18 +514,19 @@ function buildClient(base: string, style: EvidenceStyle) {
     return style.schedule === 'nfl-abbr' ? team.abbr.toLowerCase() : team.id;
   }
 
-  async function injuryFor(teamName: string, playerName: string): Promise<string | null> {
+  async function injuryFor(teamName: string, playerName: string): Promise<InjuryReading> {
     const [teams, injuries] = await Promise.all([loadTeams(), loadInjuries()]);
-    if (injuries.failed) return null;
+    if (injuries.state === 'unavailable') return { state: 'unavailable', text: null, reason: injuries.reason };
     const team = findTeam(teams, teamName);
-    const reportKey = style.match === 'football' ? norm(team?.name ?? teamName) : canon(team?.name ?? teamName);
+    if (!team) return { state: 'unmatched', text: null, reason: 'no ESPN team match' };
+    const reportKey = style.match === 'football' ? norm(team.name) : canon(team.name);
     const list = injuries.map.get(reportKey) ?? [];
     const key = nameKey(playerName);
     const hit = list.find((injury) => nameKey(injury.player) === key);
-    if (!hit) return null;
+    if (!hit) return { state: 'notListed', text: null, reason: null };
     const status = hit.status === 'Injured Reserve' ? 'IR' : hit.status;
     const detail = hit.detail.split('.')[0]?.trim();
-    return detail ? `${status} (${detail})` : status;
+    return { state: 'ok', text: detail ? `${status} (${detail})` : status, reason: null };
   }
 
   return { getBrief, getEvidence, teamAbbr, teamMark, teamPath, teamShort, injuryFor };

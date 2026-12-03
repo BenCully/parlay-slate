@@ -89,7 +89,8 @@ function side(name: string, record: string, short?: string): SideBrief {
     short: short ?? name.split(' ').at(-1) ?? name,
     record,
     rest: 'this race weekend',
-    injury: 'no significant injuries listed',
+    // Formula 1 keeps no injury report; the row must not read as one (R02).
+    injury: 'no injury report is kept for drivers',
     margin: null,
     scored: null,
     allowed: null,

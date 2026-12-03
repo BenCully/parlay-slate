@@ -350,11 +350,78 @@ test('a failed ESPN read degrades the brief instead of throwing', async () => {
       commence: '2026-11-15T18:00:00Z',
     });
     assert.match(brief.text, /No recent games/);
-    assert.match(brief.text, /No significant injuries listed/);
+    // A failed injury report says it is unavailable; it never reads clean (R02).
+    assert.match(brief.text, /injury report is unavailable \(ESPN \/injuries returned 500\)/);
+    assert.equal(brief.text.includes('No significant injuries listed'), false);
     assert.equal(brief.pick.margin, null);
-    assert.equal(brief.pick.injury, 'no significant injuries listed');
+    assert.equal(brief.pick.injury, 'injury report unavailable (ESPN /injuries returned 500)');
     assert.equal(brief.pick.record, 'record unavailable');
-    assert.equal(brief.opponent.injury, 'no significant injuries listed');
+    // Buffalo is not in the stub team list, so its report cannot even be matched.
+    assert.equal(brief.opponent.injury, 'injury report unavailable (no ESPN team match)');
+    assert.match(brief.text, /could not be matched to Buffalo Bills, so injury status is unknown/);
+    // The player lookup reports the same state instead of a healthy null.
+    const reading = await evidence.injuryFor('Kansas City Chiefs', 'Patrick Mahomes');
+    assert.equal(reading.state, 'unavailable');
+    assert.match(reading.reason ?? '', /returned 500/);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test('an unmatched team and a real report keep their injury states apart (R02)', async () => {
+  const original = globalThis.fetch;
+  const playerRow = (name: string, status: string) => ({
+    athlete: { displayName: name, position: { abbreviation: 'QB' } },
+    status,
+    details: { type: 'Ankle' },
+  });
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url.includes('/schedule')) {
+      return new Response(JSON.stringify({ events: [] }));
+    }
+    if (url.includes('/injuries')) {
+      return new Response(JSON.stringify({
+        injuries: [{
+          displayName: 'Kansas City Chiefs',
+          injuries: [playerRow('Patrick Mahomes', 'Questionable')],
+        }],
+      }));
+    }
+    if (url.includes('/teams')) {
+      const body = {
+        sports: [{
+          leagues: [{
+            teams: [{
+              team: { displayName: 'Kansas City Chiefs', abbreviation: 'KC', id: '1', shortDisplayName: 'Chiefs' },
+            }],
+          }],
+        }],
+      };
+      return new Response(JSON.stringify(body));
+    }
+    throw new Error(`unexpected ${url}`);
+  };
+  try {
+    const evidence = createEvidence('https://example.test/states', NFL_EVIDENCE);
+    // A team with no ESPN match cannot borrow a clean report.
+    const unmatched = await evidence.injuryFor('Nowhere United', 'Patrick Mahomes');
+    assert.equal(unmatched.state, 'unmatched');
+    const matched = await evidence.injuryFor('Kansas City Chiefs', 'Patrick Mahomes');
+    assert.equal(matched.state, 'ok');
+    assert.equal(matched.text, 'Questionable (Ankle)');
+    // A successful report that does not list the player is the only clean state.
+    const notListed = await evidence.injuryFor('Kansas City Chiefs', 'Other Player');
+    assert.equal(notListed.state, 'notListed');
+    const brief = await evidence.getBrief({
+      team: 'Kansas City Chiefs',
+      opponent: 'Nowhere United',
+      home: true,
+      commence: '2026-11-15T18:00:00Z',
+    });
+    assert.match(brief.text, /Patrick Mahomes \(QB\) Questionable, Ankle/);
+    assert.match(brief.text, /could not be matched to Nowhere United, so injury status is unknown/);
+    assert.equal(brief.opponent.injury, 'injury report unavailable (no ESPN team match)');
   } finally {
     globalThis.fetch = original;
   }
@@ -2633,7 +2700,7 @@ test('a featured hockey extra can be priced under 0.60', async () => {
       match: (team, player) => ({ id: player, name: player, pos: player.includes('Swayman') ? 'G' : 'C', team }),
       failed: [],
     }),
-    injuryFor: async () => null,
+    injuryFor: async () => ({ state: 'notListed', text: null, reason: null }),
     recentStat: async () => () => 'no recent games',
     realExtra: nhlRealExtra,
     featureExtra: (option, featured) => featured.has(nameKey(option.ref.name)) || (option.ref.pos === 'G' && option.market === 'player_total_saves'),
@@ -2719,7 +2786,7 @@ test('a supported prop under 0.80 says Lean', async () => {
       match: (team, player) => ({ id: player, name: player, pos: 'QB', team }),
       failed: [],
     }),
-    injuryFor: async () => null,
+    injuryFor: async () => ({ state: 'notListed', text: null, reason: null }),
     recentStat: async () => () => 'no recent games',
     realExtra: () => false,
     featureExtra: () => false,
@@ -2851,6 +2918,83 @@ test('npm run view fails with a clear invalid-saved-slate error, not No saved sl
     await assert.rejects(readSavedSlateFile(junk), /Invalid saved slate at .*: the file is not valid JSON/);
     await assert.rejects(readSavedSlateFile(`${dir}/absent.json`), /No saved slate at/);
   } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a failed roster or injury read never reads clean in the props rows (R02)', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-r02-`);
+  const previousDir = process.env.ODDS_CACHE_DIR;
+  const previousSource = process.env.ODDS_SOURCE;
+  const previousCache = process.env.ODDS_CACHE;
+  const markets = ['player_anytime_td'];
+  const yes = {
+    slip: (who: string, price: string) => `Take ${who} anytime TD ${price}`,
+    thing: 'anytime touchdown',
+    claim: (player: string, opponent: string, when: string) => `${player} scores a touchdown against ${opponent} on ${when}.`,
+  };
+  const profile: PropProfile = {
+    sport: 'americanfootball_nfl',
+    markets,
+    core: [{ market: 'player_anytime_td', label: 'Anytime TD', phrase: 'touchdowns', stat: 'touchdowns', yes }],
+    extra: [],
+    title: 'Props',
+    note: 'Props.',
+    loadRosters: async () => ({
+      match: (team, player) => team === 'Broken Club' ? { id: player, name: player, pos: 'QB', team } : null,
+      failed: ['Away Club'],
+    }),
+    injuryFor: async () => ({ state: 'unavailable', text: null, reason: 'ESPN /injuries returned 503' }),
+    recentStat: async () => () => 'no recent games',
+    realExtra: () => false,
+    featureExtra: () => false,
+  };
+  process.env.ODDS_CACHE_DIR = dir;
+  process.env.ODDS_CACHE = '1';
+  process.env.ODDS_SOURCE = 'the-odds-api';
+  setOddsReplay(null);
+  try {
+    const url = `https://api.the-odds-api.com/v4/sports/americanfootball_nfl/events/r02/odds?regions=us&oddsFormat=american&markets=${markets.join(',')}`;
+    const { hash, request } = oddsRequestKey(url);
+    await writeFile(`${dir}/${hash}.json`, `${JSON.stringify({
+      savedAt: new Date().toISOString(),
+      remaining: null,
+      request,
+      body: {
+        id: 'r02',
+        commence_time: '2026-11-21T23:00:00Z',
+        home_team: 'Broken Club',
+        away_team: 'Away Club',
+        bookmakers: [{
+          key: 'fanduel',
+          markets: [{ key: 'player_anytime_td', outcomes: [{ name: 'Yes', description: 'Patrick Mahomes', price: -150 }] }],
+        }],
+      },
+    })}\n`);
+    const loaded = await loadPropBoard([
+      { eventId: 'r02', home: 'Broken Club', away: 'Away Club', commence: '2026-11-21T23:00:00Z', homeImplied: 0.6, awayImplied: 0.4 },
+    ], profile);
+    const board = await loaded.finish([]);
+    const rows = board.groups.flat();
+    // The failed roster read is not a claim that the book posted no player.
+    assert.ok(rows.some((row) => row[6]?.includes('roster was unavailable on ESPN')));
+    assert.equal(rows.some((row) => row[6]?.includes('No line was posted')), false);
+    // The prop decision carries the injury warning instead of a clean bill of health.
+    const decisions = board.decisions ?? [];
+    for (const decision of decisions) {
+      if (decision.action !== 'no-line') {
+        assert.equal(decision.slip.includes('is not listed Out, Doubtful'), false);
+      }
+    }
+    assert.ok(decisions.some((decision) => decision.warning?.includes('Injury report unavailable (ESPN /injuries returned 503)')));
+  } finally {
+    setOddsReplay(null);
+    if (previousDir == null) delete process.env.ODDS_CACHE_DIR;
+    else process.env.ODDS_CACHE_DIR = previousDir;
+    if (previousSource == null) delete process.env.ODDS_SOURCE;
+    else process.env.ODDS_SOURCE = previousSource;
+    if (previousCache == null) delete process.env.ODDS_CACHE;
+    else process.env.ODDS_CACHE = previousCache;
     await rm(dir, { recursive: true, force: true });
   }
 });

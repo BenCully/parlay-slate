@@ -780,6 +780,9 @@ function gameDecisions(
   };
   const moneyMeta = metaOf(moneyCheck, judgment.kind === 'dropped' ? judgment.reason : null);
   const spreadMeta = metaOf(spreadCheck, null);
+  // A failed injury report rides on the affected pick, not only stderr (R02).
+  const injuryWarning = [brief.pick.injury, brief.opponent.injury]
+    .find((injury) => injury.startsWith('injury report unavailable')) ?? null;
   const moneyline = decisionRecord({
     id: leg.id,
     eventId: leg.eventId,
@@ -813,7 +816,7 @@ function gameDecisions(
         ? 'No call. The model did not return this decision.'
         : gateSentence({ verdict: judgment.verdict, confidence: judgment.confidence, status: judgment.status }, 'win'),
     evidence,
-    warning: null,
+    warning: injuryWarning ? `Injury status unknown: ${injuryWarning}.` : null,
     ...prov,
     ...moneyMeta,
     quotedAlternatives: leg.alternatives.filter((alt) => alt.market === 'moneyline'),
