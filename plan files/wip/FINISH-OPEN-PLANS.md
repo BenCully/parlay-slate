@@ -14,7 +14,7 @@ Not started. Update this table in the same turn as the work. A status edit in th
 | --- | --- | --- | --- |
 | 1 | `review.md` (O-L4 only) | `finish-plans-12-03-26` | Done 2026-12-03T15:53:16Z, branch `finish-plans-12-03-26`, tip f7dd010 |
 | 2 | `APP-BUG-PLAN.md` | `finish-plans-12-03-26` | Done 2026-12-03T18:10:03Z, branch `finish-plans-12-03-26`, tip 4aed0da |
-| 3 | `WEB-UI-IMPROVEMENTS-PLAN.md` (rows 6, 7, 15, 21) | `web-ui-improvements-plan` | In progress on `finish-plans-12-03-26` (user override: all plans on this branch): rows 6, 7, 15, 21 |
+| 3 | `WEB-UI-IMPROVEMENTS-PLAN.md` (rows 6, 7, 15, 21) | `finish-plans-12-03-26` | Done 2026-12-03T18:45:12Z, branch `finish-plans-12-03-26`, tip 24eda2a |
 | 4 | `PARLAY-SLATE-RELIABILITY-AND-DECISION-QUALITY-PLAN.md` | `reliability-and-decision-quality-plan` | Not started |
 | 5 | `FUTURE-IDEAS.md` (the remainder) | `future-ideas` | Not started |
 | 6 | `SECURITY-PLAN.md` (live checks only) | `security-plan` | Not started |
@@ -218,7 +218,19 @@ Done on `finish-plans-12-03-26`, same branch as the review plan. Base: `origin/m
 
 ### `web-ui-improvements-plan`
 
-Not started.
+Done on `finish-plans-12-03-26` (user override: all plans land on this branch), tip 24eda2a, on top of the app-bug-plan commit 4aed0da. Base: `app-bug-plan` as realized on the same branch — its findings 6, 8, 9, 19, and 22 are that branch's 4aed0da.
+
+## Summary
+
+- Row 6: the Take, Lean, Pass, and No call count chips are buttons that set the action select, `aria-pressed` when matching, second press clears. The Tickets chip stays text.
+- Row 7: Compare shows `Choose a left run and a right run.` while a select is empty, and each run option reads `Jev · Dec 1, 6:08 PM EST · odds Dec 1 · a1b2`.
+- Row 15: the in-progress banner is sticky under the phone rail below 800 px using the measured `--rail-h`; on the sidebar it stays at the top of the content.
+- Row 21: compare sides carry the sport and league their row came from; rows group under a `Sport · League` heading and Show more appends whole groups. Agreement math is unchanged.
+
+## Checks
+
+- `npm test` 158 pass; `npm run test:web` 114 pass; `npm run typecheck` clean; `web/e2e/layout.spec.ts` passed at 390, 750, and 820 through `npm run test:e2e`.
+- Known pre-existing failure, not from these rows: `web/e2e/run.spec.ts` cancel case fails the same way at f7dd010, before any of this work. No live model was started.
 
 ### `reliability-and-decision-quality-plan`
 
