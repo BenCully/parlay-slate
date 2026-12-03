@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
@@ -74,12 +74,28 @@ describe('RunsPage', () => {
     renderPage();
     expect(await screen.findByRole('button', { name: 'Open' })).toBeTruthy();
     const broken = screen.getByText('This file is corrupt.').closest('article');
-    expect(broken?.querySelector('a, button')).toBeNull();
+    expect(broken?.querySelector('a')).toBeNull();
+    expect(within(broken ?? screen.getByText('This file is corrupt.')).queryByRole('button', { name: 'Open' })).toBeNull();
     expect(screen.getByText(/Alias 2026-12-01-jev/)).toBeTruthy();
     expect(screen.getAllByText('Usage not recorded').length).toBeGreaterThan(0);
     await user.click(screen.getByRole('button', { name: 'Show more' }));
     expect(await screen.findByText(/Tail-Jev/)).toBeTruthy();
     expect(runs).toHaveBeenLastCalledWith('page-2');
     expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
+  });
+
+  it('leads the card with the odds day and copies the id', async () => {
+    runs.mockResolvedValue({ runs: [summary({ oddsDay: '2026-12-01' })], nextCursor: null });
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'Dec 1 · Jev · All books' })).toBeTruthy();
+    const copy = screen.getByRole('button', { name: 'Copy id' });
+    expect(copy.closest('p')?.textContent).toContain('run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+  });
+
+  it('falls back to the saved clock when the save has no odds day', async () => {
+    runs.mockResolvedValue({ runs: [summary({ oddsDay: null })], nextCursor: null });
+    renderPage();
+    expect(await screen.findByRole('heading', { name: /· Jev · All books/ })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: /^Jev/ })).toBeNull();
   });
 });

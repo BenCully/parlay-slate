@@ -1,4 +1,4 @@
-import { hardRockSelectionIds, hardRockSelections, readHardRockSelections, type HardRockSelection } from '../../odds/hardrock.js';
+import { fetchHardRockSelections, hardRockSelectionIds, readHardRockSelections, type HardRockSelection } from '../../odds/hardrock.js';
 import { classifySelection, renderedLegs, splitMatchup, type DraftLeg } from './shape.js';
 import type { ShareFetch } from './transport.js';
 
@@ -85,12 +85,15 @@ export async function resolveHardRock(href: string, deepLink: string | null, fet
   }
   if (!ids.length) return { legs: [], notice: 'That Hard Rock link did not include selection ids.' };
   let selections: HardRockSelection[] = [];
+  let answered = false;
   try {
-    selections = await hardRockSelections(ids);
+    const read = await fetchHardRockSelections(ids);
+    selections = read.rows;
+    answered = read.answered;
   } catch {
     selections = [];
   }
-  if (!selections.length && capture && !href.startsWith('hardrock:')) {
+  if (!selections.length && !answered && capture && !href.startsWith('hardrock:')) {
     try {
       const captured = await capture(href);
       if (typeof captured === 'string') {
@@ -103,14 +106,18 @@ export async function resolveHardRock(href: string, deepLink: string | null, fet
       selections = [];
     }
   }
-  if (!selections.length) return { legs: [], notice: 'The Hard Rock link was seen and the slip was not read.' };
+  if (!selections.length && !answered) return { legs: [], notice: 'The Hard Rock link was seen and the slip was not read.' };
   return counted(ids, selections);
 }
 
 function counted(ids: string[], selections: HardRockSelection[]) {
   const legs = legsFromHardRock(ids, selections);
+  const found = legs.filter((leg) => leg.status !== 'needs-edit').length;
   const resolved = legs.filter((leg) => leg.status === 'resolved').length;
-  if (!resolved) return { legs: [], notice: `0 of ${ids.length} selections came back from Hard Rock Bet.` };
-  const notice = resolved === ids.length ? null : `${resolved} of ${ids.length} selections came back from Hard Rock Bet.`;
+  if (!found) return { legs: [], notice: `0 of ${ids.length} selections came back from Hard Rock Bet.` };
+  if (resolved === ids.length) return { legs, notice: null };
+  const notice = resolved === 0
+    ? `Hard Rock Bet returned ${found} of ${ids.length} selections with no current price.`
+    : `${resolved} of ${ids.length} selections came back from Hard Rock Bet.`;
   return { legs, notice };
 }

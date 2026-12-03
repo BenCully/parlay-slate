@@ -1,6 +1,7 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { useState } from 'react';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { SlateDto } from '../../../shared/contracts.js';
 import { MotionProvider } from '../motion/preferences';
 import { SlateView } from './SlateView';
@@ -70,6 +71,91 @@ function slate(): SlateDto {
   };
 }
 
+function decision(index: number, action: 'take' | 'pass'): Extract<SlateDto['sports'][number]['leagues'][number]['games']['rows'][number], { legacy: false }> {
+  return {
+    legacy: false as const,
+    id: `game-${index}`,
+    eventId: `event-${index}`,
+    market: 'moneyline' as const,
+    matchup: `Team ${index} at Rival ${index}`,
+    team: `Team ${index}`,
+    opponent: `Rival ${index}`,
+    player: null,
+    side: null,
+    point: null,
+    kickoff: '2026-11-22T18:00:00Z',
+    kickoffLabel: 'Sun Nov 22, 1:00 PM',
+    book: 'FanDuel',
+    americanPrice: -150,
+    priceText: '-150',
+    implied: 0.6,
+    action,
+    actionLabel: action === 'take' ? 'Ready 0.91' : 'Pass 0.40',
+    slip: `Take Team ${index} -150`,
+    comment: 'A long comment that should stay in the detail instead of the row. ',
+    relevance: 0.8,
+    verdict: 'supported' as const,
+    confidence: 0.91,
+    confidenceMeaning: 'verification-confidence' as const,
+    eligibility: 'Verify supports the win at 0.91, which clears 0.80.',
+    evidenceHash: 'abc',
+    warning: null,
+  };
+}
+
+function smallSlate(): SlateDto {
+  const games = Array.from({ length: 9 }, (_, index) => decision(index, index % 3 === 0 ? 'take' : 'pass'));
+  return {
+    runId: 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    revision: 1,
+    savedAt: '2026-11-22T18:00:00.000Z',
+    status: 'succeeded',
+    model: 'jev',
+    modelLabel: 'Jev',
+    oddsSource: 'books',
+    oddsSourceLabel: 'All books',
+    oddsDay: '2026-11-22',
+    oddsAt: '2026-11-22T17:00:00.000Z',
+    provenance: 'structured',
+    warnings: [],
+    counts: { favorites: 3, take: 3, lean: 0, pass: 6, noCall: 0, tickets: 0, legacy: false },
+    sports: [{
+      label: 'Football',
+      leagues: [{
+        label: 'NFL',
+        short: 'NFL',
+        games: { title: 'NFL', note: null, kind: 'games', rows: games, tickets: [], quoteAt: null, quoteAge: '1 hr old', cached: true, sourceHealth: 'recorded', booksAnswered: null },
+        props: { title: 'Props', note: null, kind: 'props', rows: [], tickets: [], quoteAt: null, quoteAge: null, cached: null, sourceHealth: 'recorded', booksAnswered: null },
+      }],
+    }],
+  };
+}
+
+function Harness() {
+  const [query, setQuery] = useState('');
+  const [action, setAction] = useState('');
+  const [view, setView] = useState('games');
+  return (
+    <MotionProvider>
+      <SlateView
+        slate={smallSlate()}
+        sport="Football"
+        league="NFL"
+        view={view}
+        query={query}
+        action={action}
+        onSport={() => {}}
+        onLeague={() => {}}
+        onView={setView}
+        onQuery={setQuery}
+        onAction={setAction}
+      />
+    </MotionProvider>
+  );
+}
+
+afterEach(cleanup);
+
 describe('slate filters', () => {
   it('filters a large board without asking for a new run', async () => {
     const user = userEvent.setup();
@@ -96,5 +182,71 @@ describe('slate filters', () => {
     expect(row.textContent ?? '').not.toMatch(/not a win probability/i);
     await user.type(screen.getByLabelText('Search'), 'Player 12');
     expect(queries).toBeGreaterThan(0);
+  });
+
+  it('counts a filtered board out of the whole board and hides reset until a filter is on', async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    expect(await screen.findByText('9 shown')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Reset filters' })).toBeNull();
+    await user.type(screen.getByLabelText('Search'), 'Rival 2');
+    expect(await screen.findByText('1 of 9 shown')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Reset filters' }));
+    expect(await screen.findByText('9 shown')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Reset filters' })).toBeNull();
+  });
+
+  it('names the league and the view when an unfiltered board is empty', async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await screen.findByText('9 shown');
+    await user.click(screen.getByRole('tab', { name: 'Props' }));
+    expect(await screen.findByText('NFL has nothing on Props.')).toBeTruthy();
+  });
+
+  it('names each row by the matchup and the action, not the kickoff or the price', async () => {
+    render(<Harness />);
+    const row = await screen.findByRole('button', { name: /^Team 1 at Rival 1\s*Pass 0\.40$/ });
+    expect(row.textContent).toContain('Sun Nov 22, 1:00 PM');
+    expect(row.textContent).toContain('-150');
+  });
+
+  it('walks the board with j, k, Home, and End without opening the dialog', async () => {
+    render(<Harness />);
+    await screen.findByText('9 shown');
+    const press = (key: string) => (document.activeElement ?? document.body).dispatchEvent(
+      new KeyboardEvent('keydown', { key, bubbles: true }),
+    );
+    const rows = screen.getAllByRole('button', { name: /\s(Pass|Ready)/ });
+    press('j');
+    await Promise.resolve();
+    expect(document.activeElement).toBe(rows[0]);
+    press('j');
+    await Promise.resolve();
+    expect(document.activeElement).toBe(rows[1]);
+    press('k');
+    await Promise.resolve();
+    expect(document.activeElement).toBe(rows[0]);
+    press('End');
+    await Promise.resolve();
+    expect(document.activeElement).toBe(rows[rows.length - 1]);
+    press('Home');
+    await Promise.resolve();
+    expect(document.activeElement).toBe(rows[0]);
+  });
+
+  it('moves focus to search on slash and clears the filters on escape', async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await screen.findByText('9 shown');
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true }));
+    await Promise.resolve();
+    const field = screen.getByLabelText('Search') as HTMLInputElement;
+    expect(document.activeElement).toBe(field);
+    await user.type(field, 'Rival 2');
+    expect(await screen.findByText('1 of 9 shown')).toBeTruthy();
+    fireEvent.keyDown(field, { key: 'Escape' });
+    expect(await screen.findByText('9 shown')).toBeTruthy();
+    expect(document.activeElement).not.toBe(field);
   });
 });

@@ -1,4 +1,4 @@
-import { useCallback, useId, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { RowDto, SlateDto } from '../../../shared/contracts.js';
 import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
@@ -13,7 +13,7 @@ import { SceneHost } from '../three/SceneHost';
 import type { SceneHostProps } from '../three/contract';
 import { sportId } from './sport-id';
 import { matchesAction, matchesQuery, savedClock } from './format';
-import { DecisionDetail, DecisionTitle } from './slate/DecisionDetail';
+import { DecisionDetail, DecisionHeadMeta, DecisionTitle } from './slate/DecisionDetail';
 import { DecisionList } from './slate/DecisionList';
 import { splitWarnings } from './slate/notices';
 import { sportChoices } from './slate/params';
@@ -57,7 +57,9 @@ export function SlateView({
   const selectedSport = slate.sports.find((item) => item.label === sport) ?? slate.sports[0];
   const selectedLeague = selectedSport?.leagues.find((item) => item.label === league) ?? selectedSport?.leagues[0];
   const board = view === 'props' ? selectedLeague?.props : view === 'tickets' ? null : selectedLeague?.games;
-  const rows = (board?.rows ?? []).filter((row) => matchesQuery(row, query) && matchesAction(row, action));
+  const boardRows = board?.rows ?? [];
+  const rows = boardRows.filter((row) => matchesQuery(row, query) && matchesAction(row, action));
+  const filtered = query.trim() !== '' || action !== '';
   const tickets = selectedLeague?.games.tickets ?? [];
   const ticketQuery = query.trim().toLowerCase();
   const matchedTickets = tickets.filter((ticket) => {
@@ -68,12 +70,54 @@ export function SlateView({
   const searchId = useId();
   const titleId = useId();
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const searchRef = useRef<HTMLInputElement | null>(null);
+  const boardRef = useRef<HTMLDivElement | null>(null);
   const [selected, setSelected] = useState<RowDto | null>(null);
   const closeDetail = useCallback(() => {
     const trigger = triggerRef.current;
     setSelected(null);
     trigger?.focus();
   }, []);
+
+  // `/` moves focus to search from anywhere that is not a field. j, k, the arrows, Home, and End
+  // walk the board rows; Enter on a focused row opens it through the button's own click.
+  useEffect(() => {
+    const inField = (el: HTMLElement | null) => {
+      if (!el) return false;
+      return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable;
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key === '/') {
+        if (selected != null || inField(event.target as HTMLElement | null)) return;
+        const field = searchRef.current;
+        if (!field) return;
+        event.preventDefault();
+        field.focus();
+        return;
+      }
+      if (!['j', 'k', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+      if (selected != null || inField(event.target as HTMLElement | null)) return;
+      const target = event.target as HTMLElement | null;
+      const nodes = Array.from(boardRef.current?.querySelectorAll<HTMLElement>('[data-decision-row]') ?? []);
+      if (!nodes.length) return;
+      const fromRow = target ? nodes.findIndex((node) => node === target) : -1;
+      // On another control, such as a tab, the control keeps its own arrow keys.
+      if (fromRow < 0 && target && (target.tagName === 'BUTTON' || target.tagName === 'A')) return;
+      const next = (() => {
+        if (event.key === 'Home') return nodes[0];
+        if (event.key === 'End') return nodes[nodes.length - 1];
+        if (event.key === 'j' || event.key === 'ArrowDown') return nodes[fromRow < 0 ? 0 : Math.min(fromRow + 1, nodes.length - 1)];
+        return nodes[fromRow < 0 ? nodes.length - 1 : Math.max(fromRow - 1, 0)];
+      })();
+      if (!next) return;
+      event.preventDefault();
+      next.focus();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selected]);
+
   const motion = useMotion();
   const wide = useMinWidth(900);
   const tall = useMinHeight(800);
@@ -95,7 +139,7 @@ export function SlateView({
   ].filter((part): part is string => Boolean(part));
 
   return (
-    <div className={styles.board}>
+    <div className={styles.board} ref={boardRef}>
       <div className={styles.mast}>
       <header className={!showScene ? undefined : inlineScene ? styles.summary : wide ? styles.summaryCompact : styles.summaryFlat}>
         <div className={styles.summaryText}>
@@ -194,7 +238,22 @@ export function SlateView({
       </nav>
       {selectedSport ? <form className={styles.filters} role="search" onSubmit={(event) => event.preventDefault()}>
         <label htmlFor={searchId}>Search
-          <input id={searchId} data-glass="sunken" value={query} onChange={(event) => onQuery(event.target.value)} placeholder="Team or player" />
+          <input
+            id={searchId}
+            ref={searchRef}
+            data-glass="sunken"
+            value={query}
+            onChange={(event) => onQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== 'Escape') return;
+              if (!query && !action) return;
+              event.preventDefault();
+              onQuery('');
+              onAction('');
+              event.currentTarget.blur();
+            }}
+            placeholder="Team or player"
+          />
         </label>
         {view === 'tickets' ? null : (
           <label>Action
@@ -207,9 +266,11 @@ export function SlateView({
             </select>
           </label>
         )}
-        <Button variant="ghost" onClick={() => { onQuery(''); onAction(''); }}>Reset filters</Button>
+        {query || action ? <Button variant="ghost" onClick={() => { onQuery(''); onAction(''); }}>Reset filters</Button> : null}
         <span className={styles.shown} aria-live="polite">
-          {view === 'tickets' ? `${matchedTickets.length} ${matchedTickets.length === 1 ? 'ticket' : 'tickets'}` : `${rows.length} shown`}
+          {view === 'tickets'
+            ? `${matchedTickets.length} ${matchedTickets.length === 1 ? 'ticket' : 'tickets'}`
+            : filtered ? `${rows.length} of ${boardRows.length} shown` : `${rows.length} shown`}
         </span>
       </form> : null}
       </div>
@@ -224,7 +285,9 @@ export function SlateView({
           <>
             {!rows.length ? (
               <EmptyState title={query || action ? 'Nothing matches' : 'Nothing is listed'} heading="p">
-                <p>{query || action ? 'Nothing in this view matches the filter. A slate with no tickets can still be a normal result.' : 'Nothing is listed in this view.'}</p>
+                <p>{query || action
+                  ? 'Nothing in this view matches the filter. A slate with no tickets can still be a normal result.'
+                  : `${selectedLeague?.label ?? selectedSport.label} has nothing on ${view === 'props' ? 'Props' : 'Games'}.`}</p>
               </EmptyState>
             ) : null}
             <DecisionList
@@ -235,6 +298,7 @@ export function SlateView({
               staggerKey={`${selectedSport?.label ?? ''}|${selectedLeague?.label ?? ''}|${view}`}
               league={selectedLeague?.label ?? ''}
               sport={sport}
+              query={query}
               onOpen={(row, trigger) => {
                 triggerRef.current = trigger;
                 setSelected(row);
@@ -248,6 +312,7 @@ export function SlateView({
         open={selected != null}
         titleId={titleId}
         title={selected ? <DecisionTitle row={selected} titleId={titleId} league={selectedLeague?.label ?? ''} sport={sport} /> : null}
+        meta={selected && !selected.legacy ? <DecisionHeadMeta row={selected} /> : null}
         onClose={closeDetail}
       >
         {selected ? <DecisionDetail row={selected} league={selectedLeague?.label ?? ''} sport={sport} /> : null}

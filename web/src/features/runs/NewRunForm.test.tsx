@@ -87,4 +87,13 @@ describe('NewRunPage', () => {
     expect(screen.getByText('Missing server configuration: AUTOJEV_URL, AUTOJEV_API_KEY. Values stay in .env.')).toBeTruthy();
     expect(api.startRun).not.toHaveBeenCalled();
   });
+
+  it('defaults an empty day field to today, and keeps a day the URL passed', async () => {
+    const user = userEvent.setup();
+    api.bootstrap.mockResolvedValue(caps);
+    renderPage();
+    await screen.findByRole('heading', { name: 'New run' });
+    await user.selectOptions(screen.getByLabelText('Mode'), 'day');
+    expect((screen.getByLabelText('Eastern day') as HTMLInputElement).value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
 });

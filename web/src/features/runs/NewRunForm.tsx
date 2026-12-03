@@ -1,7 +1,8 @@
 import { useMutation } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { CapabilitiesDto, RunRequest } from '../../../../shared/contracts.js';
+import { easternDay } from '../../../../shared/time.js';
 import { Button, ButtonLink } from '../../components/Button';
 import { Skeleton } from '../../components/Skeleton';
 import shell from '../../styles/ui.module.css';
@@ -49,6 +50,14 @@ export function NewRunPage() {
   const [scope, setScope] = useState('all');
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const urlDay = params.get('day');
+  const urlOddsDay = params.get('oddsDay');
+
+  // An empty day field defaults to today's Eastern day. A link that passed a day keeps its own value.
+  useEffect(() => {
+    if (mode === 'day' && day === '' && urlDay == null) setDay(easternDay());
+    if (mode === 'odds-replay' && oddsDay === '' && urlOddsDay == null) setOddsDay(easternDay());
+  }, [mode, day, oddsDay, urlDay, urlOddsDay]);
   const mutation = useMutation({
     mutationFn: async (body: RunRequest) => startRun(body, currentSubmissionKey(JSON.stringify(body))),
     onSuccess: (result) => {

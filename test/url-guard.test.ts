@@ -14,6 +14,12 @@ test('a noisy share message keeps the book url and drops tracking', () => {
   assert.equal(stripTracking('https://sportsbook.draftkings.com/social/post/6f63ed06-4ea0-440c-a1d2-6f6c7115cef7?slipAdd&af_click=1').search.includes('af_click'), false);
 });
 
+test('a share url that carries the deep link encoded still names the slip', () => {
+  const target = targetFromPaste('https://share.hardrock.bet/Pt0T/bet?deep_link_value=hardrock%3A%2F%2Fbetslip%2F891421064219984292%2C8524803380690944416%2C2171092886297379214%2C1721086519627874728');
+  assert.equal(target.book, 'hardrock');
+  assert.equal(target.deepLink, 'hardrock://betslip/891421064219984292,8524803380690944416,2171092886297379214,1721086519627874728');
+});
+
 test('a hardrock deep link is parsed and not treated as a request', () => {
   const target = targetFromPaste('hardrock://betslip/891421064219984292,8524803380690944416');
   assert.equal(target.book, 'hardrock');

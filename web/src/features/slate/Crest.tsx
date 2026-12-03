@@ -3,8 +3,10 @@ import styles from './crest.module.css';
 import { initialsOf, type Crest as CrestView } from './crests';
 
 export function CrestMark({ crests, small = false }: { crests: readonly CrestView[]; small?: boolean }) {
+  // Decorative: the team name is always text beside the mark, and the initials would
+  // otherwise join a button's or a heading's accessible name.
   return (
-    <span className={styles.row}>
+    <span className={styles.row} aria-hidden="true">
       {crests.map((crest) => <Disc key={`${crest.name}-${crest.src ?? crest.initials}`} crest={crest} small={small || crests.length > 1} />)}
     </span>
   );

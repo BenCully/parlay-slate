@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { SavedDecision, SavedSlate } from '../shared/saved-slate.js';
 
 const root = join(tmpdir(), `parlay-e2e-${process.pid}`);
 await mkdir(join(root, 'runs'), { recursive: true });
@@ -13,12 +14,199 @@ await writeFile(join(root, 'runs', 'last-run.json'), JSON.stringify({
   groups: [[['Harbor FC', 'Sun Nov 22, 1:00 PM', '-150', '60.0%', 'Pass', 'Pass', 'Stored legacy row']]],
 }, null, 2));
 
+// A second, structured save. Football (NFL and NCAA) and one soccer league, with a take,
+// a pass, a prop, and one ticket. web/e2e/slate.spec.ts and web/e2e/layout.spec.ts open it.
+const STRUCTURED_ID = 'run_e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e0';
+const baseDecision: SavedDecision = {
+  id: '',
+  eventId: '',
+  market: 'moneyline',
+  matchup: '',
+  team: '',
+  opponent: '',
+  player: null,
+  side: null,
+  point: null,
+  kickoff: '2026-11-22T18:00:00Z',
+  book: 'FanDuel',
+  americanPrice: -150,
+  implied: 0.6,
+  action: 'take',
+  actionLabel: 'Ready 0.91',
+  slip: '',
+  comment: '',
+  relevance: 0.9,
+  verdict: 'supported',
+  confidence: 0.91,
+  eligibility: '',
+  evidenceHash: 'e2e-structured',
+  warning: null,
+};
+const decision = (over: Partial<SavedDecision>): SavedDecision => ({ ...baseDecision, ...over });
+const structuredSlate: SavedSlate = {
+  schemaVersion: 1,
+  runId: STRUCTURED_ID,
+  status: 'succeeded',
+  startedAt: '2026-11-22T17:30:00.000Z',
+  savedAt: '2026-11-22T18:00:00.000Z',
+  model: 'jev',
+  oddsSource: 'books',
+  oddsAt: '2026-11-22T17:45:00.000Z',
+  title: 'Structured e2e slate',
+  groups: [],
+  sports: [
+    {
+      label: 'Football',
+      leagues: [
+        {
+          label: 'NFL',
+          short: 'NFL',
+          games: {
+            title: 'NFL',
+            groups: [],
+            availability: 'ready',
+            decisions: [
+              decision({
+                id: 'e2e-nfl-take',
+                eventId: 'e2e-event-1',
+                matchup: 'Coastal Ravens @ Inland Kings',
+                team: 'Coastal Ravens',
+                opponent: 'Inland Kings',
+                slip: 'Take Coastal Ravens -150',
+                comment: 'Take row for the structured spec.',
+                eligibility: 'Verify supports the win at 0.91, which clears 0.80.',
+              }),
+              decision({
+                id: 'e2e-nfl-pass',
+                eventId: 'e2e-event-2',
+                matchup: 'Gridiron Bears @ Harbor FC',
+                team: 'Gridiron Bears',
+                opponent: 'Harbor FC',
+                americanPrice: 180,
+                implied: 0.357,
+                action: 'pass',
+                actionLabel: 'Pass 0.44',
+                verdict: 'unsupported',
+                confidence: 0.44,
+                relevance: 0.44,
+                slip: 'Pass Gridiron Bears +180',
+                comment: 'Underdog that misses the 0.60 gate.',
+                eligibility: 'The market implied chance is 0.357, under the 0.60 gate.',
+              }),
+            ],
+            tickets: [{
+              id: 'e2e-ticket-1',
+              legs: [
+                { decisionId: 'e2e-nfl-take', eventId: 'e2e-event-1', team: 'Coastal Ravens', book: 'FanDuel', americanPrice: -150, kickoff: '2026-11-22T18:00:00Z' },
+                { decisionId: null, eventId: 'e2e-event-2', team: 'Harbor FC', book: 'FanDuel', americanPrice: -120, kickoff: '2026-11-22T21:30:00Z' },
+              ],
+              marketProduct: 0.45,
+              decimalProduct: 6.0,
+              assumptions: ['Structured e2e ticket. Prices are fixtures.'],
+              comment: 'One ticket for the structured spec.',
+            }],
+          },
+          props: { title: 'Player props', groups: [], availability: 'empty', note: 'No NFL props in this fixture.' },
+        },
+        {
+          label: 'NCAA',
+          short: 'NCAA',
+          games: {
+            title: 'NCAA',
+            groups: [],
+            availability: 'ready',
+            decisions: [
+              decision({
+                id: 'e2e-ncaa-take',
+                eventId: 'e2e-event-3',
+                matchup: 'State College @ Bay Hawks',
+                team: 'State College',
+                opponent: 'Bay Hawks',
+                kickoff: '2026-11-22T20:00:00Z',
+                slip: 'Take State College -140',
+                comment: 'College row so the league switch has a board.',
+                eligibility: 'Verify supports the win at 0.91, which clears 0.80.',
+              }),
+            ],
+          },
+          props: { title: 'Player props', groups: [], availability: 'empty', note: 'College props are a note on this slate.' },
+        },
+      ],
+    },
+    {
+      label: 'Soccer',
+      leagues: [
+        {
+          label: 'Premier League',
+          short: 'EPL',
+          games: {
+            title: 'Premier League',
+            groups: [],
+            availability: 'ready',
+            decisions: [
+              decision({
+                id: 'e2e-epl-take',
+                eventId: 'e2e-event-4',
+                matchup: 'Brentford @ Arsenal',
+                team: 'Arsenal',
+                opponent: 'Brentford',
+                kickoff: '2026-11-23T17:30:00Z',
+                slip: 'Take Arsenal -130',
+                comment: 'Soccer row for the structured spec.',
+                eligibility: 'Verify supports the win at 0.91, which clears 0.80.',
+              }),
+            ],
+          },
+          props: {
+            title: 'Player props',
+            groups: [],
+            availability: 'ready',
+            decisions: [
+              decision({
+                id: 'e2e-epl-prop',
+                eventId: 'e2e-event-4',
+                market: 'prop',
+                matchup: 'Brentford @ Arsenal',
+                team: 'Arsenal',
+                opponent: 'Brentford',
+                player: 'Declan Rice',
+                side: 'Over',
+                point: 2.5,
+                americanPrice: -115,
+                implied: 0.535,
+                action: 'lean',
+                actionLabel: 'Review 0.72',
+                verdict: 'supported',
+                confidence: 0.72,
+                relevance: 0.72,
+                slip: 'Lean Declan Rice Over 2.5 Shots -115',
+                comment: 'A prop so the props tab has a row.',
+                eligibility: 'Verify supports the verdict at 0.72.',
+              }),
+            ],
+          },
+        },
+      ],
+    },
+  ],
+};
+await mkdir(join(root, 'runs', 'history', STRUCTURED_ID), { recursive: true });
+await writeFile(join(root, 'runs', 'history', STRUCTURED_ID, 'slate.json'), `${JSON.stringify(structuredSlate, null, 2)}\n`);
+await writeFile(join(root, 'runs', 'history', STRUCTURED_ID, 'manifest.json'), `${JSON.stringify({
+  runId: STRUCTURED_ID,
+  status: 'succeeded',
+  options: { mode: 'current', model: 'jev', source: 'books' },
+  startedAt: structuredSlate.startedAt,
+  savedAt: structuredSlate.savedAt,
+}, null, 2)}\n`);
+
 const env = {
   ...process.env,
   PORT: '8787',
   PARLAY_DATA_ROOT: root,
   PARLAY_DEV_ORIGIN: 'http://127.0.0.1:5173',
   PARLAY_ENGINE: 'fake',
+  PARLAY_FAKE_MS: '4000',
   PARLAY_E2E: '1',
   TYPESAFE_API_KEY: 'synthetic-e2e-key',
   ODDS_CACHE_DIR: join(root, 'odds-cache'),

@@ -7,7 +7,9 @@ import { RunsPage } from '../features/runs/RunHistory';
 import { SettingsPage } from '../features/settings/DisplaySettings';
 import { NoSlate, SlateRoute } from '../features/slate/SlateRoute';
 import { Skeleton } from '../components/Skeleton';
+import { ButtonLink } from '../components/Button';
 import { MotionProvider } from '../motion/preferences';
+import shell from '../styles/ui.module.css';
 import { AppShell, useBootstrap } from './AppShell';
 import { useParams } from 'react-router-dom';
 
@@ -24,7 +26,14 @@ function RunPage() {
   const boot = useBootstrap();
   if (boot.isPending) return <Skeleton variant="slate" label="Loading the saved slate." />;
   if (!boot.data) return <p>Waiting for the local API.</p>;
-  return <SlateRoute runId={runId} serverTime={boot.data.serverTime} />;
+  return (
+    <>
+      <div className={shell.actions}>
+        <ButtonLink to="/runs" variant="ghost">All runs</ButtonLink>
+      </div>
+      <SlateRoute runId={runId} serverTime={boot.data.serverTime} />
+    </>
+  );
 }
 
 export function App() {

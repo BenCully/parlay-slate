@@ -1,5 +1,6 @@
 import type { RowDto } from '../../../../shared/contracts.js';
 import { Badge, type BadgeTone } from '../../components/Badge';
+import { CopyButton } from '../../components/CopyButton';
 import { actionClass, rowTitle } from '../format';
 import { CrestMark } from './Crest';
 import { resolveCrest } from './crests';
@@ -23,6 +24,18 @@ export function DecisionTitle({
       <CrestMark crests={titleCrests(row, league, sport)} />
       <span className={styles.wrap}>{rowTitle(row)}</span>
     </h2>
+  );
+}
+
+/** The badge, the price, and the book sit in the dialog head, under the title. */
+export function DecisionHeadMeta({ row }: { row: Extract<RowDto, { legacy: false }> }) {
+  const tone = TONE[actionClass(row.action)] ?? 'pass';
+  return (
+    <div className={styles.headMeta}>
+      <Badge tone={tone}>{row.actionLabel}</Badge>
+      {row.priceText ? <span>{row.priceText}</span> : null}
+      {row.book ? <span>{row.book}</span> : null}
+    </div>
   );
 }
 
@@ -51,7 +64,10 @@ function LegacyDetail({ row }: { row: Extract<RowDto, { legacy: true }> }) {
         {cells.map((cell) => (
           <div key={cell.column}>
             <dt>{cell.column}</dt>
-            <dd>{cell.value}</dd>
+            <dd>
+              <span className={styles.wrap}>{cell.value}</span>
+              {cell.column === 'Slip' && cell.value ? <CopyButton text={cell.value} label="Copy slip" /> : null}
+            </dd>
           </div>
         ))}
       </dl>
@@ -95,19 +111,11 @@ function StructuredDetail({ row, league, sport }: { row: Extract<RowDto, { legac
           </dd>
         </div>
         <div>
-          <dt>Quote</dt>
-          <dd>{row.priceText ?? 'Not recorded'}</dd>
-        </div>
-        <div>
           <dt>Opponent</dt>
           <dd className={styles.person}>
             {row.opponent ? <CrestMark crests={[resolveCrest(row.opponent, sport === 'Formula 1' ? null : league, row.opponentMark ?? null, { formula: sport === 'Formula 1' })]} small /> : null}
             <span className={styles.wrap}>{row.opponent || 'Not recorded'}</span>
           </dd>
-        </div>
-        <div>
-          <dt>Book</dt>
-          <dd>{row.book ?? 'Not recorded'}</dd>
         </div>
         <div>
           <dt>Kickoff</dt>
@@ -119,7 +127,10 @@ function StructuredDetail({ row, league, sport }: { row: Extract<RowDto, { legac
         </div>
         <div>
           <dt>Slip</dt>
-          <dd>{row.slip || 'Not recorded'}</dd>
+          <dd>
+            <span className={styles.wrap}>{row.slip || 'Not recorded'}</span>
+            {row.slip ? <CopyButton text={row.slip} label="Copy slip" /> : null}
+          </dd>
         </div>
         <div>
           <dt>Rerank relevance</dt>

@@ -55,7 +55,18 @@ export function extractShareTarget(text: string): { href: string; deepLink: stri
 
 export function deepLinkFromText(text: string) {
   const match = /hardrock:\/\/betslip\/[0-9,]{4,}/i.exec(text);
-  return match?.[0] ?? null;
+  if (match?.[0]) return match[0];
+  // Share hosts carry the deep link percent-encoded inside deep_link_value.
+  for (const url of text.matchAll(/https:\/\/[^\s<>"']+/gi)) {
+    try {
+      const value = new URL(url[0]).searchParams.get('deep_link_value');
+      const encoded = value?.match(/hardrock:\/\/betslip\/[0-9,]{4,}/i)?.[0];
+      if (encoded) return encoded;
+    } catch {
+      // A url the parser cannot read is not the deep link.
+    }
+  }
+  return null;
 }
 
 export function detectBook(text: string): SlipBook | null {

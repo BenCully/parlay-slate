@@ -7,8 +7,11 @@ import type { SavedSlate } from '../shared/saved-slate.js';
 /** Test seam. The server ignores PARLAY_ENGINE=fake unless the process is a test. It does not call a book or a model. */
 export async function runFake(options: ValidatedRunOptions, context: RunContext): Promise<RunOutcome> {
   context.onProgress?.({ level: 'info', message: 'Test engine started.', stage: 'running', sport: 'Football', league: 'NFL', completed: 0, total: 1 });
+  // PARLAY_FAKE_MS stretches the window so an end-to-end test can press Cancel inside it.
+  const raw = Number(process.env.PARLAY_FAKE_MS);
+  const delay = Number.isFinite(raw) && raw > 0 ? raw : 200;
   await new Promise<void>((resolve) => {
-    const timer = setTimeout(resolve, 200);
+    const timer = setTimeout(resolve, delay);
     context.signal.addEventListener('abort', () => {
       clearTimeout(timer);
       resolve();

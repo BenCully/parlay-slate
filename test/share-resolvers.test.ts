@@ -8,7 +8,7 @@ import { fanduelPairs, legsFromFanDuelMarkets, mergeFanDuel, readFanDuelShare, r
 import { fanduelPriceMarketIds } from '../odds/fanduel.js';
 import { legsFromHardRock } from '../intelligence/resolvers/hardrock.js';
 import { picksFromDraftKings } from '../odds/draftkings.js';
-import { hardRockSelectionIds, readHardRockSelections } from '../odds/hardrock.js';
+import { hardRockOfferVariables, hardRockSelectionIds, readHardRockPlace, readHardRockSelections } from '../odds/hardrock.js';
 import type { BetMgmFixture } from '../odds/betmgm.js';
 import type { DraftKingsBody } from '../odds/draftkings.js';
 
@@ -128,6 +128,29 @@ test('Hard Rock selection ids stay strings and map the captured markets', () => 
   assert.equal(legs[1]?.point, 8.5);
   assert.equal(legs[1]?.sharedAmericanPrice, -200);
   assert.equal(legs.filter((leg) => leg.status === 'resolved').length, 2);
+});
+
+test('Hard Rock ids come out of a percent-encoded deep_link_value', () => {
+  const encoded = 'https://share.hardrock.bet/Pt0T/bet?deep_link_value=hardrock%3A%2F%2Fbetslip%2F891421064219984292%2C8524803380690944416%2C2171092886297379214%2C1721086519627874728';
+  assert.deepEqual(hardRockSelectionIds(encoded), ['891421064219984292', '8524803380690944416', '2171092886297379214', '1721086519627874728']);
+  const location = 'https://app.hardrock.bet?onelink_id=Pt0T&deep_link_value=hardrock%3A%2F%2Fbetslip%2F891421064219984292%2C8524803380690944416&pid=share_my_bet';
+  assert.deepEqual(hardRockSelectionIds(location), ['891421064219984292', '8524803380690944416']);
+  assert.deepEqual(hardRockSelectionIds('https://share.hardrock.bet/Pt0T/bet'), []);
+});
+
+test('Hard Rock offer ids stay strings and the public segment names the channel', () => {
+  const place = readHardRockPlace({
+    Result: { cmsCode: 'FL', channelCode: 'FLORIDA_ONLINE', regionCode: 'US', defaultLocale: 'en-us' },
+  });
+  assert.equal(place?.segment, 'FL');
+  assert.equal(place?.channel, 'FLORIDA_ONLINE');
+  assert.equal(place?.region, 'us');
+  assert.equal(place?.language, 'en');
+  const variables = hardRockOfferVariables(['8524803380690944416'], place!);
+  const encoded = JSON.stringify(variables);
+  assert.equal(encoded.includes('"8524803380690944416"'), true);
+  assert.equal(encoded.includes('8524803380690944400'), false);
+  assert.equal(readHardRockPlace({ Result: {} }), null);
 });
 
 test('a capture keeps a nested betslip and drops a menu', () => {

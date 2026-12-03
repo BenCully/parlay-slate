@@ -312,6 +312,12 @@
   padding: 12px 16px;
 }
 
+.bannerSport {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
 .panel { padding: 16px; }
 
 .rowCard {

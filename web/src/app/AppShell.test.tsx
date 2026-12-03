@@ -1,18 +1,26 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CapabilitiesDto } from '../../../shared/contracts.js';
 import { MotionProvider } from '../motion/preferences';
-import { AppShell } from './AppShell';
+import { AppShell, pageTitle } from './AppShell';
 
 const api = vi.hoisted(() => ({
   bootstrap: vi.fn(),
   rememberSession: vi.fn(),
 }));
 
+const runEvents = vi.hoisted(() => ({
+  useRunEvents: vi.fn(() => ({
+    progress: { message: '', stage: '', sport: 'Football', league: 'NFL', completed: 0, total: 1 },
+    disconnected: false,
+  })),
+}));
+
 vi.mock('./api', () => api);
+vi.mock('../features/runs/use-run-events', () => runEvents);
 vi.mock('./RailWidget', () => ({ RailWidget: () => null }));
 
 const caps: CapabilitiesDto = {
@@ -33,11 +41,11 @@ const caps: CapabilitiesDto = {
   storage: 'ready',
 };
 
-function renderShell() {
+function renderShell(path = '/') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[path]}>
         <MotionProvider>{children}</MotionProvider>
       </MemoryRouter>
     </QueryClientProvider>
@@ -48,6 +56,44 @@ function renderShell() {
 afterEach(() => {
   cleanup();
   api.bootstrap.mockReset();
+});
+
+describe('Page title', () => {
+  it('names each screen and shortens the run id', () => {
+    expect(pageTitle('/')).toBe('Slate');
+    expect(pageTitle('/parlay-intelligence')).toBe('Parlay intelligence');
+    expect(pageTitle('/parlay-intelligence/slip_0123456789abcdef')).toBe('Parlay intelligence');
+    expect(pageTitle('/runs')).toBe('Runs');
+    expect(pageTitle('/runs/new')).toBe('New run');
+    expect(pageTitle('/runs/run_abcdef0123456789abcdef0123456789')).toBe('Run 456789');
+    expect(pageTitle('/compare')).toBe('Compare');
+    expect(pageTitle('/saved-odds')).toBe('Saved odds');
+    expect(pageTitle('/settings')).toBe('Settings');
+  });
+
+  it('writes the title into the document', async () => {
+    api.bootstrap.mockResolvedValue(caps);
+    renderShell('/saved-odds');
+    await screen.findByRole('link', { name: 'Saved odds' });
+    expect(document.title).toBe('Saved odds · Parlay Slate');
+  });
+});
+
+describe('Busy banner', () => {
+  it('names the sport the worker is on while the run page is elsewhere', async () => {
+    api.bootstrap.mockResolvedValue({ ...caps, activeRunId: 'run_abcdef0123456789abcdef0123456789' });
+    renderShell('/compare');
+    expect(await screen.findByRole('status')).toBeTruthy();
+    expect(screen.getByText('Football · NFL')).toBeTruthy();
+    expect(runEvents.useRunEvents).toHaveBeenLastCalledWith('run_abcdef0123456789abcdef0123456789', true);
+  });
+
+  it('stays off the run page so the page keeps its own event stream', async () => {
+    api.bootstrap.mockResolvedValue({ ...caps, activeRunId: 'run_abcdef0123456789abcdef0123456789' });
+    renderShell('/runs/run_abcdef0123456789abcdef0123456789');
+    await waitFor(() => expect(runEvents.useRunEvents).toHaveBeenLastCalledWith('run_abcdef0123456789abcdef0123456789', false));
+    expect(screen.queryByRole('status')).toBeNull();
+  });
 });
 
 describe('Sign out', () => {
