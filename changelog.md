@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-03T23:06:13Z
+
+R07 landed: one canonical event identity for merges and tickets. Merge buckets now fold accents, punctuation, and the alias table, so book spelling differences such as `LA Clippers` and `Los Angeles Clippers` merge into one event that keeps both books, and swapped home/away listings merge instead of splitting. Tickets and the board's games count dedupe on that canonical key instead of the display phrase, so duplicate alias listings of one game can never become two legs of the same ticket, while Formula 1 keeps one key per driver selection so same-race tickets stay allowed. Different leagues, doubleheaders, and the same two teams on different dates stay apart, and the existing doubleheader and merged-id behavior is unchanged.
+
 ## 2026-12-03T22:57:04Z
 
 R04 landed: evidence memoization is now run-scoped. A new `espn/runtime.ts` registry resets the ESPN client promises (teams, injuries, seasons), the player roster and gamelog maps, the FotMob league and match reads, and the Formula 1 standings read once per run, beside the per-run book-read reset in `core/run.ts`. A second run in one process therefore rechecks the disk cache, the Eastern-day rollover, the 3-hour injury freshness window, and prior failures instead of holding the first run's promises forever, while concurrent requests inside one run still dedupe. Evidence clients are also keyed by style as well as base, so two styles over one ESPN base can no longer share memoized state. Behavior change: a long-lived process (the launcher opening several slates) now re-reads evidence that previously stayed frozen from the first run.

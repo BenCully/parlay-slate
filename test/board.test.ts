@@ -573,3 +573,104 @@ test('a saved decision keeps its provenance, round-trips, and carries no secret 
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('duplicate alias listings of one game never pair into one ticket (R07)', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-r07-`);
+  const previousDir = process.env.ODDS_CACHE_DIR;
+  const previousCache = process.env.ODDS_CACHE;
+  const previousSource = process.env.ODDS_SOURCE;
+  const previousUrl = process.env.AUTOJEV_URL;
+  const previousKey = process.env.AUTOJEV_API_KEY;
+  const original = globalThis.fetch;
+  const kickoff = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const { from, to } = easternRange(easternDay(kickoff));
+  const commence = oddsStamp(kickoff.toISOString());
+  const oddsKey = 'basketball_nba';
+  const url = `https://api.the-odds-api.com/v4/sports/${oddsKey}/odds?regions=us&markets=h2h,spreads,totals&oddsFormat=american&commenceTimeFrom=${from}&commenceTimeTo=${to}`;
+  process.env.ODDS_CACHE_DIR = dir;
+  process.env.ODDS_CACHE = '1';
+  process.env.ODDS_SOURCE = 'the-odds-api';
+  process.env.AUTOJEV_URL = 'http://stub/v1';
+  process.env.AUTOJEV_API_KEY = 'r07-stub-key';
+  setOddsReplay(null);
+  setOddsFresh(false);
+  selectDecisionModel('tail-jev');
+  const game = (id: string, favorite: string, underdog: string) => ({
+    id,
+    commence_time: commence,
+    home_team: favorite,
+    away_team: underdog,
+    bookmakers: [{
+      key: 'fanduel',
+      markets: [{ key: 'h2h', outcomes: [{ name: favorite, price: -300 }, { name: underdog, price: 240 }] }],
+    }],
+  });
+  const key = oddsRequestKey(url);
+  await writeFile(`${dir}/${key.hash}.json`, `${JSON.stringify({
+    savedAt: new Date().toISOString(),
+    remaining: null,
+    request: key.request,
+    // One game spelled two ways: the same fixture listed twice.
+    body: [
+      game('a1', 'LA Clippers', 'Sacramento Kings'),
+      game('a2', 'Los Angeles Clippers', 'Sacramento Kings'),
+      game('b1', 'Phoenix Suns', 'Portland Trail Blazers'),
+    ],
+  })}\n`);
+  globalThis.fetch = async (_input, init) => {
+    const body = JSON.parse(String(init?.body ?? '{}')) as {
+      questions?: { answer?: { type?: string } };
+    };
+    if (body.questions?.answer?.type === 'noul') {
+      return Response.json({ answers: { answer: { noul: 0.99 } } });
+    }
+    return Response.json({
+      answers: { answer: { choice: 'supported', probabilities: { supported: 0.85, contradicted: 0.05, unsupported: 0.1 } } },
+    });
+  };
+  const source: BoardSource = {
+    oddsKey,
+    unit: 'points',
+    query: 'Which team in that league is very likely to win this game?',
+    threeWay: false,
+    shortNames: false,
+    window: async () => ({ from, to, label: 'NBA test' }),
+    getBrief: async (leg) => ({
+      text: 'rel=0.99',
+      pick: side(leg.team),
+      opponent: side(leg.opponent),
+    }),
+    profile: null,
+    propsNote: 'No props in this test.',
+  };
+  try {
+    const board = await buildBoard(source, undefined);
+    const decisions = board.decisions ?? [];
+    const clipperLegs = decisions.filter((decision) => decision.market === 'moneyline' && decision.team.includes('Clippers'));
+    assert.equal(clipperLegs.length, 2);
+    assert.equal(new Set(clipperLegs.map((decision) => decision.eventId)).size, 2);
+    const tickets = board.tickets ?? [];
+    assert.ok(tickets.length >= 1);
+    const ids = new Set(clipperLegs.map((decision) => decision.id));
+    for (const ticket of tickets) {
+      const legs = ticket.legs.filter((leg) => leg.decisionId != null && ids.has(leg.decisionId));
+      assert.equal(legs.length <= 1, true, 'a ticket paired two legs of the same game');
+    }
+  } finally {
+    selectDecisionModel('jev');
+    setOddsReplay(null);
+    setOddsFresh(false);
+    globalThis.fetch = original;
+    if (previousDir == null) delete process.env.ODDS_CACHE_DIR;
+    else process.env.ODDS_CACHE_DIR = previousDir;
+    if (previousCache == null) delete process.env.ODDS_CACHE;
+    else process.env.ODDS_CACHE = previousCache;
+    if (previousSource == null) delete process.env.ODDS_SOURCE;
+    else process.env.ODDS_SOURCE = previousSource;
+    if (previousUrl == null) delete process.env.AUTOJEV_URL;
+    else process.env.AUTOJEV_URL = previousUrl;
+    if (previousKey == null) delete process.env.AUTOJEV_API_KEY;
+    else process.env.AUTOJEV_API_KEY = previousKey;
+    await rm(dir, { recursive: true, force: true });
+  }
+});

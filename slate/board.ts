@@ -2,6 +2,7 @@
 import { info, isCancelled, problem as reportProblem, rethrowIfStopped, throwIfStopped } from '../core/progress.js';
 import { rerank, verify, DECISION_PROMPT_VERSION, decisionModel, type DecisionUsage } from '../decisions/judge.js';
 import { postedMarket, bookLabel } from '../odds/books.js';
+import { eventKeyOf } from '../odds/direct.js';
 import type { GameBrief } from '../espn/evidence.js';
 import { ageLabel, isDirectOddsSource, oddsGet, oddsReplayDay, oddsRequestSource, oddsSource, oddsSourceLabel, type OddsOutcome } from '../odds/cache.js';
 import { loadPropBoard, type SlateGame } from '../props/board.js';
@@ -31,6 +32,10 @@ type AltQuote = {
 type Leg = {
   id: string;
   eventId: string;
+  /** Canonical event identity (R07). Normal games share one key per game, so
+   *  a ticket can never pair two legs of the same game. Formula 1 keeps one
+   *  key per driver selection, so same-race tickets stay allowed. */
+  eventKey: string;
   game: string;
   pick: string;
   team: string;
@@ -152,6 +157,7 @@ async function getLegs(oddsKey: string, from: string, to: string, threeWay: bool
       return [{
         id: `${game.id}:${outcome.name}`,
         eventId: String(game.id),
+        eventKey: outright ? `${game.id}:${outcome.name}` : eventKeyOf(oddsKey, game),
         game: outright ? `${game.away_team}: ${outcome.name}` : `${game.away_team} @ ${game.home_team}`,
         pick: phrase ? `${outcome.name} ${phrase}` : `${outcome.name} to win`,
         team: outcome.name,
@@ -492,7 +498,8 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
   const legs = allLegs.filter((leg) => leg.implied >= MIN_IMPLIED);
   const propBoard = source.profile === null || !includeProps ? null : loadPropBoard(slateGames(allLegs), source.profile);
   propBoard?.catch(() => {});
-  const games = new Set(legs.map((leg) => leg.game)).size;
+  // Canonical events, not display phrases (R07): alias spellings count once.
+  const games = new Set(legs.map((leg) => leg.eventKey)).size;
   const replay = oddsReplayDay();
   const drivers = `${games} driver${games === 1 ? '' : 's'} priced at 60% or better`;
   const title = outright
@@ -678,7 +685,10 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
   const pick = (start: number, cur: Leg[], size: number) => {
     if (cur.length === size) return combos.push([...cur]);
     for (let i = start; i < keep.length; i++)
-      if (!cur.some((leg) => leg.game === keep[i].game)) pick(i + 1, [...cur, keep[i]], size);
+      // One leg per canonical event, not per display phrase (R07): alias
+      // spellings of one game dedupe, and Formula 1 keeps its same-race
+      // permission because each driver selection carries its own key.
+      if (!cur.some((leg) => leg.eventKey === keep[i].eventKey)) pick(i + 1, [...cur, keep[i]], size);
   };
   [2, 3].forEach((size) => pick(0, [], size));
 

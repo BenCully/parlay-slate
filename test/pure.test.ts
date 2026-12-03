@@ -13,7 +13,7 @@ import { resetEvidenceCaches } from '../espn/runtime.js';
 import { listSavedOdds, oddsCacheName, oddsGet, oddsReplayCommand, oddsRequestKey, oddsRequestSource, oddsSlateFamily, oddsSourceLabel, parseOddsBody, preferFreshRecord, recordMergedBook, resetMergedBooks, setOddsReplay } from '../odds/cache.js';
 import { attachSpreads, betMgmCacheSize, betMgmSessionOpen, holdBetMgmSport, normalizeBetMgm } from '../odds/betmgm.js';
 import { caesarsDataUrl, normalizeCaesars } from '../odds/caesars.js';
-import { bookCacheSize, bookEventId, booksFetch, compositeId, mergeBookEvents, mergePropEvent, placeholderEvent, resetBookReads, splitBookId } from '../odds/direct.js';
+import { bookCacheSize, bookEventId, booksFetch, compositeId, eventKeyOf, mergeBookEvents, mergePropEvent, placeholderEvent, resetBookReads, splitBookId } from '../odds/direct.js';
 import { draftKingsCacheSize, draftkingsFetch, normalizeDraftKings } from '../odds/draftkings.js';
 import { buildTeamIndex, chooseDriverBets, classifyProp, eventSides, fanduelFetch, marketOutcomes, pickBalanced, propOutcomes, resolvePostedName, resolveTeamName, sidesFromName, teamResolver } from '../odds/fanduel.js';
 import { balancedSpreads } from '../odds/lines.js';
@@ -3207,4 +3207,45 @@ test('player, FotMob, and F1 memoization reset with the run (R04)', async () => 
     else process.env.ESPN_CACHE_DIR = previousCache;
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test('alias spellings, swapped sides, and dates keep one canonical event identity (R07)', () => {
+  const game = (id: string, home: string, away: string, time: string, book: string) => ({
+    id,
+    commence_time: time,
+    home_team: home,
+    away_team: away,
+    bookmakers: [{
+      key: book,
+      markets: [{ key: 'h2h', outcomes: [{ name: home, price: -150 }, { name: away, price: 130 }] }],
+    }],
+  });
+  const wednesday = '2026-11-18T01:00:00Z';
+  const saturday = '2026-11-21T01:00:00Z';
+  // One game spelled two ways merges into one event that keeps both books.
+  const aliases = mergeBookEvents([
+    { source: 'fanduel', events: [game('fd1', 'LA Clippers', 'Sacramento Kings', wednesday, 'fanduel')] },
+    { source: 'draftkings', events: [game('dk1', 'Los Angeles Clippers', 'Sacramento Kings', wednesday, 'draftkings')] },
+  ]);
+  assert.equal(aliases.length, 1);
+  assert.deepEqual(aliases[0]?.bookmakers.map((book) => book.key).sort(), ['draftkings', 'fanduel']);
+  // Swapped home/away ordering is still the same event.
+  const swapped = mergeBookEvents([
+    { source: 'fanduel', events: [game('fd2', 'Sacramento Kings', 'LA Clippers', wednesday, 'fanduel')] },
+    { source: 'draftkings', events: [game('dk2', 'Los Angeles Clippers', 'Sacramento Kings', wednesday, 'draftkings')] },
+  ]);
+  assert.equal(swapped.length, 1);
+  // The same two teams on two dates are two events, never one bucket.
+  const twoDays = mergeBookEvents([
+    { source: 'fanduel', events: [game('fd3', 'LA Clippers', 'Sacramento Kings', wednesday, 'fanduel')] },
+    { source: 'draftkings', events: [game('dk3', 'Los Angeles Clippers', 'Sacramento Kings', saturday, 'draftkings')] },
+  ]);
+  assert.equal(twoDays.length, 2);
+  // The identity is order-independent and alias-folded.
+  assert.equal(eventKeyOf('basketball_nba', { home_team: 'LA Clippers', away_team: 'Sacramento Kings', commence_time: wednesday }),
+    eventKeyOf('basketball_nba', { home_team: 'Sacramento Kings', away_team: 'Los Angeles Clippers', commence_time: wednesday }));
+  assert.notEqual(
+    eventKeyOf('basketball_nba', { home_team: 'LA Clippers', away_team: 'Sacramento Kings', commence_time: wednesday }),
+    eventKeyOf('basketball_nhl', { home_team: 'LA Clippers', away_team: 'Sacramento Kings', commence_time: wednesday }),
+  );
 });

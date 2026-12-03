@@ -8,6 +8,7 @@ import { draftKingsCacheSize, draftkingsFetch, resetDraftKings } from './draftki
 import { fanduelFetch } from './fanduel.js';
 import { scrubText } from '../scripts/scrub.js';
 import { easternDay } from '../slate/window.js';
+import { aliasTarget, matchKey as foldedName } from '../shared/names.js';
 
 export type BookId = 'fd' | 'dk' | 'mgm' | 'czr';
 
@@ -76,10 +77,26 @@ function eventsOf(body: unknown): OddsEvent[] {
   return Array.isArray(parsed) ? parsed : [parsed];
 }
 
-function matchKey(event: OddsEvent) {
+/** One participant folded to its canonical key: accents and punctuation fold,
+ *  a trailing women's mark drops, and the alias table applies, so the book
+ *  spellings of one club land on one key (R07). */
+export function participantKey(name: string) {
+  return aliasTarget(name) ?? foldedName(name);
+}
+
+/** The canonical event identity (R07): sport, the two participants in an
+ *  order-independent form, and the Eastern day. Merge buckets and ticket
+ *  dedup both use this, so an alias split or a duplicate listing cannot
+ *  become two legs from one game, while different leagues, doubleheaders,
+ *  and different dates stay apart. */
+export function eventKeyOf(sport: string, event: { home_team: string; away_team: string; commence_time: string }) {
   const day = easternDay(event.commence_time);
-  const names = [event.home_team, event.away_team].map((name) => name.toLowerCase()).sort();
-  return `${day}|${names[0] ?? ''}|${names[1] ?? ''}`;
+  const names = [participantKey(event.home_team), participantKey(event.away_team)].sort();
+  return `${sport}|${day}|${names[0] ?? ''}|${names[1] ?? ''}`;
+}
+
+function matchKey(event: OddsEvent) {
+  return eventKeyOf('merged', event);
 }
 
 function hasPrices(event: OddsEvent) {
