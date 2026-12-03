@@ -12,7 +12,7 @@ Not started. Update this table in the same turn as the work. A status edit in th
 
 | Order | Plan | Branch | Status |
 | --- | --- | --- | --- |
-| 1 | `review.md` (O-L4 only) | `review` | Not started |
+| 1 | `review.md` (O-L4 only) | `finish-plans-12-03-26` | Done 2026-12-03T15:53:16Z on `finish-plans-12-03-26` |
 | 2 | `APP-BUG-PLAN.md` | `app-bug-plan` | Not started |
 | 3 | `WEB-UI-IMPROVEMENTS-PLAN.md` (rows 6, 7, 15, 21) | `web-ui-improvements-plan` | Not started |
 | 4 | `PARLAY-SLATE-RELIABILITY-AND-DECISION-QUALITY-PLAN.md` | `reliability-and-decision-quality-plan` | Not started |

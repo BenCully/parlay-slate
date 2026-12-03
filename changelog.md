@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-03T15:53:16Z
+
+The FanDuel slate parser is typed as part of the review's O-L4 item. `getJson` returns `unknown`, `fanduelSlate` and `outrightSlate` return the Odds API event shape, and the layout, price, soccer-line, and facet attachment walks use `FdEvent`, `FdMarket`, and `FdPrice` instead of `any`. A response body that is not an object now throws, so a bad attachment body stays a failed book instead of an empty slate, and price rows are keyed by `String(marketId)` so a numeric id matches the `String()` lookup the slate walk already used.
+
 ## 2026-12-03T04:19:18Z
 
 The fake engine accepts `PARLAY_FAKE_MS` to stretch its window, and the end-to-end server sets it to 4000 so a test can press Cancel inside it. Three specs join the harness: `web/e2e/slate.spec.ts` walks a second, structured save (Football NFL and NCAA, Premier League, a take, a pass, a prop, and one ticket) that the server now writes under `runs/history/`, `web/e2e/layout.spec.ts` holds 390, 750, and 820 widths with the phone sheet and the centered card, and `web/e2e/run.spec.ts` starts a fake run from the form, sees Start locked while it is the active run, lands on the Harbor FC board, cancels inside the window, and asserts nothing left localhost.
