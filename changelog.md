@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-03T00:44:41Z
+
+Hard Rock deep links are read out of a percent-encoded `deep_link_value`. A share link that carries `hardrock%3A%2F%2Fbetslip%2F...` (the form `share.hardrock.bet` redirects to, and the form a saved slip shows) found no selection ids, and the re-paste was saved as unread. The id reader and the paste reader decode the deep link before matching, and ids stay strings.
+
 ## 2026-12-02T23:49:07Z
 
 Hard Rock share links are read through the public GetEvents offer with curl. Node fetch was stopped at the edge, so a link with selection ids was saved as unread. The selection filter returns the game with no markets, and a second read of that event supplies the name, line, and price. The reader takes the channel from the public segment call, then the other Hard Rock states when that channel does not have the selection. Selection ids stay strings. A book that answers and has none of the ids says how many came back. The unread sentence stays for a blocked read. A named selection with no price stays on the slip.

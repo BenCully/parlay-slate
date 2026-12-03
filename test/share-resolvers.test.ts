@@ -130,6 +130,14 @@ test('Hard Rock selection ids stay strings and map the captured markets', () => 
   assert.equal(legs.filter((leg) => leg.status === 'resolved').length, 2);
 });
 
+test('Hard Rock ids come out of a percent-encoded deep_link_value', () => {
+  const encoded = 'https://share.hardrock.bet/Pt0T/bet?deep_link_value=hardrock%3A%2F%2Fbetslip%2F891421064219984292%2C8524803380690944416%2C2171092886297379214%2C1721086519627874728';
+  assert.deepEqual(hardRockSelectionIds(encoded), ['891421064219984292', '8524803380690944416', '2171092886297379214', '1721086519627874728']);
+  const location = 'https://app.hardrock.bet?onelink_id=Pt0T&deep_link_value=hardrock%3A%2F%2Fbetslip%2F891421064219984292%2C8524803380690944416&pid=share_my_bet';
+  assert.deepEqual(hardRockSelectionIds(location), ['891421064219984292', '8524803380690944416']);
+  assert.deepEqual(hardRockSelectionIds('https://share.hardrock.bet/Pt0T/bet'), []);
+});
+
 test('Hard Rock offer ids stay strings and the public segment names the channel', () => {
   const place = readHardRockPlace({
     Result: { cmsCode: 'FL', channelCode: 'FLORIDA_ONLINE', regionCode: 'US', defaultLocale: 'en-us' },

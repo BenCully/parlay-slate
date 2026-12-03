@@ -99,9 +99,18 @@ export function hardRockOfferVariables(ids: string[], place: HardRockPlace) {
 
 /** Selection ids from hardrock://betslip/1,2,3. The ids stay strings. They are wider than a JS number. */
 export function hardRockSelectionIds(value: string) {
-  const match = /betslip\/([0-9,]{4,})/i.exec(value);
+  const match = /betslip\/([0-9,]{4,})/i.exec(value) ?? /betslip\/([0-9,]{4,})/i.exec(percentDecoded(value));
   if (!match?.[1]) return [];
   return [...new Set(match[1].split(',').map((id) => id.trim()).filter((id) => /^\d{4,}$/.test(id)))];
+}
+
+/** share.hardrock.bet carries deep_link_value with %3A and %2F instead of : and /. */
+function percentDecoded(value: string) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
 }
 
 type LadderRow = { rootIndex?: number; moneyline?: string };
