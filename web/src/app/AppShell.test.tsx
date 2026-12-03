@@ -58,11 +58,11 @@ describe('Sign out', () => {
     expect(screen.queryByRole('link', { name: 'Sign out' })).toBeNull();
   });
 
-  it('links the signed-in account to the logout route', async () => {
+  it('posts sign-out from the account control', async () => {
     api.bootstrap.mockResolvedValue({ ...caps, accountEmail: 'ben@example.com' });
     renderShell();
     expect(await screen.findByText('ben@example.com')).toBeTruthy();
-    const link = screen.getByRole('link', { name: 'Sign out' });
-    expect(link.getAttribute('href')).toBe('/auth/logout');
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Sign out' })).toBeNull();
   });
 });

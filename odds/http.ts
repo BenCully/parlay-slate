@@ -61,6 +61,7 @@ async function once(url: string, headers: Record<string, string>, book: string, 
       method: init?.method,
       body: init?.body,
       headers,
+      redirect: 'error',
       signal: linkedTimeout(DIRECT_TIMEOUT_MS),
     });
   } catch (error) {

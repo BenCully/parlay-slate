@@ -352,7 +352,7 @@ test('one Autojev failure leaves the other claim', async () => {
       },
     }));
   };
-  process.env.AUTOJEV_URL = 'http://autojev.test/v1';
+  process.env.AUTOJEV_URL = 'http://100.64.0.8/v1';
   process.env.AUTOJEV_API_KEY = 'test-key';
   selectDecisionModel('tail-jev');
   try {
@@ -389,7 +389,7 @@ test('three Autojev failures stop the rest of the checks', async () => {
     error.name = 'TimeoutError';
     throw error;
   };
-  process.env.AUTOJEV_URL = 'http://autojev.test/v1';
+  process.env.AUTOJEV_URL = 'http://100.64.0.8/v1';
   process.env.AUTOJEV_API_KEY = 'test-key';
   selectDecisionModel('tail-jev');
   try {
@@ -1900,15 +1900,19 @@ test('scrubText replaces a key, a bearer token, and a tailnet address', () => {
   process.env.AUTOJEV_URL = 'http://tailnet.example.test/v1';
   process.env.TYPESAFE_API_KEY = 'typesafe-secret-value';
   try {
-    const text = scrubText('failed http://tailnet.example.test/v1 key typesafe-secret-value Bearer other-token-value and apiKey=abcd1234');
+    const text = scrubText('failed http://tailnet.example.test/v1 key typesafe-secret-value Bearer other-token-value and apiKey=abcd1234 x-bwin-accessid=access-secret client_secret=cognito-secret');
     assert.equal(text.includes('tailnet.example'), false);
     assert.equal(text.includes('typesafe-secret'), false);
     assert.equal(text.includes('other-token-value'), false);
     assert.equal(text.includes('abcd1234'), false);
+    assert.equal(text.includes('access-secret'), false);
+    assert.equal(text.includes('cognito-secret'), false);
     assert.match(text, /AUTOJEV_URL/);
     assert.match(text, /TYPESAFE_API_KEY/);
     assert.match(text, /Bearer \*\*\*/);
     assert.match(text, /apiKey=\*\*\*/);
+    assert.match(text, /x-bwin-accessid=\*\*\*/);
+    assert.match(text, /client_secret=\*\*\*/);
   } finally {
     if (previousUrl == null) delete process.env.AUTOJEV_URL;
     else process.env.AUTOJEV_URL = previousUrl;
