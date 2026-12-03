@@ -2,6 +2,86 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-03T04:19:18Z
+
+The fake engine accepts `PARLAY_FAKE_MS` to stretch its window, and the end-to-end server sets it to 4000 so a test can press Cancel inside it. Three specs join the harness: `web/e2e/slate.spec.ts` walks a second, structured save (Football NFL and NCAA, Premier League, a take, a pass, a prop, and one ticket) that the server now writes under `runs/history/`, `web/e2e/layout.spec.ts` holds 390, 750, and 820 widths with the phone sheet and the centered card, and `web/e2e/run.spec.ts` starts a fake run from the form, sees Start locked while it is the active run, lands on the Harbor FC board, cancels inside the window, and asserts nothing left localhost.
+
+## 2026-12-03T04:17:30Z
+
+The run page holds one progress panel while a run is live instead of flashing the loading skeleton between polls. The wait now reads the run summary, which keeps its status between refreshes, rather than the slate error, which the query client clears each time it refetches; the Cancel button stays put and clickable. The event stream opens only once the run is known to be live.
+
+## 2026-12-03T04:10:00Z
+
+While a run is active and another page is open, the shell banner names the sport the worker is on, as `Football · NFL`. The shell reads the same event stream the run page uses and keeps its own closed on the run page, so one id never has two streams.
+
+## 2026-12-03T04:05:00Z
+
+The parlay page has a `Copy summary` button while a slip is loaded. It writes the book, each priced checked leg on its own line, the combined American price, and the fair chance line. Unchecked legs stay out. It does not call Analyze.
+
+## 2026-12-03T04:00:00Z
+
+A loaded slip puts the book in the parlay heading: `Parlay intelligence · FanDuel`. The collapsed Loaded-from line stays.
+
+## 2026-12-03T03:55:00Z
+
+A saved run page has a ghost `All runs` link above the title, so the board is not a dead end.
+
+## 2026-12-03T03:50:00Z
+
+The New run form fills an empty day or odds-day field with today's Eastern date. A `day` or `oddsDay` the URL passed keeps its own value.
+
+## 2026-12-03T03:45:00Z
+
+Search highlights where it matched: the first hit inside the selection text is a mark in the lean yellow at 30 percent. The comment never highlights, because the comment is not on the row.
+
+## 2026-12-03T03:40:00Z
+
+The board moves from the keyboard: j, ArrowDown, ArrowUp, k, Home, and End walk the visible rows from a non-field focus, and Enter opens the focused row. Tabs and selects keep their own keys.
+
+## 2026-12-03T03:35:00Z
+
+A game row's accessible name is the matchup and the action badge instead of every cell concatenated, so a screen reader does not read the kickoff, the price, and the comment as part of the name. The crest is decorative and its initials stay out.
+
+## 2026-12-03T03:30:00Z
+
+The game dialog shows the price and the book in its head, under the title, next to the action badge. A phone sheet opens with the team and the bet on screen. The Quote and Book rows left the body.
+
+## 2026-12-03T03:25:00Z
+
+The game dialog closes from the scrim. A click on the dialog element itself, outside the card or the sheet, closes it the same way Close does.
+
+## 2026-12-03T03:20:00Z
+
+The detail has a `Copy slip` button on the Slip fact. A legacy row copies its Slip cell and hides the button when that column is not stored.
+
+## 2026-12-03T03:15:00Z
+
+On the slate, `/` focuses search when a field does not have focus and the dialog is closed, and Escape in the field clears the search and the action filter and blurs. Escape with the dialog open still closes the dialog.
+
+## 2026-12-03T03:10:00Z
+
+Saved odds opens with one help line, like the other pages: opening a day fills the replay form and does not fetch prices.
+
+## 2026-12-03T03:05:00Z
+
+A run card in Runs leads with the odds day: `Dec 1 · Jev · All books`, falling back to the saved clock when the day is not recorded. The id line carries a copy button, and a corrupt card shows no link to open.
+
+## 2026-12-03T03:00:00Z
+
+An empty board names the league and the tab: `NFL has nothing on Props.` The filtered sentence stays when a filter is the reason.
+
+## 2026-12-03T02:55:00Z
+
+The slate prints `3 of 9 shown` while a search or an action filter is on, and the Reset button renders only when a filter is set.
+
+## 2026-12-03T02:50:00Z
+
+Each screen names the browser tab: Slate, Parlay intelligence, Runs, New run, Compare, Saved odds, Settings, and `Run` plus the last six characters of the id on a saved run.
+
+## 2026-12-03T02:45:00Z
+
+The app has a favicon. `web/public/favicon.svg` redraws the sidebar mark in the mint on a dark tile, and `apple-touch-icon.png` is that tile at 180.
+
 ## 2026-12-03T00:44:41Z
 
 Hard Rock deep links are read out of a percent-encoded `deep_link_value`. A share link that carries `hardrock%3A%2F%2Fbetslip%2F...` (the form `share.hardrock.bet` redirects to, and the form a saved slip shows) found no selection ids, and the re-paste was saved as unread. The id reader and the paste reader decode the deep link before matching, and ids stay strings.

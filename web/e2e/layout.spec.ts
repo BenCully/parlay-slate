@@ -1,0 +1,44 @@
+import { expect, test } from '@playwright/test';
+
+const RUN = '/runs/run_e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e0';
+
+test('three widths hold the board, the dialog, and the phone bar', async ({ page }) => {
+  for (const [width, height] of [[390, 844], [750, 340], [820, 1100]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto(RUN);
+    await expect(page.getByRole('heading', { level: 1, name: /Slate/ })).toBeVisible();
+    const overflow = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth,
+      client: document.documentElement.clientWidth,
+    }));
+    expect(overflow.scroll, `at ${width}x${height}`).toBeLessThanOrEqual(overflow.client);
+  }
+
+  // Phone: the dialog is a sheet wider than 90 percent of the viewport, and the six
+  // destinations sit inside the viewport.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(RUN);
+  await expect(page.getByRole('heading', { level: 1, name: /Slate/ })).toBeVisible();
+  for (const name of ['Slate', 'Parlays', 'Runs', 'Compare', 'Saved odds', 'Settings']) {
+    const link = page.getByRole('link', { name }).first();
+    await expect(link).toBeVisible();
+    const box = await link.boundingBox();
+    expect(box && box.x >= 0 && box.x + box.width <= 390 + 1, `${name} inside 390`).toBeTruthy();
+  }
+  await page.getByRole('button', { name: /Coastal Ravens/ }).click();
+  const dialog = page.locator('dialog');
+  await expect(dialog).toBeVisible();
+  const sheet = await dialog.boundingBox();
+  expect(sheet && sheet.width > 390 * 0.9).toBeTruthy();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(dialog).toBeHidden();
+
+  // Tablet: the dialog is a centered card narrower than the viewport.
+  await page.setViewportSize({ width: 820, height: 1100 });
+  await page.getByRole('button', { name: /Coastal Ravens/ }).click();
+  await expect(dialog).toBeVisible();
+  const card = await dialog.boundingBox();
+  expect(card && card.width < 820 && card.width > 0).toBeTruthy();
+  const center = card ? card.x + card.width / 2 : 0;
+  expect(Math.abs(center - 410)).toBeLessThanOrEqual(2);
+});

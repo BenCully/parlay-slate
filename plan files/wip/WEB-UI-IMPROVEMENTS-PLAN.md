@@ -6,7 +6,7 @@ Nothing here changes the 0.60 favorite gate, the 0.60 rerank gate, the 0.80 veri
 
 ## Progress
 
-In progress. Working the quick rows that have no dependency, then the medium rows, then the end-to-end rows. Branch `bugfixs/12-02-26`, no commits.
+All rows are done except the four blocked below. Working on this branch, no commits; the rows through 23 landed in commit b9b7b6a, and rows 24 to 26 sit uncommitted with `SlateRoute`'s stable run panel.
 
 Blocked until APP-BUG-PLAN lands its findings: row 6 (finding 6), row 7 (findings 8 and 19), row 15 (finding 9's rail measurement), row 21 (finding 22's prop join, which the current key still merges).
 
@@ -43,9 +43,9 @@ Update this list in the same turn as the code. `Not started` means untouched. `I
 
 ### End to end
 
-24. Walk a structured slate. Not started.
-25. Check three widths for overflow and the dialog. Not started.
-26. Start and cancel a fake run. Not started.
+24. Walk a structured slate. Done 2026-12-03. `e2e-server.ts` writes a second structured save under `runs/history/` (Football NFL and NCAA, Premier League, a take, a pass, a prop, one ticket); `web/e2e/slate.spec.ts` opens it, switches sport and league, reads the verdict in the dialog, closes from the scrim, filters to Take, and asserts the pass row is gone and nothing posted.
+25. Check three widths for overflow and the dialog. Done 2026-12-03. `web/e2e/layout.spec.ts` holds 390×844, 750×340, and 820×1100 with no document overflow; the phone sheet tops 90 percent of the viewport with the six rail links inside it, and the 820 dialog is a centered card.
+26. Start and cancel a fake run. Done 2026-12-03. `PARLAY_FAKE_MS` stretches the fake engine's window (the e2e server sets 4000); `web/e2e/run.spec.ts` starts from the form, sees Start locked on a fresh page, lands on the Harbor FC board, cancels inside the window, and asserts nothing left localhost.
 
 ## How an agent works this plan
 

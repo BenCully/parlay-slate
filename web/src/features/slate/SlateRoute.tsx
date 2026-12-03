@@ -87,7 +87,7 @@ export function SlateRoute({ runId, serverTime }: { runId: string; serverTime?: 
   const summary = useQuery({
     queryKey: ['run', runId],
     queryFn: () => runSummary(runId),
-    enabled: pendingBoard,
+    enabled: !query.data && /^run_/.test(runId),
     refetchInterval: (current) => {
       const status = current.state.data?.status;
       return status && LIVE.has(status) ? 2000 : false;
@@ -95,8 +95,11 @@ export function SlateRoute({ runId, serverTime }: { runId: string; serverTime?: 
   });
   const runStatus = summary.data?.status ?? '';
   const slateLive = query.data?.status === 'starting' || query.data?.status === 'running' || query.data?.status === 'cancelling';
-  const working = pendingBoard && !summary.isError && (summary.isPending || !runStatus || LIVE.has(runStatus));
-  const events = useRunEvents(runId, (slateLive || working) && /^run_/.test(runId));
+  const hardSlateError = query.error instanceof ApiError && !slateNotReady(query.error);
+  // A refetch clears the slate error until it settles, so the wait reads the run
+  // summary instead; otherwise the skeleton flashes over the panel every poll.
+  const working = !query.data && !hardSlateError && (summary.isFetching || LIVE.has(runStatus));
+  const events = useRunEvents(runId, (slateLive || LIVE.has(runStatus)) && /^run_/.test(runId));
   const cancel = useMutation({
     mutationFn: () => cancelRun(runId),
     onSuccess: () => {
@@ -115,7 +118,6 @@ export function SlateRoute({ runId, serverTime }: { runId: string; serverTime?: 
   const cancelError = cancel.error instanceof Error ? cancel.error.message : '';
   const onCancel = () => cancel.mutate();
 
-  if (query.isPending) return <Skeleton variant="slate" label="Loading the saved slate." />;
   if (working || (pendingBoard && query.isFetching)) {
     return (
       <RunLoading
@@ -128,6 +130,7 @@ export function SlateRoute({ runId, serverTime }: { runId: string; serverTime?: 
       />
     );
   }
+  if (query.isPending) return <Skeleton variant="slate" label="Loading the saved slate." />;
   if (pendingBoard && summary.data && !LIVE.has(summary.data.status)) {
     const note = events.progress.message && events.progress.message !== 'Waiting for progress.'
       ? events.progress.message
