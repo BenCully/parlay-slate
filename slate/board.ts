@@ -69,7 +69,8 @@ function cacheSentence(cachedAt: string | null, fanduelBoard: boolean) {
   if (!cachedAt) return '';
   const when = `Game prices are from the odds cache, saved ${ageLabel(cachedAt)}.`;
   const replay = oddsReplayDay();
-  if (replay) return `${when} Replay of odds saved on ${replay}. Games that have since kicked off stay in this slate. No Odds API request was made.`;
+  // The replay freezes prices only: evidence is read now, not as of that day (R03).
+  if (replay) return `${when} Odds-only replay of prices saved on ${replay}: the prices are frozen, and the evidence is read now, not as of that day. Games that have since kicked off stay in this slate. No Odds API request was made.`;
   if (isDirectOddsSource()) {
     const label = oddsSourceLabel(oddsSource()) || 'the sportsbook';
     return `${when} npm start -- --fresh reads ${label} again.`;
@@ -654,7 +655,7 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
     source.shortNames,
     scoreOf.get(leg.id) ?? null,
     brief.text,
-    { ...prov, evidenceObservedAt: observedAt },
+    { ...prov, evidenceObservedAt: observedAt, evidenceCutoff: leg.commence },
     ranked,
     claimOf,
   ));

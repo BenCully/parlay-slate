@@ -440,23 +440,39 @@ function buildClient(base: string, style: EvidenceStyle) {
       };
     }
     const season = await loadSeason(team);
+    // The cutoff is the kickoff: a record, a margin, or a rest count is built
+    // from games strictly before it, so a replayed event never sees a result
+    // from after its own kickoff, including the target game itself (R03).
+    const played = season ? season.games.filter((game) => game.date < commence) : [];
     const reportKey = style.match === 'football' ? norm(team.name) : canon(team.name);
     const report = injuries.state === 'ok' ? injuries.map.get(reportKey) ?? [] : [];
-    const injury = injuries.state === 'unavailable' ? `injury report unavailable (${injuries.reason})` : shortInjury(report);
-    const injuryProse = injuries.state === 'unavailable'
-      ? `The injury report is unavailable (${injuries.reason}).`
+    // A report read now cannot establish who was out at a kickoff already in
+    // the past, so that evidence says it was not captured (R03).
+    const historical = commence <= Date.now();
+    const injury = historical
+      ? 'historical injury report unavailable'
+      : injuries.state === 'unavailable'
+        ? `injury report unavailable (${injuries.reason})`
+        : shortInjury(report);
+    const current = injuries.state === 'unavailable'
+      ? `the current report is unavailable (${injuries.reason})`
       : injuryText(team.name, report);
+    const injuryProse = historical
+      ? `Historical injury evidence was not captured; the current report (not as of kickoff) says ${current}`
+      : injuries.state === 'unavailable'
+        ? `The injury report is unavailable (${injuries.reason}).`
+        : injuryText(team.name, report);
     if (!season) {
       return {
         prose: `${team.name}: schedule unavailable. No recent games. ${injuryProse}`,
         side: { name: team.name, short: team.short, record: 'record unavailable', rest: 'rest unavailable', injury, margin: null, scored: null, allowed: null, mark: markOf(team) },
       };
     }
-    const record = recordOf(season.games);
-    const rest = restLabel(season.games, commence);
-    const form = recentForm(season.games);
+    const record = recordOf(played);
+    const rest = restLabel(played, commence);
+    const form = recentForm(played);
     return {
-      prose: `${team.name} are ${record}, last 5: ${lastFive(season.games)}, ${rest}. ${form.sentence} ${injuryProse}`,
+      prose: `${team.name} are ${record}, last 5: ${lastFive(played)}, ${rest}. ${form.sentence} ${injuryProse}`,
       side: { name: team.name, short: team.short, record, rest, injury, margin: form.margin, scored: form.scored, allowed: form.allowed, mark: markOf(team) },
     };
   }
@@ -514,7 +530,12 @@ function buildClient(base: string, style: EvidenceStyle) {
     return style.schedule === 'nfl-abbr' ? team.abbr.toLowerCase() : team.id;
   }
 
-  async function injuryFor(teamName: string, playerName: string): Promise<InjuryReading> {
+  async function injuryFor(teamName: string, playerName: string, kickoffMs?: number): Promise<InjuryReading> {
+    // A kickoff already in the past has no captured report: the current one
+    // cannot establish who was out that day, so it is not read as one (R03).
+    if (kickoffMs != null && kickoffMs <= Date.now()) {
+      return { state: 'unavailable', text: null, reason: 'the historical report was not captured and the current report is not as of kickoff' };
+    }
     const [teams, injuries] = await Promise.all([loadTeams(), loadInjuries()]);
     if (injuries.state === 'unavailable') return { state: 'unavailable', text: null, reason: injuries.reason };
     const team = findTeam(teams, teamName);

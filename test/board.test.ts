@@ -483,7 +483,8 @@ test('a saved decision keeps its provenance, round-trips, and carries no secret 
       assert.equal(decision.quoteState, 'cached');
       assert.ok(decision.quoteAt && Number.isFinite(Date.parse(decision.quoteAt)));
       assert.ok(decision.evidenceObservedAt && Number.isFinite(Date.parse(decision.evidenceObservedAt)));
-      assert.equal(decision.evidenceCutoff, null);
+      // The game cutoff is the kickoff; every decision records it (R03).
+      assert.ok(decision.evidenceCutoff && Number.isFinite(Date.parse(decision.evidenceCutoff)));
       assert.ok(typeof decision.inputHash === 'string' && decision.inputHash.length > 0);
       assert.ok(Array.isArray(decision.quotedAlternatives));
     }

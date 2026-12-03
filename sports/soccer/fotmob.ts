@@ -277,8 +277,12 @@ export function applyFotmob(brief: GameBrief, leg: EvidenceLeg, league: FotmobLe
   const pick = matchClub(league.teams, leg.team);
   const opponent = matchClub(league.teams, leg.opponent);
   const count = league.teams.length;
-  const pickLine = pick ? tableLine(pick, leg.home, count) : '';
-  const opponentLine = opponent ? tableLine(opponent, !leg.home, count) : '';
+  // A kickoff already in the past has no captured table. The live table is
+  // labeled as current instead of passing as kickoff-day evidence (R03).
+  const historical = Date.parse(leg.commence) <= Date.now();
+  const lineOf = (line: string) => historical ? `${line} (current table, not as of kickoff)` : line;
+  const pickLine = pick ? lineOf(tableLine(pick, leg.home, count)) : '';
+  const opponentLine = opponent ? lineOf(tableLine(opponent, !leg.home, count)) : '';
   const kick = Date.parse(leg.commence);
   const forSide = (team: Team | undefined) => {
     if (!absences || !team) return [];

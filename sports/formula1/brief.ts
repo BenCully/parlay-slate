@@ -141,11 +141,14 @@ export async function getBrief(leg: EvidenceLeg): Promise<GameBrief> {
     line = undefined;
   }
   const text = describeDriver(leg.team, line, phrase, race);
+  // A replayed race cannot read championship standings as of that race day.
+  const historical = Date.parse(leg.commence) <= Date.now();
+  const labeled = historical ? `${text} Standings are current, not as of the race.` : text;
   const record = line?.rank
     ? `P${line.rank}${line.points ? `, ${line.points} points` : ''}`
     : 'no championship line';
   return {
-    text,
+    text: labeled,
     pick: side(leg.team, record),
     opponent: side(race, 'the rest of the grid', race),
   };

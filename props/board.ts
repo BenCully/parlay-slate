@@ -244,11 +244,13 @@ export type PropProfile = {
     match: (team: string, player: string) => PlayerRef | null;
     failed: string[];
   }>;
-  injuryFor: (teamName: string, playerName: string) => Promise<InjuryReading>;
+  injuryFor: (teamName: string, playerName: string, kickoffMs?: number) => Promise<InjuryReading>;
   recentStat: (
     player: PlayerRef,
     stat: string,
     phrase: string,
+    /** Kickoff instant; log rows at or after it are excluded (R03). */
+    cutoff?: number,
   ) => Promise<(side: 'over' | 'under' | 'yes', point: number | null) => string>;
   allowOneSide?: boolean;
   teamShort?: (name: string) => Promise<string | null>;
@@ -448,8 +450,8 @@ function claimText(player: string, info: MarketInfo, side: SideName, point: numb
 
 async function describe(player: PlayerRef, info: MarketInfo, side: 'over' | 'under' | 'yes', point: number | null, team: string, opponent: string, home: boolean, commence: string, profile: PropProfile): Promise<Brief> {
   const [stat, injury] = await Promise.all([
-    profile.recentStat(player, info.stat, info.phrase),
-    profile.injuryFor(team, player.name),
+    profile.recentStat(player, info.stat, info.phrase, Date.parse(commence)),
+    profile.injuryFor(team, player.name, Date.parse(commence)),
   ]);
   const place = home ? 'at home' : 'on the road';
   const when = kickoffLabel(commence);
@@ -767,7 +769,7 @@ function propDecision(
       quotedAlternatives: [],
       claim: null,
       evidenceObservedAt: null,
-      evidenceCutoff: null,
+      evidenceCutoff: row.commence,
       ...markFields(marks, row.team, ''),
     });
   }
@@ -812,7 +814,7 @@ function propDecision(
     quotedAlternatives: [],
     claim: claimOf.get(chosenId) ?? null,
     evidenceObservedAt: observedAt,
-    evidenceCutoff: null,
+    evidenceCutoff: row.commence,
     ...markFields(marks, row.team, row.opponent),
   });
 }

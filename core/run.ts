@@ -154,7 +154,8 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
     source = oddsSource();
     const chosen = selectDecisionModel(options.model);
     requireRunKeys(chosen);
-    info(options.oddsDay ? `Decisions: ${chosen}. Odds saved on ${options.oddsDay}.` : `Decisions: ${chosen}.`, { stage: 'starting' });
+    // The replay freezes prices only; evidence is still read now (R03).
+    info(options.oddsDay ? `Decisions: ${chosen}. Odds-only replay of prices saved on ${options.oddsDay}; evidence is read now, not as of that day.` : `Decisions: ${chosen}.`, { stage: 'starting' });
     const label = options.oddsDay ?? options.day ?? todayEastern();
     for (const sport of SPORTS) {
       throwIfStopped();

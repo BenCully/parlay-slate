@@ -8,6 +8,7 @@ import { readStartArgs, requireRunKeys, selectDecisionModel, verify } from '../d
 import { espnCacheFresh, ESPN_DAY_HOURS, ESPN_INJURY_HOURS, readEspnCache, writeEspnCache } from '../espn/cache.js';
 import { aliasTarget, clubKey, createEvidence, matchKey, nameKey, NFL_EVIDENCE, type GameBrief } from '../espn/evidence.js';
 import { bookLabel, postedMarket } from '../odds/books.js';
+import { createPlayers } from '../espn/players.js';
 import { listSavedOdds, oddsCacheName, oddsGet, oddsReplayCommand, oddsRequestKey, oddsRequestSource, oddsSlateFamily, oddsSourceLabel, parseOddsBody, preferFreshRecord, recordMergedBook, resetMergedBooks, setOddsReplay } from '../odds/cache.js';
 import { attachSpreads, betMgmCacheSize, betMgmSessionOpen, holdBetMgmSport, normalizeBetMgm } from '../odds/betmgm.js';
 import { caesarsDataUrl, normalizeCaesars } from '../odds/caesars.js';
@@ -350,19 +351,25 @@ test('a failed ESPN read degrades the brief instead of throwing', async () => {
       commence: '2026-11-15T18:00:00Z',
     });
     assert.match(brief.text, /No recent games/);
-    // A failed injury report says it is unavailable; it never reads clean (R02).
-    assert.match(brief.text, /injury report is unavailable \(ESPN \/injuries returned 500\)/);
+    // The kickoff is in the past, so the brief cannot claim injury evidence
+    // for that day, and a failed current report is named, not read clean (R03).
+    assert.match(brief.text, /Historical injury evidence was not captured/);
+    assert.match(brief.text, /the current report is unavailable \(ESPN \/injuries returned 500\)/);
     assert.equal(brief.text.includes('No significant injuries listed'), false);
     assert.equal(brief.pick.margin, null);
-    assert.equal(brief.pick.injury, 'injury report unavailable (ESPN /injuries returned 500)');
+    assert.equal(brief.pick.injury, 'historical injury report unavailable');
     assert.equal(brief.pick.record, 'record unavailable');
     // Buffalo is not in the stub team list, so its report cannot even be matched.
     assert.equal(brief.opponent.injury, 'injury report unavailable (no ESPN team match)');
     assert.match(brief.text, /could not be matched to Buffalo Bills, so injury status is unknown/);
-    // The player lookup reports the same state instead of a healthy null.
+    // A player lookup without a kickoff still reports the live failure (R02).
     const reading = await evidence.injuryFor('Kansas City Chiefs', 'Patrick Mahomes');
     assert.equal(reading.state, 'unavailable');
     assert.match(reading.reason ?? '', /returned 500/);
+    // With a historical kickoff the lookup refuses to read the current report (R03).
+    const historicalReading = await evidence.injuryFor('Kansas City Chiefs', 'Patrick Mahomes', Date.parse('2026-11-15T18:00:00Z'));
+    assert.equal(historicalReading.state, 'unavailable');
+    assert.match(historicalReading.reason ?? '', /historical report was not captured/);
   } finally {
     globalThis.fetch = original;
   }
@@ -2995,6 +3002,99 @@ test('a failed roster or injury read never reads clean in the props rows (R02)',
     else process.env.ODDS_SOURCE = previousSource;
     if (previousCache == null) delete process.env.ODDS_CACHE;
     else process.env.ODDS_CACHE = previousCache;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('historical evidence stops at the kickoff: a Nov 21 result never reaches a Nov 15 event (R03)', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-r03-`);
+  const previousCache = process.env.ESPN_CACHE_DIR;
+  const original = globalThis.fetch;
+  process.env.ESPN_CACHE_DIR = dir;
+  try {
+    const kickoff = Date.parse('2026-11-15T18:00:00Z');
+    const gamelog = 'https://site.web.api.espn.com/apis/common/v3/sports/football/nfl/athletes/r03/gamelog';
+    const body = {
+      names: ['rushingYards'],
+      seasonTypes: [{
+        displayName: '2026 Regular Season',
+        categories: [{
+          events: [
+            { eventId: '1', stats: ['80'] },
+            { eventId: '2', stats: ['150'] },
+            { eventId: '3', stats: ['99'] },
+          ],
+        }],
+      }],
+      events: {
+        1: { gameDate: '2026-11-08T18:00:00Z' },
+        2: { gameDate: '2026-11-21T18:00:00Z' },
+        3: { gameDate: '2026-11-15T18:00:00Z' },
+      },
+    };
+    await writeEspnCache(gamelog, body);
+    const players = createPlayers({
+      rosterBase: 'https://stub/r03',
+      gamelogBase: 'https://site.web.api.espn.com/apis/common/v3/sports/football/nfl/athletes',
+      teamPath: async () => 'r03',
+      seasonLabel: '2026 regular-season',
+    });
+    const player = { id: 'r03', name: 'Test Player', pos: 'RB', team: 'Test Club' };
+    const line = await players.recentStat(player, 'rushingYards', 'rushing yards', kickoff);
+    // The Nov 8 row is the only history: Nov 15 (the kickoff itself) and Nov 21 are out.
+    assert.match(line('over', 50), /1 of 1 over 50/);
+    assert.match(line('over', 50) ?? '', /oldest first: 80 rushing yards \(average 80\.0/);
+    // No cutoff keeps the old whole-season read.
+    const uncapped = await players.recentStat(player, 'rushingYards', 'rushing yards');
+    assert.match(uncapped('over', 50), /3 of 3 over 50/);
+
+    // A schedule game after the kickoff does not count toward the record either.
+    const scheduleUrl = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/kc/schedule';
+    const game = (id: string, date: string, ours: number, theirs: number) => ({
+      date,
+      seasonType: { type: 2 },
+      competitions: [{
+        status: { type: { completed: true } },
+        competitors: [
+          { homeAway: 'home', team: { abbreviation: 'KC', id: '1' }, score: String(ours), winner: ours > theirs },
+          { homeAway: 'away', team: { abbreviation: 'OPP', id: '9' }, score: String(theirs), winner: theirs > ours },
+        ],
+      }],
+    });
+    const schedule = {
+      events: [
+        game('1', '2026-11-08T18:00:00Z', 30, 10),
+        game('2', '2026-11-21T18:00:00Z', 3, 45),
+        game('3', '2026-11-15T18:00:00Z', 0, 0),
+      ],
+    };
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.endsWith('/schedule')) return new Response(JSON.stringify(schedule));
+      if (url.includes('/teams')) {
+        return new Response(JSON.stringify({
+          sports: [{ leagues: [{ teams: [{ team: { displayName: 'Kansas City Chiefs', abbreviation: 'KC', id: '1', shortDisplayName: 'Chiefs' } }] }] }],
+        }));
+      }
+      if (url.includes('/injuries')) return new Response(JSON.stringify({ injuries: [] }));
+      throw new Error(`unexpected ${url}`);
+    };
+    const evidence = createEvidence('https://example.test/r03', NFL_EVIDENCE);
+    const brief = await evidence.getBrief({
+      team: 'Kansas City Chiefs',
+      opponent: 'Buffalo Bills',
+      home: true,
+      commence: '2026-11-15T18:00:00Z',
+    });
+    // Only the Nov 8 win counts: 1-0, not 1-1-1, and the tied kickoff game is out.
+    assert.match(brief.text, /1-0/);
+    assert.equal(brief.text.includes('1-1-1'), false);
+    // The kickoff is in the past, so injury evidence is labeled as not captured.
+    assert.match(brief.text, /Historical injury evidence was not captured/);
+  } finally {
+    globalThis.fetch = original;
+    if (previousCache == null) delete process.env.ESPN_CACHE_DIR;
+    else process.env.ESPN_CACHE_DIR = previousCache;
     await rm(dir, { recursive: true, force: true });
   }
 });
