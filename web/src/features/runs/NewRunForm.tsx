@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { CapabilitiesDto, RunRequest } from '../../../../shared/contracts.js';
@@ -39,6 +39,7 @@ function visibleSources(caps: CapabilitiesDto, mode: Mode) {
 export function NewRunPage() {
   const boot = useBootstrap();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [params] = useSearchParams();
   const [mode, setMode] = useState<Mode>(initialMode(params.get('mode')));
   const [day, setDay] = useState(params.get('day') ?? '');
@@ -60,8 +61,10 @@ export function NewRunPage() {
   }, [mode, day, oddsDay, urlDay, urlOddsDay]);
   const mutation = useMutation({
     mutationFn: async (body: RunRequest) => startRun(body, currentSubmissionKey(JSON.stringify(body))),
-    onSuccess: (result) => {
+    onSuccess: async (result) => {
       rotateSubmissionKey();
+      // Home and the busy banner read bootstrap; make them see the new active run.
+      await queryClient.invalidateQueries({ queryKey: ['bootstrap'] });
       navigate(`/runs/${result.runId}`);
     },
     onError: (reason) => {

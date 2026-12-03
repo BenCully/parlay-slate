@@ -1,5 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CompareDto } from '../../../../shared/contracts.js';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
@@ -9,7 +9,7 @@ import { MOTION, fadeRise } from '../../motion/animate';
 import { useMotion } from '../../motion/preferences';
 import shell from '../../styles/ui.module.css';
 import { compare, runs } from '../../app/api';
-import { savedClock, shortPercent } from '../format';
+import { displayTimeZone, savedClock, shortPercent } from '../format';
 import { CrestMark } from '../slate/Crest';
 import { crestsInLabel } from '../slate/crests';
 import styles from './compare.module.css';
@@ -17,7 +17,17 @@ import styles from './compare.module.css';
 const PAGE = 80;
 
 export function ComparePage() {
-  const list = useQuery({ queryKey: ['runs'], queryFn: () => runs() });
+  // Every saved run is offered, not just the first page: pages load until the catalog runs out.
+  const list = useInfiniteQuery({
+    queryKey: ['compare-runs'],
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) => runs(pageParam ?? undefined),
+    getNextPageParam: (page) => page.nextCursor,
+  });
+  useEffect(() => {
+    if (list.hasNextPage && !list.isFetchingNextPage) void list.fetchNextPage();
+  }, [list.hasNextPage, list.isFetchingNextPage, list.fetchNextPage]);
+  const allRuns = useMemo(() => list.data?.pages.flatMap((page) => page.runs) ?? [], [list.data]);
   const [left, setLeft] = useState('');
   const [right, setRight] = useState('');
   const [shown, setShown] = useState(PAGE);
@@ -43,17 +53,18 @@ export function ComparePage() {
       <p className={shell.help}>Comparing saved runs is free. Agreement is shown only when the selection, line, and stored evidence identity match.</p>
       {list.isPending ? <Skeleton variant="form" label="Loading history." /> : null}
       {list.isError ? <Retry label="Saved runs could not be read." onRetry={() => void list.refetch()} /> : null}
+      {list.isFetchNextPageError ? <Retry label="Older runs could not be read." onRetry={() => void list.fetchNextPage()} /> : null}
       <form className={styles.filters}>
         <label>Left
           <select data-glass="sunken" value={left} onChange={(event) => setLeft(event.target.value)} aria-label="Left run">
             <option value="">Choose</option>
-            {list.data?.runs.filter((run) => !run.invalid).map((run) => <option key={run.id} value={run.id}>{runOption(run.modelLabel, run.savedAt)}</option>)}
+            {allRuns.filter((run) => !run.invalid).map((run) => <option key={run.id} value={run.id}>{runOption(run.modelLabel, run.savedAt)}</option>)}
           </select>
         </label>
         <label>Right
           <select data-glass="sunken" value={right} onChange={(event) => setRight(event.target.value)} aria-label="Right run">
             <option value="">Choose</option>
-            {list.data?.runs.filter((run) => !run.invalid).map((run) => <option key={run.id} value={run.id}>{runOption(run.modelLabel, run.savedAt)}</option>)}
+            {allRuns.filter((run) => !run.invalid).map((run) => <option key={run.id} value={run.id}>{runOption(run.modelLabel, run.savedAt)}</option>)}
           </select>
         </label>
       </form>
@@ -102,7 +113,7 @@ function stateLabel(state: CompareDto['rows'][number]['state']) {
 }
 
 function runOption(model: string | null, savedAt: string | null) {
-  const clock = savedAt ? savedClock(savedAt) : 'time not recorded';
+  const clock = savedAt ? savedClock(savedAt, displayTimeZone()) : 'time not recorded';
   return `${model ?? 'Saved'} · ${clock}`;
 }
 

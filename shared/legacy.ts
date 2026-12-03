@@ -351,6 +351,14 @@ export function slateDto(saved: SavedSlate, options: SlateViewOptions): SlateDto
 
 export function decisionKey(row: RowDto) {
   if (row.legacy) return null;
+  // A prop or a total is keyed by the number, not the chosen side, so an Over
+  // on one save meets an Under on the other. A prop keeps its stat in the key
+  // through the row id's market segment, which names it.
+  if (row.market === 'prop') {
+    const stat = row.id.split(':')[1] ?? '';
+    return [row.eventId, 'prop', stat, row.player ?? '', row.point ?? ''].join('|');
+  }
+  if (row.market === 'total') return [row.eventId, 'total', row.point ?? ''].join('|');
   return [row.eventId, row.market, row.player ?? '', row.side ?? '', row.point ?? ''].join('|');
 }
 

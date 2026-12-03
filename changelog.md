@@ -2,6 +2,20 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-03T18:10:03Z
+
+The APP-BUG-PLAN findings landed (1–23). Behavior changes, grouped:
+
+- Editor legs carry an `included` flag; the server keeps excluded legs on the saved slip but analyzes only included ones. The slip editor survives refetches (`loadedRef`/`dirtyRef`), clears when the slip id changes, and merges analysis legs back while keeping checkbox state. Repricing devigs from the persisted `sides` (`ResolvedLegSchema.sides`) by dropping the leg's own side by label, falling back to the old effective price; a one-sided price keeps the raw probability (`raw-onesided`) and the combined label says whether every leg devigged.
+- The browser formats kickoffs in the viewer's zone when `parlay-time` is local; the slate is always fetched Eastern and re-formatted client-side (`displayTimeZone`, `viewerTimeZone`, `kickoffText`, `savedClock` in `web/src/features/format.ts`).
+- Same-game groups judge all pairs, including pairs with the outer leg, and `applyLeg` sets the team from the side on moneylines and spreads when the side names a club.
+- `savedQuotesFor` requires the cached kickoff within 5 minutes of the leg and strict point matching; the share price stays effective during finish.
+- Count chips, compare, and slate dialogs: Compare run lists page with `useInfiniteQuery` using the last id on the page as the cursor (was skipping one run per page); an open game dialog holds the row id and re-reads the row from the refreshed board, so it updates on refetch and closes when the row leaves the board; a new run invalidates `['bootstrap']` and the shell refetches bootstrap while a run is active; the phone rail measures itself into `--rail-h` so sticky panes sit under it below 800 px.
+- Saved odds re-reads the cache directory on every call, so a day a worker saved after the API started is listed without a restart.
+- Reconcile marks a stale `running` job `interrupted`, rewrites its history slate, manifest, and `runs/last-run.json` out of `running`, and appends a terminal progress event; Cancel of an already terminal job fixes a stale slate the same way.
+- Compare keys props by the stat in the row id plus player and point, keys totals by event and point without the side (an Over meets an Under), and always walks legacy rows so a legacy save beside a structured save shows its rows instead of dropping them.
+- The event stream subscribes before replaying stored events and ignores a sequence already applied, so a terminal event fired during the replay read is still delivered. Catalog prefers the newest `savedAt` for one run id across history, snapshots, and `runs/last-run.json`. The session cookie is only `Secure` when the public host is not loopback, so Start and Cancel no longer 403 on `http://127.0.0.1`. Progress messages are run through `scrubText` before they are stored or emitted.
+
 ## 2026-12-03T15:53:16Z
 
 The FanDuel slate parser is typed as part of the review's O-L4 item. `getJson` returns `unknown`, `fanduelSlate` and `outrightSlate` return the Odds API event shape, and the layout, price, soccer-line, and facet attachment walks use `FdEvent`, `FdMarket`, and `FdPrice` instead of `any`. A response body that is not an object now throws, so a bad attachment body stays a failed book instead of an empty slate, and price rows are keyed by `String(marketId)` so a numeric id matches the `String()` lookup the slate walk already used.

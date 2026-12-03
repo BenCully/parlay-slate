@@ -438,6 +438,11 @@ export const ResolvedLegSchema = Type.Object({
   probMethod: ProbMethodSchema,
   status: LegStatusSchema,
   note: nul(Type.String({ maxLength: 400 })),
+  /** The posted prices of every selection in this market, so an edited price can still devig. */
+  sides: Type.Optional(Type.Array(Type.Object({
+    label: Type.String({ maxLength: 200 }),
+    american: Type.Number(),
+  }), { maxItems: 12 })),
 }, { additionalProperties: false });
 
 const BulletSchema = Type.Object({
@@ -574,6 +579,7 @@ export const ResolveSlipRequestSchema = Type.Object({
 
 const EditableLegSchema = Type.Object({
   legId: Type.Optional(LegIdSchema),
+  included: Type.Optional(Type.Boolean()),
   selectionLabel: Type.Optional(Type.String({ maxLength: 200 })),
   team: Type.Optional(nul(Type.String({ maxLength: 120 }))),
   player: Type.Optional(nul(Type.String({ maxLength: 120 }))),

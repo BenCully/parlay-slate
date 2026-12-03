@@ -47,7 +47,44 @@ function post(base: string, opened: { token: string; cookie: string }, path: str
   });
 }
 
-const LINK = 'Check this Hard Rock bet https://share.hardrock.bet/Pt0T/bet?deep_link_value=hardrock://betslip/891421064219984292,8524803380690944416,2171092886297379214,1721086519627874728&utm_source=sms';
+const LINK = 'Check this Hard Rock bet https://share.hardrock.bet/Pt0T/bet?deep_link_value=hardrock://betslip/8524803380690944416,1445395385322439065&utm_source=sms';
+
+test('analyze keeps a leg the request marked excluded', async () => {
+  const server = await listen();
+  const original = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (url.startsWith(server.base)) return original(input, init);
+    throw new Error('external fetch');
+  };
+  try {
+    const opened = await session(server.base);
+    const resolved = await post(server.base, opened, '/api/v1/parlay-intelligence/resolve', { text: LINK });
+    assert.equal(resolved.status, 200);
+    const slip = await resolved.json() as { slipId: string; legs: { legId: string }[] };
+    assert.equal(slip.legs.length, 2);
+    const [kept, dropped] = slip.legs;
+    const analyzed = await post(server.base, opened, '/api/v1/parlay-intelligence/analyze', {
+      slipId: slip.slipId,
+      model: 'jev',
+      legs: [
+        { legId: kept!.legId, included: true },
+        { legId: dropped!.legId, included: false },
+      ],
+    });
+    assert.equal(analyzed.status, 200);
+    const analysis = await analyzed.json() as { legs: { legId: string }[] };
+    assert.equal(analysis.legs.length, 1);
+    assert.equal(analysis.legs[0]?.legId, kept!.legId);
+    const saved = await original(`${server.base}/api/v1/parlay-intelligence/${slip.slipId}`, { headers: { host: new URL(server.base).host } });
+    const record = await saved.json() as { slip: { legs: { legId: string }[] } };
+    assert.equal(record.slip.legs.length, 2);
+    assert.equal(record.slip.legs.some((leg) => leg.legId === dropped!.legId), true);
+  } finally {
+    globalThis.fetch = original;
+    await server.close();
+  }
+});
 
 test('resolve previews a slip without a model call, then analyze stores it', async () => {
   const server = await listen();

@@ -210,8 +210,6 @@ export type SavedOddsDay = {
 
 let replayDay: string | null = null;
 let oddsFresh = false;
-let catalog: Promise<CacheRecord[]> | null = null;
-let catalogDir: string | null = null;
 
 /** Use odds saved on this America/New_York day. A miss throws instead of calling the network. */
 export function setOddsReplay(day: string | null) {
@@ -326,13 +324,10 @@ function sameSavedRequest(saved: string, want: string) {
   return oddsSlateFamily(saved) === oddsSlateFamily(want);
 }
 
-async function readCatalog() {
-  const dir = cacheDir();
-  if (!catalog || catalogDir !== dir) {
-    catalogDir = dir;
-    catalog = readAll();
-  }
-  return catalog;
+/** One read of the cache directory per call. The API process never writes these
+ *  files, so a memoized copy would hide days a worker saved after it started. */
+async function readCatalog(): Promise<CacheRecord[]> {
+  return readAll();
 }
 
 async function readAll(): Promise<CacheRecord[]> {
@@ -481,7 +476,6 @@ async function store(file: string, record: CacheRecord) {
   const temp = `${file}.${process.pid}.tmp`;
   await writeFile(temp, `${JSON.stringify(record)}\n`);
   await rename(temp, file);
-  catalog = null;
 }
 
 function sourceName(source: string) {

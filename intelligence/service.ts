@@ -110,15 +110,33 @@ function blankLeg(): ResolvedLegDto {
 }
 
 function reprice(leg: ResolvedLegDto, price: number | null): ResolvedLegDto {
-  const fair = fairFromSides(price, price == null ? [] : [price]);
+  // Devig against the market's other posted prices; only the edited side changed.
+  // `sides` holds the own selection too, so it is dropped by label first, and by
+  // the old effective price when a save predates the label match.
+  const ownOld = leg.effectiveAmericanPrice;
+  const all = (leg.sides ?? []).filter((side) => Number.isFinite(side.american) && side.american !== 0);
+  const withoutOwn = all.filter((side) => side.label !== leg.selectionLabel);
+  let skipped = false;
+  const others = (withoutOwn.length < all.length ? withoutOwn : all.filter((side) => {
+    if (!skipped && ownOld != null && side.american === ownOld) {
+      skipped = true;
+      return false;
+    }
+    return true;
+  })).map((side) => side.american);
+  const fair = fairFromSides(price, others);
   return {
     ...leg,
     liveAmericanPrice: price,
     effectiveAmericanPrice: price,
     rawImpliedProb: fair.rawImpliedProb,
-    fairWinProb: null,
-    probMethod: price == null ? 'unknown' : 'raw-onesided',
-    note: price == null ? leg.note : 'Price edited on this slip. One-sided market (includes book hold).',
+    fairWinProb: fair.fairWinProb,
+    probMethod: fair.probMethod,
+    note: price == null
+      ? leg.note
+      : fair.fairWinProb != null
+        ? 'Price edited on this slip. Fair chance uses both posted sides.'
+        : 'Price edited on this slip. One-sided market (includes book hold).',
   };
 }
 
@@ -174,10 +192,14 @@ export async function analyzeRecord(
   }
   for (const list of groups.values()) {
     if (list.length < 2) continue;
-    for (let index = 0; index < list.length - 1; index += 1) {
-      const left = list[index]!;
-      const right = list[index + 1]!;
-      relations.set(pairKey(left.legId, right.legId), await pair(left.selectionLabel, right.selectionLabel, client));
+    // Every pair in the group is judged: a conflict between the first and third
+    // leg counts even when the middle leg agrees with both.
+    for (let left = 0; left < list.length; left += 1) {
+      for (let right = left + 1; right < list.length; right += 1) {
+        const first = list[left]!;
+        const second = list[right]!;
+        relations.set(pairKey(first.legId, second.legId), await pair(first.selectionLabel, second.selectionLabel, client));
+      }
     }
   }
   return {

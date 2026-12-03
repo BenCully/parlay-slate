@@ -114,9 +114,10 @@ function counted(ids: string[], selections: HardRockSelection[]) {
   const legs = legsFromHardRock(ids, selections);
   const found = legs.filter((leg) => leg.status !== 'needs-edit').length;
   const resolved = legs.filter((leg) => leg.status === 'resolved').length;
-  if (!found) return { legs: [], notice: `0 of ${ids.length} selections came back from Hard Rock Bet.` };
+  if (!ids.length) return { legs, notice: 'The Hard Rock link was seen and the slip was not read.' };
   if (resolved === ids.length) return { legs, notice: null };
-  const notice = resolved === 0
+  // Legs with no price stay on the slip so the editor can fill them in.
+  const notice = resolved === 0 && found > 0
     ? `Hard Rock Bet returned ${found} of ${ids.length} selections with no current price.`
     : `${resolved} of ${ids.length} selections came back from Hard Rock Bet.`;
   return { legs, notice };

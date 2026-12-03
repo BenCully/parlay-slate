@@ -68,12 +68,14 @@ export function NoSlate({ caps }: { caps: CapabilitiesDto }) {
 }
 
 export function SlateRoute({ runId, serverTime }: { runId: string; serverTime?: string }) {
-  const zone = localStorage.getItem('parlay-time') === 'local' ? 'local' : 'et';
+  // Kickoffs are fetched Eastern and formatted in the browser, so the viewer's
+  // zone is the browser's, not the server process zone.
+  const local = localStorage.getItem('parlay-time') === 'local';
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
   const query = useQuery({
-    queryKey: ['slate', runId, zone],
-    queryFn: () => slate(runId, zone),
+    queryKey: ['slate', runId],
+    queryFn: () => slate(runId, 'et'),
     retry: (count, error) => !slateNotReady(error) && count < 1,
     retryDelay: 0,
     refetchInterval: (current) => {
@@ -157,7 +159,7 @@ export function SlateRoute({ runId, serverTime }: { runId: string; serverTime?: 
 
   const data = query.data;
   const selected = selectionFromParams(params, data.sports);
-  const zoneLabel = zone === 'local' ? 'Local time, display only' : 'Eastern time';
+  const zoneLabel = local ? 'Local time, display only' : 'Eastern time';
 
   return (
     <section className={shell.fill}>

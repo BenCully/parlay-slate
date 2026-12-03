@@ -12,8 +12,8 @@ Not started. Update this table in the same turn as the work. A status edit in th
 
 | Order | Plan | Branch | Status |
 | --- | --- | --- | --- |
-| 1 | `review.md` (O-L4 only) | `finish-plans-12-03-26` | Done 2026-12-03T15:53:16Z on `finish-plans-12-03-26` |
-| 2 | `APP-BUG-PLAN.md` | `app-bug-plan` | Not started |
+| 1 | `review.md` (O-L4 only) | `finish-plans-12-03-26` | Done 2026-12-03T15:53:16Z, branch `finish-plans-12-03-26`, tip f7dd010 |
+| 2 | `APP-BUG-PLAN.md` | `finish-plans-12-03-26` | Done 2026-12-03T18:10:03Z, branch `finish-plans-12-03-26`, tip (this commit) |
 | 3 | `WEB-UI-IMPROVEMENTS-PLAN.md` (rows 6, 7, 15, 21) | `web-ui-improvements-plan` | Not started |
 | 4 | `PARLAY-SLATE-RELIABILITY-AND-DECISION-QUALITY-PLAN.md` | `reliability-and-decision-quality-plan` | Not started |
 | 5 | `FUTURE-IDEAS.md` (the remainder) | `future-ideas` | Not started |
@@ -181,11 +181,40 @@ Write one description here when that branch is finished. Replace the placeholder
 
 ### `review`
 
-Not started.
+O-L4 only, per the finish-plans pass.
+
+## Summary
+
+- `odds/fanduel.ts` no longer uses `any` in the slate path: `getJson` returns `unknown`, `fanduelSlate` and `outrightSlate` return `FdSlateEvent[]` (the Odds API event shape plus the two sport fields `parseOddsBody` strips), and the layout, price, soccer-line, and facet attachment walks are typed with `FdEvent`, `FdMarket`, `FdPrice`, and `FdRunner`.
+- A FanDuel response body that is not an object now throws, so a bad attachment body stays a failed book instead of silently producing an empty slate.
+- Price rows are keyed by `String(marketId)`, matching the `String()` lookup the slate walk already used.
+- No other review row was touched. O-L4 was `Partial` (455ec7e) and is now `Done`.
+
+## Checks
+
+- `npm test` 142/142 pass; `npm run typecheck` clean.
+- No network in the tests; no live book call.
 
 ### `app-bug-plan`
 
-Not started.
+Done on `finish-plans-12-03-26`, same branch as the review plan. Base: `origin/main`.
+
+## Summary
+
+- All 23 findings in `APP-BUG-PLAN.md` are implemented and marked Done, each Done line naming 2026-12-03 and its tests. Findings 14 and 19 landed in the required order (14 before the other slate findings; 19 in the same pass as 8).
+- Editor legs carry an `included` flag; excluded legs stay on the saved slip and are skipped by analysis. Repricing devigs from persisted `sides` with a label-match-then-price fallback for old saves; a one-sided price keeps the raw probability.
+- Kickoffs are fetched Eastern and formatted in the browser's zone when `parlay-time` is local. Same-game groups judge all pairs; `applyLeg` sets the team from the side.
+- `savedQuotesFor` matches a cached event within 5 minutes and strict points; the share price stays effective.
+- Compare run lists page by the last id on the page (`useInfiniteQuery`); an open game dialog re-reads the refreshed board and closes when the row leaves; a new run invalidates bootstrap and the shell refetches while a run is active; the phone rail publishes `--rail-h` for sticky panes.
+- Saved odds re-read the directory each call. Reconcile/Cancel of a dead run marks it `interrupted` and fixes stale `running` slates, manifests, and `runs/last-run.json`, appending a terminal progress event.
+- Compare keys props by stat + player + point and totals without the side, and always walks legacy rows so a legacy save is shown, not dropped.
+- Event streams subscribe before replay; catalog prefers the newest `savedAt` per run id; the session cookie is non-Secure on loopback; progress messages are scrubbed. Finding 13's third bullet is closed as pre-existing (security commit 4f8ec16); the review should-fix 4 line was added to `CODE-REVIEW-PLAN.md`'s progress log.
+- The 0.60 favorite gate, 0.60 rerank gate with top 8, and the 0.80 verify gate are unchanged; tickets stay 2- and 3-leg moneylines.
+
+## Checks
+
+- `npm test` 158 pass; `npm run test:api` 12 pass; `npm run test:web` 113 pass; `npm run typecheck` clean.
+- No network in the tests; no live book or model call; browser checks used the fake engine.
 
 ### `web-ui-improvements-plan`
 

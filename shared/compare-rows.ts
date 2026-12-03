@@ -140,13 +140,13 @@ export function compareSlates(left: SlateDto, right: SlateDto, labels: { left: s
     });
   };
 
-  if (a.structured.size || b.structured.size) {
-    const keys = new Set([...a.structured.keys(), ...b.structured.keys()]);
-    for (const key of keys) take(key, a.structured.get(key), b.structured.get(key), 'structured');
-  } else {
-    const keys = new Set([...a.legacy.keys(), ...b.legacy.keys()]);
-    for (const key of keys) take(`legacy:${key}`, a.legacy.get(key), b.legacy.get(key), 'legacy');
-  }
+  // Both maps are always walked. Legacy rows pair with each other, and a legacy
+  // row without a partner on the other save is shown instead of dropped, even
+  // when the other save is structured.
+  const structuredKeys = new Set([...a.structured.keys(), ...b.structured.keys()]);
+  for (const key of structuredKeys) take(key, a.structured.get(key), b.structured.get(key), 'structured');
+  const legacyKeys = new Set([...a.legacy.keys(), ...b.legacy.keys()]);
+  for (const key of legacyKeys) take(`legacy:${key}`, a.legacy.get(key), b.legacy.get(key), 'legacy');
 
   const inputMismatch = mismatch(left, right);
   let reason: string | null = null;

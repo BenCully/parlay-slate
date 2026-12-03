@@ -113,6 +113,7 @@ No should-fix findings. Verified: hover lift/sheen gated to `(hover: hover) and 
 - 2026-12-02T01:00:00Z — Phase 3 (web/mobile) own pass complete — no should-fix findings
 - 2026-12-02T01:05:00Z — Phase 4 cross-cutting done; `npm run test:api` (3 pass), `npm run test:web` (83 pass), `npm run test:e2e` (2 pass) all green
 - 2026-12-02T01:10:00Z — Phase 5 findings synthesized; merge recommendation below
+- 2026-12-03T18:10:03Z — Should-fix 4 (fake Hard Rock reads the pasted link's selection ids instead of the two hardcoded ones) landed on `finish-plans-12-03-26` as APP-BUG-PLAN finding 13, second bullet, in that plan's commit on this branch. Should-fix 1, 2, and 3 are bug findings 4, 3, and 2 in the same commit.
 
 ## Merge recommendation
 

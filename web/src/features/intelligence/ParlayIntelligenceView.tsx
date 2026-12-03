@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { AnalyzedLegDto, ParlayAnalysisDto, ParlayListDto, ParlaySlipDto, ResolvedLegDto } from '../../../../shared/contracts.js';
 import { formatAmerican, formatMoney, formatPercent, gradeRank, quoteSlip, type SlipQuote } from '../../../../shared/parlay-math.js';
 import { BOOK_LABEL, detectBook } from '../../../../shared/share-link.js';
 import { kickoffLabel } from '../../../../shared/time.js';
+import { displayTimeZone } from '../format';
 import { ApiError, analyzeParlaySlip, deleteParlaySlip, getParlaySlip, listParlaySlips, resolveParlayLink } from '../../app/api';
 import { useBootstrap } from '../../app/AppShell';
 import { Badge, type BadgeTone } from '../../components/Badge';
@@ -58,6 +59,10 @@ export function ParlayIntelligencePage() {
   const [slip, setSlip] = useState<ParlaySlipDto | null>(null);
   const [analysis, setAnalysis] = useState<ParlayAnalysisDto | null>(null);
   const [error, setError] = useState('');
+  // The slip id the editor was loaded from, and whether that editor holds unsaved edits.
+  // A refetch of the saved slip must not wipe those edits, and a new id must clear them.
+  const loadedRef = useRef<string | null>(null);
+  const dirtyRef = useRef(false);
   const saved = useQuery({
     queryKey: ['parlay-slip', slipId],
     queryFn: () => getParlaySlip(slipId),
@@ -67,6 +72,8 @@ export function ParlayIntelligencePage() {
 
   useEffect(() => {
     if (!/^slip_[a-f0-9]{16}$/.test(slipId)) {
+      loadedRef.current = null;
+      dirtyRef.current = false;
       setSlip(null);
       setAnalysis(null);
       setLegs([]);
@@ -75,7 +82,24 @@ export function ParlayIntelligencePage() {
       setError('');
       return;
     }
+    if (loadedRef.current !== slipId) {
+      loadedRef.current = null;
+      dirtyRef.current = false;
+      setSlip(null);
+      setAnalysis(null);
+      setLegs([]);
+      setChecked({});
+      setError('');
+      setPasteOpen(false);
+    }
+  }, [slipId]);
+
+  useEffect(() => {
+    if (!/^slip_[a-f0-9]{16}$/.test(slipId)) return;
     if (!saved.data || saved.data.slip.slipId !== slipId) return;
+    if (loadedRef.current === slipId && dirtyRef.current) return;
+    loadedRef.current = slipId;
+    dirtyRef.current = false;
     setSlip(saved.data.slip);
     setAnalysis(saved.data.analysis);
     const next = saved.data.analysis?.legs ?? saved.data.slip.legs;
@@ -108,8 +132,11 @@ export function ParlayIntelligencePage() {
       return analyzeParlaySlip({
         slipId: slip.slipId,
         model,
-        legs: checkedLegs.filter(ready).map((leg) => ({
+        // Every leg is posted so the saved slip keeps the unchecked ones. `included` tells
+        // the model which legs are in the parlay.
+        legs: legs.map((leg) => ({
           legId: leg.legId,
+          included: checked[leg.legId] !== false,
           selectionLabel: leg.selectionLabel,
           team: leg.team,
           player: leg.player,
@@ -129,8 +156,8 @@ export function ParlayIntelligencePage() {
     },
     onSuccess: async (next) => {
       setAnalysis(next);
-      setLegs(next.legs);
-      setChecked(Object.fromEntries(next.legs.map((leg) => [leg.legId, true])));
+      dirtyRef.current = false;
+      setLegs((current) => current.map((leg) => next.legs.find((item) => item.legId === leg.legId) ?? leg));
       setError('');
       await queryClient.invalidateQueries({ queryKey: ['parlay-slip', next.slipId] });
       await queryClient.invalidateQueries({ queryKey: ['parlay-slips'] });
@@ -153,6 +180,11 @@ export function ParlayIntelligencePage() {
   const display = analysis && analysis.slipId === slip?.slipId ? analysis : null;
   const resolvedCount = legs.filter(priced).length;
   const headline = display?.summary.overallHeadline ?? previewHeadline(quote);
+  // A combined chance is only fair when every included leg devigged. A leg with
+  // no known other side still shows its raw, vig-included probability.
+  const fairLabel = legs.some((leg) => checked[leg.legId] !== false && priced(leg) && leg.fairWinProb == null && leg.rawImpliedProb != null)
+    ? 'Hit chance, vig included'
+    : 'Fair hit chance';
   const analyzeName = analyzable ? 'Analyze parlay' : 'Analyze parlay, complete each checked leg first';
 
   // Book, each checked leg, the combined price, and the fair chance, as one plain-text copy.
@@ -165,9 +197,9 @@ export function ParlayIntelligencePage() {
       lines.push([leg.selectionLabel, price].filter(Boolean).join(' · '));
     }
     if (quote.calculatedAmerican != null) lines.push(`Combined ${formatAmerican(quote.calculatedAmerican)}`);
-    if (quote.fairCombinedWinProb != null) lines.push(`Fair hit chance ${formatPercent(quote.fairCombinedWinProb)}`);
+    if (quote.fairCombinedWinProb != null) lines.push(`${fairLabel} ${formatPercent(quote.fairCombinedWinProb)}`);
     return lines.join('\n');
-  }, [slip, checkedLegs, quote]);
+  }, [slip, checkedLegs, quote, fairLabel]);
 
   async function pasteClipboard() {
     try {
@@ -226,7 +258,7 @@ export function ParlayIntelligencePage() {
               <h2>{slip.bookLabel} · {resolvedCount === 1 ? '1-leg parlay' : `${resolvedCount}-leg parlay`}</h2>
             </div>
           ) : null}
-          <p className={styles.source}>{slip.bookLabel} · {kickoffLabel(slip.createdAt) || slip.createdAt}</p>
+          <p className={styles.source}>{slip.bookLabel} · {kickoffLabel(slip.createdAt, displayTimeZone()) || slip.createdAt}</p>
           {slip.sourceUrl ? <p className={styles.source}>{slip.sourceUrl}</p> : null}
           {resolvedCount ? (
             <>
@@ -235,7 +267,7 @@ export function ParlayIntelligencePage() {
                 {quote.calculatedAmerican != null ? <span>Combined <strong>{formatAmerican(quote.calculatedAmerican)}</strong></span> : null}
                 {quote.tenPayout != null ? <span>$10 pays <strong>{formatMoney(quote.tenPayout)}</strong></span> : null}
                 {quote.hundredPayout != null ? <span>$100 pays <strong>{formatMoney(quote.hundredPayout)}</strong></span> : null}
-                {quote.fairCombinedWinProb != null ? <span>Fair hit chance <strong>{formatPercent(quote.fairCombinedWinProb)}</strong></span> : null}
+                {quote.fairCombinedWinProb != null ? <span>{fairLabel} <strong>{formatPercent(quote.fairCombinedWinProb)}</strong></span> : null}
                 {quote.rawCombinedImpliedProb != null ? <span>Vig break-even <strong>{formatPercent(quote.rawCombinedImpliedProb)}</strong></span> : null}
               </div>
               <p className={styles.headline}>{headline}</p>
@@ -272,16 +304,26 @@ export function ParlayIntelligencePage() {
           leg={leg}
           index={index}
           checked={checked[leg.legId] !== false}
-          onChecked={(value) => setChecked((current) => ({ ...current, [leg.legId]: value }))}
-          onChange={(next) => setLegs((current) => current.map((item) => item.legId === leg.legId ? next : item))}
+          onChecked={(value) => {
+            dirtyRef.current = true;
+            setChecked((current) => ({ ...current, [leg.legId]: value }));
+          }}
+          onChange={(next) => {
+            dirtyRef.current = true;
+            setLegs((current) => current.map((item) => item.legId === leg.legId ? next : item));
+          }}
           onRemove={() => {
+            dirtyRef.current = true;
             setLegs((current) => current.filter((item) => item.legId !== leg.legId));
           }}
         />
       ))}
       {slip ? (
         <div className={styles.addRow}>
-          <Button variant="ghost" type="button" onClick={() => setLegs((current) => [...current, blankLeg(current.length + 1)])}>Add leg</Button>
+          <Button variant="ghost" type="button" onClick={() => {
+            dirtyRef.current = true;
+            setLegs((current) => [...current, blankLeg(current.length + 1)]);
+          }}>Add leg</Button>
         </div>
       ) : null}
       <RecentSlips
@@ -380,7 +422,7 @@ function RecentSlips({ slips, ready, currentId, onDeleted }: {
                   <span>{count}</span>
                   <span className={`${styles.stateChip} ${stateTone(state)}`}>{state}</span>
                 </span>
-                <span className={styles.historyMeta}>{kickoffLabel(item.updatedAt) || item.updatedAt}</span>
+                <span className={styles.historyMeta}>{kickoffLabel(item.updatedAt, displayTimeZone()) || item.updatedAt}</span>
                 <span className={`${styles.historyMeta} ${styles.historyHeadline}`}>{item.headline}</span>
               </Link>
               {pending === item.slipId ? (
@@ -504,6 +546,26 @@ function LegCard({ leg, index, checked, onChecked, onChange, onRemove }: {
   );
 }
 
+/** The line input. The raw text stands in while the person types, so a leading minus stays. */
+function LineField({ leg, index, onChange }: { leg: Leg; index: number; onChange: (leg: Leg) => void }) {
+  const [raw, setRaw] = useState<string | null>(null);
+  const typed = raw != null && /^-?\d+(\.\d+)?$/.test(raw.trim()) ? Number(raw) : null;
+  const stale = raw != null && typed != null && leg.point != null && typed !== leg.point;
+  const shown = raw == null || stale ? (leg.point == null ? '' : String(leg.point)) : raw;
+  const setLine = (text: string) => {
+    setRaw(text);
+    const trimmed = text.trim();
+    if (trimmed === '') {
+      onChange(applyLeg(leg, { point: null }, true));
+      return;
+    }
+    if (/^-?\d+(\.\d+)?$/.test(trimmed)) onChange(applyLeg(leg, { point: Number(trimmed) }, true));
+  };
+  return (
+    <label>Line<input data-glass="sunken" aria-label={`Leg ${index + 1} line`} value={shown} onChange={(event) => setLine(event.target.value)} /></label>
+  );
+}
+
 function Editor({ leg, index, onChange }: { leg: Leg; index: number; onChange: (leg: Leg) => void }) {
   const set = (partial: Partial<Leg>, label = true) => onChange(applyLeg(leg, partial, label));
   return (
@@ -519,7 +581,7 @@ function Editor({ leg, index, onChange }: { leg: Leg; index: number; onChange: (
         </select>
       </label>
       <label>Side<input data-glass="sunken" aria-label={`Leg ${index + 1} side`} value={leg.side ?? ''} onChange={(event) => set({ side: event.target.value || null })} /></label>
-      <label>Line<input data-glass="sunken" aria-label={`Leg ${index + 1} line`} value={leg.point ?? ''} onChange={(event) => set({ point: event.target.value === '' ? null : Number(event.target.value) })} /></label>
+      <LineField leg={leg} index={index} onChange={onChange} />
       <label>American price<input data-glass="sunken" aria-label={`Leg ${index + 1} price`} value={leg.effectiveAmericanPrice ?? ''} onChange={(event) => set(pricePatch(event.target.value))} /></label>
       <label>Kickoff<input data-glass="sunken" aria-label={`Leg ${index + 1} kickoff`} value={leg.kickoff ?? ''} onChange={(event) => set({ kickoff: event.target.value || null, kickoffLabel: event.target.value ? kickoffLabel(event.target.value) || null : null })} /></label>
       <label className={styles.wide}>Selection<input data-glass="sunken" aria-label={`Leg ${index + 1} selection`} value={leg.selectionLabel} onChange={(event) => set({ selectionLabel: event.target.value }, false)} /></label>
@@ -538,6 +600,13 @@ function composed(leg: Leg) {
 function applyLeg(leg: Leg, partial: Partial<Leg>, relabel: boolean): Leg {
   const next = { ...leg, ...partial };
   if (next.awayTeam && next.homeTeam) next.matchup = `${next.awayTeam} @ ${next.homeTeam}`;
+  // A side that names one of the clubs is that club: the heading and the Jev
+  // claim follow the team, not the side.
+  if (next.side && (next.market === 'moneyline' || next.market === 'spread')) {
+    const side = next.side.trim().toLowerCase();
+    if (next.homeTeam && side === next.homeTeam.trim().toLowerCase()) next.team = next.homeTeam;
+    else if (next.awayTeam && side === next.awayTeam.trim().toLowerCase()) next.team = next.awayTeam;
+  }
   if (relabel) next.selectionLabel = composed(next);
   next.status = ready({ ...next, status: 'resolved' }) ? 'resolved' : 'needs-edit';
   return next;
@@ -546,8 +615,10 @@ function applyLeg(leg: Leg, partial: Partial<Leg>, relabel: boolean): Leg {
 function pricePatch(raw: string): Partial<Leg> {
   const price = Number(raw);
   if (!raw.trim() || !Number.isFinite(price) || price === 0) {
-    return { effectiveAmericanPrice: null, rawImpliedProb: null, fairWinProb: null, probMethod: 'unknown' };
+    return { effectiveAmericanPrice: null, liveAmericanPrice: null, rawImpliedProb: null, fairWinProb: null, probMethod: 'unknown' };
   }
+  // The browser does not hold the market's other posted prices, so an edited leg
+  // keeps the raw, vig-included probability; the server devigs both sides on save.
   const probability = price < 0 ? -price / (-price + 100) : 100 / (price + 100);
   return { effectiveAmericanPrice: price, liveAmericanPrice: price, rawImpliedProb: probability, fairWinProb: null, probMethod: 'raw-onesided' };
 }

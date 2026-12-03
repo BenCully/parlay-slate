@@ -6,32 +6,30 @@ This file is the list to fix. It does not change the app. Older reviews in `revi
 
 ## Progress
 
-Not started. No bug on this list has been fixed from this plan.
+In progress. Working the findings on branch `finish-plans-12-03-26`; finding 14 first, then 1-13, 15-18, 20-22, 19 with 8, and the 13/23 bullets. Update this list in the same turn as the code. `Not started` means untouched. `In progress` names what is left. `Done` names the UTC date and what landed. Leave the note. A status edit in this file does not get a changelog entry. A behavior change does.
 
-Update this list in the same turn as the code. `Not started` means untouched. `In progress` names what is left. `Done` names the UTC date and what landed. Leave the note. A status edit in this file does not get a changelog entry. A behavior change does.
-
-1. Parlay intelligence edits are wiped, and Analyze drops unchecked legs. Not started.
-2. A share that comes back with no priced leg throws away the editable rows. Not started.
-3. One-word player props are read as game totals. Not started.
-4. FanDuel query pairs can join the wrong market to the wrong selection. Not started.
-5. Display time is not the viewer's clock, and several pages ignore the setting. Not started.
-6. The action filter does not match the counts. Not started.
-7. A negative line cannot be typed in the leg editor. Not started.
-8. Compare only offers the first page of runs. Not started.
-9. The column head sticks under the phone bar when the table is on. Not started.
-10. A cached quote can replace the posted share price. Not started.
-11. Editing a price makes the vig-included chance look fair. Not started.
-12. Same-game correlation skips the first leg against the third, and Side does not change the team. Not started.
-13. Smaller follow-ups. Not started.
-14. A sport tab that is not in the save shows another sport's board. Not started.
-15. A filter or a shorter tab leaves the scroller on blank space. Not started.
-16. Starting a run does not refresh Home or the busy banner. Not started.
-17. Ticket kickoffs are raw UTC. Not started.
-18. An open game stays on the row from the click. Not started.
-19. Show more skips one run at each page. Not started.
-20. Saved odds stays on the first read until the API restarts. Not started.
-21. A restarted run stays on screen as running, and Cancel does not clear it. Not started.
-22. Compare joins the wrong props and drops a legacy save. Not started.
+1. Parlay intelligence edits are wiped, and Analyze drops unchecked legs. Done 2026-12-03. The editor clears on a new slip id, skips the saved-slip copy while there are unsaved edits (refetch no longer re-checks legs), Analyze posts every leg with an `included` flag, the server keeps excluded legs on the saved slip, and the analysis covers only the included legs. Tests in `ParlayIntelligenceView.test.tsx` and `test/api/intelligence.test.ts`.
+2. A share that comes back with no priced leg throws away the editable rows. Done 2026-12-03. BetMGM and Hard Rock `counted` return the needs-edit legs with the notice instead of an empty list. Tests in `share-resolvers.test.ts`.
+3. One-word player props are read as game totals. Done 2026-12-03. A player market keeps a one-word surname as the player, so `Mahomes Over 26.5` on a player-points market classifies as a prop; a bare `Over 45.5` on a game total stays a total. Test in `share-resolvers.test.ts`.
+4. FanDuel query pairs can join the wrong market to the wrong selection. Done 2026-12-03. `indexed` keeps the sparse indexes, so `selectionId[2]` pairs with `marketId[2]` and a hole skips the pair. Test in `share-resolvers.test.ts`.
+5. Display time is not the viewer's clock, and several pages ignore the setting. Done 2026-12-03. The browser formats with `Intl.DateTimeFormat().resolvedOptions().timeZone` when `parlay-time` is local: the slate always fetches Eastern kickoffs and re-formats rows, the Saved cell, run cards, compare clocks, and slip times follow the display zone, and the slate day stays Eastern. Tests in `format.test.tsx`.
+6. The action filter does not match the counts. Done 2026-12-03. `matchesAction` groups the way `countsOf` does: Pass holds `dropped` rows, No call holds `no-line`, and legacy text maps Ready to take and Review to lean. Test in `format.test.tsx`.
+7. A negative line cannot be typed in the leg editor. Done 2026-12-03. The line input holds raw text while the person types, so a leading minus survives, and a blank clears the point. Test in `ParlayIntelligenceView.test.tsx`.
+8. Compare only offers the first page of runs. Done 2026-12-03. The compare selects page through the whole catalog (`useInfiniteQuery` fetching until the cursor runs out), with a retry when an older page fails. Test in `catalog-pages.test.ts` covers the server paging.
+9. The column head sticks under the phone bar when the table is on. Done 2026-12-03. AppShell measures the rail with a `ResizeObserver` into `--rail-h` (never hardcoded), and under 800px the sticky head sits at that offset instead of the top, so it stays below the phone bar. Beside the sidebar the head stays at the top. Tests in `rail-height.test.tsx`.
+10. A cached quote can replace the posted share price. Done 2026-12-03. `savedQuotesFor` only quotes a cached event at the leg's kickoff and only when the points match on both sides; `finishLeg` keeps the share price effective, and a better saved price stays a `bestPrice` plus a note on the card. Tests in `crossbook.test.ts`.
+11. Editing a price makes the vig-included chance look fair. Done 2026-12-03. Saved legs keep their market's posted `sides`, so a price edit on the server devigs both sides with `fairFromSides` again; a leg with no other side keeps the raw probability, and the combined number is labeled `Hit chance, vig included` until every included leg devigged. Tests in `intelligence-edits.test.ts`.
+12. Same-game correlation skips the first leg against the third, and Side does not change the team. Done 2026-12-03. The same-game group judges every pair, so an outer-pair conflict marks the ticket conflicting (the fake engine follows the same all-pairs rule), and a Side edit on a moneyline or spread sets `team` from the club named in the Side. Tests in `intelligence-edits.test.ts` and `ParlayIntelligenceView.test.tsx`.
+13. Smaller follow-ups. Done 2026-12-03. A leg with no kickoff keeps the brief but now says the form is current as of today, not form at kickoff (`intelligence/evidence.ts`). The fake Hard Rock read takes its selection ids from the pasted link, like the DraftKings fake (`intelligence/fake.ts`; the offline test link now carries the fixture's two ids). The url-guard bullet was already covered by the security work in commit `4f8ec16`: `fe80::/10` through `febf::/10`, `100.64.0.0/10`, and `198.18.0.0/15` are rejected, and `guardedRequest` pins the checked addresses into the connect (`pinnedLookup`), re-checks the remote address, and streams with a 2 MB cap.
+14. A sport tab that is not in the save shows another sport's board. Done 2026-12-03. `SlateView` keeps the requested sport empty when the save has no board for it, so the "is not in this save" state renders; the first sport is the fallback only when nothing was requested. Test in `SlateRoute.test.tsx`.
+15. A filter or a shorter tab leaves the scroller on blank space. Done 2026-12-03. `SlateView` resets the board scroller, the window, and `#content` to the top whenever the sport, league, view, query, or action changes. Test in `SlateRoute.test.tsx`.
+16. Starting a run does not refresh Home or the busy banner. Done 2026-12-03. A accepted run invalidates `bootstrap` so Home and the banner see the new `activeRunId`, AppShell refetches bootstrap on a route change while a run is active, and leaving a run page before a terminal event invalidates bootstrap on unmount. Test in `NewRunForm.test.tsx`.
+17. Ticket kickoffs are raw UTC. Done 2026-12-03. Ticket legs print `kickoffLabel` in the display zone, and stored text that is not a timestamp keeps as saved. Test in `format.test.tsx`.
+18. An open game stays on the row from the click. Done 2026-12-03. The dialog holds the row id and renders the row read back out of the current board, so a refreshed slate updates confidence, slip, and comment, and the dialog closes when the row leaves the board or the view changes. Test in `SlateRoute.test.tsx`.
+19. Show more skips one run at each page. Done 2026-12-03. `pageRuns` uses the last id on the page as the cursor, so the next page starts after it instead of dropping the run that followed the old cursor. Test in `catalog-pages.test.ts`.
+20. Saved odds stays on the first read until the API restarts. Done 2026-12-03. `readCatalog` re-reads the cache directory on every call instead of keeping one in-process promise, so a day a worker saved after the API started is listed without a restart. Test in `odds-list.test.ts`.
+21. A restarted run stays on screen as running, and Cancel does not clear it. Done 2026-12-03. Reconcile marks a stale job `interrupted`, rewrites its history slate and manifest (and `runs/last-run.json` when it belongs to that run) out of `running`, and appends a terminal progress event; Cancel of an already terminal job fixes a stale slate the same way. Test in `test/api/interrupted-job.test.ts`.
+22. Compare joins the wrong props and drops a legacy save. Done 2026-12-03. `decisionKey` keys a prop by the stat in its row id plus player and point, and a total by event and point without the side, so an Over meets an Under as one comparison; `compareSlates` always walks both maps, so a legacy row pairs with a legacy row (shown incomparable) or shows as one-missing beside a structured save instead of being dropped. Tests in `compare-props.test.ts`.
 23. Smaller server follow-ups. Not started.
 
 Do 14 before the other slate items. It shows the wrong board. Do 19 with 8. The cursor bug is why the second page is wrong.
@@ -300,7 +298,7 @@ Fix: Put the prop stat in the key. Key a total by event, market, player, and poi
 
 ### 23. Smaller server follow-ups
 
-These sit with finding 13. Do them after 19-22.
+These sit with finding 13. Do them after 19-22. Done 2026-12-03. All four landed in this pass; tests in `test/api/interrupted-job.test.ts` and the existing `test/api/` suites.
 
 - The event stream awaits `eventsAfter`, then subscribes (`server/app.ts` lines 448-453). `emit` only notifies current listeners. A terminal event in that gap is not sent and is not replayed. After a board exists, the page does not poll the job. Subscribe first, then replay, and ignore a sequence already applied.
 - History is listed before `runs/last-run.json`, and a repeated `run_` id is skipped (`server/catalog.ts` lines 122-152). `remember` in `core/run.ts` lines 141-142 writes last-run first, then history. A stop between those writes leaves the newer last-run hidden behind the older history file, which can still say `running`. Prefer the newest `savedAt` for one run id.

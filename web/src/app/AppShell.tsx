@@ -6,6 +6,7 @@ import { fadeRise } from '../motion/animate';
 import { useMotion } from '../motion/preferences';
 import { bindSheen } from '../motion/sheen';
 import { useRunEvents } from '../features/runs/use-run-events';
+import { observeRailHeight } from './rail-height';
 import styles from '../styles/ui.module.css';
 import { bootstrap, rememberSession, signOut } from './api';
 
@@ -73,11 +74,25 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => bindSheen(document), []);
 
+  // The rail becomes the phone bar on narrow windows; sticky heads sit below it.
+  const railRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const rail = railRef.current;
+    if (!rail) return;
+    return observeRailHeight(rail);
+  }, []);
+
+  // The busy banner reads activeRunId from bootstrap. While a run is active, a
+  // route change refetches so the banner appears or clears right away.
+  useEffect(() => {
+    if (active) void boot.refetch();
+  }, [location.pathname, active, boot.refetch]);
+
   return (
     <>
       <a className={styles.skip} href="#content">Skip to content</a>
       <div className={styles.shell}>
-        <nav className={styles.rail} data-pane="" data-frost="" aria-label="Primary">
+        <nav ref={railRef} className={styles.rail} data-pane="" data-frost="" aria-label="Primary">
           <div className={styles.brandRow}>
             <Mark />
             <p className={styles.brand}>Parlay Slate</p>

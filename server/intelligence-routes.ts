@@ -55,10 +55,14 @@ export function registerParlayRoutes(
     const record = await readSlip(dir, body.slipId);
     if (!record) return reply.code(404).send(options.apiError('SLIP_NOT_FOUND', 'That slip is not saved on this machine.', request.id));
     try {
-      const slip = { ...record.slip, legs: applyEdits(record.slip.legs, body.legs), updatedAt: new Date().toISOString() };
+      const edits = body.legs;
+      const slip = { ...record.slip, legs: applyEdits(record.slip.legs, edits), updatedAt: new Date().toISOString() };
+      // An edit marked included: false stays on the saved slip; it is only left out of the analysis.
+      const excluded = new Set((edits ?? []).flatMap((edit) => (edit.included === false && edit.legId != null ? [edit.legId] : [])));
+      const active = edits ? slip.legs.filter((leg) => !excluded.has(leg.legId)) : slip.legs;
       const analysis = options.engine === 'fake'
-        ? await fakeAnalyze(slip, body.model)
-        : await analyzeRecord(slip, body.model);
+        ? await fakeAnalyze({ ...slip, legs: active }, body.model)
+        : await analyzeRecord({ ...slip, legs: active }, body.model);
       const saved = await saveSlip(dir, { slip, analysis });
       if (!saved.analysis) throw new Error('The analysis was not saved.');
       return seal(ParlayAnalysisSchema, saved.analysis, 'parlay-analysis');

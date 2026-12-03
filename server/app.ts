@@ -24,6 +24,7 @@ import {
   SavedOddsSchema,
   SlateSchema,
   type ApiError,
+  type ProgressDto,
   type RunRequest,
 } from '../shared/contracts.js';
 import { isCalendarDay } from '../shared/time.js';
@@ -184,12 +185,18 @@ function normalizeRequest(body: RunRequest) {
   };
 }
 
+/** Loopback names keep a non-Secure session cookie; isLoopbackHost in
+ *  exposure.ts covers the host names, including `.localhost` suffixes here. */
+function publicHostIsLoopback(host: string) {
+  const name = host.trim().toLowerCase().replace(/:\d+$/, '').replace(/^\[|\]$/g, '');
+  return name === 'localhost' || name === '127.0.0.1' || name === '::1' || name.endsWith('.localhost');
+}
+
 function jobSummary(job: JobRecord) {
   return {
     id: job.id,
     alias: null,
-    immutable: true,
-    status: job.status,
+    immutable: true,    status: job.status,
     mode: job.request.mode,
     model: job.request.model,
     modelLabel: job.request.model === 'tail-jev' ? 'Tail-Jev' : 'Jev',
@@ -231,7 +238,9 @@ export async function createApp(options: AppOptions = {}) {
   } catch {
     storage = 'unavailable';
   }
-  const secureCookie = publicHost.length > 0;
+  // A Secure cookie is dropped by a browser on http://127.0.0.1, so the cookie
+  // is only secure when the public host is not loopback.
+  const secureCookie = publicHost.length > 0 && !publicHostIsLoopback(publicHost);
   const cookieName = sessionCookieName(secureCookie);
   const heartbeatMs = options.heartbeatMs ?? 15_000;
   const hits = new Map<string, number[]>();
@@ -545,6 +554,24 @@ export async function createApp(options: AppOptions = {}) {
       releaseStream();
       return reply.code(404).send(apiError('RUN_NOT_FOUND', 'No saved run uses that id.', request.id));
     }
+    // Subscribe before reading the stored events: a terminal event fired during
+    // that read would otherwise be neither sent nor replayed.
+    const seen = new Set<number>();
+    const buffered: ProgressDto[] = [];
+    let live = false;
+    const handle = (event: ProgressDto) => {
+      if (seen.has(event.sequence)) return;
+      seen.add(event.sequence);
+      if (!live) {
+        buffered.push(event);
+        return;
+      }
+      if (!send('progress', event, event.sequence) || event.terminal) {
+        reply.raw.end();
+        close();
+      }
+    };
+    let unsubscribe = jobs.subscribe(runId, handle);
     const replay = await jobs.eventsAfter(runId, after);
     reply.hijack();
     reply.raw.writeHead(200, {
@@ -564,7 +591,6 @@ export async function createApp(options: AppOptions = {}) {
       }
       return true;
     };
-    let unsubscribe = () => {};
     let heart: ReturnType<typeof setInterval> | undefined;
     const close = () => {
       releaseStream();
@@ -580,20 +606,24 @@ export async function createApp(options: AppOptions = {}) {
       return;
     }
     for (const event of replay.events) {
+      seen.add(event.sequence);
       if (!send('progress', event, event.sequence)) break;
     }
-    if (replay.events.at(-1)?.terminal || reply.raw.writableEnded) {
+    // Deliver what arrived during the replay read, then hand the subscription
+    // over to direct sends.
+    live = true;
+    for (const event of buffered) {
+      if (!send('progress', event, event.sequence) || event.terminal) {
+        reply.raw.end();
+        close();
+        return;
+      }
+    }
+    if (replay.events.at(-1)?.terminal || buffered.at(-1)?.terminal || reply.raw.writableEnded) {
       reply.raw.end();
       close();
       return;
     }
-    unsubscribe = jobs.subscribe(runId, (event) => {
-      if (event.sequence <= after) return;
-      if (!send('progress', event, event.sequence) || event.terminal) {
-        reply.raw.end();
-        close();
-      }
-    });
     heart = setInterval(() => {
       if (reply.raw.writableEnded || reply.raw.destroyed || !reply.raw.write(': heartbeat\n\n')) {
         reply.raw.end();

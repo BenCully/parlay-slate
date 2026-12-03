@@ -15,13 +15,14 @@ export function pairsFromQuery(url: URL, marketKey: string, selectionKey: string
   return pairs;
 }
 
-function indexed(url: URL, key: string) {
-  const values: string[] = [];
+function indexed(url: URL, key: string): (string | undefined)[] {
+  const values: (string | undefined)[] = [];
   for (const [name, value] of url.searchParams) {
     const match = new RegExp(`^${key}(?:\\[(\\d+)\\])?$`).exec(name);
     if (!match || !value) continue;
     const index = match[1] == null ? values.length : Number(match[1]);
     values[index] = value;
   }
-  return values.filter(Boolean);
+  // Keep the holes: `marketId[0]=a&marketId[2]=c` pairs with `selectionId[2]`, not `[1]`.
+  return values;
 }

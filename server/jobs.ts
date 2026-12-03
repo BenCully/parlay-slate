@@ -10,6 +10,7 @@ import type { RunNote } from '../core/progress.js';
 import { scrubText } from '../scripts/scrub.js';
 import { writeAtomic } from '../scripts/snapshot.js';
 import type { ProgressDto, RunStatus } from '../shared/contracts.js';
+import type { SavedSlate } from '../shared/saved-slate.js';
 
 export const SUBMISSION_TTL_MS = 15 * 60 * 1000;
 export const CLOCK_SKEW_MS = 2 * 60 * 1000;
@@ -108,6 +109,10 @@ export class JobSupervisor {
       job.finishedAt = new Date().toISOString();
       job.message = 'The server restarted before this run finished. Completed boards were kept. Start a new run to continue.';
       await this.writeJob(job);
+      // The screen trusts the history slate; leave it saying running and the
+      // panel never clears. `finish` also appends the terminal event.
+      await this.markHistorySlate(job, 'interrupted');
+      await this.appendTerminalEvent(job, 'interrupted');
     }
   }
 
@@ -228,7 +233,11 @@ export class JobSupervisor {
   async cancel(id: string) {
     const job = await this.getJob(id);
     if (!job) return null;
-    if (TERMINAL.has(job.status)) return job;
+    if (TERMINAL.has(job.status)) {
+      // The job already ended; the history slate may still say running.
+      await this.markHistorySlate(job, job.status);
+      return job;
+    }
     if (!this.finish(job, 'cancelling')) {
       job.status = 'cancelling';
       await this.writeJob(job);
@@ -316,7 +325,7 @@ export class JobSupervisor {
       runId: job.id,
       sequence: job.sequence,
       stage: note.stage ?? 'running',
-      message: note.message.slice(0, 400),
+      message: scrubText(note.message).slice(0, 400),
       sport: note.sport ?? null,
       league: note.league ?? null,
       completed: note.completed ?? null,
@@ -324,8 +333,7 @@ export class JobSupervisor {
       at: new Date().toISOString(),
       revision: job.revision,
       terminal: false,
-    };
-    await this.appendEvent(job.id, event);
+    };    await this.appendEvent(job.id, event);
     this.emit(event);
   }
 
@@ -341,7 +349,7 @@ export class JobSupervisor {
         runId: job.id,
         sequence: job.sequence,
         stage: status,
-        message: job.message ?? `Run ${status}.`,
+        message: scrubText(job.message ?? `Run ${status}.`).slice(0, 400),
         sport: null,
         league: null,
         completed: null,
@@ -352,8 +360,56 @@ export class JobSupervisor {
       };
       void this.appendEvent(job.id, event);
       this.emit(event);
+      void this.markHistorySlate(job, status);
     }
     return true;
+  }
+
+  /** Append the terminal progress event without a status change, for a run that
+   *  was already marked terminal on another path, such as reconcile. */
+  private async appendTerminalEvent(job: JobRecord, status: RunStatus) {
+    job.sequence += 1;
+    const event: ProgressDto = {
+      runId: job.id,
+      sequence: job.sequence,
+      stage: status,
+      message: scrubText(job.message ?? `Run ${status}.`).slice(0, 400),
+      sport: null,
+      league: null,
+      completed: null,
+      total: null,
+      at: new Date().toISOString(),
+      revision: job.revision,
+      terminal: true,
+    };
+    await this.appendEvent(job.id, event);
+    this.emit(event);
+  }
+
+  /** Rewrite the history slate and last-run when a run ended outside the worker,
+   *  so the progress panel clears instead of reading a stale running status. */
+  private async markHistorySlate(job: JobRecord, status: RunStatus) {
+    const slateFile = join(this.paths.history, job.id, 'slate.json');
+    const fix = async (file: string) => {
+      try {
+        const parsed = JSON.parse(await readFile(file, 'utf8')) as SavedSlate;
+        if (parsed.status !== 'running') return;
+        await writeAtomic(file, JSON.stringify({ ...parsed, status }));
+      } catch {
+        // No slate there, or not readable: nothing to fix.
+      }
+    };
+    await fix(slateFile);
+    await fix(this.paths.lastRun);
+    const manifestFile = join(this.paths.history, job.id, 'manifest.json');
+    try {
+      const manifest = JSON.parse(await readFile(manifestFile, 'utf8')) as Record<string, unknown>;
+      if (manifest && typeof manifest === 'object' && manifest.status === 'running') {
+        await writeAtomic(manifestFile, JSON.stringify({ ...manifest, status }));
+      }
+    } catch {
+      // The manifest is optional.
+    }
   }
 
   private emit(event: ProgressDto) {

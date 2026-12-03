@@ -7,11 +7,11 @@ import { Skeleton } from '../../components/Skeleton';
 import shell from '../../styles/ui.module.css';
 import { runs } from '../../app/api';
 import { CopyButton } from '../../components/CopyButton';
-import { dayLabel, savedClock } from '../format';
+import { dayLabel, displayTimeZone, savedClock } from '../format';
 
 // The card leads with the day: the odds day when the save has one, else the saved clock. The source closes it.
 function cardTitle(run: RunSummaryDto) {
-  const day = run.oddsDay ? dayLabel(run.oddsDay) : run.savedAt ? savedClock(run.savedAt) : 'time not recorded';
+  const day = run.oddsDay ? dayLabel(run.oddsDay) : run.savedAt ? savedClock(run.savedAt, displayTimeZone()) : 'time not recorded';
   return `${day} · ${run.modelLabel ?? 'Saved'} · ${run.sourceLabel ?? 'Source not recorded'}`;
 }
 

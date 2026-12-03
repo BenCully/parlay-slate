@@ -143,8 +143,9 @@ export async function resolveBetMgm(href: string, fetchShare: ShareFetch, load: 
 
 function counted(legs: DraftLeg[], requested: number) {
   const resolved = legs.filter((leg) => leg.status === 'resolved').length;
-  if (!resolved) return { legs: [], notice: requested ? `0 of ${requested} selections came back from BetMGM.` : 'BetMGM did not include selection ids.' };
+  if (!requested) return { legs, notice: 'BetMGM did not include selection ids.' };
   if (resolved === requested) return { legs, notice: null };
+  // Legs with no price stay on the slip so the editor can fill them in.
   return { legs, notice: `${resolved} of ${requested} selections came back from BetMGM.` };
 }
 

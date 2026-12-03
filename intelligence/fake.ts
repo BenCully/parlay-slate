@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import type { ParlayAnalysisDto, ParlaySlipDto, ResolvedLegDto } from '../shared/contracts.js';
 import { picksFromDraftKings } from '../odds/draftkings.js';
-import { readHardRockSelections } from '../odds/hardrock.js';
+import { hardRockSelectionIds, readHardRockSelections } from '../odds/hardrock.js';
 import type { BetMgmFixture } from '../odds/betmgm.js';
 import type { LegFacts } from './evidence.js';
 import type { LegJudgement } from './judge.js';
@@ -40,7 +40,8 @@ export function fakeResolve(text: string): ParlaySlipDto {
   const target = targetFromPaste(text);
   if (target.book === 'hardrock') {
     const saved = fixture('hardrock-graphql.json');
-    const ids = ['8524803380690944416', '1445395385322439065'];
+    // The ids come from the pasted link, as the DraftKings fake does.
+    const ids = hardRockSelectionIds(target.deepLink ?? target.href);
     const selections = readHardRockSelections(saved.graphql, saved.ladder as { rootIndex: number; moneyline: string }[]);
     return slipFrom('hardrock', target.href, legsFromHardRock(ids, selections), null, null);
   }
@@ -91,7 +92,11 @@ export async function fakeAnalyze(slip: ParlaySlipDto, model: 'jev' | 'tail-jev'
       rawEvidenceBrief: facts.brief,
     };
   });
-  if (legs.length >= 2) relations.set(pairKey(legs[0]!.legId, legs[1]!.legId), 'independent');
+  for (let left = 0; left < legs.length; left += 1) {
+    for (let right = left + 1; right < legs.length; right += 1) {
+      relations.set(pairKey(legs[left]!.legId, legs[right]!.legId), fakePair(legs[left]!, legs[right]!));
+    }
+  }
   return {
     slipId: slip.slipId,
     model,
@@ -178,6 +183,16 @@ function verdict(name: 'supported' | 'contradicted' | 'unsupported', confidence:
     outputTokens: 10,
     problem: null,
   };
+}
+
+/** Opposite totals in one game conflict; everything else is independent. */
+function fakePair(a: ResolvedLegDto, b: ResolvedLegDto): 'conflicting_legs' | 'independent' {
+  const side = (leg: ResolvedLegDto) => (leg.side ?? leg.selectionLabel).toLowerCase();
+  if (a.eventId && a.eventId === b.eventId && a.market === 'total' && b.market === 'total') {
+    if (side(a).includes('over') && side(b).includes('under')) return 'conflicting_legs';
+    if (side(a).includes('under') && side(b).includes('over')) return 'conflicting_legs';
+  }
+  return 'independent';
 }
 
 

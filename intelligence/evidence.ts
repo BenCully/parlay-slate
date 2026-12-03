@@ -91,6 +91,9 @@ export async function evidenceForLeg(leg: ResolvedLegDto): Promise<{ claim: stri
       home,
       commence: leg.kickoff ?? new Date().toISOString(),
     });
+    // A leg with no kickoff is read against now, so say the brief is current
+    // form rather than form at kickoff.
+    const text = leg.kickoff == null && brief.text ? `${brief.text} (Recent form as of today, not form at kickoff.)` : brief.text || null;
     facts = {
       ...facts,
       record: brief.pick.record || null,
@@ -105,7 +108,7 @@ export async function evidenceForLeg(leg: ResolvedLegDto): Promise<{ claim: stri
       opponentAllowed: brief.opponent.allowed,
       table: brief.pick.table ?? null,
       opponentTable: brief.opponent.table ?? null,
-      brief: brief.text || null,
+      brief: text,
     };
   } catch {
     facts = { ...facts, record: 'no recent games', injury: 'no significant injuries listed', brief: 'ESPN did not answer.' };

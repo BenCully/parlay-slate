@@ -33,13 +33,21 @@ export async function loadSavedEvents(dir: string, limit = 40): Promise<OddsEven
   return events;
 }
 
+/** A cached event only counts when it is this game: the kickoff matches. */
+const FIVE_MINUTES_MS = 5 * 60 * 1000;
+
 export function savedQuotesFor(leg: DraftLeg, events: OddsEvent[]): BookQuote[] {
-  if (!leg.homeTeam || !leg.awayTeam) return [];
+  if (!leg.homeTeam || !leg.awayTeam || !leg.kickoff) return [];
+  const kick = new Date(leg.kickoff).getTime();
+  if (!Number.isFinite(kick)) return [];
   const home = matchKey(leg.homeTeam);
   const away = matchKey(leg.awayTeam);
   if (!home || !away) return [];
   const quotes: BookQuote[] = [];
   for (const event of events) {
+    // The same clubs play again another day, so the kickoff has to match too.
+    const start = new Date(event.commence_time).getTime();
+    if (!Number.isFinite(start) || Math.abs(start - kick) > FIVE_MINUTES_MS) continue;
     if (matchKey(event.home_team) !== home || matchKey(event.away_team) !== away) continue;
     quotes.push(...quotesFromEvent(event, leg));
   }
@@ -57,7 +65,9 @@ function quotesFromEvent(event: OddsEvent, leg: DraftLeg): BookQuote[] {
     if (!market) continue;
     for (const outcome of market.outcomes) {
       const name = matchKey(`${outcome.name} ${outcome.description ?? ''}`);
-      const pointOk = leg.point == null || outcome.point == null || Math.abs(outcome.point - leg.point) < 0.01;
+      // A missing point is not a match: Chiefs -3 is not Chiefs.
+      const pointOk = leg.point == null && outcome.point == null
+        || leg.point != null && outcome.point != null && Math.abs(outcome.point - leg.point) < 0.01;
       const sideOk = !want || name === want || name.includes(want) || want.includes(name);
       const playerOk = !player || name.includes(player);
       if (!pointOk || !sideOk || !playerOk) continue;
