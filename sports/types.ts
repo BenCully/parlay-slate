@@ -1,6 +1,7 @@
 import type { EvidenceLeg, GameBrief } from '../espn/evidence.js';
 import type { PropProfile } from '../props/board.js';
 import type { OddsWindow } from '../slate/window.js';
+import type { PaceTable } from './football/pace.js';
 
 /** One Games board and its Props board. NFL is one of these. Each soccer league is one of these. */
 export type BoardSource = {
@@ -18,6 +19,9 @@ export type BoardSource = {
   fanduelNote?: string;
   window: (day: string | undefined) => Promise<OddsWindow>;
   getBrief: (leg: EvidenceLeg) => Promise<GameBrief>;
+  /** One season table for the whole board, the way getBrief owns the brief.
+   *  The NFL sets this; NCAA leaves it unset, and pace stays off that board. */
+  pace?: (seasonYear: number) => Promise<PaceTable | null>;
   /** null means the props tab is a note and makes no Odds API request. */
   profile: PropProfile | null;
   propsNote: string;

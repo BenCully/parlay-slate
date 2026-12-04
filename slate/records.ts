@@ -45,6 +45,7 @@ export function ticketRecord(input: {
   decimalProduct: number;
   comment: string;
   sharedEvent: boolean;
+  extraAssumptions?: string[];
 }): SavedTicket {
   const books = new Set(input.legs.map((leg) => leg.book).filter((book): book is string => Boolean(book)));
   const assumptions = [
@@ -53,6 +54,7 @@ export function ticketRecord(input: {
   ];
   if (books.size > 1) assumptions.push('These legs were posted at different books. A single book may not offer this combination.');
   if (input.sharedEvent) assumptions.push('More than one leg is from the same race. Those legs are not independent.');
+  if (input.extraAssumptions?.length) assumptions.push(...input.extraAssumptions);
   return {
     id: input.id,
     legs: input.legs,

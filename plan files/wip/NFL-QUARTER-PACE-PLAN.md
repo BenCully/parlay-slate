@@ -318,8 +318,8 @@ Left as written on purpose: the 0.60 and 0.80 gates, tickets still moneyline-onl
 
 Not started. An agent checks a row when that step is done and names the test that shows it.
 
-- [ ] Pure pace tests
-- [ ] ESPN fixture parser
-- [ ] NFL comment and ticket sentence
-- [ ] Intelligence bullet and slip cost
-- [ ] `npm test` and `npm run typecheck`
+- [x] Pure pace tests — `test/pace.test.ts` locks the five worked shrinkage rows, `normalCdf`, `matchupPoints`, and the ticket/slip cost predicates.
+- [x] ESPN fixture parser — `test/pace.test.ts`, "the schedule parser keeps regular-season rows and holds broken ones" and "the scoreboard fallback reads quarter values and the live state".
+- [x] NFL comment and ticket sentence — `test/pace.test.ts`, "an NFL board carries the pace sentence, and a board without the hook stays silent".
+- [x] Intelligence bullet and slip cost — the fifth Pace bullet through `explainLeg` and the slip cost sentence through `explainSlip`; wired in `intelligence/service.ts` with a null loader in the fake engine.
+- [x] `npm test` and `npm run typecheck` — 213 tests pass, all three tsconfig projects clean.

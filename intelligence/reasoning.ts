@@ -3,6 +3,8 @@ import { formatAmerican, formatPercent, gradeRank, quoteSlip, type QuoteLeg } fr
 import { matchKey } from '../shared/names.js';
 import type { LegFacts } from './evidence.js';
 import type { Factor, LegJudgement } from './judge.js';
+import { paceBulletFor, type PaceBullet } from '../sports/football/pace-copy.js';
+import type { PaceMoneylineCall, PaceTotalCall } from '../sports/football/pace.js';
 
 const GRADE_LABEL: Record<AnalyzedLegDto['grade'], string> = {
   take: 'Good pick',
@@ -14,14 +16,23 @@ const GRADE_LABEL: Record<AnalyzedLegDto['grade'], string> = {
 
 type Bullet = AnalyzedLegDto['bullets'][number];
 
-export function explainLeg(leg: ResolvedLegDto, facts: LegFacts, judgement: LegJudgement): Pick<AnalyzedLegDto, 'grade' | 'gradeLabel' | 'headline' | 'bullets'> {
+/** The pace result sits beside the facts, never inside them: it is not a field
+ *  on LegFacts and never reaches factsText, so the model is never handed its
+ *  own answer. */
+export type PaceArgument = PaceTotalCall | PaceMoneylineCall | null;
+
+export function explainLeg(leg: ResolvedLegDto, facts: LegFacts, judgement: LegJudgement, pace?: PaceArgument): Pick<AnalyzedLegDto, 'grade' | 'gradeLabel' | 'headline' | 'bullets'> {
   const grade = facts.covered ? judgement.grade : 'no-call';
   const gradeLabel = GRADE_LABEL[grade];
+  const bullets = bulletsFor(leg, facts, judgement).slice(0, 4);
+  // A fifth bullet, labeled Pace, only when a pace result exists. Form and
+  // injuries are never dropped to make room.
+  const paceBullet: PaceBullet | null = pace ? paceBulletFor(pace) : null;
   return {
     grade,
     gradeLabel,
     headline: headlineFor(leg, facts, grade),
-    bullets: bulletsFor(leg, facts, judgement).slice(0, 4),
+    bullets: paceBullet && paceBullet.text ? [...bullets, paceBullet] : bullets,
   };
 }
 
@@ -97,6 +108,7 @@ export function explainSlip(
   sharedParlayAmerican: number | null,
   relations: Map<string, Relation>,
   graded: boolean,
+  paceCost?: string | null,
 ): ParlaySummaryDto {
   const quote = quoteSlip(legs.map(quoteLeg));
   const groups = sameGameGroups(legs, relations, graded);
@@ -106,6 +118,7 @@ export function explainSlip(
   const strong = graded && grades.length === legs.length && grades.every((grade) => grade === 'take' || grade === 'lean') && grades.includes('take');
   const rating: ParlaySummaryDto['overallRating'] = conflicting ? 'conflicting' : longshot ? 'longshot' : strong ? 'strong' : 'mixed';
   const weakest = legs.find((leg) => leg.legId === quote.weakestLegId);
+  const headline = summaryHeadline(rating, quote.fairCombinedWinProb, quote.oneInN, weakest, graded, grades);
   return {
     legCount: legs.length,
     activeLegCount: quote.activeLegCount,
@@ -120,7 +133,7 @@ export function explainSlip(
     hundredPayout: quote.hundredPayout,
     sameGameGroups: groups,
     overallRating: rating,
-    overallHeadline: overallHeadline(rating, quote.fairCombinedWinProb, quote.oneInN, weakest, graded, grades),
+    overallHeadline: paceCost ? truncate([headline, paceCost].filter(Boolean).join(' ')) : headline,
     weakestLegId: quote.weakestLegId,
     dropWeakestPreview: quote.dropWeakest ? {
       legLabel: quote.dropWeakest.legLabel,
@@ -128,6 +141,10 @@ export function explainSlip(
       newAmericanPrice: quote.dropWeakest.newAmericanPrice,
     } : null,
   };
+}
+
+function truncate(text: string) {
+  return text.length > 400 ? text.slice(0, 400) : text;
 }
 
 function quoteLeg(leg: ResolvedLegDto & { grade?: AnalyzedLegDto['grade'] }): QuoteLeg {
@@ -192,15 +209,14 @@ function relationNote(relation: Relation) {
   return 'Same game. Correlation is checked when you analyze.';
 }
 
-function overallHeadline(
+function summaryHeadline(
   rating: ParlaySummaryDto['overallRating'],
   fair: number | null,
   oneInN: number | null,
   weakest: (ResolvedLegDto & { grade?: AnalyzedLegDto['grade'] }) | undefined,
   graded: boolean,
   grades: AnalyzedLegDto['grade'][],
-) {
-  const chance = fair == null ? 'The link did not include a readable line.' : `${formatPercent(fair)} fair chance${oneInN == null ? '' : ` (~1 in ${oneInN})`}.`;
+) {  const chance = fair == null ? 'The link did not include a readable line.' : `${formatPercent(fair)} fair chance${oneInN == null ? '' : ` (~1 in ${oneInN})`}.`;
   if (!graded) return chance;
   if (rating === 'conflicting') return `Conflicting legs — ${chance}.`;
   if (rating === 'longshot') return `Longshot ticket — ${chance}.`;

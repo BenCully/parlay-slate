@@ -12,6 +12,8 @@ import type { BoardSource } from '../sports/types.js';
 import { kickoffCell } from './window.js';
 import { mapPool } from './pool.js';
 import { actionFromVerdict, decisionRecord, ticketRecord } from './records.js';
+import { paceMoneylineCall, paceTotalCall, seasonYearOf, slatePaceCost, type PaceMoneylineCall, type PaceTable } from '../sports/football/pace.js';
+import { PACE_TICKET_ASSUMPTION, paceMoneylineSentence, paceTicketSentence, paceTotalSentence } from '../sports/football/pace-copy.js';
 
 const MIN_IMPLIED = 0.6;
 const RERANK_TOP_K = 8;
@@ -393,7 +395,7 @@ function callSentence(judgment: Judgment, thing: string) {
   return `Verify says the brief does not establish the ${thing} at ${formatConfidence(judgment.confidence)}. Left out.`;
 }
 
-function decisionComment(leg: Leg, brief: GameBrief, judgment: Judgment, nick: Nick, shortNames: boolean) {
+function decisionComment(leg: Leg, brief: GameBrief, judgment: Judgment, nick: Nick, shortNames: boolean, pace: string | null) {
   const opp = nick(brief.opponent.name);
   const article = shortNames ? '' : 'the ';
   const site = leg.home ? `hosting ${article}${opp}` : `at ${article}${opp}`;
@@ -404,7 +406,7 @@ function decisionComment(leg: Leg, brief: GameBrief, judgment: Judgment, nick: N
   const injuries = notes.length ? `Injuries: ${notes.join('; ')}.` : 'No significant injuries on either report.';
   const table = tableClause(brief, nick);
   const price = atBook(`Price is ${priceText(leg.price)}`, leg.book);
-  return [price, facts, table, injuries, callSentence(judgment, 'win')].filter(Boolean).join(' ');
+  return [price, facts, table, injuries, callSentence(judgment, 'win'), pace].filter(Boolean).join(' ');
 }
 
 function outrightComment(leg: Leg, brief: GameBrief, judgment: Judgment) {
@@ -426,7 +428,7 @@ function supportChance(check: Check) {
   return check.probabilities?.supported ?? check.confidence;
 }
 
-function totalComment(leg: Leg, brief: GameBrief, side: 'Over' | 'Under', check: Check, otherSide: 'Over' | 'Under', other: Check, nick: Nick) {
+function totalComment(leg: Leg, brief: GameBrief, side: 'Over' | 'Under', check: Check, otherSide: 'Over' | 'Under', other: Check, nick: Nick, pace: string | null) {
   const quote = leg.total!;
   const price = side === 'Over' ? quote.overPrice : quote.underPrice;
   return [
@@ -435,6 +437,7 @@ function totalComment(leg: Leg, brief: GameBrief, side: 'Over' | 'Under', check:
     tableClause(brief, nick),
     `The ${side.toLowerCase()} is the stronger side (${supportChance(check).toFixed(2)} vs ${supportChance(other).toFixed(2)}).`,
     gateSentence(check, side === 'Over' ? 'over' : 'under'),
+    pace,
   ].filter(Boolean).join(' ');
 }
 
@@ -562,6 +565,20 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
     const brief = await source.getBrief(leg);
     return { leg, brief, observedAt: new Date().toISOString() };
   });
+  // One season table for the whole board, only when the source set the hook.
+  // The source owns the call, the way it owns getBrief; a failed read leaves
+  // the board without pace instead of failing the board.
+  const pacePending = (async (): Promise<PaceTable | null> => {
+    if (!source.pace || !allLegs.length) return null;
+    try {
+      const earliest = allLegs.reduce((first, leg) => (Date.parse(leg.commence) < Date.parse(first.commence) ? leg : first));
+      const seasonYear = seasonYearOf(earliest.commence);
+      if (seasonYear == null) return null;
+      return await source.pace(seasonYear);
+    } catch {
+      return null;
+    }
+  })();
   const shorts = new Map<string, string>();
   if (source.shortNames) {
     for (const { leg, brief } of briefs) {
@@ -592,6 +609,53 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
   }
   const scoreOf = new Map(ranked.scored.map((item) => [item.id, item.relevance]));
   const rankedIds = new Set(ranked.items.map((item) => item.id));
+
+  // Pace calls for every priced row: one moneyline sentence per side, and one
+  // total sentence per side of the game's total. A row without both team
+  // marks, or a game the table cannot price, keeps today's comment.
+  const paceTable = await pacePending;
+  const paceMoney = new Map<string, PaceMoneylineCall>();
+  const paceMoneySentences = new Map<string, string>();
+  const paceTotalSentences = new Map<string, { Over: string; Under: string }>();
+  if (paceTable) {
+    const sidesByEvent = new Map<string, { home: number | null; away: number | null }>();
+    for (const leg of allLegs) {
+      const sides = sidesByEvent.get(leg.eventId) ?? { home: null, away: null };
+      if (leg.home) sides.home = leg.price;
+      else sides.away = leg.price;
+      sidesByEvent.set(leg.eventId, sides);
+    }
+    for (const { leg, brief } of briefs) {
+      const homeAbbr = (leg.home ? brief.pick.mark?.abbr : brief.opponent.mark?.abbr) ?? null;
+      const awayAbbr = (leg.home ? brief.opponent.mark?.abbr : brief.pick.mark?.abbr) ?? null;
+      if (!homeAbbr || !awayAbbr) continue;
+      const sides = sidesByEvent.get(leg.eventId);
+      const otherAmerican = (leg.home ? sides?.away : sides?.home) ?? null;
+      const moneyCall = paceMoneylineCall(paceTable, {
+        homeAbbr,
+        awayAbbr,
+        kickoff: leg.commence,
+        side: leg.home ? 'home' : 'away',
+        american: leg.price,
+        otherAmerican,
+      });
+      if (moneyCall) {
+        paceMoney.set(leg.id, moneyCall);
+        const sentence = otherAmerican == null ? '' : paceMoneylineSentence(moneyCall);
+        if (sentence) paceMoneySentences.set(leg.id, sentence);
+      }
+      if (leg.total) {
+        const base = { homeAbbr, awayAbbr, kickoff: leg.commence, overPrice: leg.total.overPrice, underPrice: leg.total.underPrice };
+        const overCall = paceTotalCall(paceTable, { ...base, line: leg.total.point, side: 'Over' });
+        const underCall = paceTotalCall(paceTable, { ...base, line: leg.total.point, side: 'Under' });
+        const sentences = {
+          Over: overCall ? paceTotalSentence(overCall) : '',
+          Under: underCall ? paceTotalSentence(underCall) : '',
+        };
+        if (sentences.Over || sentences.Under) paceTotalSentences.set(leg.id, sentences);
+      }
+    }
+  }
 
   const claims = briefs.flatMap(({ leg, brief }) => {
     const rows = rankedIds.has(leg.id)
@@ -659,6 +723,7 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
   const groups = ordered.map(({ leg, brief }) => {
       const judgment = judgmentFor(leg.id);
       const when = kickoffCell(leg.commence);
+      const paceSentence = paceMoneySentences.get(leg.id) ?? null;
       const moneyline = [
         leg.phrase ? `${leg.team} ${leg.phrase}` : leg.team,
         when,
@@ -666,7 +731,7 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
         `${(leg.implied * 100).toFixed(1)}%`,
         decisionLabel(judgment),
         moneylineSlip(leg, judgment, nick),
-        outright ? outrightComment(leg, brief, judgment) : decisionComment(leg, brief, judgment, nick, source.shortNames),
+        outright ? outrightComment(leg, brief, judgment) : decisionComment(leg, brief, judgment, nick, source.shortNames, paceSentence),
       ];
       const spreadCheck = verdict.get(`${leg.id}:spread`);
       const spread = !leg.spread
@@ -685,7 +750,7 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
       if (outright) return [moneyline];
       const overCheck = verdict.get(`${leg.id}:over`);
       const underCheck = verdict.get(`${leg.id}:under`);
-      const total = totalRow(leg, brief, overCheck, underCheck, nick, when);
+      const total = totalRow(leg, brief, overCheck, underCheck, nick, when, paceTotalSentences.get(leg.id) ?? null);
       return [moneyline, spread, total];
     });
 
@@ -705,6 +770,8 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
     { ...prov, evidenceObservedAt: observedAt, evidenceCutoff: leg.commence },
     ranked,
     claimOf,
+    paceMoneySentences.get(leg.id) ?? null,
+    paceTotalSentences.get(leg.id) ?? null,
   ));
   const meta = { decisions, cached: cachedAt != null, availability: groups.length ? 'ready' as const : 'empty' as const, sourceCoverage: coverage };
 
@@ -741,18 +808,34 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
     .sort((a, b) => b.hitProb - a.hitProb)
     .slice(0, 10);
 
-  const ticketGroups = tickets.map(({ parlay, hitProb, payout }) => [[
+  // The pace cost verdict rides on the ticket comment, and the independence
+  // assumption joins the ticket's other assumptions, only when pace priced
+  // every leg.
+  const ticketText = tickets.map(({ parlay }) => {
+    const cost = slatePaceCost(parlay.map((leg) => {
+      const call = paceMoney.get(leg.id);
+      return { edge: call?.edge ?? null, confidence: call?.game.confidence ?? null };
+    }));
+    const base = `${listNames(parlay.map((leg) => nick(leg.team)))} each cleared 0.80. The hit rate multiplies their market prices. It is not a separate prediction.`;
+    return {
+      cost,
+      text: cost ? `${base} ${paceTicketSentence(cost)}` : base,
+    };
+  });
+
+  const ticketGroups = tickets.map(({ hitProb, payout }, index) => [[
     `${(hitProb * 100).toFixed(1)}%`,
     `${payout.toFixed(2)}x`,
-    parlay.map((leg) => `${nick(leg.team)}${leg.phrase ? ` ${leg.phrase}` : ''} ${priceText(leg.price)}`).join(' + '),
-    `${listNames(parlay.map((leg) => nick(leg.team)))} each cleared 0.80. The hit rate multiplies their market prices. It is not a separate prediction.`,
+    tickets[index]!.parlay.map((leg) => `${nick(leg.team)}${leg.phrase ? ` ${leg.phrase}` : ''} ${priceText(leg.price)}`).join(' + '),
+    ticketText[index]!.text,
   ]]);
   const savedTickets: SavedTicket[] = tickets.map(({ parlay, hitProb, payout }, index) => ticketRecord({
     id: `ticket-${index + 1}`,
     marketProduct: hitProb,
     decimalProduct: payout,
     sharedEvent: new Set(parlay.map((leg) => leg.eventId)).size < parlay.length,
-    comment: `${listNames(parlay.map((leg) => nick(leg.team)))} each cleared 0.80. The hit rate multiplies their market prices. It is not a separate prediction.`,
+    comment: ticketText[index]!.text,
+    extraAssumptions: ticketText[index]!.cost ? [PACE_TICKET_ASSUMPTION] : [],
     legs: parlay.map((leg) => {
       const teamMark = savedMark(briefs.find((item) => item.leg.id === leg.id)?.brief.pick.mark);
       return {
@@ -798,6 +881,8 @@ function gameDecisions(
   prov: DecisionProv,
   ranked: Awaited<ReturnType<typeof rerank>>,
   claimOf: Map<string, string>,
+  paceMoney: string | null,
+  paceTotal: { Over: string; Under: string } | null,
 ): SavedDecision[] {
   // The rerank call produced the relevance for every row on this board; the
   // verify call produced each check. Timing and usage come from that call (R13).
@@ -857,7 +942,7 @@ function gameDecisions(
     ),
     actionLabel: decisionLabel(judgment),
     slip: moneylineSlip(leg, judgment, nick),
-    comment: outright ? outrightComment(leg, brief, judgment) : decisionComment(leg, brief, judgment, nick, shortNames),
+    comment: outright ? outrightComment(leg, brief, judgment) : decisionComment(leg, brief, judgment, nick, shortNames, paceMoney),
     relevance,
     verdict: judgment.kind === 'checked' ? judgment.verdict : null,
     confidence: judgment.kind === 'checked' ? judgment.confidence : null,
@@ -941,7 +1026,7 @@ function gameDecisions(
       quotedAlternatives: leg.alternatives.filter((alt) => alt.market === 'spread'),
       claim: claimOf.get(`${leg.id}:spread`) ?? null,
     });
-  const total = totalDecision(leg, overCheck, underCheck, evidence, prov, claimOf);
+  const total = totalDecision(leg, overCheck, underCheck, evidence, prov, claimOf, paceTotal);
   return [moneyline, spread, total].map((decision) => stampMarks(decision, brief));
 }
 
@@ -968,6 +1053,7 @@ function totalDecision(
   evidence: string,
   prov: DecisionProv,
   claimOf: Map<string, string>,
+  paceTotal: { Over: string; Under: string } | null,
 ): SavedDecision {
   const base = {
     id: `${leg.id}:total`,
@@ -1043,6 +1129,7 @@ function totalDecision(
   const probabilities = check.probabilities && Object.keys(check.probabilities).length
     ? { ...check.probabilities } as Record<string, number>
     : null;
+  const pace = paceTotal?.[side] ?? null;
   return decisionRecord({
     ...base,
     side,
@@ -1053,7 +1140,7 @@ function totalDecision(
     action: actionFromVerdict(check.verdict, check.status, false, false, false),
     actionLabel: sideLabel(check),
     slip: totalSlip(side, leg.total.point, check),
-    comment: gateSentence(check, `${side.toLowerCase()} total`),
+    comment: [gateSentence(check, `${side.toLowerCase()} total`), pace].filter(Boolean).join(' '),
     verdict: check.verdict,
     confidence: check.confidence,
     eligibility: gateSentence(check, `${side.toLowerCase()} total`),
@@ -1070,7 +1157,7 @@ function totalDecision(
   });
 }
 
-function totalRow(leg: Leg, brief: GameBrief, overCheck: Check | undefined, underCheck: Check | undefined, nick: Nick, when: string) {
+function totalRow(leg: Leg, brief: GameBrief, overCheck: Check | undefined, underCheck: Check | undefined, nick: Nick, when: string, paceTotal: { Over: string; Under: string } | null) {
   if (!leg.total) return ['  Over/Under', when, 'n/a', 'n/a', 'No line', 'Pass', 'No book posted a total.'];
   if (!overCheck || !underCheck) {
     const quote = atBook(`Total ${points(leg.total.point)}`, leg.totalBook);
@@ -1089,6 +1176,6 @@ function totalRow(leg: Leg, brief: GameBrief, overCheck: Check | undefined, unde
     priceText(price),
     sideLabel(check),
     totalSlip(side, leg.total.point, check),
-    totalComment(leg, brief, side, check, otherSide, other, nick),
+    totalComment(leg, brief, side, check, otherSide, other, nick, paceTotal?.[side] ?? null),
   ];
 }
