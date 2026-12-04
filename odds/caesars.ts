@@ -429,6 +429,11 @@ async function props(sportKey: string, eventId: string, wanted: Set<string>) {
 }
 
 /** Read a slate URL or an events URL and answer from Caesars. */
+/** True when this league is known-unsupported here and no fetch is made (R22). */
+export function hardEmptyCaesars(sportKey: string) {
+  return COMPETITIONS[sportKey]?.empty === true;
+}
+
 export async function caesarsFetch(url: string): Promise<unknown> {
   const parsed = new URL(url);
   const sportKey = /\/sports\/([^/]+)/.exec(parsed.pathname)?.[1] ?? '';

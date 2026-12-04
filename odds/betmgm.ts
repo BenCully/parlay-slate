@@ -647,6 +647,11 @@ export async function betMgmFixtureById(id: string) {
 }
 
 /** Read a slate URL or an events URL and answer from BetMGM. */
+/** True when this league is known-unsupported here and no fetch is made (R22). */
+export function hardEmptyBetMgm(sportKey: string) {
+  return SPORTS[sportKey]?.empty === true;
+}
+
 export async function betmgmFetch(url: string): Promise<unknown> {
   const parsed = new URL(url);
   const sportKey = /\/sports\/([^/]+)/.exec(parsed.pathname)?.[1] ?? '';

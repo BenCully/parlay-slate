@@ -13,7 +13,7 @@ import { readStartArgs, requireRunKeys, selectDecisionModel, normalizeModelName 
 import { showSlate } from '../ui/screen.js';
 import type { ScreenClose } from '../ui/term.js';
 import { isDirectRun } from './entry.js';
-import { acquireRunLock, releaseOwnedLock } from './lock.js';
+import { acquireRunLock } from './lock.js';
 import { scrubError } from './scrub.js';
 
 export type RunSlateOptions = {
@@ -36,9 +36,15 @@ export async function runSlate(options: RunSlateOptions = {}): Promise<SlateRunR
   const model = normalizeModelName(options.model ?? 'jev') ?? selectDecisionModel(options.model ?? 'jev');
   requireRunKeys(model);
   let release: (() => Promise<void>) | undefined;
+  // The signal ends the run: executeSlate writes its cancelled checkpoint and
+  // returns, then the finally block releases the owned lock (R12/R21). The old
+  // immediate exit skipped the checkpoint. A second signal still leaves at
+  // once.
+  const controller = new AbortController();
   const onSigint = () => {
-    releaseOwnedLock(paths.runs);
-    process.exit(130);
+    controller.abort();
+    process.once('SIGINT', () => process.exit(130));
+    process.once('SIGTERM', () => process.exit(130));
   };
   let listening = false;
   try {
@@ -58,8 +64,12 @@ export async function runSlate(options: RunSlateOptions = {}): Promise<SlateRunR
     }, {
       paths,
       runId: `run_${randomBytes(16).toString('hex')}`,
-      signal: new AbortController().signal,
+      signal: controller.signal,
     });
+    if (outcome.status === 'cancelled') {
+      process.exitCode = 130;
+      return { built: Boolean(outcome.slate), close: 'quit', message: outcome.message };
+    }
     if (outcome.status === 'failed' || !outcome.slate) {
       process.exitCode = 1;
       return { built: false, close: 'quit', message: outcome.message };

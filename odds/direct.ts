@@ -1,11 +1,11 @@
 // Merged read of FanDuel, DraftKings, BetMGM, and Caesars.
 // Games match on the two team names and the America/New_York date. A book that throws is left off.
-import { betMgmCacheSize, betmgmFetch, resetBetMgm } from './betmgm.js';
-import { parseOddsBody, resetMergedBooks, type OddsEvent } from './cache.js';
-import { caesarsFetch, resetCaesars } from './caesars.js';
+import { betMgmCacheSize, betmgmFetch, hardEmptyBetMgm, resetBetMgm } from './betmgm.js';
+import { parseOddsBody, resetMergedBooks, type BookRead, type OddsEvent } from './cache.js';
+import { caesarsFetch, hardEmptyCaesars, resetCaesars } from './caesars.js';
 import { bookEvent } from './shape.js';
-import { draftKingsCacheSize, draftkingsFetch, resetDraftKings } from './draftkings.js';
-import { fanduelFetch } from './fanduel.js';
+import { draftKingsCacheSize, draftkingsFetch, hardEmptyDraftKings, resetDraftKings } from './draftkings.js';
+import { fanduelFetch, hardEmptyFanDuel } from './fanduel.js';
 import { scrubText } from '../scripts/scrub.js';
 import { easternDay } from '../slate/window.js';
 import { aliasTarget, matchKey as foldedName } from '../shared/names.js';
@@ -228,6 +228,20 @@ export type MergedRead = {
   body: OddsEvent[] | OddsEvent;
   omitted: string[];
   failed: string[];
+  /** How each book answered, for the saved coverage (R15/R22). */
+  reads: BookRead[];
+};
+
+/** The Odds API sport key in a request path, for example icehockey_wncaah. */
+export function sportKeyOf(url: string) {
+  return /\/sports\/([^/]+)/.exec(new URL(url).pathname)?.[1] ?? '';
+}
+
+const HARD_EMPTY: Record<string, (sportKey: string) => boolean> = {
+  fanduel: hardEmptyFanDuel,
+  draftkings: hardEmptyDraftKings,
+  betmgm: hardEmptyBetMgm,
+  caesars: hardEmptyCaesars,
 };
 
 /** In-memory DraftKings and BetMGM reads. FanDuel and Caesars do not keep a price cache. */
@@ -245,31 +259,41 @@ export function resetBookReads() {
 
 /** FanDuel, DraftKings, BetMGM, and Caesars for one Odds API URL. A thrown book is named and skipped. */
 export async function booksFetch(url: string): Promise<MergedRead> {
+  const sportKey = sportKeyOf(url);
   const settled = await Promise.all(READERS.map(async (reader) => {
     try {
       const body = await reader.run(url);
       try {
-        return { source: BOOK_KEY[reader.id], label: reader.label, events: eventsOf(body), error: '' };
+        const events = eventsOf(body);
+        const hardEmpty = HARD_EMPTY[reader.id]?.(sportKey) ?? false;
+        return { source: BOOK_KEY[reader.id], label: reader.label, events, hardEmpty, error: '' };
       } catch {
         return {
           source: BOOK_KEY[reader.id],
           label: reader.label,
           events: [] as OddsEvent[],
+          hardEmpty: false,
           error: `${reader.label} returned an unexpected payload.`,
         };
       }
     } catch (error) {
       const message = scrubText(error instanceof Error ? error.message : `${reader.label} did not answer.`);
-      return { source: BOOK_KEY[reader.id], label: reader.label, events: [] as OddsEvent[], error: message };
+      return { source: BOOK_KEY[reader.id], label: reader.label, events: [] as OddsEvent[], hardEmpty: false, error: message };
     }
   }));
   const omitted = settled.filter((row) => row.error).map((row) => `${row.label} did not post this league (${row.error}).`);
   const failed = settled.filter((row) => row.error).map((row) => row.label);
+  const reads: BookRead[] = settled.map((row) => {
+    if (row.error) return { book: row.label, state: 'failed' as const, reason: `${row.label} did not post this league (${row.error}).` };
+    if (row.hardEmpty) return { book: row.label, state: 'unsupported' as const, reason: `${row.label} is not posting this league.` };
+    if (!row.events.length) return { book: row.label, state: 'empty' as const, reason: null };
+    return { book: row.label, state: 'answered' as const, reason: null };
+  });
   const rows = settled.filter((row) => !row.error).map((row) => ({ source: row.source, events: row.events }));
   const parsed = new URL(url);
   if (parsed.pathname.includes('/events/')) {
     const requestId = decodedEventId(/\/events\/([^/]+)/.exec(parsed.pathname)?.[1] ?? '');
-    return { body: mergePropEvent(requestId, rows), omitted, failed };
+    return { body: mergePropEvent(requestId, rows), omitted, failed, reads };
   }
-  return { body: mergeBookEvents(rows), omitted, failed };
+  return { body: mergeBookEvents(rows), omitted, failed, reads };
 }

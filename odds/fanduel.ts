@@ -997,6 +997,11 @@ export async function fanduelShareQuote(marketIds: string[]): Promise<{ prices: 
 }
 
 /** Read either a slate URL or an events URL from The Odds API shape and answer from FanDuel. */
+/** True when this league is known-unsupported here and no fetch is made (R22). */
+export function hardEmptyFanDuel(sportKey: string) {
+  return SPORTS[sportKey]?.empty === true;
+}
+
 export async function fanduelFetch(url: string): Promise<unknown> {
   const parsed = new URL(url);
   const sportKey = /\/sports\/([^/]+)/.exec(parsed.pathname)?.[1];

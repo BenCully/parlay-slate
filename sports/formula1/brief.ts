@@ -1,7 +1,7 @@
 // Championship form for one Formula 1 driver. ESPN's standings page, no key.
 // A miss leaves a short brief so the race still reaches the decision model.
 import { linkedTimeout, rethrowIfStopped } from '../../core/progress.js';
-import { readEspnCache, writeEspnCache } from '../../espn/cache.js';
+import { readEspnCacheStamped, writeEspnCache } from '../../espn/cache.js';
 import { nameKey, type EvidenceLeg, type GameBrief, type SideBrief } from '../../espn/evidence.js';
 import { registerEvidenceReset } from '../../espn/runtime.js';
 
@@ -49,6 +49,14 @@ export function driverLine(entry: unknown): DriverLine | null {
   };
 }
 
+/** The championship year from the payload, or an empty string when the payload
+ *  does not carry one. Nothing is asserted about a year that was not read (R23). */
+export function standingsSeason(body: unknown) {
+  const year = (body as { season?: { year?: unknown } } | null)?.season?.year;
+  const value = typeof year === 'number' ? String(year) : typeof year === 'string' && /^\d{4}$/.test(year) ? year : '';
+  return value;
+}
+
 export function driverLines(body: unknown): DriverLine[] {
   const children = (body as { children?: { abbreviation?: string; name?: string; standings?: { entries?: unknown[] } }[] } | null)?.children ?? [];
   const drivers = children.find((child) => child.abbreviation === 'Driver' || child.name === 'Driver Standings');
@@ -70,18 +78,29 @@ export function matchDriver(lines: DriverLine[], name: string) {
 }
 
 /** The brief the decision model reads. Recent numbers are championship points, not finishing places. */
-export function describeDriver(driver: string, line: DriverLine | undefined, phrase: string, race: string) {
+export function describeDriver(
+  driver: string,
+  line: DriverLine | undefined,
+  phrase: string,
+  race: string,
+  season = '',
+  readAt: string | null = null,
+) {
   void phrase;
   // The evidence is factual only. The proposed finish lives in the claim, so
   // the text names the race without asserting the bet (R01).
   const raceContext = `The race is the ${race}.`;
-  if (!line) return `ESPN has no 2026 championship line for ${driver}. ${raceContext}`;
+  if (!line) return `ESPN has no championship line for ${driver}. ${raceContext}`;
   const place = line.rank ? `P${line.rank}` : 'unranked';
   const points = line.points ? `${line.points} points` : 'no points listed';
   const recent = line.recent.length
     ? `Last five races scored ${listWords(line.recent)} points.`
     : 'ESPN lists no finished races.';
-  return `${line.name} is ${place} in the 2026 championship with ${points}. ${recent} ${raceContext}`;
+  // The season is the payload's own year; a provenance stamp shows when the
+  // standings were read (R23).
+  const championship = season ? `the ${season} championship` : 'the championship';
+  const provenance = readAt ? ` Standings read ${new Date(readAt).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hourCycle: 'h12' })} Eastern.` : '';
+  return `${line.name} is ${place} in ${championship} with ${points}. ${recent}${provenance} ${raceContext}`;
 }
 
 function side(name: string, record: string, short?: string): SideBrief {
@@ -98,7 +117,9 @@ function side(name: string, record: string, short?: string): SideBrief {
   };
 }
 
-let pending: Promise<DriverLine[]> | undefined;
+type StandingRead = { lines: DriverLine[]; season: string; readAt: string | null };
+
+let pending: Promise<StandingRead> | undefined;
 
 // Run-scoped memoization (R04): the next run rechecks the disk cache instead
 // of holding this run's standings read for the process life. A failed read
@@ -116,9 +137,11 @@ async function loadDrivers() {
   return pending;
 }
 
-async function fetchDrivers() {
-  const cached = await readEspnCache(STANDINGS, 'day');
-  if (cached !== undefined) return driverLines(cached);
+async function fetchDrivers(): Promise<StandingRead> {
+  const cached = await readEspnCacheStamped(STANDINGS, 'day');
+  if (cached !== undefined) {
+    return { lines: driverLines(cached.body), season: standingsSeason(cached.body), readAt: cached.savedAt };
+  }
   let res: Response;
   try {
     res = await fetch(STANDINGS, { signal: linkedTimeout(TIMEOUT_MS) });
@@ -128,27 +151,28 @@ async function fetchDrivers() {
     console.error(name === 'TimeoutError' || name === 'AbortError'
       ? 'ESPN Formula 1 standings timed out.'
       : 'ESPN Formula 1 standings did not answer.');
-    return [];
+    return { lines: [], season: '', readAt: null };
   }
   if (!res.ok) {
     console.error(`ESPN Formula 1 standings returned ${res.status}.`);
-    return [];
+    return { lines: [], season: '', readAt: null };
   }
   const body = await res.json();
   await writeEspnCache(STANDINGS, body);
-  return driverLines(body);
+  return { lines: driverLines(body), season: standingsSeason(body), readAt: new Date().toISOString() };
 }
 
 export async function getBrief(leg: EvidenceLeg): Promise<GameBrief> {
   const phrase = leg.phrase?.trim() || 'to win the race';
   const race = leg.opponent.trim() || 'the race';
-  let line: DriverLine | undefined;
+  let standing: StandingRead = { lines: [], season: '', readAt: null };
   try {
-    line = matchDriver(await loadDrivers(), leg.team);
+    standing = await loadDrivers();
   } catch {
-    line = undefined;
+    standing = { lines: [], season: '', readAt: null };
   }
-  const text = describeDriver(leg.team, line, phrase, race);
+  const line = matchDriver(standing.lines, leg.team);
+  const text = describeDriver(leg.team, line, phrase, race, standing.season, standing.readAt);
   // A replayed race cannot read championship standings as of that race day.
   const historical = Date.parse(leg.commence) <= Date.now();
   const labeled = historical ? `${text} Standings are current, not as of the race.` : text;

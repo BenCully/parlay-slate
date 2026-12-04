@@ -1,6 +1,6 @@
 import type { BoardDto, LegacyRowDto, RowDto, SlateDto, StructuredRowDto, TicketDto } from './contracts.js';
 import { textHash } from './hash.js';
-import type { SavedBoard, SavedDecision, SavedSlate, SavedSport, SavedTicket } from './saved-slate.js';
+import type { SavedBoard, SavedDecision, SavedSlate, SavedSport, SavedTicket, SourceCoverage } from './saved-slate.js';
 import { rowsHaveDate, sportsOf } from './saved-slate.js';
 import { easternDay, kickoffLabel, quoteAge } from './time.js';
 
@@ -29,12 +29,28 @@ function isDecisionList(value: unknown): value is SavedDecision[] {
   return Array.isArray(value) && value.every((item) => isDecision(item));
 }
 
+function isBookList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string');
+}
+
+function isSourceCoverage(value: unknown): value is SourceCoverage {
+  if (!isRecord(value)) return false;
+  if (typeof value.configured !== 'string' || typeof value.at !== 'string') return false;
+  if (value.used != null && typeof value.used !== 'string') return false;
+  if (value.reason != null && typeof value.reason !== 'string') return false;
+  for (const field of ['attempted', 'answered', 'empty', 'unsupported', 'failed'] as const) {
+    if (!isBookList(value[field])) return false;
+  }
+  return true;
+}
+
 function isBoard(value: unknown): value is SavedBoard {
   if (!isRecord(value) || typeof value.title !== 'string' || !isGroups(value.groups)) return false;
   if (value.note != null && typeof value.note !== 'string') return false;
   if (value.ticketGroups != null && !isGroups(value.ticketGroups)) return false;
   if (value.decisions != null && !isDecisionList(value.decisions)) return false;
   if (value.tickets != null && !Array.isArray(value.tickets)) return false;
+  if (value.sourceCoverage != null && !isSourceCoverage(value.sourceCoverage)) return false;
   return true;
 }
 
@@ -397,17 +413,32 @@ export function slateDto(saved: SavedSlate, options: SlateViewOptions): SlateDto
   return slate;
 }
 
-export function decisionKey(row: RowDto) {
-  if (row.legacy) return null;
-  // A prop or a total is keyed by the number, not the chosen side, so an Over
-  // on one save meets an Under on the other. A prop keeps its stat in the key
-  // through the row id's market segment, which names it.
+type DecisionKeyParts = {
+  market: string;
+  eventId: string;
+  id: string;
+  player: string | null;
+  side: string | null;
+  point: number | null;
+};
+
+/** The shared decision identity (R14). A prop or a total is keyed by the
+ *  number, not the chosen side, so an Over on one save meets an Under on the
+ *  other. A prop keeps its stat in the key through the row id's market
+ *  segment, which names it. SavedDecision rows and saved-slate DTO rows both
+ *  carry these fields, so the terminal compare and the API join agree. */
+export function decisionKeyOf(row: DecisionKeyParts) {
   if (row.market === 'prop') {
     const stat = row.id.split(':')[1] ?? '';
     return [row.eventId, 'prop', stat, row.player ?? '', row.point ?? ''].join('|');
   }
   if (row.market === 'total') return [row.eventId, 'total', row.point ?? ''].join('|');
   return [row.eventId, row.market, row.player ?? '', row.side ?? '', row.point ?? ''].join('|');
+}
+
+export function decisionKey(row: RowDto) {
+  if (row.legacy) return null;
+  return decisionKeyOf(row);
 }
 
 export function legacyKey(row: LegacyRowDto) {

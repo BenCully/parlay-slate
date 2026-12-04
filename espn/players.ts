@@ -15,6 +15,8 @@ export type PlayerRef = {
 type Log = {
   names: string[];
   rows: { date: number; stats: string[] }[];
+  /** Season display name from the payload, or the configured label when absent (R23). */
+  season: string;
 };
 
 export type Players = {
@@ -129,16 +131,35 @@ export function createPlayers(options: {
       const names = (body.names ?? []).map((name: unknown) => String(name));
       const seasons = (body.seasonTypes ?? []).filter((season: any) => /regular season/i.test(String(season.displayName ?? '')));
       const season = seasons[0] ?? body.seasonTypes?.[0];
+      // The season label comes from the payload, not a hardcoded year (R23).
+      const label = String(season?.displayName ?? '').trim() || options.seasonLabel;
       const categories = season?.categories ?? [];
-      const fitting = categories.find((category: any) => category.events?.[0]?.stats?.length === names.length) ?? categories[0];
-      const events = fitting?.events ?? [];
       const meta = body.events ?? {};
-      const rows = events.map((event: any) => {
-        const info = meta[String(event.eventId)] ?? {};
-        return { date: Date.parse(info.gameDate) || 0, stats: (event.stats ?? []).map((stat: unknown) => String(stat)) };
-      });
+      // One row per game, combined across the season's categories by event id
+      // (R23). A row whose stat count matches the header wins the event;
+      // otherwise the first row seen is kept. Game dates stay on every row.
+      const seen = new Map<string, { date: number; stats: string[]; full: boolean }>();
+      for (const category of categories) {
+        for (const event of category?.events ?? []) {
+          const id = String(event?.eventId ?? '');
+          if (!id || seen.has(id)) {
+            // A duplicate event keeps its first full row; a later category can
+            // still supply the full stat count the first row missed.
+            const existing = seen.get(id);
+            const stats = (event?.stats ?? []).map((stat: unknown) => String(stat));
+            if (existing && !existing.full && stats.length === names.length) {
+              seen.set(id, { date: existing.date, stats, full: true });
+            }
+            continue;
+          }
+          const info = meta[id] ?? {};
+          const stats = (event.stats ?? []).map((stat: unknown) => String(stat));
+          seen.set(id, { date: Date.parse(info.gameDate) || 0, stats, full: stats.length === names.length });
+        }
+      }
+      const rows = [...seen.values()].map((row) => ({ date: row.date, stats: row.stats }));
       rows.sort((a: { date: number }, b: { date: number }) => a.date - b.date);
-      return { names, rows };
+      return { names, rows, season: label };
     })();
     logs.set(id, next);
     return next;
@@ -155,7 +176,9 @@ export function createPlayers(options: {
     cutoff?: number,
   ): Promise<(side: 'over' | 'under' | 'yes', point: number | null) => string> {
     const log = await gamelog(player.id);
-    const empty = () => `ESPN has no ${options.seasonLabel} ${phrase} for ${player.name}.`;
+    // The season is the payload's own label, so a rollover or postseason read
+    // never claims the wrong year (R23).
+    const empty = () => `ESPN has no ${log?.season ?? options.seasonLabel} ${phrase} for ${player.name}.`;
     if (!log) return empty;
 
     const values: number[] = [];
@@ -216,7 +239,7 @@ export function createPlayers(options: {
         : point == null
           ? `${shown.length} games`
           : `${hits} of ${shown.length} ${side} ${point}`;
-      return `Last ${shown.length} games, oldest first: ${shown.map(formatStat).join(', ')} ${phrase} (average ${average.toFixed(1)}, ${comparison}).`;
+      return `Last ${shown.length} ${log.season} games, oldest first: ${shown.map(formatStat).join(', ')} ${phrase} (average ${average.toFixed(1)}, ${comparison}).`;
     };
   }
 

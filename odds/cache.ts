@@ -12,13 +12,63 @@ import { fileURLToPath } from 'node:url';
 import { inWindow } from './http.js';
 import { appendQuota, quotaEntry } from './quota.js';
 import { easternDay } from '../slate/window.js';
-import { betmgmFetch } from './betmgm.js';
-import { caesarsFetch } from './caesars.js';
-import { booksFetch } from './direct.js';
-import { draftkingsFetch } from './draftkings.js';
-import { fanduelFetch } from './fanduel.js';
+import { bookLabel } from './books.js';
+import { betmgmFetch, hardEmptyBetMgm } from './betmgm.js';
+import { caesarsFetch, hardEmptyCaesars } from './caesars.js';
+import { booksFetch, sportKeyOf } from './direct.js';
+import { draftkingsFetch, hardEmptyDraftKings } from './draftkings.js';
+import { fanduelFetch, hardEmptyFanDuel } from './fanduel.js';
+import type { SourceCoverage } from '../shared/saved-slate.js';
 
 const DEFAULT_HOURS = 24 * 7;
+
+/** The quote lifetime in hours: 168 unless ODDS_CACHE_HOURS is set. Replay
+ *  retention is separate and stays as it is (R15). */
+export function oddsLifetimeHours() {
+  return maxAgeMs() / 3_600_000;
+}
+
+/**
+ * One book's outcome for one read (R15/R22). The reason is a sanitized
+ * sentence: no request URL and no key. A 403, a real empty board, an
+ * unsupported sport, and a changed payload keep distinct reasons.
+ */
+export type BookRead = {
+  /** Canonical book label, such as FanDuel or Caesars. */
+  book: string;
+  state: 'answered' | 'empty' | 'unsupported' | 'failed';
+  reason: string | null;
+};
+
+/** Group one request's book reads into the saved coverage shape. */
+export function buildCoverage(input: { configured: string; used: string | null; reads: BookRead[]; at: string }): SourceCoverage {
+  const attempted: string[] = [];
+  const answered: string[] = [];
+  const empty: string[] = [];
+  const unsupported: string[] = [];
+  const failed: string[] = [];
+  for (const read of input.reads) {
+    if (!attempted.includes(read.book)) attempted.push(read.book);
+    if (read.state === 'answered' && !answered.includes(read.book)) answered.push(read.book);
+    else if (read.state === 'empty' && !empty.includes(read.book)) empty.push(read.book);
+    else if (read.state === 'unsupported' && !unsupported.includes(read.book)) unsupported.push(read.book);
+    else if (read.state === 'failed' && !failed.includes(read.book)) failed.push(read.book);
+  }
+  const first = input.reads.find((read) => read.state === 'failed' && read.reason)
+    ?? input.reads.find((read) => read.state === 'unsupported' && read.reason)
+    ?? input.reads.find((read) => read.state === 'empty' && read.reason);
+  return {
+    configured: input.configured,
+    used: input.used,
+    attempted,
+    answered,
+    empty,
+    unsupported,
+    failed,
+    reason: first?.reason ?? null,
+    at: input.at,
+  };
+}
 
 const DIRECT_SOURCES = new Set(['fanduel', 'draftkings', 'betmgm', 'caesars', 'books']);
 
@@ -132,6 +182,8 @@ export type OddsResponse = {
   skipped?: boolean;
   /** Books left off a merged read. Each sentence names the book. */
   omitted?: string[];
+  /** How each book answered this one request (R15). Absent when no read was attempted. */
+  reads?: BookRead[];
 };
 
 const unexpected = 'Odds API returned an unexpected payload.';
@@ -513,11 +565,25 @@ async function replayMissError(request: string, source: string) {
   return `${missed} That day was saved by ${list}. ${replay} Nothing was fetched.`;
 }
 
+const READER_COUNT = 4;
+
 async function readDirect(source: string, url: string) {
-  if (source === 'fanduel') return { body: await fanduelFetch(url) as unknown, omitted: [] as string[], failed: [] as string[] };
-  if (source === 'draftkings') return { body: await draftkingsFetch(url), omitted: [] as string[], failed: [] as string[] };
-  if (source === 'betmgm') return { body: await betmgmFetch(url), omitted: [] as string[], failed: [] as string[] };
-  if (source === 'caesars') return { body: await caesarsFetch(url), omitted: [] as string[], failed: [] as string[] };
+  if (source === 'fanduel') {
+    const body = await fanduelFetch(url) as unknown;
+    return { body, omitted: [] as string[], failed: [] as string[], reads: singleReads(source, body, url) };
+  }
+  if (source === 'draftkings') {
+    const body = await draftkingsFetch(url);
+    return { body, omitted: [] as string[], failed: [] as string[], reads: singleReads(source, body, url) };
+  }
+  if (source === 'betmgm') {
+    const body = await betmgmFetch(url);
+    return { body, omitted: [] as string[], failed: [] as string[], reads: singleReads(source, body, url) };
+  }
+  if (source === 'caesars') {
+    const body = await caesarsFetch(url);
+    return { body, omitted: [] as string[], failed: [] as string[], reads: singleReads(source, body, url) };
+  }
   const merged = await booksFetch(url);
   const failed = new Set(merged.failed);
   recordMergedBook('fanduel', !failed.has('FanDuel'));
@@ -525,12 +591,48 @@ async function readDirect(source: string, url: string) {
   recordMergedBook('betmgm', !failed.has('BetMGM'));
   recordMergedBook('caesars', !failed.has('Caesars'));
   if (merged.failed.length === READER_COUNT) throw new Error(`${merged.omitted.join(' ')} Nothing was fetched.`);
-  return merged;
+  return { body: merged.body, omitted: merged.omitted, failed: merged.failed, reads: merged.reads };
 }
 
-const READER_COUNT = 4;
+const HARD_EMPTY: Record<string, (sportKey: string) => boolean> = {
+  fanduel: hardEmptyFanDuel,
+  draftkings: hardEmptyDraftKings,
+  betmgm: hardEmptyBetMgm,
+  caesars: hardEmptyCaesars,
+};
 
-function requestWindow(request: string) {
+/** One book label per bookmaker in the saved body, in first-seen order. */
+function answeredReads(body: unknown, source: string): BookRead[] {
+  const events = Array.isArray(body) ? body : body ? [body] : [];
+  const reads: BookRead[] = [];
+  for (const event of events) {
+    for (const book of (event as OddsEvent)?.bookmakers ?? []) {
+      const label = bookLabel(book);
+      if (label && !reads.some((read) => read.book === label)) reads.push({ book: label, state: 'answered', reason: null });
+    }
+  }
+  if (!reads.length) return [{ book: oddsSourceLabel(source) || source, state: 'empty', reason: null }];
+  return reads;
+}
+
+/** A saved merged read also names the books that were left out when it was saved. */
+function omittedReads(omitted: string[] | undefined): BookRead[] {
+  const reads: BookRead[] = [];
+  for (const sentence of omitted ?? []) {
+    const label = sentence.split(' did not post this league')[0]?.trim() ?? '';
+    if (label && !reads.some((read) => read.book === label)) reads.push({ book: label, state: 'failed', reason: sentence });
+  }
+  return reads;
+}
+
+function singleReads(source: string, body: unknown, url: string): BookRead[] {
+  const label = oddsSourceLabel(source) || source;
+  if (HARD_EMPTY[source]?.(sportKeyOf(url))) {
+    return [{ book: label, state: 'unsupported', reason: `${label} is not posting this league.` }];
+  }
+  const emptyBody = Array.isArray(body) ? body.length === 0 : body == null;
+  return [{ book: label, state: emptyBody ? 'empty' : 'answered', reason: null }];
+}function requestWindow(request: string) {
   const parsed = new URL(request, 'https://api.the-odds-api.com');
   return {
     from: parsed.searchParams.get('commenceTimeFrom') ?? '',
@@ -588,7 +690,10 @@ export async function oddsGet(url: string, _init?: RequestInit, options?: { cach
     const hit = await readReplay(identity.request, source);
     if (!hit) throw new Error(await replayMissError(identity.request, source));
     await appendQuota(quotaEntry(identity.request, 'cached', null));
-    return { body: parseSavedBody(hit.body), remaining: null, cached: true, savedAt: hit.savedAt, omitted: hit.omitted };
+    return {
+      body: parseSavedBody(hit.body), remaining: null, cached: true, savedAt: hit.savedAt,
+      omitted: hit.omitted, reads: [...answeredReads(hit.body, source), ...omittedReads(hit.omitted)],
+    };
   }
   const file = `${cacheDir()}/${oddsCacheName(identity.hash, source)}`;
   if (!cacheBypass()) {
@@ -598,7 +703,10 @@ export async function oddsGet(url: string, _init?: RequestInit, options?: { cach
     const hit = exact ?? (narrowed == null ? null : { ...family!, body: narrowed });
     if (hit) {
       await appendQuota(quotaEntry(identity.request, 'cached', null));
-      return { body: parseSavedBody(hit.body), remaining: null, cached: true, savedAt: hit.savedAt, omitted: hit.omitted };
+      return {
+        body: parseSavedBody(hit.body), remaining: null, cached: true, savedAt: hit.savedAt,
+        omitted: hit.omitted, reads: [...answeredReads(hit.body, source), ...omittedReads(hit.omitted)],
+      };
     }
   }
   if (options?.cacheOnly) return { body: null, remaining: null, cached: false, savedAt: '', skipped: true };
@@ -626,7 +734,11 @@ export async function oddsGet(url: string, _init?: RequestInit, options?: { cach
         ...(fetched.omitted.length ? { omitted: fetched.omitted } : {}),
       });
     }
-    return { body, remaining: null, cached: false, savedAt, ...(fetched.omitted.length ? { omitted: fetched.omitted } : {}) };
+    return {
+      body, remaining: null, cached: false, savedAt,
+      ...(fetched.omitted.length ? { omitted: fetched.omitted } : {}),
+      reads: fetched.reads,
+    };
   }
   throw new Error('The Odds API is no longer called. Leave ODDS_SOURCE unset to read the books, or replay a saved day with ODDS_SOURCE=the-odds-api npm start -- odds=YYYY-MM-DD.');
 }

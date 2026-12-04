@@ -126,12 +126,41 @@ export type SavedTicket = {
 
 export type BoardAvailability = 'ready' | 'empty' | 'failed';
 
+/**
+ * How one board's prices were read (R15/R22). The configured source is what the
+ * run asked for; the books lists name every book that was attempted, grouped by
+ * what happened. Reasons are sanitized sentences: no request URL and no key.
+ * Absent on older saves, and on boards that failed before a read was attempted.
+ */
+export type SourceCoverage = {
+  /** Source id the run was configured with, for example books or fanduel. */
+  configured: string;
+  /** Source that actually filled this board, for example FanDuel on Formula 1 when the run is books. */
+  used: string | null;
+  /** Every book label that was tried, in book order. */
+  attempted: string[];
+  /** Books that returned this league or event with prices. */
+  answered: string[];
+  /** Books that returned a successful response with nothing priced. */
+  empty: string[];
+  /** Books with no integration for this league, so nothing was requested. */
+  unsupported: string[];
+  /** Books whose read threw. */
+  failed: string[];
+  /** Sanitized first failure or emptiness reason, when there was one. */
+  reason: string | null;
+  /** When this read happened. */
+  at: string;
+};
+
 export type SavedProps = {
   title: string;
   groups: string[][][];
   note?: string;
   decisions?: SavedDecision[];
   availability?: BoardAvailability;
+  /** How the prices behind this tab were read (R15). Absent on an older save. */
+  sourceCoverage?: SourceCoverage;
 };
 
 export type SavedBoard = SavedProps & {

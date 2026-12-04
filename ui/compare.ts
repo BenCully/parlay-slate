@@ -1,4 +1,5 @@
 // Side-by-side decisions from two saved slates. No network calls.
+import { decisionKeyOf } from '../shared/legacy.js';
 import { presentScreen, renderTable, wrapParagraph, type ScreenPage } from './table.js';
 import { rowsHaveDate, savedOddsDate, savedOddsLabel, sportsOf, type SavedBoard, type SavedLeague, type SavedSlate, type SavedSport } from './screen.js';
 
@@ -47,49 +48,104 @@ function agreeSentence(agreed: number, disagreed: number) {
   return `${agreed} 🤝 agreed, ${disagreed} ❌ disagreed.`;
 }
 
-function keyedRows(rows: string[][], keyOf: (row: string[]) => string) {
+/** Shared keys for one board's flat rows (R14). The decisions array zips with
+ *  the flat text rows one to one — the boards build both from the same ordered
+ *  list — so each row can carry the same `decisionKeyOf` identity the API
+ *  compare joins on. Null keys fall back to the text key. */
+function boardKeys(board: SavedBoard | undefined): { groupKeys: string[]; rowKeys: (string | null)[][] } | null {
+  const groups = board?.groups ?? [];
+  const decisions = board?.decisions;
+  const flatCount = groups.reduce((sum, group) => sum + group.length, 0);
+  if (!decisions || decisions.length !== flatCount) return null;
+  const groupKeys: string[] = [];
+  const rowKeys: (string | null)[][] = [];
+  let index = 0;
+  for (const group of groups) {
+    const first = index;
+    const keys = group.map((row) => {
+      const decision = decisions[index++];
+      return decision ? decisionKeyOf(decision) : null;
+    });
+    rowKeys.push(keys);
+    const event = decisions[first]?.eventId;
+    groupKeys.push(event ? `event:${event}` : (group[0]?.[0]?.trim() || 'row'));
+  }
+  return { groupKeys, rowKeys };
+}
+
+/** Ticket keys from the saved legs (R14): a ticket meets its partner by its
+ *  set of leg event ids, not by the printed slip text, so reordering or a
+ *  different price still joins. */
+function ticketKeys(board: SavedBoard | undefined): (string | null)[] | null {
+  const tickets = board?.tickets;
+  const groups = board?.ticketGroups;
+  if (!tickets || !groups || tickets.length !== groups.length) return null;
+  return tickets.map((ticket) => {
+    const ids = ticket.legs.map((leg) => leg.eventId ?? `team:${leg.team}`).sort();
+    return ids.length ? `ticket:${ids.join('|')}` : null;
+  });
+}
+
+/** Shared keys are used only when both boards can produce them: a save
+ *  without decisions keeps the text-key alignment on both sides, so a
+ *  structured save beside a legacy save still lines up by team (R14). */
+function sharedKeys(left: SavedBoard | undefined, right: SavedBoard | undefined) {
+  const a = boardKeys(left);
+  const b = boardKeys(right);
+  return a && b ? { left: a, right: b } : { left: null, right: null };
+}
+
+function ticketShared(left: SavedBoard | undefined, right: SavedBoard | undefined) {
+  const a = ticketKeys(left);
+  const b = ticketKeys(right);
+  return a && b ? { groupKeys: a, rowKeys: [] as (string | null)[][] } : null;
+}
+
+function keyedGroups(groups: string[][][], shared: { groupKeys: (string | null)[]; rowKeys: (string | null)[][] } | null) {
+  const counts = new Map<string, number>();
+  const out = new Map<string, { rows: string[][]; rowKeys: (string | null)[] }>();
+  const order: string[] = [];
+  groups.forEach((group, index) => {
+    const base = shared?.groupKeys[index] || group[0]?.[0]?.trim() || 'row';
+    const seen = counts.get(base) ?? 0;
+    counts.set(base, seen + 1);
+    const key = seen ? `${base}#${seen}` : base;
+    order.push(key);
+    out.set(key, { rows: group, rowKeys: shared?.rowKeys[index] ?? [] });
+  });
+  return { order, out };
+}
+
+function keyedRows(entries: { rows: string[][]; rowKeys: (string | null)[] }, keyOf: (row: string[]) => string) {
   const counts = new Map<string, number>();
   const out = new Map<string, string[]>();
   const order: string[] = [];
-  for (const row of rows) {
-    const base = keyOf(row);
+  entries.rows.forEach((row, index) => {
+    const base = entries.rowKeys[index] || keyOf(row);
     const seen = counts.get(base) ?? 0;
     counts.set(base, seen + 1);
     const key = seen ? `${base}#${seen}` : base;
     order.push(key);
     out.set(key, row);
-  }
-  return { order, out };
-}
-
-function keyedGroups(groups: string[][][]) {
-  const counts = new Map<string, number>();
-  const out = new Map<string, string[][]>();
-  const order: string[] = [];
-  for (const group of groups) {
-    const base = group[0]?.[0]?.trim() || 'row';
-    const seen = counts.get(base) ?? 0;
-    counts.set(base, seen + 1);
-    const key = seen ? `${base}#${seen}` : base;
-    order.push(key);
-    out.set(key, group);
-  }
+  });
   return { order, out };
 }
 
 function alignGroups(
   left: string[][][],
   right: string[][][],
+  leftKeys: { groupKeys: (string | null)[]; rowKeys: (string | null)[][] } | null,
+  rightKeys: { groupKeys: (string | null)[]; rowKeys: (string | null)[][] } | null,
   rowKey: (row: string[]) => string,
   join: (left?: string[], right?: string[]) => string[],
 ) {
-  const a = keyedGroups(left);
-  const b = keyedGroups(right);
+  const a = keyedGroups(left, leftKeys);
+  const b = keyedGroups(right, rightKeys);
   const keys = [...a.order];
   for (const key of b.order) if (!a.out.has(key)) keys.push(key);
   return keys.map((key) => {
-    const leftRows = keyedRows(a.out.get(key) ?? [], rowKey);
-    const rightRows = keyedRows(b.out.get(key) ?? [], rowKey);
+    const leftRows = keyedRows(a.out.get(key) ?? { rows: [], rowKeys: [] }, rowKey);
+    const rightRows = keyedRows(b.out.get(key) ?? { rows: [], rowKeys: [] }, rowKey);
     const rowKeys = [...leftRows.order];
     for (const rowKeyName of rightRows.order) if (!leftRows.out.has(rowKeyName)) rowKeys.push(rowKeyName);
     return rowKeys.map((rowKeyName) => join(leftRows.out.get(rowKeyName), rightRows.out.get(rowKeyName)));
@@ -112,14 +168,22 @@ function propRowKey(row: string[]) {
 function gameJoin(left?: string[], right?: string[], withDate = false) {
   const a = readRow(left);
   const b = readRow(right);
+  // A cell the two saves read differently shows both values (R14): a moved
+  // price or line is not silently taken from one side.
+  const both = (aCell?: string, bCell?: string) => {
+    if (aCell && bCell && aCell !== bCell) return `${aCell} / ${bCell}`;
+    return aCell || bCell || '';
+  };
   return [
     a.team || b.team,
     ...(withDate ? [a.date || b.date] : []),
-    a.cells[0] || b.cells[0] || '',
-    a.cells[1] || b.cells[1] || '',
+    both(a.cells[0], b.cells[0]),
+    both(a.cells[1], b.cells[1]),
     a.cells[2] ?? '—',
     b.cells[2] ?? '—',
-    agreeCell(a.cells[3], b.cells[3]),
+    // Agreement reads the decision cell, not the slip text (R14): a moved
+    // price prints a different slip for the same call.
+    agreeCell(a.cells[2], b.cells[2]),
     slipCell(a.cells[3], b.cells[3]),
   ];
 }
@@ -163,8 +227,12 @@ function notes(left: SavedBoard | undefined, right: SavedBoard | undefined, widt
 
 function renderGames(left: SavedBoard | undefined, right: SavedBoard | undefined, jev: SavedSlate, tail: SavedSlate, width: number) {
   const dated = rowsHaveDate(left?.groups ?? []) || rowsHaveDate(right?.groups ?? []);
-  const groups = alignGroups(left?.groups ?? [], right?.groups ?? [], gameRowKey, (a, b) => gameJoin(a, b, dated));
-  const tickets = alignGroups(left?.ticketGroups ?? [], right?.ticketGroups ?? [], (row) => row[2] ?? '', ticketJoin);
+  const shared = sharedKeys(left, right);
+  const groups = alignGroups(left?.groups ?? [], right?.groups ?? [], shared.left, shared.right, gameRowKey, (a, b) => gameJoin(a, b, dated));
+  const ticketSides = { left: ticketShared(left, right), right: ticketShared(left, right) };
+  // Each ticket group holds exactly one row, so the row key is constant: the
+  // group's shared leg-event-id key does the matching (R14).
+  const tickets = alignGroups(left?.ticketGroups ?? [], right?.ticketGroups ?? [], ticketSides.left, ticketSides.right, () => 'ticket', ticketJoin);
   const calls = agreeCounts(groups, dated ? 6 : 5);
   const lines = [
     ...wrapParagraph(left?.title || right?.title || 'Games', width),
@@ -182,7 +250,8 @@ function renderGames(left: SavedBoard | undefined, right: SavedBoard | undefined
 
 function renderProps(left: SavedBoard | undefined, right: SavedBoard | undefined, width: number) {
   const dated = rowsHaveDate(left?.groups ?? []) || rowsHaveDate(right?.groups ?? []);
-  const groups = alignGroups(left?.groups ?? [], right?.groups ?? [], propRowKey, (a, b) => gameJoin(a, b, dated));
+  const shared = sharedKeys(left, right);
+  const groups = alignGroups(left?.groups ?? [], right?.groups ?? [], shared.left, shared.right, propRowKey, (a, b) => gameJoin(a, b, dated));
   const calls = agreeCounts(groups, dated ? 6 : 5);
   const title = left?.title || right?.title || 'Player props';
   const lines = [
