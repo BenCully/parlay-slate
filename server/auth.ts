@@ -39,8 +39,9 @@ function remember(sessions: Map<string, AuthSession>, id: string, session: AuthS
   }
 }
 
-function emailsMatch(left: string, right: string) {
-  return left.trim().toLowerCase() === right.trim().toLowerCase();
+function emailAllowed(email: string, allowed: readonly string[]) {
+  const value = email.trim().toLowerCase();
+  return value.length > 0 && allowed.includes(value);
 }
 
 type CookieReply = {
@@ -57,7 +58,7 @@ export function registerAuth(
   cognito: CognitoConfig,
   options: {
     secure: boolean;
-    accountEmail: string;
+    accountEmails: readonly string[];
     origins: () => Set<string>;
     verifyIdToken?: VerifyIdToken;
   },
@@ -132,7 +133,7 @@ export function registerAuth(
     const claims = json.id_token
       ? await verify(json.id_token, { clientId: cognito.clientId, nonce, domain: cognito.domain })
       : null;
-    if (!claims || !emailsMatch(claims.email, options.accountEmail)) {
+    if (!claims || !emailAllowed(claims.email, options.accountEmails)) {
       return reply.code(401).type('text/plain').send('Sign-in was rejected.');
     }
     issue(reply, claims.email);

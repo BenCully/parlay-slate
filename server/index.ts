@@ -24,7 +24,7 @@ const webRoot = compiled ? fileURLToPath(new URL('../web', import.meta.url)) : n
 const app = await createApp({
   webRoot,
   cognito: exposure.cognito,
-  accountEmail: exposure.accountEmail,
+  accountEmails: exposure.accountEmails,
 });
 await app.listen({ host, port });
 const shown = app.server.address();
