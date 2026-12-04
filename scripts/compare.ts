@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { showComparison } from '../ui/compare.js';
 import type { SavedSlate } from '../ui/screen.js';
 import type { ScreenClose } from '../ui/term.js';
+import { isCalendarDay } from '../slate/window.js';
 import { isDirectRun } from './entry.js';
 
 const snapshotDir = fileURLToPath(new URL('../snapshots/', import.meta.url));
@@ -20,7 +21,7 @@ export function missingCompareLines(day: string, model: string) {
 }
 
 export async function compareSnapshots(day: string): Promise<ScreenClose> {
-  if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+  if (!day || !isCalendarDay(day)) {
     throw new Error('Usage: npm run compare -- YYYY-MM-DD');
   }
   const missing: string[] = [];

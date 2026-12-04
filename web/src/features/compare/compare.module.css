@@ -10,6 +10,15 @@
 .dim { opacity: 0.55; }
 .agreement { margin: 0 0 12px; overflow-wrap: break-word; }
 .list { display: grid; gap: 10px; }
+
+.group { display: grid; gap: 10px; }
+
+.groupHead {
+  margin: 8px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted, #9fb2ad);
+}
 .card {
   display: grid;
   justify-items: start;

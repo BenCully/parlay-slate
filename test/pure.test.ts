@@ -8,10 +8,12 @@ import { readStartArgs, requireRunKeys, selectDecisionModel, verify } from '../d
 import { espnCacheFresh, ESPN_DAY_HOURS, ESPN_INJURY_HOURS, readEspnCache, writeEspnCache } from '../espn/cache.js';
 import { aliasTarget, clubKey, createEvidence, matchKey, nameKey, NFL_EVIDENCE, type GameBrief } from '../espn/evidence.js';
 import { bookLabel, postedMarket } from '../odds/books.js';
+import { createPlayers } from '../espn/players.js';
+import { resetEvidenceCaches } from '../espn/runtime.js';
 import { listSavedOdds, oddsCacheName, oddsGet, oddsReplayCommand, oddsRequestKey, oddsRequestSource, oddsSlateFamily, oddsSourceLabel, parseOddsBody, preferFreshRecord, recordMergedBook, resetMergedBooks, setOddsReplay } from '../odds/cache.js';
 import { attachSpreads, betMgmCacheSize, betMgmSessionOpen, holdBetMgmSport, normalizeBetMgm } from '../odds/betmgm.js';
 import { caesarsDataUrl, normalizeCaesars } from '../odds/caesars.js';
-import { bookCacheSize, bookEventId, booksFetch, compositeId, mergeBookEvents, mergePropEvent, placeholderEvent, resetBookReads, splitBookId } from '../odds/direct.js';
+import { bookCacheSize, bookEventId, booksFetch, compositeId, eventKeyOf, mergeBookEvents, mergePropEvent, placeholderEvent, resetBookReads, splitBookId } from '../odds/direct.js';
 import { draftKingsCacheSize, draftkingsFetch, normalizeDraftKings } from '../odds/draftkings.js';
 import { buildTeamIndex, chooseDriverBets, classifyProp, eventSides, fanduelFetch, marketOutcomes, pickBalanced, propOutcomes, resolvePostedName, resolveTeamName, sidesFromName, teamResolver } from '../odds/fanduel.js';
 import { balancedSpreads } from '../odds/lines.js';
@@ -20,6 +22,7 @@ import { acquireRunLock } from '../scripts/lock.js';
 import { scrubError, scrubText } from '../scripts/scrub.js';
 import { mapPool } from '../slate/pool.js';
 import { archiveStamp, saveDecisionSnapshot } from '../scripts/snapshot.js';
+import { readSavedSlateFile } from '../scripts/view.js';
 import { loadPropBoard, pickLayeredExtra, type PropProfile } from '../props/board.js';
 import { realExtra as mlbRealExtra } from '../sports/baseball/index.js';
 import { basketball, realExtra as nbaRealExtra } from '../sports/basketball/index.js';
@@ -42,6 +45,9 @@ import {
   totalSlip,
   type Judgment,
 } from '../slate/board.js';
+import { decisionRecord } from '../slate/records.js';
+import { DECISION_PROMPT_VERSION } from '../decisions/judge.js';
+import { loadSavedSlate } from '../shared/legacy.js';
 import { easternDay, easternRange, kickoffCell, oddsStamp, scoreboardEvents, upcomingWindow } from '../slate/window.js';
 import { oddsDayOf, renderBoard, savedOddsLabel, slateHeaders, type SavedSlate } from '../ui/screen.js';
 
@@ -226,9 +232,34 @@ test('start args accept model before or after the day', () => {
   assert.throws(() => readStartArgs(['odds=2026-11-15', '--fresh']), /fresh/);
   assert.throws(() => readStartArgs(['odds=2026-11-15', '2026-11-16']), /not both/);
   assert.throws(() => readStartArgs(['odds=yesterday']), /YYYY-MM-DD/);
-  assert.throws(() => readStartArgs(['11/20']), /Date must be YYYY-MM-DD/);
+  assert.throws(() => readStartArgs(['11/20']), /Date must be a real YYYY-MM-DD/);
   assert.throws(() => readStartArgs(['--freshh']), /Unknown option "--freshh"/);
   assert.throws(() => readStartArgs(['2026-11-20', '2026-11-21']), /Pass one date/);
+  // A real calendar day, leap years included; impossible dates fail (R09).
+  assert.deepEqual(readStartArgs(['2028-02-29']), { day: '2028-02-29', model: 'jev', odds: undefined, fresh: false });
+  assert.throws(() => readStartArgs(['2026-02-30']), /real YYYY-MM-DD/);
+  assert.throws(() => readStartArgs(['2025-02-29']), /real YYYY-MM-DD/);
+  // An empty named argument fails instead of silently becoming live (R09).
+  assert.throws(() => readStartArgs(['odds=']), /odds= needs/);
+  assert.throws(() => readStartArgs(['model=']), /model= needs/);
+});
+
+test('the actual start entry rejects a typo in non-TTY mode (R09)', async () => {
+  const previousKey = process.env.TYPESAFE_API_KEY;
+  delete process.env.TYPESAFE_API_KEY;
+  const child = await new Promise<{ code: number | null; stderr: string }>((resolve, reject) => {
+    const spawned = spawn(process.execPath, ['--import', 'tsx', 'scripts/start.ts', '--typo'], {
+      env: { ...process.env, TYPESAFE_API_KEY: '' },
+      stdio: ['pipe', 'ignore', 'pipe'],
+    });
+    let stderr = '';
+    spawned.stderr?.on('data', (chunk) => { stderr += String(chunk); });
+    spawned.on('error', reject);
+    spawned.on('close', (code) => resolve({ code, stderr }));
+  });
+  assert.equal(child.code, 1);
+  assert.match(child.stderr, /Unknown option "--typo"/);
+  if (previousKey != null) process.env.TYPESAFE_API_KEY = previousKey;
 });
 
 test('slip text follows the verdict', () => {
@@ -321,11 +352,120 @@ test('a failed ESPN read degrades the brief instead of throwing', async () => {
       commence: '2026-11-15T18:00:00Z',
     });
     assert.match(brief.text, /No recent games/);
-    assert.match(brief.text, /No significant injuries listed/);
+    // The kickoff is in the past, so the brief cannot claim injury evidence
+    // for that day, and a failed current report is named, not read clean (R03).
+    assert.match(brief.text, /Historical injury evidence was not captured/);
+    assert.match(brief.text, /the current report is unavailable \(ESPN \/injuries returned 500\)/);
+    assert.equal(brief.text.includes('No significant injuries listed'), false);
     assert.equal(brief.pick.margin, null);
-    assert.equal(brief.pick.injury, 'no significant injuries listed');
+    assert.equal(brief.pick.injury, 'historical injury report unavailable');
     assert.equal(brief.pick.record, 'record unavailable');
-    assert.equal(brief.opponent.injury, 'no significant injuries listed');
+    // Buffalo is not in the stub team list, so its report cannot even be matched.
+    assert.equal(brief.opponent.injury, 'injury report unavailable (no ESPN team match)');
+    assert.match(brief.text, /could not be matched to Buffalo Bills, so injury status is unknown/);
+    // A player lookup without a kickoff still reports the live failure (R02).
+    const reading = await evidence.injuryFor('Kansas City Chiefs', 'Patrick Mahomes');
+    assert.equal(reading.state, 'unavailable');
+    assert.match(reading.reason ?? '', /returned 500/);
+    // With a historical kickoff the lookup refuses to read the current report (R03).
+    const historicalReading = await evidence.injuryFor('Kansas City Chiefs', 'Patrick Mahomes', Date.parse('2026-11-15T18:00:00Z'));
+    assert.equal(historicalReading.state, 'unavailable');
+    assert.match(historicalReading.reason ?? '', /historical report was not captured/);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test('an unmatched team and a real report keep their injury states apart (R02)', async () => {
+  const original = globalThis.fetch;
+  const playerRow = (name: string, status: string) => ({
+    athlete: { displayName: name, position: { abbreviation: 'QB' } },
+    status,
+    details: { type: 'Ankle' },
+  });
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url.includes('/schedule')) {
+      return new Response(JSON.stringify({ events: [] }));
+    }
+    if (url.includes('/injuries')) {
+      return new Response(JSON.stringify({
+        injuries: [{
+          displayName: 'Kansas City Chiefs',
+          injuries: [playerRow('Patrick Mahomes', 'Questionable')],
+        }],
+      }));
+    }
+    if (url.includes('/teams')) {
+      const body = {
+        sports: [{
+          leagues: [{
+            teams: [{
+              team: { displayName: 'Kansas City Chiefs', abbreviation: 'KC', id: '1', shortDisplayName: 'Chiefs' },
+            }],
+          }],
+        }],
+      };
+      return new Response(JSON.stringify(body));
+    }
+    throw new Error(`unexpected ${url}`);
+  };
+  try {
+    const evidence = createEvidence('https://example.test/states', NFL_EVIDENCE);
+    // A team with no ESPN match cannot borrow a clean report.
+    const unmatched = await evidence.injuryFor('Nowhere United', 'Patrick Mahomes');
+    assert.equal(unmatched.state, 'unmatched');
+    const matched = await evidence.injuryFor('Kansas City Chiefs', 'Patrick Mahomes');
+    assert.equal(matched.state, 'ok');
+    assert.equal(matched.text, 'Questionable (Ankle)');
+    // A successful report that does not list the player is the only clean state.
+    const notListed = await evidence.injuryFor('Kansas City Chiefs', 'Other Player');
+    assert.equal(notListed.state, 'notListed');
+    const brief = await evidence.getBrief({
+      team: 'Kansas City Chiefs',
+      opponent: 'Nowhere United',
+      home: true,
+      commence: '2026-11-15T18:00:00Z',
+    });
+    assert.match(brief.text, /Patrick Mahomes \(QB\) Questionable, Ankle/);
+    assert.match(brief.text, /could not be matched to Nowhere United, so injury status is unknown/);
+    assert.equal(brief.opponent.injury, 'injury report unavailable (no ESPN team match)');
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test('the game evidence states the fixture, never the proposed outcome (R01)', async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url.includes('/injuries')) return new Response(JSON.stringify({ items: [] }));
+    if (url.includes('/teams')) {
+      const body = {
+        sports: [{
+          leagues: [{
+            teams: [
+              { team: { displayName: 'Kansas City Chiefs', abbreviation: 'KC', id: '1', shortDisplayName: 'Chiefs' } },
+              { team: { displayName: 'Buffalo Bills', abbreviation: 'BUF', id: '2', shortDisplayName: 'Bills' } },
+            ],
+          }],
+        }],
+      };
+      return new Response(JSON.stringify(body));
+    }
+    if (url.includes('/schedule')) return new Response(JSON.stringify({ items: [] }));
+    throw new Error(`unexpected ${url}`);
+  };
+  try {
+    const evidence = createEvidence('https://example.test/factual', NFL_EVIDENCE);
+    const brief = await evidence.getBrief({
+      team: 'Kansas City Chiefs',
+      opponent: 'Buffalo Bills',
+      home: true,
+      commence: '2026-11-15T18:00:00Z',
+    });
+    assert.match(brief.text, /Kansas City Chiefs hosting Buffalo Bills\. Kickoff/);
+    assert.doesNotMatch(brief.text, /to win|to cover|will win/);
   } finally {
     globalThis.fetch = original;
   }
@@ -378,8 +518,78 @@ test('one Autojev failure leaves the other claim', async () => {
   }
 });
 
-test('three Autojev failures stop the rest of the checks', async () => {
+test('an invalid Autojev probability or a disagreeing choice is a contract failure (R10)', async () => {
+  const previousUrl = process.env.AUTOJEV_URL;
+  const previousKey = process.env.AUTOJEV_API_KEY;
   const original = globalThis.fetch;
+  process.env.AUTOJEV_URL = 'http://100.64.0.8/v1';
+  process.env.AUTOJEV_API_KEY = 'test-key';
+  selectDecisionModel('tail-jev');
+  const answers: unknown[] = [
+    // Over one, negative, NaN mass, and a choice that is not the maximum.
+    { choice: 'supported', probabilities: { supported: 1.2, contradicted: -0.1, unsupported: -0.1 } },
+    { choice: 'supported', probabilities: { supported: 0.6, contradicted: 0.5, unsupported: -0.1 } },
+    { choice: 'supported', probabilities: { supported: 0.9, contradicted: 0.05, unsupported: 0.02 } },
+    { choice: 'contradicted', probabilities: { supported: 0.9, contradicted: 0.05, unsupported: 0.05 } },
+    { choice: 'supported', probabilities: { supported: 0.9, contradicted: 0.05, unsupported: 0.05, extra: 0.0 } },
+    { choice: 'supported', probabilities: { supported: 0.6, contradicted: 0.3, unsupported: 0.1 } },
+  ];
+  let calls = 0;
+  globalThis.fetch = async () => Response.json({ answers: { answer: answers[calls++] } });
+  try {
+    for (let index = 0; index < answers.length - 1; index++) {
+      const result = await verify({ claims: [{ id: `a${index}`, claim: 'Chiefs win.', evidence: 'Chiefs are 8-2.' }], minConfidence: 0.8 });
+      assert.equal(result.checks.length, 0, `case ${index} must not produce a check`);
+      assert.match(result.problem ?? '', /Autojev decide/);
+    }
+    // The last case is a valid distribution: it produces a check, and the
+    // 0.60 support is a review, not a ready take.
+    const valid = await verify({ claims: [{ id: 'ok', claim: 'Chiefs win.', evidence: 'Chiefs are 8-2.' }], minConfidence: 0.8 });
+    assert.equal(valid.checks.length, 1);
+    assert.equal(valid.checks[0]?.verdict, 'supported');
+    assert.equal(valid.checks[0]?.confidence, 0.6);
+    assert.equal(valid.checks[0]?.status, 'review');
+    // The batch contracts sit before any provider call.
+    await assert.rejects(verify({ claims: [], minConfidence: 0.8 }), /at least one claim/);
+    const claims = Array.from({ length: 101 }, (_, index) => ({ id: `c${index}`, claim: 'x', evidence: 'y' }));
+    await assert.rejects(verify({ claims, minConfidence: 0.8 }), /at most 100 claims/);
+  } finally {
+    globalThis.fetch = original;
+    selectDecisionModel('jev');
+    if (previousUrl == null) delete process.env.AUTOJEV_URL;
+    else process.env.AUTOJEV_URL = previousUrl;
+    if (previousKey == null) delete process.env.AUTOJEV_API_KEY;
+    else process.env.AUTOJEV_API_KEY = previousKey;
+  }
+});
+
+test('a provider error is scrubbed of the endpoint and key at the first boundary (R11)', async () => {
+  const previousUrl = process.env.AUTOJEV_URL;
+  const previousKey = process.env.AUTOJEV_API_KEY;
+  const original = globalThis.fetch;
+  process.env.AUTOJEV_URL = 'http://100.64.0.99:8443/v1';
+  process.env.AUTOJEV_API_KEY = 'synthetic-autojev-key-do-not-leak';
+  selectDecisionModel('tail-jev');
+  const leak = 'POST http://100.64.0.99:8443/v1/systemone Authorization=Bearer synthetic-autojev-key-do-not-leak body {"apiKey":"synthetic-autojev-key-do-not-leak"} <html>down</html>';
+  globalThis.fetch = async () => new Response(leak, { status: 502 });
+  try {
+    const result = await verify({ claims: [{ id: 'a', claim: 'Chiefs win.', evidence: 'Chiefs are 8-2.' }], minConfidence: 0.8 });
+    assert.equal(result.checks.length, 0);
+    const problem = result.problem ?? '';
+    assert.doesNotMatch(problem, /100\.64\.0\.99|8443|synthetic-autojev-key-do-not-leak/);
+    assert.match(problem, /AUTOJEV_URL/);
+    assert.match(problem, /AUTOJEV_API_KEY/);
+  } finally {
+    globalThis.fetch = original;
+    selectDecisionModel('jev');
+    if (previousUrl == null) delete process.env.AUTOJEV_URL;
+    else process.env.AUTOJEV_URL = previousUrl;
+    if (previousKey == null) delete process.env.AUTOJEV_API_KEY;
+    else process.env.AUTOJEV_API_KEY = previousKey;
+  }
+});
+
+test('three Autojev failures stop the rest of the checks', async () => {  const original = globalThis.fetch;
   const previousUrl = process.env.AUTOJEV_URL;
   const previousKey = process.env.AUTOJEV_API_KEY;
   let calls = 0;
@@ -1357,7 +1567,9 @@ test('a Formula 1 brief uses championship points from the last five races', () =
   const text = describeDriver('Max Verstappen', line ?? undefined, 'to finish top 2', 'Las Vegas Grand Prix');
   assert.match(text, /P2 in the 2026 championship with 279 points/);
   assert.match(text, /15, 25, and DNF points/);
-  assert.match(text, /to finish top 2 at the Las Vegas Grand Prix/);
+  // The evidence states the race, never the proposed finish (R01).
+  assert.match(text, /The race is the Las Vegas Grand Prix/);
+  assert.doesNotMatch(text, /to finish top 2|to win/);
   assert.match(describeDriver('Oscar Piastri', undefined, 'to win the race', 'Las Vegas Grand Prix'), /no 2026 championship line/);
 });
 
@@ -2467,7 +2679,7 @@ test('a bad slate date prints one line', async () => {
     });
   });
   assert.equal(code, 1);
-  assert.match(err, /Date must be YYYY-MM-DD\./);
+  assert.match(err, /Date must be a real YYYY-MM-DD day\./);
   assert.equal(err.includes('at readStartArgs'), false);
 });
 
@@ -2496,7 +2708,7 @@ test('a featured hockey extra can be priced under 0.60', async () => {
       match: (team, player) => ({ id: player, name: player, pos: player.includes('Swayman') ? 'G' : 'C', team }),
       failed: [],
     }),
-    injuryFor: async () => null,
+    injuryFor: async () => ({ state: 'notListed', text: null, reason: null }),
     recentStat: async () => () => 'no recent games',
     realExtra: nhlRealExtra,
     featureExtra: (option, featured) => featured.has(nameKey(option.ref.name)) || (option.ref.pos === 'G' && option.market === 'player_total_saves'),
@@ -2582,7 +2794,7 @@ test('a supported prop under 0.80 says Lean', async () => {
       match: (team, player) => ({ id: player, name: player, pos: 'QB', team }),
       failed: [],
     }),
-    injuryFor: async () => null,
+    injuryFor: async () => ({ state: 'notListed', text: null, reason: null }),
     recentStat: async () => () => 'no recent games',
     realExtra: () => false,
     featureExtra: () => false,
@@ -2618,6 +2830,558 @@ test('a supported prop under 0.80 says Lean', async () => {
     assert.match(slip, /^Lean /);
   } finally {
     setOddsReplay(null);
+    if (previousDir == null) delete process.env.ODDS_CACHE_DIR;
+    else process.env.ODDS_CACHE_DIR = previousDir;
+    if (previousSource == null) delete process.env.ODDS_SOURCE;
+    else process.env.ODDS_SOURCE = previousSource;
+    if (previousCache == null) delete process.env.ODDS_CACHE;
+    else process.env.ODDS_CACHE = previousCache;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a decision input hash covers the provider, the prompt, the claim, and the evidence (R13)', () => {
+  const base = {
+    id: 'a:Team',
+    eventId: 'a',
+    market: 'moneyline' as const,
+    matchup: 'Team at Team Opp',
+    team: 'Team',
+    opponent: 'Team Opp',
+    player: null,
+    side: null,
+    point: null,
+    kickoff: '2026-12-05T18:00:00Z',
+    book: 'FanDuel',
+    americanPrice: -200,
+    implied: 2 / 3,
+    action: 'take' as const,
+    actionLabel: 'Ready 0.90',
+    slip: 'Take Team -200',
+    comment: 'c',
+    relevance: 0.9,
+    verdict: 'supported' as const,
+    confidence: 0.9,
+    eligibility: 'e',
+    warning: null,
+    provider: 'jev',
+    promptVersion: DECISION_PROMPT_VERSION,
+  };
+  const first = decisionRecord({ ...base, evidence: 'evidence text', claim: 'Team wins' });
+  const same = decisionRecord({ ...base, evidence: 'evidence text', claim: 'Team wins' });
+  const otherClaim = decisionRecord({ ...base, evidence: 'evidence text', claim: 'Team loses' });
+  const otherEvidence = decisionRecord({ ...base, evidence: 'other evidence', claim: 'Team wins' });
+  assert.equal(first.inputHash, same.inputHash);
+  assert.notEqual(first.inputHash, otherClaim.inputHash);
+  assert.notEqual(first.inputHash, otherEvidence.inputHash);
+  // The input hash is not the evidence hash: the claim and the prompt ride in it too.
+  assert.notEqual(first.inputHash, first.evidenceHash);
+  assert.ok(first.evidenceHash);
+});
+
+test('a saved file with an unreadable decision row fails with a clear invalid-saved-slate error (R13)', () => {
+  const decision = {
+    id: 'a:Team',
+    eventId: 'a',
+    market: 'moneyline',
+    matchup: 'Team at Team Opp',
+    team: 'Team',
+    opponent: 'Team Opp',
+    player: null,
+    side: null,
+    point: null,
+    kickoff: '2026-12-05T18:00:00Z',
+    book: 'FanDuel',
+    americanPrice: -200,
+    implied: 2 / 3,
+    action: 'take',
+    actionLabel: 'Ready 0.90',
+    slip: 'Take Team -200',
+    comment: 'c',
+    relevance: 0.9,
+    verdict: 'supported',
+    confidence: 0.9,
+    eligibility: 'e',
+    evidenceHash: 'aaaa1111',
+    warning: null,
+  };
+  const good = loadSavedSlate({ savedAt: '2026-12-03T20:00:00.000Z', groups: [], sports: [{ label: 'Football', leagues: [{ label: 'NFL', games: { title: 'NFL', groups: [], decisions: [decision] }, props: { title: 'Props', groups: [] } }] }] });
+  assert.equal(good.ok, true);
+  const bad = loadSavedSlate({ savedAt: '2026-12-03T20:00:00.000Z', groups: [], sports: [{ label: 'Football', leagues: [{ label: 'NFL', games: { title: 'NFL', groups: [], decisions: [{ ...decision, confidence: 'high' }] }, props: { title: 'Props', groups: [] } }] }] });
+  assert.equal(bad.ok, false);
+  if (bad.ok) return;
+  assert.match(bad.message, /Invalid saved slate/);
+  const badProbability = loadSavedSlate({ savedAt: '2026-12-03T20:00:00.000Z', groups: [], sports: [{ label: 'Football', leagues: [{ label: 'NFL', games: { title: 'NFL', groups: [], decisions: [{ ...decision, probabilities: { supported: 'x' } }] }, props: { title: 'Props', groups: [] } }] }] });
+  assert.equal(badProbability.ok, false);
+});
+
+test('npm run view fails with a clear invalid-saved-slate error, not No saved slate (R13)', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-view-`);
+  try {
+    const bad = `${dir}/bad.json`;
+    await writeFile(bad, '{"savedAt":"2026-12-03T20:00:00.000Z","groups":"broken"}');
+    await assert.rejects(readSavedSlateFile(bad), /Invalid saved slate at .*: Invalid saved slate: the game rows are unreadable/);
+    const junk = `${dir}/junk.json`;
+    await writeFile(junk, '{not json');
+    await assert.rejects(readSavedSlateFile(junk), /Invalid saved slate at .*: the file is not valid JSON/);
+    await assert.rejects(readSavedSlateFile(`${dir}/absent.json`), /No saved slate at/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a failed roster or injury read never reads clean in the props rows (R02)', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-r02-`);
+  const previousDir = process.env.ODDS_CACHE_DIR;
+  const previousSource = process.env.ODDS_SOURCE;
+  const previousCache = process.env.ODDS_CACHE;
+  const markets = ['player_anytime_td'];
+  const yes = {
+    slip: (who: string, price: string) => `Take ${who} anytime TD ${price}`,
+    thing: 'anytime touchdown',
+    claim: (player: string, opponent: string, when: string) => `${player} scores a touchdown against ${opponent} on ${when}.`,
+  };
+  const profile: PropProfile = {
+    sport: 'americanfootball_nfl',
+    markets,
+    core: [{ market: 'player_anytime_td', label: 'Anytime TD', phrase: 'touchdowns', stat: 'touchdowns', yes }],
+    extra: [],
+    title: 'Props',
+    note: 'Props.',
+    loadRosters: async () => ({
+      match: (team, player) => team === 'Broken Club' ? { id: player, name: player, pos: 'QB', team } : null,
+      failed: ['Away Club'],
+    }),
+    injuryFor: async () => ({ state: 'unavailable', text: null, reason: 'ESPN /injuries returned 503' }),
+    recentStat: async () => () => 'no recent games',
+    realExtra: () => false,
+    featureExtra: () => false,
+  };
+  process.env.ODDS_CACHE_DIR = dir;
+  process.env.ODDS_CACHE = '1';
+  process.env.ODDS_SOURCE = 'the-odds-api';
+  setOddsReplay(null);
+  try {
+    const url = `https://api.the-odds-api.com/v4/sports/americanfootball_nfl/events/r02/odds?regions=us&oddsFormat=american&markets=${markets.join(',')}`;
+    const { hash, request } = oddsRequestKey(url);
+    await writeFile(`${dir}/${hash}.json`, `${JSON.stringify({
+      savedAt: new Date().toISOString(),
+      remaining: null,
+      request,
+      body: {
+        id: 'r02',
+        commence_time: '2026-11-21T23:00:00Z',
+        home_team: 'Broken Club',
+        away_team: 'Away Club',
+        bookmakers: [{
+          key: 'fanduel',
+          markets: [{ key: 'player_anytime_td', outcomes: [{ name: 'Yes', description: 'Patrick Mahomes', price: -150 }] }],
+        }],
+      },
+    })}\n`);
+    const loaded = await loadPropBoard([
+      { eventId: 'r02', home: 'Broken Club', away: 'Away Club', commence: '2026-11-21T23:00:00Z', homeImplied: 0.6, awayImplied: 0.4 },
+    ], profile);
+    const board = await loaded.finish([]);
+    const rows = board.groups.flat();
+    // The failed roster read is not a claim that the book posted no player.
+    assert.ok(rows.some((row) => row[6]?.includes('roster was unavailable on ESPN')));
+    assert.equal(rows.some((row) => row[6]?.includes('No line was posted')), false);
+    // The prop decision carries the injury warning instead of a clean bill of health.
+    const decisions = board.decisions ?? [];
+    for (const decision of decisions) {
+      if (decision.action !== 'no-line') {
+        assert.equal(decision.slip.includes('is not listed Out, Doubtful'), false);
+      }
+    }
+    assert.ok(decisions.some((decision) => decision.warning?.includes('Injury report unavailable (ESPN /injuries returned 503)')));
+  } finally {
+    setOddsReplay(null);
+    if (previousDir == null) delete process.env.ODDS_CACHE_DIR;
+    else process.env.ODDS_CACHE_DIR = previousDir;
+    if (previousSource == null) delete process.env.ODDS_SOURCE;
+    else process.env.ODDS_SOURCE = previousSource;
+    if (previousCache == null) delete process.env.ODDS_CACHE;
+    else process.env.ODDS_CACHE = previousCache;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('historical evidence stops at the kickoff: a Nov 21 result never reaches a Nov 15 event (R03)', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-r03-`);
+  const previousCache = process.env.ESPN_CACHE_DIR;
+  const original = globalThis.fetch;
+  process.env.ESPN_CACHE_DIR = dir;
+  try {
+    const kickoff = Date.parse('2026-11-15T18:00:00Z');
+    const gamelog = 'https://site.web.api.espn.com/apis/common/v3/sports/football/nfl/athletes/r03/gamelog';
+    const body = {
+      names: ['rushingYards'],
+      seasonTypes: [{
+        displayName: '2026 Regular Season',
+        categories: [{
+          events: [
+            { eventId: '1', stats: ['80'] },
+            { eventId: '2', stats: ['150'] },
+            { eventId: '3', stats: ['99'] },
+          ],
+        }],
+      }],
+      events: {
+        1: { gameDate: '2026-11-08T18:00:00Z' },
+        2: { gameDate: '2026-11-21T18:00:00Z' },
+        3: { gameDate: '2026-11-15T18:00:00Z' },
+      },
+    };
+    await writeEspnCache(gamelog, body);
+    const players = createPlayers({
+      rosterBase: 'https://stub/r03',
+      gamelogBase: 'https://site.web.api.espn.com/apis/common/v3/sports/football/nfl/athletes',
+      teamPath: async () => 'r03',
+      seasonLabel: '2026 regular-season',
+    });
+    const player = { id: 'r03', name: 'Test Player', pos: 'RB', team: 'Test Club' };
+    const line = await players.recentStat(player, 'rushingYards', 'rushing yards', kickoff);
+    // The Nov 8 row is the only history: Nov 15 (the kickoff itself) and Nov 21 are out.
+    assert.match(line('over', 50), /1 of 1 over 50/);
+    assert.match(line('over', 50) ?? '', /oldest first: 80 rushing yards \(average 80\.0/);
+    // No cutoff keeps the old whole-season read.
+    const uncapped = await players.recentStat(player, 'rushingYards', 'rushing yards');
+    assert.match(uncapped('over', 50), /3 of 3 over 50/);
+
+    // A schedule game after the kickoff does not count toward the record either.
+    const scheduleUrl = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/kc/schedule';
+    const game = (id: string, date: string, ours: number, theirs: number) => ({
+      date,
+      seasonType: { type: 2 },
+      competitions: [{
+        status: { type: { completed: true } },
+        competitors: [
+          { homeAway: 'home', team: { abbreviation: 'KC', id: '1' }, score: String(ours), winner: ours > theirs },
+          { homeAway: 'away', team: { abbreviation: 'OPP', id: '9' }, score: String(theirs), winner: theirs > ours },
+        ],
+      }],
+    });
+    const schedule = {
+      events: [
+        game('1', '2026-11-08T18:00:00Z', 30, 10),
+        game('2', '2026-11-21T18:00:00Z', 3, 45),
+        game('3', '2026-11-15T18:00:00Z', 0, 0),
+      ],
+    };
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.endsWith('/schedule')) return new Response(JSON.stringify(schedule));
+      if (url.includes('/teams')) {
+        return new Response(JSON.stringify({
+          sports: [{ leagues: [{ teams: [{ team: { displayName: 'Kansas City Chiefs', abbreviation: 'KC', id: '1', shortDisplayName: 'Chiefs' } }] }] }],
+        }));
+      }
+      if (url.includes('/injuries')) return new Response(JSON.stringify({ injuries: [] }));
+      throw new Error(`unexpected ${url}`);
+    };
+    const evidence = createEvidence('https://example.test/r03', NFL_EVIDENCE);
+    const brief = await evidence.getBrief({
+      team: 'Kansas City Chiefs',
+      opponent: 'Buffalo Bills',
+      home: true,
+      commence: '2026-11-15T18:00:00Z',
+    });
+    // Only the Nov 8 win counts: 1-0, not 1-1-1, and the tied kickoff game is out.
+    assert.match(brief.text, /1-0/);
+    assert.equal(brief.text.includes('1-1-1'), false);
+    // The kickoff is in the past, so injury evidence is labeled as not captured.
+    assert.match(brief.text, /Historical injury evidence was not captured/);
+  } finally {
+    globalThis.fetch = original;
+    if (previousCache == null) delete process.env.ESPN_CACHE_DIR;
+    else process.env.ESPN_CACHE_DIR = previousCache;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a second run in one process rechecks expired injuries and prior failures (R04)', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-r04-`);
+  const previousCache = process.env.ESPN_CACHE_DIR;
+  const original = globalThis.fetch;
+  process.env.ESPN_CACHE_DIR = dir;
+  let injuriesStatus = 500;
+  let injuriesCalls = 0;
+  const playerRow = (name: string, status: string) => ({
+    athlete: { displayName: name, position: { abbreviation: 'QB' } },
+    status,
+    details: { type: 'Ankle' },
+  });
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url.endsWith('/schedule')) return new Response(JSON.stringify({ events: [] }));
+    if (url.includes('/injuries')) {
+      injuriesCalls += 1;
+      if (injuriesStatus !== 200) return new Response('no', { status: injuriesStatus });
+      return new Response(JSON.stringify({
+        injuries: [{ displayName: 'Kansas City Chiefs', injuries: [playerRow('Patrick Mahomes', 'Questionable')] }],
+      }));
+    }
+    if (url.includes('/teams')) {
+      return new Response(JSON.stringify({
+        sports: [{ leagues: [{ teams: [{ team: { displayName: 'Kansas City Chiefs', abbreviation: 'KC', id: '1', shortDisplayName: 'Chiefs' } }] }] }],
+      }));
+    }
+    throw new Error(`unexpected ${url}`);
+  };
+  const kickoff = Date.now() + 24 * 60 * 60 * 1000;
+  try {
+    const base = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl-r04';
+    const evidence = createEvidence(base, NFL_EVIDENCE);
+    const brief = { team: 'Kansas City Chiefs', opponent: 'Buffalo Bills', home: true, commence: new Date(kickoff).toISOString() };
+    // Run one: the injury read fails and the brief says so.
+    const failed = await evidence.getBrief(brief);
+    assert.match(failed.pick.injury, /injury report unavailable/);
+    assert.equal(injuriesCalls, 1);
+    // A second run in the same process: the memoized failed read is gone, so
+    // the run rechecks and recovers.
+    resetEvidenceCaches();
+    injuriesStatus = 200;
+    const recovered = await evidence.getBrief(brief);
+    assert.match(recovered.pick.injury, /uestionable/i);
+    assert.equal(injuriesCalls, 2);
+    // A third run reuses the still-fresh disk entry instead of refetching.
+    resetEvidenceCaches();
+    const reused = await evidence.getBrief(brief);
+    assert.match(reused.pick.injury, /uestionable/i);
+    assert.equal(injuriesCalls, 2);
+    // After the injury TTL passes, a new run rechecks the network: backdate
+    // the stored entry just past the three-hour injury TTL.
+    const injuriesUrl = `${base}/injuries`;
+    const saved = Date.now() - ESPN_INJURY_HOURS * 3_600_000 - 1;
+    await writeEspnCache(injuriesUrl, { injuries: [] }, new Date(saved).toISOString());
+    resetEvidenceCaches();
+    injuriesStatus = 500;
+    const refetched = await evidence.getBrief(brief);
+    assert.equal(injuriesCalls, 3);
+    assert.match(refetched.pick.injury, /injury report unavailable/);
+  } finally {
+    globalThis.fetch = original;
+    if (previousCache == null) delete process.env.ESPN_CACHE_DIR;
+    else process.env.ESPN_CACHE_DIR = previousCache;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('player, FotMob, and F1 memoization reset with the run (R04)', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-r04b-`);
+  const previousCache = process.env.ESPN_CACHE_DIR;
+  const original = globalThis.fetch;
+  process.env.ESPN_CACHE_DIR = dir;
+  try {
+    // Players: a failed roster memoized in run one is retried in run two.
+    const players = createPlayers({
+      rosterBase: 'https://stub/r04-roster',
+      gamelogBase: 'https://stub/r04-log',
+      teamPath: async () => 'kc',
+      seasonLabel: '2026',
+    });
+    let rosterStatus = 500;
+    let rosterCalls = 0;
+    globalThis.fetch = async () => {
+      rosterCalls += 1;
+      if (rosterStatus !== 200) return new Response('no', { status: rosterStatus });
+      return new Response(JSON.stringify({ athletes: [{ items: [{ displayName: 'Test Player', id: '9', position: { abbreviation: 'QB' } }] }] }));
+    };
+    const roster = await players.loadRosters(['Kansas City Chiefs']);
+    assert.deepEqual(roster.failed, ['Kansas City Chiefs']);
+    resetEvidenceCaches();
+    rosterStatus = 200;
+    const again = await players.loadRosters(['Kansas City Chiefs']);
+    assert.equal(again.failed.length, 0);
+    assert.equal(rosterCalls, 2);
+    // The gamelog read goes through the same memoization: a first fetch here,
+    // and the stub counts every ESPN call, so this is call 3.
+    const line = await players.recentStat({ id: 'x', name: 'P', pos: 'QB', team: 'T' }, 'rushingYards', 'rushing yards');
+    assert.equal(typeof line, 'function');
+    assert.equal(rosterCalls, 3);
+    resetEvidenceCaches();
+  } finally {
+    globalThis.fetch = original;
+    if (previousCache == null) delete process.env.ESPN_CACHE_DIR;
+    else process.env.ESPN_CACHE_DIR = previousCache;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('alias spellings, swapped sides, and dates keep one canonical event identity (R07)', () => {
+  const game = (id: string, home: string, away: string, time: string, book: string) => ({
+    id,
+    commence_time: time,
+    home_team: home,
+    away_team: away,
+    bookmakers: [{
+      key: book,
+      markets: [{ key: 'h2h', outcomes: [{ name: home, price: -150 }, { name: away, price: 130 }] }],
+    }],
+  });
+  const wednesday = '2026-11-18T01:00:00Z';
+  const saturday = '2026-11-21T01:00:00Z';
+  // One game spelled two ways merges into one event that keeps both books.
+  const aliases = mergeBookEvents([
+    { source: 'fanduel', events: [game('fd1', 'LA Clippers', 'Sacramento Kings', wednesday, 'fanduel')] },
+    { source: 'draftkings', events: [game('dk1', 'Los Angeles Clippers', 'Sacramento Kings', wednesday, 'draftkings')] },
+  ]);
+  assert.equal(aliases.length, 1);
+  assert.deepEqual(aliases[0]?.bookmakers.map((book) => book.key).sort(), ['draftkings', 'fanduel']);
+  // Swapped home/away ordering is still the same event.
+  const swapped = mergeBookEvents([
+    { source: 'fanduel', events: [game('fd2', 'Sacramento Kings', 'LA Clippers', wednesday, 'fanduel')] },
+    { source: 'draftkings', events: [game('dk2', 'Los Angeles Clippers', 'Sacramento Kings', wednesday, 'draftkings')] },
+  ]);
+  assert.equal(swapped.length, 1);
+  // The same two teams on two dates are two events, never one bucket.
+  const twoDays = mergeBookEvents([
+    { source: 'fanduel', events: [game('fd3', 'LA Clippers', 'Sacramento Kings', wednesday, 'fanduel')] },
+    { source: 'draftkings', events: [game('dk3', 'Los Angeles Clippers', 'Sacramento Kings', saturday, 'draftkings')] },
+  ]);
+  assert.equal(twoDays.length, 2);
+  // The identity is order-independent and alias-folded.
+  assert.equal(eventKeyOf('basketball_nba', { home_team: 'LA Clippers', away_team: 'Sacramento Kings', commence_time: wednesday }),
+    eventKeyOf('basketball_nba', { home_team: 'Sacramento Kings', away_team: 'Los Angeles Clippers', commence_time: wednesday }));
+  assert.notEqual(
+    eventKeyOf('basketball_nba', { home_team: 'LA Clippers', away_team: 'Sacramento Kings', commence_time: wednesday }),
+    eventKeyOf('basketball_nhl', { home_team: 'LA Clippers', away_team: 'Sacramento Kings', commence_time: wednesday }),
+  );
+});
+
+test('domain values are validated, not only object shape (R08)', () => {
+  const book = (outcomes: unknown[]) => [{
+    key: 'fanduel',
+    markets: [{ key: 'h2h', outcomes }],
+  }];
+  // A price of 0, a magnitude under 100, or a non-finite price reads as a
+  // near-certain win, so the body is corrupt.
+  for (const price of [0, 1, -1, 50, -99, Number.POSITIVE_INFINITY, Number.NaN]) {
+    assert.throws(() => parseOddsBody([oddsGame('bad-price', book([{ name: 'Home', price }]))]), /unexpected payload/);
+  }
+  // A kickoff that is not a real instant poisons every window check.
+  const badTime = oddsGame('bad-time');
+  (badTime as { commence_time: string }).commence_time = 'not-a-date';
+  assert.throws(() => parseOddsBody([badTime]), /unexpected payload/);
+  // A duplicated home outcome and a spread paired with itself are corrupt.
+  assert.throws(() => parseOddsBody([oddsGame('dup-home', book([
+    { name: 'Home', price: -150 }, { name: 'Home', price: 130 },
+  ]))]), /unexpected payload/);
+  assert.throws(() => parseOddsBody([oddsGame('self-spread', [{
+    key: 'fanduel',
+    markets: [{ key: 'spreads', outcomes: [
+      { name: 'Home', price: -110, point: -6.5 }, { name: 'Home', price: -110, point: 6.5 },
+    ] }],
+  }])]), /unexpected payload/);
+  // Alternate lines live in separate market rows and stay valid.
+  assert.doesNotThrow(() => parseOddsBody([oddsGame('alternates', [
+    {
+      key: 'fanduel',
+      markets: [
+        { key: 'player_points', outcomes: [{ name: 'Over', description: 'A Player', price: -110, point: 20.5 }] },
+        { key: 'player_points', outcomes: [{ name: 'Over', description: 'A Player', price: 120, point: 22.5 }] },
+      ],
+    },
+  ])]));
+});
+
+test('americanPrice drops prices below the American floor (R08)', async () => {
+  const { americanPrice } = await import('../odds/http.js');
+  assert.equal(americanPrice(0), null);
+  assert.equal(americanPrice(50), null);
+  assert.equal(americanPrice(-30), null);
+  assert.equal(americanPrice('EVEN'), null);
+  assert.equal(americanPrice(-110), -110);
+  assert.equal(americanPrice(100), 100);
+  assert.equal(americanPrice('+105'), 105);
+  assert.equal(americanPrice('\u2212150'), -150);
+});
+
+test('a corrupt replay save reports the cache and never fetches (R08)', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-replay-`);
+  const previousDir = process.env.ODDS_CACHE_DIR;
+  const previousSource = process.env.ODDS_SOURCE;
+  const original = globalThis.fetch;
+  process.env.ODDS_CACHE_DIR = dir;
+  process.env.ODDS_SOURCE = 'the-odds-api';
+  let fetched = 0;
+  globalThis.fetch = async () => {
+    fetched += 1;
+    throw new Error('odds fetch should not run');
+  };
+  const url = 'https://api.the-odds-api.com/v4/sports/icehockey_nhl/odds?regions=us&markets=h2h';
+  try {
+    await writeOdds(dir, url, new Date().toISOString(), { nope: true });
+    setOddsReplay(easternDay(new Date().toISOString()));
+    await assert.rejects(oddsGet(url), /corrupt/);
+    await assert.rejects(oddsGet(url), /unexpected payload/);
+    assert.equal(fetched, 0);
+  } finally {
+    setOddsReplay(null);
+    globalThis.fetch = original;
+    if (previousDir == null) delete process.env.ODDS_CACHE_DIR;
+    else process.env.ODDS_CACHE_DIR = previousDir;
+    if (previousSource == null) delete process.env.ODDS_SOURCE;
+    else process.env.ODDS_SOURCE = previousSource;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a malformed favored book loses to a valid later book (R08)', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-r08b-`);
+  const previousDir = process.env.ODDS_CACHE_DIR;
+  const previousSource = process.env.ODDS_SOURCE;
+  const previousCache = process.env.ODDS_CACHE;
+  const original = globalThis.fetch;
+  const game = {
+    id: 'mlb-8',
+    startDate: '2026-11-21T18:00:00Z',
+    fixtureType: 'PairGame',
+    stage: 'PreMatch',
+    isOpenForBetting: true,
+    competition: { name: { value: 'MLB' } },
+    participants: [
+      { name: { value: 'New York Yankees' }, properties: { type: 'HomeTeam' } },
+      { name: { value: 'Boston Red Sox' }, properties: { type: 'AwayTeam' } },
+    ],
+    optionMarkets: [{
+      name: { value: 'Moneyline' },
+      parameters: [
+        { key: 'MarketType', value: '2way' },
+        { key: 'Period', value: 'FullTime' },
+      ],
+      options: [
+        { name: { value: 'New York Yankees' }, price: { americanOdds: -150 }, status: 'Visible' },
+        { name: { value: 'Boston Red Sox' }, price: { americanOdds: 130 }, status: 'Visible' },
+      ],
+    }],
+  };
+  const url = 'https://api.the-odds-api.com/v4/sports/baseball_mlb/odds?regions=us&markets=h2h&oddsFormat=american';
+  process.env.ODDS_CACHE_DIR = dir;
+  process.env.ODDS_CACHE = '1';
+  delete process.env.ODDS_SOURCE;
+  globalThis.fetch = async (input) => {
+    const target = String(input);
+    // FanDuel answers with garbage; every other host is refused.
+    if (target.includes('fanduel')) return new Response('<html>no</html>');
+    throw new Error('book refused');
+  };
+  try {
+    holdBetMgmSport('23', [game]);
+    const result = await oddsGet(url);
+    const body = result.body as { id?: string }[];
+    // The valid later book still prices the slate.
+    assert.equal(Array.isArray(body), true);
+    assert.match(body[0]?.id ?? '', /mlb-8/);
+    const notes = (result.omitted ?? []).join(' ');
+    assert.match(notes, /FanDuel/);
+    // The diagnostics stay safe.
+    assert.equal(notes.includes('api.the-odds-api.com'), false);
+  } finally {
+    resetBookReads();
+    setOddsReplay(null);
+    globalThis.fetch = original;
     if (previousDir == null) delete process.env.ODDS_CACHE_DIR;
     else process.env.ODDS_CACHE_DIR = previousDir;
     if (previousSource == null) delete process.env.ODDS_SOURCE;

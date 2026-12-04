@@ -10,6 +10,28 @@ export type SavedTeamMark = {
   logo: string | null;
 };
 
+/** One alternative quote for the same selection, from a book that did not win the row. */
+export type SavedQuoteAlt = {
+  market: 'moneyline' | 'spread' | 'total';
+  side: string;
+  book: string;
+  americanPrice: number;
+  point: number | null;
+};
+
+/** The gate values a decision was judged against. Props skip rerank, so those two stay null there. */
+export type SavedGates = {
+  rerankMin: number | null;
+  topK: number | null;
+  verifyMin: number;
+};
+
+/** Token usage the provider reported. Null when the provider did not report it. */
+export type SavedUsage = {
+  inputTokens: number | null;
+  outputTokens: number | null;
+};
+
 export type SavedDecision = {
   id: string;
   eventId: string;
@@ -39,6 +61,45 @@ export type SavedDecision = {
   teamMark?: SavedTeamMark;
   /** The other side. Absent on an older save, and absent when the row has no opponent. */
   opponentMark?: SavedTeamMark;
+  /**
+   * Provenance recorded since schemaVersion 1. Every field is optional so an
+   * older save still opens, and a row that cannot be judged leaves it off.
+   * No key and no private URL is ever stored here.
+   */
+  sport?: string;
+  league?: string | null;
+  /** When the prices on this row were read. Null when the row has no quote. */
+  quoteAt?: string | null;
+  /** Whether that read came from the odds cache or the book. */
+  quoteState?: 'cached' | 'live' | null;
+  /** Other books' quotes for the same selection, in book order. */
+  quotedAlternatives?: SavedQuoteAlt[];
+  /** When the evidence text was read. Separate from the kickoff and the cutoff. */
+  evidenceObservedAt?: string | null;
+  /** Observations at or after this instant are excluded from the evidence. Null when there is no cutoff. */
+  evidenceCutoff?: string | null;
+  /** Decision model that judged this row: jev or tail-jev. */
+  provider?: string | null;
+  /** The model version the provider returned, when it sent one. */
+  providerModel?: string | null;
+  /** Recipe or prompt version behind the questions. Old decisions do not reuse a new prompt. */
+  promptVersion?: string | null;
+  /** Full verdict probabilities from the verify call. */
+  probabilities?: Record<string, number> | null;
+  /** The probability of the option that was chosen. */
+  chosenProbability?: number | null;
+  /** A separate confidence field the provider sent, when one was sent. Never read as a win probability. */
+  providerConfidence?: number | null;
+  /** Why rerank left the row out: under the 0.60 gate, or outside the top 8. */
+  dropReason?: 'gate' | 'cap' | null;
+  /** The gate values in force when this row was judged. */
+  gates?: SavedGates;
+  /** Hash of the decision inputs: provider, prompt version, claim, and evidence. */
+  inputHash?: string | null;
+  /** How long the provider call that produced this row took. */
+  executionMs?: number | null;
+  /** Token usage the provider reported for this row. */
+  usage?: SavedUsage | null;
 };
 
 export type SavedTicketLeg = {

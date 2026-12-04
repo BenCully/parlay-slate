@@ -6,6 +6,7 @@ import { fadeRise } from '../../motion/animate';
 import { useMotion } from '../../motion/preferences';
 import { SceneHost } from '../../three/SceneHost';
 import { ticketLegId, type SceneHostProps, type TicketSceneData } from '../../three/contract';
+import { ticketKickoff } from '../format';
 import { CrestMark } from './Crest';
 import { resolveCrest } from './crests';
 import styles from './tickets.module.css';
@@ -91,7 +92,7 @@ export function TicketPanel({
                         <CrestMark crests={[resolveCrest(leg.team, sport === 'Formula 1' ? null : league, leg.teamMark ?? null, { formula: sport === 'Formula 1' })]} />
                         <span className={styles.team}>{leg.team}</span>
                       </span>
-                      <span>{[leg.priceText, leg.book, leg.kickoff].filter(Boolean).join(' · ') || 'Quote not recorded'}</span>
+                      <span>{[leg.priceText, leg.book, ticketKickoff(leg)].filter(Boolean).join(' · ') || 'Quote not recorded'}</span>
                     </button>
                   </li>
                 );

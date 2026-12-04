@@ -57,7 +57,8 @@ function renderPage() {
       <MemoryRouter initialEntries={['/runs/new?mode=odds-replay&oddsDay=2026-11-21&source=the-odds-api']}>{children}</MemoryRouter>
     </QueryClientProvider>
   );
-  return render(<NewRunPage />, { wrapper });
+  render(<NewRunPage />, { wrapper });
+  return queryClient;
 }
 
 afterEach(() => {
@@ -95,5 +96,18 @@ describe('NewRunPage', () => {
     await screen.findByRole('heading', { name: 'New run' });
     await user.selectOptions(screen.getByLabelText('Mode'), 'day');
     expect((screen.getByLabelText('Eastern day') as HTMLInputElement).value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it('invalidates bootstrap when a run is accepted', async () => {
+    const user = userEvent.setup();
+    api.bootstrap.mockResolvedValue(caps);
+    api.startRun.mockResolvedValue({ runId: 'run_new0001', status: 'started', eventsUrl: '/events', slateUrl: '/slate' });
+    const queryClient = renderPage();
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    await screen.findByRole('heading', { name: 'New run' });
+    await user.click(screen.getByRole('button', { name: 'Start analysis' }));
+    await vi.waitFor(() => expect(invalidate).toHaveBeenCalled());
+    expect(invalidate).toHaveBeenCalledWith(expect.objectContaining({ queryKey: ['bootstrap'] }));
+    expect(api.startRun).toHaveBeenCalledTimes(1);
   });
 });

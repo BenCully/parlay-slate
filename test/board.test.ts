@@ -6,6 +6,7 @@ import { selectDecisionModel } from '../decisions/judge.js';
 import type { GameBrief, SideBrief } from '../espn/evidence.js';
 import { oddsCacheName, oddsRequestKey, setOddsFresh, setOddsReplay } from '../odds/cache.js';
 import { buildBoard } from '../slate/board.js';
+import { loadSavedSlate } from '../shared/legacy.js';
 import { easternDay, easternRange, oddsStamp } from '../slate/window.js';
 import type { BoardSource } from '../sports/types.js';
 
@@ -110,7 +111,7 @@ test('the favorite gate, the top 8, and the tickets stay at the documented numbe
       answers: {
         answer: {
           choice: verdict,
-          probabilities: { supported, contradicted: 0.05, unsupported: ready || review ? 0.1 : 0.9 },
+          probabilities: { supported, contradicted: 0.05, unsupported: ready || review ? (review ? 0.16 : 0.1) : 0.9 },
         },
       },
     });
@@ -160,11 +161,109 @@ test('the favorite gate, the top 8, and the tickets stay at the documented numbe
     assert.match(slip, /ReadyAlpha/);
     assert.match(slip, /ReadyBravo/);
     assert.equal(slips.some((row) => row.includes('ReviewClub')), false);
+    assert.equal(slips.some((row) => row.includes('PassOne')), false);
     assert.equal(slips.some((row) => row.includes('VigHome') && row.includes('VigAway')), false);
     for (const row of slips) {
       const legs = row.split(' + ');
       assert.equal(new Set(legs).size, legs.length);
     }
+  } finally {
+    selectDecisionModel('jev');
+    setOddsReplay(null);
+    setOddsFresh(false);
+    globalThis.fetch = original;
+    if (previousDir == null) delete process.env.ODDS_CACHE_DIR;
+    else process.env.ODDS_CACHE_DIR = previousDir;
+    if (previousCache == null) delete process.env.ODDS_CACHE;
+    else process.env.ODDS_CACHE = previousCache;
+    if (previousSource == null) delete process.env.ODDS_SOURCE;
+    else process.env.ODDS_SOURCE = previousSource;
+    if (previousUrl == null) delete process.env.AUTOJEV_URL;
+    else process.env.AUTOJEV_URL = previousUrl;
+    if (previousKey == null) delete process.env.AUTOJEV_API_KEY;
+    else process.env.AUTOJEV_API_KEY = previousKey;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a confident verdict against the pick reads Pass, never Ready, and stays out of tickets (R16)', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-r16-`);
+  const previousDir = process.env.ODDS_CACHE_DIR;
+  const previousCache = process.env.ODDS_CACHE;
+  const previousSource = process.env.ODDS_SOURCE;
+  const previousUrl = process.env.AUTOJEV_URL;
+  const previousKey = process.env.AUTOJEV_API_KEY;
+  const original = globalThis.fetch;
+  const kickoff = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const { from, to } = easternRange(easternDay(kickoff));
+  const url = `https://api.the-odds-api.com/v4/sports/americanfootball_nfl/odds?regions=us&markets=h2h,spreads,totals&oddsFormat=american&commenceTimeFrom=${from}&commenceTimeTo=${to}`;
+  process.env.ODDS_CACHE_DIR = dir;
+  process.env.ODDS_CACHE = '1';
+  process.env.ODDS_SOURCE = 'the-odds-api';
+  process.env.AUTOJEV_URL = 'http://stub/v1';
+  process.env.AUTOJEV_API_KEY = 'test-key';
+  setOddsReplay(null);
+  setOddsFresh(false);
+  selectDecisionModel('tail-jev');
+  const game = (id: string, home: string, price: number) => ({
+    id,
+    commence_time: kickoff.toISOString().replace(/\.\d{3}Z$/, 'Z'),
+    home_team: home,
+    away_team: `${home} Opp`,
+    bookmakers: [{
+      key: 'fanduel',
+      markets: [{ key: 'h2h', outcomes: [{ name: home, price }, { name: `${home} Opp`, price: 200 }] }],
+    }],
+  });
+  const key = oddsRequestKey(url);
+  await writeFile(`${dir}/${key.hash}.json`, `${JSON.stringify({
+    savedAt: new Date().toISOString(),
+    remaining: null,
+    request: key.request,
+    body: [game('a', 'TakeClub', -300), game('b', 'PassClub', -300)],
+  })}\n`);
+  globalThis.fetch = async (_input, init) => {
+    const body = JSON.parse(String(init?.body ?? '{}')) as { state?: { item?: string; claim?: string }; questions?: { answer?: { type?: string } } };
+    if (body.questions?.answer?.type === 'noul') {
+      const yes = body.state?.item?.includes('TakeClub') ? 0.99 : 0.98;
+      return Response.json({ answers: { answer: { noul: yes } } });
+    }
+    const ready = (body.state?.claim ?? '').includes('TakeClub');
+    return Response.json({
+      answers: {
+        answer: {
+          choice: ready ? 'supported' : 'unsupported',
+          // An unsupported verdict at 0.95 is still a Pass (R16).
+          probabilities: ready
+            ? { supported: 0.85, contradicted: 0.05, unsupported: 0.1 }
+            : { supported: 0.025, contradicted: 0.025, unsupported: 0.95 },
+        },
+      },
+    });
+  };
+  try {
+    const source: BoardSource = {
+      oddsKey: 'americanfootball_nfl',
+      unit: 'points',
+      query: 'Which NFL team is very likely to win this game?',
+      threeWay: false,
+      shortNames: false,
+      window: async () => ({ from, to, label: 'R16 test' }),
+      getBrief: async (leg) => ({
+        text: `rel=${leg.team === 'TakeClub' ? '0.99' : '0.98'}`,
+        pick: side(leg.team),
+        opponent: side(leg.opponent),
+      }),
+      profile: null,
+      propsNote: 'No props in this test.',
+    };
+    const board = await buildBoard(source, undefined);
+    const text = board.groups.flat().map((row) => row.join(' | ')).join('\n');
+    assert.match(text, /TakeClub/);
+    assert.match(text, /Pass 0\.95/);
+    assert.equal(text.includes('Ready 0.95'), false);
+    const tickets = board.ticketGroups ?? [];
+    assert.equal(tickets.some((group) => (group[0]?.[2] ?? '').includes('PassClub')), false);
   } finally {
     selectDecisionModel('jev');
     setOddsReplay(null);
@@ -249,6 +348,423 @@ test('a Formula 1 driver with one moneyline is a leg', async () => {
     assert.match(text, /Verstappen/);
     assert.equal(text.includes('No qualifying legs'), false);
     assert.equal(board.groups.length, 1);
+  } finally {
+    selectDecisionModel('jev');
+    setOddsReplay(null);
+    setOddsFresh(false);
+    globalThis.fetch = original;
+    if (previousDir == null) delete process.env.ODDS_CACHE_DIR;
+    else process.env.ODDS_CACHE_DIR = previousDir;
+    if (previousCache == null) delete process.env.ODDS_CACHE;
+    else process.env.ODDS_CACHE = previousCache;
+    if (previousSource == null) delete process.env.ODDS_SOURCE;
+    else process.env.ODDS_SOURCE = previousSource;
+    if (previousUrl == null) delete process.env.AUTOJEV_URL;
+    else process.env.AUTOJEV_URL = previousUrl;
+    if (previousKey == null) delete process.env.AUTOJEV_API_KEY;
+    else process.env.AUTOJEV_API_KEY = previousKey;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a saved decision keeps its provenance, round-trips, and carries no secret (R13)', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-r13-`);
+  const previousDir = process.env.ODDS_CACHE_DIR;
+  const previousCache = process.env.ODDS_CACHE;
+  const previousSource = process.env.ODDS_SOURCE;
+  const previousUrl = process.env.AUTOJEV_URL;
+  const previousKey = process.env.AUTOJEV_API_KEY;
+  const original = globalThis.fetch;
+  const kickoff = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const { from, to } = easternRange(easternDay(kickoff));
+  const commence = oddsStamp(kickoff.toISOString());
+  const oddsKey = 'americanfootball_nfl';
+  const url = `https://api.the-odds-api.com/v4/sports/${oddsKey}/odds?regions=us&markets=h2h,spreads,totals&oddsFormat=american&commenceTimeFrom=${from}&commenceTimeTo=${to}`;
+  process.env.ODDS_CACHE_DIR = dir;
+  process.env.ODDS_CACHE = '1';
+  process.env.ODDS_SOURCE = 'the-odds-api';
+  process.env.AUTOJEV_URL = 'http://stub/v1';
+  process.env.AUTOJEV_API_KEY = 'r13-stub-key';
+  setOddsReplay(null);
+  setOddsFresh(false);
+  selectDecisionModel('tail-jev');
+  const savedAt = new Date().toISOString();
+  const game = {
+    id: 'a',
+    commence_time: commence,
+    home_team: 'TakeClub',
+    away_team: 'TakeClub Opp',
+    bookmakers: [
+      {
+        key: 'fanduel',
+        markets: [
+          { key: 'h2h', outcomes: [{ name: 'TakeClub', price: -300 }, { name: 'TakeClub Opp', price: 240 }] },
+          { key: 'spreads', outcomes: [{ name: 'TakeClub', price: -110, point: -6.5 }, { name: 'TakeClub Opp', price: -110, point: 6.5 }] },
+          { key: 'totals', outcomes: [{ name: 'Over', price: -110, point: 44 }, { name: 'Under', price: -110, point: 44 }] },
+        ],
+      },
+      {
+        key: 'draftkings',
+        markets: [
+          { key: 'h2h', outcomes: [{ name: 'TakeClub', price: -280 }, { name: 'TakeClub Opp', price: 230 }] },
+          { key: 'totals', outcomes: [{ name: 'Over', price: -105, point: 44.5 }, { name: 'Under', price: -115, point: 44.5 }] },
+        ],
+      },
+    ],
+  };
+  const gateGame = {
+    ...game,
+    id: 'gate',
+    home_team: 'GateCity',
+    away_team: 'GateCity Opp',
+    bookmakers: [{
+      key: 'fanduel',
+      markets: [{ key: 'h2h', outcomes: [{ name: 'GateCity', price: -200 }, { name: 'GateCity Opp', price: 170 }] }],
+    }],
+  };
+  const key = oddsRequestKey(url);
+  await writeFile(`${dir}/${key.hash}.json`, `${JSON.stringify({
+    savedAt,
+    remaining: null,
+    request: key.request,
+    body: [game, gateGame],
+  })}\n`);
+  globalThis.fetch = async (_input, init) => {
+    const body = JSON.parse(String(init?.body ?? '{}')) as {
+      state?: { item?: string; claim?: string };
+      questions?: { answer?: { type?: string } };
+    };
+    if (body.questions?.answer?.type === 'noul') {
+      const yes = body.state?.item?.includes('TakeClub') ? 0.99 : 0.4;
+      return Response.json({
+        model: 'stub-model-1',
+        usage: { input_tokens: 11, output_tokens: 7 },
+        answers: { answer: { noul: yes } },
+      });
+    }
+    return Response.json({
+      model: 'stub-model-1',
+      usage: { input_tokens: 13, output_tokens: 5 },
+      answers: {
+        answer: {
+          choice: 'supported',
+          probabilities: { supported: 0.85, contradicted: 0.05, unsupported: 0.1 },
+          confidence: 0.5,
+        },
+      },
+    });
+  };
+  const source: BoardSource = {
+    oddsKey,
+    unit: 'points',
+    query: 'Which NFL team is very likely to win this game?',
+    threeWay: false,
+    shortNames: false,
+    window: async () => ({ from, to, label: 'NFL test' }),
+    getBrief: async (leg) => ({
+      text: `rel=${leg.team === 'TakeClub' ? '0.99' : '0.40'}`,
+      pick: side(leg.team),
+      opponent: side(leg.opponent),
+    }),
+    profile: null,
+    propsNote: 'No props in this test.',
+  };
+  try {
+    const board = await buildBoard(source, undefined, { league: 'NFL' });
+    const decisions = board.decisions ?? [];
+    assert.ok(decisions.length >= 3);
+    // Every new field is present on every decision, even a dropped or no-line one.
+    for (const decision of decisions) {
+      assert.equal(decision.sport, oddsKey);
+      assert.equal(decision.league, 'NFL');
+      assert.equal(decision.provider, 'tail-jev');
+      assert.ok(typeof decision.promptVersion === 'string' && decision.promptVersion.length > 0);
+      assert.deepEqual(decision.gates, { rerankMin: 0.6, topK: 8, verifyMin: 0.8 });
+      assert.equal(decision.quoteState, 'cached');
+      assert.ok(decision.quoteAt && Number.isFinite(Date.parse(decision.quoteAt)));
+      assert.ok(decision.evidenceObservedAt && Number.isFinite(Date.parse(decision.evidenceObservedAt)));
+      // The game cutoff is the kickoff; every decision records it (R03).
+      assert.ok(decision.evidenceCutoff && Number.isFinite(Date.parse(decision.evidenceCutoff)));
+      assert.ok(typeof decision.inputHash === 'string' && decision.inputHash.length > 0);
+      assert.ok(Array.isArray(decision.quotedAlternatives));
+    }
+    const byId = new Map(decisions.map((decision) => [decision.id, decision]));
+    const money = byId.get('a:TakeClub');
+    assert.ok(money);
+    assert.equal(money.verdict, 'supported');
+    assert.deepEqual(money.probabilities, { supported: 0.85, contradicted: 0.05, unsupported: 0.1 });
+    assert.equal(money.chosenProbability, 0.85);
+    assert.equal(money.providerConfidence, 0.5);
+    assert.equal(money.providerModel, 'stub-model-1');
+    assert.deepEqual(money.usage, { inputTokens: 13, outputTokens: 5 });
+    assert.ok(typeof money.executionMs === 'number' && money.executionMs >= 0);
+    assert.ok(money.quotedAlternatives?.some((alt) => alt.market === 'moneyline' && alt.book === 'DraftKings' && alt.americanPrice === -280));
+    const spread = byId.get('a:TakeClub:spread');
+    assert.ok(spread);
+    assert.ok((spread.quotedAlternatives?.length ?? 0) >= 1);
+    const total = byId.get('a:TakeClub:total');
+    assert.ok(total);
+    assert.ok(total.quotedAlternatives?.some((alt) => alt.market === 'total' && alt.side === 'Over' && alt.book === 'DraftKings' && alt.point === 44.5));
+    const gate = byId.get('gate:GateCity');
+    assert.ok(gate);
+    assert.equal(gate.dropReason, 'gate');
+    assert.equal(gate.action, 'dropped');
+    assert.equal(gate.probabilities, null);
+    assert.equal(gate.chosenProbability, null);
+    assert.equal(gate.providerModel, 'stub-model-1');
+
+    // The same claim and evidence hash the same; a changed claim does not reuse the hash.
+    const again = decisions.find((row) => row.id === 'a:TakeClub:spread');
+    assert.ok(again && typeof again.inputHash === 'string');
+    assert.notEqual(money.inputHash, again.inputHash);
+
+    // A new save round-trips without dropping ids or numeric precision.
+    const saved = {
+      savedAt,
+      schemaVersion: 1 as const,
+      runId: 'r13-test',
+      status: 'succeeded' as const,
+      startedAt: savedAt,
+      model: 'tail-jev',
+      oddsSource: 'the-odds-api',
+      title: 'NFL test',
+      groups: [],
+      sports: [{
+        label: 'Football',
+        leagues: [{
+          label: 'NFL',
+          games: { title: 'NFL test', groups: board.groups, decisions: board.decisions },
+          props: { title: 'Player props', groups: [] },
+        }],
+      }],
+    };
+    const text = JSON.stringify(saved);
+    const loaded = loadSavedSlate(JSON.parse(text));
+    assert.equal(loaded.ok, true);
+    if (!loaded.ok) return;
+    const roundTrip = loaded.slate.sports?.[0]?.leagues?.[0]?.games.decisions ?? [];
+    assert.equal(roundTrip.length, decisions.length);
+    assert.deepEqual(JSON.parse(JSON.stringify(roundTrip)), JSON.parse(JSON.stringify(decisions)));
+
+    // Redaction: no new field may carry the stub key, the stub URL, or a bearer token.
+    for (const decision of decisions) {
+      for (const [field, value] of Object.entries(decision)) {
+        const shown = JSON.stringify(value) ?? '';
+        assert.equal(shown.includes('r13-stub-key'), false, `${field} carries the stub key`);
+        assert.equal(shown.includes('http://stub'), false, `${field} carries the stub url`);
+        assert.equal(shown.includes('Bearer '), false, `${field} carries a bearer token`);
+      }
+    }
+  } finally {
+    selectDecisionModel('jev');
+    setOddsReplay(null);
+    setOddsFresh(false);
+    globalThis.fetch = original;
+    if (previousDir == null) delete process.env.ODDS_CACHE_DIR;
+    else process.env.ODDS_CACHE_DIR = previousDir;
+    if (previousCache == null) delete process.env.ODDS_CACHE;
+    else process.env.ODDS_CACHE = previousCache;
+    if (previousSource == null) delete process.env.ODDS_SOURCE;
+    else process.env.ODDS_SOURCE = previousSource;
+    if (previousUrl == null) delete process.env.AUTOJEV_URL;
+    else process.env.AUTOJEV_URL = previousUrl;
+    if (previousKey == null) delete process.env.AUTOJEV_API_KEY;
+    else process.env.AUTOJEV_API_KEY = previousKey;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('duplicate alias listings of one game never pair into one ticket (R07)', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-r07-`);
+  const previousDir = process.env.ODDS_CACHE_DIR;
+  const previousCache = process.env.ODDS_CACHE;
+  const previousSource = process.env.ODDS_SOURCE;
+  const previousUrl = process.env.AUTOJEV_URL;
+  const previousKey = process.env.AUTOJEV_API_KEY;
+  const original = globalThis.fetch;
+  const kickoff = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const { from, to } = easternRange(easternDay(kickoff));
+  const commence = oddsStamp(kickoff.toISOString());
+  const oddsKey = 'basketball_nba';
+  const url = `https://api.the-odds-api.com/v4/sports/${oddsKey}/odds?regions=us&markets=h2h,spreads,totals&oddsFormat=american&commenceTimeFrom=${from}&commenceTimeTo=${to}`;
+  process.env.ODDS_CACHE_DIR = dir;
+  process.env.ODDS_CACHE = '1';
+  process.env.ODDS_SOURCE = 'the-odds-api';
+  process.env.AUTOJEV_URL = 'http://stub/v1';
+  process.env.AUTOJEV_API_KEY = 'r07-stub-key';
+  setOddsReplay(null);
+  setOddsFresh(false);
+  selectDecisionModel('tail-jev');
+  const game = (id: string, favorite: string, underdog: string) => ({
+    id,
+    commence_time: commence,
+    home_team: favorite,
+    away_team: underdog,
+    bookmakers: [{
+      key: 'fanduel',
+      markets: [{ key: 'h2h', outcomes: [{ name: favorite, price: -300 }, { name: underdog, price: 240 }] }],
+    }],
+  });
+  const key = oddsRequestKey(url);
+  await writeFile(`${dir}/${key.hash}.json`, `${JSON.stringify({
+    savedAt: new Date().toISOString(),
+    remaining: null,
+    request: key.request,
+    // One game spelled two ways: the same fixture listed twice.
+    body: [
+      game('a1', 'LA Clippers', 'Sacramento Kings'),
+      game('a2', 'Los Angeles Clippers', 'Sacramento Kings'),
+      game('b1', 'Phoenix Suns', 'Portland Trail Blazers'),
+    ],
+  })}\n`);
+  globalThis.fetch = async (_input, init) => {
+    const body = JSON.parse(String(init?.body ?? '{}')) as {
+      questions?: { answer?: { type?: string } };
+    };
+    if (body.questions?.answer?.type === 'noul') {
+      return Response.json({ answers: { answer: { noul: 0.99 } } });
+    }
+    return Response.json({
+      answers: { answer: { choice: 'supported', probabilities: { supported: 0.85, contradicted: 0.05, unsupported: 0.1 } } },
+    });
+  };
+  const source: BoardSource = {
+    oddsKey,
+    unit: 'points',
+    query: 'Which team in that league is very likely to win this game?',
+    threeWay: false,
+    shortNames: false,
+    window: async () => ({ from, to, label: 'NBA test' }),
+    getBrief: async (leg) => ({
+      text: 'rel=0.99',
+      pick: side(leg.team),
+      opponent: side(leg.opponent),
+    }),
+    profile: null,
+    propsNote: 'No props in this test.',
+  };
+  try {
+    const board = await buildBoard(source, undefined);
+    const decisions = board.decisions ?? [];
+    const clipperLegs = decisions.filter((decision) => decision.market === 'moneyline' && decision.team.includes('Clippers'));
+    assert.equal(clipperLegs.length, 2);
+    assert.equal(new Set(clipperLegs.map((decision) => decision.eventId)).size, 2);
+    const tickets = board.tickets ?? [];
+    assert.ok(tickets.length >= 1);
+    const ids = new Set(clipperLegs.map((decision) => decision.id));
+    for (const ticket of tickets) {
+      const legs = ticket.legs.filter((leg) => leg.decisionId != null && ids.has(leg.decisionId));
+      assert.equal(legs.length <= 1, true, 'a ticket paired two legs of the same game');
+    }
+  } finally {
+    selectDecisionModel('jev');
+    setOddsReplay(null);
+    setOddsFresh(false);
+    globalThis.fetch = original;
+    if (previousDir == null) delete process.env.ODDS_CACHE_DIR;
+    else process.env.ODDS_CACHE_DIR = previousDir;
+    if (previousCache == null) delete process.env.ODDS_CACHE;
+    else process.env.ODDS_CACHE = previousCache;
+    if (previousSource == null) delete process.env.ODDS_SOURCE;
+    else process.env.ODDS_SOURCE = previousSource;
+    if (previousUrl == null) delete process.env.AUTOJEV_URL;
+    else process.env.AUTOJEV_URL = previousUrl;
+    if (previousKey == null) delete process.env.AUTOJEV_API_KEY;
+    else process.env.AUTOJEV_API_KEY = previousKey;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('mismatched total points are not a total, and matching ones still are (R08)', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-r08-`);
+  const previousDir = process.env.ODDS_CACHE_DIR;
+  const previousCache = process.env.ODDS_CACHE;
+  const previousSource = process.env.ODDS_SOURCE;
+  const previousUrl = process.env.AUTOJEV_URL;
+  const previousKey = process.env.AUTOJEV_API_KEY;
+  const original = globalThis.fetch;
+  const kickoff = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const { from, to } = easternRange(easternDay(kickoff));
+  const commence = oddsStamp(kickoff.toISOString());
+  const oddsKey = 'americanfootball_nfl';
+  const url = `https://api.the-odds-api.com/v4/sports/${oddsKey}/odds?regions=us&markets=h2h,spreads,totals&oddsFormat=american&commenceTimeFrom=${from}&commenceTimeTo=${to}`;
+  process.env.ODDS_CACHE_DIR = dir;
+  process.env.ODDS_CACHE = '1';
+  process.env.ODDS_SOURCE = 'the-odds-api';
+  process.env.AUTOJEV_URL = 'http://stub/v1';
+  process.env.AUTOJEV_API_KEY = 'r08-stub-key';
+  setOddsReplay(null);
+  setOddsFresh(false);
+  selectDecisionModel('tail-jev');
+  const game = (id: string, favorite: string, underdog: string, overPoint: number, underPoint: number | null) => ({
+    id,
+    commence_time: commence,
+    home_team: favorite,
+    away_team: underdog,
+    bookmakers: [{
+      key: 'fanduel',
+      markets: [
+        { key: 'h2h', outcomes: [{ name: favorite, price: -300 }, { name: underdog, price: 240 }] },
+        {
+          key: 'totals',
+          outcomes: underPoint == null
+            ? [{ name: 'Over', price: -110, point: overPoint }]
+            : [
+              { name: 'Over', price: -110, point: overPoint },
+              { name: 'Under', price: -115, point: underPoint },
+            ],
+        },
+      ],
+    }],
+  });
+  const key = oddsRequestKey(url);
+  await writeFile(`${dir}/${key.hash}.json`, `${JSON.stringify({
+    savedAt: new Date().toISOString(),
+    remaining: null,
+    request: key.request,
+    body: [
+      game('bad-total', 'Mismatch Club', 'Mismatch Opp', 44, 45),
+      game('good-total', 'Matched Club', 'Matched Opp', 44, 44),
+      game('half-total', 'Half Club', 'Half Opp', 41, null),
+    ],
+  })}\n`);
+  globalThis.fetch = async (_input, init) => {
+    const body = JSON.parse(String(init?.body ?? '{}')) as {
+      questions?: { answer?: { type?: string } };
+    };
+    if (body.questions?.answer?.type === 'noul') {
+      return Response.json({ answers: { answer: { noul: 0.99 } } });
+    }
+    return Response.json({
+      answers: { answer: { choice: 'supported', probabilities: { supported: 0.85, contradicted: 0.05, unsupported: 0.1 } } },
+    });
+  };
+  const source: BoardSource = {
+    oddsKey,
+    unit: 'points',
+    query: 'Which NFL team is very likely to win this game?',
+    threeWay: false,
+    shortNames: false,
+    window: async () => ({ from, to, label: 'NFL test' }),
+    getBrief: async (leg) => ({
+      text: 'rel=0.99',
+      pick: side(leg.team),
+      opponent: side(leg.opponent),
+    }),
+    profile: null,
+    propsNote: 'No props in this test.',
+  };
+  try {
+    const board = await buildBoard(source, undefined);
+    const totals = (board.decisions ?? []).filter((decision) => decision.market === 'total' && decision.point != null);
+    assert.equal(totals.length, 1);
+    assert.equal(totals[0]?.team, 'Matched Club');
+    assert.equal(totals[0]?.point, 44);
+    assert.equal(totals[0]?.book, 'FanDuel');
+    // The mismatched and one-sided games keep a total row, but it is a
+    // no-line row, never a quote from a broken pair.
+    const noLine = (board.decisions ?? []).filter((decision) => decision.market === 'total' && decision.action === 'no-line');
+    assert.equal(noLine.length, 2);
   } finally {
     selectDecisionModel('jev');
     setOddsReplay(null);

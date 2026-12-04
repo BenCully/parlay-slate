@@ -3,6 +3,7 @@
 import { linkedTimeout, rethrowIfStopped } from '../core/progress.js';
 import { readEspnCache, writeEspnCache } from './cache.js';
 import { nameKey } from './evidence.js';
+import { registerEvidenceReset } from './runtime.js';
 
 export type PlayerRef = {
   id: string;
@@ -25,6 +26,9 @@ export type Players = {
     player: PlayerRef,
     stat: string | 'touchdowns' | 'cards',
     phrase: string,
+    /** Kickoff instant. Log rows at or after it are excluded, so a replayed
+     *  event never counts a result from its own kickoff or later (R03). */
+    cutoff?: number,
   ) => Promise<(side: 'over' | 'under' | 'yes', point: number | null) => string>;
 };
 
@@ -36,6 +40,13 @@ export function createPlayers(options: {
 }): Players {
   const rosters = new Map<string, Promise<PlayerRef[]>>();
   const logs = new Map<string, Promise<Log | null>>();
+
+  // Run-scoped memoization (R04): a new run rechecks the disk cache and prior
+  // failures instead of holding these promises for the process life.
+  registerEvidenceReset(() => {
+    rosters.clear();
+    logs.clear();
+  });
 
   async function readJson(url: string): Promise<any | null> {
     const cached = await readEspnCache(url, 'day');
@@ -141,6 +152,7 @@ export function createPlayers(options: {
     player: PlayerRef,
     stat: string | 'touchdowns' | 'cards',
     phrase: string,
+    cutoff?: number,
   ): Promise<(side: 'over' | 'under' | 'yes', point: number | null) => string> {
     const log = await gamelog(player.id);
     const empty = () => `ESPN has no ${options.seasonLabel} ${phrase} for ${player.name}.`;
@@ -148,6 +160,9 @@ export function createPlayers(options: {
 
     const values: number[] = [];
     for (const row of log.rows) {
+      // The cutoff is the kickoff: a game at or after it is not history for
+      // this event (R03).
+      if (cutoff != null && !(row.date < cutoff)) continue;
       if (row.stats.length !== log.names.length) continue;
       if (stat === 'touchdowns') {
         const rush = statNumber(row.stats[log.names.indexOf('rushingTouchdowns')]);

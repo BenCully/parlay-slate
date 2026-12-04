@@ -2,8 +2,9 @@ import { fireEvent, render, screen, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { SlateDto } from '../../../shared/contracts.js';
+import type { LegacyRowDto, SlateDto } from '../../../shared/contracts.js';
 import { MotionProvider } from '../motion/preferences';
+import { kickoffText, matchesAction, savedClock, ticketKickoff } from './format';
 import { SlateView } from './SlateView';
 
 function slate(): SlateDto {
@@ -156,7 +157,73 @@ function Harness() {
 
 afterEach(cleanup);
 
+describe('display time', () => {
+  it('formats a saved clock in the zone it is given', () => {
+    expect(savedClock('2026-11-22T18:00:00Z', 'America/Chicago')).toMatch(/Nov 22, 12:00 PM/);
+    expect(savedClock('2026-11-22T18:00:00Z', 'America/New_York')).toMatch(/Nov 22, 1:00 PM/);
+  });
+
+  it('formats a ticket kickoff in the display zone and keeps stored text', () => {
+    expect(ticketKickoff({ kickoff: '2026-11-22T23:00:00Z' }, 'America/Chicago')).toBe('Sun Nov 22, 5:00 PM');
+    expect(ticketKickoff({ kickoff: 'Sun Nov 22, 6:00 PM' }, 'America/Chicago')).toBe('Sun Nov 22, 6:00 PM');
+    expect(ticketKickoff({ kickoff: null })).toBe('');
+  });
+
+  it('re-formats a structured kickoff in the display zone and keeps legacy text', () => {
+    const structured = slate().sports[0]!.leagues[0]!.games.rows[0]!;
+    if (!structured || structured.legacy) throw new Error('fixture row missing');
+    expect(kickoffText(structured, 'America/Chicago')).toBe('Sun Nov 22, 12:00 PM');
+    const legacy: LegacyRowDto = {
+      legacy: true,
+      id: 'legacy-1',
+      columns: ['Team', 'Date', 'Market', 'Price', 'Decision'],
+      cells: ['Team 0', 'Sun Nov 22', 'moneyline', '-150', 'Ready 0.91'],
+      team: 'Team 0',
+      player: null,
+      dateText: 'Sun Nov 22, 1:00 PM ET',
+      lineText: '-150',
+      marketText: 'moneyline',
+      decisionText: 'Ready 0.91',
+      slipText: 'Take Team 0',
+      commentText: '',
+    };
+    expect(kickoffText(legacy, 'America/Chicago')).toBe('Sun Nov 22, 1:00 PM ET');
+  });
+});
+
 describe('slate filters', () => {
+  it('matches actions the way the run-wide counts group them', () => {
+    const base = slate().sports[0]!.leagues[0]!.games.rows[0]! as Extract<SlateDto['sports'][number]['leagues'][number]['games']['rows'][number], { legacy: false }>;
+    expect(matchesAction({ ...base, action: 'take' }, 'take')).toBe(true);
+    expect(matchesAction({ ...base, action: 'lean' }, 'lean')).toBe(true);
+    expect(matchesAction({ ...base, action: 'pass' }, 'pass')).toBe(true);
+    expect(matchesAction({ ...base, action: 'dropped' }, 'pass')).toBe(true);
+    expect(matchesAction({ ...base, action: 'dropped' }, 'no-call')).toBe(false);
+    expect(matchesAction({ ...base, action: 'no-line' }, 'no-call')).toBe(true);
+    expect(matchesAction({ ...base, action: 'no-line' }, 'pass')).toBe(false);
+    expect(matchesAction({ ...base, action: 'no-call' }, 'no-call')).toBe(true);
+    const legacy = (decisionText: string) => ({
+      legacy: true as const,
+      id: 'legacy-1',
+      columns: [],
+      cells: [],
+      team: 'Team 0',
+      player: null,
+      dateText: null,
+      lineText: null,
+      marketText: null,
+      decisionText,
+      slipText: '',
+      commentText: '',
+    });
+    expect(matchesAction(legacy('Ready 0.91'), 'take')).toBe(true);
+    expect(matchesAction(legacy('Ready 0.91'), 'lean')).toBe(false);
+    expect(matchesAction(legacy('Review 0.55'), 'lean')).toBe(true);
+    expect(matchesAction(legacy('No call'), 'no-call')).toBe(true);
+    expect(matchesAction(legacy('Pass 0.40'), 'pass')).toBe(true);
+    expect(matchesAction(legacy('Take Chiefs -150'), 'take')).toBe(true);
+  });
+
   it('filters a large board without asking for a new run', async () => {
     const user = userEvent.setup();
     let queries = 0;

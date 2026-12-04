@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { RowDto, SlateDto } from '../../../shared/contracts.js';
-import { Badge } from '../components/Badge';
+import { Badge, type BadgeTone } from '../components/Badge';
 import { Button } from '../components/Button';
 import { DataNotice } from '../components/DataNotice';
 import { DetailDialog } from '../components/DetailDialog';
@@ -12,7 +12,7 @@ import { useMotion } from '../motion/preferences';
 import { SceneHost } from '../three/SceneHost';
 import type { SceneHostProps } from '../three/contract';
 import { sportId } from './sport-id';
-import { matchesAction, matchesQuery, savedClock } from './format';
+import { displayTimeZone, kickoffText, matchesAction, matchesQuery, savedClock } from './format';
 import { DecisionDetail, DecisionHeadMeta, DecisionTitle } from './slate/DecisionDetail';
 import { DecisionList } from './slate/DecisionList';
 import { splitWarnings } from './slate/notices';
@@ -54,7 +54,9 @@ export function SlateView({
   zoneLabel?: string;
   serverTime?: string;
 }) {
-  const selectedSport = slate.sports.find((item) => item.label === sport) ?? slate.sports[0];
+  // A sport the save does not have stays empty so the "not in this save" state can run.
+  // The first sport is the fallback only when nothing was requested.
+  const selectedSport = slate.sports.find((item) => item.label === sport) ?? (sport ? undefined : slate.sports[0]);
   const selectedLeague = selectedSport?.leagues.find((item) => item.label === league) ?? selectedSport?.leagues[0];
   const board = view === 'props' ? selectedLeague?.props : view === 'tickets' ? null : selectedLeague?.games;
   const boardRows = board?.rows ?? [];
@@ -72,10 +74,22 @@ export function SlateView({
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
   const boardRef = useRef<HTMLDivElement | null>(null);
-  const [selected, setSelected] = useState<RowDto | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  // The dialog holds the row id, not the clicked object, so a refreshed slate
+  // updates the open dialog and a row that left the board closes it.
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = selectedId == null ? null : boardRows.find((row) => row.id === selectedId) ?? null;
+  // A filter, a sport, a league, or a shorter tab can leave the scroller parked
+  // below the new rows, so the board looks empty. Start it at the top again.
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    window.scrollTo(0, 0);
+    const main = document.getElementById('content');
+    if (main) main.scrollTop = 0;
+  }, [sport, league, view, query, action]);
   const closeDetail = useCallback(() => {
     const trigger = triggerRef.current;
-    setSelected(null);
+    setSelectedId(null);
     trigger?.focus();
   }, []);
 
@@ -164,7 +178,7 @@ export function SlateView({
             </div>
             <div>
               <dt>Saved</dt>
-              <dd>{slate.savedAt ? savedClock(slate.savedAt) : 'Not recorded'}</dd>
+              <dd>{slate.savedAt ? savedClock(slate.savedAt, displayTimeZone()) : 'Not recorded'}</dd>
             </div>
             <div>
               <dt>Status</dt>
@@ -183,7 +197,7 @@ export function SlateView({
               <dd>{slate.provenance === 'legacy' ? 'Stored text' : slate.provenance === 'mixed' ? 'Mixed records' : 'Structured'}</dd>
             </div>
           </dl>
-          <CountStrip slate={slate} />
+          <CountStrip slate={slate} action={action} onAction={onAction} />
           {actions ? <div className={styles.tools}>{actions}</div> : null}
         </div>
         {showScene ? (
@@ -274,7 +288,7 @@ export function SlateView({
         </span>
       </form> : null}
       </div>
-      <div className={styles.scroll}>
+      <div className={styles.scroll} ref={scrollRef}>
         {!selectedSport ? (
           <EmptyState title={`${sport} is not in this save`} heading="p">
             <p>This run did not record a {sport} board. Nothing here was invented to fill the gap.</p>
@@ -301,12 +315,12 @@ export function SlateView({
               query={query}
               onOpen={(row, trigger) => {
                 triggerRef.current = trigger;
-                setSelected(row);
+                setSelectedId(row.id);
               }}
             />
           </>
         ) : null}
-        {serverTime ? <p className={styles.server}>Server time at load: {savedClock(serverTime)}</p> : null}
+        {serverTime ? <p className={styles.server}>Server time at load: {savedClock(serverTime, displayTimeZone())}</p> : null}
       </div>
       <DetailDialog
         open={selected != null}
@@ -321,23 +335,43 @@ export function SlateView({
   );
 }
 
-function CountStrip({ slate }: { slate: SlateDto }) {
+function CountStrip({ slate, action, onAction }: { slate: SlateDto; action: string; onAction: (value: string) => void }) {
   if (slate.counts.legacy) return <p className={styles.unknown}>Run-wide counts: Not recorded</p>;
   const items = [
     ['Take', slate.counts.take, 'take'],
     ['Lean', slate.counts.lean, 'lean'],
     ['Pass', slate.counts.pass, 'pass'],
-    ['No call', slate.counts.noCall, 'call'],
+    ['No call', slate.counts.noCall, 'no-call'],
     ['Tickets', slate.counts.tickets, 'neutral'],
   ] as const;
+  const badgeTone: Record<(typeof items)[number][2], BadgeTone> = { take: 'take', lean: 'lean', pass: 'pass', 'no-call': 'call', neutral: 'neutral' };
   return (
     <ul className={styles.counts} aria-label="Run-wide counts">
-      {items.map(([label, value, tone]) => (
-        <li key={label} className={styles.count} data-glass="still">
-          <Badge tone={tone === 'neutral' ? 'neutral' : tone}>{label}</Badge>
-          <span>{value == null ? 'Not recorded' : value}</span>
-        </li>
-      ))}
+      {items.map(([label, value, id]) => {
+        if (id === 'neutral') {
+          return (
+            <li key={label} className={styles.count} data-glass="still">
+              <Badge tone="neutral">{label}</Badge>
+              <span>{value == null ? 'Not recorded' : value}</span>
+            </li>
+          );
+        }
+        const pressed = action === id;
+        return (
+          <li key={label} className={styles.count} data-glass="still">
+            {/* The chip sets the action select; a second press clears it. */}
+            <button
+              type="button"
+              className={styles.countChip}
+              aria-pressed={pressed}
+              onClick={() => onAction(pressed ? '' : id)}
+            >
+              <Badge tone={badgeTone[id]}>{label}</Badge>
+              <span>{value == null ? 'Not recorded' : value}</span>
+            </button>
+          </li>
+        );
+      })}
     </ul>
   );
 }

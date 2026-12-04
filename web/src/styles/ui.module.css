@@ -312,6 +312,20 @@
   padding: 12px 16px;
 }
 
+/* The in-progress banner sticks under the phone rail so it stays readable
+   while the document scrolls. On the sidebar it stays at the top of the
+   content, and --rail-h is measured from the rail (rail-height.ts). */
+@media (max-width: 799px) {
+  .bannerRun {
+    position: sticky;
+    top: calc(var(--rail-h, 0px) + 8px);
+    z-index: 3;
+    background-color: rgba(6, 10, 15, 0.88);
+    backdrop-filter: blur(18px) saturate(1.5);
+    -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  }
+}
+
 .bannerSport {
   margin: 4px 0 0;
   color: var(--muted);

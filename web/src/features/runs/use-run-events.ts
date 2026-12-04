@@ -91,7 +91,13 @@ export function useRunEvents(runId: string, live: boolean) {
     source.onerror = () => {
       if (!closed) setDisconnected(true);
     };
-    return stop;
+    // Leaving before a terminal event closes the stream without refreshing
+    // anything, so the busy banner would keep a run that already ended.
+    return () => {
+      source.close();
+      if (!closed) void queryClient.invalidateQueries({ queryKey: ['bootstrap'] });
+      closed = true;
+    };
   }, [live, runId, queryClient]);
 
   return { progress, disconnected };

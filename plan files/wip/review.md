@@ -73,7 +73,7 @@ Each ID matches the tag in that finding's heading below.
 | O-L1 | Low | BetMGM curl arguments | Done | `odds/betmgm.ts`. 455ec7e. | Same run as PR-5. | The URL goes to curl on stdin with `-K -`. `cdsApiUrl` must be `https`. The access id stays in the query, which is what the client already sent. |
 | O-L2 | Low | Caesars `dataPath` unchecked | Done | `odds/caesars.ts`, `odds/direct.ts`, `test/pure.test.ts`. 455ec7e. | Same run as PR-5. `/v4/events/abc-1` stays under the Illinois prefix. `..` and another host throw. | A leading slash is resolved under `BASE`, so the region prefix stays. Competition pages are reused until `resetBookReads`. |
 | O-L3 | Low | Duplicated odds code | Done | `odds/direct.ts`, `odds/fanduel.ts`, `odds/draftkings.ts`, `odds/betmgm.ts`, `odds/caesars.ts`, `test/pure.test.ts`. 455ec7e. | Same run as PR-5. `placeholderEvent` is Home at Away with no markets. A unicode minus prices as -110. | Combined-id parsing was already `bookEventId`. |
-| O-L4 | Low | Odds type-safety holes | Partial | `odds/direct.ts`, `odds/caesars.ts`, `odds/fanduel.ts`. 455ec7e. | Same run as PR-5. | Each book's body is parsed before the merge. A bad body is a failed book. `menuId` checks `Array.isArray`. Exported team and price helpers are typed. The FanDuel slate attachment parser still uses `any`. |
+| O-L4 | Low | Odds type-safety holes | Done | `odds/direct.ts`, `odds/caesars.ts`, `odds/fanduel.ts`. 455ec7e, then the finish-plans pass: `odds/fanduel.ts` typed. | Same run as PR-5, then `npm test` 142/142 and `npm run typecheck` clean on the finish-plans branch. `fanduelSlate` returns `FdSlateEvent[]`, an Odds API `OddsEvent`-shaped row. `getJson` returns `unknown`, and the layout, price, soccer-line, and facet attachment walks are typed. A body that is not an object throws, so a bad attachment body stays a failed book. | Each book's body is parsed before the merge. A bad body is a failed book. `menuId` checks `Array.isArray`. Exported team and price helpers are typed. |
 | O-L5 | Low | `QUOTA_LOG` doubles as a path | Done | `odds/quota.ts`, `.env.settings.example`, `AGENTS.md`, `test/pure.test.ts`. 455ec7e. | Same run as PR-5. `QUOTA_LOG=1` does not name a file `1`. `QUOTA_LOG_PATH` is the custom file. | |
 | O-L6 | Low | Dead code | Done | `odds/cache.ts`, `props/board.ts`, `odds/draftkings.ts`, `.env.settings.example`, `AGENTS.md`, `test/pure.test.ts`. 455ec7e. | Same run as PR-5. | `oddsCreditFloor` is removed. Live reads no longer return a credit header, so the floor never fired. The repeated DraftKings points and assists patterns are gone. |
 | O-L7 | Low | Caesars spread sign unverified | Not a bug | | Compared the `williamhill_us` spreads in the saved `books-` files to FanDuel, DraftKings, or BetMGM. | 264 of 266 have the same sign. The other two are one soccer game where Caesars posted a different handicap line. See `review2.md` Decisions. |
@@ -133,6 +133,7 @@ YYYY-MM-DDTHH:MM:SSZ  ID  Status  What changed, or why it stopped
 2026-11-20T18:26:31Z  O-L6  Done  The unused credit floor is gone, and the repeated DraftKings prop patterns are gone.
 2026-11-20T18:26:31Z  O-L7  Blocked  odds-cache has no caesars- file, so the spread sign was not checked.
 2026-11-20T18:40:00Z  O-L7  Not a bug  The merged books- files hold Caesars lines. 264 of 266 spreads match the other books' sign.
+2026-12-03T15:53:16Z  O-L4  Done  The FanDuel slate parser is typed: getJson returns unknown, fanduelSlate returns FdSlateEvent[], and the layout, price, soccer-line, and facet walks use FdEvent/FdMarket/FdPrice. A body that is not an object throws, so a bad attachment body stays a failed book.
 
 ### Status line under each finding
 
@@ -617,6 +618,7 @@ The merge key is day plus team names (`odds/direct.ts:56`), so two MLB games bet
   - Switch `odds/fanduel.ts:241` to `americanPrice`, and add a test for a `−110` with a Unicode minus.
 
 - **[O-L4] Type-safety holes:**
+  > **Status:** Done, 2026-12-03T15:53:16Z. See tracker. The FanDuel slate attachment parser is typed and `fanduelSlate` no longer returns `Promise<any[]>`.
   - `asEvents` casts without checking (`odds/direct.ts:51`), and `mergeBookEvents` runs before `parseOddsBody` validates the shape.
   - `menuId` assumes the response is an array (`odds/caesars.ts:292`).
   - `odds/fanduel.ts` uses `any` throughout.

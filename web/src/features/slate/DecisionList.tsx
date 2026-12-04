@@ -3,7 +3,7 @@ import type { RowDto } from '../../../../shared/contracts.js';
 import { Badge, type BadgeTone } from '../../components/Badge';
 import { MOTION, staggerIn } from '../../motion/animate';
 import { useMotion } from '../../motion/preferences';
-import { actionClass, missingPropLine, rowAction, rowTitle } from '../format';
+import { actionClass, kickoffText, missingPropLine, rowAction, rowTitle } from '../format';
 import { CrestMark } from './Crest';
 import { resolveCrest, type TeamMark } from './crests';
 import styles from './slate.module.css';
@@ -71,7 +71,7 @@ export function DecisionList({
               <CrestMark crests={rowCrests(row, league, sport)} />
               <SelectionText text={rowTitle(row)} stored={row.legacy} query={query} />
             </span>
-            <span className={styles.kick}>{row.legacy ? (row.dateText || 'Not recorded') : row.kickoffLabel}</span>
+            <span className={styles.kick}>{kickoffText(row)}</span>
             <span className={styles.market}>{row.legacy ? (row.marketText || 'Not recorded') : marketLine(row)}</span>
             <span className={styles.price}>{row.legacy ? (row.lineText || 'Not recorded') : priceBook(row)}</span>
             <span className={styles.action} id={`${row.id}-act`}><Badge tone={tone}>{row.legacy ? rowAction(row) : row.actionLabel}</Badge></span>

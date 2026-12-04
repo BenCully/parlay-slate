@@ -1,6 +1,7 @@
 import { linkedTimeout, rethrowIfStopped } from '../core/progress.js';
 import { aliasForKey, aliasTarget, canonName, clubKey, matchKey, nameKey } from '../shared/names.js';
 import { readEspnCache, writeEspnCache } from './cache.js';
+import { registerEvidenceReset } from './runtime.js';
 
 export { aliasTarget, clubKey, matchKey, nameKey };
 
@@ -24,6 +25,24 @@ export type EvidenceLeg = {
 type EspnTeam = { name: string; abbr: string; id: string; short: string; logo: string | null };
 
 export type TeamMark = { espnId: string; abbr: string; logo: string | null };
+
+/** One injury lookup. `notListed` means a successful report really did not list
+ *  the player. `unavailable` means the report could not be read and
+ *  `unmatched` means it could not be tied to the team; neither may read as a
+ *  clean bill of health (R02). */
+export type InjuryReading = {
+  state: 'ok' | 'unavailable' | 'unmatched' | 'notListed';
+  /** The player's status when the report listed them. Null otherwise. */
+  text: string | null;
+  reason: string | null;
+};
+
+/** The league-wide injury read behind a brief. */
+export type InjuryReport = {
+  state: 'ok' | 'unavailable';
+  reason: string | null;
+  map: Map<string, Injury[]>;
+};
 type Played = {
   date: number;
   win: boolean;
@@ -153,8 +172,18 @@ function espnFailure(error: unknown, path: string) {
 
 function buildClient(base: string, style: EvidenceStyle) {
   let teamsPromise: Promise<Map<string, EspnTeam>> | undefined;
-  let injuriesPromise: Promise<{ map: Map<string, Injury[]>; failed: boolean }> | undefined;
+  let injuriesPromise: Promise<InjuryReport> | undefined;
   const seasons = new Map<string, Promise<Season | null>>();
+
+  // Run-scoped memoization (R04): clear the in-flight and finished promises so
+  // the next run rechecks the disk cache, the Eastern-day rollover, and prior
+  // failures instead of holding this run's results for the process life.
+  function reset() {
+    teamsPromise = undefined;
+    injuriesPromise = undefined;
+    seasons.clear();
+  }
+  registerEvidenceReset(reset);
 
   async function espn(path: string): Promise<any> {
     const url = `${base}${path}`;
@@ -258,13 +287,15 @@ function buildClient(base: string, style: EvidenceStyle) {
   }
 
   function loadInjuries() {
-    return (injuriesPromise ??= (async () => {
+    return (injuriesPromise ??= (async (): Promise<InjuryReport> => {
       let body: any;
       try {
         body = await espn('/injuries');
       } catch (error) {
-        console.error(espnFailure(error, '/injuries'));
-        return { map: new Map<string, Injury[]>(), failed: true };
+        const reason = espnFailure(error, '/injuries');
+        console.error(reason);
+        // A failed report is unavailable, not clean (R02).
+        return { state: 'unavailable', reason, map: new Map<string, Injury[]>() };
       }
       const map = new Map<string, Injury[]>();
       for (const group of body.injuries ?? []) {
@@ -284,7 +315,7 @@ function buildClient(base: string, style: EvidenceStyle) {
         const label = String(group.displayName ?? '');
         map.set(style.match === 'football' ? norm(label) : canon(label), list);
       }
-      return { map, failed: false };
+      return { state: 'ok' as const, reason: null, map };
     })());
   }
 
@@ -408,29 +439,51 @@ function buildClient(base: string, style: EvidenceStyle) {
     return { espnId: team.id, abbr: team.abbr, logo: team.logo };
   }
 
-  async function teamBrief(name: string, commence: number, teams: Map<string, EspnTeam>, injuries: { map: Map<string, Injury[]>; failed: boolean }): Promise<{ prose: string; side: SideBrief }> {
-    const unavailable = (label: string): { prose: string; side: SideBrief } => ({
-      prose: `${name}: ${label}. No recent games. No significant injuries listed.`,
-      side: { name, short: name, record: 'record unavailable', rest: 'rest unavailable', injury: 'no significant injuries listed', margin: null, scored: null, allowed: null },
-    });
+  async function teamBrief(name: string, commence: number, teams: Map<string, EspnTeam>, injuries: InjuryReport): Promise<{ prose: string; side: SideBrief }> {
     const team = findTeam(teams, name);
-    if (!team) return unavailable('no ESPN team match');
+    if (!team) {
+      // Without a team match the report cannot be checked at all, so it must
+      // not read as a clean bill of health (R02).
+      const injury = 'injury report unavailable (no ESPN team match)';
+      return {
+        prose: `${name}: no ESPN team match. No recent games. The injury report could not be matched to ${name}, so injury status is unknown.`,
+        side: { name, short: name, record: 'record unavailable', rest: 'rest unavailable', injury, margin: null, scored: null, allowed: null },
+      };
+    }
     const season = await loadSeason(team);
+    // The cutoff is the kickoff: a record, a margin, or a rest count is built
+    // from games strictly before it, so a replayed event never sees a result
+    // from after its own kickoff, including the target game itself (R03).
+    const played = season ? season.games.filter((game) => game.date < commence) : [];
     const reportKey = style.match === 'football' ? norm(team.name) : canon(team.name);
-    const report = injuries.map.get(reportKey) ?? [];
-    const injury = injuries.failed ? 'no significant injuries listed' : shortInjury(report);
-    const injuryProse = injuries.failed ? 'No significant injuries listed.' : injuryText(team.name, report);
+    const report = injuries.state === 'ok' ? injuries.map.get(reportKey) ?? [] : [];
+    // A report read now cannot establish who was out at a kickoff already in
+    // the past, so that evidence says it was not captured (R03).
+    const historical = commence <= Date.now();
+    const injury = historical
+      ? 'historical injury report unavailable'
+      : injuries.state === 'unavailable'
+        ? `injury report unavailable (${injuries.reason})`
+        : shortInjury(report);
+    const current = injuries.state === 'unavailable'
+      ? `the current report is unavailable (${injuries.reason})`
+      : injuryText(team.name, report);
+    const injuryProse = historical
+      ? `Historical injury evidence was not captured; the current report (not as of kickoff) says ${current}`
+      : injuries.state === 'unavailable'
+        ? `The injury report is unavailable (${injuries.reason}).`
+        : injuryText(team.name, report);
     if (!season) {
       return {
         prose: `${team.name}: schedule unavailable. No recent games. ${injuryProse}`,
         side: { name: team.name, short: team.short, record: 'record unavailable', rest: 'rest unavailable', injury, margin: null, scored: null, allowed: null, mark: markOf(team) },
       };
     }
-    const record = recordOf(season.games);
-    const rest = restLabel(season.games, commence);
-    const form = recentForm(season.games);
+    const record = recordOf(played);
+    const rest = restLabel(played, commence);
+    const form = recentForm(played);
     return {
-      prose: `${team.name} are ${record}, last 5: ${lastFive(season.games)}, ${rest}. ${form.sentence} ${injuryProse}`,
+      prose: `${team.name} are ${record}, last 5: ${lastFive(played)}, ${rest}. ${form.sentence} ${injuryProse}`,
       side: { name: team.name, short: team.short, record, rest, injury, margin: form.margin, scored: form.scored, allowed: form.allowed, mark: markOf(team) },
     };
   }
@@ -447,13 +500,15 @@ function buildClient(base: string, style: EvidenceStyle) {
       minute: '2-digit',
       timeZoneName: 'short',
     });
+    // The evidence is factual only: the claim already asserts the outcome, and
+    // this text must not supply the support for it (R01).
     const site = leg.home ? `${leg.team} hosting ${leg.opponent}` : `${leg.team} playing at ${leg.opponent}`;
     const [ours, theirs] = await Promise.all([
       teamBrief(leg.team, commence, teams, injuries),
       teamBrief(leg.opponent, commence, teams, injuries),
     ]);
     return {
-      text: `${leg.team} to win, ${site}. Kickoff ${kick}. ${ours.prose} ${theirs.prose}`,
+      text: `${site}. Kickoff ${kick}. ${ours.prose} ${theirs.prose}`,
       pick: ours.side,
       opponent: theirs.side,
     };
@@ -486,18 +541,24 @@ function buildClient(base: string, style: EvidenceStyle) {
     return style.schedule === 'nfl-abbr' ? team.abbr.toLowerCase() : team.id;
   }
 
-  async function injuryFor(teamName: string, playerName: string): Promise<string | null> {
+  async function injuryFor(teamName: string, playerName: string, kickoffMs?: number): Promise<InjuryReading> {
+    // A kickoff already in the past has no captured report: the current one
+    // cannot establish who was out that day, so it is not read as one (R03).
+    if (kickoffMs != null && kickoffMs <= Date.now()) {
+      return { state: 'unavailable', text: null, reason: 'the historical report was not captured and the current report is not as of kickoff' };
+    }
     const [teams, injuries] = await Promise.all([loadTeams(), loadInjuries()]);
-    if (injuries.failed) return null;
+    if (injuries.state === 'unavailable') return { state: 'unavailable', text: null, reason: injuries.reason };
     const team = findTeam(teams, teamName);
-    const reportKey = style.match === 'football' ? norm(team?.name ?? teamName) : canon(team?.name ?? teamName);
+    if (!team) return { state: 'unmatched', text: null, reason: 'no ESPN team match' };
+    const reportKey = style.match === 'football' ? norm(team.name) : canon(team.name);
     const list = injuries.map.get(reportKey) ?? [];
     const key = nameKey(playerName);
     const hit = list.find((injury) => nameKey(injury.player) === key);
-    if (!hit) return null;
+    if (!hit) return { state: 'notListed', text: null, reason: null };
     const status = hit.status === 'Injured Reserve' ? 'IR' : hit.status;
     const detail = hit.detail.split('.')[0]?.trim();
-    return detail ? `${status} (${detail})` : status;
+    return { state: 'ok', text: detail ? `${status} (${detail})` : status, reason: null };
   }
 
   return { getBrief, getEvidence, teamAbbr, teamMark, teamPath, teamShort, injuryFor };
@@ -527,10 +588,14 @@ export type GameBrief = {
 const clients = new Map<string, ReturnType<typeof buildClient>>();
 
 export function createEvidence(base: string, style: EvidenceStyle) {
-  const cached = clients.get(base);
+  // The style rides in the identity: two styles over one base must not share
+  // a client (R04). The style is fully serializable config, so its values are
+  // a stable key.
+  const key = `${base}|${Object.values(style).join('|')}`;
+  const cached = clients.get(key);
   if (cached) return cached;
   const client = buildClient(base, style);
-  clients.set(base, client);
+  clients.set(key, client);
   return client;
 }
 

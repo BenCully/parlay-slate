@@ -131,9 +131,9 @@ export function classifySelection(marketName: string, selection: string) {
   const over = /\bover\b/i.test(selection);
   const under = /\bunder\b/i.test(selection);
   const spread = /spread|handicap|puck line|run line|alternate spread/i.test(marketName);
-  const total = /total|over\/under|o\/u/i.test(marketName) && !/player|points o\/u|rebounds|assists/i.test(marketName);
+  const total = /total|over\/under|o\/u/i.test(marketName) && !isPlayerMarket(marketName);
   const money = /moneyline|money line|to win|winner/i.test(marketName);
-  const player = playerName(selection);
+  const player = playerName(selection, isPlayerMarket(marketName));
   if (player && (over || under || /anytime|to score|to record/i.test(marketText))) {
     return {
       market: 'prop' as const,
@@ -160,10 +160,16 @@ function finitePoint(point: number | null) {
   return point != null && Number.isFinite(point) ? point : null;
 }
 
-function playerName(selection: string) {
+/** A market that names a player's stat line, not the whole game. */
+function isPlayerMarket(marketName: string) {
+  return /player|points o\/u|rebounds|assists/i.test(marketName);
+}
+
+function playerName(selection: string, playerMarket: boolean) {
   const cleaned = selection.replace(/\s+-\s+(over|under)\b/i, ' $1').replace(/\b(over|under)\b.*$/i, '').trim();
   if (!cleaned || /^(over|under|yes|no)$/i.test(cleaned)) return null;
-  if (cleaned.split(/\s+/).length < 2) return null;
+  // A bare `Over 45.5` on a game total has no player. On a player market, one word is a surname.
+  if (!playerMarket && cleaned.split(/\s+/).length < 2) return null;
   return cleaned;
 }
 
@@ -188,7 +194,9 @@ export function finishLeg(draft: DraftLeg, bookQuotes: BookQuote[] = []): Resolv
   const selected = draft.liveAmericanPrice ?? draft.sharedAmericanPrice;
   const fair = fairFromSides(selected, draft.sides.map((side) => side.american));
   const best = bestPrice(selected, draft.book, bookQuotes);
-  const effective = best && selected != null && betterPrice(best.american, selected) ? best.american : selected;
+  // The share price is what the person just posted; a saved quote never replaces
+  // it. A better saved price stays on the card through `bestPrice` and the note.
+  const effective = selected;
   const label = draft.selectionLabel || 'Leg needs a selection';
   return {
     legId: newLegId(),
@@ -212,11 +220,12 @@ export function finishLeg(draft: DraftLeg, bookQuotes: BookQuote[] = []): Resolv
     sharedAmericanPrice: draft.sharedAmericanPrice,
     liveAmericanPrice: draft.liveAmericanPrice,
     effectiveAmericanPrice: effective,
-    effectiveBook: effective != null && best && effective === best.american ? best.book : draft.book,
+    effectiveBook: draft.book,
     bestPrice: best,
     rawImpliedProb: fair.rawImpliedProb,
     fairWinProb: fair.fairWinProb,
     probMethod: fair.probMethod satisfies ProbMethod,
+    sides: draft.sides,
     status: draft.status,
     note: priceNote(draft.note, fair.probMethod, selected, best),
   };

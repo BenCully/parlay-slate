@@ -7,6 +7,8 @@ import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { info, linkedTimeout, problem as reportProblem, rethrowIfStopped, throwIfStopped } from '../core/progress.js';
 import { isTailnetAddress } from '../intelligence/url-guard.js';
+import { scrubText } from '../scripts/scrub.js';
+import { isCalendarDay } from '../slate/window.js';
 import { createClient } from 'jev-recipes/client';
 import { rerank as jevRerank } from 'jev-recipes/rerank';
 import { verify as jevVerify } from 'jev-recipes/verify';
@@ -75,6 +77,23 @@ const VERIFY_CRITERIA: Record<Verdict, string> = {
 
 const VERDICTS = ['supported', 'contradicted', 'unsupported'] as const;
 
+/** Bumped when the rerank or verify questions, criteria, or evidence rules change.
+ *  R01 removed the asserted outcome from the evidence, so decisions made on an
+ *  earlier prompt cannot be reused (R13/R19). */
+export const DECISION_PROMPT_VERSION = '2';
+
+export type DecisionUsage = { inputTokens: number | null; outputTokens: number | null };
+
+export type DecisionMeta = {
+  /** Model version the provider returned, when it sent one. */
+  providerModel: string | null;
+  usage: DecisionUsage | null;
+  /** A separate confidence field the provider sent, when one was sent. */
+  providerConfidence: number | null;
+  /** How long the call took. */
+  executionMs: number | null;
+};
+
 export type DecisionModel = 'jev' | 'tail-jev';
 
 type Verdict = (typeof VERDICTS)[number];
@@ -85,6 +104,9 @@ type DecideResponse = {
   options: string[];
   probabilities: number[];
   choice: string;
+  providerModel?: string | null;
+  usage?: DecisionUsage | null;
+  providerConfidence?: number | null;
 };
 
 let active: DecisionModel = 'jev';
@@ -103,11 +125,13 @@ export function readStartArgs(argv: string[]) {
     const named = /^(?:--)?model=(.*)$/.exec(arg);
     if (named) {
       model = named[1].trim();
+      if (!model) throw new Error('model= needs a model name, jev or tail-jev.');
       continue;
     }
     const saved = /^(?:--)?odds=(.*)$/.exec(arg);
     if (saved) {
       odds = saved[1].trim();
+      if (!odds) throw new Error('odds= needs a YYYY-MM-DD day, the Eastern day the prices were saved.');
       continue;
     }
     if (arg.startsWith('--')) throw new Error(`Unknown option "${arg}". Use --fresh, model=, or odds=.`);
@@ -115,9 +139,9 @@ export function readStartArgs(argv: string[]) {
   }
   const dates = positional.filter((arg) => !arg.endsWith('.json'));
   if (dates.length > 1) throw new Error('Pass one date.');
-  if (dates[0] && !/^\d{4}-\d{2}-\d{2}$/.test(dates[0])) throw new Error('Date must be YYYY-MM-DD.');
-  if (odds && !/^\d{4}-\d{2}-\d{2}$/.test(odds)) {
-    throw new Error('odds= must be YYYY-MM-DD, the Eastern day the prices were saved.');
+  if (dates[0] && !isCalendarDay(dates[0])) throw new Error('Date must be a real YYYY-MM-DD day.');
+  if (odds && !isCalendarDay(odds)) {
+    throw new Error('odds= must be a real YYYY-MM-DD day, the Eastern day the prices were saved.');
   }
   if (odds && fresh) throw new Error('odds= reads saved prices only. Leave off --fresh.');
   if (odds && dates[0]) throw new Error('Pass a slate date or odds=YYYY-MM-DD, not both.');
@@ -167,6 +191,10 @@ export type RankResult = {
   problem?: string;
   /** Tail-jev stopped calling after repeated failures. Rows without a score stay on the board. */
   stopped?: boolean;
+  /** Provider metadata for the ranking call (R13). */
+  providerModel?: string | null;
+  usage?: DecisionUsage | null;
+  executionMs?: number | null;
 };
 
 const STOP_AFTER_FAILURES = 3;
@@ -183,7 +211,9 @@ function joinProblems(problems: string[]) {
 }
 
 function failureText(error: unknown, fallback: string) {
-  return error instanceof Error ? error.message : fallback;
+  // Scrub at the first boundary: the raw provider message reaches this string
+  // before the board's later scrub, and it can echo the endpoint or the key.
+  return scrubText(error instanceof Error ? error.message : fallback);
 }
 
 export async function rerank(input: {
@@ -193,22 +223,33 @@ export async function rerank(input: {
   minRelevance: number;
 }): Promise<RankResult> {
   if (active === 'jev') {
+    const started = Date.now();
     const result = await jevRerank({
       query: input.query,
       items: input.items,
       topK: Math.max(input.items.length, 1),
       minRelevance: 0,
     }, jevCall());
-    return { items: keepRanked(result.items, input.topK, input.minRelevance), scored: result.items };
+    return {
+      items: keepRanked(result.items, input.topK, input.minRelevance),
+      scored: result.items,
+      providerModel: typeof result.model === 'string' ? result.model : null,
+      usage: usageOf(result.usage),
+      executionMs: Date.now() - started,
+    };
   }
   const scored: RankedItem[] = [];
   const problems: string[] = [];
   let consecutive = 0;
   let stopped = false;
+  let providerModel: string | null = null;
+  let usage: DecisionUsage | null = null;
+  let executionMs = 0;
   for (let index = 0; index < input.items.length; index++) {
     throwIfStopped();
     const item = input.items[index]!;
     if (input.items.length > 1) info(`Ranking ${index + 1} of ${input.items.length}...`, { stage: 'rerank', completed: index, total: input.items.length });
+    const started = Date.now();
     try {
       const result = await decide({
         kind: 'noul',
@@ -216,6 +257,9 @@ export async function rerank(input: {
         question: RERANK_QUESTION,
       });
       scored.push({ ...item, relevance: yesProbability(result) });
+      providerModel = result.providerModel ?? providerModel;
+      usage = result.usage ?? usage;
+      executionMs += Date.now() - started;
       consecutive = 0;
     } catch (error) {
       consecutive += 1;
@@ -233,6 +277,9 @@ export async function rerank(input: {
   return {
     items: keepRanked(scored, input.topK, input.minRelevance),
     scored,
+    providerModel,
+    usage,
+    executionMs,
     ...(problem ? { problem } : {}),
     ...(stopped ? { stopped } : {}),
   };
@@ -245,15 +292,27 @@ export async function verify(input: { claims: Claim[]; minConfidence: number }):
     confidence: number;
     status: 'ready' | 'review';
     probabilities: Record<Verdict, number>;
+    providerModel?: string | null;
+    usage?: DecisionUsage | null;
+    providerConfidence?: number | null;
+    executionMs?: number | null;
   }[];
   problem?: string;
   stopped?: boolean;
 }> {
   if (active === 'jev') {
+    const started = Date.now();
     const result = await jevVerify(input, jevCall());
-    return { checks: result.checks };
+    const meta = {
+      providerModel: typeof result.model === 'string' ? result.model : null,
+      usage: usageOf(result.usage),
+      providerConfidence: null,
+      executionMs: Date.now() - started,
+    };
+    return { checks: result.checks.map((check) => ({ ...check, ...meta })) };
   }
   if (!input.claims.length) throw new Error('Verify needs at least one claim.');
+  if (input.claims.length > 100) throw new Error('Verify takes at most 100 claims in one call.');
   const seen = new Set<string>();
   for (const claim of input.claims) {
     if (seen.has(claim.id)) throw new Error(`Claim ids must be unique. Repeated id: ${claim.id}`);
@@ -267,6 +326,7 @@ export async function verify(input: { claims: Claim[]; minConfidence: number }):
     throwIfStopped();
     const claim = input.claims[index]!;
     if (input.claims.length > 1) info(`Checking ${index + 1} of ${input.claims.length}...`, { stage: 'verify', completed: index, total: input.claims.length });
+    const started = Date.now();
     try {
       const result = await decide({
         kind: 'choice',
@@ -284,6 +344,10 @@ export async function verify(input: { claims: Claim[]; minConfidence: number }):
         confidence,
         status: confidence >= input.minConfidence ? 'ready' as const : 'review' as const,
         probabilities,
+        providerModel: result.providerModel ?? null,
+        usage: result.usage ?? null,
+        providerConfidence: result.providerConfidence ?? null,
+        executionMs: Date.now() - started,
       });
       consecutive = 0;
     } catch (error) {
@@ -359,8 +423,9 @@ async function decide(body: {
   }
   if (response.status === 401) throw new Error('Autojev rejected AUTOJEV_API_KEY.');
   if (!response.ok) {
-    const message = (errorMessage(payload) ?? `HTTP ${response.status}`).split(key).join('AUTOJEV_API_KEY');
-    throw new Error(`Autojev decide failed: ${message}`);
+    // Scrub the endpoint, the key, and any bearer or query credentials before
+    // this message reaches stderr or a board note (R11).
+    throw new Error(`Autojev decide failed: ${scrubText(errorMessage(payload) ?? `HTTP ${response.status}`)}`);
   }
   return asDecide(body.kind, options, payload);
 }
@@ -374,10 +439,34 @@ function errorMessage(payload: unknown) {
   return undefined;
 }
 
+function usageOf(raw: unknown): DecisionUsage | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const row = raw as Record<string, unknown>;
+  const input = row.input_tokens ?? row.inputTokens;
+  const output = row.output_tokens ?? row.outputTokens;
+  const inputTokens = typeof input === 'number' && Number.isFinite(input) ? input : null;
+  const outputTokens = typeof output === 'number' && Number.isFinite(output) ? output : null;
+  if (inputTokens == null && outputTokens == null) return null;
+  return { inputTokens, outputTokens };
+}
+
+/** Provider-level metadata: the returned model version, token usage, and a
+ *  separate confidence field on a choice answer. All optional; a provider that
+ *  does not send them leaves nulls (R13). */
+function providerMeta(payload: unknown, answer: { confidence?: unknown }) {
+  const body = payload as { model?: unknown } | null;
+  const providerModel = typeof body?.model === 'string' && body.model.trim() ? body.model.trim() : null;
+  const usage = usageOf((payload as { usage?: unknown } | null)?.usage);
+  const providerConfidence = typeof answer.confidence === 'number' && Number.isFinite(answer.confidence)
+    ? answer.confidence
+    : null;
+  return { providerModel, usage, providerConfidence };
+}
+
 function asDecide(kind: 'noul' | 'choice', options: string[], payload: unknown): DecideResponse {
   const answer = readAnswer(payload);
-  if (kind === 'noul') return noulResult(answer);
-  return choiceResult(options, answer);
+  const base = kind === 'noul' ? noulResult(answer) : choiceResult(options, answer);
+  return { ...base, ...providerMeta(payload, answer) };
 }
 
 function readAnswer(payload: unknown) {
@@ -386,14 +475,20 @@ function readAnswer(payload: unknown) {
   if (!answers || typeof answers !== 'object') throw new Error('Autojev decide returned no answer.');
   const answer = (answers as { answer?: unknown }).answer;
   if (!answer || typeof answer !== 'object') throw new Error('Autojev decide returned no answer.');
-  return answer as { noul?: unknown; choice?: unknown; probabilities?: unknown };
+  return answer as { noul?: unknown; choice?: unknown; probabilities?: unknown; confidence?: unknown };
 }
 
 function noulResult(answer: { noul?: unknown }): DecideResponse {
   const yes = answer.noul;
-  if (typeof yes !== 'number' || !Number.isFinite(yes)) throw new Error('Autojev noul response did not include a probability.');
+  // A probability outside [0,1] is a contract failure, not a clamp (R10).
+  if (typeof yes !== 'number' || !Number.isFinite(yes) || yes < 0 || yes > 1) {
+    throw new Error('Autojev noul response did not include a probability between 0 and 1.');
+  }
   return { options: ['true', 'false'], probabilities: [yes, 1 - yes], choice: yes >= 0.5 ? 'true' : 'false' };
 }
+
+/** Rounding slack for a provider that rounds each probability to a few places. */
+const PROBABILITY_TOLERANCE = 0.01;
 
 function choiceResult(options: string[], answer: { choice?: unknown; probabilities?: unknown }): DecideResponse {
   const raw = answer.probabilities;
@@ -401,15 +496,28 @@ function choiceResult(options: string[], answer: { choice?: unknown; probabiliti
     throw new Error('Autojev decide returned probabilities that do not match the options.');
   }
   const map = raw as Record<string, unknown>;
+  for (const key of Object.keys(map)) {
+    if (!options.includes(key)) throw new Error(`Autojev decide returned an unknown option: ${key}`);
+  }
   const probabilities = options.map((option) => {
     const value = map[option];
-    if (typeof value !== 'number' || !Number.isFinite(value)) {
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1) {
       throw new Error('Autojev decide returned probabilities that do not match the options.');
     }
     return value;
   });
+  const mass = probabilities.reduce((sum, value) => sum + value, 0);
+  if (Math.abs(mass - 1) > PROBABILITY_TOLERANCE) {
+    throw new Error(`Autojev decide probabilities sum to ${mass.toFixed(4)}, not 1 within ${PROBABILITY_TOLERANCE}.`);
+  }
   if (typeof answer.choice !== 'string' || !options.includes(answer.choice)) {
     throw new Error('Autojev decide returned a choice outside the options.');
+  }
+  const chosen = probabilities[options.indexOf(answer.choice)]!;
+  const best = Math.max(...probabilities);
+  // The choice must agree with the highest probability, ties allowed.
+  if (chosen + 1e-6 < best) {
+    throw new Error('Autojev decide chose an option that is not the highest probability.');
   }
   return { options, probabilities, choice: answer.choice };
 }

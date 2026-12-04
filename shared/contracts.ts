@@ -311,6 +311,8 @@ const CompareSideSchema = Type.Object({
   model: nul(Type.String({ maxLength: 40 })),
   oddsDay: nul(Type.String({ maxLength: 40 })),
   provenance: Type.Union([Type.Literal('structured'), Type.Literal('legacy'), Type.Literal('mixed')]),
+  sport: nul(Type.String({ maxLength: 80 })),
+  league: nul(Type.String({ maxLength: 80 })),
 }, { additionalProperties: false });
 
 export const CompareSchema = Type.Object({
@@ -340,6 +342,8 @@ export const CompareSchema = Type.Object({
       priceText: nul(Type.String({ maxLength: 20 })),
       lineText: nul(Type.String({ maxLength: 80 })),
       confidence: nul(Type.Number()),
+      sport: nul(Type.String({ maxLength: 80 })),
+      league: nul(Type.String({ maxLength: 80 })),
     }, { additionalProperties: false })),
     right: nul(Type.Object({
       label: Type.String({ maxLength: 240 }),
@@ -347,6 +351,8 @@ export const CompareSchema = Type.Object({
       priceText: nul(Type.String({ maxLength: 20 })),
       lineText: nul(Type.String({ maxLength: 80 })),
       confidence: nul(Type.Number()),
+      sport: nul(Type.String({ maxLength: 80 })),
+      league: nul(Type.String({ maxLength: 80 })),
     }, { additionalProperties: false })),
   }, { additionalProperties: false })),
 }, { additionalProperties: false });
@@ -438,6 +444,11 @@ export const ResolvedLegSchema = Type.Object({
   probMethod: ProbMethodSchema,
   status: LegStatusSchema,
   note: nul(Type.String({ maxLength: 400 })),
+  /** The posted prices of every selection in this market, so an edited price can still devig. */
+  sides: Type.Optional(Type.Array(Type.Object({
+    label: Type.String({ maxLength: 200 }),
+    american: Type.Number(),
+  }), { maxItems: 12 })),
 }, { additionalProperties: false });
 
 const BulletSchema = Type.Object({
@@ -574,6 +585,7 @@ export const ResolveSlipRequestSchema = Type.Object({
 
 const EditableLegSchema = Type.Object({
   legId: Type.Optional(LegIdSchema),
+  included: Type.Optional(Type.Boolean()),
   selectionLabel: Type.Optional(Type.String({ maxLength: 200 })),
   team: Type.Optional(nul(Type.String({ maxLength: 120 }))),
   player: Type.Optional(nul(Type.String({ maxLength: 120 }))),

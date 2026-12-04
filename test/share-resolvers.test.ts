@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { captureHostAllowed, looksLikeSlip } from '../intelligence/browser-resolver.js';
-import { legsFromBetMgm, betMgmTriplets } from '../intelligence/resolvers/betmgm.js';
+import { legsFromBetMgm, betMgmTriplets, resolveBetMgm } from '../intelligence/resolvers/betmgm.js';
 import { draftKingsTarget, legsFromDraftKings, readDraftKingsPost } from '../intelligence/resolvers/draftkings.js';
 import { fanduelPairs, legsFromFanDuelMarkets, mergeFanDuel, readFanDuelShare, resolveFanDuel } from '../intelligence/resolvers/fanduel.js';
 import { fanduelPriceMarketIds } from '../odds/fanduel.js';
-import { legsFromHardRock } from '../intelligence/resolvers/hardrock.js';
+import { legsFromHardRock, resolveHardRock } from '../intelligence/resolvers/hardrock.js';
+import { classifySelection } from '../intelligence/resolvers/shape.js';
+import { pairsFromQuery } from '../intelligence/resolvers/transport.js';
 import { picksFromDraftKings } from '../odds/draftkings.js';
 import { hardRockOfferVariables, hardRockSelectionIds, readHardRockPlace, readHardRockSelections } from '../odds/hardrock.js';
 import type { BetMgmFixture } from '../odds/betmgm.js';
@@ -84,6 +86,51 @@ test('BetMGM option triplets match the captured fixture view', () => {
   assert.equal(legs[0]?.matchup, 'Minnesota Timberwolves @ Portland Trail Blazers');
   assert.equal(legs[0]?.sharedAmericanPrice, 145);
   assert.equal(legs[0]?.sides.length, 2);
+});
+
+test('indexed FanDuel query pairs keep their original indexes', () => {
+  const url = new URL('https://sportsbook.fanduel.com/addToBetslip?marketId[0]=a&marketId[2]=c&selectionId[0]=x&selectionId[1]=y');
+  const pairs = pairsFromQuery(url, 'marketId', 'selectionId');
+  assert.deepEqual(pairs, [{ marketId: 'a', selectionId: 'x' }]);
+  const dense = pairsFromQuery(new URL('https://sportsbook.fanduel.com/addToBetslip?marketId[0]=a&marketId[1]=c&selectionId[0]=x&selectionId[1]=y'), 'marketId', 'selectionId');
+  assert.deepEqual(dense, [{ marketId: 'a', selectionId: 'x' }, { marketId: 'c', selectionId: 'y' }]);
+});
+
+test('a one-word player prop keeps the player and a bare total stays a total', () => {
+  const prop = classifySelection('Player Points O/U', 'Mahomes Over 26.5');
+  assert.equal(prop.market, 'prop');
+  assert.equal(prop.player, 'Mahomes');
+  assert.equal(prop.side, 'Over');
+  assert.equal(prop.point, 26.5);
+  const game = classifySelection('Total Points', 'Over 45.5');
+  assert.equal(game.market, 'total');
+  assert.equal(game.player, null);
+  assert.equal(game.side, 'Over');
+  assert.equal(game.point, 45.5);
+  const team = classifySelection('Moneyline', 'Chiefs');
+  assert.equal(team.market, 'moneyline');
+  assert.equal(team.player, null);
+});
+
+test('a BetMGM read where no price lands keeps the editable legs', async () => {
+  const fixture = read('betmgm-fixture-view.json');
+  const missed = await resolveBetMgm(fixture.url, async () => ({ status: 200, location: null, body: null }), async () => null);
+  assert.equal(missed.legs.length, 1);
+  assert.equal(missed.legs[0]?.status, 'needs-edit');
+  assert.equal(missed.legs[0]?.selectionRef, '2364869887');
+  assert.match(missed.notice ?? '', /0 of 1 selections came back from BetMGM/);
+});
+
+test('a Hard Rock read where no price lands keeps the editable legs', async () => {
+  const fixture = read('hardrock-graphql.json');
+  const missed = await resolveHardRock(
+    'https://share.hardrock.bet/Pt0T/bet',
+    null,
+    async () => ({ status: 200, location: null, body: fixture.graphql }),
+  );
+  assert.equal(missed.legs.length > 0, true);
+  assert.equal(missed.legs.every((leg) => leg.status !== 'resolved'), true);
+  assert.match(missed.notice ?? '', /no current price|0 of \d+ selections came back from Hard Rock Bet/);
 });
 
 test('a DraftKings social post does not turn the post id into a leg', () => {

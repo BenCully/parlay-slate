@@ -16,9 +16,26 @@ export function actionFromVerdict(verdict: Verdict | null, status: 'ready' | 're
   return 'pass';
 }
 
-export function decisionRecord(input: Omit<SavedDecision, 'evidenceHash'> & { evidence?: string | null }): SavedDecision {
-  const { evidence, ...rest } = input;
-  return { ...rest, evidenceHash: evidence ? evidenceHash(evidence) : null };
+/**
+ * Build one saved decision. The evidence text is hashed, never stored, and the
+ * claim text joins the provider, the prompt version, and the evidence in the
+ * decision input hash so an old decision cannot pass as a new prompt's (R13).
+ */
+export function decisionRecord(
+  input: Omit<SavedDecision, 'evidenceHash' | 'inputHash'> & { evidence?: string | null; claim?: string | null },
+): SavedDecision {
+  const { evidence, claim, ...rest } = input;
+  const inputHash = textHash(JSON.stringify({
+    provider: rest.provider ?? null,
+    promptVersion: rest.promptVersion ?? null,
+    claim: claim ?? null,
+    evidence: evidence ?? null,
+  }));
+  return {
+    ...rest,
+    evidenceHash: evidence ? evidenceHash(evidence) : null,
+    inputHash,
+  };
 }
 
 export function ticketRecord(input: {

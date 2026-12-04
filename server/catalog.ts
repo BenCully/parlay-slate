@@ -120,12 +120,11 @@ function summaryFor(id: string, relativePath: string, slate: SavedSlate | null, 
 
 export async function listCatalog(paths: DataPaths): Promise<CatalogEntry[]> {
   const files = [
+    'runs/last-run.json',
     ...await jsonFiles(paths.root, paths.history, true).then((rows) => rows.filter((row) => row.endsWith('/slate.json'))),
     ...await jsonFiles(paths.root, paths.snapshots, true),
-    'runs/last-run.json',
   ];
-  const entries: CatalogEntry[] = [];
-  const seen = new Set<string>();
+  const byId = new Map<string, CatalogEntry>();
   for (const relativePath of files) {
     const text = await readContained(paths.root, relativePath);
     if (text == null) continue;
@@ -133,33 +132,42 @@ export async function listCatalog(paths: DataPaths): Promise<CatalogEntry[]> {
     try {
       parsed = JSON.parse(text) as unknown;
     } catch {
-      const id = fileId(relativePath, text);
-      if (seen.has(id)) continue;
-      seen.add(id);
-      entries.push({ id, relativePath, savedAt: null, invalid: true, summary: summaryFor(id, relativePath, null, true) });
+      recordInvalid(byId, fileId(relativePath, text), relativePath);
       continue;
     }
     const loaded = loadSavedSlate(parsed);
     if (!loaded.ok) {
-      const id = fileId(relativePath, text);
-      if (seen.has(id)) continue;
-      seen.add(id);
-      entries.push({ id, relativePath, savedAt: null, invalid: true, summary: summaryFor(id, relativePath, null, true) });
+      recordInvalid(byId, fileId(relativePath, text), relativePath);
       continue;
     }
     const id = runIdOf(loaded.slate, relativePath, text);
-    if (seen.has(id)) continue;
-    seen.add(id);
-    entries.push({
+    const entry: CatalogEntry = {
       id,
       relativePath,
       savedAt: loaded.slate.savedAt || null,
       invalid: false,
       summary: summaryFor(id, relativePath, loaded.slate, false),
-    });
+    };
+    const current = byId.get(id);
+    // One run id can sit in history and in runs/last-run.json. A stop between
+    // those writes left the newer last-run hidden behind the older history
+    // file, so the newest savedAt for the id wins.
+    if (!current || betterEntry(entry, current)) byId.set(id, entry);
   }
+  const entries = [...byId.values()];
   entries.sort((a, b) => (b.savedAt ?? '').localeCompare(a.savedAt ?? '') || b.id.localeCompare(a.id));
   return entries;
+}
+
+function betterEntry(candidate: CatalogEntry, current: CatalogEntry) {
+  if (candidate.invalid !== current.invalid) return !candidate.invalid;
+  return (candidate.savedAt ?? '') > (current.savedAt ?? '');
+}
+
+function recordInvalid(byId: Map<string, CatalogEntry>, id: string, relativePath: string) {
+  const entry: CatalogEntry = { id, relativePath, savedAt: null, invalid: true, summary: summaryFor(id, relativePath, null, true) };
+  const current = byId.get(id);
+  if (!current || current.invalid) byId.set(id, entry);
 }
 
 export async function readEntry(paths: DataPaths, entry: CatalogEntry) {
@@ -187,8 +195,10 @@ export function pageRuns(entries: CatalogEntry[], cursor: string | null, limit: 
     start = index + 1;
   }
   const slice = entries.slice(start, start + limit);
-  const next = entries[start + limit];
-  return { runs: slice.map((entry) => entry.summary), nextCursor: next ? next.id : null };
+  // The cursor is the last id on this page, so the next page starts right after it.
+  // The first excluded id was the cursor itself once, which dropped one run per page.
+  const next = slice[slice.length - 1];
+  return { runs: slice.map((entry) => entry.summary), nextCursor: entries.length > start + slice.length ? next?.id ?? null : null };
 }
 
 export async function compareEntries(

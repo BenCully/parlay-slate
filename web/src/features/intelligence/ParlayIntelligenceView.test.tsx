@@ -156,11 +156,11 @@ const analysis = {
   })),
 } as ParlayAnalysisDto;
 
-function renderPage() {
+function renderPage(initial = '/parlay-intelligence') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/parlay-intelligence']}>
+      <MemoryRouter initialEntries={[initial]}>
         <Routes>
           <Route path="/parlay-intelligence" element={children} />
           <Route path="/parlay-intelligence/:slipId" element={children} />
@@ -168,7 +168,8 @@ function renderPage() {
       </MemoryRouter>
     </QueryClientProvider>
   );
-  return render(<ParlayIntelligencePage />, { wrapper });
+  render(<ParlayIntelligencePage />, { wrapper });
+  return queryClient;
 }
 
 afterEach(() => {
@@ -200,7 +201,11 @@ describe('Parlay intelligence', () => {
     api.listParlaySlips.mockResolvedValue({ slips: [] });
     api.resolveParlayLink.mockResolvedValue(slip);
     api.getParlaySlip.mockResolvedValue({ slip, analysis: null });
-    api.analyzeParlaySlip.mockResolvedValue(analysis);
+    // The fake server answer: only the legs the request marked included are analyzed.
+    api.analyzeParlaySlip.mockImplementation(async (body: { legs: { legId: string; included?: boolean }[] }) => ({
+      ...analysis,
+      legs: analysis.legs.filter((leg) => body.legs.find((edit) => edit.legId === leg.legId)?.included !== false),
+    }));
     renderPage();
     expect(await screen.findByRole('heading', { name: 'Parlay intelligence' })).toBeTruthy();
     await user.type(screen.getByLabelText('Share link'), 'https://share.hardrock.bet/Pt0T/bet?deep_link_value=hardrock://betslip/1');
@@ -215,10 +220,88 @@ describe('Parlay intelligence', () => {
     expect(screen.getByLabelText('Extracted slip').textContent).toMatch(/50\.0%/);
     await user.click(screen.getByRole('button', { name: 'Analyze parlay' }));
     expect(await screen.findByText(/Good pick —/)).toBeTruthy();
-    expect(screen.getByText(/Risky leg —/)).toBeTruthy();
-    expect(screen.getByText(/\+ Recent form/)).toBeTruthy();
+    expect(screen.queryByText(/Risky leg —/)).toBeNull();
+    // The excluded leg stays on the slip, still unchecked.
+    expect(screen.getAllByText(/Chicago Bulls/).length).toBeGreaterThan(0);
+    expect(screen.getByRole('checkbox', { name: /Leg 2/ })).toBeTruthy();
+    expect((screen.getByRole('checkbox', { name: /Leg 2/ }) as HTMLInputElement).checked).toBe(false);
+    expect(api.analyzeParlaySlip).toHaveBeenCalledTimes(1);
+    const posted = api.analyzeParlaySlip.mock.calls[0]?.[0] as { slipId: string; legs: { legId: string; included: boolean }[] };
+    expect(posted.slipId).toBe(slip.slipId);
+    expect(posted.legs.find((edit) => edit.legId === 'leg_aaaaaaaa')?.included).toBe(true);
+    expect(posted.legs.find((edit) => edit.legId === 'leg_bbbbbbbb')?.included).toBe(false);
     await user.click(screen.getAllByText('Show model details')[0]!);
     expect(screen.getAllByText(/Stored brief/).length).toBeGreaterThan(0);
+  });
+
+  it('keeps an unchecked leg when the saved slip query refetches', async () => {
+    const user = userEvent.setup();
+    api.bootstrap.mockResolvedValue(caps);
+    api.listParlaySlips.mockResolvedValue({ slips: [] });
+    api.getParlaySlip.mockResolvedValue({ slip, analysis: null });
+    const queryClient = renderPage(`/parlay-intelligence/${slip.slipId}`);
+    expect(await screen.findByRole('checkbox', { name: /Leg 2/ })).toBeTruthy();
+    await user.click(screen.getByRole('checkbox', { name: /Leg 2/ }));
+    expect((screen.getByRole('checkbox', { name: /Leg 2/ }) as HTMLInputElement).checked).toBe(false);
+    await queryClient.refetchQueries({ queryKey: ['parlay-slip', slip.slipId] });
+    expect((screen.getByRole('checkbox', { name: /Leg 2/ }) as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByRole('checkbox', { name: /Leg 2/ })).toBeTruthy();
+  });
+
+  it('follows a Side edit onto the other club in the posted leg', async () => {
+    const user = userEvent.setup();
+    api.bootstrap.mockResolvedValue(caps);
+    api.listParlaySlips.mockResolvedValue({ slips: [] });
+    api.getParlaySlip.mockResolvedValue({ slip, analysis: null });
+    api.analyzeParlaySlip.mockResolvedValue(analysis);
+    renderPage(`/parlay-intelligence/${slip.slipId}`);
+    expect(await screen.findByRole('checkbox', { name: /Leg 2/ })).toBeTruthy();
+    await user.click(screen.getAllByText('Edit leg')[1]!);
+    const side = screen.getByLabelText('Leg 2 side') as HTMLInputElement;
+    expect(side.value).toBe('Chicago Bulls');
+    await user.clear(side);
+    await user.type(side, 'Milwaukee Bucks');
+    await user.click(screen.getByRole('button', { name: 'Analyze parlay' }));
+    expect(await screen.findByText(/Good pick —/)).toBeTruthy();
+    const posted = api.analyzeParlaySlip.mock.calls[0]?.[0] as { legs: { legId: string; team: string | null; side: string | null }[] };
+    const second = posted.legs.find((edit) => edit.legId === 'leg_bbbbbbbb');
+    expect(second?.side).toBe('Milwaukee Bucks');
+    expect(second?.team).toBe('Milwaukee Bucks');
+  });
+
+  it('keeps a minus while a line is typed in the leg editor', async () => {
+    const user = userEvent.setup();
+    api.bootstrap.mockResolvedValue(caps);
+    api.listParlaySlips.mockResolvedValue({ slips: [] });
+    api.getParlaySlip.mockResolvedValue({ slip, analysis: null });
+    renderPage(`/parlay-intelligence/${slip.slipId}`);
+    expect(await screen.findByRole('checkbox', { name: /Leg 1/ })).toBeTruthy();
+    await user.click(screen.getAllByText('Edit leg')[0]!);
+    const line = screen.getByLabelText('Leg 1 line') as HTMLInputElement;
+    expect(line.value).toBe('-3.5');
+    await user.clear(line);
+    expect(line.value).toBe('');
+    await user.type(line, '-3.5');
+    expect(line.value).toBe('-3.5');
+    expect((screen.getAllByText(/spread -3\.5/).length)).toBeGreaterThan(0);
+  });
+
+  it('clears the editor when another slip id is opened before that slip loads', async () => {
+    const user = userEvent.setup();
+    api.bootstrap.mockResolvedValue(caps);
+    api.listParlaySlips.mockResolvedValue({ slips: [] });
+    api.getParlaySlip.mockResolvedValueOnce({ slip, analysis: null });
+    api.getParlaySlip.mockRejectedValueOnce(new Error('That slip is not saved on this machine.'));
+    const first = renderPage(`/parlay-intelligence/${slip.slipId}`);
+    expect(await screen.findByRole('checkbox', { name: /Leg 2/ })).toBeTruthy();
+    first.unmount();
+    cleanup();
+    renderPage('/parlay-intelligence/slip_ffff000011112222');
+    await screen.findByRole('heading', { name: 'Parlay intelligence' });
+    expect(screen.queryByRole('checkbox', { name: /Leg 1/ })).toBeNull();
+    // No slip is loaded, so Analyze is not offered and the previous slip is never posted.
+    expect(screen.queryByRole('button', { name: /Analyze parlay/ })).toBeNull();
+    expect(api.analyzeParlaySlip).not.toHaveBeenCalled();
   });
 
   it('an unread Hard Rock slip stays closed and offers the editor', async () => {

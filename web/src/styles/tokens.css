@@ -292,6 +292,14 @@ textarea[data-glass='sunken'] {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18), var(--glass-shadow);
 }
 
+@media (max-width: 799px) {
+  /* The rail is the phone bar here and sticks over the document, so a sticky
+     column head sits below it. --rail-h is measured from the rail (AppShell). */
+  [data-pane][data-sticky] {
+    top: var(--rail-h, 0px);
+  }
+}
+
 [data-pane][data-sticky] {
   position: sticky;
   top: 0;

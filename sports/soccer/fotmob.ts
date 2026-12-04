@@ -2,6 +2,7 @@
 // No key. A miss leaves the ESPN brief unchanged. The previous match lineup is not a projection.
 import { linkedTimeout, rethrowIfStopped } from '../../core/progress.js';
 import { clubKey, type EvidenceLeg, type GameBrief } from '../../espn/evidence.js';
+import { registerEvidenceReset } from '../../espn/runtime.js';
 
 const EMPTY_INJURY = 'no significant injuries listed';
 const NOBODY_LISTED = 'injury report: nobody listed Out, Doubtful, Questionable, or on injured reserve.';
@@ -277,8 +278,12 @@ export function applyFotmob(brief: GameBrief, leg: EvidenceLeg, league: FotmobLe
   const pick = matchClub(league.teams, leg.team);
   const opponent = matchClub(league.teams, leg.opponent);
   const count = league.teams.length;
-  const pickLine = pick ? tableLine(pick, leg.home, count) : '';
-  const opponentLine = opponent ? tableLine(opponent, !leg.home, count) : '';
+  // A kickoff already in the past has no captured table. The live table is
+  // labeled as current instead of passing as kickoff-day evidence (R03).
+  const historical = Date.parse(leg.commence) <= Date.now();
+  const lineOf = (line: string) => historical ? `${line} (current table, not as of kickoff)` : line;
+  const pickLine = pick ? lineOf(tableLine(pick, leg.home, count)) : '';
+  const opponentLine = opponent ? lineOf(tableLine(opponent, !leg.home, count)) : '';
   const kick = Date.parse(leg.commence);
   const forSide = (team: Team | undefined) => {
     if (!absences || !team) return [];
@@ -316,6 +321,13 @@ export function applyFotmob(brief: GameBrief, leg: EvidenceLeg, league: FotmobLe
 export function createFotmob(leagueId: number) {
   let leaguePromise: Promise<FotmobLeague | null> | undefined;
   const matches = new Map<string, Promise<MatchAbsences | null>>();
+
+  // Run-scoped memoization (R04): the next run rechecks the disk cache and
+  // prior failures instead of holding this run's reads for the process life.
+  registerEvidenceReset(() => {
+    leaguePromise = undefined;
+    matches.clear();
+  });
 
   function loadLeague() {
     return leaguePromise ??= (async () => {

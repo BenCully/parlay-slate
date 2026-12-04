@@ -8,7 +8,7 @@ Nothing here changes the 0.60 favorite gate, the 0.60 rerank gate, the 0.80 veri
 
 All rows are done except the four blocked below. Working on this branch, no commits; the rows through 23 landed in commit b9b7b6a, and rows 24 to 26 sit uncommitted with `SlateRoute`'s stable run panel.
 
-Blocked until APP-BUG-PLAN lands its findings: row 6 (finding 6), row 7 (findings 8 and 19), row 15 (finding 9's rail measurement), row 21 (finding 22's prop join, which the current key still merges).
+Blocked until APP-BUG-PLAN lands its findings: row 6 (finding 6), row 7 (findings 8 and 19), row 15 (finding 9's rail measurement), row 21 (finding 22's prop join, which the current key still merges). Those findings landed on `finish-plans-12-03-26` (tip 4aed0da), and the four rows landed on the same branch the same day.
 
 Update this list in the same turn as the code. `Not started` means untouched. `In progress` names what is left. `Done` names the UTC date and what landed. A status edit does not get a changelog entry. A visual or behavior change does.
 
@@ -19,8 +19,8 @@ Update this list in the same turn as the code. `Not started` means untouched. `I
 3. "3 of 9 shown". Done 2026-12-03. `SlateView` prints `1 of 9 shown` when a search or an action filter is on, and keeps `9 shown` unfiltered.
 4. Reset stays hidden until a filter is on. Done 2026-12-03. The button renders only when `q` or `action` is set.
 5. An empty board names the league and the view. Done 2026-12-03. The unfiltered empty state says `NFL has nothing on Props.`; the filtered sentence stays.
-6. Count chips set the action filter. Not started. Depends on APP-BUG-PLAN finding 6.
-7. Compare explains itself, and each run option names the day. Not started. Depends on APP-BUG-PLAN findings 8 and 19.
+6. Count chips set the action filter. Done 2026-12-03. Each Take, Lean, Pass, and No call chip is a button that sets the action select to that value with `aria-pressed` when it matches; a second press clears. The Tickets chip stays text. Test in `SlateRoute.test.tsx`.
+7. Compare explains itself, and each run option names the day. Done 2026-12-03. With a select still empty the page says `Choose a left run and a right run.` instead of a blank; `runOption` is now `Jev · Dec 1, 6:08 PM EST · odds Dec 1 · a1b2` — the odds day and the last four characters of the id sit after the clock.
 8. A run card leads with the day, and the id can be copied. Done 2026-12-03. The card title is `Dec 1 · Jev · All books` — odds day when the summary has one, else the saved clock; the source moved up from the second line. `CopyButton` sits on `.idLine`.
 9. Saved odds gets the same one-line help as the other pages. Done 2026-12-03. One sentence under the title: opening a day fills the replay form and does not fetch prices.
 10. The game dialog closes from the scrim. Done 2026-12-03. A click on the dialog element whose target is the dialog closes it; the sheet and the card get the same click.
@@ -28,7 +28,7 @@ Update this list in the same turn as the code. `Not started` means untouched. `I
 12. Slash focuses search. Escape clears it. Done 2026-12-03. `/` outside a field with the dialog closed focuses search; Escape in the field clears `q` and `action` and blurs.
 13. Price and book sit in the dialog head. Done 2026-12-03. The badge, `priceText`, and `book` render under the title; the Quote and Book rows left the body.
 14. New run fills today's Eastern day. Done 2026-12-03. An empty day or odds-day field defaults to today's America/New_York date; a `day` or `oddsDay` in the URL keeps its own value.
-15. The in-progress banner stays under the rail. Not started. Depends on APP-BUG-PLAN finding 9.
+15. The in-progress banner stays under the rail. Done 2026-12-03. The in-progress banner is sticky on the phone widths, `top: calc(var(--rail-h, 0px) + 8px)`, reading the same measured rail height finding 9 publishes, with the glass backdrop so rows do not show through. On the sidebar it stays at the top of the content. Checked with `web/e2e/layout.spec.ts` at 390, 750, and 820.
 16. A history run has a way back to Runs. Done 2026-12-03. A ghost `All runs` link sits above the slate on `/runs/:id`.
 17. A loaded slip puts the book in the heading. Done 2026-12-03. The heading is `Parlay intelligence · FanDuel` while a slip is open; the collapsed Loaded-from line stays.
 18. A game row's name is the matchup and the action. Done 2026-12-03. `aria-labelledby` points at the selection and the action badge; the crest is decorative so its initials stay out of the name.
@@ -37,7 +37,7 @@ Update this list in the same turn as the code. `Not started` means untouched. `I
 
 19. Move through the board from the keyboard. Done 2026-12-03. j, k, ArrowDown, ArrowUp, Home, and End walk the visible rows from a non-field focus; Enter opens the focused row through its own click. Tabs and selects keep their own keys.
 20. Search highlights the match. Done 2026-12-03. The first match inside the selection text is a `<mark>` in the lean yellow at 30 percent; the comment never highlights.
-21. Compare groups rows by sport and league. Not started. Depends on APP-BUG-PLAN finding 22.
+21. Compare groups rows by sport and league. Done 2026-12-03. Each compare side now carries the sport and the league its row came from (`CompareSideSchema` and the row sides gained nullable `sport`/`league`); the view groups rows under a `Sport · League` heading, keeps the agreement sentence above the groups, and Show more appends whole groups rather than splitting a league. Agreement math is unchanged.
 22. Copy the parlay summary. Done 2026-12-03. One ghost `Copy summary` writes the book, each priced checked leg, the combined price, and the fair chance line; unchecked legs stay out.
 23. The rail names the sport while a run is in progress. Done 2026-12-03. The shell reads the same event stream while `activeRunId` is set, shows `Football · NFL` on the banner, and keeps the stream closed on the run page.
 

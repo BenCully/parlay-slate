@@ -6,6 +6,7 @@ import { linkedTimeout, rethrowIfStopped } from '../core/progress.js';
 import { readEspnCache, writeEspnCache } from '../espn/cache.js';
 import { aliasTarget, clubKey, matchKey, nameKey } from '../espn/evidence.js';
 import { bookEventId, placeholderEvent } from './direct.js';
+import type { OddsOutcome } from './cache.js';
 import { americanPrice, fetchJson } from './http.js';
 import { oddsStamp } from '../slate/window.js';
 
@@ -81,7 +82,7 @@ function headers() {
   return { 'x-sportsbook-region': REGION, 'x-app-version': '1.0', 'User-Agent': 'Mozilla/5.0' };
 }
 
-async function getJson(url: string, init?: { method?: string; headers?: Record<string, string>; body?: string }): Promise<any> {
+async function getJson(url: string, init?: { method?: string; headers?: Record<string, string>; body?: string }): Promise<unknown> {
   return fetchJson(url, { ...headers(), ...init?.headers }, 'FanDuel', { method: init?.method, body: init?.body });
 }
 
@@ -261,6 +262,8 @@ type FdRunner = {
   runnerStatus?: string;
   result?: { type?: string };
   homeOrAway?: string;
+  handicap?: number | null;
+  winRunnerOdds?: { americanDisplayOdds?: { americanOdds?: unknown } };
 };
 
 type FdDetail = {
@@ -268,6 +271,66 @@ type FdDetail = {
   runnerStatus?: string;
   handicap?: number | null;
   winRunnerOdds?: { americanDisplayOdds?: { americanOdds?: unknown } };
+};
+
+/** One row of the getMarketPrices response. */
+type FdPrice = {
+  marketId?: string | number;
+  runnerDetails?: FdDetail[];
+};
+
+/** One event on a content-managed page. */
+type FdEvent = {
+  eventId?: string | number;
+  name?: string;
+  competitionId?: string | number;
+  openDate?: string;
+};
+
+/** One market on a page, in a facet search, or on a soccer lines attachment. */
+type FdMarket = {
+  marketId?: string | number;
+  marketType?: string;
+  eventId?: string | number;
+  marketStatus?: string | null;
+  runners?: FdRunner[];
+};
+
+type FdSlateMarket = { key: string; last_update: string; outcomes: OddsOutcome[] };
+
+type FdSlateBook = { key: string; last_update: string; markets: FdSlateMarket[] };
+
+/** FanDuel's slate row. The Odds API shape plus the two sport fields parseOddsBody strips. */
+type FdSlateEvent = {
+  id: string;
+  sport_key: string;
+  sport_title: string;
+  home_team: string;
+  away_team: string;
+  commence_time: string;
+  bookmakers: FdSlateBook[];
+};
+
+function recordsOf<T extends object>(value: unknown): Record<string, T> {
+  const out: Record<string, T> = {};
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return out;
+  for (const [id, entry] of Object.entries(value as Record<string, unknown>)) {
+    if (entry && typeof entry === 'object' && !Array.isArray(entry)) out[id] = entry as T;
+  }
+  return out;
+}
+
+/** Events and markets off a page or facet body. A body that is not an object fails the book. */
+function attachmentsOf(body: unknown): { events: Record<string, FdEvent>; markets: Record<string, FdMarket> } {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw new Error('FanDuel returned an unreadable attachment body.');
+  }
+  const att = (body as { attachments?: unknown }).attachments;
+  if (att != null && (typeof att !== 'object' || Array.isArray(att))) {
+    throw new Error('FanDuel returned an unreadable attachment body.');
+  }
+  const row = (att ?? {}) as { events?: unknown; markets?: unknown };
+  return { events: recordsOf<FdEvent>(row.events), markets: recordsOf<FdMarket>(row.markets) };
 };
 
 export function marketOutcomes(
@@ -296,6 +359,13 @@ export function marketOutcomes(
   return rows;
 }
 
+/** An Odds API outcome. A null point is left off, the way parseOddsBody reads it back. */
+function outcomeRow(outcome: { name: string; price: number; point: number | null }): OddsOutcome {
+  return outcome.point == null
+    ? { name: outcome.name, price: outcome.price }
+    : { name: outcome.name, price: outcome.price, point: outcome.point };
+}
+
 const MARKET_KEY: Record<string, string> = {
   MONEY_LINE: 'h2h',
   'WIN-DRAW-WIN': 'h2h',
@@ -303,17 +373,17 @@ const MARKET_KEY: Record<string, string> = {
   'TOTAL_POINTS_(OVER/UNDER)': 'totals',
 };
 
-function gameMarkets(list: any[]) {
-  const found: Record<string, any> = {};
+function gameMarkets(list: FdMarket[]) {
+  const found: Record<string, FdMarket> = {};
   for (const market of list) {
-    const key = MARKET_KEY[market.marketType];
+    const key = MARKET_KEY[market.marketType ?? ''];
     if (key && !found[key]) found[key] = market;
   }
   return found;
 }
 
 async function fetchPrices(marketIds: string[]) {
-  const prices = new Map<string, any>();
+  const prices = new Map<string, FdPrice>();
   let pending = [...new Set(marketIds)];
   let size = 40;
   while (pending.length) {
@@ -324,10 +394,12 @@ async function fetchPrices(marketIds: string[]) {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ marketIds: chunk }),
     });
+    if (!Array.isArray(body)) throw new Error('FanDuel returned an unreadable price body.');
     const got = new Set<string>();
-    for (const item of body ?? []) {
-      prices.set(item.marketId, item);
-      got.add(item.marketId);
+    for (const item of body as FdPrice[]) {
+      const id = String(item.marketId);
+      prices.set(id, item);
+      got.add(id);
     }
     const missed = chunk.filter((id) => !got.has(id));
     if (!missed.length) continue;
@@ -338,7 +410,7 @@ async function fetchPrices(marketIds: string[]) {
   return prices;
 }
 
-async function facetSearch(filter: Record<string, unknown>, facets: unknown[]) {
+async function facetSearch(filter: Record<string, unknown>, facets: unknown[]): Promise<unknown> {
   return getJson(FACET, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-application': SPORTSBOOK_APP },
@@ -484,8 +556,8 @@ function parseSoccerRunner(name: string): { label: string; point: number } | nul
   return { label: spread[1]!.trim(), point: Number(spread[2]) };
 }
 
-function soccerQuotes(market: any, price: any) {
-  const byId = new Map<string, any>();
+function soccerQuotes(market: FdMarket, price: FdPrice | undefined) {
+  const byId = new Map<string, FdDetail>();
   for (const detail of price?.runnerDetails ?? []) byId.set(String(detail.selectionId), detail);
   const rows: { label: string; price: number; point: number }[] = [];
   for (const runner of market.runners ?? []) {
@@ -525,9 +597,9 @@ export function pickBalanced(groups: LineQuote[][]): LineQuote[] {
 }
 
 async function loadSoccerLines(eventIds: string[]) {
-  const map = new Map<string, { spreads: any[]; totals: any[] }>();
+  const map = new Map<string, { spreads: FdMarket[]; totals: FdMarket[] }>();
   if (!eventIds.length) return map;
-  let body: any;
+  let body: unknown;
   try {
     body = await facetSearch({
       eventIds: eventIds.map(Number),
@@ -537,11 +609,12 @@ async function loadSoccerLines(eventIds: string[]) {
   } catch {
     return map;
   }
-  for (const market of Object.values(body.attachments?.sportsBookMarkets ?? {}) as any[]) {
+  const { markets } = attachmentsOf(body);
+  for (const market of Object.values(markets)) {
     const id = String(market.eventId);
     const bucket = map.get(id) ?? { spreads: [], totals: [] };
-    if (/^OVER_UNDER_\d+$/.test(market.marketType)) bucket.totals.push(market);
-    else if (/^(HOME|AWAY)_TEAM_-[\d.]+_GOALS$/.test(market.marketType)) bucket.spreads.push(market);
+    if (/^OVER_UNDER_\d+$/.test(market.marketType ?? '')) bucket.totals.push(market);
+    else if (/^(HOME|AWAY)_TEAM_-[\d.]+_GOALS$/.test(market.marketType ?? '')) bucket.spreads.push(market);
     map.set(id, bucket);
   }
   return map;
@@ -595,13 +668,17 @@ function raceLabel(name: string) {
   return text || 'Formula 1';
 }
 
-function runnerQuotes(market: any, price: any): DriverQuote[] {
-  const runners = new Map<string, any>();
+function runnerQuotes(market: FdMarket, price: FdPrice | undefined): DriverQuote[] {
+  const runners = new Map<string, FdRunner>();
   for (const runner of market?.runners ?? []) runners.set(String(runner.selectionId), runner);
   const details = price?.runnerDetails?.length ? price.runnerDetails : (market?.runners ?? []);
   const rows: DriverQuote[] = [];
   for (const detail of details) {
-    const runner = runners.get(String(detail.selectionId)) ?? detail;
+    const runner: FdRunner = runners.get(String(detail.selectionId)) ?? {
+      selectionId: detail.selectionId,
+      runnerStatus: detail.runnerStatus,
+      winRunnerOdds: detail.winRunnerOdds,
+    };
     const status = detail.runnerStatus ?? runner.runnerStatus;
     if (status && status !== 'ACTIVE') continue;
     const odds = americanPrice(detail.winRunnerOdds?.americanDisplayOdds?.americanOdds
@@ -620,34 +697,34 @@ function runnerQuotes(market: any, price: any): DriverQuote[] {
 }
 
 /** One race becomes one event per driver whose hardest qualifying bet clears 0.60. */
-async function outrightSlate(sportKey: string, sport: FanDuelSport, from: string, to: string): Promise<any[]> {
-  const layout = await getJson(layoutUrl(sport));
-  const events: Record<string, any> = layout.attachments?.events ?? {};
-  const markets: Record<string, any> = layout.attachments?.markets ?? {};
-  const byEvent = new Map<string, any[]>();
-  for (const market of Object.values(markets) as any[]) {
-    if (!F1_DRIVER_RANK.has(market.marketType)) continue;
+async function outrightSlate(sportKey: string, sport: FanDuelSport, from: string, to: string): Promise<FdSlateEvent[]> {
+  const { events, markets } = attachmentsOf(await getJson(layoutUrl(sport)));
+  const byEvent = new Map<string, FdMarket[]>();
+  for (const market of Object.values(markets)) {
+    const type = market.marketType as (typeof F1_DRIVER_MARKETS)[number]['type'] | undefined;
+    if (type == null || !F1_DRIVER_RANK.has(type)) continue;
     const list = byEvent.get(String(market.eventId)) ?? [];
     list.push(market);
     byEvent.set(String(market.eventId), list);
   }
 
-  const races: { event: any; markets: any[] }[] = [];
-  for (const event of Object.values(events) as any[]) {
+  const races: { event: FdEvent; openDate: string; markets: FdMarket[] }[] = [];
+  for (const event of Object.values(events)) {
     if (sport.competitionId != null && String(event.competitionId) !== String(sport.competitionId)) continue;
     if (!event.openDate) continue;
     const commence = Date.parse(event.openDate);
     if (from && commence < Date.parse(from)) continue;
-    if (to && commence > Date.parse(to)) continue;
+    // Half-open window: the next Eastern midnight is the next day (R09).
+    if (to && commence >= Date.parse(to)) continue;
     const found = byEvent.get(String(event.eventId)) ?? [];
     if (!found.length) continue;
-    races.push({ event, markets: found });
+    races.push({ event, openDate: event.openDate, markets: found });
   }
   if (!races.length) return [];
 
   const prices = await fetchPrices(races.flatMap((race) => race.markets.map((market) => String(market.marketId))));
   const now = new Date().toISOString();
-  const slate: any[] = [];
+  const slate: FdSlateEvent[] = [];
   for (const race of races) {
     const quotes = race.markets.flatMap((market) => runnerQuotes(market, prices.get(String(market.marketId))));
     const raceName = raceLabel(String(race.event.name ?? ''));
@@ -658,7 +735,7 @@ async function outrightSlate(sportKey: string, sport: FanDuelSport, from: string
         sport_title: raceName,
         home_team: bet.name,
         away_team: raceName,
-        commence_time: oddsStamp(race.event.openDate),
+        commence_time: oddsStamp(race.openDate),
         bookmakers: [{
           key: 'fanduel',
           last_update: now,
@@ -675,43 +752,42 @@ async function outrightSlate(sportKey: string, sport: FanDuelSport, from: string
 }
 
 /** Slate games in the requested window, normalized like a The Odds API slate response. */
-export async function fanduelSlate(sportKey: string, from: string, to: string): Promise<any[]> {
+export async function fanduelSlate(sportKey: string, from: string, to: string): Promise<FdSlateEvent[]> {
   const sport = SPORTS[sportKey];
   if (!sport) throw new Error(`FanDuel has no odds for ${sportKey}.`);
   if (sport.empty) return [];
   if (sport.outright) return outrightSlate(sportKey, sport, from, to);
-  const layout = await getJson(layoutUrl(sport));
-  const events: Record<string, any> = layout.attachments?.events ?? {};
-  const markets: Record<string, any> = layout.attachments?.markets ?? {};
-  const byEvent = new Map<string, any[]>();
+  const { events, markets } = attachmentsOf(await getJson(layoutUrl(sport)));
+  const byEvent = new Map<string, FdMarket[]>();
   for (const market of Object.values(markets)) {
-    const list = byEvent.get(market.eventId) ?? [];
+    const list = byEvent.get(String(market.eventId)) ?? [];
     list.push(market);
-    byEvent.set(market.eventId, list);
+    byEvent.set(String(market.eventId), list);
   }
 
-  const games: any[] = [];
+  const games: { event: FdEvent; h2h: FdMarket; spreads?: FdMarket; totals?: FdMarket }[] = [];
   const wanted = new Set<string>();
   for (const event of Object.values(events)) {
     if (sport.competitionId != null && String(event.competitionId) !== String(sport.competitionId)) continue;
     if (!event.openDate) continue;
     const commence = Date.parse(event.openDate);
     if (from && commence < Date.parse(from)) continue;
-    if (to && commence > Date.parse(to)) continue;
-    const found = gameMarkets(byEvent.get(event.eventId) ?? []);
+    // Half-open window: the next Eastern midnight is the next day (R09).
+    if (to && commence >= Date.parse(to)) continue;
+    const found = gameMarkets(byEvent.get(String(event.eventId)) ?? []);
     if (!found.h2h) continue;
-    games.push({ event, ...found });
-    wanted.add(found.h2h.marketId);
-    if (found.spreads) wanted.add(found.spreads.marketId);
-    if (found.totals) wanted.add(found.totals.marketId);
+    games.push({ event, h2h: found.h2h, spreads: found.spreads, totals: found.totals });
+    wanted.add(String(found.h2h.marketId));
+    if (found.spreads) wanted.add(String(found.spreads.marketId));
+    if (found.totals) wanted.add(String(found.totals.marketId));
   }
   if (!games.length) return [];
 
   const soccerLines = sport.match === 'club'
     ? await loadSoccerLines(games.map((game) => String(game.event.eventId)))
-    : new Map<string, { spreads: any[]; totals: any[] }>();
+    : new Map<string, { spreads: FdMarket[]; totals: FdMarket[] }>();
   for (const bucket of soccerLines.values()) {
-    for (const market of [...bucket.spreads, ...bucket.totals]) wanted.add(market.marketId);
+    for (const market of [...bucket.spreads, ...bucket.totals]) wanted.add(String(market.marketId));
   }
 
   const prices = await fetchPrices([...wanted]);
@@ -728,35 +804,30 @@ export async function fanduelSlate(sportKey: string, from: string, to: string): 
 
   return games.map((game) => {
     const event = game.event;
-    const raw = marketOutcomes(game.h2h, prices.get(game.h2h.marketId), resolve);
+    const openDate = event.openDate ?? '';
+    const raw = marketOutcomes(game.h2h, prices.get(String(game.h2h.marketId)), resolve);
     const { home, away } = eventSides(String(event.name ?? ''), raw, resolve);
-    const h2h = raw
-      .filter((outcome) => outcome.kind !== 'DRAW' && outcome.kind !== 'TIE')
-      .map((outcome) => ({ name: outcome.name, price: outcome.price }));
+    // The draw stays in the canonical h2h so FanDuel's three-way soccer market
+    // is complete and can win over a later book. Leg selection skips Draw.
+    const h2h = raw.map((outcome) => ({ name: outcome.name, price: outcome.price }));
     const extra = soccerLines.get(String(event.eventId));
     const spreadQuotes = game.spreads
-      ? marketOutcomes(game.spreads, prices.get(game.spreads.marketId), resolve)
-          .map((outcome) => ({ name: outcome.name, price: outcome.price, point: outcome.point }))
-      : pickBalanced((extra?.spreads ?? []).map((market) => soccerQuotes(market, prices.get(market.marketId)))).map((quote) => ({
-          name: resolve(quote.label),
-          price: quote.price,
-          point: quote.point,
-        }));
+      ? marketOutcomes(game.spreads, prices.get(String(game.spreads.marketId)), resolve)
+          .map(outcomeRow)
+      : pickBalanced((extra?.spreads ?? []).map((market) => soccerQuotes(market, prices.get(String(market.marketId)))))
+          .map((quote) => ({ name: resolve(quote.label), price: quote.price, point: quote.point }));
     const totals = game.totals
-      ? marketOutcomes(game.totals, prices.get(game.totals.marketId))
-          .map((outcome) => ({ name: outcome.name, price: outcome.price, point: outcome.point }))
-      : pickBalanced((extra?.totals ?? []).map((market) => soccerQuotes(market, prices.get(market.marketId)))).map((quote) => ({
-          name: quote.label,
-          price: quote.price,
-          point: quote.point,
-        }));
+      ? marketOutcomes(game.totals, prices.get(String(game.totals.marketId)))
+          .map(outcomeRow)
+      : pickBalanced((extra?.totals ?? []).map((market) => soccerQuotes(market, prices.get(String(market.marketId)))))
+          .map((quote) => ({ name: quote.label, price: quote.price, point: quote.point }));
     return {
       id: String(event.eventId),
       sport_key: sportKey,
-      sport_title: event.name,
+      sport_title: String(event.name ?? ''),
       home_team: home,
       away_team: away,
-      commence_time: oddsStamp(event.openDate),
+      commence_time: oddsStamp(openDate),
       bookmakers: [{
         key: 'fanduel',
         last_update: new Date().toISOString(),
@@ -790,13 +861,15 @@ export function eventSides(eventName: string, outcomes: { name: string; kind?: s
   return { home: named(fallback.home, 'HOME'), away: named(fallback.away, 'AWAY') };
 }
 
-function emptyEvent(eventId: string, event: any) {
+function emptyEvent(eventId: string, event: FdEvent | null) {
   const name = String(event?.name ?? '');
   if (!name.includes(' @ ') && !name.includes(' v ')) return placeholderEvent(String(eventId), 'fanduel', event?.openDate);
   return eventShell(eventId, event, []);
 }
 
-function eventShell(eventId: string, event: any, markets: any[]) {
+type FdPropsMarket = { key: string; last_update: string; outcomes: PropOutcome[] };
+
+function eventShell(eventId: string, event: FdEvent | null, markets: FdPropsMarket[]) {
   const sides = sidesFromName(String(event?.name ?? ''));
   const open = event?.openDate ? oddsStamp(event.openDate) : oddsStamp(new Date().toISOString());
   return {
@@ -808,12 +881,12 @@ function eventShell(eventId: string, event: any, markets: any[]) {
   };
 }
 
-async function loadEvent(eventId: string) {
+async function loadEvent(eventId: string): Promise<FdEvent | null> {
   const found = await facetSearch(
     { eventIds: [Number(eventId)], maxResults: 0, attachments: ['EVENT'] },
     [{ type: 'EVENT' }],
   );
-  const events = found.attachments?.events ?? {};
+  const { events } = attachmentsOf(found);
   return events[eventId] ?? events[Number(eventId)] ?? Object.values(events)[0] ?? null;
 }
 
@@ -826,9 +899,16 @@ export async function fanduelProps(eventId: string, wanted: Set<string>) {
     [{ type: 'MARKET_TYPE' }],
   );
   const types: string[] = [];
-  for (const facet of listed.facets ?? []) {
-    if (facet.type !== 'MARKET_TYPE') continue;
-    for (const value of facet.values ?? []) if (value?.value) types.push(String(value.value));
+  const facets = (listed as { facets?: unknown }).facets;
+  if (Array.isArray(facets)) {
+    for (const facet of facets) {
+      const row = facet as { type?: unknown; values?: unknown };
+      if (row.type !== 'MARKET_TYPE' || !Array.isArray(row.values)) continue;
+      for (const value of row.values) {
+        const item = value as { value?: unknown } | null;
+        if (item?.value) types.push(String(item.value));
+      }
+    }
   }
   const selected = types.filter((type) => {
     const classified = classifyProp(type);
@@ -840,18 +920,19 @@ export async function fanduelProps(eventId: string, wanted: Set<string>) {
     { eventIds: [Number(eventId)], marketTypeCodes: selected, attachments: ['MARKET'] },
     [{ type: 'MARKET' }],
   );
-  const markets = (Object.values(found.attachments?.sportsBookMarkets ?? {}) as any[])
+  const { markets } = attachmentsOf(found);
+  const eventMarkets = Object.values(markets)
     .filter((market) => String(market.eventId) === String(eventId));
-  const open = markets.filter((market) => market.marketStatus == null || market.marketStatus === 'OPEN');
-  const prices = await fetchPrices(open.map((market) => market.marketId));
+  const open = eventMarkets.filter((market) => market.marketStatus == null || market.marketStatus === 'OPEN');
+  const prices = await fetchPrices(open.map((market) => String(market.marketId)));
   const grouped = new Map<string, PropOutcome[]>();
   for (const market of open) {
-    const classified = classifyProp(market.marketType);
+    const classified = classifyProp(String(market.marketType ?? ''));
     if (!classified || !wanted.has(classified.key)) continue;
-    const price = prices.get(market.marketId);
-    const bySelection = new Map<string, any>();
+    const price = prices.get(String(market.marketId));
+    const bySelection = new Map<string, FdDetail>();
     for (const detail of price?.runnerDetails ?? []) bySelection.set(String(detail.selectionId), detail);
-    const runners: PropRunner[] = (market.runners ?? []).map((runner: any) => {
+    const runners: PropRunner[] = (market.runners ?? []).map((runner) => {
       const detail = bySelection.get(String(runner.selectionId));
       return {
         runnerName: String(runner.runnerName ?? ''),

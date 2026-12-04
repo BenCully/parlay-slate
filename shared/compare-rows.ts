@@ -2,8 +2,9 @@ import type { CompareDto, RowDto, SlateDto } from './contracts.js';
 import { decisionKey, legacyKey } from './legacy.js';
 
 type Side = NonNullable<CompareDto['rows'][number]['left']>;
+type Indexed = { row: RowDto; sport: string; league: string };
 
-function sideOf(row: RowDto): Side {
+function sideOf(row: RowDto, sport: string, league: string): Side {
   if (row.legacy) {
     return {
       label: [row.team, row.player, row.marketText].filter(Boolean).join(' · '),
@@ -11,6 +12,8 @@ function sideOf(row: RowDto): Side {
       priceText: null,
       lineText: row.lineText,
       confidence: null,
+      sport,
+      league,
     };
   }
   const line = row.point == null ? row.side : `${row.side ?? ''} ${row.point}`.trim();
@@ -20,25 +23,28 @@ function sideOf(row: RowDto): Side {
     priceText: row.priceText,
     lineText: line || null,
     confidence: row.confidence,
+    sport,
+    league,
   };
 }
 
-function pushMap(map: Map<string, RowDto[]>, key: string, row: RowDto) {
+function pushMap(map: Map<string, Indexed[]>, key: string, indexed: Indexed) {
   const list = map.get(key) ?? [];
-  list.push(row);
+  list.push(indexed);
   map.set(key, list);
 }
 
 function indexRows(slate: SlateDto) {
-  const structured = new Map<string, RowDto[]>();
-  const legacy = new Map<string, RowDto[]>();
+  const structured = new Map<string, Indexed[]>();
+  const legacy = new Map<string, Indexed[]>();
   for (const sport of slate.sports) {
     for (const league of sport.leagues) {
       for (const row of [...league.games.rows, ...league.props.rows]) {
-        if (row.legacy) pushMap(legacy, legacyKey(row), row);
+        const indexed = { row, sport: sport.label, league: league.label };
+        if (row.legacy) pushMap(legacy, legacyKey(row), indexed);
         else {
           const key = decisionKey(row);
-          if (key) pushMap(structured, key, row);
+          if (key) pushMap(structured, key, indexed);
         }
       }
     }
@@ -70,7 +76,7 @@ export function compareSlates(left: SlateDto, right: SlateDto, labels: { left: s
   let agreed = 0;
   let evidenceMissing = false;
 
-  const take = (key: string, leftRows: RowDto[] | undefined, rightRows: RowDto[] | undefined, kind: 'structured' | 'legacy') => {
+  const take = (key: string, leftRows: Indexed[] | undefined, rightRows: Indexed[] | undefined, kind: 'structured' | 'legacy') => {
     seen.add(key);
     const leftAmbiguous = (leftRows?.length ?? 0) > 1;
     const rightAmbiguous = (rightRows?.length ?? 0) > 1;
@@ -79,8 +85,8 @@ export function compareSlates(left: SlateDto, right: SlateDto, labels: { left: s
         key,
         state: 'ambiguous',
         note: 'More than one saved row shares this identity, so they are not matched.',
-        left: leftRows?.[0] ? sideOf(leftRows[0]) : null,
-        right: rightRows?.[0] ? sideOf(rightRows[0]) : null,
+        left: leftRows?.[0] ? sideOf(leftRows[0].row, leftRows[0].sport, leftRows[0].league) : null,
+        right: rightRows?.[0] ? sideOf(rightRows[0].row, rightRows[0].sport, rightRows[0].league) : null,
       });
       return;
     }
@@ -91,62 +97,62 @@ export function compareSlates(left: SlateDto, right: SlateDto, labels: { left: s
         key,
         state: 'one-missing',
         note: leftRow ? 'Only the left save has this row.' : 'Only the right save has this row.',
-        left: leftRow ? sideOf(leftRow) : null,
-        right: rightRow ? sideOf(rightRow) : null,
+        left: leftRow ? sideOf(leftRow.row, leftRow.sport, leftRow.league) : null,
+        right: rightRow ? sideOf(rightRow.row, rightRow.sport, rightRow.league) : null,
       });
       return;
     }
-    if (kind === 'legacy' || leftRow.legacy || rightRow.legacy) {
+    if (kind === 'legacy' || leftRow.row.legacy || rightRow.row.legacy) {
       rows.push({
         key,
         state: 'incomparable',
         note: 'Legacy text cannot be compared as the same decision. The stored cells are shown side by side.',
-        left: sideOf(leftRow),
-        right: sideOf(rightRow),
+        left: sideOf(leftRow.row, leftRow.sport, leftRow.league),
+        right: sideOf(rightRow.row, rightRow.sport, rightRow.league),
       });
       return;
     }
-    if (!leftRow.evidenceHash || !rightRow.evidenceHash) evidenceMissing = true;
-    if (leftRow.evidenceHash && rightRow.evidenceHash && leftRow.evidenceHash !== rightRow.evidenceHash) {
+    if (!leftRow.row.evidenceHash || !rightRow.row.evidenceHash) evidenceMissing = true;
+    if (leftRow.row.evidenceHash && rightRow.row.evidenceHash && leftRow.row.evidenceHash !== rightRow.row.evidenceHash) {
       rows.push({
         key,
         state: 'different-evidence',
         note: 'The stored evidence differs, so this row is left out of agreement.',
-        left: sideOf(leftRow),
-        right: sideOf(rightRow),
+        left: sideOf(leftRow.row, leftRow.sport, leftRow.league),
+        right: sideOf(rightRow.row, rightRow.sport, rightRow.league),
       });
       return;
     }
-    const lineDiffers = leftRow.priceText !== rightRow.priceText || leftRow.point !== rightRow.point || leftRow.side !== rightRow.side;
+    const lineDiffers = leftRow.row.priceText !== rightRow.row.priceText || leftRow.row.point !== rightRow.row.point || leftRow.row.side !== rightRow.row.side;
     if (lineDiffers) {
       rows.push({
         key,
         state: 'different-line',
         note: 'The posted price or line differs. Action is shown for each save.',
-        left: sideOf(leftRow),
-        right: sideOf(rightRow),
+        left: sideOf(leftRow.row, leftRow.sport, leftRow.league),
+        right: sideOf(rightRow.row, rightRow.sport, rightRow.league),
       });
       return;
     }
-    const sameAction = leftRow.action === rightRow.action;
+    const sameAction = leftRow.row.action === rightRow.row.action;
     comparable += 1;
     if (sameAction) agreed += 1;
     rows.push({
       key,
       state: 'comparable',
       note: sameAction ? 'Same selection, line, and action.' : 'Same selection and line. The actions differ.',
-      left: sideOf(leftRow),
-      right: sideOf(rightRow),
+      left: sideOf(leftRow.row, leftRow.sport, leftRow.league),
+      right: sideOf(rightRow.row, rightRow.sport, rightRow.league),
     });
   };
 
-  if (a.structured.size || b.structured.size) {
-    const keys = new Set([...a.structured.keys(), ...b.structured.keys()]);
-    for (const key of keys) take(key, a.structured.get(key), b.structured.get(key), 'structured');
-  } else {
-    const keys = new Set([...a.legacy.keys(), ...b.legacy.keys()]);
-    for (const key of keys) take(`legacy:${key}`, a.legacy.get(key), b.legacy.get(key), 'legacy');
-  }
+  // Both maps are always walked. Legacy rows pair with each other, and a legacy
+  // row without a partner on the other save is shown instead of dropped, even
+  // when the other save is structured.
+  const structuredKeys = new Set([...a.structured.keys(), ...b.structured.keys()]);
+  for (const key of structuredKeys) take(key, a.structured.get(key), b.structured.get(key), 'structured');
+  const legacyKeys = new Set([...a.legacy.keys(), ...b.legacy.keys()]);
+  for (const key of legacyKeys) take(`legacy:${key}`, a.legacy.get(key), b.legacy.get(key), 'legacy');
 
   const inputMismatch = mismatch(left, right);
   let reason: string | null = null;
@@ -162,6 +168,8 @@ export function compareSlates(left: SlateDto, right: SlateDto, labels: { left: s
       model: left.model,
       oddsDay: left.oddsDay,
       provenance: left.provenance,
+      sport: null,
+      league: null,
     },
     right: {
       id: right.runId,
@@ -169,6 +177,8 @@ export function compareSlates(left: SlateDto, right: SlateDto, labels: { left: s
       model: right.model,
       oddsDay: right.oddsDay,
       provenance: right.provenance,
+      sport: null,
+      league: null,
     },
     inputMismatch,
     agreement: { comparable: evidenceMissing ? 0 : comparable, agreed: evidenceMissing ? 0 : agreed, rate: evidenceMissing ? null : rate, reason },

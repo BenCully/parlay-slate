@@ -1,7 +1,7 @@
 import type { RowDto } from '../../../../shared/contracts.js';
 import { Badge, type BadgeTone } from '../../components/Badge';
 import { CopyButton } from '../../components/CopyButton';
-import { actionClass, rowTitle } from '../format';
+import { actionClass, kickoffText, rowTitle } from '../format';
 import { CrestMark } from './Crest';
 import { resolveCrest } from './crests';
 import styles from './slate.module.css';
@@ -119,7 +119,7 @@ function StructuredDetail({ row, league, sport }: { row: Extract<RowDto, { legac
         </div>
         <div>
           <dt>Kickoff</dt>
-          <dd>{row.kickoffLabel || 'Not recorded'}</dd>
+          <dd>{kickoffText(row)}</dd>
         </div>
         <div>
           <dt>Eligibility</dt>

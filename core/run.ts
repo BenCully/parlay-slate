@@ -1,6 +1,7 @@
 import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { requireRunKeys, selectDecisionModel } from '../decisions/judge.js';
+import { resetEvidenceCaches } from '../espn/runtime.js';
 import { oddsSource, setOddsFresh, setOddsReplay } from '../odds/cache.js';
 import { resetBookReads } from '../odds/direct.js';
 import { scrubError } from '../scripts/scrub.js';
@@ -43,7 +44,7 @@ async function runLeague(league: LeagueDef, slateDay: string | undefined, includ
   throwIfStopped();
   info(league.label, { stage: 'league', sport, league: league.label });
   try {
-    const board = await buildBoard(league.source, slateDay, { includeProps });
+    const board = await buildBoard(league.source, slateDay, { includeProps, league: league.label });
     return {
       built: true,
       league: { label: league.label, short: league.short, games: gamesOf(board), props: board.props },
@@ -154,7 +155,12 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
     source = oddsSource();
     const chosen = selectDecisionModel(options.model);
     requireRunKeys(chosen);
-    info(options.oddsDay ? `Decisions: ${chosen}. Odds saved on ${options.oddsDay}.` : `Decisions: ${chosen}.`, { stage: 'starting' });
+    // Book reads already reset per run; evidence memoization resets here too
+    // (R04), so a second run in one process rechecks the disk cache, the
+    // Eastern-day rollover, and prior failures.
+    resetEvidenceCaches();
+    // The replay freezes prices only; evidence is still read now (R03).
+    info(options.oddsDay ? `Decisions: ${chosen}. Odds-only replay of prices saved on ${options.oddsDay}; evidence is read now, not as of that day.` : `Decisions: ${chosen}.`, { stage: 'starting' });
     const label = options.oddsDay ?? options.day ?? todayEastern();
     for (const sport of SPORTS) {
       throwIfStopped();
@@ -163,7 +169,7 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
         if (!wanted(options.scope, sport.label, sport.label)) continue;
         try {
           info(sport.label, { stage: 'league', sport: sport.label, league: sport.label });
-          const board = await buildBoard(sport.source, options.oddsDay ?? options.day, { includeProps: options.includeProps });
+          const board = await buildBoard(sport.source, options.oddsDay ?? options.day, { includeProps: options.includeProps, league: sport.label });
           built = true;
           sports.push({ label: sport.label, games: gamesOf(board), props: board.props });
         } catch (error) {
