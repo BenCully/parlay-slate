@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process';
 import { access, readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { promisify } from 'node:util';
-import { cognitoDomainError, cognitoFields, isLoopbackHost, isNodeTest, redirectUriError, type CognitoConfig } from './exposure.js';
+import { cognitoDomainError, cognitoFields, isLoopbackHost, isNodeTest, parseAccountEmails, redirectUriError, type CognitoConfig } from './exposure.js';
 import cookie from '@fastify/cookie';
 import fastifyStatic from '@fastify/static';
 import { type TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
@@ -53,6 +53,7 @@ export type AppOptions = {
   publicHost?: string | null;
   cognito?: CognitoConfig | null;
   accountEmail?: string | null;
+  accountEmails?: readonly string[] | null;
   verifyIdToken?: VerifyIdToken;
   webRoot?: string | null;
   engine?: 'real' | 'fake';
@@ -225,8 +226,10 @@ export async function createApp(options: AppOptions = {}) {
   const devOrigin = options.devOrigin ?? process.env.PARLAY_DEV_ORIGIN?.trim() ?? null;
   const publicHost = (options.publicHost ?? process.env.PARLAY_PUBLIC_HOST?.trim() ?? '').replace(/:\d+$/, '');
   const cognito = configuredCognito(options, publicHost);
-  const accountEmail = (options.accountEmail ?? cognitoFields(process.env).PARLAY_ACCOUNT_EMAIL).trim().toLowerCase();
-  if (cognito && !accountEmail) throw new Error('Refusing to start. Missing PARLAY_ACCOUNT_EMAIL.');
+  const accountEmails = options.accountEmails
+    ? parseAccountEmails(options.accountEmails.join(','))
+    : parseAccountEmails(options.accountEmail ?? cognitoFields(process.env).PARLAY_ACCOUNT_EMAIL);
+  if (cognito && !accountEmails.length) throw new Error('Refusing to start. Missing PARLAY_ACCOUNT_EMAIL.');
   const engine = selectEngine(options, publicHost);
   const jobs = new JobSupervisor(paths, engine);
   await jobs.reconcile();
@@ -306,10 +309,10 @@ export async function createApp(options: AppOptions = {}) {
     reply.header('Cache-Control', request.url.startsWith('/api/') ? 'no-store' : 'no-cache');
   });
 
-  if (cognito && accountEmail) {
+  if (cognito && accountEmails.length) {
     registerAuth(app, sessions, cognito, {
       secure: secureCookie,
-      accountEmail,
+      accountEmails,
       origins: allowedOrigin,
       ...(options.verifyIdToken ? { verifyIdToken: options.verifyIdToken } : {}),
     });

@@ -37,7 +37,10 @@ test('a partial Cognito setup is rejected on loopback', () => {
 test('a complete public config is accepted and a foreign domain is not', () => {
   const result = assertExposure({ host: '0.0.0.0', publicHost: 'parlay.bencully.com', env: cognito });
   assert.equal(result.ok, true);
-  if (result.ok) assert.equal(result.accountEmail, 'ben@example.com');
+  if (result.ok) {
+    assert.equal(result.accountEmail, 'ben@example.com');
+    assert.deepEqual(result.accountEmails, ['ben@example.com']);
+  }
   assert.match(cognitoDomainError('https://auth.example.test') ?? '', /amazoncognito.com/);
   assert.match(cognitoDomainError('https://user:pass@parlay.auth.us-east-1.amazoncognito.com') ?? '', /amazoncognito.com/);
   assert.equal(cognitoDomainError('https://parlay.auth.us-east-1.amazoncognito.com'), null);
@@ -48,4 +51,24 @@ test('a complete public config is accepted and a foreign domain is not', () => {
   });
   assert.equal(redirect.ok, false);
   if (!redirect.ok) assert.match(redirect.message, /COGNITO_REDIRECT_URI/);
+});
+
+test('a comma-separated account list keeps each address once', () => {
+  const result = assertExposure({
+    host: '0.0.0.0',
+    publicHost: 'parlay.bencully.com',
+    env: { ...cognito, PARLAY_ACCOUNT_EMAIL: ' Ben@Example.com, other@example.com, ben@example.com ' },
+  });
+  assert.equal(result.ok, true);
+  if (result.ok) {
+    assert.deepEqual(result.accountEmails, ['ben@example.com', 'other@example.com']);
+    assert.equal(result.accountEmail, 'ben@example.com');
+  }
+  const blank = assertExposure({
+    host: '0.0.0.0',
+    publicHost: 'parlay.bencully.com',
+    env: { ...cognito, PARLAY_ACCOUNT_EMAIL: ' , ' },
+  });
+  assert.equal(blank.ok, false);
+  if (!blank.ok) assert.match(blank.message, /PARLAY_ACCOUNT_EMAIL/);
 });

@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-04T23:32:13Z
+
+`PARLAY_ACCOUNT_EMAIL` accepts one address or a comma-separated list. Sign-in allows each listed address, compared without regard to case, and still rejects any other address with `Sign-in was rejected.` A blank list still refuses to listen. The signed-in sidebar still shows the address that signed in.
+
 ## 2026-12-03T23:20:06Z
 
 R08 landed: the odds boundary validates domain values, not only object shape. A price under 100 in magnitude — including a plain `0` or `+1`, which used to read as implied probability 1 — is now corrupt: the shared `americanPrice` helper drops it and the payload parser rejects it. A commence time that is not a real instant, a duplicated home outcome, and a spread paired with itself are corrupt too, while alternate prop lines in separate market rows stay valid. A total is only quoted when over and under carry the same point; mismatched or one-sided totals fall back to the existing no-line row. A corrupt saved body on a cache hit or an `odds=` replay now names the cache and still never fetches, and a malformed favored book is omitted with a safe diagnostic so a valid later book prices the slate.
