@@ -36,29 +36,61 @@ function slipCell(left?: string, right?: string) {
 
 const agreedLabel = '🤝 Agreed';
 const disagreedLabel = '❌ Disagreed';
+/** A pair the agreement totals leave out: one save has no row here, or the
+ *  two stored evidence hashes differ, matching `agreementOf`. */
+const excludedLabel = '—';
 
-function agreeCell(left?: string, right?: string) {
-  const jev = left?.trim() ?? '';
-  const tail = right?.trim() ?? '';
-  if (jev && jev === tail) return agreedLabel;
+function agreeCell(left: string[] | undefined, right: string[] | undefined, meta: JoinMeta | undefined, flip: boolean) {
+  // One-missing and different-evidence stay out of the agree/disagree totals.
+  if (!left || !right) return excludedLabel;
+  if (meta?.leftHash && meta?.rightHash && meta.leftHash !== meta.rightHash) return excludedLabel;
+  const leftText = left[2]?.trim() ?? '';
+  const rightText = right[2]?.trim() ?? '';
+  if (!flip && leftText && leftText === rightText) return agreedLabel;
   return disagreedLabel;
+}
+
+/** True when the two rows picked opposite sides of one number: an Over meets an
+ *  Under on the shared key, and that pair is a disagreement even when the two
+ *  verdict labels read the same. Game totals name the side in the Team cell;
+ *  prop rows name it in the line cell. */
+function sidesFlip(leftTeam: string, rightTeam: string, leftLine: string | undefined, rightLine: string | undefined): boolean {
+  const totalSide = (name: string) => {
+    const trimmed = name.trim().toLowerCase();
+    return trimmed === 'over' || trimmed === 'under' ? trimmed : null;
+  };
+  const leftTotal = totalSide(leftTeam);
+  const rightTotal = totalSide(rightTeam);
+  if (leftTotal && rightTotal) return leftTotal !== rightTotal;
+  const propSide = (line: string | undefined) => /\b(over|under)\b/i.exec(line ?? '')?.[1]?.toLowerCase() ?? null;
+  const leftProp = propSide(leftLine);
+  const rightProp = propSide(rightLine);
+  return leftProp != null && rightProp != null && leftProp !== rightProp;
 }
 
 function agreeSentence(agreed: number, disagreed: number) {
   return `${agreed} 🤝 agreed, ${disagreed} ❌ disagreed.`;
 }
 
-/** Shared keys for one board's flat rows (R14). The decisions array zips with
- *  the flat text rows one to one — the boards build both from the same ordered
- *  list — so each row can carry the same `decisionKeyOf` identity the API
- *  compare joins on. Null keys fall back to the text key. */
-function boardKeys(board: SavedBoard | undefined): { groupKeys: string[]; rowKeys: (string | null)[][] } | null {
+/** Shared keys and evidence hashes for one board's flat rows (R14). The
+ *  decisions array zips with the flat text rows one to one — the boards build
+ *  both from the same ordered list — so each row can carry the same
+ *  `decisionKeyOf` identity the API compare joins on, plus the stored evidence
+ *  hash the agreement totals need. Null keys fall back to the text key. */
+export type BoardKeys = {
+  groupKeys: (string | null)[];
+  rowKeys: (string | null)[][];
+  rowHashes: (string | null)[][];
+};
+
+function boardKeys(board: SavedBoard | undefined): BoardKeys | null {
   const groups = board?.groups ?? [];
   const decisions = board?.decisions;
   const flatCount = groups.reduce((sum, group) => sum + group.length, 0);
   if (!decisions || decisions.length !== flatCount) return null;
   const groupKeys: string[] = [];
   const rowKeys: (string | null)[][] = [];
+  const rowHashes: (string | null)[][] = [];
   let index = 0;
   for (const group of groups) {
     const first = index;
@@ -67,10 +99,11 @@ function boardKeys(board: SavedBoard | undefined): { groupKeys: string[]; rowKey
       return decision ? decisionKeyOf(decision) : null;
     });
     rowKeys.push(keys);
+    rowHashes.push(group.map((_, offset) => decisions[first + offset]?.evidenceHash ?? null));
     const event = decisions[first]?.eventId;
     groupKeys.push(event ? `event:${event}` : (group[0]?.[0]?.trim() || 'row'));
   }
-  return { groupKeys, rowKeys };
+  return { groupKeys, rowKeys, rowHashes };
 }
 
 /** Ticket keys from the saved legs (R14): a ticket meets its partner by its
@@ -98,12 +131,12 @@ function sharedKeys(left: SavedBoard | undefined, right: SavedBoard | undefined)
 function ticketShared(left: SavedBoard | undefined, right: SavedBoard | undefined) {
   const a = ticketKeys(left);
   const b = ticketKeys(right);
-  return a && b ? { groupKeys: a, rowKeys: [] as (string | null)[][] } : null;
+  return a && b ? { groupKeys: a, rowKeys: [] as (string | null)[][], rowHashes: [] as (string | null)[][] } : null;
 }
 
-function keyedGroups(groups: string[][][], shared: { groupKeys: (string | null)[]; rowKeys: (string | null)[][] } | null) {
+function keyedGroups(groups: string[][][], shared: BoardKeys | null) {
   const counts = new Map<string, number>();
-  const out = new Map<string, { rows: string[][]; rowKeys: (string | null)[] }>();
+  const out = new Map<string, { rows: string[][]; rowKeys: (string | null)[]; rowHashes: (string | null)[] }>();
   const order: string[] = [];
   groups.forEach((group, index) => {
     const base = shared?.groupKeys[index] || group[0]?.[0]?.trim() || 'row';
@@ -111,14 +144,15 @@ function keyedGroups(groups: string[][][], shared: { groupKeys: (string | null)[
     counts.set(base, seen + 1);
     const key = seen ? `${base}#${seen}` : base;
     order.push(key);
-    out.set(key, { rows: group, rowKeys: shared?.rowKeys[index] ?? [] });
+    out.set(key, { rows: group, rowKeys: shared?.rowKeys[index] ?? [], rowHashes: shared?.rowHashes[index] ?? [] });
   });
   return { order, out };
 }
 
-function keyedRows(entries: { rows: string[][]; rowKeys: (string | null)[] }, keyOf: (row: string[]) => string) {
+function keyedRows(entries: { rows: string[][]; rowKeys: (string | null)[]; rowHashes: (string | null)[] }, keyOf: (row: string[]) => string) {
   const counts = new Map<string, number>();
   const out = new Map<string, string[]>();
+  const hashes = new Map<string, string | null>();
   const order: string[] = [];
   entries.rows.forEach((row, index) => {
     const base = entries.rowKeys[index] || keyOf(row);
@@ -127,28 +161,40 @@ function keyedRows(entries: { rows: string[][]; rowKeys: (string | null)[] }, ke
     const key = seen ? `${base}#${seen}` : base;
     order.push(key);
     out.set(key, row);
+    hashes.set(key, entries.rowHashes[index] ?? null);
   });
-  return { order, out };
+  return { order, out, hashes };
 }
+
+/** Evidence hashes carried beside one joined pair, so the Agree cell can leave
+ *  a different-evidence pair out of the totals like `agreementOf` does. */
+export type JoinMeta = { leftHash: string | null; rightHash: string | null };
 
 function alignGroups(
   left: string[][][],
   right: string[][][],
-  leftKeys: { groupKeys: (string | null)[]; rowKeys: (string | null)[][] } | null,
-  rightKeys: { groupKeys: (string | null)[]; rowKeys: (string | null)[][] } | null,
+  leftKeys: BoardKeys | null,
+  rightKeys: BoardKeys | null,
   rowKey: (row: string[]) => string,
-  join: (left?: string[], right?: string[]) => string[],
+  join: (left?: string[], right?: string[], meta?: JoinMeta) => string[],
 ) {
   const a = keyedGroups(left, leftKeys);
   const b = keyedGroups(right, rightKeys);
   const keys = [...a.order];
   for (const key of b.order) if (!a.out.has(key)) keys.push(key);
   return keys.map((key) => {
-    const leftRows = keyedRows(a.out.get(key) ?? { rows: [], rowKeys: [] }, rowKey);
-    const rightRows = keyedRows(b.out.get(key) ?? { rows: [], rowKeys: [] }, rowKey);
+    const leftRows = keyedRows(a.out.get(key) ?? { rows: [], rowKeys: [], rowHashes: [] }, rowKey);
+    const rightRows = keyedRows(b.out.get(key) ?? { rows: [], rowKeys: [], rowHashes: [] }, rowKey);
     const rowKeys = [...leftRows.order];
     for (const rowKeyName of rightRows.order) if (!leftRows.out.has(rowKeyName)) rowKeys.push(rowKeyName);
-    return rowKeys.map((rowKeyName) => join(leftRows.out.get(rowKeyName), rightRows.out.get(rowKeyName)));
+    return rowKeys.map((rowKeyName) => {
+      const left = leftRows.out.get(rowKeyName);
+      const right = rightRows.out.get(rowKeyName);
+      const meta: JoinMeta | undefined = left || right
+        ? { leftHash: leftRows.hashes.get(rowKeyName) ?? null, rightHash: rightRows.hashes.get(rowKeyName) ?? null }
+        : undefined;
+      return join(left, right, meta);
+    });
   });
 }
 
@@ -165,25 +211,29 @@ function propRowKey(row: string[]) {
   return `${read.team}|${read.cells[0] ?? ''}|${label}`;
 }
 
-function gameJoin(left?: string[], right?: string[], withDate = false) {
+function gameJoin(left?: string[], right?: string[], withDate = false, meta?: JoinMeta) {
   const a = readRow(left);
   const b = readRow(right);
   // A cell the two saves read differently shows both values (R14): a moved
-  // price or line is not silently taken from one side.
+  // price or line is not silently taken from one side, and opposite sides of a
+  // total both stay visible instead of the left one hiding the right one.
   const both = (aCell?: string, bCell?: string) => {
     if (aCell && bCell && aCell !== bCell) return `${aCell} / ${bCell}`;
     return aCell || bCell || '';
   };
+  const flip = sidesFlip(a.team, b.team, a.cells[1], b.cells[1]);
   return [
-    a.team || b.team,
+    both(a.team.trim(), b.team.trim()),
     ...(withDate ? [a.date || b.date] : []),
     both(a.cells[0], b.cells[0]),
     both(a.cells[1], b.cells[1]),
     a.cells[2] ?? '—',
     b.cells[2] ?? '—',
     // Agreement reads the decision cell, not the slip text (R14): a moved
-    // price prints a different slip for the same call.
-    agreeCell(a.cells[2], b.cells[2]),
+    // price prints a different slip for the same call, and opposite sides of
+    // one number disagree even when both verdict labels match. A save with no
+    // row here stays out of the totals, so the raw rows carry presence.
+    agreeCell(left ? a.cells : undefined, right ? b.cells : undefined, meta, flip),
     slipCell(a.cells[3], b.cells[3]),
   ];
 }
@@ -228,7 +278,7 @@ function notes(left: SavedBoard | undefined, right: SavedBoard | undefined, widt
 function renderGames(left: SavedBoard | undefined, right: SavedBoard | undefined, jev: SavedSlate, tail: SavedSlate, width: number) {
   const dated = rowsHaveDate(left?.groups ?? []) || rowsHaveDate(right?.groups ?? []);
   const shared = sharedKeys(left, right);
-  const groups = alignGroups(left?.groups ?? [], right?.groups ?? [], shared.left, shared.right, gameRowKey, (a, b) => gameJoin(a, b, dated));
+  const groups = alignGroups(left?.groups ?? [], right?.groups ?? [], shared.left, shared.right, gameRowKey, (a, b, meta) => gameJoin(a, b, dated, meta));
   const ticketSides = { left: ticketShared(left, right), right: ticketShared(left, right) };
   // Each ticket group holds exactly one row, so the row key is constant: the
   // group's shared leg-event-id key does the matching (R14).
@@ -251,7 +301,7 @@ function renderGames(left: SavedBoard | undefined, right: SavedBoard | undefined
 function renderProps(left: SavedBoard | undefined, right: SavedBoard | undefined, width: number) {
   const dated = rowsHaveDate(left?.groups ?? []) || rowsHaveDate(right?.groups ?? []);
   const shared = sharedKeys(left, right);
-  const groups = alignGroups(left?.groups ?? [], right?.groups ?? [], shared.left, shared.right, propRowKey, (a, b) => gameJoin(a, b, dated));
+  const groups = alignGroups(left?.groups ?? [], right?.groups ?? [], shared.left, shared.right, propRowKey, (a, b, meta) => gameJoin(a, b, dated, meta));
   const calls = agreeCounts(groups, dated ? 6 : 5);
   const title = left?.title || right?.title || 'Player props';
   const lines = [

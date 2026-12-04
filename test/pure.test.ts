@@ -872,6 +872,69 @@ test('the terminal compare joins on shared decision keys, shows both prices, and
   assert.match(rows, /🤝|agreed/);
 });
 
+test('the terminal compare shows both total sides, scores the flip, and leaves excluded rows out of the totals', () => {
+  const totalDecision = (side: 'Over' | 'Under', hash: string | null): SavedDecision => ({
+    id: 'ev1:total',
+    eventId: 'ev1',
+    market: 'total',
+    matchup: 'Chiefs @ Raiders',
+    team: 'Chiefs',
+    opponent: 'Raiders',
+    player: null,
+    side,
+    point: 44.5,
+    kickoff: '2026-11-21T23:00:00Z',
+    book: 'fanduel',
+    americanPrice: -110,
+    implied: 0.524,
+    action: 'take',
+    actionLabel: 'Ready 0.82',
+    slip: `Take ${side} 44.5`,
+    comment: 'supported at 0.82',
+    relevance: null,
+    verdict: 'supported',
+    confidence: 0.82,
+    eligibility: '',
+    evidenceHash: hash,
+    warning: null,
+  });
+  const board = (side: 'Over' | 'Under', hash: string | null): SavedBoard => ({
+    title: 'NFL',
+    groups: [[
+      [`  ${side}`, 'Sat Nov 21, 6:00 PM', '44.5', '-110', 'Ready 0.82', `Take ${side} 44.5`, 'note'],
+    ]],
+    decisions: [totalDecision(side, hash)],
+  });
+  const slate = (board: SavedBoard): SavedSlate => ({
+    savedAt: '2026-11-21T06:00:00Z',
+    model: 'jev',
+    title: 'NFL',
+    groups: [],
+    sports: [{ label: 'Football', games: board, props: { title: 'Props', groups: [] } }],
+  });
+  // One save took the Over, the other the Under, at the same number and price.
+  const flipped = comparisonPages(slate(board('Over', 'hash-1')), slate(board('Under', 'hash-1')))[0]?.children?.[0];
+  assert.ok(flipped?.render);
+  const flippedText = flipped.render(140).join('\n');
+  // Both sides stay visible instead of the left row hiding the right one.
+  assert.match(flippedText, /Over \/ Under/);
+  assert.match(flippedText, /Take Over 44\.5/);
+  assert.match(flippedText, /Take Under/);
+  // Two matching Ready labels on opposite sides are a disagreement.
+  assert.match(flippedText, /❌ Disagreed/);
+  assert.match(flippedText, /0 🤝 agreed, 1 ❌ disagreed\./);
+  // Two stored hashes that differ leave the pair out of the agree/disagree totals.
+  const evidence = comparisonPages(slate(board('Over', 'hash-a')), slate(board('Under', 'hash-b')))[0]?.children?.[0];
+  assert.ok(evidence?.render);
+  const evidenceText = evidence.render(140).join('\n');
+  assert.match(evidenceText, /0 🤝 agreed, 0 ❌ disagreed\./);
+  // A row only one save has also stays out of the totals.
+  const oneSided = comparisonPages(slate(board('Over', 'hash-1')), slate({ title: 'NFL', groups: [], decisions: [] }))[0]?.children?.[0];
+  assert.ok(oneSided?.render);
+  const oneSidedText = oneSided.render(140).join('\n');
+  assert.match(oneSidedText, /0 🤝 agreed, 0 ❌ disagreed\./);
+});
+
 test('a different evidence hash keeps a DTO compare row out of agreement (R14)', () => {
   const row = (hash: string): RowDto => ({
     legacy: false,
@@ -2138,6 +2201,97 @@ test('a replay miss names every other source that saved that day', async () => {
     else process.env.ODDS_CACHE_DIR = previousDir;
     if (previousSource == null) delete process.env.ODDS_SOURCE;
     else process.env.ODDS_SOURCE = previousSource;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a replay and a cache hit still name the hard-empty books unsupported', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-odds-`);
+  const previousDir = process.env.ODDS_CACHE_DIR;
+  const previousSource = process.env.ODDS_SOURCE;
+  const previousCache = process.env.ODDS_CACHE;
+  const mlbUrl = 'https://api.the-odds-api.com/v4/sports/baseball_mlb/odds?regions=us&markets=h2h';
+  const savedAt = new Date().toISOString();
+  process.env.ODDS_CACHE_DIR = dir;
+  process.env.ODDS_CACHE = '1';
+  setOddsReplay(null);
+  try {
+    const { hash, request } = oddsRequestKey(mlbUrl);
+    // A merged MLB save: DraftKings and Caesars do not post this league, so
+    // the body carries FanDuel and BetMGM only.
+    const mergedEvent = {
+      id: 'fd=10,dk=,mgm=6:44037,czr=',
+      commence_time: '2026-11-15T18:00:00Z',
+      home_team: 'New York Yankees',
+      away_team: 'Boston Red Sox',
+      bookmakers: [
+        { key: 'fanduel', markets: [{ key: 'h2h', outcomes: [{ name: 'New York Yankees', price: -180 }] }] },
+        { key: 'betmgm', markets: [{ key: 'h2h', outcomes: [{ name: 'Boston Red Sox', price: 140 }] }] },
+      ],
+    };
+    await writeFile(`${dir}/books-${hash}.json`, `${JSON.stringify({
+      savedAt,
+      remaining: null,
+      body: [mergedEvent],
+      request,
+      source: 'books',
+    })}\n`);
+    const readsOf = (reads: BookRead[]) => Object.fromEntries(reads.map((read) => [read.book, [read.state, read.reason]]));
+    const expectedHealth = (reads: BookRead[]) => {
+      const entries = readsOf(reads);
+      assert.deepEqual(entries.FanDuel, ['answered', null]);
+      assert.deepEqual(entries.BetMGM, ['answered', null]);
+      assert.match(entries.DraftKings?.[0] ?? '', /unsupported/);
+      assert.equal(entries.DraftKings?.[1], 'DraftKings is not posting this league.');
+      assert.match(entries.Caesars?.[0] ?? '', /unsupported/);
+      assert.equal(entries.Caesars?.[1], 'Caesars is not posting this league.');
+    };
+    // The cache hit inside the lifetime.
+    process.env.ODDS_SOURCE = 'books';
+    const hit = await oddsGet(mlbUrl);
+    assert.equal(hit.cached, true);
+    expectedHealth(hit.reads ?? []);
+    // The odds= replay of the same day.
+    setOddsReplay(easternDay(savedAt));
+    const replay = await oddsGet(mlbUrl);
+    assert.equal(replay.cached, true);
+    expectedHealth(replay.reads ?? []);
+
+    // A failed book recovers its sentence, and a hard-empty single source
+    // names itself unsupported instead of empty.
+    const dkUrl = 'https://api.the-odds-api.com/v4/sports/baseball_mlb/odds?regions=us&markets=h2h,spreads,totals';
+    const dkKey = oddsRequestKey(dkUrl);
+    const dkSentences = ['DraftKings did not post this league (DraftKings returned 403).'];
+    await writeFile(`${dir}/books-${dkKey.hash}.json`, `${JSON.stringify({
+      savedAt,
+      remaining: null,
+      body: [],
+      request: dkKey.request,
+      source: 'books',
+      omitted: dkSentences,
+    })}\n`);
+    await writeFile(`${dir}/draftkings-${dkKey.hash}.json`, `${JSON.stringify({
+      savedAt,
+      remaining: null,
+      body: [],
+      request: dkKey.request,
+      source: 'draftkings',
+    })}\n`);
+    const failedReplay = await oddsGet(dkUrl);
+    const failedReads = readsOf(failedReplay.reads ?? []);
+    assert.deepEqual(failedReads.DraftKings, ['failed', 'DraftKings did not post this league (DraftKings returned 403).']);
+    assert.deepEqual(failedReads.FanDuel, ['empty', null]);
+    process.env.ODDS_SOURCE = 'draftkings';
+    const singleReplay = await oddsGet(dkUrl);
+    assert.deepEqual(singleReplay.reads ?? [], [{ book: 'DraftKings', state: 'unsupported', reason: 'DraftKings is not posting this league.' }]);
+  } finally {
+    setOddsReplay(null);
+    if (previousDir == null) delete process.env.ODDS_CACHE_DIR;
+    else process.env.ODDS_CACHE_DIR = previousDir;
+    if (previousSource == null) delete process.env.ODDS_SOURCE;
+    else process.env.ODDS_SOURCE = previousSource;
+    if (previousCache == null) delete process.env.ODDS_CACHE;
+    else process.env.ODDS_CACHE = previousCache;
     await rm(dir, { recursive: true, force: true });
   }
 });

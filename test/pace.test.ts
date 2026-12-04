@@ -6,7 +6,8 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { test } from 'node:test';
 import { selectDecisionModel } from '../decisions/judge.js';
-import { collectLinescores, parseScheduleRows, quarterValues, readScoreboardGame, easternStamp } from '../espn/nfl-quarters.js';
+import { collectLinescores, easternStamp, loadNflPaceTable, parseScheduleRows, quarterValues, readScoreboardGame } from '../espn/nfl-quarters.js';
+import { resetEvidenceCaches } from '../espn/runtime.js';
 import type { GameBrief, SideBrief } from '../espn/evidence.js';
 import { oddsRequestKey, setOddsFresh, setOddsReplay } from '../odds/cache.js';
 import { buildBoard } from '../slate/board.js';
@@ -289,8 +290,15 @@ test('thin history, an empty season, and a short holdout omit the price', () => 
   assert.ok(thin);
   assert.equal(thin.thin, 'thin-history');
   assert.equal(thin.game.worstPath, 'thin-history');
+  // A thin-history side carries no number, and the other teams' percent must
+  // not stand in for it: the sentence is only the thin note.
+  assert.equal(thin.game.confidence, null);
+  assert.equal(paceTotalSentence(thin), 'Too thin to price the total.');
   assert.equal(thin.band, null);
-  assert.match(paceTotalSentence(thin), /Too thin to price the total\./);
+  const thinMoneyline = paceMoneylineCall(thinTable, { homeAbbr: 'HOM', awayAbbr: 'AWY', kickoff: UNIT_KICKOFF, side: 'home', american: -300, otherAmerican: 240 });
+  assert.ok(thinMoneyline);
+  assert.equal(thinMoneyline.game.confidence, null);
+  assert.equal(paceMoneylineSentence(thinMoneyline), 'Too thin to price the moneyline.');
 
   // No current-season games anywhere: no-games, confidence 0, and the estimate
   // falls back to the pooled history mean, computed here from the fixture rows.
@@ -694,7 +702,9 @@ test('the scoreboard fallback reads quarter values and the live state', () => {
     season: { type: 2, year: 2026 },
     events: [{
       date: '2026-10-15T23:00:00Z',
-      status: { state: 'in', period: 3, displayClock: '7:32' },
+      // The public scoreboard carries the phase on status.type.state, with
+      // period and the clock beside it.
+      status: { type: { state: 'in', completed: false, description: 'In progress' }, period: 3, displayClock: '7:32' },
       competitions: [{
         competitors: [
           { homeAway: 'home', team: { abbreviation: 'HOM' }, score: { value: 24 } },
@@ -706,23 +716,129 @@ test('the scoreboard fallback reads quarter values and the live state', () => {
   const game = readScoreboardGame('HOM', 'AWY', live);
   assert.ok(game);
   assert.equal(game.seasonType, 2);
+  assert.equal(game.inProgress, true);
   assert.deepEqual(game.state, { quarter: 3, secondsLeft: 452, homePoints: 24, awayPoints: 21 });
   // Overtime, a pregame game, and a missing clock return no state at all.
-  const ot = readScoreboardGame('HOM', 'AWY', { ...live, events: [{ ...live.events[0]!, status: { state: 'in', period: 5, displayClock: '3:00' } }] });
+  const ot = readScoreboardGame('HOM', 'AWY', { ...live, events: [{ ...live.events[0]!, status: { type: { state: 'in' }, period: 5, displayClock: '3:00' } }] });
   assert.equal(ot?.state, null);
-  const pre = readScoreboardGame('HOM', 'AWY', { ...live, events: [{ ...live.events[0]!, status: { state: 'pre', period: 0, displayClock: '' } }] });
+  // Overtime is still in progress: the note is allowed, the state is not.
+  assert.equal(ot?.inProgress, true);
+  const pre = readScoreboardGame('HOM', 'AWY', { ...live, events: [{ ...live.events[0]!, status: { type: { state: 'pre' }, period: 0, displayClock: '' } }] });
   assert.equal(pre?.state, null);
-  const noClock = readScoreboardGame('HOM', 'AWY', { ...live, events: [{ ...live.events[0]!, status: { state: 'in', period: 2, displayClock: '' } }] });
+  assert.equal(pre?.inProgress, false);
+  const noClock = readScoreboardGame('HOM', 'AWY', { ...live, events: [{ ...live.events[0]!, status: { type: { state: 'in' }, period: 2, displayClock: '' } }] });
   assert.equal(noClock?.state, null);
+  assert.equal(noClock?.inProgress, true);
+  // The older shape that puts the phase beside the period still reads.
+  const oldShape = readScoreboardGame('HOM', 'AWY', { ...live, events: [{ ...live.events[0]!, status: { state: 'in', period: 3, displayClock: '7:32' } }] });
+  assert.deepEqual(oldShape?.state, game?.state);
   assert.equal(readScoreboardGame('XXX', 'AWY', live), null);
   // A playoff game names itself through the season type.
-  const playoff = readScoreboardGame('HOM', 'AWY', { season: { type: 3 }, events: [{ ...live.events[0]!, status: { state: 'pre' } }] });
+  const playoff = readScoreboardGame('HOM', 'AWY', { season: { type: 3 }, events: [{ ...live.events[0]!, status: { type: { state: 'pre' } } }] });
   assert.equal(playoff?.seasonType, 3);
+  assert.equal(playoff?.inProgress, false);
 });
 
 test('the Eastern scoreboard stamp crosses midnight in the east', () => {
   assert.equal(easternStamp('2025-09-08T23:15:00Z'), '20250908');
   assert.equal(easternStamp('2025-09-08T03:15:00Z'), '20250907');
+});
+
+// ---------- The season table loader ----------
+
+const LOADER_TEAMS = {
+  sports: [{ leagues: [{ teams: [{ team: { abbreviation: 'KC' } }, { team: { abbreviation: 'LV' } }] }] }],
+};
+
+function quarterLines(points: number) {
+  const quarter = Math.floor(points / 4);
+  return [quarter, quarter, quarter, points - 3 * quarter].map((value) => ({ value }));
+}
+
+function loaderSchedule(season: number, home: string, away: string, homePoints: number, awayPoints: number, extra = false) {
+  const dates = [`${season}-09-08T23:15:00Z`, `${season}-09-15T23:15:00Z`, `${season}-09-22T23:15:00Z`];
+  return {
+    events: dates.slice(0, extra ? 3 : 2).map((date) => ({
+      date,
+      seasonType: { type: 2 },
+      competitions: [{
+        status: { type: { completed: true } },
+        competitors: [
+          { homeAway: 'home', team: { abbreviation: home }, score: { value: homePoints }, linescores: quarterLines(homePoints) },
+          { homeAway: 'away', team: { abbreviation: away }, score: { value: awayPoints }, linescores: quarterLines(awayPoints) },
+        ],
+      }],
+    })),
+  };
+}
+
+test('a failed team is skipped, a failed table is not memoized, and the memo resets with the evidence caches', async () => {
+  const dataDir = await mkdtemp(`${tmpdir()}/parlay-pace-data-`);
+  const previousRoot = process.env.PARLAY_DATA_ROOT;
+  const previousEspn = process.env.ESPN_CACHE_DIR;
+  const original = globalThis.fetch;
+  let espnDir = await mkdtemp(`${tmpdir()}/parlay-pace-espn-`);
+  process.env.PARLAY_DATA_ROOT = dataDir;
+  process.env.ESPN_CACHE_DIR = espnDir;
+  // Every phase answers from the same season year, so one memo key covers all three.
+  let kcFails = true;
+  let lvFails = true;
+  let kcExtraGame = false;
+  let lvAnswers = false;
+  globalThis.fetch = async (input) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (url.includes('/teams?limit=32')) return Response.json(LOADER_TEAMS);
+    const season = Number(/season=(\d+)/.exec(url)?.[1]);
+    if (url.includes('/teams/kc/schedule')) {
+      if (kcFails) return new Response('unavailable', { status: 500 });
+      // KC's games name a third opponent, so LV only appears through LV's own
+      // schedule and a skipped LV stays out of the merge.
+      return Response.json(loaderSchedule(season, 'KC', 'DEN', 27, 21, kcExtraGame));
+    }
+    if (url.includes('/teams/lv/schedule')) {
+      if (lvFails) return new Response('unavailable', { status: 500 });
+      return Response.json(loaderSchedule(season, 'LV', 'KC', 21, 27, lvAnswers && kcExtraGame));
+    }
+    throw new Error(`unexpected ESPN url ${url}`);
+  };
+  const freshEspnCache = async () => {
+    await rm(espnDir, { recursive: true, force: true });
+    espnDir = await mkdtemp(`${tmpdir()}/parlay-pace-espn-`);
+    process.env.ESPN_CACHE_DIR = espnDir;
+  };
+  try {
+    // Every team schedule fails: the table is null, and the null is not kept.
+    const failed = await loadNflPaceTable(UNIT_SEASON);
+    assert.equal(failed, null);
+
+    // One team still failing: the teams that answered merge into the table.
+    await freshEspnCache();
+    kcFails = false;
+    kcExtraGame = true;
+    const partial = await loadNflPaceTable(UNIT_SEASON);
+    assert.ok(partial);
+    assert.ok(partial.games.some((game) => game.home === 'KC' || game.away === 'KC'));
+    assert.ok(partial.games.every((game) => game.home !== 'LV' && game.away !== 'LV'));
+
+    // The evidence reset clears the memo, so the reload reads again and picks
+    // up the team that answers now.
+    await freshEspnCache();
+    lvFails = false;
+    lvAnswers = true;
+    resetEvidenceCaches();
+    const complete = await loadNflPaceTable(UNIT_SEASON);
+    assert.ok(complete);
+    assert.ok(complete.games.some((game) => game.home === 'LV' || game.away === 'LV'));
+    assert.ok(complete.games.length > partial.games.length);
+  } finally {
+    globalThis.fetch = original;
+    if (previousRoot == null) delete process.env.PARLAY_DATA_ROOT;
+    else process.env.PARLAY_DATA_ROOT = previousRoot;
+    if (previousEspn == null) delete process.env.ESPN_CACHE_DIR;
+    else process.env.ESPN_CACHE_DIR = previousEspn;
+    await rm(espnDir, { recursive: true, force: true });
+    await rm(dataDir, { recursive: true, force: true });
+  }
 });
 
 // ---------- The board ----------

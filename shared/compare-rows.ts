@@ -14,6 +14,9 @@ export type JoinedRow = {
   right: JoinedSide;
   /** A structured pair where a side never recorded an evidence hash (R14). */
   lacksEvidence: boolean;
+  /** True when the two saves picked opposite sides of one number (R14): the
+   *  pair joins, and agreement scores it as a disagreement. */
+  sideFlip: boolean;
 };
 
 function sideOf(row: RowDto, sport: string, league: string): CompareDto['rows'][number]['left'] {
@@ -80,6 +83,7 @@ export function joinRows(leftRows: Indexed[], rightRows: Indexed[]): JoinedRow[]
         left: leftRows?.[0] ?? null,
         right: rightRows?.[0] ?? null,
         lacksEvidence: false,
+        sideFlip: false,
       });
       return;
     }
@@ -93,6 +97,7 @@ export function joinRows(leftRows: Indexed[], rightRows: Indexed[]): JoinedRow[]
         left: leftRow,
         right: rightRow,
         lacksEvidence: false,
+        sideFlip: false,
       });
       return;
     }
@@ -104,6 +109,7 @@ export function joinRows(leftRows: Indexed[], rightRows: Indexed[]): JoinedRow[]
         left: leftRow,
         right: rightRow,
         lacksEvidence: false,
+        sideFlip: false,
       });
       return;
     }
@@ -116,10 +122,15 @@ export function joinRows(leftRows: Indexed[], rightRows: Indexed[]): JoinedRow[]
         left: leftRow,
         right: rightRow,
         lacksEvidence,
+        sideFlip: false,
       });
       return;
     }
-    const lineDiffers = leftRow.row.priceText !== rightRow.row.priceText || leftRow.row.point !== rightRow.row.point || leftRow.row.side !== rightRow.row.side;
+    // Totals and props join without the side, so a saved Over meets a saved
+    // Under. That is a disagreement to score, not a moved line: the number and
+    // the price are what a line move is made of.
+    const sideFlip = leftRow.row.side != null && rightRow.row.side != null && leftRow.row.side !== rightRow.row.side;
+    const lineDiffers = leftRow.row.priceText !== rightRow.row.priceText || leftRow.row.point !== rightRow.row.point;
     if (lineDiffers) {
       rows.push({
         key,
@@ -128,18 +139,22 @@ export function joinRows(leftRows: Indexed[], rightRows: Indexed[]): JoinedRow[]
         left: leftRow,
         right: rightRow,
         lacksEvidence,
+        sideFlip,
       });
       return;
     }
     rows.push({
       key,
       state: 'comparable',
-      note: leftRow.row.action === rightRow.row.action
-        ? 'Same selection, line, and action.'
-        : 'Same selection and line. The actions differ.',
+      note: sideFlip
+        ? 'The saves picked opposite sides of the same number.'
+        : leftRow.row.action === rightRow.row.action
+          ? 'Same selection, line, and action.'
+          : 'Same selection and line. The actions differ.',
       left: leftRow,
       right: rightRow,
       lacksEvidence,
+      sideFlip,
     });
   };
 
@@ -154,13 +169,15 @@ export function joinRows(leftRows: Indexed[], rightRows: Indexed[]): JoinedRow[]
 }
 
 /** Agreement counts over joined rows (R14). One-missing, different-line,
- *  different-evidence, ambiguous, and legacy rows stay out of the rate. */
-export function agreementOf(rows: JoinedRow[]): { comparable: number; agreed: number; evidenceMissing: boolean } {
+ *  different-evidence, ambiguous, and legacy rows stay out of the rate, and a
+ *  pair that picked opposite sides counts as a disagreement. A row whose
+ *  evidence hash was never recorded still compares: only two stored hashes
+ *  that differ withhold a row, so a no-line annotation cannot blank the
+ *  slate-wide rate. */
+export function agreementOf(rows: JoinedRow[]): { comparable: number; agreed: number } {
   let comparable = 0;
   let agreed = 0;
-  let evidenceMissing = false;
   for (const row of rows) {
-    if (row.lacksEvidence) evidenceMissing = true;
     if (row.state !== 'comparable') continue;
     const left = row.left?.row;
     const right = row.right?.row;
@@ -168,9 +185,9 @@ export function agreementOf(rows: JoinedRow[]): { comparable: number; agreed: nu
     // incomparable, so the union members without `action` never get here.
     if (!left || !right || left.legacy || right.legacy) continue;
     comparable += 1;
-    if (left.action === right.action) agreed += 1;
+    if (!row.sideFlip && left.action === right.action) agreed += 1;
   }
-  return { comparable, agreed, evidenceMissing };
+  return { comparable, agreed };
 }
 
 function mismatch(left: SlateDto, right: SlateDto) {
@@ -202,13 +219,12 @@ function rowsOf(slate: SlateDto): Indexed[] {
  */
 export function compareSlates(left: SlateDto, right: SlateDto, labels: { left: string; right: string }): CompareDto {
   const joined = joinRows(rowsOf(left), rowsOf(right));
-  const { comparable, agreed, evidenceMissing } = agreementOf(joined);
+  const { comparable, agreed } = agreementOf(joined);
   const differing = joined.filter((row) => row.state === 'different-evidence').length;
   const inputMismatch = mismatch(left, right);
   let reason: string | null = null;
   let rate: number | null = null;
-  if (evidenceMissing) reason = 'Evidence identity was not recorded on every compared row, so agreement is not shown.';
-  else if (!comparable && differing) reason = `No rows were comparable: ${differing} row${differing === 1 ? '' : 's'} read different evidence, so agreement is not shown.`;
+  if (!comparable && differing) reason = `No rows were comparable: ${differing} row${differing === 1 ? '' : 's'} read different evidence, so agreement is not shown.`;
   else if (!comparable) reason = 'No rows were comparable, so agreement is not shown.';
   else rate = agreed / comparable;
 
@@ -240,7 +256,7 @@ export function compareSlates(left: SlateDto, right: SlateDto, labels: { left: s
       league: null,
     },
     inputMismatch,
-    agreement: { comparable: evidenceMissing ? 0 : comparable, agreed: evidenceMissing ? 0 : agreed, rate: evidenceMissing ? null : rate, reason },
+    agreement: { comparable, agreed, rate, reason },
     rows,
   };
 }

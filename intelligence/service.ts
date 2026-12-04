@@ -53,6 +53,9 @@ const realPaceLoader: PaceNoteLoader = async (leg) => {
     if (!table) return null;
     const game = await nflScoreboardGame(homeAbbr, awayAbbr, leg.kickoff);
     const playoff = game?.seasonType === 3;
+    // Only a scoreboard that says the game is in progress may condition the
+    // forecast: a pregame or finished game keeps the pregame band with no note.
+    const applyState = game?.inProgress === true;
     if (leg.market === 'total') {
       const side = /under/i.test(leg.side ?? '') ? 'Under' : /over/i.test(leg.side ?? '') ? 'Over' : null;
       if (!side || leg.point == null) return null;
@@ -67,7 +70,7 @@ const realPaceLoader: PaceNoteLoader = async (leg) => {
         overPrice: side === 'Over' ? own : other,
         underPrice: side === 'Over' ? other : own,
         state: game?.state ?? null,
-        applyState: true,
+        applyState,
         playoff,
       });
     }

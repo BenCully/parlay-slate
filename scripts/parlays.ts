@@ -7,7 +7,7 @@
 //      npm run slate -- odds=2026-11-15 model=jev prices saved that Eastern day, no live fetch
 // npm start with those same arguments does this too. Bare npm start opens the launcher.
 import { randomBytes } from 'node:crypto';
-import { executeSlate } from '../core/run.js';
+import { executeSlate, type RunOutcome } from '../core/run.js';
 import { resolveDataPaths } from '../core/paths.js';
 import { readStartArgs, requireRunKeys, selectDecisionModel, normalizeModelName } from '../decisions/judge.js';
 import { showSlate } from '../ui/screen.js';
@@ -23,6 +23,8 @@ export type RunSlateOptions = {
   fresh?: boolean;
   /** Sets ODDS_SOURCE for this run only, then restores the previous value. */
   source?: string;
+  /** Cancels the run from outside the signal handlers; tests use this. */
+  signal?: AbortSignal;
 };
 
 export type SlateRunResult = {
@@ -31,20 +33,35 @@ export type SlateRunResult = {
   message: string;
 };
 
+/** Map an engine outcome onto what the launcher and the direct run read. A
+ *  cancelled run is not a saved slate: `built` stays false so the launcher
+ *  shows the cancel message instead of `Saved the slate.` */
+export function slateRunResult(outcome: RunOutcome, close: ScreenClose = 'quit'): SlateRunResult {
+  if (outcome.status === 'cancelled') return { built: false, close, message: outcome.message };
+  if (outcome.status === 'failed' || !outcome.slate) return { built: false, close, message: outcome.message };
+  return { built: true, close, message: '' };
+}
+
 export async function runSlate(options: RunSlateOptions = {}): Promise<SlateRunResult> {
   const paths = resolveDataPaths();
   const model = normalizeModelName(options.model ?? 'jev') ?? selectDecisionModel(options.model ?? 'jev');
   requireRunKeys(model);
   let release: (() => Promise<void>) | undefined;
   // The signal ends the run: executeSlate writes its cancelled checkpoint and
-  // returns, then the finally block releases the owned lock (R12/R21). The old
-  // immediate exit skipped the checkpoint. A second signal still leaves at
-  // once.
+  // returns, then the finally block releases the owned lock (R12/R21). A second
+  // signal still leaves at once, and both signal listeners are removed before
+  // control returns to the launcher, so the launcher's own Ctrl-C keeps
+  // working instead of arming a bare process.exit.
   const controller = new AbortController();
+  if (options.signal) {
+    if (options.signal.aborted) controller.abort();
+    else options.signal.addEventListener('abort', () => controller.abort(), { once: true });
+  }
+  const onSecondSignal = () => process.exit(130);
   const onSigint = () => {
     controller.abort();
-    process.once('SIGINT', () => process.exit(130));
-    process.once('SIGTERM', () => process.exit(130));
+    process.once('SIGINT', onSecondSignal);
+    process.once('SIGTERM', onSecondSignal);
   };
   let listening = false;
   try {
@@ -66,24 +83,27 @@ export async function runSlate(options: RunSlateOptions = {}): Promise<SlateRunR
       runId: `run_${randomBytes(16).toString('hex')}`,
       signal: controller.signal,
     });
-    if (outcome.status === 'cancelled') {
-      process.exitCode = 130;
-      return { built: Boolean(outcome.slate), close: 'quit', message: outcome.message };
+    if (outcome.status === 'succeeded' && outcome.slate) {
+      process.off('SIGINT', onSigint);
+      process.off('SIGTERM', onSigint);
+      listening = false;
+      const close = await showSlate(outcome.slate);
+      return { built: true, close, message: '' };
     }
-    if (outcome.status === 'failed' || !outcome.slate) {
-      process.exitCode = 1;
-      return { built: false, close: 'quit', message: outcome.message };
-    }
-    process.off('SIGINT', onSigint);
-    process.off('SIGTERM', onSigint);
-    listening = false;
-    const close = await showSlate(outcome.slate);
-    return { built: true, close, message: '' };
+    const result = slateRunResult(outcome);
+    if (outcome.status === 'cancelled') process.exitCode = 130;
+    else process.exitCode = 1;
+    return result;
   } finally {
     if (listening) {
       process.off('SIGINT', onSigint);
       process.off('SIGTERM', onSigint);
     }
+    // The second-signal exit handlers must not outlive the run: a stale one
+    // would make the launcher's next Ctrl-C exit hard before the alt screen
+    // can close. `off` also removes a `once` listener that never fired.
+    process.off('SIGINT', onSecondSignal);
+    process.off('SIGTERM', onSecondSignal);
     if (release) await release();
   }
 }

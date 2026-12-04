@@ -420,17 +420,22 @@ type DecisionKeyParts = {
   player: string | null;
   side: string | null;
   point: number | null;
+  /** The row's team. Props carry it so two no-line rows of one game, or two
+   *  same-named players, never share an identity. */
+  team?: string | null;
 };
 
 /** The shared decision identity (R14). A prop or a total is keyed by the
  *  number, not the chosen side, so an Over on one save meets an Under on the
  *  other. A prop keeps its stat in the key through the row id's market
- *  segment, which names it. SavedDecision rows and saved-slate DTO rows both
- *  carry these fields, so the terminal compare and the API join agree. */
+ *  segment, which names it, and carries the team so a no-line annotation of
+ *  one team cannot meet another team's. SavedDecision rows and saved-slate DTO
+ *  rows both carry these fields, so the terminal compare and the API join
+ *  agree. */
 export function decisionKeyOf(row: DecisionKeyParts) {
   if (row.market === 'prop') {
     const stat = row.id.split(':')[1] ?? '';
-    return [row.eventId, 'prop', stat, row.player ?? '', row.point ?? ''].join('|');
+    return [row.eventId, 'prop', stat, row.team ?? '', row.player ?? '', row.point ?? ''].join('|');
   }
   if (row.market === 'total') return [row.eventId, 'total', row.point ?? ''].join('|');
   return [row.eventId, row.market, row.player ?? '', row.side ?? '', row.point ?? ''].join('|');

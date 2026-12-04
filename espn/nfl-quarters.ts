@@ -10,6 +10,7 @@ import { resolveDataPaths } from '../core/paths.js';
 import { easternDay } from '../slate/window.js';
 import { mapPool } from '../slate/pool.js';
 import { readEspnCache, writeEspnCache } from './cache.js';
+import { registerEvidenceReset } from './runtime.js';
 import type { PaceGameRow, PaceGameState, PaceTable } from '../sports/football/pace.js';
 
 const NFL_BASE = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
@@ -52,17 +53,32 @@ async function writeSeasonCache(cache: SeasonCache) {
 
 /** The memoized table for one season year. Past seasons come from the file;
  *  the current season comes from the ESPN page cache and is re-read each
- *  Eastern day. */
+ *  Eastern day. A failed table is not kept: the entry is dropped so the next
+ *  run in this process reads again, and the map clears with the other
+ *  evidence caches between runs. */
 const tableMemo = new Map<string, Promise<PaceTable | null>>();
+
+registerEvidenceReset(() => {
+  tableMemo.clear();
+});
 
 export function loadNflPaceTable(seasonYear: number): Promise<PaceTable | null> {
   const key = `${seasonYear}|${easternDay()}`;
   const existing = tableMemo.get(key);
   if (existing) return existing;
-  const pending = buildNflPaceTable(seasonYear).catch((error) => {
-    console.error(`NFL pace table unavailable: ${error instanceof Error ? error.message : 'read failed.'}`);
-    return null;
-  });
+  const pending = buildNflPaceTable(seasonYear)
+    .then((table) => {
+      // A table that could not be built — a thrown read or no games at all —
+      // is not kept: the next call in this process reads again instead of
+      // reusing the null for the rest of the day.
+      if (!table) tableMemo.delete(key);
+      return table;
+    })
+    .catch((error) => {
+      console.error(`NFL pace table unavailable: ${error instanceof Error ? error.message : 'read failed.'}`);
+      tableMemo.delete(key);
+      return null;
+    });
   tableMemo.set(key, pending);
   if (tableMemo.size > 4) {
     for (const stale of tableMemo.keys()) {
@@ -112,9 +128,10 @@ async function buildNflPaceTable(seasonYear: number): Promise<PaceTable | null> 
       continue;
     }
     // Past seasons are frozen: fetch them once, keep them in the season file.
-    const rows = await mapPool(abbrs, FETCH_LIMIT, (abbr) => seasonRows(abbr, season));
-    const merged = dedupeRows(rows.flat());
-    if (merged.length) {
+    // One failed team is skipped, not the whole table, and a season any team
+    // failed is left out of the frozen file so a later run completes it.
+    const { merged, failedTeams } = await teamRows(abbrs, season);
+    if (merged.length && failedTeams === 0) {
       cache.seasons[String(season)] = merged;
       dirty = true;
     }
@@ -123,10 +140,27 @@ async function buildNflPaceTable(seasonYear: number): Promise<PaceTable | null> 
   if (dirty) await writeSeasonCache(cache);
   // The current season may still be moving: the ESPN page cache keeps it fresh
   // for the day, and it is never written into the season file.
-  const currentRows = await mapPool(abbrs, FETCH_LIMIT, (abbr) => seasonRows(abbr, seasonYear));
-  games.push(...dedupeRows(currentRows.flat()));
+  const current = await teamRows(abbrs, seasonYear);
+  games.push(...current.merged);
   if (!games.length) return null;
   return { seasonYear, games };
+}
+
+/** One season's rows across every team. A team whose schedule read fails is
+ *  missing from the merge instead of ending the table. */
+async function teamRows(abbrs: string[], season: number): Promise<{ merged: PaceGameRow[]; failedTeams: number }> {
+  let failedTeams = 0;
+  const rows = await mapPool(abbrs, FETCH_LIMIT, async (abbr) => {
+    try {
+      return await seasonRows(abbr, season);
+    } catch (error) {
+      rethrowIfStopped(error);
+      failedTeams += 1;
+      console.error(`The ${abbr} ${season} schedule was skipped: ${error instanceof Error ? error.message : 'read failed.'}`);
+      return [] as PaceGameRow[];
+    }
+  });
+  return { merged: dedupeRows(rows.flat()), failedTeams };
 }
 
 function dedupeRows(rows: PaceGameRow[]): PaceGameRow[] {
@@ -293,7 +327,10 @@ export function collectLinescores(board: unknown, into: Map<string, [number, num
 export type NflScoreboardGame = {
   /** The scoreboard season type; 3 marks a playoff game. */
   seasonType: number | null;
-  /** Live quarter and score, only when the game is in progress. */
+  /** True when the scoreboard says the game is in progress, even when a full
+   *  state could not be read (overtime, a missing clock, a missing score). */
+  inProgress: boolean;
+  /** Live quarter and score, only when the game is in progress and readable. */
   state: PaceGameState | null;
 };
 
@@ -309,7 +346,8 @@ function seasonTypeOf(holder: unknown): number | null {
  * The scoreboard game matching two abbreviations on the kickoff's Eastern day.
  * Null on any failure: a missing state leaves the pregame band in place. A
  * live state needs quarter 1 through 4, a readable clock, and both scores;
- * overtime, a missing clock, or a missing score returns no state at all.
+ * overtime, a missing clock, or a missing score returns no state at all while
+ * `inProgress` still says the game has started.
  */
 export async function nflScoreboardGame(homeAbbr: string, awayAbbr: string, kickoff: string): Promise<NflScoreboardGame | null> {
   try {
@@ -331,15 +369,23 @@ export function readScoreboardGame(homeAbbr: string, awayAbbr: string, body: unk
     const awaySide = sides.find((side) => String(side.team?.abbreviation ?? '').toUpperCase() === away);
     if (!homeSide || !awaySide) continue;
     const seasonType = seasonTypeOf(event) ?? seasonTypeOf(body);
-    const status = (event as { status?: { state?: unknown; period?: unknown; displayClock?: unknown } }).status;
-    const state = readGameState(homeSide, awaySide, status);
-    return { seasonType, state };
+    const status = (event as { status?: { type?: { state?: unknown }; state?: unknown; period?: unknown; displayClock?: unknown } }).status;
+    const inProgress = readStateLabel(status) === 'in';
+    const state = inProgress ? readGameState(homeSide, awaySide, status) : null;
+    return { seasonType, inProgress, state };
   }
   return null;
 }
 
-function readGameState(homeSide: ScheduleCompetitor, awaySide: ScheduleCompetitor, status: { state?: unknown; period?: unknown; displayClock?: unknown } | undefined): PaceGameState | null {
-  if (!status || status.state !== 'in') return null;
+/** The public scoreboard carries the phase on `status.type.state`; older shapes
+ *  put it beside `period` on `status.state`. */
+function readStateLabel(status: { type?: { state?: unknown }; state?: unknown } | undefined): string {
+  const label = status?.type?.state ?? status?.state;
+  return typeof label === 'string' ? label : '';
+}
+
+function readGameState(homeSide: ScheduleCompetitor, awaySide: ScheduleCompetitor, status: { period?: unknown; displayClock?: unknown } | undefined): PaceGameState | null {
+  if (!status) return null;
   const quarter = typeof status.period === 'number' ? status.period : Number(status.period);
   if (!Number.isInteger(quarter) || quarter < 1 || quarter > 4) return null;
   const secondsLeft = clockSeconds(String(status.displayClock ?? ''));

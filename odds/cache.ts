@@ -568,21 +568,22 @@ async function replayMissError(request: string, source: string) {
 const READER_COUNT = 4;
 
 async function readDirect(source: string, url: string) {
+  const sportKey = sportKeyOf(url);
   if (source === 'fanduel') {
     const body = await fanduelFetch(url) as unknown;
-    return { body, omitted: [] as string[], failed: [] as string[], reads: singleReads(source, body, url) };
+    return { body, omitted: [] as string[], failed: [] as string[], reads: singleReads(source, body, sportKey) };
   }
   if (source === 'draftkings') {
     const body = await draftkingsFetch(url);
-    return { body, omitted: [] as string[], failed: [] as string[], reads: singleReads(source, body, url) };
+    return { body, omitted: [] as string[], failed: [] as string[], reads: singleReads(source, body, sportKey) };
   }
   if (source === 'betmgm') {
     const body = await betmgmFetch(url);
-    return { body, omitted: [] as string[], failed: [] as string[], reads: singleReads(source, body, url) };
+    return { body, omitted: [] as string[], failed: [] as string[], reads: singleReads(source, body, sportKey) };
   }
   if (source === 'caesars') {
     const body = await caesarsFetch(url);
-    return { body, omitted: [] as string[], failed: [] as string[], reads: singleReads(source, body, url) };
+    return { body, omitted: [] as string[], failed: [] as string[], reads: singleReads(source, body, sportKey) };
   }
   const merged = await booksFetch(url);
   const failed = new Set(merged.failed);
@@ -625,13 +626,55 @@ function omittedReads(omitted: string[] | undefined): BookRead[] {
   return reads;
 }
 
-function singleReads(source: string, body: unknown, url: string): BookRead[] {
+function singleReads(source: string, body: unknown, sportKey: string): BookRead[] {
   const label = oddsSourceLabel(source) || source;
-  if (HARD_EMPTY[source]?.(sportKeyOf(url))) {
+  if (HARD_EMPTY[source]?.(sportKey)) {
     return [{ book: label, state: 'unsupported', reason: `${label} is not posting this league.` }];
   }
   const emptyBody = Array.isArray(body) ? body.length === 0 : body == null;
   return [{ book: label, state: emptyBody ? 'empty' : 'answered', reason: null }];
+}
+
+/** The Odds API sport key in a saved request path. */
+function sportKeyFromRequest(request: string) {
+  return /\/sports\/([^/]+)/.exec(request.split('?')[0] ?? '')?.[1] ?? '';
+}
+
+/**
+ * Rebuild each book's outcome from a saved record. The saved body has no
+ * `reads` array, so the hard-empty leagues are recovered the way the live read
+ * named them: a single source reruns its own hard-empty check, and the merged
+ * read names every book that is absent from the body `unsupported` when that
+ * book does not post the league, `failed` when the saved `omitted` sentences
+ * name it, and `empty` otherwise. A cache hit and an `odds=` replay therefore
+ * show the same provider health as the live read (R15/R22), and nothing is
+ * fetched and no URL or key is printed.
+ */
+function savedReads(record: CacheRecord, source: string): BookRead[] {
+  if (source === 'the-odds-api') return [...answeredReads(record.body, source), ...omittedReads(record.omitted)];
+  const sportKey = sportKeyFromRequest(record.request);
+  if (source === 'books') return mergedSavedReads(record, sportKey);
+  return singleReads(source, record.body, sportKey);
+}
+
+/** One read per book in BOOKS order, rebuilt from a saved merged body. */
+function mergedSavedReads(record: CacheRecord, sportKey: string): BookRead[] {
+  const events = Array.isArray(record.body) ? record.body : record.body ? [record.body] : [];
+  const present = new Set<string>();
+  for (const event of events) {
+    for (const book of (event as OddsEvent)?.bookmakers ?? []) {
+      if (book?.key) present.add(book.key);
+    }
+  }
+  const omitted = omittedReads(record.omitted);
+  return MERGED_LABELS.map(([id, label]) => {
+    const key = id === 'caesars' ? 'williamhill_us' : id;
+    if (present.has(key)) return { book: label, state: 'answered' as const, reason: null };
+    const failed = omitted.find((read) => read.book === label);
+    if (failed) return failed;
+    if (HARD_EMPTY[id]?.(sportKey)) return { book: label, state: 'unsupported' as const, reason: `${label} is not posting this league.` };
+    return { book: label, state: 'empty' as const, reason: null };
+  });
 }function requestWindow(request: string) {
   const parsed = new URL(request, 'https://api.the-odds-api.com');
   return {
@@ -692,7 +735,7 @@ export async function oddsGet(url: string, _init?: RequestInit, options?: { cach
     await appendQuota(quotaEntry(identity.request, 'cached', null));
     return {
       body: parseSavedBody(hit.body), remaining: null, cached: true, savedAt: hit.savedAt,
-      omitted: hit.omitted, reads: [...answeredReads(hit.body, source), ...omittedReads(hit.omitted)],
+      omitted: hit.omitted, reads: savedReads(hit, source),
     };
   }
   const file = `${cacheDir()}/${oddsCacheName(identity.hash, source)}`;
@@ -705,7 +748,7 @@ export async function oddsGet(url: string, _init?: RequestInit, options?: { cach
       await appendQuota(quotaEntry(identity.request, 'cached', null));
       return {
         body: parseSavedBody(hit.body), remaining: null, cached: true, savedAt: hit.savedAt,
-        omitted: hit.omitted, reads: [...answeredReads(hit.body, source), ...omittedReads(hit.omitted)],
+        omitted: hit.omitted, reads: savedReads(hit, source),
       };
     }
   }

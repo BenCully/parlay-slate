@@ -128,6 +128,8 @@ type SingleRow = {
 type MissingRow = {
   kind: 'missing';
   team: string;
+  /** The game's event id, so the compare key carries the event (R14). */
+  eventId: string;
   label: string;
   reason: string;
   commence: string;
@@ -530,12 +532,12 @@ async function coreRow(
     // posted (R06).
     if (!market.posted) {
       const reason = `No ${info.label.toLowerCase()} line was posted for a ${label(team.name)} player.`;
-      return { kind: 'missing', team: team.name, label: info.label, reason, commence: game.commence, quote };
+      return { kind: 'missing', team: team.name, eventId: game.eventId, label: info.label, reason, commence: game.commence, quote };
     }
     const reason = rosterFailed
       ? `The ${label(team.name)} roster was unavailable on ESPN, so a posted line could not be matched to a player.`
       : `A ${info.label.toLowerCase()} line was posted, but no posted player matched the ${label(team.name)} roster on ESPN.`;
-    return { kind: 'missing', team: team.name, label: info.label, reason, commence: game.commence, quote };
+    return { kind: 'missing', team: team.name, eventId: game.eventId, label: info.label, reason, commence: game.commence, quote };
   }
   if (info.yes) {
     const priced = matched.flatMap((row) => {
@@ -549,7 +551,7 @@ async function coreRow(
       const reason = info.market === 'player_anytime_td'
         ? `No anytime touchdown price was posted for ${namedTeam(team.name, label, profile)}.`
         : `No ${info.label.toLowerCase()} price was posted for ${namedTeam(team.name, label, profile)}.`;
-      return { kind: 'missing', team: team.name, label: info.label, reason, commence: game.commence, quote };
+      return { kind: 'missing', team: team.name, eventId: game.eventId, label: info.label, reason, commence: game.commence, quote };
     }
     const price = best.price;
     return {
@@ -605,7 +607,7 @@ async function coreRow(
       };
     }
   }
-  if (!best) return { kind: 'missing', team: team.name, label: info.label, reason: `No ${info.label.toLowerCase()} over/under was posted for ${namedTeam(team.name, label, profile)}.`, commence: game.commence, quote };
+  if (!best) return { kind: 'missing', team: team.name, eventId: game.eventId, label: info.label, reason: `No ${info.label.toLowerCase()} over/under was posted for ${namedTeam(team.name, label, profile)}.`, commence: game.commence, quote };
   const [overBrief, underBrief] = await Promise.all([
     describe(best.player, info, 'over', best.line.point, team.name, team.opponent, team.home, game.commence, profile),
     describe(best.player, info, 'under', best.line.point, team.name, team.opponent, team.home, game.commence, profile),
@@ -699,7 +701,7 @@ async function extraRow(
     const reason = rosterFailed
       ? `The ${label(team.name)} roster was unavailable on ESPN, so no extra could be matched.`
       : `No featured player had a usable extra for ${namedTeam(team.name, label, profile)}.`;
-    return { kind: 'missing', team: team.name, label: 'Extra', reason, commence: game.commence, quote };
+    return { kind: 'missing', team: team.name, eventId: game.eventId, label: 'Extra', reason, commence: game.commence, quote };
   }
   const sideWord = picked.side === 'Over' ? 'over' : picked.side === 'Under' ? 'under' : 'yes';
   return {
@@ -796,7 +798,7 @@ function propDecision(
   if (row.kind === 'missing') {
     return decisionRecord({
       id: `${row.team}:${row.label}:missing`,
-      eventId: '',
+      eventId: row.eventId,
       market: 'prop',
       matchup: team,
       team,

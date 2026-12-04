@@ -355,8 +355,11 @@ export function buildPaceGame(table: PaceTable | null, input: PaceGameInput): Pa
 
   const rates = [home.scored, home.allowed, away.scored, away.allowed];
   const worstPath = worstPathOf(rates.map((rate) => rate.path));
-  const confidences = rates.map((rate) => rate.confidence).filter((value): value is number => value != null);
-  const confidence = confidences.length ? Math.min(...confidences) : null;
+  // Game confidence is the minimum of the four rates only when every rate has
+  // one: a thin-history side carries no number, and another team's percent
+  // must not stand in for it.
+  const confidences = rates.map((rate) => rate.confidence);
+  const confidence = confidences.every((value) => value != null) ? Math.min(...confidences as number[]) : null;
 
   const holdout = fitSigmas(table, seasonYear, fitSeasons, kickoff);
   const sigmaTotal = holdout?.sigmaTotal ?? null;
