@@ -2,7 +2,7 @@ import { requireRunKeys } from '../decisions/judge.js';
 import { scrubText } from '../scripts/scrub.js';
 import type { AnalyzeSlipRequest, AnalyzedLegDto, ParlayAnalysisDto, ParlaySlipDto, ResolvedLegDto } from '../shared/contracts.js';
 import { fairFromSides, toDecimal } from '../shared/parlay-math.js';
-import { matchKey } from '../shared/names.js';
+import { aliasTarget, matchKey } from '../shared/names.js';
 import { BOOK_LABEL, type SlipBook } from '../shared/share-link.js';
 import { kickoffLabel } from '../shared/time.js';
 import { teamAbbr } from '../espn/evidence.js';
@@ -34,6 +34,22 @@ export type PaceNote = PaceTotalCall | PaceMoneylineCall;
  * unit tests pass a null loader, so they never call ESPN.
  */
 export type PaceNoteLoader = (leg: ResolvedLegDto) => Promise<PaceNote | null>;
+
+/** Folded name plus the alias table, the same key the book merge uses. */
+function paceNameKey(name: string) {
+  return aliasTarget(name) ?? matchKey(name);
+}
+
+/** Home or away only when the selection matches that side. Anything else stays
+ *  unset so the note is not written for the other team. */
+export function moneylinePaceSide(leg: Pick<ResolvedLegDto, 'team' | 'side' | 'homeTeam' | 'awayTeam'>): 'home' | 'away' | null {
+  const selection = (leg.team ?? leg.side)?.trim();
+  if (!selection) return null;
+  const key = paceNameKey(selection);
+  if (leg.homeTeam && key === paceNameKey(leg.homeTeam)) return 'home';
+  if (leg.awayTeam && key === paceNameKey(leg.awayTeam)) return 'away';
+  return null;
+}
 
 /** One scoreboard read per leg, day-cached by the ESPN page cache. A failure
  *  leaves the leg alone: pace is an annotation, never a reason to fail the slip. */
@@ -74,7 +90,8 @@ const realPaceLoader: PaceNoteLoader = async (leg) => {
         playoff,
       });
     }
-    const side = leg.team != null && leg.homeTeam != null && matchKey(leg.team) === matchKey(leg.homeTeam) ? 'home' : 'away';
+    const side = moneylinePaceSide(leg);
+    if (!side) return null;
     return paceMoneylineCall(table, {
       homeAbbr,
       awayAbbr,

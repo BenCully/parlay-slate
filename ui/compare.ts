@@ -128,10 +128,17 @@ function sharedKeys(left: SavedBoard | undefined, right: SavedBoard | undefined)
   return a && b ? { left: a, right: b } : { left: null, right: null };
 }
 
+function ticketBoardKeys(keys: (string | null)[]): BoardKeys {
+  return { groupKeys: keys, rowKeys: keys.map(() => []), rowHashes: keys.map(() => []) };
+}
+
+/** Each save keeps its own ticket keys. Sharing the left list would stamp the
+ *  right-hand tickets by position, so two parlays in a different order would
+ *  join the wrong pair. */
 function ticketShared(left: SavedBoard | undefined, right: SavedBoard | undefined) {
   const a = ticketKeys(left);
   const b = ticketKeys(right);
-  return a && b ? { groupKeys: a, rowKeys: [] as (string | null)[][], rowHashes: [] as (string | null)[][] } : null;
+  return a && b ? { left: ticketBoardKeys(a), right: ticketBoardKeys(b) } : { left: null, right: null };
 }
 
 function keyedGroups(groups: string[][][], shared: BoardKeys | null) {
@@ -279,7 +286,7 @@ function renderGames(left: SavedBoard | undefined, right: SavedBoard | undefined
   const dated = rowsHaveDate(left?.groups ?? []) || rowsHaveDate(right?.groups ?? []);
   const shared = sharedKeys(left, right);
   const groups = alignGroups(left?.groups ?? [], right?.groups ?? [], shared.left, shared.right, gameRowKey, (a, b, meta) => gameJoin(a, b, dated, meta));
-  const ticketSides = { left: ticketShared(left, right), right: ticketShared(left, right) };
+  const ticketSides = ticketShared(left, right);
   // Each ticket group holds exactly one row, so the row key is constant: the
   // group's shared leg-event-id key does the matching (R14).
   const tickets = alignGroups(left?.ticketGroups ?? [], right?.ticketGroups ?? [], ticketSides.left, ticketSides.right, () => 'ticket', ticketJoin);

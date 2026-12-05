@@ -111,12 +111,21 @@ export function statusLines(saved: SavedSlate, width: number): string[] {
   return lines.flatMap((line) => wrapParagraph(line, width));
 }
 
-export function slatePages(saved: SavedSlate): ScreenPage[] {
-  const pages = slatePagesBase(saved);
-  return pages.map((page) => ({
+/** The screen only renders a page that has no children, so the status banner
+ *  has to sit on Games and Props. A parent render is never called. */
+function withStatus(saved: SavedSlate, page: ScreenPage): ScreenPage {
+  if (page.children?.length) {
+    return { ...page, children: page.children.map((child) => withStatus(saved, child)) };
+  }
+  const render = page.render;
+  return {
     ...page,
-    render: (width: number) => [...statusLines(saved, width), ...(page.render?.(width) ?? [])],
-  }));
+    render: (width: number) => [...statusLines(saved, width), ...(render?.(width) ?? [])],
+  };
+}
+
+export function slatePages(saved: SavedSlate): ScreenPage[] {
+  return slatePagesBase(saved).map((page) => withStatus(saved, page));
 }
 
 function slatePagesBase(saved: SavedSlate): ScreenPage[] {

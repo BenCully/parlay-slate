@@ -2,8 +2,9 @@
 // the copy predicates, the ESPN fixture parser, and a board with and without the
 // pace hook. No network: the loader is injectable and every read is a fixture.
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { selectDecisionModel } from '../decisions/judge.js';
 import { collectLinescores, easternStamp, loadNflPaceTable, parseScheduleRows, quarterValues, readScoreboardGame } from '../espn/nfl-quarters.js';
@@ -831,6 +832,84 @@ test('a failed team is skipped, a failed table is not memoized, and the memo res
     assert.ok(complete.games.some((game) => game.home === 'LV' || game.away === 'LV'));
     assert.ok(complete.games.length > partial.games.length);
   } finally {
+    globalThis.fetch = original;
+    if (previousRoot == null) delete process.env.PARLAY_DATA_ROOT;
+    else process.env.PARLAY_DATA_ROOT = previousRoot;
+    if (previousEspn == null) delete process.env.ESPN_CACHE_DIR;
+    else process.env.ESPN_CACHE_DIR = previousEspn;
+    await rm(espnDir, { recursive: true, force: true });
+    await rm(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('a past season with a missed scoreboard is not frozen and is retried', async () => {
+  const dataDir = await mkdtemp(`${tmpdir()}/parlay-pace-hole-`);
+  const previousRoot = process.env.PARLAY_DATA_ROOT;
+  const previousEspn = process.env.ESPN_CACHE_DIR;
+  const original = globalThis.fetch;
+  const espnDir = await mkdtemp(`${tmpdir()}/parlay-pace-hole-espn-`);
+  process.env.PARLAY_DATA_ROOT = dataDir;
+  process.env.ESPN_CACHE_DIR = espnDir;
+  resetEvidenceCaches();
+  const pendingDate = `${HOLDOUT_SEASON}-09-08T23:15:00Z`;
+  let scoreboardFails = true;
+  let scoreboardCalls = 0;
+  const oneGame = (season: number, home: string, away: string, bare: boolean) => ({
+    events: [{
+      date: bare ? pendingDate : `${season}-09-15T23:15:00Z`,
+      seasonType: { type: 2 },
+      competitions: [{
+        status: { type: { completed: true } },
+        competitors: [
+          { homeAway: 'home', team: { abbreviation: home }, score: { value: 27 }, ...(bare ? {} : { linescores: quarterLines(27) }) },
+          { homeAway: 'away', team: { abbreviation: away }, score: { value: 21 }, ...(bare ? {} : { linescores: quarterLines(21) }) },
+        ],
+      }],
+    }],
+  });
+  globalThis.fetch = async (input) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (url.includes('/teams?limit=32')) return Response.json(LOADER_TEAMS);
+    if (url.includes('/scoreboard')) {
+      scoreboardCalls += 1;
+      if (scoreboardFails) return new Response('unavailable', { status: 500 });
+      return Response.json({
+        events: [{
+          date: pendingDate,
+          competitions: [{
+            competitors: [
+              { team: { abbreviation: 'KC' }, linescores: quarterLines(27) },
+              { team: { abbreviation: 'LV' }, linescores: quarterLines(21) },
+            ],
+          }],
+        }],
+      });
+    }
+    const season = Number(/season=(\d+)/.exec(url)?.[1]);
+    if (url.includes('/teams/kc/schedule')) {
+      return Response.json(oneGame(season, 'KC', 'LV', season === HOLDOUT_SEASON));
+    }
+    if (url.includes('/teams/lv/schedule')) return Response.json(oneGame(season, 'LV', 'DEN', false));
+    throw new Error(`unexpected ESPN url ${url}`);
+  };
+  try {
+    const holed = await loadNflPaceTable(UNIT_SEASON);
+    assert.ok(holed);
+    assert.equal(holed.games.some((game) => game.season === HOLDOUT_SEASON && game.home === 'KC'), false);
+    const saved = JSON.parse(await readFile(join(dataDir, 'runs', 'nfl-pace-seasons.json'), 'utf8')) as { seasons: Record<string, unknown> };
+    assert.equal(saved.seasons[String(HOLDOUT_SEASON)], undefined);
+    assert.equal(scoreboardCalls, 1);
+
+    // The hole is not memoized, so the next load reads the scoreboard again.
+    scoreboardFails = false;
+    const filled = await loadNflPaceTable(UNIT_SEASON);
+    assert.ok(filled);
+    assert.equal(filled.games.some((game) => game.season === HOLDOUT_SEASON && game.home === 'KC'), true);
+    assert.equal(scoreboardCalls, 2);
+    const frozen = JSON.parse(await readFile(join(dataDir, 'runs', 'nfl-pace-seasons.json'), 'utf8')) as { seasons: Record<string, { home: string }[]> };
+    assert.equal(frozen.seasons[String(HOLDOUT_SEASON)]?.some((game) => game.home === 'KC'), true);
+  } finally {
+    resetEvidenceCaches();
     globalThis.fetch = original;
     if (previousRoot == null) delete process.env.PARLAY_DATA_ROOT;
     else process.env.PARLAY_DATA_ROOT = previousRoot;

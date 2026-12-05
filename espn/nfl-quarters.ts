@@ -53,8 +53,8 @@ async function writeSeasonCache(cache: SeasonCache) {
 
 /** The memoized table for one season year. Past seasons come from the file;
  *  the current season comes from the ESPN page cache and is re-read each
- *  Eastern day. A failed table is not kept: the entry is dropped so the next
- *  run in this process reads again, and the map clears with the other
+ *  Eastern day. A missing table, or one with a hole, is not kept: the entry
+ *  is dropped so the next call reads again, and the map clears with the other
  *  evidence caches between runs. */
 const tableMemo = new Map<string, Promise<PaceTable | null>>();
 
@@ -67,12 +67,11 @@ export function loadNflPaceTable(seasonYear: number): Promise<PaceTable | null> 
   const existing = tableMemo.get(key);
   if (existing) return existing;
   const pending = buildNflPaceTable(seasonYear)
-    .then((table) => {
-      // A table that could not be built — a thrown read or no games at all —
-      // is not kept: the next call in this process reads again instead of
-      // reusing the null for the rest of the day.
-      if (!table) tableMemo.delete(key);
-      return table;
+    .then((built) => {
+      // A hole would otherwise stick for the rest of this Eastern day, including
+      // in the API process, which does not reset the evidence caches per slip.
+      if (!built.table || !built.complete) tableMemo.delete(key);
+      return built.table;
     })
     .catch((error) => {
       console.error(`NFL pace table unavailable: ${error instanceof Error ? error.message : 'read failed.'}`);
@@ -114,12 +113,13 @@ async function teamAbbreviations(): Promise<string[]> {
   return [...new Set(abbrs)];
 }
 
-async function buildNflPaceTable(seasonYear: number): Promise<PaceTable | null> {
+async function buildNflPaceTable(seasonYear: number): Promise<{ table: PaceTable | null; complete: boolean }> {
   const abbrs = await teamAbbreviations();
-  if (!abbrs.length) return null;
+  if (!abbrs.length) return { table: null, complete: false };
   const historySeasons = [seasonYear - 4, seasonYear - 3, seasonYear - 2, seasonYear - 1];
   const cache = await readSeasonCache();
   let dirty = false;
+  let complete = true;
   const games: PaceGameRow[] = [];
   for (const season of historySeasons) {
     const saved = cache.seasons[String(season)];
@@ -127,40 +127,45 @@ async function buildNflPaceTable(seasonYear: number): Promise<PaceTable | null> 
       games.push(...saved);
       continue;
     }
-    // Past seasons are frozen: fetch them once, keep them in the season file.
-    // One failed team is skipped, not the whole table, and a season any team
-    // failed is left out of the frozen file so a later run completes it.
-    const { merged, failedTeams } = await teamRows(abbrs, season);
-    if (merged.length && failedTeams === 0) {
-      cache.seasons[String(season)] = merged;
+    // A past season is frozen only when every finished game has four quarters.
+    // A failed team, a failed scoreboard, or a game still missing quarters
+    // stays out of the file so the next load can fill the hole.
+    const read = await teamRows(abbrs, season);
+    if (!read.complete) complete = false;
+    if (read.merged.length && read.complete) {
+      cache.seasons[String(season)] = read.merged;
       dirty = true;
     }
-    games.push(...merged);
+    games.push(...read.merged);
   }
   if (dirty) await writeSeasonCache(cache);
   // The current season may still be moving: the ESPN page cache keeps it fresh
   // for the day, and it is never written into the season file.
   const current = await teamRows(abbrs, seasonYear);
+  if (!current.complete) complete = false;
   games.push(...current.merged);
-  if (!games.length) return null;
-  return { seasonYear, games };
+  if (!games.length) return { table: null, complete: false };
+  return { table: { seasonYear, games }, complete };
 }
 
 /** One season's rows across every team. A team whose schedule read fails is
- *  missing from the merge instead of ending the table. */
-async function teamRows(abbrs: string[], season: number): Promise<{ merged: PaceGameRow[]; failedTeams: number }> {
-  let failedTeams = 0;
+ *  missing from the merge instead of ending the table. `complete` is false
+ *  when any team failed or any finished game is still missing its quarters. */
+async function teamRows(abbrs: string[], season: number): Promise<{ merged: PaceGameRow[]; complete: boolean }> {
+  let complete = true;
   const rows = await mapPool(abbrs, FETCH_LIMIT, async (abbr) => {
     try {
-      return await seasonRows(abbr, season);
+      const read = await seasonRows(abbr, season);
+      if (!read.complete) complete = false;
+      return read.rows;
     } catch (error) {
       rethrowIfStopped(error);
-      failedTeams += 1;
+      complete = false;
       console.error(`The ${abbr} ${season} schedule was skipped: ${error instanceof Error ? error.message : 'read failed.'}`);
       return [] as PaceGameRow[];
     }
   });
-  return { merged: dedupeRows(rows.flat()), failedTeams };
+  return { merged: dedupeRows(rows.flat()), complete };
 }
 
 function dedupeRows(rows: PaceGameRow[]): PaceGameRow[] {
@@ -276,19 +281,23 @@ export function easternStamp(when: number | string | Date) {
   return date.toLocaleDateString('en-CA', { timeZone: 'America/New_York' }).replaceAll('-', '');
 }
 
-async function seasonRows(abbr: string, season: number): Promise<PaceGameRow[]> {
+async function seasonRows(abbr: string, season: number): Promise<{ rows: PaceGameRow[]; complete: boolean }> {
   const route = abbr.toLowerCase();
   const body = await espnJson(`/teams/${route}/schedule?season=${season}`);
   const parsed = parseScheduleRows(season, body);
-  if (!parsed.pending.length) return parsed.rows;
+  if (!parsed.pending.length) return { rows: parsed.rows, complete: true };
   // The schedule payload carries no linescores: read the scoreboard for those
-  // dates instead. A game both reads miss stays out of the table.
+  // dates instead. A game both reads miss stays out of the table, and the
+  // season stays unfrozen so the next load can try the missing dates again.
   const linescores = new Map<string, [number, number, number, number]>();
   const stamps = [...new Set(parsed.pending.map((game) => easternStamp(game.date)))];
+  let scoreboardMissed = false;
   const boards = await mapPool(stamps, FETCH_LIMIT, async (stamp) => {
     try {
       return await espnJson(`/scoreboard?dates=${stamp}`);
-    } catch {
+    } catch (error) {
+      rethrowIfStopped(error);
+      scoreboardMissed = true;
       return null;
     }
   });
@@ -296,13 +305,17 @@ async function seasonRows(abbr: string, season: number): Promise<PaceGameRow[]> 
     if (board) collectLinescores(board, linescores);
   }
   const rows = parsed.rows;
+  let dropped = 0;
   for (const game of parsed.pending) {
     const homeQuarters = linescores.get(`${game.date}|${game.home}`);
     const awayQuarters = linescores.get(`${game.date}|${game.away}`);
-    if (!homeQuarters || !awayQuarters) continue;
+    if (!homeQuarters || !awayQuarters) {
+      dropped += 1;
+      continue;
+    }
     rows.push({ season, date: game.date, home: game.home, away: game.away, homePoints: game.homePoints, awayPoints: game.awayPoints, homeQuarters, awayQuarters });
   }
-  return rows;
+  return { rows, complete: !scoreboardMissed && dropped === 0 };
 }
 
 /** Scoreboard competitors' quarter values, keyed by date and abbreviation. */

@@ -54,7 +54,7 @@ import type { RowDto, SlateDto } from '../shared/contracts.js';
 import type { SavedBoard, SavedDecision } from '../shared/saved-slate.js';
 import { comparisonPages } from '../ui/compare.js';
 import { easternDay, easternRange, kickoffCell, oddsStamp, scoreboardEvents, upcomingWindow } from '../slate/window.js';
-import { oddsDayOf, renderBoard, savedOddsLabel, slateHeaders, statusLines, type SavedSlate } from '../ui/screen.js';
+import { oddsDayOf, renderBoard, savedOddsLabel, slateHeaders, slatePages, statusLines, type SavedSlate } from '../ui/screen.js';
 
 function withEnv(values: Record<string, string | undefined>, run: () => void) {
   const previous = new Map<string, string | undefined>();
@@ -806,6 +806,19 @@ test('a reopened partial save names the status and the leagues with no board (R2
       assert.equal(line.length <= width, true, `${line.length} > ${width}`);
     }
   }
+  // The screen renders Games and Props, never the parent page, so the banner
+  // has to be on those leaves.
+  const football = slatePages(saved).find((page) => page.label === 'Football');
+  const nfl = football?.children?.find((page) => page.label === 'NFL');
+  const games = nfl?.children?.find((page) => page.label === 'Games');
+  const props = nfl?.children?.find((page) => page.label === 'Props');
+  assert.equal(football?.render, undefined);
+  assert.match(games?.render?.(100).join('\n') ?? '', /Run status: the run is partial/);
+  assert.match(games?.render?.(100).join('\n') ?? '', /No board in this save: NCAA/);
+  assert.match(props?.render?.(100).join('\n') ?? '', /Run status: the run is partial/);
+  const quiet = slatePages({ ...saved, status: 'succeeded' }).find((page) => page.label === 'Football');
+  const quietGames = quiet?.children?.find((page) => page.label === 'NFL')?.children?.find((page) => page.label === 'Games');
+  assert.equal((quietGames?.render?.(100).join('\n') ?? '').includes('Run status'), false);
 });
 
 test('the terminal compare joins on shared decision keys, shows both prices, and matches tickets by leg event ids (R14)', () => {
@@ -870,6 +883,53 @@ test('the terminal compare joins on shared decision keys, shows both prices, and
   assert.match(text, /both/);
   const rows = games.render(140).join('\n');
   assert.match(rows, /🤝|agreed/);
+});
+
+test('the terminal compare matches swapped tickets by event-id set, not by position', () => {
+  const ticket = (id: string, legs: [string, string][]) => ({
+    id,
+    legs: legs.map(([eventId, team]) => ({
+      decisionId: `${eventId}:moneyline::${team}`,
+      eventId,
+      team,
+      book: 'fanduel',
+      americanPrice: -110,
+      kickoff: '2026-11-21T23:00:00Z',
+    })),
+    marketProduct: 0.55,
+    decimalProduct: 2.2,
+    assumptions: [] as string[],
+    comment: 'note',
+  });
+  const group = (hit: string, text: string) => [[hit, '2.20x', text, 'note']];
+  const board = (
+    tickets: ReturnType<typeof ticket>[],
+    groups: string[][][],
+  ): SavedBoard => ({ title: 'NFL', groups: [], tickets, ticketGroups: groups });
+  const slate = (board: SavedBoard): SavedSlate => ({
+    savedAt: '2026-11-21T06:00:00Z',
+    model: 'jev',
+    title: 'NFL',
+    groups: [],
+    sports: [{ label: 'Football', games: board, props: { title: 'Props', groups: [] } }],
+  });
+  const shared = ticket('shared', [['ev3', 'Eagles']]);
+  const leftOnly = ticket('left', [['ev1', 'Chiefs'], ['ev2', 'Bills']]);
+  const rightOnly = ticket('right', [['ev4', 'Ravens']]);
+  // The shared parlay is first on one save and second on the other.
+  const left = slate(board(
+    [leftOnly, shared],
+    [group('40.0%', 'Chiefs + Bills'), group('55.0%', 'Eagles')],
+  ));
+  const right = slate(board(
+    [shared, rightOnly],
+    [group('55.0%', 'Eagles'), group('30.0%', 'Ravens')],
+  ));
+  const games = comparisonPages(left, right)[0]?.children?.[0];
+  assert.ok(games?.render);
+  const text = games.render(160).join('\n');
+  const models = [...text.matchAll(/\b(both|jev only|tail-jev only)\b/g)].map((match) => match[1]).sort();
+  assert.deepEqual(models, ['both', 'jev only', 'tail-jev only']);
 });
 
 test('the terminal compare shows both total sides, scores the flip, and leaves excluded rows out of the totals', () => {
