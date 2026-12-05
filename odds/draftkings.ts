@@ -525,6 +525,11 @@ export async function loadDraftKingsComments(postId: string): Promise<unknown | 
 }
 
 /** Read a slate URL or an events URL and answer from DraftKings. */
+/** True when this league is known-unsupported here and no fetch is made (R22). */
+export function hardEmptyDraftKings(sportKey: string) {
+  return LEAGUES[sportKey]?.empty === true;
+}
+
 export async function draftkingsFetch(url: string): Promise<unknown> {
   const parsed = new URL(url);
   const sportKey = sportOf(url);

@@ -206,12 +206,13 @@ function signed(value: number) {
 }
 
 export function tableLine(team: Team, atHome: boolean, count: number) {
-  const parts = [`${ordinal(team.place)} of ${count}, ${team.wins}-${team.draws}-${team.losses}, ${signed(team.gd)} GD`];
+  // W-D-L is named so the order is not misread against ESPN's W-L-T (R23).
+  const parts = [`${ordinal(team.place)} of ${count}, ${team.wins}-${team.draws}-${team.losses} W-D-L, ${signed(team.gd)} GD`];
   if (team.xg != null && team.xga != null && team.played > 0) {
     parts.push(`${(team.xg / team.played).toFixed(1)} xG and ${(team.xga / team.played).toFixed(1)} xGA per game`);
   }
   const split = atHome ? team.home : team.away;
-  if (split) parts.push(`${ordinal(split.place)} ${atHome ? 'at home' : 'away'} (${split.wins}-${split.draws}-${split.losses})`);
+  if (split) parts.push(`${ordinal(split.place)} ${atHome ? 'at home' : 'away'} (${split.wins}-${split.draws}-${split.losses} W-D-L)`);
   return parts.join(', ');
 }
 

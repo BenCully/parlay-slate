@@ -199,6 +199,53 @@ export type RankResult = {
 
 const STOP_AFTER_FAILURES = 3;
 
+// Run-scoped circuit breaker (R12): three consecutive decision failures
+// anywhere in the run — ranking, Games verification, or Props verification —
+// stop every later decision call in this run. A new run resets it. Rows that
+// already completed keep their results; the rest read No call.
+let breakerConsecutive = 0;
+let breakerReason = '';
+
+export function resetDecisionBreaker() {
+  breakerConsecutive = 0;
+  breakerReason = '';
+}
+
+export function decisionBreakerOpen() {
+  return breakerReason !== '';
+}
+
+export function decisionBreakerProblem() {
+  return breakerReason;
+}
+
+class BreakerOpen extends Error {
+  constructor() {
+    super('Provider unavailable: the decision provider stopped after 3 consecutive failures in this run, so the remaining rows are No call.');
+    this.name = 'BreakerOpen';
+  }
+}
+
+function assertBreakerClosed() {
+  if (breakerReason) throw new BreakerOpen();
+}
+
+function noteDecisionFailure(raw: unknown, fallback: string) {
+  if (breakerReason) throw new BreakerOpen();
+  breakerConsecutive += 1;
+  const message = failureText(raw, fallback);
+  if (breakerConsecutive >= STOP_AFTER_FAILURES) {
+    breakerReason = new BreakerOpen().message;
+    reportProblem(breakerReason, { stage: 'decision' });
+    return { message, tripped: true };
+  }
+  return { message, tripped: false };
+}
+
+function noteDecisionSuccess() {
+  breakerConsecutive = 0;
+}
+
 function keepRanked(scored: RankedItem[], topK: number, minRelevance: number) {
   return scored
     .filter((item) => item.relevance >= minRelevance)
@@ -223,30 +270,46 @@ export async function rerank(input: {
   minRelevance: number;
 }): Promise<RankResult> {
   if (active === 'jev') {
+    assertBreakerClosed();
     const started = Date.now();
-    const result = await jevRerank({
-      query: input.query,
-      items: input.items,
-      topK: Math.max(input.items.length, 1),
-      minRelevance: 0,
-    }, jevCall());
-    return {
-      items: keepRanked(result.items, input.topK, input.minRelevance),
-      scored: result.items,
-      providerModel: typeof result.model === 'string' ? result.model : null,
-      usage: usageOf(result.usage),
-      executionMs: Date.now() - started,
-    };
+    try {
+      const result = await jevRerank({
+        query: input.query,
+        items: input.items,
+        topK: Math.max(input.items.length, 1),
+        minRelevance: 0,
+      }, jevCall());
+      noteDecisionSuccess();
+      return {
+        items: keepRanked(result.items, input.topK, input.minRelevance),
+        scored: result.items,
+        providerModel: typeof result.model === 'string' ? result.model : null,
+        usage: usageOf(result.usage),
+        executionMs: Date.now() - started,
+      };
+    } catch (error) {
+      rethrowIfStopped(error);
+      noteDecisionFailure(error, 'The ranking call failed.');
+      throw error;
+    }
   }
   const scored: RankedItem[] = [];
   const problems: string[] = [];
-  let consecutive = 0;
   let stopped = false;
   let providerModel: string | null = null;
   let usage: DecisionUsage | null = null;
   let executionMs = 0;
   for (let index = 0; index < input.items.length; index++) {
     throwIfStopped();
+    // The run breaker is checked before every call: once it is open, no
+    // further provider calls happen in this run (R12).
+    try {
+      assertBreakerClosed();
+    } catch (error) {
+      problems.push(failureText(error, 'The provider is unavailable.'));
+      stopped = true;
+      break;
+    }
     const item = input.items[index]!;
     if (input.items.length > 1) info(`Ranking ${index + 1} of ${input.items.length}...`, { stage: 'rerank', completed: index, total: input.items.length });
     const started = Date.now();
@@ -260,13 +323,19 @@ export async function rerank(input: {
       providerModel = result.providerModel ?? providerModel;
       usage = result.usage ?? usage;
       executionMs += Date.now() - started;
-      consecutive = 0;
+      noteDecisionSuccess();
     } catch (error) {
-      consecutive += 1;
-      const message = failureText(error, 'Autojev decide failed.');
+      rethrowIfStopped(error);
+      if (error instanceof BreakerOpen) {
+        problems.push(failureText(error, 'The provider is unavailable.'));
+        stopped = true;
+        break;
+      }
+      const noted = noteDecisionFailure(error, 'Autojev decide failed.');
+      const message = noted.message;
       problems.push(message);
       reportProblem(`Ranking failed: ${message}`, { stage: 'rerank' });
-      if (consecutive >= STOP_AFTER_FAILURES) {
+      if (noted.tripped) {
         problems.push('Stopped ranking after 3 failures in a row.');
         stopped = true;
         break;
@@ -301,15 +370,23 @@ export async function verify(input: { claims: Claim[]; minConfidence: number }):
   stopped?: boolean;
 }> {
   if (active === 'jev') {
+    assertBreakerClosed();
     const started = Date.now();
-    const result = await jevVerify(input, jevCall());
-    const meta = {
-      providerModel: typeof result.model === 'string' ? result.model : null,
-      usage: usageOf(result.usage),
-      providerConfidence: null,
-      executionMs: Date.now() - started,
-    };
-    return { checks: result.checks.map((check) => ({ ...check, ...meta })) };
+    try {
+      const result = await jevVerify(input, jevCall());
+      noteDecisionSuccess();
+      const meta = {
+        providerModel: typeof result.model === 'string' ? result.model : null,
+        usage: usageOf(result.usage),
+        providerConfidence: null,
+        executionMs: Date.now() - started,
+      };
+      return { checks: result.checks.map((check) => ({ ...check, ...meta })) };
+    } catch (error) {
+      rethrowIfStopped(error);
+      noteDecisionFailure(error, 'The decision check failed.');
+      throw error;
+    }
   }
   if (!input.claims.length) throw new Error('Verify needs at least one claim.');
   if (input.claims.length > 100) throw new Error('Verify takes at most 100 claims in one call.');
@@ -320,10 +397,17 @@ export async function verify(input: { claims: Claim[]; minConfidence: number }):
   }
   const checks = [];
   const problems: string[] = [];
-  let consecutive = 0;
   let stopped = false;
   for (let index = 0; index < input.claims.length; index++) {
     throwIfStopped();
+    // The run breaker is checked before every call (R12).
+    try {
+      assertBreakerClosed();
+    } catch (error) {
+      problems.push(failureText(error, 'The provider is unavailable.'));
+      stopped = true;
+      break;
+    }
     const claim = input.claims[index]!;
     if (input.claims.length > 1) info(`Checking ${index + 1} of ${input.claims.length}...`, { stage: 'verify', completed: index, total: input.claims.length });
     const started = Date.now();
@@ -349,13 +433,19 @@ export async function verify(input: { claims: Claim[]; minConfidence: number }):
         providerConfidence: result.providerConfidence ?? null,
         executionMs: Date.now() - started,
       });
-      consecutive = 0;
+      noteDecisionSuccess();
     } catch (error) {
-      consecutive += 1;
-      const message = failureText(error, 'Autojev decide failed.');
+      rethrowIfStopped(error);
+      if (error instanceof BreakerOpen) {
+        problems.push(failureText(error, 'The provider is unavailable.'));
+        stopped = true;
+        break;
+      }
+      const noted = noteDecisionFailure(error, 'Autojev decide failed.');
+      const message = noted.message;
       problems.push(message);
       reportProblem(`Check failed: ${message}`, { stage: 'verify' });
-      if (consecutive >= STOP_AFTER_FAILURES) {
+      if (noted.tripped) {
         problems.push('Stopped checking after 3 failures in a row.');
         stopped = true;
         break;

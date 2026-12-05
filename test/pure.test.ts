@@ -1,24 +1,25 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { readStartArgs, requireRunKeys, selectDecisionModel, verify } from '../decisions/judge.js';
+import { readStartArgs, requireRunKeys, resetDecisionBreaker, rerank, selectDecisionModel, verify } from '../decisions/judge.js';
+import { configureRun, resetRun } from '../core/progress.js';
 import { espnCacheFresh, ESPN_DAY_HOURS, ESPN_INJURY_HOURS, readEspnCache, writeEspnCache } from '../espn/cache.js';
 import { aliasTarget, clubKey, createEvidence, matchKey, nameKey, NFL_EVIDENCE, type GameBrief } from '../espn/evidence.js';
 import { bookLabel, postedMarket } from '../odds/books.js';
 import { createPlayers } from '../espn/players.js';
 import { resetEvidenceCaches } from '../espn/runtime.js';
-import { listSavedOdds, oddsCacheName, oddsGet, oddsReplayCommand, oddsRequestKey, oddsRequestSource, oddsSlateFamily, oddsSourceLabel, parseOddsBody, preferFreshRecord, recordMergedBook, resetMergedBooks, setOddsReplay } from '../odds/cache.js';
+import { listSavedOdds, buildCoverage, oddsCacheName, oddsGet, oddsReplayCommand, oddsRequestKey, oddsRequestSource, oddsSlateFamily, oddsSourceLabel, parseOddsBody, preferFreshRecord, recordMergedBook, resetMergedBooks, setOddsReplay, type BookRead } from '../odds/cache.js';
 import { attachSpreads, betMgmCacheSize, betMgmSessionOpen, holdBetMgmSport, normalizeBetMgm } from '../odds/betmgm.js';
-import { caesarsDataUrl, normalizeCaesars } from '../odds/caesars.js';
+import { caesarsDataUrl, caesarsFetch, hardEmptyCaesars, normalizeCaesars } from '../odds/caesars.js';
 import { bookCacheSize, bookEventId, booksFetch, compositeId, eventKeyOf, mergeBookEvents, mergePropEvent, placeholderEvent, resetBookReads, splitBookId } from '../odds/direct.js';
-import { draftKingsCacheSize, draftkingsFetch, normalizeDraftKings } from '../odds/draftkings.js';
-import { buildTeamIndex, chooseDriverBets, classifyProp, eventSides, fanduelFetch, marketOutcomes, pickBalanced, propOutcomes, resolvePostedName, resolveTeamName, sidesFromName, teamResolver } from '../odds/fanduel.js';
+import { draftKingsCacheSize, draftkingsFetch, hardEmptyDraftKings, normalizeDraftKings } from '../odds/draftkings.js';
+import { buildTeamIndex, chooseDriverBets, classifyProp, eventSides, fanduelFetch, hardEmptyFanDuel, marketOutcomes, pickBalanced, propOutcomes, resolvePostedName, resolveTeamName, sidesFromName, teamResolver } from '../odds/fanduel.js';
 import { balancedSpreads } from '../odds/lines.js';
 import { appendQuota, easternClock, quotaEntry, quotaLogFile } from '../odds/quota.js';
-import { acquireRunLock } from '../scripts/lock.js';
+import { acquireRunLock, releaseOwnedLock } from '../scripts/lock.js';
 import { scrubError, scrubText } from '../scripts/scrub.js';
 import { mapPool } from '../slate/pool.js';
 import { archiveStamp, saveDecisionSnapshot } from '../scripts/snapshot.js';
@@ -30,7 +31,7 @@ import { realExtra as footballRealExtra } from '../sports/football/props.js';
 import { nflLeague } from '../sports/football/nfl.js';
 import { ncaaLeague } from '../sports/football/ncaa.js';
 import { soccer } from '../sports/soccer/index.js';
-import { describeDriver, driverLine, driverLines, matchDriver } from '../sports/formula1/brief.js';
+import { describeDriver, driverLine, driverLines, matchDriver, standingsSeason } from '../sports/formula1/brief.js';
 import { hockey, realExtra as nhlRealExtra } from '../sports/hockey/index.js';
 import { absenceText, applyFotmob, matchClub, openAbsences, parseLeague, pickFixture, type FotmobLeague } from '../sports/soccer/fotmob.js';
 import { headerText, type ScreenPage } from '../ui/table.js';
@@ -48,8 +49,12 @@ import {
 import { decisionRecord } from '../slate/records.js';
 import { DECISION_PROMPT_VERSION } from '../decisions/judge.js';
 import { loadSavedSlate } from '../shared/legacy.js';
+import { compareSlates } from '../shared/compare-rows.js';
+import type { RowDto, SlateDto } from '../shared/contracts.js';
+import type { SavedBoard, SavedDecision } from '../shared/saved-slate.js';
+import { comparisonPages } from '../ui/compare.js';
 import { easternDay, easternRange, kickoffCell, oddsStamp, scoreboardEvents, upcomingWindow } from '../slate/window.js';
-import { oddsDayOf, renderBoard, savedOddsLabel, slateHeaders, type SavedSlate } from '../ui/screen.js';
+import { oddsDayOf, renderBoard, savedOddsLabel, slateHeaders, slatePages, statusLines, type SavedSlate } from '../ui/screen.js';
 
 function withEnv(values: Record<string, string | undefined>, run: () => void) {
   const previous = new Map<string, string | undefined>();
@@ -184,8 +189,8 @@ test('fotmob table matches clubs and keeps the nearer fixture', () => {
       { name: 'Back Already', kind: 'injured', back: 'Early November 2026', until: Date.parse('2026-11-20T12:00:00Z') },
     ],
   });
-  assert.match(next.pick.table ?? '', /1st of 4, 7-2-1, \+12 GD, 2\.6 xG and 1\.2 xGA per game, 1st away \(4-2-0\)/);
-  assert.match(next.opponent.table ?? '', /4th at home \(3-1-1\)/);
+  assert.match(next.pick.table ?? '', /1st of 4, 7-2-1 W-D-L, \+12 GD, 2\.6 xG and 1\.2 xGA per game, 1st away \(4-2-0 W-D-L\)/);
+  assert.match(next.opponent.table ?? '', /4th at home \(3-1-1 W-D-L\)/);
   assert.equal(next.pick.injury, 'Michel Diaz suspended, back Mid November 2026');
   assert.match(next.text, /FotMob table:/);
   assert.match(next.text, /Paris Saint-Germain unavailable: Michel Diaz suspended/);
@@ -538,6 +543,8 @@ test('an invalid Autojev probability or a disagreeing choice is a contract failu
   globalThis.fetch = async () => Response.json({ answers: { answer: answers[calls++] } });
   try {
     for (let index = 0; index < answers.length - 1; index++) {
+      // Each case stands alone: the run breaker is not what this test exercises.
+      resetDecisionBreaker();
       const result = await verify({ claims: [{ id: `a${index}`, claim: 'Chiefs win.', evidence: 'Chiefs are 8-2.' }], minConfidence: 0.8 });
       assert.equal(result.checks.length, 0, `case ${index} must not produce a check`);
       assert.match(result.problem ?? '', /Autojev decide/);
@@ -573,6 +580,7 @@ test('a provider error is scrubbed of the endpoint and key at the first boundary
   const leak = 'POST http://100.64.0.99:8443/v1/systemone Authorization=Bearer synthetic-autojev-key-do-not-leak body {"apiKey":"synthetic-autojev-key-do-not-leak"} <html>down</html>';
   globalThis.fetch = async () => new Response(leak, { status: 502 });
   try {
+    resetDecisionBreaker();
     const result = await verify({ claims: [{ id: 'a', claim: 'Chiefs win.', evidence: 'Chiefs are 8-2.' }], minConfidence: 0.8 });
     assert.equal(result.checks.length, 0);
     const problem = result.problem ?? '';
@@ -603,6 +611,7 @@ test('three Autojev failures stop the rest of the checks', async () => {  const 
   process.env.AUTOJEV_API_KEY = 'test-key';
   selectDecisionModel('tail-jev');
   try {
+    resetDecisionBreaker();
     const result = await verify({
       claims: ['a', 'b', 'c', 'd'].map((id) => ({ id, claim: id, evidence: 'facts' })),
       minConfidence: 0.8,
@@ -619,6 +628,434 @@ test('three Autojev failures stop the rest of the checks', async () => {  const 
     if (previousKey == null) delete process.env.AUTOJEV_API_KEY;
     else process.env.AUTOJEV_API_KEY = previousKey;
   }
+});
+
+test('the run breaker spans rank, Games, and Props verification and resets per run (R12)', async () => {
+  const previousUrl = process.env.AUTOJEV_URL;
+  const previousKey = process.env.AUTOJEV_API_KEY;
+  const original = globalThis.fetch;
+  process.env.AUTOJEV_URL = 'http://100.64.0.8/v1';
+  process.env.AUTOJEV_API_KEY = 'test-key';
+  selectDecisionModel('tail-jev');
+  let calls = 0;
+  let failUntil = Infinity;
+  globalThis.fetch = async () => {
+    calls += 1;
+    if (calls <= failUntil) {
+      const error = new Error('down');
+      error.name = 'TimeoutError';
+      throw error;
+    }
+    return Response.json({ answers: { answer: { choice: 'supported', probabilities: { supported: 0.9, contradicted: 0.05, unsupported: 0.05 } } } });
+  };
+  const claim = { id: 'x', claim: 'Chiefs win.', evidence: 'Chiefs are 8-2.' };
+  try {
+    // League one: ranking fails three times in a row and the run breaker trips.
+    resetDecisionBreaker();
+    failUntil = 3;
+    const ranked = await rerank({ query: 'q', items: [{ id: 'a', text: 'a' }, { id: 'b', text: 'b' }, { id: 'c', text: 'c' }], topK: 8, minRelevance: 0.6 });
+    assert.equal(ranked.stopped, true);
+    const afterRank = calls;
+    assert.equal(afterRank, 3);
+    // League two: a later league's Games verification makes zero calls, and
+    // the problem names the provider, not the league.
+    const games = await verify({ claims: [claim], minConfidence: 0.8 });
+    assert.equal(calls, afterRank);
+    assert.equal(games.checks.length, 0);
+    assert.match(games.problem ?? '', /Provider unavailable/);
+    // Props verification in the same run also makes zero calls (R12).
+    const props = await verify({ claims: [{ ...claim, id: 'y' }], minConfidence: 0.8 });
+    assert.equal(calls, afterRank);
+    assert.match(props.problem ?? '', /Provider unavailable/);
+    // The next independent run starts with the breaker closed (R12).
+    resetDecisionBreaker();
+    failUntil = 0;
+    const fresh = await verify({ claims: [claim], minConfidence: 0.8 });
+    assert.equal(fresh.checks.length, 1);
+    assert.equal(fresh.checks[0]?.verdict, 'supported');
+    assert.ok(calls > afterRank);
+  } finally {
+    resetDecisionBreaker();
+    globalThis.fetch = original;
+    selectDecisionModel('jev');
+    if (previousUrl == null) delete process.env.AUTOJEV_URL;
+    else process.env.AUTOJEV_URL = previousUrl;
+    if (previousKey == null) delete process.env.AUTOJEV_API_KEY;
+    else process.env.AUTOJEV_API_KEY = previousKey;
+  }
+});
+
+test('verification keeps the checks that finished before the breaker tripped (R12)', async () => {
+  const previousUrl = process.env.AUTOJEV_URL;
+  const previousKey = process.env.AUTOJEV_API_KEY;
+  const original = globalThis.fetch;
+  process.env.AUTOJEV_URL = 'http://100.64.0.8/v1';
+  process.env.AUTOJEV_API_KEY = 'test-key';
+  selectDecisionModel('tail-jev');
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls += 1;
+    if (calls === 1) {
+      return Response.json({ answers: { answer: { choice: 'supported', probabilities: { supported: 0.9, contradicted: 0.05, unsupported: 0.05 } } } });
+    }
+    const error = new Error('down');
+    error.name = 'TimeoutError';
+    throw error;
+  };
+  try {
+    resetDecisionBreaker();
+    const claims = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, claim: id, evidence: 'facts' }));
+    const result = await verify({ claims, minConfidence: 0.8 });
+    // One finished check stays, three failures trip the breaker, and the
+    // remaining claim is never attempted.
+    assert.equal(result.checks.length, 1);
+    assert.equal(result.checks[0]?.id, 'a');
+    assert.equal(calls, 4);
+    assert.equal(result.stopped, true);
+    // A second call in the same run fails fast with zero provider calls.
+    const again = await verify({ claims: [{ id: 'f', claim: 'f', evidence: 'facts' }], minConfidence: 0.8 });
+    assert.equal(calls, 4);
+    assert.equal(again.checks.length, 0);
+    assert.match(again.problem ?? '', /Provider unavailable/);
+  } finally {
+    resetDecisionBreaker();
+    globalThis.fetch = original;
+    selectDecisionModel('jev');
+    if (previousUrl == null) delete process.env.AUTOJEV_URL;
+    else process.env.AUTOJEV_URL = previousUrl;
+    if (previousKey == null) delete process.env.AUTOJEV_API_KEY;
+    else process.env.AUTOJEV_API_KEY = previousKey;
+  }
+});
+
+test('cancellation interrupts a pending decision call (R12)', async () => {
+  const previousUrl = process.env.AUTOJEV_URL;
+  const previousKey = process.env.AUTOJEV_API_KEY;
+  const original = globalThis.fetch;
+  process.env.AUTOJEV_URL = 'http://100.64.0.8/v1';
+  process.env.AUTOJEV_API_KEY = 'test-key';
+  selectDecisionModel('tail-jev');
+  const controller = new AbortController();
+  configureRun({ signal: controller.signal });
+  let abortedStarted = false;
+  globalThis.fetch = (_input, init) => new Promise((_, reject) => {
+    abortedStarted = true;
+    if (init?.signal?.aborted) {
+      const error = new Error('The operation was aborted.');
+      error.name = 'AbortError';
+      reject(error);
+      return;
+    }
+    init?.signal?.addEventListener('abort', () => {
+      const error = new Error('The operation was aborted.');
+      error.name = 'AbortError';
+      reject(error);
+    });
+  });
+  try {
+    resetDecisionBreaker();
+    const pending = verify({ claims: [{ id: 'a', claim: 'Chiefs win.', evidence: 'facts' }], minConfidence: 0.8 });
+    // Abort only once the fetch is actually pending: wait for the call.
+    for (let tick = 0; tick < 50 && !abortedStarted; tick++) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    controller.abort();
+    await assert.rejects(pending, (error: Error) => error.name === 'RunCancelled');
+  } finally {
+    resetRun();
+    resetDecisionBreaker();
+    globalThis.fetch = original;
+    selectDecisionModel('jev');
+    if (previousUrl == null) delete process.env.AUTOJEV_URL;
+    else process.env.AUTOJEV_URL = previousUrl;
+    if (previousKey == null) delete process.env.AUTOJEV_API_KEY;
+    else process.env.AUTOJEV_API_KEY = previousKey;
+  }
+});
+
+test('a reopened partial save names the status and the leagues with no board (R21)', () => {
+  const board = { title: 'NFL', groups: [] as string[][][] };
+  const saved: SavedSlate = {
+    savedAt: '2026-11-19T02:00:24.234Z',
+    schemaVersion: 1,
+    status: 'partial',
+    model: 'jev',
+    title: 'NFL',
+    groups: [],
+    sports: [{
+      label: 'Football',
+      leagues: [
+        { label: 'NFL', short: 'NFL', games: board, props: { title: 'Props', groups: [] } },
+        // A league whose board failed is named beside the never-processed ones.
+        { label: 'NCAA', short: 'NCAA', games: { title: 'NCAA', groups: [], availability: 'failed' }, props: { title: 'Props', groups: [], availability: 'failed' } },
+      ],
+    }],
+  };
+  const text = statusLines(saved, 100).join(' ');
+  assert.match(text, /Run status: the run is partial/);
+  assert.match(text, /No board in this save: NCAA/);
+  assert.match(text, /Premier League/);
+  // A league that answered empty is present, not missing.
+  assert.equal(text.includes('no board in this save: NFL'), false);
+  // A succeeded or pre-version save shows nothing.
+  assert.deepEqual(statusLines({ ...saved, status: 'succeeded' }, 100), []);
+  assert.deepEqual(statusLines({ ...saved, status: undefined }, 100), []);
+  // Every banner line stays inside the width.
+  for (const width of [40, 60, 100]) {
+    for (const line of statusLines(saved, width)) {
+      assert.equal(line.length <= width, true, `${line.length} > ${width}`);
+    }
+  }
+  // The screen renders Games and Props, never the parent page, so the banner
+  // has to be on those leaves.
+  const football = slatePages(saved).find((page) => page.label === 'Football');
+  const nfl = football?.children?.find((page) => page.label === 'NFL');
+  const games = nfl?.children?.find((page) => page.label === 'Games');
+  const props = nfl?.children?.find((page) => page.label === 'Props');
+  assert.equal(football?.render, undefined);
+  assert.match(games?.render?.(100).join('\n') ?? '', /Run status: the run is partial/);
+  assert.match(games?.render?.(100).join('\n') ?? '', /No board in this save: NCAA/);
+  assert.match(props?.render?.(100).join('\n') ?? '', /Run status: the run is partial/);
+  const quiet = slatePages({ ...saved, status: 'succeeded' }).find((page) => page.label === 'Football');
+  const quietGames = quiet?.children?.find((page) => page.label === 'NFL')?.children?.find((page) => page.label === 'Games');
+  assert.equal((quietGames?.render?.(100).join('\n') ?? '').includes('Run status'), false);
+});
+
+test('the terminal compare joins on shared decision keys, shows both prices, and matches tickets by leg event ids (R14)', () => {
+  const decision = (eventId: string, team: string, price: number, hash: string): SavedDecision => ({
+    id: `${eventId}:moneyline::${team}`,
+    eventId,
+    market: 'moneyline',
+    matchup: `${team} @ Raiders`,
+    team,
+    opponent: 'Raiders',
+    player: null,
+    side: team,
+    point: null,
+    kickoff: '2026-11-21T23:00:00Z',
+    book: 'fanduel',
+    americanPrice: price,
+    implied: 0.6,
+    action: 'take',
+    actionLabel: 'Ready 0.82',
+    slip: `Take ${team} ${price}`,
+    comment: 'supported at 0.82',
+    relevance: null,
+    verdict: 'supported',
+    confidence: 0.82,
+    eligibility: '',
+    evidenceHash: hash,
+    warning: null,
+  });
+  const board = (price: number, hash: string, legOrder: [string, string][]): SavedBoard => ({
+    title: 'NFL',
+    groups: [[
+      ['Chiefs', 'Sat Nov 21, 6:00 PM', `${price}`, '60.0%', 'Ready 0.82', `Take Chiefs ${price}`, 'note'],
+    ]],
+    decisions: [decision('ev1', 'Chiefs', price, hash)],
+    ticketGroups: [legOrder.map(([eventId, team]) => `${team} -110`).join(' + ')].map((text) => [['55.0%', '2.20x', text, 'note']]),
+    tickets: [{
+      id: 'ticket-1',
+      legs: legOrder.map(([eventId, team]) => ({ decisionId: `${eventId}:moneyline::${team}`, eventId, team, book: 'fanduel', americanPrice: -110, kickoff: '2026-11-21T23:00:00Z' })),
+      marketProduct: 0.55,
+      decimalProduct: 2.2,
+      assumptions: [],
+      comment: 'note',
+    }],
+  });
+  const slate = (board: SavedBoard): SavedSlate => ({
+    savedAt: '2026-11-21T06:00:00Z',
+    model: 'jev',
+    title: 'NFL',
+    groups: [],
+    sports: [{ label: 'Football', games: board, props: { title: 'Props', groups: [] } }],
+  });
+  // The same game at a moved price, and two tickets with the same legs in a
+  // different printed order.
+  const left = slate(board(-150, 'hash-1', [['ev1', 'Chiefs'], ['ev2', 'Bills']]));
+  const right = slate(board(-135, 'hash-1', [['ev2', 'Bills'], ['ev1', 'Chiefs']]));
+  const games = comparisonPages(left, right)[0]?.children?.[0];
+  assert.ok(games?.render);
+  const text = games.render(140).join('\n');
+  // The moved price shows both values instead of taking one side's.
+  assert.match(text, /-150 \/ -135/);
+  // The ticket joins by its leg event-id set despite the reordered legs.
+  assert.match(text, /both/);
+  const rows = games.render(140).join('\n');
+  assert.match(rows, /🤝|agreed/);
+});
+
+test('the terminal compare matches swapped tickets by event-id set, not by position', () => {
+  const ticket = (id: string, legs: [string, string][]) => ({
+    id,
+    legs: legs.map(([eventId, team]) => ({
+      decisionId: `${eventId}:moneyline::${team}`,
+      eventId,
+      team,
+      book: 'fanduel',
+      americanPrice: -110,
+      kickoff: '2026-11-21T23:00:00Z',
+    })),
+    marketProduct: 0.55,
+    decimalProduct: 2.2,
+    assumptions: [] as string[],
+    comment: 'note',
+  });
+  const group = (hit: string, text: string) => [[hit, '2.20x', text, 'note']];
+  const board = (
+    tickets: ReturnType<typeof ticket>[],
+    groups: string[][][],
+  ): SavedBoard => ({ title: 'NFL', groups: [], tickets, ticketGroups: groups });
+  const slate = (board: SavedBoard): SavedSlate => ({
+    savedAt: '2026-11-21T06:00:00Z',
+    model: 'jev',
+    title: 'NFL',
+    groups: [],
+    sports: [{ label: 'Football', games: board, props: { title: 'Props', groups: [] } }],
+  });
+  const shared = ticket('shared', [['ev3', 'Eagles']]);
+  const leftOnly = ticket('left', [['ev1', 'Chiefs'], ['ev2', 'Bills']]);
+  const rightOnly = ticket('right', [['ev4', 'Ravens']]);
+  // The shared parlay is first on one save and second on the other.
+  const left = slate(board(
+    [leftOnly, shared],
+    [group('40.0%', 'Chiefs + Bills'), group('55.0%', 'Eagles')],
+  ));
+  const right = slate(board(
+    [shared, rightOnly],
+    [group('55.0%', 'Eagles'), group('30.0%', 'Ravens')],
+  ));
+  const games = comparisonPages(left, right)[0]?.children?.[0];
+  assert.ok(games?.render);
+  const text = games.render(160).join('\n');
+  const models = [...text.matchAll(/\b(both|jev only|tail-jev only)\b/g)].map((match) => match[1]).sort();
+  assert.deepEqual(models, ['both', 'jev only', 'tail-jev only']);
+});
+
+test('the terminal compare shows both total sides, scores the flip, and leaves excluded rows out of the totals', () => {
+  const totalDecision = (side: 'Over' | 'Under', hash: string | null): SavedDecision => ({
+    id: 'ev1:total',
+    eventId: 'ev1',
+    market: 'total',
+    matchup: 'Chiefs @ Raiders',
+    team: 'Chiefs',
+    opponent: 'Raiders',
+    player: null,
+    side,
+    point: 44.5,
+    kickoff: '2026-11-21T23:00:00Z',
+    book: 'fanduel',
+    americanPrice: -110,
+    implied: 0.524,
+    action: 'take',
+    actionLabel: 'Ready 0.82',
+    slip: `Take ${side} 44.5`,
+    comment: 'supported at 0.82',
+    relevance: null,
+    verdict: 'supported',
+    confidence: 0.82,
+    eligibility: '',
+    evidenceHash: hash,
+    warning: null,
+  });
+  const board = (side: 'Over' | 'Under', hash: string | null): SavedBoard => ({
+    title: 'NFL',
+    groups: [[
+      [`  ${side}`, 'Sat Nov 21, 6:00 PM', '44.5', '-110', 'Ready 0.82', `Take ${side} 44.5`, 'note'],
+    ]],
+    decisions: [totalDecision(side, hash)],
+  });
+  const slate = (board: SavedBoard): SavedSlate => ({
+    savedAt: '2026-11-21T06:00:00Z',
+    model: 'jev',
+    title: 'NFL',
+    groups: [],
+    sports: [{ label: 'Football', games: board, props: { title: 'Props', groups: [] } }],
+  });
+  // One save took the Over, the other the Under, at the same number and price.
+  const flipped = comparisonPages(slate(board('Over', 'hash-1')), slate(board('Under', 'hash-1')))[0]?.children?.[0];
+  assert.ok(flipped?.render);
+  const flippedText = flipped.render(140).join('\n');
+  // Both sides stay visible instead of the left row hiding the right one.
+  assert.match(flippedText, /Over \/ Under/);
+  assert.match(flippedText, /Take Over 44\.5/);
+  assert.match(flippedText, /Take Under/);
+  // Two matching Ready labels on opposite sides are a disagreement.
+  assert.match(flippedText, /❌ Disagreed/);
+  assert.match(flippedText, /0 🤝 agreed, 1 ❌ disagreed\./);
+  // Two stored hashes that differ leave the pair out of the agree/disagree totals.
+  const evidence = comparisonPages(slate(board('Over', 'hash-a')), slate(board('Under', 'hash-b')))[0]?.children?.[0];
+  assert.ok(evidence?.render);
+  const evidenceText = evidence.render(140).join('\n');
+  assert.match(evidenceText, /0 🤝 agreed, 0 ❌ disagreed\./);
+  // A row only one save has also stays out of the totals.
+  const oneSided = comparisonPages(slate(board('Over', 'hash-1')), slate({ title: 'NFL', groups: [], decisions: [] }))[0]?.children?.[0];
+  assert.ok(oneSided?.render);
+  const oneSidedText = oneSided.render(140).join('\n');
+  assert.match(oneSidedText, /0 🤝 agreed, 0 ❌ disagreed\./);
+});
+
+test('a different evidence hash keeps a DTO compare row out of agreement (R14)', () => {
+  const row = (hash: string): RowDto => ({
+    legacy: false,
+    id: 'event-1:moneyline::chiefs',
+    eventId: 'event-1',
+    market: 'moneyline',
+    matchup: 'Chiefs @ Raiders',
+    team: 'Chiefs',
+    opponent: 'Raiders',
+    player: null,
+    side: 'Chiefs',
+    point: null,
+    kickoff: '2026-12-06T18:00:00Z',
+    kickoffLabel: 'Sun Dec 6, 1:00 PM',
+    book: 'fanduel',
+    americanPrice: -150,
+    priceText: '-150',
+    implied: 0.6,
+    action: 'take',
+    actionLabel: 'Ready 0.82',
+    slip: 'Take Chiefs -150',
+    comment: 'supported',
+    relevance: null,
+    verdict: 'supported',
+    confidence: 0.82,
+    confidenceMeaning: 'verification-confidence',
+    eligibility: '',
+    evidenceHash: hash,
+    warning: null,
+  });
+  const slateWith = (rows: RowDto[], runId: string): SlateDto => ({
+    runId,
+    revision: 1,
+    savedAt: '2026-12-03T12:00:00Z',
+    status: 'succeeded',
+    model: 'jev',
+    modelLabel: 'Jev',
+    oddsSource: 'books',
+    oddsSourceLabel: 'All books',
+    oddsDay: '2026-12-06',
+    oddsAt: '2026-12-03T12:00:00Z',
+    provenance: 'structured',
+    sports: [{
+      label: 'Football',
+      leagues: [{
+        label: 'NFL',
+        short: 'NFL',
+        games: { title: 'NFL', note: null, kind: 'games', rows, tickets: [], quoteAt: null, quoteAge: null, cached: null, sourceHealth: 'not-recorded', booksAnswered: null },
+        props: { title: 'Props', note: null, kind: 'props', rows: [], tickets: [], quoteAt: null, quoteAge: null, cached: null, sourceHealth: 'not-recorded', booksAnswered: null },
+      }],
+    }],
+    counts: { favorites: 0, take: 0, lean: 0, pass: 0, noCall: 0, tickets: 0, legacy: false },
+    warnings: [],
+  });
+  // Same event, market, side, and price, but the models read different
+  // evidence: the row is named, not counted as agreement or disagreement.
+  const compared = compareSlates(slateWith([row('hash-1')], 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'), slateWith([row('hash-2')], 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'), { left: 'a', right: 'b' });
+  assert.equal(compared.rows.length, 1);
+  assert.equal(compared.rows[0]?.state, 'different-evidence');
+  assert.equal(compared.agreement.rate, null);
+  assert.match(compared.agreement.reason ?? '', /different evidence/);
 });
 
 test('a failed scoreboard returns no events', async () => {
@@ -849,6 +1286,50 @@ test('a second start exits while the lock is held, and a dead lock is taken over
     assert.equal(await readFile(`${dir}/slate.lock`, 'utf8'), 'nope\n');
   } finally {
     child.kill();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('racing acquisitions, non-owner cleanup, write failure, and restart stay safe (R21)', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-lock-race-`);
+  try {
+    // Two acquisitions at once: exactly one owner wins, and the loser leaves
+    // the winner's lock untouched.
+    const race = await Promise.allSettled([acquireRunLock(dir), acquireRunLock(dir)]);
+    const winners = race.filter((entry) => entry.status === 'fulfilled');
+    const losers = race.filter((entry) => entry.status === 'rejected');
+    assert.equal(winners.length, 1);
+    assert.equal(losers.length, 1);
+    for (const entry of winners as PromiseFulfilledResult<Awaited<ReturnType<typeof acquireRunLock>>>[]) {
+      await entry.value();
+    }
+    // Restart after release: the same directory acquires again.
+    const restart = await acquireRunLock(dir);
+    // An owned release with a matching token removes the file.
+    releaseOwnedLock(dir);
+    await assert.rejects(readFile(`${dir}/slate.lock`, 'utf8'), /ENOENT/);
+    // Non-owner cleanup: a lock whose token is not ours is left in place by
+    // releaseOwnedLock, and a missing ownership entry is a no-op.
+    await writeFile(`${dir}/slate.lock`, `${process.pid}\n${new Date().toISOString()}\nforeign-token\n\n`);
+    releaseOwnedLock(dir);
+    assert.equal(await readFile(`${dir}/slate.lock`, 'utf8').then((text) => text.includes('foreign-token')), true);
+    // The restart's own release no longer matches the overwritten file, so it
+    // leaves the foreign bytes alone too.
+    await restart();
+    assert.equal(await readFile(`${dir}/slate.lock`, 'utf8').then((text) => text.includes('foreign-token')), true);
+    await rm(`${dir}/slate.lock`, { force: true });
+    // A write failure into a read-only directory rejects with the filesystem
+    // error and leaves no partial lock behind.
+    await chmod(dir, 0o555);
+    try {
+      await assert.rejects(acquireRunLock(dir), /EACCES|EACCES: permission denied/);
+    } finally {
+      await chmod(dir, 0o755);
+    }
+    assert.equal(await readdir(dir).then((names) => names.includes('slate.lock')), false);
+  } finally {
+    releaseOwnedLock(dir);
+    await chmod(dir, 0o755).catch(() => {});
     await rm(dir, { recursive: true, force: true });
   }
 });
@@ -1564,13 +2045,18 @@ test('a Formula 1 brief uses championship points from the last five races', () =
   });
   assert.equal(matchDriver(lines, 'Max Verstappen')?.rank, '2');
   assert.equal(matchDriver(lines, 'George Russell'), undefined);
-  const text = describeDriver('Max Verstappen', line ?? undefined, 'to finish top 2', 'Las Vegas Grand Prix');
+  // The season comes from the payload, and an absent year stays unnamed (R23).
+  assert.equal(standingsSeason({ season: { year: 2026 } }), '2026');
+  assert.equal(standingsSeason({ season: { year: 'oops' } }), '');
+  assert.equal(standingsSeason({}), '');
+  const text = describeDriver('Max Verstappen', line ?? undefined, 'to finish top 2', 'Las Vegas Grand Prix', '2026');
   assert.match(text, /P2 in the 2026 championship with 279 points/);
-  assert.match(text, /15, 25, and DNF points/);
+  // Provenance from the payload and the read, not a hardcoded year (R23).
+  assert.match(text, /Last five races scored 15, 25, and DNF points/);
   // The evidence states the race, never the proposed finish (R01).
   assert.match(text, /The race is the Las Vegas Grand Prix/);
   assert.doesNotMatch(text, /to finish top 2|to win/);
-  assert.match(describeDriver('Oscar Piastri', undefined, 'to win the race', 'Las Vegas Grand Prix'), /no 2026 championship line/);
+  assert.match(describeDriver('Oscar Piastri', undefined, 'to win the race', 'Las Vegas Grand Prix'), /no championship line/);
 });
 
 test('the sport row keeps Formula 1 inside the terminal width', () => {
@@ -1779,6 +2265,97 @@ test('a replay miss names every other source that saved that day', async () => {
   }
 });
 
+test('a replay and a cache hit still name the hard-empty books unsupported', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-odds-`);
+  const previousDir = process.env.ODDS_CACHE_DIR;
+  const previousSource = process.env.ODDS_SOURCE;
+  const previousCache = process.env.ODDS_CACHE;
+  const mlbUrl = 'https://api.the-odds-api.com/v4/sports/baseball_mlb/odds?regions=us&markets=h2h';
+  const savedAt = new Date().toISOString();
+  process.env.ODDS_CACHE_DIR = dir;
+  process.env.ODDS_CACHE = '1';
+  setOddsReplay(null);
+  try {
+    const { hash, request } = oddsRequestKey(mlbUrl);
+    // A merged MLB save: DraftKings and Caesars do not post this league, so
+    // the body carries FanDuel and BetMGM only.
+    const mergedEvent = {
+      id: 'fd=10,dk=,mgm=6:44037,czr=',
+      commence_time: '2026-11-15T18:00:00Z',
+      home_team: 'New York Yankees',
+      away_team: 'Boston Red Sox',
+      bookmakers: [
+        { key: 'fanduel', markets: [{ key: 'h2h', outcomes: [{ name: 'New York Yankees', price: -180 }] }] },
+        { key: 'betmgm', markets: [{ key: 'h2h', outcomes: [{ name: 'Boston Red Sox', price: 140 }] }] },
+      ],
+    };
+    await writeFile(`${dir}/books-${hash}.json`, `${JSON.stringify({
+      savedAt,
+      remaining: null,
+      body: [mergedEvent],
+      request,
+      source: 'books',
+    })}\n`);
+    const readsOf = (reads: BookRead[]) => Object.fromEntries(reads.map((read) => [read.book, [read.state, read.reason]]));
+    const expectedHealth = (reads: BookRead[]) => {
+      const entries = readsOf(reads);
+      assert.deepEqual(entries.FanDuel, ['answered', null]);
+      assert.deepEqual(entries.BetMGM, ['answered', null]);
+      assert.match(entries.DraftKings?.[0] ?? '', /unsupported/);
+      assert.equal(entries.DraftKings?.[1], 'DraftKings is not posting this league.');
+      assert.match(entries.Caesars?.[0] ?? '', /unsupported/);
+      assert.equal(entries.Caesars?.[1], 'Caesars is not posting this league.');
+    };
+    // The cache hit inside the lifetime.
+    process.env.ODDS_SOURCE = 'books';
+    const hit = await oddsGet(mlbUrl);
+    assert.equal(hit.cached, true);
+    expectedHealth(hit.reads ?? []);
+    // The odds= replay of the same day.
+    setOddsReplay(easternDay(savedAt));
+    const replay = await oddsGet(mlbUrl);
+    assert.equal(replay.cached, true);
+    expectedHealth(replay.reads ?? []);
+
+    // A failed book recovers its sentence, and a hard-empty single source
+    // names itself unsupported instead of empty.
+    const dkUrl = 'https://api.the-odds-api.com/v4/sports/baseball_mlb/odds?regions=us&markets=h2h,spreads,totals';
+    const dkKey = oddsRequestKey(dkUrl);
+    const dkSentences = ['DraftKings did not post this league (DraftKings returned 403).'];
+    await writeFile(`${dir}/books-${dkKey.hash}.json`, `${JSON.stringify({
+      savedAt,
+      remaining: null,
+      body: [],
+      request: dkKey.request,
+      source: 'books',
+      omitted: dkSentences,
+    })}\n`);
+    await writeFile(`${dir}/draftkings-${dkKey.hash}.json`, `${JSON.stringify({
+      savedAt,
+      remaining: null,
+      body: [],
+      request: dkKey.request,
+      source: 'draftkings',
+    })}\n`);
+    const failedReplay = await oddsGet(dkUrl);
+    const failedReads = readsOf(failedReplay.reads ?? []);
+    assert.deepEqual(failedReads.DraftKings, ['failed', 'DraftKings did not post this league (DraftKings returned 403).']);
+    assert.deepEqual(failedReads.FanDuel, ['empty', null]);
+    process.env.ODDS_SOURCE = 'draftkings';
+    const singleReplay = await oddsGet(dkUrl);
+    assert.deepEqual(singleReplay.reads ?? [], [{ book: 'DraftKings', state: 'unsupported', reason: 'DraftKings is not posting this league.' }]);
+  } finally {
+    setOddsReplay(null);
+    if (previousDir == null) delete process.env.ODDS_CACHE_DIR;
+    else process.env.ODDS_CACHE_DIR = previousDir;
+    if (previousSource == null) delete process.env.ODDS_SOURCE;
+    else process.env.ODDS_SOURCE = previousSource;
+    if (previousCache == null) delete process.env.ODDS_CACHE;
+    else process.env.ODDS_CACHE = previousCache;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('resetBookReads drops in-memory book prices', async () => {
   const dir = await mkdtemp(`${tmpdir()}/parlay-espn-`);
   const previousEspn = process.env.ESPN_CACHE_DIR;
@@ -1823,6 +2400,140 @@ test('resetBookReads drops in-memory book prices', async () => {
     resetBookReads();
     if (previousEspn == null) delete process.env.ESPN_CACHE_DIR;
     else process.env.ESPN_CACHE_DIR = previousEspn;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a hard-empty league stays unsupported through the adapter entry and fetches nothing', async () => {
+  // R22: DraftKings and Caesars configure MLB with empty: true. Until a fixture
+  // proves the adapter returns games, the flag stands and the league is labeled
+  // unsupported rather than silently empty. Women's college hockey and non-FanDuel
+  // Formula 1 keep their flags.
+  const original = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls += 1;
+    return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    const mlb = 'https://api.the-odds-api.com/v4/sports/baseball_mlb/odds?regions=us&markets=h2h';
+    assert.deepEqual(await draftkingsFetch(mlb), []);
+    assert.deepEqual(await caesarsFetch(mlb), []);
+    assert.equal(calls, 0);
+    assert.equal(hardEmptyDraftKings('baseball_mlb'), true);
+    assert.equal(hardEmptyCaesars('baseball_mlb'), true);
+    assert.equal(hardEmptyDraftKings('americanfootball_nfl'), false);
+    assert.equal(hardEmptyCaesars('americanfootball_nfl'), false);
+    assert.equal(hardEmptyFanDuel('icehockey_wncaah'), true);
+    assert.equal(hardEmptyFanDuel('icehockey_nhl'), false);
+    assert.equal(hardEmptyCaesars('motorsport_f1'), true);
+  } finally {
+    globalThis.fetch = original;
+    resetBookReads();
+  }
+});
+
+test('coverage distinguishes unsupported, empty, a 403, an unknown sport, and a changed payload', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-cover-`);
+  const previousDir = process.env.ODDS_CACHE_DIR;
+  const previousSource = process.env.ODDS_SOURCE;
+  process.env.ODDS_CACHE_DIR = dir;
+  process.env.ODDS_SOURCE = 'draftkings';
+  setOddsReplay(null);
+  const original = globalThis.fetch;
+  const emptyBody = { events: [], markets: [], selections: [], sports: [] };
+  try {
+    // A hard-empty league never fetches and is labeled unsupported (R22).
+    const mlb = await oddsGet('https://api.the-odds-api.com/v4/sports/baseball_mlb/odds?regions=us&markets=h2h');
+    assert.deepEqual(mlb.reads, [{ book: 'DraftKings', state: 'unsupported', reason: 'DraftKings is not posting this league.' }]);
+    // A supported league with nothing posted is a genuine empty (R22).
+    globalThis.fetch = async () => new Response(JSON.stringify(emptyBody), { status: 200, headers: { 'content-type': 'application/json' } });
+    resetBookReads();
+    const window = 'commenceTimeFrom=2026-12-05T00:00:00Z&commenceTimeTo=2026-12-06T00:00:00Z';
+    const empty = await oddsGet(`https://api.the-odds-api.com/v4/sports/americanfootball_nfl/odds?regions=us&markets=h2h&${window}`);
+    assert.deepEqual(empty.reads, [{ book: 'DraftKings', state: 'empty', reason: null }]);
+    // A 403 keeps the book and the status, with no request URL (R22).
+    globalThis.fetch = async () => new Response('forbidden', { status: 403 });
+    resetBookReads();
+    await assert.rejects(
+      oddsGet(`https://api.the-odds-api.com/v4/sports/americanfootball_nfl/odds?regions=us&markets=h2h&${window}&x=1`),
+      /DraftKings 403/,
+    );
+    // An unknown sport is not a network problem (R22).
+    await assert.rejects(
+      oddsGet('https://api.the-odds-api.com/v4/sports/baseball_nooo/odds?regions=us&markets=h2h'),
+      /DraftKings has no odds for/,
+    );
+    // A 200 whose body is not JSON is a changed payload, not an empty board (R22).
+    globalThis.fetch = async () => new Response('not json', { status: 200, headers: { 'content-type': 'application/json' } });
+    resetBookReads();
+    await assert.rejects(
+      oddsGet(`https://api.the-odds-api.com/v4/sports/americanfootball_nfl/odds?regions=us&markets=h2h&${window}&x=2`),
+      /DraftKings 200/,
+    );
+  } finally {
+    globalThis.fetch = original;
+    resetBookReads();
+    setOddsReplay(null);
+    if (previousDir == null) delete process.env.ODDS_CACHE_DIR;
+    else process.env.ODDS_CACHE_DIR = previousDir;
+    if (previousSource == null) delete process.env.ODDS_SOURCE;
+    else process.env.ODDS_SOURCE = previousSource;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('buildCoverage groups one read set and keeps the first failure reason', () => {
+  const reads: BookRead[] = [
+    { book: 'FanDuel', state: 'answered', reason: null },
+    { book: 'DraftKings', state: 'failed', reason: 'DraftKings did not post this league (DraftKings 403).' },
+    { book: 'FanDuel', state: 'answered', reason: null },
+    { book: 'BetMGM', state: 'unsupported', reason: 'BetMGM is not posting this league.' },
+    { book: 'Caesars', state: 'empty', reason: null },
+  ];
+  const coverage = buildCoverage({ configured: 'books', used: 'books', reads, at: '2026-12-03T15:00:00Z' });
+  assert.deepEqual(coverage.attempted, ['FanDuel', 'DraftKings', 'BetMGM', 'Caesars']);
+  assert.deepEqual(coverage.answered, ['FanDuel']);
+  assert.deepEqual(coverage.empty, ['Caesars']);
+  assert.deepEqual(coverage.unsupported, ['BetMGM']);
+  assert.deepEqual(coverage.failed, ['DraftKings']);
+  assert.equal(coverage.reason, 'DraftKings did not post this league (DraftKings 403).');
+  // A failure outranks an unsupported note, which outranks an emptiness note.
+  const empty = buildCoverage({ configured: 'books', used: 'books', reads: [{ book: 'Caesars', state: 'empty', reason: null }], at: '2026-12-03T15:00:00Z' });
+  assert.equal(empty.reason, null);
+});
+
+test('a cache hit rebuilds the book coverage from the saved body', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-cover2-`);
+  const previousDir = process.env.ODDS_CACHE_DIR;
+  const previousSource = process.env.ODDS_SOURCE;
+  process.env.ODDS_CACHE_DIR = dir;
+  process.env.ODDS_SOURCE = 'books';
+  setOddsReplay(null);
+  const url = 'https://api.the-odds-api.com/v4/sports/icehockey_nhl/odds?regions=us&markets=h2h&commenceTimeFrom=2026-12-05T00:00:00Z&commenceTimeTo=2026-12-06T00:00:00Z';
+  try {
+    const { request, hash } = oddsRequestKey(url);
+    const savedAt = new Date().toISOString();
+    await writeFile(`${dir}/books-${hash}.json`, `${JSON.stringify({
+      savedAt,
+      remaining: null,
+      body: [oddsGame('nhl1', [
+        { key: 'fanduel', markets: [{ key: 'h2h', outcomes: [{ name: 'Home', price: -200 }] }] }],
+      )],
+      request,
+      source: 'books',
+      omitted: ['Caesars did not post this league (Caesars 403).'],
+    })}\n`);
+    const hit = await oddsGet(url);
+    assert.equal(hit.cached, true);
+    assert.ok(hit.reads?.some((read) => read.book === 'FanDuel' && read.state === 'answered'));
+    assert.ok(hit.reads?.some((read) => read.book === 'Caesars' && read.state === 'failed' && read.reason?.includes('Caesars 403')));
+  } finally {
+    setOddsReplay(null);
+    if (previousDir == null) delete process.env.ODDS_CACHE_DIR;
+    else process.env.ODDS_CACHE_DIR = previousDir;
+    if (previousSource == null) delete process.env.ODDS_SOURCE;
+    else process.env.ODDS_SOURCE = previousSource;
     await rm(dir, { recursive: true, force: true });
   }
 });
@@ -2840,6 +3551,112 @@ test('a supported prop under 0.80 says Lean', async () => {
   }
 });
 
+test('a prop row falls through the books when the first book has no usable line (R06)', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-r06-`);
+  const previousDir = process.env.ODDS_CACHE_DIR;
+  const previousSource = process.env.ODDS_SOURCE;
+  const previousCache = process.env.ODDS_CACHE;
+  const markets = ['player_anytime_td'];
+  const profile: PropProfile = {
+    sport: 'americanfootball_nfl',
+    markets,
+    core: [{
+      market: 'player_anytime_td',
+      label: 'Anytime TD',
+      phrase: 'rushing or receiving touchdowns',
+      stat: 'touchdowns',
+      yes: {
+        slip: (who, price) => `Take ${who} anytime TD ${price}`,
+        thing: 'anytime touchdown',
+        claim: (player, opponent, when) => `${player} scores a touchdown against ${opponent} on ${when}.`,
+      },
+    }],
+    extra: [],
+    title: 'Props',
+    note: 'Props.',
+    loadRosters: async () => ({
+      match: (_team, player) => player === 'Patrick Mahomes' ? { id: player, name: player, pos: 'QB', team: _team } : null,
+      failed: [],
+    }),
+    injuryFor: async () => ({ state: 'notListed', text: null, reason: null }),
+    recentStat: async () => () => 'no recent games',
+    realExtra: () => false,
+    featureExtra: () => false,
+  };
+  process.env.ODDS_CACHE_DIR = dir;
+  process.env.ODDS_CACHE = '1';
+  process.env.ODDS_SOURCE = 'the-odds-api';
+  setOddsReplay(null);
+  try {
+    const url = `https://api.the-odds-api.com/v4/sports/americanfootball_nfl/events/r06/odds?regions=us&oddsFormat=american&markets=${markets.join(',')}`;
+    const { hash, request } = oddsRequestKey(url);
+    await writeFile(`${dir}/${hash}.json`, `${JSON.stringify({
+      savedAt: new Date().toISOString(),
+      remaining: null,
+      request,
+      body: {
+        id: 'r06',
+        commence_time: '2026-11-21T23:00:00Z',
+        home_team: 'Chiefs',
+        away_team: 'Bills',
+        bookmakers: [
+          // FanDuel posted the market, but its player is not on this roster.
+          { key: 'fanduel', markets: [{ key: 'player_anytime_td', outcomes: [{ name: 'Yes', description: 'Travis Kelce', price: -120 }] }] },
+          // DraftKings is the first book whose line matches, so it wins (R06).
+          { key: 'draftkings', markets: [{ key: 'player_anytime_td', outcomes: [{ name: 'Yes', description: 'Patrick Mahomes', price: -150 }] }] },
+        ],
+      },
+    })}\n`);
+    const loaded = await loadPropBoard([
+      { eventId: 'r06', home: 'Chiefs', away: 'Bills', commence: '2026-11-21T23:00:00Z', homeImplied: 0.7, awayImplied: 0.3 },
+    ], profile);
+    const id = loaded.claims[0]?.id ?? '';
+    const board = await loaded.finish([{ id, verdict: 'supported', confidence: 0.9, status: 'ready' }]);
+    const decision = board.decisions?.find((row) => row.player === 'Patrick Mahomes');
+    assert.ok(decision);
+    // The matched book is DraftKings, not the first book that posted anything.
+    assert.equal(decision.book, 'DraftKings');
+    assert.match(decision.slip, /^Take Mahomes anytime TD -150$/);
+    // The tab keeps its own coverage: both books answered with prices (R15).
+    assert.ok(board.sourceCoverage?.answered.includes('FanDuel'));
+    assert.ok(board.sourceCoverage?.answered.includes('DraftKings'));
+
+    // A market posted by every book that matched nobody is a player-unmatched
+    // row, not a nothing-posted row (R06).
+    const urlB = `https://api.the-odds-api.com/v4/sports/americanfootball_nfl/events/r06b/odds?regions=us&oddsFormat=american&markets=${markets.join(',')}`;
+    const keyB = oddsRequestKey(urlB);
+    await writeFile(`${dir}/${keyB.hash}.json`, `${JSON.stringify({
+      savedAt: new Date().toISOString(),
+      remaining: null,
+      request: keyB.request,
+      body: {
+        id: 'r06b',
+        commence_time: '2026-11-21T23:00:00Z',
+        home_team: 'Chiefs',
+        away_team: 'Bills',
+        bookmakers: [
+          { key: 'fanduel', markets: [{ key: 'player_anytime_td', outcomes: [{ name: 'Yes', description: 'Travis Kelce', price: -120 }] }] },
+        ],
+      },
+    })}\n`);
+    const unmatched = await loadPropBoard([
+      { eventId: 'r06b', home: 'Chiefs', away: 'Bills', commence: '2026-11-21T23:00:00Z', homeImplied: 0.7, awayImplied: 0.3 },
+    ], { ...profile, loadRosters: async () => ({ match: () => null, failed: [] }) });
+    const missed = await unmatched.finish([]);
+    const text = missed.groups.flat().flat().join(' ');
+    assert.match(text, /A .*line was posted, but no posted player matched/);
+  } finally {
+    setOddsReplay(null);
+    if (previousDir == null) delete process.env.ODDS_CACHE_DIR;
+    else process.env.ODDS_CACHE_DIR = previousDir;
+    if (previousSource == null) delete process.env.ODDS_SOURCE;
+    else process.env.ODDS_SOURCE = previousSource;
+    if (previousCache == null) delete process.env.ODDS_CACHE;
+    else process.env.ODDS_CACHE = previousCache;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('a decision input hash covers the provider, the prompt, the claim, and the evidence (R13)', () => {
   const base = {
     id: 'a:Team',
@@ -3092,6 +3909,76 @@ test('historical evidence stops at the kickoff: a Nov 21 result never reaches a 
     assert.equal(brief.text.includes('1-1-1'), false);
     // The kickoff is in the past, so injury evidence is labeled as not captured.
     assert.match(brief.text, /Historical injury evidence was not captured/);
+  } finally {
+    globalThis.fetch = original;
+    if (previousCache == null) delete process.env.ESPN_CACHE_DIR;
+    else process.env.ESPN_CACHE_DIR = previousCache;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('gamelogs combine categories by game, keep derived stats honest, and name the payload season (R23)', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-r23-`);
+  const previousCache = process.env.ESPN_CACHE_DIR;
+  const original = globalThis.fetch;
+  process.env.ESPN_CACHE_DIR = dir;
+  try {
+    const gamelog = 'https://site.web.api.espn.com/apis/common/v3/sports/football/nfl/athletes/r23/gamelog';
+    // Stat header order: rush TD, receiving TD, passing TD, yellow, red,
+    // power-play goals, power-play assists, hits, doubles, triples, home runs,
+    // saves. Two categories hold the same game: the first is a short split,
+    // and the second carries the full stat count.
+    const stats = (values: string[]) => ({ eventId: '10', stats: values });
+    const full = ['1', '-', '3', '0', '0', '1', '1', '2', '1', '0', '1', '28'];
+    const body = {
+      names: ['rushingTouchdowns', 'receivingTouchdowns', 'passingTouchdowns', 'yellowCards', 'redCards', 'powerPlayGoals', 'powerPlayAssists', 'hits', 'doubles', 'triples', 'homeRuns', 'saves'],
+      seasonTypes: [{
+        displayName: '2026 Regular Season',
+        categories: [
+          { events: [stats(['9'])] },
+          {
+            events: [
+              stats(full),
+              { eventId: '11', stats: ['0', '0', '0', '1', '0', '0', '0', '0', '0', '0', '0', '0'] },
+              { eventId: '12', stats: ['0', '0', '0', '0', '0', '1', '1', '0', '0', '0', '0', '0'] },
+              // A passer's three passing touchdowns are not game scores here:
+              // both rush and receiving are absent, so the row has no value.
+              { eventId: '13', stats: ['-', '-', '3', '0', '0', '0', '0', '0', '0', '0', '0', '0'] },
+            ],
+          },
+        ],
+      }],
+      events: {
+        10: { gameDate: '2026-11-08T18:00:00Z' },
+        11: { gameDate: '2026-11-10T18:00:00Z' },
+        12: { gameDate: '2026-11-12T18:00:00Z' },
+        13: { gameDate: '2026-11-13T18:00:00Z' },
+      },
+    };
+    await writeEspnCache(gamelog, body);
+    const players = createPlayers({
+      rosterBase: 'https://stub/r23',
+      gamelogBase: 'https://site.web.api.espn.com/apis/common/v3/sports/football/nfl/athletes',
+      teamPath: async () => 'r23',
+      seasonLabel: '2026 regular-season',
+    });
+    const player = { id: 'r23', name: 'Test Player', pos: 'RB', team: 'Test Club' };
+    const kickoff = Date.parse('2026-11-15T18:00:00Z');
+    // The short split is dropped and the full row for the same event id wins.
+    // Rush 1 plus receiving absent is one touchdown. Passing touchdowns never
+    // count for the passer, so the passer-only game is absent, not zero: the
+    // sample has three games, not four.
+    const touchdowns = await players.recentStat(player, 'touchdowns', 'touchdowns', kickoff);
+    assert.match(touchdowns('yes', null) ?? '', /Last 3 2026 Regular Season games, oldest first: 1, 0, 0 touchdowns \(average 0\.3, 1 of 3 with a score\)/);
+    assert.equal(touchdowns('yes', null)?.includes('4 2026'), false);
+    const bases = await players.recentStat(player, 'totalBases', 'total bases', kickoff);
+    assert.match(bases('over', 5) ?? '', /Last 4 2026 Regular Season games, oldest first: 6, 0, 0, 0 total bases \(average 1\.5, 1 of 4 over 5\)/);
+    const cards = await players.recentStat(player, 'cards', 'cards', kickoff);
+    assert.match(cards('yes', null) ?? '', /Last 4 2026 Regular Season games, oldest first: 0, 1, 0, 0 cards \(average 0\.3, 1 of 4 with a card\)/);
+    const powerPlay = await players.recentStat(player, 'powerPlayPoints', 'power-play points', kickoff);
+    assert.match(powerPlay('over', 1) ?? '', /Last 4 2026 Regular Season games, oldest first: 2, 0, 2, 0 power-play points \(average 1\.0, 2 of 4 over 1\)/);
+    const saves = await players.recentStat(player, 'saves', 'saves', kickoff);
+    assert.match(saves('under', 30) ?? '', /Last 4 2026 Regular Season games, oldest first: 28, 0, 0, 0 saves \(average 7\.0, 4 of 4 under 30\)/);
   } finally {
     globalThis.fetch = original;
     if (previousCache == null) delete process.env.ESPN_CACHE_DIR;

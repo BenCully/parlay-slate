@@ -1,4 +1,5 @@
 import { injuryFor, teamAbbr, teamMark, getBrief } from '../../espn/evidence.js';
+import { loadNflPaceTable } from '../../espn/nfl-quarters.js';
 import { createPlayers } from '../../espn/players.js';
 import type { LeagueDef } from '../types.js';
 import { upcomingWindow } from '../../slate/window.js';
@@ -37,6 +38,7 @@ export const nflLeague: LeagueDef = {
       label: (board) => (board.week?.number ? `NFL week ${board.week.number}` : 'NFL current week'),
     }),
     getBrief,
+    pace: (seasonYear) => loadNflPaceTable(seasonYear),
     profile,
     propsNote: '',
   },

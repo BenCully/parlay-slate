@@ -1,5 +1,6 @@
 import { oddsSourceLabel } from '../odds/cache.js';
 import { easternDay } from '../slate/window.js';
+import { SPORTS } from '../sports/index.js';
 import { rowsHaveDate, sportsOf, type SavedBoard, type SavedSlate, type SavedSport } from '../shared/saved-slate.js';
 import { headerText, presentScreen, renderTable, wrapParagraph, type ScreenPage } from './table.js';
 
@@ -73,7 +74,61 @@ const sportShort: Record<string, string> = {
   'Formula 1': 'F1',
 };
 
+const STATUS_WORDS: Record<string, string> = {
+  running: 'the run is still going',
+  partial: 'the run is partial',
+  failed: 'the run failed',
+  cancelled: 'the run was cancelled',
+  interrupted: 'the run was interrupted',
+};
+
+/** What a reopened partial, cancelled, or interrupted save says at the top of
+ *  every page (R21): the status, and the leagues this save has no board for. */
+export function statusLines(saved: SavedSlate, width: number): string[] {
+  const status = saved.status;
+  if (!status || status === 'succeeded') return [];
+  const lines = [`Run status: ${STATUS_WORDS[status] ?? status}.`];
+  if (saved.schemaVersion === 1) {
+    // Only a current save is known to walk every league, so only it can name
+    // the leagues that never got a board. A league that answered empty is
+    // present and is not named.
+    const savedSports = sportsOf(saved);
+    const missing: string[] = [];
+    for (const sport of SPORTS) {
+      if (sport.kind === 'board') {
+        const entry = savedSports.find((item) => item.label === sport.label);
+        if (!entry?.games || entry.games.availability === 'failed') missing.push(sport.label);
+        continue;
+      }
+      for (const league of sport.leagues) {
+        const entry = savedSports.find((item) => item.label === sport.label);
+        const savedLeague = entry?.leagues?.find((item) => item.label === league.label);
+        if (!savedLeague || savedLeague.games.availability === 'failed') missing.push(league.label);
+      }
+    }
+    if (missing.length) lines.push(`No board in this save: ${missing.join(', ')}.`);
+  }
+  return lines.flatMap((line) => wrapParagraph(line, width));
+}
+
+/** The screen only renders a page that has no children, so the status banner
+ *  has to sit on Games and Props. A parent render is never called. */
+function withStatus(saved: SavedSlate, page: ScreenPage): ScreenPage {
+  if (page.children?.length) {
+    return { ...page, children: page.children.map((child) => withStatus(saved, child)) };
+  }
+  const render = page.render;
+  return {
+    ...page,
+    render: (width: number) => [...statusLines(saved, width), ...(render?.(width) ?? [])],
+  };
+}
+
 export function slatePages(saved: SavedSlate): ScreenPage[] {
+  return slatePagesBase(saved).map((page) => withStatus(saved, page));
+}
+
+function slatePagesBase(saved: SavedSlate): ScreenPage[] {
   const sports = sportsOf(saved);
   return sports.map((sport) => {
     const short = sportShort[sport.label];

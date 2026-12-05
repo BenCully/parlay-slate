@@ -2,15 +2,15 @@
 // Lines come from The Odds API event odds (same key as the slate).
 // The brief is the player's ESPN game log. No extra account.
 import { info } from '../core/progress.js';
-import { postedMarket } from '../odds/books.js';
+import { bookLabel, BOOKS } from '../odds/books.js';
 import { nameKey, type InjuryReading } from '../espn/evidence.js';
-import { isDirectOddsSource, oddsGet, oddsReplayDay, oddsSource, oddsSourceLabel, type OddsBook, type OddsOutcome } from '../odds/cache.js';
+import { buildCoverage, isDirectOddsSource, oddsGet, oddsReplayDay, oddsRequestSource, oddsSource, oddsSourceLabel, type BookRead, type OddsBook, type OddsOutcome } from '../odds/cache.js';
 import { scrubText } from '../scripts/scrub.js';
 import { mapPool } from '../slate/pool.js';
 import { formatConfidence } from '../slate/board.js';
 import { actionFromVerdict, decisionRecord } from '../slate/records.js';
 import { DECISION_PROMPT_VERSION, decisionModel } from '../decisions/judge.js';
-import type { SavedDecision, SavedTeamMark } from '../shared/saved-slate.js';
+import type { SavedDecision, SavedTeamMark, SourceCoverage } from '../shared/saved-slate.js';
 import { kickoffCell } from '../slate/window.js';
 import type { PlayerRef } from '../espn/players.js';
 
@@ -128,10 +128,21 @@ type SingleRow = {
 type MissingRow = {
   kind: 'missing';
   team: string;
+  /** The game's event id, so the compare key carries the event (R14). */
+  eventId: string;
   label: string;
   reason: string;
   commence: string;
   quote: QuoteRead;
+};
+
+/** One market's lines for one team: the first book in BOOKS order whose posted
+ *  lines match a roster player, with the lines from that one book so Over and
+ *  Under stay paired at one book, one player, and one point (R06). */
+type TeamMarket = {
+  lines: Posted[];
+  /** True when any book posted this market, matched or not. */
+  posted: boolean;
 };
 
 type Built = YardRow | SingleRow | MissingRow;
@@ -199,6 +210,27 @@ function postedLines(outcomes: OddsOutcome[], book: string): Posted[] {
     if (ranked[0]) main.push(ranked[0]);
   }
   return main;
+}
+
+/** The first book in BOOKS order whose posted lines match a player on this
+ *  team, falling back through the other books (R06). A book that posted the
+ *  market but matched nobody is skipped for a book that did. */
+function teamMarketLines(books: OddsBook[], market: string, team: string, match: (team: string, player: string) => PlayerRef | null): TeamMarket {
+  const ordered: OddsBook[] = [];
+  for (const key of BOOKS) {
+    const book = books.find((item) => item.key === key);
+    if (book) ordered.push(book);
+  }
+  ordered.push(...books.filter((book) => !ordered.includes(book)));
+  let posted = false;
+  for (const book of ordered) {
+    const outcomes = book.markets.find((item) => item.key === market)?.outcomes;
+    if (!outcomes?.length) continue;
+    posted = true;
+    const lines = postedLines(outcomes, bookLabel(book)).filter((line) => match(team, line.playerName));
+    if (lines.length) return { lines, posted };
+  }
+  return { lines: [], posted };
 }
 
 function mix(text: string) {
@@ -275,6 +307,8 @@ async function fetchEvent(eventId: string, profile: PropProfile, cacheOnly: bool
     cached: result.cached,
     savedAt: result.savedAt,
     omitted: result.omitted ?? [],
+    reads: result.reads ?? [],
+    used: oddsRequestSource(url),
   };
 }
 
@@ -335,6 +369,8 @@ export async function loadPropBoard(games: SlateGame[], profile: PropProfile) {
 
   const what = profile.logLabel ? `${profile.logLabel} player props` : 'player props';
   info(`Pulling ${what} for ${games.length} game${games.length === 1 ? '' : 's'}...`, { stage: 'props' });
+  const reads: BookRead[] = [];
+  let used: string | null = null;
   const events = await mapPool(games, 3, async (game) => {
     try {
       const result = await fetchEvent(game.eventId, profile, false);
@@ -345,6 +381,8 @@ export async function loadPropBoard(games: SlateGame[], profile: PropProfile) {
       if (result.cached) cachedGames += 1;
       else if (result.remaining != null) remaining = result.remaining;
       if (result.omitted?.length) notes.push(result.omitted.join(' '));
+      reads.push(...result.reads);
+      used ??= result.used;
       return {
         game,
         books: result.body.bookmakers,
@@ -392,10 +430,9 @@ export async function loadPropBoard(games: SlateGame[], profile: PropProfile) {
   });
   const built = await mapPool(jobs, 6, async (job) => {
     const markets = new Map(profile.markets.map((market) => {
-      const posted = postedMarket(job.books, market);
-      return [market, posted ? postedLines(posted.outcomes, posted.book) : []] as const;
+      return [market, teamMarketLines(job.books, market, job.team.name, rosters.match)] as const;
     }));
-    const core = await Promise.all(profile.core.map((info) => coreRow(job.game, job.team, info, markets.get(info.market) ?? [], rosters.match, profile, label, job.quote, job.rosterFailed)));
+    const core = await Promise.all(profile.core.map((info) => coreRow(job.game, job.team, info, markets.get(info.market) ?? { lines: [], posted: false }, rosters.match, profile, label, job.quote, job.rosterFailed)));
     const featured = new Set(core.flatMap((row) => row.kind === 'missing' ? [] : [nameKey(row.player.name)]));
     const extra = await extraRow(job.game, job.team, markets, rosters.match, featured, profile, label, job.quote, job.rosterFailed);
     return [...core, extra];
@@ -423,7 +460,14 @@ export async function loadPropBoard(games: SlateGame[], profile: PropProfile) {
     claimOf,
     async finish(checks: Array<PropCheck & { id: string }>, problem?: string) {
       const verdicts = new Map(checks.map((check) => [check.id, check]));
-      return finishBoard(built, verdicts, problem ? [problem, ...notes] : notes, profile, shorts, claimOf);
+      // One quote time per tab: the latest read across the games (R15).
+      const at = events.map((event) => event.quote.at)
+        .reduce((latest, at) => (at != null && (latest == null || Date.parse(at) > Date.parse(latest)) ? at : latest), null as string | null)
+        ?? new Date().toISOString();
+      const coverage = reads.length
+        ? buildCoverage({ configured: oddsSource(), used: used ?? oddsSource(), reads, at })
+        : undefined;
+      return finishBoard(built, verdicts, problem ? [problem, ...notes] : notes, profile, shorts, claimOf, coverage);
     },
   };
 }
@@ -469,23 +513,31 @@ async function coreRow(
   game: SlateGame,
   team: { name: string; home: boolean; opponent: string },
   info: MarketInfo,
-  lines: Posted[],
+  market: TeamMarket,
   match: (team: string, player: string) => PlayerRef | null,
   profile: PropProfile,
   label: (name: string) => string,
   quote: QuoteRead,
   rosterFailed: boolean,
 ): Promise<Built> {
-  const matched = lines.flatMap((line) => {
+  // Lines already come from the first book whose posted lines match this team
+  // (R06); the roster match runs again to pair each line with its player.
+  const matched = market.lines.flatMap((line) => {
     const player = match(team.name, line.playerName);
     return player ? [{ line, player }] : [];
   });
   if (!matched.length) {
-    // A failed roster read cannot say the book posted nothing (R02).
+    // A failed roster read cannot say the book posted nothing (R02). A posted
+    // market that matched nobody is a different failure from one nobody
+    // posted (R06).
+    if (!market.posted) {
+      const reason = `No ${info.label.toLowerCase()} line was posted for a ${label(team.name)} player.`;
+      return { kind: 'missing', team: team.name, eventId: game.eventId, label: info.label, reason, commence: game.commence, quote };
+    }
     const reason = rosterFailed
       ? `The ${label(team.name)} roster was unavailable on ESPN, so a posted line could not be matched to a player.`
-      : `No ${info.label.toLowerCase()} line was posted for a ${label(team.name)} player.`;
-    return { kind: 'missing', team: team.name, label: info.label, reason, commence: game.commence, quote };
+      : `A ${info.label.toLowerCase()} line was posted, but no posted player matched the ${label(team.name)} roster on ESPN.`;
+    return { kind: 'missing', team: team.name, eventId: game.eventId, label: info.label, reason, commence: game.commence, quote };
   }
   if (info.yes) {
     const priced = matched.flatMap((row) => {
@@ -499,7 +551,7 @@ async function coreRow(
       const reason = info.market === 'player_anytime_td'
         ? `No anytime touchdown price was posted for ${namedTeam(team.name, label, profile)}.`
         : `No ${info.label.toLowerCase()} price was posted for ${namedTeam(team.name, label, profile)}.`;
-      return { kind: 'missing', team: team.name, label: info.label, reason, commence: game.commence, quote };
+      return { kind: 'missing', team: team.name, eventId: game.eventId, label: info.label, reason, commence: game.commence, quote };
     }
     const price = best.price;
     return {
@@ -555,7 +607,7 @@ async function coreRow(
       };
     }
   }
-  if (!best) return { kind: 'missing', team: team.name, label: info.label, reason: `No ${info.label.toLowerCase()} over/under was posted for ${namedTeam(team.name, label, profile)}.`, commence: game.commence, quote };
+  if (!best) return { kind: 'missing', team: team.name, eventId: game.eventId, label: info.label, reason: `No ${info.label.toLowerCase()} over/under was posted for ${namedTeam(team.name, label, profile)}.`, commence: game.commence, quote };
   const [overBrief, underBrief] = await Promise.all([
     describe(best.player, info, 'over', best.line.point, team.name, team.opponent, team.home, game.commence, profile),
     describe(best.player, info, 'under', best.line.point, team.name, team.opponent, team.home, game.commence, profile),
@@ -594,7 +646,7 @@ type ExtraOption = {
 async function extraRow(
   game: SlateGame,
   team: { name: string; home: boolean; opponent: string },
-  markets: Map<string, Posted[]>,
+  markets: Map<string, TeamMarket>,
   match: (team: string, player: string) => PlayerRef | null,
   featured: Set<string>,
   profile: PropProfile,
@@ -604,7 +656,7 @@ async function extraRow(
 ): Promise<Built> {
   const options: ExtraOption[] = [];
   for (const info of profile.extra) {
-    for (const posted of markets.get(info.market) ?? []) {
+    for (const posted of markets.get(info.market)?.lines ?? []) {
       const ref = match(team.name, posted.playerName);
       if (!ref) continue;
       if (info.yes) {
@@ -649,7 +701,7 @@ async function extraRow(
     const reason = rosterFailed
       ? `The ${label(team.name)} roster was unavailable on ESPN, so no extra could be matched.`
       : `No featured player had a usable extra for ${namedTeam(team.name, label, profile)}.`;
-    return { kind: 'missing', team: team.name, label: 'Extra', reason, commence: game.commence, quote };
+    return { kind: 'missing', team: team.name, eventId: game.eventId, label: 'Extra', reason, commence: game.commence, quote };
   }
   const sideWord = picked.side === 'Over' ? 'over' : picked.side === 'Under' ? 'under' : 'yes';
   return {
@@ -676,7 +728,15 @@ function idFor(eventId: string, market: string, player: string, side: string) {
   return `${eventId}:${market}:${nameKey(player)}:${side}`;
 }
 
-async function finishBoard(groups: Built[][], verdicts: Map<string, PropCheck>, notes: string[], profile: PropProfile, shorts: Map<string, string>, claimOf: Map<string, string>) {
+async function finishBoard(
+  groups: Built[][],
+  verdicts: Map<string, PropCheck>,
+  notes: string[],
+  profile: PropProfile,
+  shorts: Map<string, string>,
+  claimOf: Map<string, string>,
+  coverage?: SourceCoverage,
+) {
   const rows = groups.map((group) => group.map((row) => paint(row, verdicts, shorts)));
   const marks = await propMarks(groups, profile);
   const decisions = groups.flat().map((row) => propDecision(row, verdicts, shorts, marks, profile, claimOf));
@@ -687,6 +747,7 @@ async function finishBoard(groups: Built[][], verdicts: Map<string, PropCheck>, 
     decisions,
     availability: rows.length ? 'ready' as const : 'empty' as const,
     note: [profile.note, ...extra].join(' '),
+    ...(coverage ? { sourceCoverage: coverage } : {}),
   };
 }
 
@@ -737,7 +798,7 @@ function propDecision(
   if (row.kind === 'missing') {
     return decisionRecord({
       id: `${row.team}:${row.label}:missing`,
-      eventId: '',
+      eventId: row.eventId,
       market: 'prop',
       matchup: team,
       team,

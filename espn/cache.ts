@@ -49,6 +49,12 @@ export function espnCacheFresh(savedAt: string, kind: EspnCacheKind, now = Date.
 
 /** The cached JSON, or undefined on a miss, a stale file, or a host this cache does not keep. */
 export async function readEspnCache(url: string, kind: EspnCacheKind): Promise<unknown | undefined> {
+  const stamped = await readEspnCacheStamped(url, kind);
+  return stamped?.body;
+}
+
+/** The cached JSON with the day it was saved, for provenance in a brief (R23). */
+export async function readEspnCacheStamped(url: string, kind: EspnCacheKind): Promise<{ body: unknown; savedAt: string } | undefined> {
   if (!espnHost(url)) return undefined;
   let record: EspnRecord;
   try {
@@ -57,7 +63,7 @@ export async function readEspnCache(url: string, kind: EspnCacheKind): Promise<u
     return undefined;
   }
   if (!record || !espnCacheFresh(record.savedAt, kind)) return undefined;
-  return record.body;
+  return { body: record.body, savedAt: record.savedAt };
 }
 
 /** Store one successful ESPN body. A write failure leaves the caller with the live body. */

@@ -83,15 +83,67 @@ test('props at the same number on different stats stay separate rows', () => {
   assert.equal(compared.rows.every((row) => row.state === 'one-missing'), true);
 });
 
-test('an over on one save meets an under on the other', () => {
+test('an over on one save meets an under on the other and scores a disagreement', () => {
   const over = { ...structured };
   const under = { ...structured, side: 'Under' as const, slip: 'Lean Under 25.5' };
   const left = slateWith([over], 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
   const right = slateWith([under], 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
   const compared = compareSlates(left, right, { left: 'a', right: 'b' });
   assert.equal(compared.rows.length, 1);
-  assert.equal(compared.rows[0]?.state, 'different-line');
-  assert.match(compared.rows[0]?.note ?? '', /differs/);
+  // The side flip stays joined on the shared number and counts as a
+  // disagreement, not as a moved line.
+  assert.equal(compared.rows[0]?.state, 'comparable');
+  assert.match(compared.rows[0]?.note ?? '', /opposite sides/);
+  assert.equal(compared.agreement.comparable, 1);
+  assert.equal(compared.agreement.agreed, 0);
+  assert.equal(compared.agreement.rate, 0);
+});
+
+test('two no-line props do not collide and do not blank the agreement rate', () => {
+  const missing = (team: string, eventId: string): RowDto => ({
+    ...structured,
+    id: `${team}:rushing_yards:missing`,
+    eventId,
+    team,
+    player: null,
+    side: null,
+    point: null,
+    americanPrice: null,
+    priceText: null,
+    implied: null,
+    action: 'no-line',
+    actionLabel: 'No line',
+    slip: 'Pass',
+    relevance: null,
+    verdict: null,
+    confidence: null,
+    evidenceHash: null,
+  });
+  const giants = missing('New York Giants', 'event-1');
+  const jets = missing('New York Jets', 'event-2');
+  const withHash = { ...structured, evidenceHash: 'hash-2' };
+  // Both saves carry the same two no-line rows plus one priced row with
+  // matching evidence on both sides.
+  const left = slateWith([giants, jets, withHash], 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+  const right = slateWith([giants, jets, withHash], 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
+  const compared = compareSlates(left, right, { left: 'a', right: 'b' });
+  // The two no-line rows keep their own identities instead of sharing one.
+  assert.equal(compared.rows.length, 3);
+  assert.ok(compared.rows.every((row) => row.state === 'comparable'));
+  // The rows without an evidence hash do not withhold the slate-wide rate.
+  assert.equal(compared.agreement.comparable, 3);
+  assert.equal(compared.agreement.agreed, 3);
+  assert.equal(compared.agreement.rate, 1);
+  assert.equal(compared.agreement.reason, null);
+});
+
+test('two stored hashes that differ still leave the rate for the rows that match', () => {
+  const left = slateWith([{ ...structured, evidenceHash: 'hash-a' }], 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+  const right = slateWith([{ ...structured, evidenceHash: 'hash-b' }], 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
+  const compared = compareSlates(left, right, { left: 'a', right: 'b' });
+  assert.equal(compared.rows[0]?.state, 'different-evidence');
+  assert.equal(compared.agreement.rate, null);
+  assert.match(compared.agreement.reason ?? '', /different evidence/);
 });
 
 test('a legacy save beside a structured save still shows its rows', () => {

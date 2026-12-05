@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fakeAnalyze } from '../intelligence/fake.js';
-import { applyEdits } from '../intelligence/service.js';
+import { applyEdits, moneylinePaceSide } from '../intelligence/service.js';
 import type { ResolvedLegDto } from '../shared/contracts.js';
 
 const leg = (over: Partial<ResolvedLegDto>): ResolvedLegDto => ({
@@ -34,6 +34,23 @@ const leg = (over: Partial<ResolvedLegDto>): ResolvedLegDto => ({
   status: 'resolved',
   note: null,
   ...over,
+});
+
+test('a pasted moneyline is paced only for the side the selection names', () => {
+  const named = (team: string, home: string, away: string) => leg({
+    market: 'moneyline',
+    team,
+    side: team,
+    homeTeam: home,
+    awayTeam: away,
+    point: null,
+  });
+  assert.equal(moneylinePaceSide(named('Kansas City Chiefs', 'Kansas City Chiefs', 'Las Vegas Raiders')), 'home');
+  assert.equal(moneylinePaceSide(named('Las Vegas Raiders', 'Kansas City Chiefs', 'Las Vegas Raiders')), 'away');
+  assert.equal(moneylinePaceSide(named('Los Angeles Clippers', 'LA Clippers', 'Boston Celtics')), 'home');
+  assert.equal(moneylinePaceSide(named('Montreal Canadiens', 'Montréal Canadiens', 'Toronto Maple Leafs')), 'home');
+  assert.equal(moneylinePaceSide(named('Chicago Bears', 'Kansas City Chiefs', 'Las Vegas Raiders')), null);
+  assert.equal(moneylinePaceSide(leg({ market: 'moneyline', team: null, side: null, point: null })), null);
 });
 
 test('editing one side of a two-sided market devigs both posted prices', () => {

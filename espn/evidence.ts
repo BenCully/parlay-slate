@@ -377,7 +377,9 @@ function buildClient(base: string, style: EvidenceStyle) {
       else if (game.win) wins += 1;
       else losses += 1;
     }
-    return ties ? `${wins}-${losses}-${ties}` : `${wins}-${losses}`;
+    // The label keeps a tied record from being read as the W-D-L order the
+    // FotMob table uses (R23).
+    return ties ? `${wins}-${losses}-${ties} (W-L-T)` : `${wins}-${losses}`;
   }
 
   function lastFive(games: Played[]) {

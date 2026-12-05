@@ -1,6 +1,6 @@
 import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { requireRunKeys, selectDecisionModel } from '../decisions/judge.js';
+import { requireRunKeys, resetDecisionBreaker, selectDecisionModel } from '../decisions/judge.js';
 import { resetEvidenceCaches } from '../espn/runtime.js';
 import { oddsSource, setOddsFresh, setOddsReplay } from '../odds/cache.js';
 import { resetBookReads } from '../odds/direct.js';
@@ -157,8 +157,10 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
     requireRunKeys(chosen);
     // Book reads already reset per run; evidence memoization resets here too
     // (R04), so a second run in one process rechecks the disk cache, the
-    // Eastern-day rollover, and prior failures.
+    // Eastern-day rollover, and prior failures. The decision breaker starts
+    // every run closed (R12).
     resetEvidenceCaches();
+    resetDecisionBreaker();
     // The replay freezes prices only; evidence is still read now (R03).
     info(options.oddsDay ? `Decisions: ${chosen}. Odds-only replay of prices saved on ${options.oddsDay}; evidence is read now, not as of that day.` : `Decisions: ${chosen}.`, { stage: 'starting' });
     const label = options.oddsDay ?? options.day ?? todayEastern();
