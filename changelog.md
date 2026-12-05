@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-05T00:05:47Z
+
+The Market column is only as wide as its text and sits against the kickoff, so the line and prop name start on the left of that column.
+
 ## 2026-12-04T23:58:44Z
 
 A priced prop row shows the prop name in the Market cell, after the side and number. `Under 12.5` is followed by `rebounds`. A row with no posted line still shows only its label, such as `Threes`. Games rows are unchanged.

@@ -48,7 +48,7 @@ export function DecisionList({
         <div className={styles.head} data-pane="" data-sticky="" aria-hidden="true">
           <span>Selection</span>
           <span>Kickoff</span>
-          <span>Market</span>
+          <span className={styles.marketHead}>Market</span>
           <span>Price</span>
           <span>Action</span>
         </div>
