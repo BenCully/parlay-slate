@@ -295,6 +295,7 @@
 .match > span, .wrap { min-width: 0; overflow-wrap: break-word; }
 .at { color: var(--faint); }
 .kick, .market, .price { min-width: 0; color: var(--muted); font-size: 14px; overflow-wrap: break-word; }
+.propName { margin-left: 0.35em; color: var(--text); font-weight: 700; }
 .action { justify-self: end; }
 
 .detail { display: grid; gap: 10px; min-width: 0; }

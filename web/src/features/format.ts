@@ -20,6 +20,24 @@ export function missingPropLine(row: RowDto) {
   return fromId?.[1] ?? null;
 }
 
+/** Labels that are not the market key with its prefix removed. */
+const PROP_LABEL: Record<string, string> = {
+  player_goal_scorer_anytime: 'anytime goal',
+  player_shots_on_goal: 'shots',
+  player_power_play_points: 'pp points',
+  player_to_receive_card: 'card',
+  batter_stolen_bases: 'steals',
+};
+
+/** Short prop name from a priced prop row id, such as `rebounds`. A missing line keeps its own label. */
+export function propMarketName(row: RowDto): string | null {
+  if (row.legacy || row.market !== 'prop' || missingPropLine(row)) return null;
+  const match = row.id.match(/:((?:player|batter|pitcher)_[a-z0-9_]+):[a-z0-9]+:(?:over|under|yes)$/);
+  const key = match?.[1];
+  if (!key) return null;
+  return PROP_LABEL[key] ?? key.replace(/^(?:player|batter|pitcher)_/, '').replace(/_/g, ' ');
+}
+
 /** The IANA zone the viewer is in. A browser that cannot answer keeps Eastern. */
 export function viewerTimeZone(): string {
   try {

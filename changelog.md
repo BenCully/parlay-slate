@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-04T23:58:44Z
+
+A priced prop row shows the prop name in the Market cell, after the side and number. `Under 12.5` is followed by `rebounds`. A row with no posted line still shows only its label, such as `Threes`. Games rows are unchanged.
+
 ## 2026-12-04T23:32:13Z
 
 `PARLAY_ACCOUNT_EMAIL` accepts one address or a comma-separated list. Sign-in allows each listed address, compared without regard to case, and still rejects any other address with `Sign-in was rejected.` A blank list still refuses to listen. The signed-in sidebar still shows the address that signed in.
