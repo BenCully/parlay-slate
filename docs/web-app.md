@@ -26,7 +26,7 @@ npm run web
 
 Open http://127.0.0.1:8787. The server listens on 127.0.0.1 only. Refreshing `/`, `/parlay-intelligence`, `/runs`, `/runs/new`, `/compare`, `/saved-odds`, or `/settings` returns the app. `/api/...` does not return the HTML page.
 
-When Cognito is configured, the sidebar shows the signed-in email and a Sign out button. The button posts to the server with the session token, then sends the browser to Cognito. A cross-site visit cannot log the browser out. A local server without Cognito leaves the button off. A public bind, or `PARLAY_PUBLIC_HOST`, refuses to start until `COGNITO_DOMAIN`, `COGNITO_CLIENT_ID`, `COGNITO_CLIENT_SECRET`, `COGNITO_REDIRECT_URI`, and `PARLAY_ACCOUNT_EMAIL` are all set. The domain has to be one tenant under `amazoncognito.com`. Only that email can sign in. A session lasts eight hours.
+When Cognito is configured, the sidebar shows the signed-in email and a Sign out button. The button posts to the server with the session token, then sends the browser to Cognito. A cross-site visit cannot log the browser out. A local server without Cognito leaves the button off. A public bind, or `PARLAY_PUBLIC_HOST`, refuses to start until `COGNITO_DOMAIN`, `COGNITO_CLIENT_ID`, `COGNITO_CLIENT_SECRET`, `COGNITO_REDIRECT_URI`, and `PARLAY_ACCOUNT_EMAIL` are all set. The domain has to be one tenant under `amazoncognito.com`. `PARLAY_ACCOUNT_EMAIL` is one address, or several separated by commas. Only those addresses can sign in. A session lasts eight hours.
 
 `PARLAY_DATA_ROOT` can point the saved files somewhere else. When it is unset, the server uses the repository: `runs/`, `snapshots/`, `odds-cache/`, and `espn-cache/`. A compiled build uses that same root. It does not write caches under `build/`.
 

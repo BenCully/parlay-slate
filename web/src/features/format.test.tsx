@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { LegacyRowDto, SlateDto } from '../../../shared/contracts.js';
 import { MotionProvider } from '../motion/preferences';
-import { kickoffText, matchesAction, savedClock, ticketKickoff } from './format';
+import { kickoffText, matchesAction, propMarketName, savedClock, ticketKickoff } from './format';
+import { DecisionList } from './slate/DecisionList';
 import { SlateView } from './SlateView';
 
 function slate(): SlateDto {
@@ -315,5 +316,51 @@ describe('slate filters', () => {
     fireEvent.keyDown(field, { key: 'Escape' });
     expect(await screen.findByText('9 shown')).toBeTruthy();
     expect(document.activeElement).not.toBe(field);
+  });
+});
+
+describe('prop market name', () => {
+  const priced = () => {
+    const row = slate().sports[0]!.leagues[0]!.props.rows[0]!;
+    if (row.legacy) throw new Error('fixture row missing');
+    return {
+      ...row,
+      id: 'evt:player_rebounds:victorwembanyama:under',
+      side: 'Under',
+      point: 12.5,
+      player: 'Victor Wembanyama',
+      team: 'Spurs',
+    };
+  };
+
+  it('reads the prop name from a priced row id', () => {
+    const row = priced();
+    expect(propMarketName(row)).toBe('rebounds');
+    expect(propMarketName({ ...row, id: 'fd=1,dk=2,czr=6f998bdb-2312-49cb-a709-53233590d3ff:player_points:alextuch:over' })).toBe('points');
+    expect(propMarketName({ ...row, id: 'evt:player_goal_scorer_anytime:name:yes', side: 'Yes', point: null })).toBe('anytime goal');
+    expect(propMarketName({ ...row, id: 'Spurs:Threes:missing', player: null, side: null, point: null })).toBeNull();
+    expect(propMarketName({ ...row, market: 'moneyline', player: null })).toBeNull();
+  });
+
+  it('shows the prop name beside the line', () => {
+    const row = priced();
+    render(
+      <MotionProvider>
+        <DecisionList
+          label="Props"
+          rows={[row]}
+          note={null}
+          selectedId={null}
+          staggerKey="props"
+          league="NBA"
+          sport="Basketball"
+          query=""
+          onOpen={() => {}}
+        />
+      </MotionProvider>,
+    );
+    const market = screen.getByRole('button', { name: /Victor Wembanyama/ }).querySelector('[class*="market"]');
+    expect(market?.textContent).toBe('Under 12.5 rebounds');
+    expect(market?.querySelector('strong')?.textContent).toBe('rebounds');
   });
 });

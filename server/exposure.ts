@@ -42,6 +42,19 @@ export function cognitoFields(env: NodeJS.ProcessEnv) {
   };
 }
 
+/** One address, or several separated by commas. Comparison is case-insensitive. */
+export function parseAccountEmails(raw: string) {
+  const emails: string[] = [];
+  const seen = new Set<string>();
+  for (const part of raw.split(',')) {
+    const email = part.trim().toLowerCase();
+    if (!email || seen.has(email)) continue;
+    seen.add(email);
+    emails.push(email);
+  }
+  return emails;
+}
+
 function httpsOrigin(raw: string): { url: URL } | { error: string } {
   let url: URL;
   try {
@@ -78,19 +91,20 @@ export function redirectUriError(raw: string, publicHost: string) {
 }
 
 export type Exposure =
-  | { ok: true; cognito: CognitoConfig | null; accountEmail: string | null }
+  | { ok: true; cognito: CognitoConfig | null; accountEmail: string | null; accountEmails: string[] }
   | { ok: false; message: string };
 
 /** Refuse a non-loopback bind, or any public host, until Cognito and the account email are complete. */
 export function assertExposure(input: { host: string; publicHost: string; env?: NodeJS.ProcessEnv }): Exposure {
   const env = input.env ?? process.env;
   const fields = cognitoFields(env);
+  const accountEmails = parseAccountEmails(fields.PARLAY_ACCOUNT_EMAIL);
   const publicHost = input.publicHost.trim().replace(/:\d+$/, '');
   const reachable = publicHost.length > 0 || !isLoopbackHost(input.host);
   const present = COGNITO_NAMES.filter((name) => fields[name]);
   const missing: string[] = COGNITO_NAMES.filter((name) => !fields[name]);
-  if (!fields.PARLAY_ACCOUNT_EMAIL && (reachable || present.length > 0)) missing.push('PARLAY_ACCOUNT_EMAIL');
-  if (!present.length && !reachable) return { ok: true, cognito: null, accountEmail: null };
+  if (!accountEmails.length && (reachable || present.length > 0)) missing.push('PARLAY_ACCOUNT_EMAIL');
+  if (!present.length && !reachable) return { ok: true, cognito: null, accountEmail: null, accountEmails: [] };
   if (missing.length) {
     return { ok: false, message: `Refusing to listen. Missing ${missing.join(', ')}.` };
   }
@@ -108,6 +122,7 @@ export function assertExposure(input: { host: string; publicHost: string; env?: 
       clientSecret: fields.COGNITO_CLIENT_SECRET,
       redirectUri: fields.COGNITO_REDIRECT_URI,
     },
-    accountEmail: fields.PARLAY_ACCOUNT_EMAIL.toLowerCase(),
+    accountEmail: accountEmails[0] ?? null,
+    accountEmails,
   };
 }

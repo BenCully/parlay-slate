@@ -219,7 +219,7 @@
 
 .head {
   display: grid;
-  grid-template-columns: minmax(0, 1.7fr) minmax(96px, 0.9fr) minmax(72px, 0.7fr) minmax(96px, 0.8fr) auto;
+  grid-template-columns: minmax(0, 1.6fr) max-content minmax(140px, 1.2fr) minmax(96px, 0.7fr) auto;
   gap: 8px 12px;
   margin-bottom: 6px;
   padding: 8px 12px;
@@ -265,7 +265,7 @@
 .row {
   display: grid;
   white-space: normal;
-  grid-template-columns: minmax(0, 1.7fr) minmax(96px, 0.9fr) minmax(72px, 0.7fr) minmax(96px, 0.8fr) auto;
+  grid-template-columns: minmax(0, 1.6fr) max-content minmax(140px, 1.2fr) minmax(96px, 0.7fr) auto;
   gap: 8px 12px;
   align-items: center;
   width: 100%;
@@ -295,6 +295,9 @@
 .match > span, .wrap { min-width: 0; overflow-wrap: break-word; }
 .at { color: var(--faint); }
 .kick, .market, .price { min-width: 0; color: var(--muted); font-size: 14px; overflow-wrap: break-word; }
+.marketHead,
+.market { justify-self: start; text-align: left; }
+.propName { margin-left: 0.35em; color: var(--text); font-weight: 700; }
 .action { justify-self: end; }
 
 .detail { display: grid; gap: 10px; min-width: 0; }

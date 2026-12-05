@@ -229,3 +229,68 @@ test('sign-out drops the session and sends the browser to Cognito', async () => 
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('each listed account email can sign in and a third cannot', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'parlay-emails-'));
+  await mkdir(join(root, 'runs'), { recursive: true });
+  let email = 'other@example.com';
+  const app = await createApp({
+    dataRoot: root,
+    engine: 'fake',
+    publicHost: 'parlay.bencully.com',
+    accountEmail: 'ben@example.com, other@example.com',
+    cognito: cognito(),
+    verifyIdToken: async (token, expected) => {
+      const part = token.split('.')[1];
+      if (!part) return null;
+      const claims = JSON.parse(Buffer.from(part, 'base64url').toString('utf8')) as {
+        aud?: string;
+        email?: string;
+        nonce?: string;
+        token_use?: string;
+      };
+      if (claims.aud !== expected.clientId || claims.nonce !== expected.nonce || claims.token_use !== 'id' || !claims.email) return null;
+      return { email: claims.email };
+    },
+  });
+  await app.listen({ host: '127.0.0.1', port: 0 });
+  const address = app.server.address();
+  const port = address && typeof address === 'object' ? address.port : 0;
+  const original = globalThis.fetch;
+  let pendingNonce = '';
+  globalThis.fetch = async (input) => {
+    if (String(input) === 'https://auth.example.test/oauth2/token') {
+      const payload = Buffer.from(JSON.stringify({
+        aud: 'client',
+        email,
+        nonce: pendingNonce,
+        token_use: 'id',
+      })).toString('base64url');
+      return new Response(JSON.stringify({ id_token: `h.${payload}.s` }), { status: 200 });
+    }
+    return original(input);
+  };
+  async function callback() {
+    const login = await request(port, '/auth/login');
+    const stateCookie = cookiePair(login.cookies, 'ps_oauth_state');
+    const nonceCookie = cookiePair(login.cookies, 'ps_oauth_nonce');
+    pendingNonce = nonceCookie.slice('ps_oauth_nonce='.length);
+    return request(
+      port,
+      `/auth/callback?code=abc&state=${stateCookie.slice('ps_oauth_state='.length)}`,
+      [stateCookie, cookiePair(login.cookies, 'ps_oauth_verifier'), nonceCookie].join('; '),
+    );
+  }
+  try {
+    const allowed = await callback();
+    assert.equal(allowed.status, 302);
+    email = 'stranger@example.com';
+    const rejected = await callback();
+    assert.equal(rejected.status, 401);
+  } finally {
+    globalThis.fetch = original;
+    restoreDomain();
+    await app.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
