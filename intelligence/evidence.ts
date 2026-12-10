@@ -129,7 +129,7 @@ async function playerLine(profile: NonNullable<ReturnType<typeof identifyLeague>
     if (!player) return null;
     const line = await profile.recentStat(player, info.stat, info.phrase);
     const side = /under/i.test(leg.side ?? '') ? 'under' : /over/i.test(leg.side ?? '') ? 'over' : 'yes';
-    return line(side, leg.point);
+    return line(side, leg.point).text;
   } catch {
     return null;
   }

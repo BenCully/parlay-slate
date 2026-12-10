@@ -7,7 +7,7 @@ import { cognitoDomainError, cognitoFields, isLoopbackHost, isNodeTest, parseAcc
 import cookie from '@fastify/cookie';
 import fastifyStatic from '@fastify/static';
 import { type TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyReply } from 'fastify';
 import { resolveDataPaths, type DataPaths } from '../core/paths.js';
 import { normalizeModelName } from '../decisions/judge.js';
 import { listSavedOdds } from '../odds/cache.js';
@@ -36,6 +36,26 @@ import { readSession, registerAuth, sameToken, sessionCookieName, SESSION_CAP, S
 import { seal } from './seal.js';
 
 const execFileAsync = promisify(execFile);
+
+/** Paths the browser app renders. Keep this list aligned with web/src/app/App.tsx. */
+const CLIENT_EXACT = new Set(['/', '/runs', '/runs/new', '/compare', '/saved-odds', '/settings']);
+
+export function isClientRoute(path: string) {
+  const clean = path.length > 1 ? path.replace(/\/+$/, '') : path;
+  if (CLIENT_EXACT.has(clean)) return true;
+  if (clean === '/parlay-intelligence' || clean.startsWith('/parlay-intelligence/')) return true;
+  if (clean.startsWith('/runs/')) return true;
+  return false;
+}
+
+async function sendPublicFile(reply: FastifyReply, file: string, type: string) {
+  try {
+    const body = await readFile(file);
+    return reply.type(type).header('Cache-Control', 'public, max-age=86400').send(body);
+  } catch {
+    return reply.code(404).type('text/plain').send('Not found');
+  }
+}
 const SOURCE_LABELS: Record<string, string> = {
   books: 'All books',
   fanduel: 'FanDuel',
@@ -684,12 +704,18 @@ export async function createApp(options: AppOptions = {}) {
       dotfiles: 'deny',
       index: false,
     });
+    // The asset plugin only serves /assets/. These two files live at the web root.
+    app.get('/favicon.svg', async (_request, reply) => sendPublicFile(reply, join(webRoot, 'favicon.svg'), 'image/svg+xml'));
+    app.get('/apple-touch-icon.png', async (_request, reply) => sendPublicFile(reply, join(webRoot, 'apple-touch-icon.png'), 'image/png'));
     app.setNotFoundHandler(async (request, reply) => {
       if (request.url.startsWith('/api/')) return reply.code(404).send(apiError('NOT_FOUND', 'That resource was not found.', request.id));
       const path = request.url.split('?')[0] ?? '/';
       if (extname(path)) return reply.code(404).type('text/plain').send('Not found');
       const html = await readFile(join(webRoot, 'index.html'));
-      return reply.type('text/html').header('Cache-Control', 'no-cache').send(html);
+      // Known client routes stay 200. Anything else is a real 404 that still boots the app.
+      // New pages in web/src/app/App.tsx have to be added to isClientRoute.
+      const status = isClientRoute(path) ? 200 : 404;
+      return reply.code(status).type('text/html').header('Cache-Control', 'no-cache').send(html);
     });
   }
 

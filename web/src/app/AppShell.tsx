@@ -41,7 +41,7 @@ export function pageTitle(pathname: string): string {
   if (pathname === '/compare') return 'Compare';
   if (pathname === '/saved-odds') return 'Saved odds';
   if (pathname === '/settings') return 'Settings';
-  return 'Parlay Slate';
+  return 'Page not found';
 }
 
 export function AppShell({ children }: { children: ReactNode }) {

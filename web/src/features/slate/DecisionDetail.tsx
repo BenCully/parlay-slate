@@ -1,7 +1,7 @@
 import type { RowDto } from '../../../../shared/contracts.js';
 import { Badge, type BadgeTone } from '../../components/Badge';
 import { CopyButton } from '../../components/CopyButton';
-import { actionClass, kickoffText, rowTitle } from '../format';
+import { actionClass, displayActionLabel, kickoffText, marketLine, printedAction, rowTitle } from '../format';
 import { CrestMark } from './Crest';
 import { resolveCrest } from './crests';
 import styles from './slate.module.css';
@@ -32,7 +32,7 @@ export function DecisionHeadMeta({ row }: { row: Extract<RowDto, { legacy: false
   const tone = TONE[actionClass(row.action)] ?? 'pass';
   return (
     <div className={styles.headMeta}>
-      <Badge tone={tone}>{row.actionLabel}</Badge>
+      <Badge tone={tone}>{displayActionLabel(row, { detail: true })}</Badge>
       {row.priceText ? <span>{row.priceText}</span> : null}
       {row.book ? <span>{row.book}</span> : null}
     </div>
@@ -65,7 +65,7 @@ function LegacyDetail({ row }: { row: Extract<RowDto, { legacy: true }> }) {
           <div key={cell.column}>
             <dt>{cell.column}</dt>
             <dd>
-              <span className={styles.wrap}>{cell.value}</span>
+              <span className={styles.wrap}>{cell.column === 'Decision' ? printedAction(cell.value) : cell.value}</span>
               {cell.column === 'Slip' && cell.value ? <CopyButton text={cell.value} label="Copy slip" /> : null}
             </dd>
           </div>
@@ -90,7 +90,7 @@ function StructuredDetail({ row, league, sport }: { row: Extract<RowDto, { legac
   const tone = TONE[actionClass(row.action)] ?? 'pass';
   return (
     <>
-      <p><Badge tone={tone}>{row.actionLabel}</Badge></p>
+      <p><Badge tone={tone}>{displayActionLabel(row, { detail: true })}</Badge></p>
       <dl className={styles.facts}>
         <div>
           <dt>Verdict</dt>
@@ -126,10 +126,14 @@ function StructuredDetail({ row, league, sport }: { row: Extract<RowDto, { legac
           <dd>{row.eligibility || 'Not recorded'}</dd>
         </div>
         <div>
+          <dt>Market</dt>
+          <dd>{marketLine(row)}</dd>
+        </div>
+        <div>
           <dt>Slip</dt>
           <dd>
             <span className={styles.wrap}>{row.slip || 'Not recorded'}</span>
-            {row.slip ? <CopyButton text={row.slip} label="Copy slip" /> : null}
+            <CopyButton text={row.slip} label="Copy slip" />
           </dd>
         </div>
         <div>

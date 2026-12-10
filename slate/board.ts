@@ -72,9 +72,9 @@ function atBook(detail: string, book: string | null) {
   return book ? `${detail} at ${book}.` : `${detail}.`;
 }
 
-function cacheSentence(cachedAt: string | null, fanduelBoard: boolean) {
+export function cacheSentence(cachedAt: string | null, fanduelBoard: boolean) {
   if (!cachedAt) return '';
-  // Absolute Eastern time plus age: a viewer can tell saved-at from viewed-at (R15).
+  // Absolute Eastern time only. The live age is computed when the slate is read (R15).
   const stamp = new Date(cachedAt).toLocaleString('en-US', {
     timeZone: 'America/New_York',
     weekday: 'short',
@@ -84,7 +84,8 @@ function cacheSentence(cachedAt: string | null, fanduelBoard: boolean) {
     minute: '2-digit',
     hourCycle: 'h12',
   });
-  const when = `Game prices are from the odds cache, saved ${stamp} Eastern (${ageLabel(cachedAt)}).`;
+  // The relative age used to be frozen here. The header computes it when the slate is read.
+  const when = `Game prices are from the odds cache, saved ${stamp} Eastern.`;
   const replay = oddsReplayDay();
   // The replay freezes prices only: evidence is read now, not as of that day (R03).
   if (replay) return `${when} Odds-only replay of prices saved on ${replay}: the prices are frozen, and the evidence is read now, not as of that day. Games that have since kicked off stay in this slate. No Odds API request was made.`;
@@ -265,8 +266,8 @@ export function formatConfidence(value: number) {
 }
 
 /** The Decision label reads the verdict first. An unsupported or contradicted
- *  check is a Pass at any confidence; only supported verdicts can say Ready
- *  (0.80 cleared) or Review (short of it). */
+ *  check is a Pass at any confidence; only supported verdicts can say Take
+ *  (0.80 cleared) or Lean (short of it). */
 function decisionLabel(judgment: Judgment) {
   if (judgment.kind === 'missed') return 'No call';
   if (judgment.kind === 'dropped') {
@@ -274,7 +275,7 @@ function decisionLabel(judgment: Judgment) {
   }
   const confidence = formatConfidence(judgment.confidence);
   if (judgment.verdict !== 'supported') return `Pass ${confidence}`;
-  return `${judgment.status === 'ready' ? 'Ready' : 'Review'} ${confidence}`;
+  return `${judgment.status === 'ready' ? 'Take' : 'Lean'} ${confidence}`;
 }
 
 function points(value: number) {
@@ -341,8 +342,8 @@ function gateSentence(check: Check, thing: string) {
 
 function sideLabel(check: Check) {
   const confidence = formatConfidence(check.confidence);
-  if (check.verdict === 'supported' && check.status === 'ready') return `Ready ${confidence}`;
-  if (check.verdict === 'supported') return `Review ${confidence}`;
+  if (check.verdict === 'supported' && check.status === 'ready') return `Take ${confidence}`;
+  if (check.verdict === 'supported') return `Lean ${confidence}`;
   return `Pass ${confidence}`;
 }
 

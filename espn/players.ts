@@ -12,6 +12,12 @@ export type PlayerRef = {
   team: string;
 };
 
+/** One recent-stat sentence and how many logged games it used. `games` is null when ESPN had no log. */
+export type RecentLine = {
+  text: string;
+  games: number | null;
+};
+
 type Log = {
   names: string[];
   rows: { date: number; stats: string[] }[];
@@ -31,7 +37,7 @@ export type Players = {
     /** Kickoff instant. Log rows at or after it are excluded, so a replayed
      *  event never counts a result from its own kickoff or later (R03). */
     cutoff?: number,
-  ) => Promise<(side: 'over' | 'under' | 'yes', point: number | null) => string>;
+  ) => Promise<(side: 'over' | 'under' | 'yes', point: number | null) => RecentLine>;
 };
 
 export function createPlayers(options: {
@@ -174,11 +180,14 @@ export function createPlayers(options: {
     stat: string | 'touchdowns' | 'cards',
     phrase: string,
     cutoff?: number,
-  ): Promise<(side: 'over' | 'under' | 'yes', point: number | null) => string> {
+  ): Promise<(side: 'over' | 'under' | 'yes', point: number | null) => RecentLine> {
     const log = await gamelog(player.id);
     // The season is the payload's own label, so a rollover or postseason read
     // never claims the wrong year (R23).
-    const empty = () => `ESPN has no ${log?.season ?? options.seasonLabel} ${phrase} for ${player.name}.`;
+    const empty = (): RecentLine => ({
+      text: `ESPN has no ${log?.season ?? options.seasonLabel} ${phrase} for ${player.name}.`,
+      games: null,
+    });
     if (!log) return empty;
 
     const values: number[] = [];
@@ -239,7 +248,10 @@ export function createPlayers(options: {
         : point == null
           ? `${shown.length} games`
           : `${hits} of ${shown.length} ${side} ${point}`;
-      return `Last ${shown.length} ${log.season} games, oldest first: ${shown.map(formatStat).join(', ')} ${phrase} (average ${average.toFixed(1)}, ${comparison}).`;
+      return {
+        text: `Last ${shown.length} ${log.season} games, oldest first: ${shown.map(formatStat).join(', ')} ${phrase} (average ${average.toFixed(1)}, ${comparison}).`,
+        games: shown.length,
+      };
     };
   }
 

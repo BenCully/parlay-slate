@@ -6,6 +6,7 @@ import { NewRunPage } from '../features/runs/NewRunForm';
 import { RunsPage } from '../features/runs/RunHistory';
 import { SettingsPage } from '../features/settings/DisplaySettings';
 import { NoSlate, SlateRoute } from '../features/slate/SlateRoute';
+import { NotFoundPage } from './NotFoundPage';
 import { Skeleton } from '../components/Skeleton';
 import { ButtonLink } from '../components/Button';
 import { MotionProvider } from '../motion/preferences';
@@ -50,6 +51,7 @@ export function App() {
           <Route path="/compare" element={<ComparePage />} />
           <Route path="/saved-odds" element={<OddsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </AppShell>
     </MotionProvider>

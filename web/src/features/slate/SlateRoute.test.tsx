@@ -1,9 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RunSummaryDto } from '../../../../shared/contracts.js';
 import { ApiError } from '../../app/api';
 import { MotionProvider } from '../../motion/preferences';
@@ -67,6 +67,10 @@ function renderRoute() {
   );
   return render(<SlateRoute runId={runId} />, { wrapper });
 }
+
+beforeEach(() => {
+  api.runSummary.mockResolvedValue(summary('succeeded'));
+});
 
 afterEach(() => {
   cleanup();
@@ -195,13 +199,33 @@ describe('SlateRoute', () => {
     expect(screen.queryByText('The slate could not be read.')).toBeNull();
   });
 
-  it('keeps the read error when the run does not exist', async () => {
+  it('says the run was not found and does not retry', async () => {
     api.slate.mockRejectedValue(new ApiError(404, 'RUN_NOT_FOUND', 'No saved run uses that id.', null));
     api.runSummary.mockRejectedValue(new ApiError(404, 'RUN_NOT_FOUND', 'No saved run uses that id.', null));
     renderRoute();
-    expect(await screen.findByRole('alert')).toBeTruthy();
-    expect(screen.getByText('The slate could not be read.')).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: 'Analysis is running' })).toBeNull();
+    expect(await screen.findByRole('heading', { name: 'Run not found' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'All runs' })).toBeTruthy();
+    expect(screen.queryByText('The slate could not be read.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(api.slate).toHaveBeenCalledTimes(1);
+    expect(api.runSummary.mock.calls.length).toBeLessThanOrEqual(1);
+  });
+
+  it('does not call the api for a malformed run id', async () => {
+    render(<SlateRoute runId="run_nonexistent123" />, {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <MemoryRouter initialEntries={['/runs/run_nonexistent123']}>
+            <Routes>
+              <Route path="/runs/:runId" element={children} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>
+      ),
+    });
+    expect(await screen.findByRole('heading', { name: 'Run not found' })).toBeTruthy();
+    expect(api.slate).not.toHaveBeenCalled();
+    expect(api.runSummary).not.toHaveBeenCalled();
   });
 
   it('does not show another sport\'s board when the sport is not in the save', async () => {
@@ -210,6 +234,41 @@ describe('SlateRoute', () => {
     expect(await screen.findByText('Football is not in this save')).toBeTruthy();
     expect(screen.getByText('This run did not record a Football board. Nothing here was invented to fill the gap.')).toBeTruthy();
     expect(screen.queryByText('1 shown')).toBeNull();
+  });
+
+  it('keeps every search character and the last tab when clicks land together', async () => {
+    const user = userEvent.setup({ delay: null });
+    const slate = oneLeagueSlate();
+    const league = slate.sports[0]!.leagues[0]!;
+    const madrid = { ...row, id: 'r2', team: 'Real Madrid', matchup: 'Real Madrid @ Barcelona' };
+    slate.sports = [
+      { label: 'Football', leagues: [{ ...league, label: 'NFL' }] },
+      {
+        label: 'Soccer',
+        leagues: [
+          { ...league, label: 'Premier League' },
+          { ...league, label: 'La Liga', games: { ...league.games, rows: [madrid] } },
+        ],
+      },
+    ];
+    api.slate.mockResolvedValue(slate);
+    renderRouteAt('?sport=Football&league=NFL');
+    expect(await screen.findByRole('heading', { level: 1, name: /Football/ })).toBeTruthy();
+    const soccer = screen.getByRole('tab', { name: 'Soccer' });
+    const hockey = screen.getByRole('tab', { name: 'Hockey' });
+    fireEvent.click(soccer);
+    fireEvent.click(hockey);
+    expect(await screen.findByRole('heading', { level: 1, name: /Hockey/ })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Hockey' }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(screen.getByRole('tab', { name: 'Soccer' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'La Liga' }));
+    expect(await screen.findByRole('heading', { level: 1, name: /Soccer · La Liga/ })).toBeTruthy();
+    const field = screen.getByLabelText('Search');
+    await user.type(field, 'Cowboys');
+    expect((field as HTMLInputElement).value).toBe('Cowboys');
+    expect(screen.getByText('0 of 1 shown')).toBeTruthy();
+    await user.clear(field);
+    expect(screen.getByText('1 shown')).toBeTruthy();
   });
 
   it('opens the first sport when no sport was requested', async () => {

@@ -10,6 +10,7 @@ test('walk a structured slate, and post nothing', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(RUN);
   await expect(page.getByRole('heading', { level: 1, name: /Slate/ })).toBeVisible();
+  await expect(page.getByText('Take 0.91').first()).toBeVisible();
   await expect(page).toHaveTitle('Run e0e2e0 · Parlay Slate');
   await expect(page.getByRole('link', { name: 'All runs' })).toBeVisible();
 
@@ -42,4 +43,42 @@ test('walk a structured slate, and post nothing', async ({ page }) => {
   await expect(page.getByRole('button', { name: /Gridiron Bears/ })).toHaveCount(0);
 
   expect(posts).toEqual([]);
+});
+
+test('rapid tabs, search, escape, and an empty ticket scene stay in step', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(RUN);
+  await expect(page.getByRole('heading', { level: 1, name: /Football/ })).toBeVisible();
+  const search = page.getByLabel('Search');
+  await search.fill('Cowboys');
+  await expect(search).toHaveValue('Cowboys');
+  await expect(page.getByText('0 of 2 shown')).toBeVisible();
+  await search.fill('');
+  await expect(search).toHaveValue('');
+  await expect(page.getByText('2 shown')).toBeVisible();
+  await page.evaluate(() => {
+    const click = (name: string) => {
+      const tab = [...document.querySelectorAll('[role="tab"]')].find((el) => el.textContent?.includes(name));
+      tab?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    };
+    click('Soccer');
+    click('Hockey');
+    click('Basketball');
+  });
+  await expect(page.getByRole('tab', { name: 'Basketball', selected: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /Basketball/ })).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Football' }).click();
+  await page.getByRole('tab', { name: 'NFL' }).click();
+  await page.getByRole('button', { name: /Coastal Ravens/ }).click();
+  const dialog = page.locator('dialog');
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('button', { name: /Coastal Ravens/ })).toBeFocused();
+
+  await page.getByRole('tab', { name: 'NCAA' }).click();
+  await page.getByRole('tab', { name: 'Tickets' }).click();
+  await expect(page.getByRole('region', { name: 'Sport showcase' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play intro' })).toBeVisible();
 });

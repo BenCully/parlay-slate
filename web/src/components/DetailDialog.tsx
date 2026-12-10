@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { fadeOut, fadeRise } from '../motion/animate';
+import { fadeOut, fadeRise, MOTION } from '../motion/animate';
 import { useMotion } from '../motion/preferences';
 import styles from './dialog.module.css';
 
@@ -19,6 +19,7 @@ export function DetailDialog({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
   const closeRef = useRef<() => void>(() => {});
   const { resolved } = useMotion();
@@ -30,35 +31,53 @@ export function DetailDialog({
     const dialog = ref.current;
     if (!open || !dialog) return undefined;
     if (!dialog.open) dialog.showModal();
+    closeButtonRef.current?.focus();
     fadeRise(dialog, resolvedRef.current);
     let closing = false;
+    let exitTimer = 0;
     const finish = () => {
       if (closing) return;
       closing = true;
+      window.clearTimeout(exitTimer);
       onCloseRef.current();
     };
     const playOut = () => {
       if (closing) return;
+      // Mark it immediately so a second Escape, or cancel plus keydown, cannot
+      // start another fade that cancels this one before onfinish.
+      closing = true;
       const animation = fadeOut(dialog, resolvedRef.current);
-      if (!animation) {
+      const duration = (resolvedRef.current === 'reduced' ? 80 : MOTION.exit) + 40;
+      let settled = false;
+      const shut = () => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(exitTimer);
         if (dialog.open) dialog.close();
-        finish();
-        return;
-      }
-      animation.onfinish = () => {
-        if (dialog.open) dialog.close();
-        finish();
+        onCloseRef.current();
       };
+      // onfinish is skipped when the exit animation is cancelled. The timer
+      // still closes the dialog, including when Escape never reaches `cancel`.
+      exitTimer = window.setTimeout(shut, animation ? duration : 0);
+      if (animation) animation.onfinish = shut;
     };
     closeRef.current = playOut;
     const onCancel = (event: Event) => {
       event.preventDefault();
       playOut();
     };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      playOut();
+    };
     dialog.addEventListener('cancel', onCancel);
+    dialog.addEventListener('keydown', onKeyDown);
     dialog.addEventListener('close', finish);
     return () => {
+      window.clearTimeout(exitTimer);
       dialog.removeEventListener('cancel', onCancel);
+      dialog.removeEventListener('keydown', onKeyDown);
       dialog.removeEventListener('close', finish);
       if (dialog.open) dialog.close();
     };
@@ -81,7 +100,7 @@ export function DetailDialog({
           {title}
           {meta ? <div className={styles.headMetaSlot}>{meta}</div> : null}
         </div>
-        <button type="button" className={styles.close} data-glass="still" onClick={() => closeRef.current()}>Close</button>
+        <button ref={closeButtonRef} type="button" className={styles.close} data-glass="still" onClick={() => closeRef.current()}>Close</button>
       </div>
       <div className={styles.body}>{children}</div>
     </dialog>

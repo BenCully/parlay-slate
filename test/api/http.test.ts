@@ -163,6 +163,49 @@ test('reads do not call the network and legacy text is not parsed into a price',
   }
 });
 
+test('a missing page is 404 html and the favicon is served', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'parlay-static-'));
+  const web = join(root, 'web');
+  await mkdir(join(web, 'assets'), { recursive: true });
+  await mkdir(join(root, 'runs'), { recursive: true });
+  await writeFile(join(web, 'index.html'), '<!doctype html><title>Parlay Slate</title><div id="root"></div>');
+  await writeFile(join(web, 'favicon.svg'), '<svg xmlns="http://www.w3.org/2000/svg"></svg>');
+  await writeFile(join(web, 'apple-touch-icon.png'), Buffer.from('not-a-real-png'));
+  const previous = process.env.TYPESAFE_API_KEY;
+  process.env.TYPESAFE_API_KEY = SECRET;
+  const app = await createApp({ dataRoot: root, webRoot: web, engine: 'fake', heartbeatMs: 1000 });
+  await app.listen({ host: '127.0.0.1', port: 0 });
+  const address = app.server.address();
+  const port = address && typeof address === 'object' ? address.port : 0;
+  const base = `http://127.0.0.1:${port}`;
+  const headers = { host: `127.0.0.1:${port}` };
+  try {
+    const icon = await fetch(`${base}/favicon.svg`, { headers });
+    assert.equal(icon.status, 200);
+    assert.match(icon.headers.get('content-type') ?? '', /image\/svg\+xml/);
+    const touch = await fetch(`${base}/apple-touch-icon.png`, { headers });
+    assert.equal(touch.status, 200);
+    assert.match(touch.headers.get('content-type') ?? '', /image\/png/);
+    const home = await fetch(`${base}/runs`, { headers });
+    assert.equal(home.status, 200);
+    assert.match(await home.text(), /Parlay Slate/);
+    const slash = await fetch(`${base}/runs/`, { headers });
+    assert.equal(slash.status, 200);
+    const missing = await fetch(`${base}/does-not-exist`, { headers });
+    assert.equal(missing.status, 404);
+    assert.match(missing.headers.get('content-type') ?? '', /text\/html/);
+    assert.match(await missing.text(), /Parlay Slate/);
+    const script = await fetch(`${base}/missing.js`, { headers });
+    assert.equal(script.status, 404);
+    assert.match(script.headers.get('content-type') ?? '', /text\/plain/);
+  } finally {
+    await app.close();
+    if (previous == null) delete process.env.TYPESAFE_API_KEY;
+    else process.env.TYPESAFE_API_KEY = previous;
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test('a submission key starts one fake run and a repeat does not start another', async () => {
   const server = await listen();
   try {

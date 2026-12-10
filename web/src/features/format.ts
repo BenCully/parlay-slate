@@ -8,6 +8,57 @@ export function actionClass(action: string | null | undefined) {
   return 'pass';
 }
 
+const ACTION_WORDS: Record<string, string> = {
+  take: 'Take',
+  lean: 'Lean',
+  pass: 'Pass',
+  dropped: 'Pass',
+  'no-call': 'No call',
+  'no-line': 'No call',
+};
+
+const PRINTED_ACTION = /^(?:take|ready|lean|review|pass|dropped|no[ .-]?(?:call|line))\b/i;
+
+/** The word a stored decision string should show. Ready is Take. Review is Lean. */
+export function printedAction(text: string) {
+  const id = legacyActionId(text);
+  if (!id) return text;
+  const word = ACTION_WORDS[id] ?? text;
+  const rest = text.trim().replace(PRINTED_ACTION, '').trim();
+  return rest ? `${word} ${rest}` : word;
+}
+
+/**
+ * One action word for the table and the dialog. Structured rows follow `action`.
+ * The number stays the stored text, so the 0.80 three-decimal rule is unchanged.
+ * The dialog can keep why a Pass was dropped and why a No call had no line.
+ */
+export function displayActionLabel(row: RowDto, options?: { detail?: boolean }) {
+  if (row.legacy) return printedAction(row.decisionText);
+  const word = ACTION_WORDS[row.action] ?? row.actionLabel;
+  const number = row.actionLabel.match(/(\d+\.\d+)\s*$/)?.[1] ?? '';
+  if (options?.detail && row.action === 'dropped') {
+    return number ? `Pass · dropped at rerank ${number}` : 'Pass · dropped at rerank';
+  }
+  if (options?.detail && row.action === 'no-line') return 'No call · no line';
+  return number ? `${word} ${number}` : word;
+}
+
+function signedPoint(point: number) {
+  const text = point.toFixed(1);
+  return point > 0 ? `+${text}` : text;
+}
+
+/** Market cell text. A spread names the team and the signed number. */
+export function marketLine(row: RowDto) {
+  if (row.legacy) return row.marketText || 'Not recorded';
+  const missing = missingPropLine(row);
+  if (missing) return missing;
+  if (row.market === 'spread' && row.point != null) return `${row.team} ${signedPoint(row.point)}`;
+  const line = row.point == null ? row.side : `${row.side ?? ''} ${row.point}`.trim();
+  return [row.market === 'prop' ? null : row.market, line].filter(Boolean).join(' ') || 'Not recorded';
+}
+
 export function rowTitle(row: RowDto) {
   if (row.legacy) return [row.team, row.player].filter(Boolean).join(' · ');
   return row.player ? `${row.player} · ${row.team}` : row.matchup;
@@ -77,6 +128,18 @@ export function savedClock(value: string, timeZone = 'America/New_York') {
   }).format(date);
 }
 
+/** Clock only, for a card that already shows the day. */
+export function savedTime(value: string, timeZone = 'America/New_York') {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZoneName: 'short',
+  }).format(date);
+}
+
 /** Kickoff for a row, in the display zone. Legacy rows keep their stored text. */
 export function kickoffText(row: RowDto, timeZone = displayTimeZone()): string {
   if (row.legacy) return row.dateText || 'Not recorded';
@@ -101,15 +164,15 @@ export function rowAction(row: RowDto) {
 
 export function rowDetail(row: RowDto) {
   if (row.legacy) return [row.dateText, row.marketText, row.lineText].filter(Boolean).join(' · ');
-  const line = row.point == null ? row.side : `${row.side ?? ''} ${row.point}`.trim();
-  return [kickoffText(row), row.market, line, row.priceText, row.book].filter(Boolean).join(' · ');
+  const line = row.market === 'spread' && row.point != null ? marketLine(row) : row.point == null ? row.side : `${row.side ?? ''} ${row.point}`.trim();
+  return [kickoffText(row), row.market === 'spread' ? null : row.market, line, row.priceText, row.book].filter(Boolean).join(' · ');
 }
 
 export function matchesQuery(row: RowDto, query: string) {
   if (!query) return true;
   const haystack = row.legacy
-    ? `${row.team} ${row.player ?? ''} ${row.decisionText} ${row.slipText} ${row.commentText}`
-    : `${row.team} ${row.player ?? ''} ${row.matchup} ${row.slip} ${row.comment} ${row.actionLabel}`;
+    ? `${row.team} ${row.player ?? ''} ${row.decisionText} ${printedAction(row.decisionText)} ${row.slipText} ${row.commentText}`
+    : `${row.team} ${row.player ?? ''} ${row.matchup} ${row.slip} ${row.comment} ${row.actionLabel} ${displayActionLabel(row)}`;
   return haystack.toLowerCase().includes(query.toLowerCase());
 }
 
@@ -128,6 +191,7 @@ const LEGACY_ACTIONS: [RegExp, string][] = [
   [/^(take|ready)\b/i, 'take'],
   [/^(lean|review)\b/i, 'lean'],
   [/^(no[ .-]?(call|line))\b/i, 'no-call'],
+  [/^dropped\b/i, 'dropped'],
   [/^pass\b/i, 'pass'],
 ];
 

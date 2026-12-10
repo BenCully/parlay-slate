@@ -112,7 +112,6 @@ export function ComparePage() {
           style={{ transition: `opacity ${MOTION.filter}ms var(--ease-out)` }}
         >
           {query.data.inputMismatch.map((line) => <p key={line}>{line}</p>)}
-          {query.data.inputMismatch.map((line) => <p key={line}>{line}</p>)}
           <p className={styles.agreement}>{agreementText(query.data.agreement)}</p>
           <div className={styles.list}>
             {visible.map((group) => (

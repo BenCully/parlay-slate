@@ -10,7 +10,7 @@ import { mapPool } from '../slate/pool.js';
 import { formatConfidence } from '../slate/board.js';
 import { actionFromVerdict, decisionRecord } from '../slate/records.js';
 import { DECISION_PROMPT_VERSION, decisionModel } from '../decisions/judge.js';
-import type { SavedDecision, SavedTeamMark, SourceCoverage } from '../shared/saved-slate.js';
+import type { DecisionAction, SavedDecision, SavedTeamMark, SourceCoverage } from '../shared/saved-slate.js';
 import { kickoffCell } from '../slate/window.js';
 import type { PlayerRef } from '../espn/players.js';
 
@@ -64,7 +64,17 @@ type Posted = {
   book: string;
 };
 
-type Brief = { evidence: string; blurb: string; observedAt: string; injury: InjuryReading };
+type Brief = {
+  evidence: string;
+  blurb: string;
+  observedAt: string;
+  injury: InjuryReading;
+  /** Logged games behind the sentence. Null when ESPN had no log. */
+  sampleGames: number | null;
+};
+
+/** A take needs this many prior games. Fewer logged games stay a lean. Ben can change it. */
+export const PROP_MIN_SAMPLE_GAMES = 3;
 
 /** One injury lookup sentence. Only a successful, relevant lookup may read as
  *  clean health; a failed or unmatched report says the status is unknown (R02). */
@@ -283,7 +293,7 @@ export type PropProfile = {
     phrase: string,
     /** Kickoff instant; log rows at or after it are excluded (R03). */
     cutoff?: number,
-  ) => Promise<(side: 'over' | 'under' | 'yes', point: number | null) => string>;
+  ) => Promise<(side: 'over' | 'under' | 'yes', point: number | null) => { text: string; games: number | null }>;
   allowOneSide?: boolean;
   teamShort?: (name: string) => Promise<string | null>;
   /** ESPN id, abbreviation, and logo href. Opening a saved slate does not call this. */
@@ -319,8 +329,8 @@ function support(check: PropCheck) {
 function sideLabel(check: PropCheck | undefined) {
   if (!check) return 'No call';
   const confidence = formatConfidence(check.confidence);
-  if (check.verdict === 'supported' && check.status === 'ready') return `Ready ${confidence}`;
-  if (check.verdict === 'supported') return `Review ${confidence}`;
+  if (check.verdict === 'supported' && check.status === 'ready') return `Take ${confidence}`;
+  if (check.verdict === 'supported') return `Lean ${confidence}`;
   return `Pass ${confidence}`;
 }
 
@@ -500,12 +510,14 @@ async function describe(player: PlayerRef, info: MarketInfo, side: 'over' | 'und
   const place = home ? 'at home' : 'on the road';
   const when = kickoffLabel(commence);
   const health = injurySentence(player.name, team, injury);
-  const blurb = `${health} ${stat(side, point)}`;
+  const line = stat(side, point);
+  const blurb = `${health} ${line.text}`;
   return {
     blurb,
     evidence: `${player.name} (${player.pos || 'player'}), ${team}, ${place} against ${opponent}, ${when}. ${blurb}`,
     observedAt: new Date().toISOString(),
     injury,
+    sampleGames: line.games,
   };
 }
 
@@ -762,6 +774,36 @@ async function propMarks(groups: Built[][], profile: PropProfile) {
   return marks;
 }
 
+function sampleSentence(games: number) {
+  const word = games === 1 ? 'game' : 'games';
+  return `Only ${games} prior ${word} in the ESPN log; a take needs at least ${PROP_MIN_SAMPLE_GAMES}, so this is a lean.`;
+}
+
+/** A supported verify at 0.80 stays a lean when the log is shorter than the sample gate.
+ *  Verdict and confidence are left as Verify returned them. */
+export function applySampleGate(input: {
+  sampleGames: number | null | undefined;
+  action: DecisionAction;
+  label: string;
+  slip: string;
+  eligibility: string;
+  comment: string;
+}) {
+  const games = input.sampleGames;
+  if (games == null || games <= 0 || games >= PROP_MIN_SAMPLE_GAMES || input.action !== 'take') return input;
+  const sentence = sampleSentence(games);
+  const label = /^Lean\b/.test(input.label) ? input.label : input.label.replace(/^Take\b/, 'Lean').replace(/^Ready\b/, 'Lean');
+  const slip = /^Lean\b/.test(input.slip) ? input.slip : input.slip.replace(/^Take\b/, 'Lean');
+  return {
+    ...input,
+    action: 'lean' as const,
+    label,
+    slip,
+    eligibility: input.eligibility.includes(sentence) ? input.eligibility : `${input.eligibility} ${sentence}`.trim(),
+    comment: input.comment.includes(sentence) ? input.comment : input.comment ? `${input.comment} ${sentence}` : sentence,
+  };
+}
+
 function propDecision(
   row: Built,
   verdicts: Map<string, PropCheck>,
@@ -846,6 +888,14 @@ function propDecision(
   const chosenId = row.kind === 'single' ? row.id : underWins ? row.underId : row.overId;
   const chosenBrief = row.kind === 'single' ? row.brief : underWins ? row.underBrief : row.overBrief;
   const observedAt = chosenBrief.observedAt;
+  const gated = applySampleGate({
+    sampleGames: chosenBrief.sampleGames,
+    action: active ? actionFromVerdict(active.verdict, active.status, false, false, false) : 'no-call',
+    label: painted[4] ?? 'No call',
+    slip: painted[5] ?? 'Pass',
+    eligibility: gateSentence(active, thingFor(row.info, side)),
+    comment: painted[6] ?? '',
+  });
   return decisionRecord({
     id: chosenId,
     eventId: row.kind === 'single' ? row.id.split(':')[0] ?? '' : row.overId.split(':')[0] ?? '',
@@ -860,14 +910,14 @@ function propDecision(
     book: row.book,
     americanPrice: price,
     implied: implied(price),
-    action: active ? actionFromVerdict(active.verdict, active.status, false, false, false) : 'no-call',
-    actionLabel: painted[4] ?? 'No call',
-    slip: painted[5] ?? 'Pass',
-    comment: painted[6] ?? '',
+    action: gated.action,
+    actionLabel: gated.label,
+    slip: gated.slip,
+    comment: gated.comment,
     relevance: null,
     verdict: active?.verdict ?? null,
     confidence: active?.confidence ?? null,
-    eligibility: gateSentence(active, thingFor(row.info, side)),
+    eligibility: gated.eligibility,
     evidence: row.kind === 'single' ? row.brief.evidence : underWins ? row.underBrief.evidence : row.overBrief.evidence,
     warning: injuryWarningOf(chosenBrief.injury),
     ...prov,
@@ -904,27 +954,43 @@ function paint(row: Built, verdicts: Map<string, PropCheck>, shorts: Map<string,
     const side: SideName = underWins ? 'Under' : 'Over';
     const price = underWins ? row.underPrice : row.overPrice;
     const check = underWins ? under : over;
-    const blurb = underWins ? row.underBrief.blurb : row.overBrief.blurb;
+    const brief = underWins ? row.underBrief : row.overBrief;
+    const gated = applySampleGate({
+      sampleGames: brief.sampleGames,
+      action: check ? actionFromVerdict(check.verdict, check.status, false, false, false) : 'no-call',
+      label: sideLabel(check),
+      slip: slipText(row.player.name, row.info, side, row.point, price, check),
+      eligibility: '',
+      comment: comment(row, side, row.point, price, check, false, brief.blurb, shorts),
+    });
     return [
       team,
       when,
       row.player.name,
       lineText(row.info.label, side, row.point, price),
-      sideLabel(check),
-      slipText(row.player.name, row.info, side, row.point, price, check),
-      comment(row, side, row.point, price, check, false, blurb, shorts),
+      gated.label,
+      gated.slip,
+      gated.comment,
     ];
   }
   const check = verdicts.get(row.id);
   const chance = row.extra ? ` Priced at ${(row.implied * 100).toFixed(1)}%, the extra stat for the ${team}.` : '';
+  const gated = applySampleGate({
+    sampleGames: row.brief.sampleGames,
+    action: check ? actionFromVerdict(check.verdict, check.status, false, false, false) : 'no-call',
+    label: sideLabel(check),
+    slip: slipText(row.player.name, row.info, row.side, row.point, row.price, check),
+    eligibility: '',
+    comment: `${comment(row, row.side, row.point, row.price, check, row.extra, row.brief.blurb, shorts)}${chance}`,
+  });
   return [
     team,
     when,
     row.player.name,
     lineText(row.info.label, row.side, row.point, row.price),
-    sideLabel(check),
-    slipText(row.player.name, row.info, row.side, row.point, row.price, check),
-    `${comment(row, row.side, row.point, row.price, check, row.extra, row.brief.blurb, shorts)}${chance}`,
+    gated.label,
+    gated.slip,
+    gated.comment,
   ];
 }
 

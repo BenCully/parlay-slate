@@ -413,4 +413,34 @@ describe('Parlay intelligence', () => {
     expect((await screen.findByRole('alert')).textContent ?? '').toMatch(/FanDuel link/);
     expect(screen.getAllByText(/Kansas City Chiefs/).length).toBeGreaterThan(0);
   });
+
+  it('leaves the deleted slip and does not request it again', async () => {
+    const user = userEvent.setup();
+    api.bootstrap.mockResolvedValue(caps);
+    api.listParlaySlips.mockResolvedValue({
+      slips: [
+        { slipId: slip.slipId, book: 'hardrock', bookLabel: 'Hard Rock Bet', legCount: 1, pricedCount: 1, createdAt: slip.createdAt, updatedAt: slip.updatedAt, analyzed: false, headline: 'One priced leg.' },
+      ],
+    });
+    api.getParlaySlip.mockResolvedValue({ slip, analysis: null });
+    api.deleteParlaySlip.mockResolvedValue(undefined);
+    renderPage(`/parlay-intelligence/${slip.slipId}`);
+    expect((await screen.findAllByText(/Kansas City Chiefs/)).length).toBeGreaterThan(0);
+    expect(api.getParlaySlip).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: 'Delete Hard Rock Bet 1 leg' }));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(await screen.findByLabelText('Share link')).toBeTruthy();
+    expect(api.getParlaySlip).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('That saved slip could not be opened.')).toBeNull();
+  });
+
+  it('says a missing slip was deleted', async () => {
+    api.bootstrap.mockResolvedValue(caps);
+    api.listParlaySlips.mockResolvedValue({ slips: [] });
+    api.getParlaySlip.mockRejectedValue(Object.assign(new Error('missing'), { code: 'SLIP_NOT_FOUND', status: 404 }));
+    renderPage(`/parlay-intelligence/${slip.slipId}`);
+    expect(await screen.findByText(/This slip was deleted/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Back to Parlay intelligence' }).getAttribute('href')).toBe('/parlay-intelligence');
+    expect(screen.queryByText('That saved slip could not be opened.')).toBeNull();
+  });
 });

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigationType } from 'react-router-dom';
 import type { CapabilitiesDto, RunSummaryDto } from '../../../../shared/contracts.js';
 import { Button, ButtonLink } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
@@ -12,11 +12,23 @@ import { SlateView } from '../SlateView';
 import { RunProgressPanel } from '../runs/RunProgress';
 import { useRunEvents, type RunProgressSnapshot } from '../runs/use-run-events';
 import { cleanedParams, paramsForSport, selectionFromParams, setParam } from './params';
+import { useSlateParams } from './use-slate-params';
 
 const LIVE = new Set(['starting', 'running', 'cancelling']);
+/** A live job id. A `file_` id is a saved snapshot and is still readable. */
+const RUN_ID = /^run_[0-9a-f]{32}$/;
+const FILE_ID = /^file_[0-9a-f]{24}$/;
 
 export function slateNotReady(error: unknown) {
   return error instanceof ApiError && error.code === 'SLATE_NOT_READY';
+}
+
+export function runNotFound(error: unknown) {
+  return error instanceof ApiError && error.code === 'RUN_NOT_FOUND';
+}
+
+function readableRunId(runId: string) {
+  return RUN_ID.test(runId) || FILE_ID.test(runId);
 }
 
 function waitingCopy(progress: RunProgressSnapshot): RunProgressSnapshot {
@@ -67,16 +79,36 @@ export function NoSlate({ caps }: { caps: CapabilitiesDto }) {
   );
 }
 
+function RunNotFound() {
+  return (
+    <EmptyState
+      title="Run not found"
+      heading="h1"
+      action={(
+        <div className={shell.actions}>
+          <ButtonLink to="/runs">All runs</ButtonLink>
+          <ButtonLink to="/runs/new">New run</ButtonLink>
+        </div>
+      )}
+    >
+      <p>No saved run uses that id.</p>
+    </EmptyState>
+  );
+}
+
 export function SlateRoute({ runId, serverTime }: { runId: string; serverTime?: string }) {
   // Kickoffs are fetched Eastern and formatted in the browser, so the viewer's
   // zone is the browser's, not the server process zone.
   const local = localStorage.getItem('parlay-time') === 'local';
   const queryClient = useQueryClient();
-  const [params, setParams] = useSearchParams();
+  const navigationType = useNavigationType();
+  const { params, update, pendingRef } = useSlateParams();
+  const knownId = readableRunId(runId);
   const query = useQuery({
     queryKey: ['slate', runId],
     queryFn: () => slate(runId, 'et'),
-    retry: (count, error) => !slateNotReady(error) && count < 1,
+    enabled: knownId,
+    retry: (count, error) => !slateNotReady(error) && !runNotFound(error) && count < 1,
     retryDelay: 0,
     refetchInterval: (current) => {
       if (current.state.data || !slateNotReady(current.state.error)) return false;
@@ -89,7 +121,8 @@ export function SlateRoute({ runId, serverTime }: { runId: string; serverTime?: 
   const summary = useQuery({
     queryKey: ['run', runId],
     queryFn: () => runSummary(runId),
-    enabled: !query.data && /^run_/.test(runId),
+    enabled: RUN_ID.test(runId) && !query.data && !runNotFound(query.error),
+    retry: (count, error) => !runNotFound(error) && count < 1,
     refetchInterval: (current) => {
       const status = current.state.data?.status;
       return status && LIVE.has(status) ? 2000 : false;
@@ -101,7 +134,7 @@ export function SlateRoute({ runId, serverTime }: { runId: string; serverTime?: 
   // A refetch clears the slate error until it settles, so the wait reads the run
   // summary instead; otherwise the skeleton flashes over the panel every poll.
   const working = !query.data && !hardSlateError && (summary.isFetching || LIVE.has(runStatus));
-  const events = useRunEvents(runId, (slateLive || LIVE.has(runStatus)) && /^run_/.test(runId));
+  const events = useRunEvents(runId, (slateLive || LIVE.has(runStatus) || pendingBoard) && RUN_ID.test(runId));
   const cancel = useMutation({
     mutationFn: () => cancelRun(runId),
     onSuccess: () => {
@@ -111,15 +144,44 @@ export function SlateRoute({ runId, serverTime }: { runId: string; serverTime?: 
     },
   });
 
+  const urlQuery = params.get('q') ?? '';
+  const [draftQuery, setDraftQuery] = useState(urlQuery);
+  const draftRef = useRef(draftQuery);
+  const queryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The field keeps every keystroke. The URL follows, and Back/Forward is the
+  // only time the URL writes back over the field.
+  useEffect(() => {
+    if (navigationType !== 'POP') return;
+    if (queryTimer.current) clearTimeout(queryTimer.current);
+    draftRef.current = urlQuery;
+    setDraftQuery(urlQuery);
+  }, [navigationType, urlQuery]);
+  useEffect(() => () => {
+    if (queryTimer.current) clearTimeout(queryTimer.current);
+  }, []);
+
   useEffect(() => {
     if (!query.data) return;
+    // A newer tab click is still in flight. Cleaning the stale router params
+    // would put the previous sport back.
+    if (pendingRef.current != null && pendingRef.current !== params.toString()) return;
     const cleaned = cleanedParams(params, query.data.sports);
-    if (cleaned.changed) setParams(cleaned.next, { replace: true });
-  }, [params, query.data, setParams]);
+    if (cleaned.changed) update(() => cleaned.next, { replace: true });
+  }, [params, query.data, update, pendingRef]);
+
+  function writeQuery(value: string) {
+    draftRef.current = value;
+    setDraftQuery(value);
+    if (queryTimer.current) clearTimeout(queryTimer.current);
+    const commit = () => update((current) => setParam(current, 'q', draftRef.current), { replace: true });
+    if (!value) commit();
+    else queryTimer.current = setTimeout(commit, 150);
+  }
 
   const cancelError = cancel.error instanceof Error ? cancel.error.message : '';
   const onCancel = () => cancel.mutate();
 
+  if (!knownId) return <RunNotFound />;
   if (working || (pendingBoard && query.isFetching)) {
     return (
       <RunLoading
@@ -155,6 +217,7 @@ export function SlateRoute({ runId, serverTime }: { runId: string; serverTime?: 
   if (query.error instanceof ApiError && query.error.code === 'SAVED_DATA_INVALID') {
     return <p className={shell.error} role="alert">This saved file is corrupt and was not shown as a slate.</p>;
   }
+  if (runNotFound(query.error)) return <RunNotFound />;
   if (!query.data) return <Retry label="The slate could not be read." onRetry={() => void query.refetch()} />;
 
   const data = query.data;
@@ -178,16 +241,16 @@ export function SlateRoute({ runId, serverTime }: { runId: string; serverTime?: 
         sport={selected.label}
         league={selected.league?.label ?? ''}
         view={selected.view}
-        query={params.get('q') ?? ''}
+        query={draftQuery}
         action={params.get('action') ?? ''}
         zoneLabel={zoneLabel}
         serverTime={serverTime}
         actions={<ButtonLink to="/runs/new">New run</ButtonLink>}
-        onSport={(value) => setParams(paramsForSport(params, data.sports, value))}
-        onLeague={(value) => setParams(setParam(params, 'league', value))}
-        onView={(value) => setParams(setParam(params, 'view', value))}
-        onQuery={(value) => setParams(setParam(params, 'q', value))}
-        onAction={(value) => setParams(setParam(params, 'action', value))}
+        onSport={(value) => update((current) => paramsForSport(current, data.sports, value))}
+        onLeague={(value) => update((current) => setParam(current, 'league', value))}
+        onView={(value) => update((current) => setParam(current, 'view', value))}
+        onQuery={writeQuery}
+        onAction={(value) => update((current) => setParam(current, 'action', value))}
       />
     </section>
   );

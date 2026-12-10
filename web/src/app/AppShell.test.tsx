@@ -69,6 +69,7 @@ describe('Page title', () => {
     expect(pageTitle('/compare')).toBe('Compare');
     expect(pageTitle('/saved-odds')).toBe('Saved odds');
     expect(pageTitle('/settings')).toBe('Settings');
+    expect(pageTitle('/does-not-exist')).toBe('Page not found');
   });
 
   it('writes the title into the document', async () => {
