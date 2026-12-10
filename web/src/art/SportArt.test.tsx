@@ -11,7 +11,8 @@ describe('SportEmblem', () => {
     const art = view.container.querySelector('svg');
     expect(art?.getAttribute('data-sport-illustration')).toBe(sport);
     expect(art?.getAttribute('data-scene-mode')).toBe('sport');
-    expect(art?.getAttribute('role')).toBe('img');
+    expect(art?.getAttribute('aria-hidden')).toBe('true');
+    expect(art?.getAttribute('role')).toBeNull();
     expect(view.container.querySelector('canvas')).toBeNull();
   });
 

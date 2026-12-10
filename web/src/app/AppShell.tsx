@@ -123,11 +123,29 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => bindSheen(document), []);
 
   // The rail becomes the phone bar on narrow windows; sticky heads sit below it.
+  // Desktop does not publish --rail-h. That height is the whole sidebar, and
+  // scroll-padding would use it to jump focus.
   const railRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const rail = railRef.current;
-    if (!rail) return;
-    return observeRailHeight(rail);
+    if (!rail || typeof window.matchMedia !== 'function') return undefined;
+    const media = window.matchMedia('(max-width: 799px)');
+    let stop = () => {};
+    const apply = () => {
+      stop();
+      if (!media.matches) {
+        document.documentElement.style.removeProperty('--rail-h');
+        stop = () => {};
+        return;
+      }
+      stop = observeRailHeight(rail);
+    };
+    apply();
+    media.addEventListener('change', apply);
+    return () => {
+      media.removeEventListener('change', apply);
+      stop();
+    };
   }, []);
 
   // The busy banner reads activeRunId from bootstrap. While a run is active, a

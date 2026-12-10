@@ -11,13 +11,10 @@
 }
 
 .rail {
-  position: sticky;
-  top: 0;
   z-index: 4;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  align-self: start;
   height: auto;
   max-height: 100dvh;
   min-height: 0;
@@ -28,6 +25,14 @@
     calc(20px + env(safe-area-inset-bottom, 0px))
     max(12px, env(safe-area-inset-left, 0px));
   overflow: auto;
+}
+
+/* [data-pane] sets position: relative later, at the same specificity as .rail.
+   The child combinator wins so the desktop sidebar stays on screen. */
+.shell > .rail {
+  position: sticky;
+  top: 0;
+  align-self: start;
 }
 
 .brandRow {
@@ -154,7 +159,6 @@
   height: 100%;
 }
 
-.railCanvas,
 .railStill {
   position: absolute;
   inset: 0;

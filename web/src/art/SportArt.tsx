@@ -37,16 +37,11 @@ export function SportEmblem({
 }) {
   const id = useId().replace(/:/g, '');
   const accent = mode === 'sport' ? ACCENT[sport] : INK.mint;
-  const label = mode === 'empty'
-    ? 'Empty illustration'
-    : mode === 'ticket'
-      ? 'Ticket illustration'
-      : `${WORD[sport]} illustration`;
   return (
     <svg
       viewBox="0 0 640 360"
-      role="img"
-      aria-label={label}
+      aria-hidden="true"
+      focusable="false"
       data-sport-illustration={sport}
       data-scene-mode={mode}
       preserveAspectRatio="xMidYMid meet"

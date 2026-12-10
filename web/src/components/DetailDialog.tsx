@@ -32,7 +32,19 @@ export function DetailDialog({
     if (!open || !dialog) return undefined;
     if (!dialog.open) dialog.showModal();
     const scrollY = window.scrollY;
-    document.documentElement.classList.add('dialog-open');
+    const root = document.documentElement;
+    const body = document.body;
+    const scrollbarGap = Math.max(0, window.innerWidth - root.clientWidth);
+    const previousPadding = body.style.paddingRight;
+    root.classList.add('dialog-open');
+    // overflow: hidden does not stop a wheel over the dialog in Chromium.
+    // Pinning the body keeps the page where it was, and the padding replaces
+    // a classic scrollbar so the board does not widen behind the dialog.
+    body.style.position = 'fixed';
+    body.style.top = `-${scrollY}px`;
+    body.style.left = '0';
+    body.style.right = '0';
+    if (scrollbarGap > 0) body.style.paddingRight = `${scrollbarGap}px`;
     closeButtonRef.current?.focus();
     fadeRise(dialog, resolvedRef.current);
     let closing = false;
@@ -78,7 +90,12 @@ export function DetailDialog({
     dialog.addEventListener('close', finish);
     return () => {
       window.clearTimeout(exitTimer);
-      document.documentElement.classList.remove('dialog-open');
+      body.style.position = '';
+      body.style.top = '';
+      body.style.left = '';
+      body.style.right = '';
+      body.style.paddingRight = previousPadding;
+      root.classList.remove('dialog-open');
       window.scrollTo(0, scrollY);
       dialog.removeEventListener('cancel', onCancel);
       dialog.removeEventListener('keydown', onKeyDown);

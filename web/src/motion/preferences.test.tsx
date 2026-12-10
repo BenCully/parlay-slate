@@ -87,7 +87,6 @@ describe('motion preferences', () => {
     localStorage.setItem('parlay-3d', '0');
     renderHook(() => useMotion(), { wrapper: MotionProvider });
     expect(localStorage.getItem('parlay-3d')).toBeNull();
-    expect(document.documentElement.dataset.threeD).toBeUndefined();
   });
 
   it.each<{

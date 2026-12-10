@@ -10,7 +10,24 @@ import { observeRailHeight } from './rail-height';
 type Entry = { contentRect: { height: number } };
 type Cb = (entries: Entry[]) => void;
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  Reflect.deleteProperty(window, 'matchMedia');
+  document.documentElement.style.removeProperty('--rail-h');
+});
+
+function installMatchMedia(matches: boolean) {
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    writable: true,
+    value: () => ({
+      matches,
+      media: '(max-width: 799px)',
+      addEventListener() {},
+      removeEventListener() {},
+    }),
+  });
+}
 
 describe('rail height', () => {
   it('measures the rail into --rail-h and keeps it in step with resizes', () => {
@@ -35,7 +52,8 @@ describe('rail height', () => {
     expect(document.documentElement.style.getPropertyValue('--rail-h')).toBe('');
   });
 
-  it('AppShell wires the rail to the observer', () => {
+  it('AppShell wires the rail to the observer only while it is the phone bar', () => {
+    installMatchMedia(true);
     const observers: Cb[] = [];
     (globalThis as { ResizeObserver?: unknown }).ResizeObserver = class {
       constructor(cb: Cb) { observers.push(cb); }
@@ -55,6 +73,26 @@ describe('rail height', () => {
     expect(observers.length).toBeGreaterThan(0);
     observers[observers.length - 1]?.([{ contentRect: { height: 96 } }]);
     expect(document.documentElement.style.getPropertyValue('--rail-h')).toBe('96px');
+    delete (globalThis as { ResizeObserver?: unknown }).ResizeObserver;
+  });
+
+  it('leaves --rail-h unset when the rail is the desktop sidebar', () => {
+    installMatchMedia(false);
+    (globalThis as { ResizeObserver?: unknown }).ResizeObserver = class {
+      observe() {}
+      disconnect() {}
+    };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MotionProvider>
+          <MemoryRouter>
+            <AppShell>{null}</AppShell>
+          </MemoryRouter>
+        </MotionProvider>
+      </QueryClientProvider>,
+    );
+    expect(document.documentElement.style.getPropertyValue('--rail-h')).toBe('');
     delete (globalThis as { ResizeObserver?: unknown }).ResizeObserver;
   });
 });
