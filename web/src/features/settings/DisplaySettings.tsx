@@ -17,7 +17,7 @@ export function SettingsPage() {
   return (
     <section>
       <h1 className={shell.pageTitle}>Settings</h1>
-      <p className={shell.help}>This page does not call a book or a model, and it does not edit server credentials or the terminal settings file.</p>
+      <p className={`${shell.help} ${styles.intro}`}>This page does not call a book or a model, and it does not edit server credentials or the terminal settings file.</p>
       <div className={styles.groups}>
         <section className={styles.group} data-pane="">
           <h2>Display</h2>
@@ -44,15 +44,9 @@ export function SettingsPage() {
             ]}
             onChange={(value) => motion.setSetting(value as MotionSetting)}
           />
-          <div className={styles.checks}>
-            <label className={shell.check}>
-              <input type="checkbox" checked={motion.threeD} onChange={(event) => motion.setThreeD(event.target.checked)} />
-              3D visuals
-            </label>
-          </div>
           <div className={styles.pauseRow}>
             <Button variant="ghost" aria-pressed={motion.paused} onClick={motion.togglePaused}>{motion.paused ? 'Paused' : 'Pause'}</Button>
-            <p className={shell.help}>Pause stops the moving highlights and the 3D scene for this visit. It does not stop a run. Press it again to turn them back on.</p>
+            <p className={shell.help}>Pause stops the moving highlights for this visit. It does not stop a run. Press it again to turn them back on.</p>
           </div>
         </section>
         <section className={styles.group} data-pane="">

@@ -79,6 +79,8 @@ test('rapid tabs, search, escape, and an empty ticket scene stay in step', async
 
   await page.getByRole('tab', { name: 'NCAA' }).click();
   await page.getByRole('tab', { name: 'Tickets' }).click();
-  await expect(page.getByRole('region', { name: 'Sport showcase' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Play intro' })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'FOOTBALL illustration' })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Empty illustration' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play intro' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Show 3D preview' })).toHaveCount(0);
 });

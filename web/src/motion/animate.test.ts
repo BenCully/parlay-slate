@@ -84,7 +84,7 @@ describe('fadeRise and fadeOut', () => {
       duration: MOTION.enter,
       delay: 40,
       easing: EASE_OUT,
-      fill: 'both',
+      fill: 'backwards',
     });
 
     const reduced = document.createElement('div');
@@ -95,7 +95,7 @@ describe('fadeRise and fadeOut', () => {
     expect(reducedTrack.calls[0]?.options).toMatchObject({
       duration: motionMs(160, 'reduced'),
       easing: 'linear',
-      fill: 'both',
+      fill: 'backwards',
     });
     expect(reducedTrack.calls[0]?.options.delay).toBeUndefined();
   });

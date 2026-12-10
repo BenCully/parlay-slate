@@ -64,7 +64,7 @@ function LegacyDetail({ row }: { row: Extract<RowDto, { legacy: true }> }) {
         {cells.map((cell) => (
           <div key={cell.column}>
             <dt>{cell.column}</dt>
-            <dd>
+            <dd className={cell.column === 'Slip' ? styles.slipLine : undefined}>
               <span className={styles.wrap}>{cell.column === 'Decision' ? printedAction(cell.value) : cell.value}</span>
               {cell.column === 'Slip' && cell.value ? <CopyButton text={cell.value} label="Copy slip" /> : null}
             </dd>
@@ -131,7 +131,7 @@ function StructuredDetail({ row, league, sport }: { row: Extract<RowDto, { legac
         </div>
         <div>
           <dt>Slip</dt>
-          <dd>
+          <dd className={styles.slipLine}>
             <span className={styles.wrap}>{row.slip || 'Not recorded'}</span>
             <CopyButton text={row.slip} label="Copy slip" />
           </dd>

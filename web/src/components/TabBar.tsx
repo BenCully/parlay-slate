@@ -41,11 +41,23 @@ export function TabBar({
         h: rect.height,
       });
     };
+    if (variant === 'league') return undefined;
     measure();
-    if (typeof ResizeObserver === 'undefined') return undefined;
-    const observer = new ResizeObserver(measure);
-    observer.observe(bar);
-    return () => observer.disconnect();
+    const current = refs.current[selectedIndex];
+    let observer: ResizeObserver | undefined;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(measure);
+      observer.observe(bar);
+      if (current) observer.observe(current);
+    }
+    let cancelled = false;
+    void document.fonts?.ready.then(() => {
+      if (!cancelled) measure();
+    });
+    return () => {
+      cancelled = true;
+      observer?.disconnect();
+    };
   }, [selectedIndex, options, variant]);
 
   function move(index: number) {
@@ -86,7 +98,7 @@ export function TabBar({
         ['--h' as string]: `${box.h}px`,
       }}
     >
-      <span className={markerClass} aria-hidden="true" />
+      {variant === 'league' ? null : <span className={markerClass} aria-hidden="true" />}
       {options.map((option, index) => {
         const selected = option.value === value;
         return (

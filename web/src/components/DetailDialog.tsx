@@ -31,6 +31,8 @@ export function DetailDialog({
     const dialog = ref.current;
     if (!open || !dialog) return undefined;
     if (!dialog.open) dialog.showModal();
+    const scrollY = window.scrollY;
+    document.documentElement.classList.add('dialog-open');
     closeButtonRef.current?.focus();
     fadeRise(dialog, resolvedRef.current);
     let closing = false;
@@ -76,6 +78,8 @@ export function DetailDialog({
     dialog.addEventListener('close', finish);
     return () => {
       window.clearTimeout(exitTimer);
+      document.documentElement.classList.remove('dialog-open');
+      window.scrollTo(0, scrollY);
       dialog.removeEventListener('cancel', onCancel);
       dialog.removeEventListener('keydown', onKeyDown);
       dialog.removeEventListener('close', finish);

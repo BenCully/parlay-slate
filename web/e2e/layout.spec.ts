@@ -19,6 +19,10 @@ test('three widths hold the board, the dialog, and the phone bar', async ({ page
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(RUN);
   await expect(page.getByRole('heading', { level: 1, name: /Slate/ })).toBeVisible();
+  const rail = page.getByRole('navigation', { name: 'Primary' });
+  const closed = await rail.boundingBox();
+  expect(closed && closed.height <= 64, 'compact phone header').toBeTruthy();
+  await page.getByRole('button', { name: 'Menu' }).click();
   for (const name of ['Slate', 'Parlays', 'Runs', 'Compare', 'Saved odds', 'Settings']) {
     const link = page.getByRole('link', { name }).first();
     await expect(link).toBeVisible();

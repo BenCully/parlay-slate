@@ -406,7 +406,6 @@ describe('prop market name', () => {
         <DecisionList
           label="Props"
           rows={[row]}
-          note={null}
           selectedId={null}
           staggerKey="props"
           league="NBA"

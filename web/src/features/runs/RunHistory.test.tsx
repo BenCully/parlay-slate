@@ -89,7 +89,10 @@ describe('RunsPage', () => {
     renderPage();
     expect(await screen.findByRole('heading', { name: /Dec 1 · Jev · All books · saved / })).toBeTruthy();
     const copy = screen.getByRole('button', { name: 'Copy id' });
-    expect(copy.closest('p')?.textContent).toContain('run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+    const card = copy.closest('article');
+    const id = card?.querySelector('code');
+    expect(id?.textContent).toBe('run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+    expect(id?.contains(copy)).toBe(false);
   });
 
   it('falls back to the saved clock when the save has no odds day', async () => {

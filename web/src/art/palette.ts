@@ -1,4 +1,4 @@
-/** Artwork colors shared by the sculptures and the still illustrations. */
+/** Colors for the static sport emblems. */
 export const INK = {
   night: '#151d26',
   graphite: '#10161c',
@@ -12,13 +12,7 @@ export const INK = {
   ball: '#f4f1e8',
   panel: '#1c2430',
   pitch: '#1c6b45',
-  pitchDeep: '#123828',
   paint: '#d5e8da',
-  fieldFootball: '#2a221c',
-  fieldHockey: '#1a2836',
-  fieldBasketball: '#2a2118',
-  fieldBaseball: '#1c221c',
-  fieldF1: '#16181c',
   puckSide: '#161b22',
   puckTop: '#2c3444',
   ice: '#78bfff',
@@ -36,7 +30,3 @@ export const INK = {
   text: '#f3f7fa',
   mute: '#a7b5c5',
 } as const;
-
-export function hexColor(hex: string) {
-  return Number.parseInt(hex.slice(1), 16);
-}
