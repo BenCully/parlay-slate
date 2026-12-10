@@ -3,7 +3,7 @@
 # parlay user. Keep the container read-only except a volume at /data for
 # runs, snapshots, odds-cache, and espn-cache. Do not pass --privileged and
 # do not add CAP_SYS_ADMIN. Do not add --no-sandbox to Chromium.
-FROM node:24-bookworm AS build
+FROM node:25-bookworm AS build
 
 WORKDIR /app
 
@@ -13,7 +13,7 @@ RUN npm ci
 COPY . .
 RUN npm run build:web
 
-FROM node:24-bookworm
+FROM node:25-bookworm
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends curl ca-certificates \
