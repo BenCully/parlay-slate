@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { LegacyRowDto, SlateDto } from '../../../shared/contracts.js';
 import { MotionProvider } from '../motion/preferences';
-import { kickoffText, matchesAction, propMarketName, savedClock, ticketKickoff } from './format';
+import { displayActionLabel, kickoffText, marketLine, matchesAction, matchesQuery, propMarketName, savedClock, ticketKickoff } from './format';
 import { DecisionList } from './slate/DecisionList';
 import { SlateView } from './SlateView';
 
@@ -223,6 +223,63 @@ describe('slate filters', () => {
     expect(matchesAction(legacy('No call'), 'no-call')).toBe(true);
     expect(matchesAction(legacy('Pass 0.40'), 'pass')).toBe(true);
     expect(matchesAction(legacy('Take Chiefs -150'), 'take')).toBe(true);
+    expect(matchesAction(legacy('Dropped 0.59'), 'pass')).toBe(true);
+  });
+
+  it('prints Take and Lean for stored Ready and Review labels', () => {
+    const row = {
+      legacy: false as const,
+      id: 'r1',
+      eventId: 'e1',
+      market: 'prop' as const,
+      matchup: 'A @ B',
+      team: 'A',
+      opponent: 'B',
+      player: 'Jokic',
+      side: 'Over',
+      point: 9.5,
+      kickoff: '2026-12-01T00:00:00Z',
+      kickoffLabel: 'Mon',
+      book: 'fanduel',
+      americanPrice: -120,
+      priceText: '-120',
+      implied: 0.55,
+      action: 'take' as const,
+      actionLabel: 'Ready 0.86',
+      slip: 'Take Jokic over 9.5',
+      comment: '',
+      relevance: null,
+      verdict: 'supported' as const,
+      confidence: 0.86,
+      confidenceMeaning: 'verification-confidence' as const,
+      eligibility: '',
+      evidenceHash: null,
+      warning: null,
+    };
+    expect(displayActionLabel(row)).toBe('Take 0.86');
+    expect(displayActionLabel({ ...row, action: 'lean', actionLabel: 'Review 0.72' })).toBe('Lean 0.72');
+    expect(displayActionLabel({ ...row, action: 'pass', actionLabel: 'Pass 0.40' })).toBe('Pass 0.40');
+    expect(displayActionLabel({ ...row, action: 'dropped', actionLabel: 'Dropped 0.59' })).toBe('Pass 0.59');
+    expect(displayActionLabel({ ...row, action: 'dropped', actionLabel: 'Dropped 0.59' }, { detail: true })).toBe('Pass · dropped at rerank 0.59');
+    expect(displayActionLabel({ ...row, action: 'no-call', actionLabel: 'No call' })).toBe('No call');
+    expect(displayActionLabel({ ...row, action: 'no-line', actionLabel: 'No line' }, { detail: true })).toBe('No call · no line');
+    expect(displayActionLabel({
+      legacy: true,
+      id: 'old',
+      columns: [],
+      cells: [],
+      team: 'Bills',
+      player: null,
+      dateText: null,
+      lineText: null,
+      marketText: null,
+      decisionText: 'Ready 0.91',
+      slipText: '',
+      commentText: '',
+    })).toBe('Take 0.91');
+    expect(matchesQuery(row, 'Take')).toBe(true);
+    expect(marketLine({ ...row, market: 'spread', player: null, side: 'favorite', point: -6.5, team: 'Seahawks' })).toBe('Seahawks -6.5');
+    expect(marketLine({ ...row, market: 'total', side: 'Over', point: 51.5 })).toBe('total Over 51.5');
   });
 
   it('filters a large board without asking for a new run', async () => {
@@ -285,7 +342,7 @@ describe('slate filters', () => {
     const press = (key: string) => (document.activeElement ?? document.body).dispatchEvent(
       new KeyboardEvent('keydown', { key, bubbles: true }),
     );
-    const rows = screen.getAllByRole('button', { name: /\s(Pass|Ready)/ });
+    const rows = screen.getAllByRole('button', { name: /\s(Pass|Take)/ });
     press('j');
     await Promise.resolve();
     expect(document.activeElement).toBe(rows[0]);

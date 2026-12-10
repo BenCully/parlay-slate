@@ -49,6 +49,13 @@ test('share urls reject private hosts, ports, and other sites', async () => {
   assert.equal(isPrivateAddress('64:ff9b::1'), true);
   assert.throws(() => assertShareUrl('https://evil.draftkings.com/slip'), ShareUrlError);
   assert.doesNotThrow(() => assertShareUrl('https://sportsbook.draftkings.com/social'));
+  assert.doesNotThrow(() => assertShareUrl('https://www.il.betmgm.com/en/sports?options=1-2-3'));
+  assert.throws(() => assertShareUrl('https://share.betmgm.com/abc123'), (error: unknown) => {
+    assert.ok(error instanceof ShareUrlError);
+    assert.match(error.message, /www\.il\.betmgm\.com/);
+    return true;
+  });
+  assert.throws(() => assertShareUrl('https://evil.betmgm.com/slip'), ShareUrlError);
   await assert.rejects(() => assertPublicHost('share.hardrock.bet', async () => ['127.0.0.1']), ShareUrlError);
   await assert.rejects(() => assertPublicHost('sportsbook.fanduel.com', async () => ['192.168.1.9']), ShareUrlError);
 });

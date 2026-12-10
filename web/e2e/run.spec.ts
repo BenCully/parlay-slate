@@ -2,6 +2,9 @@ import { expect, test } from '@playwright/test';
 
 const ORIGIN = 'http://127.0.0.1:5173';
 
+// One fake worker serves every test. These two start a run, so they cannot overlap.
+test.describe.configure({ mode: 'serial' });
+
 test('start a fake run, land on the board, and see Start locked while it runs', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/runs/new');
@@ -34,6 +37,6 @@ test('cancel a fake run inside the window, and send nothing off localhost', asyn
   await expect(page).toHaveURL(/\/runs\/run_/);
   await page.getByRole('button', { name: 'Cancel run' }).click();
   await expect(page.getByText('This run finished without a board.')).toBeVisible();
-  await expect(page.getByText('Run cancelled.')).toBeVisible();
+  await expect(page.getByText('The run was cancelled.')).toBeVisible();
   expect(offSite).toEqual([]);
 });

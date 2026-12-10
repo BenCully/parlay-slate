@@ -19,6 +19,10 @@ type Leg = ResolvedLegDto | AnalyzedLegDto;
 const TONE: Record<string, BadgeTone> = { take: 'take', lean: 'lean', pass: 'pass', fade: 'call', 'no-call': 'call' };
 const MARKETS = ['moneyline', 'spread', 'total', 'prop', 'other'] as const;
 
+function slipNotFound(error: unknown) {
+  return typeof error === 'object' && error != null && 'code' in error && (error as { code?: string }).code === 'SLIP_NOT_FOUND';
+}
+
 function isAnalyzed(leg: Leg): leg is AnalyzedLegDto {
   return 'headline' in leg;
 }
@@ -63,10 +67,11 @@ export function ParlayIntelligencePage() {
   // A refetch of the saved slip must not wipe those edits, and a new id must clear them.
   const loadedRef = useRef<string | null>(null);
   const dirtyRef = useRef(false);
+  const [deletedIds, setDeletedIds] = useState<ReadonlySet<string>>(() => new Set());
   const saved = useQuery({
     queryKey: ['parlay-slip', slipId],
     queryFn: () => getParlaySlip(slipId),
-    enabled: /^slip_[a-f0-9]{16}$/.test(slipId),
+    enabled: /^slip_[a-f0-9]{16}$/.test(slipId) && !deletedIds.has(slipId),
   });
   const recent = useQuery({ queryKey: ['parlay-slips'], queryFn: listParlaySlips });
 
@@ -250,7 +255,11 @@ export function ParlayIntelligencePage() {
           <Button variant="ghost" type="button" onClick={() => { setPasteOpen(true); setError(''); }}>Paste another link</Button>
         </div>
       )}
-      {saved.isError ? <p className={shell.error} role="alert">That saved slip could not be opened.</p> : null}
+      {deletedIds.has(slipId) || slipNotFound(saved.error) ? (
+        <p className={shell.error} role="status">
+          This slip was deleted. <Link to="/parlay-intelligence">Back to Parlay intelligence</Link>
+        </p>
+      ) : saved.isError ? <p className={shell.error} role="alert">That saved slip could not be opened.</p> : null}
       {slip ? (
         <section className={styles.summary} data-pane="" data-book={slip.book} aria-label="Extracted slip">
           {resolvedCount ? (
@@ -329,9 +338,10 @@ export function ParlayIntelligencePage() {
       <RecentSlips
         slips={recent.data?.slips ?? []}
         ready={recent.data != null}
-        currentId={slip?.slipId ?? ''}
+        currentId={slipId}
         onDeleted={(slipIdToDrop) => {
-          if (slipIdToDrop === slip?.slipId) navigate('/parlay-intelligence');
+          setDeletedIds((current) => new Set(current).add(slipIdToDrop));
+          if (slipIdToDrop === slipId) navigate('/parlay-intelligence', { replace: true });
         }}
       />
     </section>
@@ -358,9 +368,10 @@ function RecentSlips({ slips, ready, currentId, onDeleted }: {
     mutationFn: (id: string) => deleteParlaySlip(id),
     onSuccess: async (_data, id) => {
       setPending('');
+      onDeleted(id);
+      await queryClient.cancelQueries({ queryKey: ['parlay-slip', id] });
       queryClient.removeQueries({ queryKey: ['parlay-slip', id] });
       await queryClient.invalidateQueries({ queryKey: ['parlay-slips'] });
-      onDeleted(id);
     },
   });
   const rows = useMemo(() => {

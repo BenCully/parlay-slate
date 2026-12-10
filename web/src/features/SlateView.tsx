@@ -148,7 +148,7 @@ export function SlateView({
     slate.modelLabel ?? 'Model not recorded',
     slate.oddsSourceLabel ?? 'Source not recorded',
     slate.oddsDay ? `${slate.oddsDay} Eastern` : null,
-    selectedLeague?.games.quoteAge ? `Quotes ${selectedLeague.games.quoteAge}` : null,
+    selectedLeague?.games.quoteAge ? `Odds ${selectedLeague.games.quoteAge}` : null,
     slate.status,
   ].filter((part): part is string => Boolean(part));
 
@@ -177,7 +177,7 @@ export function SlateView({
               <dd>{slate.oddsDay ? `${slate.oddsDay} Eastern` : 'Not recorded'}</dd>
             </div>
             <div>
-              <dt>Saved</dt>
+              <dt>Run saved</dt>
               <dd>{slate.savedAt ? savedClock(slate.savedAt, displayTimeZone()) : 'Not recorded'}</dd>
             </div>
             <div>
@@ -189,7 +189,7 @@ export function SlateView({
               <dd>{zoneLabel}</dd>
             </div>
             <div>
-              <dt>Quote age</dt>
+              <dt>Odds captured</dt>
               <dd>{selectedLeague?.games.quoteAge ?? 'Not recorded'}</dd>
             </div>
             <div>

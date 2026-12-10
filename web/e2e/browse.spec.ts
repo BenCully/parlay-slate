@@ -15,4 +15,8 @@ test('browse a saved slate and open the run form without starting work', async (
   expect(posts).toEqual([]);
   await page.setViewportSize({ width: 375, height: 800 });
   await expect(page.getByRole('heading', { name: 'New run' })).toBeVisible();
+  await page.goto('/does-not-exist');
+  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Back to Slate' })).toBeVisible();
+  await expect(page).toHaveTitle('Page not found · Parlay Slate');
 });

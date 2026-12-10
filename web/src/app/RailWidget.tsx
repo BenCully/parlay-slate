@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { RailScene } from '../three/rail-scene';
 import { nextOrbTint, orbTintHex, orbTintName } from '../three/rail-orb';
 import { useMotion } from '../motion/preferences';
-import { formatRailClock } from './rail-clock';
+import { displayTimeZone } from '../features/format';
+import { formatRailClock, railClockName } from './rail-clock';
 import styles from '../styles/ui.module.css';
 
 /** Three stacked tabs, including the 4px gaps between them. */
@@ -107,7 +108,9 @@ export function RailWidget() {
     sceneRef.current?.setTint(tint);
   }, [tint, ready]);
 
-  const clock = formatRailClock(now);
+  const zone = displayTimeZone();
+  const clock = formatRailClock(now, zone);
+  const clockName = railClockName(zone, now);
   const showCanvas = threeD && !failed;
   const tintName = orbTintName(tint);
 
@@ -123,7 +126,7 @@ export function RailWidget() {
         aria-label={`${tintName === 'glass' ? 'Glass orb' : `${tintName} glass orb`}. Touch to change its color.`}
         onClick={() => setTint((index) => nextOrbTint(index))}
       />
-      <time className={styles.railClock} dateTime={now.toISOString()}>{clock}</time>
+      <time className={styles.railClock} dateTime={now.toISOString()} aria-label={`Current time, ${clockName}`}>{clock}</time>
     </div>
   );
 }

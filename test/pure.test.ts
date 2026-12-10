@@ -3420,7 +3420,7 @@ test('a featured hockey extra can be priced under 0.60', async () => {
       failed: [],
     }),
     injuryFor: async () => ({ state: 'notListed', text: null, reason: null }),
-    recentStat: async () => () => 'no recent games',
+    recentStat: async () => () => ({ text: 'no recent games', games: null }),
     realExtra: nhlRealExtra,
     featureExtra: (option, featured) => featured.has(nameKey(option.ref.name)) || (option.ref.pos === 'G' && option.market === 'player_total_saves'),
   };
@@ -3506,7 +3506,7 @@ test('a supported prop under 0.80 says Lean', async () => {
       failed: [],
     }),
     injuryFor: async () => ({ state: 'notListed', text: null, reason: null }),
-    recentStat: async () => () => 'no recent games',
+    recentStat: async () => () => ({ text: 'no recent games', games: null }),
     realExtra: () => false,
     featureExtra: () => false,
   };
@@ -3551,6 +3551,94 @@ test('a supported prop under 0.80 says Lean', async () => {
   }
 });
 
+test('a prop take with fewer than 3 logged games becomes a lean and keeps the verify confidence', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-sample-`);
+  const previousDir = process.env.ODDS_CACHE_DIR;
+  const previousSource = process.env.ODDS_SOURCE;
+  const previousCache = process.env.ODDS_CACHE;
+  const markets = ['player_anytime_td'];
+  const profile = (games: number): PropProfile => ({
+    sport: 'americanfootball_nfl',
+    markets,
+    core: [{
+      market: 'player_anytime_td',
+      label: 'Anytime TD',
+      phrase: 'rushing or receiving touchdowns',
+      stat: 'touchdowns',
+      yes: {
+        slip: (who, price) => `Take ${who} anytime TD ${price}`,
+        thing: 'anytime touchdown',
+        claim: (player, opponent, when) => `${player} scores a touchdown against ${opponent} on ${when}.`,
+      },
+    }],
+    extra: [],
+    title: 'Props',
+    note: 'Props.',
+    loadRosters: async () => ({
+      match: (team, player) => ({ id: player, name: player, pos: 'QB', team }),
+      failed: [],
+    }),
+    injuryFor: async () => ({ state: 'notListed', text: null, reason: null }),
+    recentStat: async () => () => ({ text: `Last ${games} games.`, games }),
+    realExtra: () => false,
+    featureExtra: () => false,
+  });
+  process.env.ODDS_CACHE_DIR = dir;
+  process.env.ODDS_CACHE = '1';
+  process.env.ODDS_SOURCE = 'the-odds-api';
+  setOddsReplay(null);
+  const load = async (games: number) => {
+    const url = `https://api.the-odds-api.com/v4/sports/americanfootball_nfl/events/kc/odds?regions=us&oddsFormat=american&markets=${markets.join(',')}`;
+    const { hash, request } = oddsRequestKey(url);
+    await writeFile(`${dir}/${hash}.json`, `${JSON.stringify({
+      savedAt: new Date().toISOString(),
+      remaining: null,
+      request,
+      body: {
+        id: 'kc',
+        commence_time: '2026-11-21T23:00:00Z',
+        home_team: 'Chiefs',
+        away_team: 'Bills',
+        bookmakers: [{
+          key: 'fanduel',
+          markets: [{ key: 'player_anytime_td', outcomes: [{ name: 'Yes', description: 'Patrick Mahomes', price: -150 }] }],
+        }],
+      },
+    })}\n`);
+    const loaded = await loadPropBoard([
+      { eventId: 'kc', home: 'Chiefs', away: 'Bills', commence: '2026-11-21T23:00:00Z', homeImplied: 0.7, awayImplied: 0.3 },
+    ], profile(games));
+    const id = loaded.claims[0]?.id ?? '';
+    return loaded.finish([{ id, verdict: 'supported', confidence: 0.97, status: 'ready' }]);
+  };
+  try {
+    const thin = await load(1);
+    const thinRow = thin.decisions?.[0];
+    assert.equal(thinRow?.action, 'lean');
+    assert.equal(thinRow?.confidence, 0.97);
+    assert.equal(thinRow?.verdict, 'supported');
+    assert.match(thinRow?.actionLabel ?? '', /^Lean /);
+    assert.match(thinRow?.slip ?? '', /^Lean /);
+    assert.match(thinRow?.eligibility ?? '', /Only 1 prior game in the ESPN log/);
+    assert.match(thinRow?.eligibility ?? '', /at least 3/);
+    const full = await load(5);
+    const fullRow = full.decisions?.[0];
+    assert.equal(fullRow?.action, 'take');
+    assert.equal(fullRow?.confidence, 0.97);
+    assert.match(fullRow?.actionLabel ?? '', /^Take /);
+    assert.equal((fullRow?.eligibility ?? '').includes('prior game'), false);
+  } finally {
+    setOddsReplay(null);
+    if (previousDir == null) delete process.env.ODDS_CACHE_DIR;
+    else process.env.ODDS_CACHE_DIR = previousDir;
+    if (previousSource == null) delete process.env.ODDS_SOURCE;
+    else process.env.ODDS_SOURCE = previousSource;
+    if (previousCache == null) delete process.env.ODDS_CACHE;
+    else process.env.ODDS_CACHE = previousCache;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('a prop row falls through the books when the first book has no usable line (R06)', async () => {
   const dir = await mkdtemp(`${tmpdir()}/parlay-r06-`);
   const previousDir = process.env.ODDS_CACHE_DIR;
@@ -3579,7 +3667,7 @@ test('a prop row falls through the books when the first book has no usable line 
       failed: [],
     }),
     injuryFor: async () => ({ state: 'notListed', text: null, reason: null }),
-    recentStat: async () => () => 'no recent games',
+    recentStat: async () => () => ({ text: 'no recent games', games: null }),
     realExtra: () => false,
     featureExtra: () => false,
   };
@@ -3770,7 +3858,7 @@ test('a failed roster or injury read never reads clean in the props rows (R02)',
       failed: ['Away Club'],
     }),
     injuryFor: async () => ({ state: 'unavailable', text: null, reason: 'ESPN /injuries returned 503' }),
-    recentStat: async () => () => 'no recent games',
+    recentStat: async () => () => ({ text: 'no recent games', games: null }),
     realExtra: () => false,
     featureExtra: () => false,
   };
@@ -3860,11 +3948,12 @@ test('historical evidence stops at the kickoff: a Nov 21 result never reaches a 
     const player = { id: 'r03', name: 'Test Player', pos: 'RB', team: 'Test Club' };
     const line = await players.recentStat(player, 'rushingYards', 'rushing yards', kickoff);
     // The Nov 8 row is the only history: Nov 15 (the kickoff itself) and Nov 21 are out.
-    assert.match(line('over', 50), /1 of 1 over 50/);
-    assert.match(line('over', 50) ?? '', /oldest first: 80 rushing yards \(average 80\.0/);
+    assert.match(line('over', 50).text, /1 of 1 over 50/);
+    assert.equal(line('over', 50).games, 1);
+    assert.match(line('over', 50).text, /oldest first: 80 rushing yards \(average 80\.0/);
     // No cutoff keeps the old whole-season read.
     const uncapped = await players.recentStat(player, 'rushingYards', 'rushing yards');
-    assert.match(uncapped('over', 50), /3 of 3 over 50/);
+    assert.match(uncapped('over', 50).text, /3 of 3 over 50/);
 
     // A schedule game after the kickoff does not count toward the record either.
     const scheduleUrl = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/kc/schedule';
@@ -3969,16 +4058,16 @@ test('gamelogs combine categories by game, keep derived stats honest, and name t
     // count for the passer, so the passer-only game is absent, not zero: the
     // sample has three games, not four.
     const touchdowns = await players.recentStat(player, 'touchdowns', 'touchdowns', kickoff);
-    assert.match(touchdowns('yes', null) ?? '', /Last 3 2026 Regular Season games, oldest first: 1, 0, 0 touchdowns \(average 0\.3, 1 of 3 with a score\)/);
-    assert.equal(touchdowns('yes', null)?.includes('4 2026'), false);
+    assert.match(touchdowns('yes', null).text, /Last 3 2026 Regular Season games, oldest first: 1, 0, 0 touchdowns \(average 0\.3, 1 of 3 with a score\)/);
+    assert.equal(touchdowns('yes', null).text.includes('4 2026'), false);
     const bases = await players.recentStat(player, 'totalBases', 'total bases', kickoff);
-    assert.match(bases('over', 5) ?? '', /Last 4 2026 Regular Season games, oldest first: 6, 0, 0, 0 total bases \(average 1\.5, 1 of 4 over 5\)/);
+    assert.match(bases('over', 5).text, /Last 4 2026 Regular Season games, oldest first: 6, 0, 0, 0 total bases \(average 1\.5, 1 of 4 over 5\)/);
     const cards = await players.recentStat(player, 'cards', 'cards', kickoff);
-    assert.match(cards('yes', null) ?? '', /Last 4 2026 Regular Season games, oldest first: 0, 1, 0, 0 cards \(average 0\.3, 1 of 4 with a card\)/);
+    assert.match(cards('yes', null).text, /Last 4 2026 Regular Season games, oldest first: 0, 1, 0, 0 cards \(average 0\.3, 1 of 4 with a card\)/);
     const powerPlay = await players.recentStat(player, 'powerPlayPoints', 'power-play points', kickoff);
-    assert.match(powerPlay('over', 1) ?? '', /Last 4 2026 Regular Season games, oldest first: 2, 0, 2, 0 power-play points \(average 1\.0, 2 of 4 over 1\)/);
+    assert.match(powerPlay('over', 1).text, /Last 4 2026 Regular Season games, oldest first: 2, 0, 2, 0 power-play points \(average 1\.0, 2 of 4 over 1\)/);
     const saves = await players.recentStat(player, 'saves', 'saves', kickoff);
-    assert.match(saves('under', 30) ?? '', /Last 4 2026 Regular Season games, oldest first: 28, 0, 0, 0 saves \(average 7\.0, 4 of 4 under 30\)/);
+    assert.match(saves('under', 30).text, /Last 4 2026 Regular Season games, oldest first: 28, 0, 0, 0 saves \(average 7\.0, 4 of 4 under 30\)/);
   } finally {
     globalThis.fetch = original;
     if (previousCache == null) delete process.env.ESPN_CACHE_DIR;

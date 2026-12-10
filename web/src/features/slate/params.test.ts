@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SlateDto } from '../../../../shared/contracts.js';
-import { cleanedParams, paramsForSport } from './params';
+import { cleanedParams, paramsForSport, setParam } from './params';
+import { nextSearch } from './use-slate-params';
 
 const sports = [
   { label: 'Football', leagues: [{ label: 'NFL' }, { label: 'NCAA' }] },
@@ -17,6 +18,18 @@ describe('slate url params', () => {
   it('keeps a league that still belongs to the sport', () => {
     const next = paramsForSport(new URLSearchParams('league=NCAA'), sports, 'Football');
     expect(next.get('league')).toBe('NCAA');
+  });
+
+  it('chains a sport click and a league click from the same base', () => {
+    const football = 'sport=Football&league=NFL';
+    const soccer = nextSearch(null, football, (params) => paramsForSport(params, [
+      { label: 'Football', leagues: [{ label: 'NFL' }] },
+      { label: 'Soccer', leagues: [{ label: 'La Liga' }, { label: 'Premier League' }] },
+    ] as SlateDto['sports'], 'Soccer'));
+    const liga = nextSearch(soccer, football, (params) => setParam(params, 'league', 'La Liga'));
+    const next = new URLSearchParams(liga);
+    expect(next.get('sport')).toBe('Soccer');
+    expect(next.get('league')).toBe('La Liga');
   });
 
   it('clears an invalid league and view already in the url', () => {

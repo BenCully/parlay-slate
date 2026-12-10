@@ -87,7 +87,7 @@ describe('RunsPage', () => {
   it('leads the card with the odds day and copies the id', async () => {
     runs.mockResolvedValue({ runs: [summary({ oddsDay: '2026-12-01' })], nextCursor: null });
     renderPage();
-    expect(await screen.findByRole('heading', { name: 'Dec 1 · Jev · All books' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: /Dec 1 · Jev · All books · saved / })).toBeTruthy();
     const copy = screen.getByRole('button', { name: 'Copy id' });
     expect(copy.closest('p')?.textContent).toContain('run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
   });
@@ -97,5 +97,23 @@ describe('RunsPage', () => {
     renderPage();
     expect(await screen.findByRole('heading', { name: /· Jev · All books/ })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: /^Jev/ })).toBeNull();
+  });
+
+  it('uses the start time when a partial run has no saved clock', async () => {
+    runs.mockResolvedValue({
+      runs: [summary({ oddsDay: '2026-12-06', savedAt: null, startedAt: '2026-12-06T22:39:00.000Z' })],
+      nextCursor: null,
+    });
+    renderPage();
+    expect(await screen.findByRole('heading', { name: /Dec 6 · Jev · All books · started / })).toBeTruthy();
+  });
+
+  it('says the time was not recorded when both clocks are missing', async () => {
+    runs.mockResolvedValue({
+      runs: [summary({ oddsDay: null, savedAt: null, startedAt: null })],
+      nextCursor: null,
+    });
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'time not recorded · Jev · All books' })).toBeTruthy();
   });
 });

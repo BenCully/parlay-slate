@@ -280,6 +280,11 @@ function boardRows(board: SavedBoard, kind: 'games' | 'props', prefix: string, t
   }));
 }
 
+/** A relative age frozen into an old cache sentence, such as `(4m ago)`. */
+export function stripFrozenAge(note: string) {
+  return note.replace(/\s\((?:\d+m ago|\d+h ago|\d+d ago)\)/g, '');
+}
+
 function boardDto(board: SavedBoard | undefined, kind: 'games' | 'props', prefix: string, timeZone: string, now: number): BoardDto {
   const source = board ?? { title: kind === 'props' ? 'Props' : 'Games', groups: [] };
   const decisions = (source.decisions ?? []).filter(isDecision);
@@ -290,7 +295,7 @@ function boardDto(board: SavedBoard | undefined, kind: 'games' | 'props', prefix
     : [];
   return {
     title: source.title,
-    note: source.note ?? null,
+    note: source.note ? stripFrozenAge(source.note) : null,
     kind,
     rows: boardRows(source, kind, prefix, timeZone),
     tickets,

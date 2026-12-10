@@ -151,7 +151,7 @@ A missing score or a missing verify result is `No call`. It is not a failed gate
 
 Each favorite is three rows inside one border.
 
-- The moneyline names the team. Price is the American odds. Market is the implied win probability. Decision is `Ready 0.82` when verify clears 0.80, `Review 0.70` when the brief was checked and the confidence is under 0.80, or `Dropped` when rerank left it out.
+- The moneyline names the team. Price is the American odds. Market is the implied win probability. Decision is `Take 0.82` when verify clears 0.80, `Lean 0.70` when the brief was checked and the confidence is under 0.80, or `Dropped` when rerank left it out. A save from before this wording can still store `Ready` and `Review`. The slate screen shows those as Take and Lean.
 - Slip is `Take Rams -510` when verify supports the win at 0.80 or better. It is `Lean Rams -510` when verify supports the win under 0.80. Anything else is `Pass`. A Lean leg stays off the tickets, and the comment says so.
 - The next row is the spread. Price is the point and Market is the juice. A supported spread is `Take` at 0.80 or better and `Lean` under 0.80. A contradicted spread flips to the other side's opposite number, as `Take` when that side clears 0.80 and `Lean` when it does not. A missing spread shows `n/a`, `No line`, and `Pass`.
 - The third row is Over or Under, whichever side the evidence supports more. The number is points in football, the NBA, and college basketball, goals in soccer, the NHL, and college hockey, and runs in MLB.
@@ -182,13 +182,13 @@ The note under the 2026-11-15 board says the prices came from the odds cache and
 
 ## Props
 
-Props is the other page under the league. The columns are Team, Player, Line, Decision, Slip, and Comment. Each team still to play is one group. Decision is `Ready 0.82`, `Review 0.70`, or `Pass 0.61`. A missing market is `No line` and `Pass`. A check that did not come back is `No call`.
+Props is the other page under the league. The columns are Team, Player, Line, Decision, Slip, and Comment. Each team still to play is one group. Decision is `Take 0.82`, `Lean 0.70`, or `Pass 0.61`. A missing market is `No line` and the screen groups it with No call. A check that did not come back is `No call`. A supported prop whose ESPN log has fewer than 3 games stays a Lean even when verify clears 0.80. The verdict and the confidence stay what verify returned, and the eligibility says why it is a lean. Older screenshots can still show `Ready` and `Review`.
 
 Slip is `Take` when the player's ESPN game log supports the side at 0.80 or better, and `Lean` when it supports the side under 0.80. Those rows stay off the tickets.
 
 ![NFL Props for 2026-11-15. The Rams block lists anytime touchdown, passing yards, receiving yards, and rushing yards. Tyler Higbee receiving yards is Ready 0.85, Take Higbee under 36.5 rec yds.](screenshots/nfl-props.png)
 
-Football, for the NFL and NCAA, shows an anytime touchdown, passing yards, receiving yards, rushing yards, and one extra. The extra comes from receptions, passing touchdowns, completions, rush attempts, kicking points, and field goals. It stays on a player already in that group, or the kicker. It prefers a price of 0.60 or better and can be lower when none is. It skips a tiny under, such as a backup under 1.5 receptions. On this Rams block, Kyren Williams's anytime touchdown is Pass at 0.96. Tyler Higbee's receiving yards are Ready 0.85, so the slip reads `Take Higbee under 36.5 rec yds`.
+Football, for the NFL and NCAA, shows an anytime touchdown, passing yards, receiving yards, rushing yards, and one extra. The extra comes from receptions, passing touchdowns, completions, rush attempts, kicking points, and field goals. It stays on a player already in that group, or the kicker. It prefers a price of 0.60 or better and can be lower when none is. It skips a tiny under, such as a backup under 1.5 receptions. On this Rams block, Kyren Williams's anytime touchdown is Pass at 0.96. Tyler Higbee's receiving yards are Ready 0.85 in that saved picture, so the slip reads `Take Higbee under 36.5 rec yds`. A run today prints `Take 0.85` in the Decision cell for that same verify result.
 
 Soccer shows an anytime goal, shots, shots on target, assists, and a card. A line posted on only one side is shown. The Champions League page says US books do not post player props for that competition, and it does not request them.
 

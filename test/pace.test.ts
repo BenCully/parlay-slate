@@ -1016,9 +1016,9 @@ test('an NFL board carries the pace sentence, and a board without the hook stays
     // The HOM moneyline: shifted season, worth a look, the verify slip word unchanged.
     assert.match(text, /Pace 63% shifted\. This season is outside the prior four, so the price uses this season\./);
     assert.match(text, /Win model 100% against no-vig 72%\. The price is worth a look\./);
-    // The verify words stay on the verify verdict: Ready and Take come from the
-    // stubbed engine, and pace only adds its sentence after them.
-    assert.match(text, /HOM \|[^|]*\| -300 \| 75\.0% \| Ready 0\.85 \| Take HOM -300 \|[^]*Pace 63% shifted/);
+    // The verify words stay on the verify verdict: Take comes from the stubbed
+    // engine, and pace only adds its sentence after them.
+    assert.match(text, /HOM \|[^|]*\| -300 \| 75\.0% \| Take 0\.85 \| Take HOM -300 \|[^]*Pace 63% shifted/);
     // The F01 moneyline: even fillers model at half, so -300 reads expensive.
     assert.match(text, /Win model 49% against no-vig 72%\. The moneyline is expensive\./);
     // The total: 80% band, above, and overpriced.

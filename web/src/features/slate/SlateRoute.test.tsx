@@ -1,9 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Link, MemoryRouter, Route, Routes, useLocation, useParams } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RunSummaryDto } from '../../../../shared/contracts.js';
 import { ApiError } from '../../app/api';
 import { MotionProvider } from '../../motion/preferences';
@@ -21,6 +21,7 @@ vi.mock('../../app/api', async () => {
 });
 
 const runId = 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+const runB = 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
 
 function summary(status: RunSummaryDto['status']): RunSummaryDto {
   return {
@@ -68,6 +69,10 @@ function renderRoute() {
   return render(<SlateRoute runId={runId} />, { wrapper });
 }
 
+beforeEach(() => {
+  api.runSummary.mockResolvedValue(summary('succeeded'));
+});
+
 afterEach(() => {
   cleanup();
   api.slate.mockReset();
@@ -106,9 +111,11 @@ describe('SlateRoute', () => {
     warning: null,
   };
 
-  function oneLeagueSlate() {
+  function oneLeagueSlate(over: { id?: string; team?: string } = {}) {
+    const id = over.id ?? runId;
+    const team = over.team ?? 'Arsenal';
     return {
-      runId,
+      runId: id,
       revision: 1,
       savedAt: '2026-12-01T23:00:00Z',
       status: 'succeeded' as const,
@@ -129,7 +136,7 @@ describe('SlateRoute', () => {
             note: null,
             kind: 'games' as const,
             // A fresh copy per slate, so a changed row is seen as new data.
-            rows: [{ ...row }],
+            rows: [{ ...row, team, matchup: `${team} @ Chelsea`, slip: `Take ${team} -150` }],
             tickets: [],
             quoteAt: null,
             quoteAge: null,
@@ -173,6 +180,37 @@ describe('SlateRoute', () => {
     return { view, queryClient };
   }
 
+  function Address() {
+    const location = useLocation();
+    return <p aria-label="Current address">{`${location.pathname}${location.search}`}</p>;
+  }
+
+  function SwitchableRun() {
+    const params = useParams();
+    return (
+      <>
+        <Link to={`/runs/${runB}`}>Attach to run</Link>
+        <Address />
+        <SlateRoute runId={params.runId ?? ''} />
+      </>
+    );
+  }
+
+  function renderSwitch(search: string) {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={queryClient}>
+        <MotionProvider>
+          <MemoryRouter initialEntries={[`/runs/${runId}${search}`]}>
+            <Routes>
+              <Route path="/runs/:runId" element={<SwitchableRun />} />
+            </Routes>
+          </MemoryRouter>
+        </MotionProvider>
+      </QueryClientProvider>,
+    );
+  }
+
   it('shows a running analysis while the first board is still unsaved', async () => {
     vi.stubGlobal('EventSource', FakeSource);
     api.slate.mockRejectedValue(new ApiError(404, 'SLATE_NOT_READY', 'That run has not saved a board yet.', null));
@@ -195,13 +233,34 @@ describe('SlateRoute', () => {
     expect(screen.queryByText('The slate could not be read.')).toBeNull();
   });
 
-  it('keeps the read error when the run does not exist', async () => {
+  it('says the run was not found and does not retry', async () => {
     api.slate.mockRejectedValue(new ApiError(404, 'RUN_NOT_FOUND', 'No saved run uses that id.', null));
     api.runSummary.mockRejectedValue(new ApiError(404, 'RUN_NOT_FOUND', 'No saved run uses that id.', null));
     renderRoute();
-    expect(await screen.findByRole('alert')).toBeTruthy();
-    expect(screen.getByText('The slate could not be read.')).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: 'Analysis is running' })).toBeNull();
+    expect(await screen.findByRole('heading', { name: 'Run not found' })).toBeTruthy();
+    expect(document.title).toBe('Run not found · Parlay Slate');
+    expect(screen.getByRole('link', { name: 'All runs' })).toBeTruthy();
+    expect(screen.queryByText('The slate could not be read.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(api.slate).toHaveBeenCalledTimes(1);
+    expect(api.runSummary.mock.calls.length).toBeLessThanOrEqual(1);
+  });
+
+  it('does not call the api for a malformed run id', async () => {
+    render(<SlateRoute runId="run_nonexistent123" />, {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <MemoryRouter initialEntries={['/runs/run_nonexistent123']}>
+            <Routes>
+              <Route path="/runs/:runId" element={children} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>
+      ),
+    });
+    expect(await screen.findByRole('heading', { name: 'Run not found' })).toBeTruthy();
+    expect(api.slate).not.toHaveBeenCalled();
+    expect(api.runSummary).not.toHaveBeenCalled();
   });
 
   it('does not show another sport\'s board when the sport is not in the save', async () => {
@@ -210,6 +269,100 @@ describe('SlateRoute', () => {
     expect(await screen.findByText('Football is not in this save')).toBeTruthy();
     expect(screen.getByText('This run did not record a Football board. Nothing here was invented to fill the gap.')).toBeTruthy();
     expect(screen.queryByText('1 shown')).toBeNull();
+  });
+
+  it('keeps every search character and the last tab when clicks land together', async () => {
+    const user = userEvent.setup({ delay: null });
+    const slate = oneLeagueSlate();
+    const league = slate.sports[0]!.leagues[0]!;
+    const madrid = { ...row, id: 'r2', team: 'Real Madrid', matchup: 'Real Madrid @ Barcelona' };
+    slate.sports = [
+      { label: 'Football', leagues: [{ ...league, label: 'NFL' }] },
+      {
+        label: 'Soccer',
+        leagues: [
+          { ...league, label: 'Premier League' },
+          { ...league, label: 'La Liga', games: { ...league.games, rows: [madrid] } },
+        ],
+      },
+    ];
+    api.slate.mockResolvedValue(slate);
+    renderRouteAt('?sport=Football&league=NFL');
+    expect(await screen.findByRole('heading', { level: 1, name: /Football/ })).toBeTruthy();
+    const soccer = screen.getByRole('tab', { name: 'Soccer' });
+    const hockey = screen.getByRole('tab', { name: 'Hockey' });
+    fireEvent.click(soccer);
+    fireEvent.click(hockey);
+    expect(await screen.findByRole('heading', { level: 1, name: /Hockey/ })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Hockey' }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(screen.getByRole('tab', { name: 'Soccer' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'La Liga' }));
+    expect(await screen.findByRole('heading', { level: 1, name: /Soccer · La Liga/ })).toBeTruthy();
+    const field = screen.getByLabelText('Search');
+    await user.type(field, 'Cowboys');
+    expect((field as HTMLInputElement).value).toBe('Cowboys');
+    expect(screen.getByText('0 of 1 shown')).toBeTruthy();
+    await user.clear(field);
+    expect(screen.getByText('1 shown')).toBeTruthy();
+  });
+
+  it('drops the search draft when a link opens another run', async () => {
+    const user = userEvent.setup({ delay: null });
+    api.slate.mockImplementation(async (id: string) => (
+      id === runB ? oneLeagueSlate({ id: runB, team: 'Packers' }) : oneLeagueSlate({ team: 'Cowboys' })
+    ));
+    renderSwitch('?q=Cowboys');
+    const field = await screen.findByLabelText('Search');
+    expect((field as HTMLInputElement).value).toBe('Cowboys');
+    expect(screen.getByText('Cowboys')).toBeTruthy();
+    expect(screen.getByText('1 of 1 shown')).toBeTruthy();
+    await user.type(field, 's');
+    expect((field as HTMLInputElement).value).toBe('Cowboyss');
+    expect(screen.getByText('0 of 1 shown')).toBeTruthy();
+    await user.click(screen.getByRole('link', { name: 'Attach to run' }));
+    expect(await screen.findByText('Packers')).toBeTruthy();
+    expect((screen.getByLabelText('Search') as HTMLInputElement).value).toBe('');
+    expect(screen.getByText('1 shown')).toBeTruthy();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect((screen.getByLabelText('Search') as HTMLInputElement).value).toBe('');
+    expect(screen.getByLabelText('Current address').textContent).toBe(`/runs/${runB}`);
+    expect(screen.getByText('Packers')).toBeTruthy();
+    expect(screen.getByText('1 shown')).toBeTruthy();
+  });
+
+  it('does not write the previous run\'s search into the next run', async () => {
+    const user = userEvent.setup({ delay: null });
+    api.slate.mockImplementation(async (id: string) => (
+      id === runB ? oneLeagueSlate({ id: runB, team: 'Packers' }) : oneLeagueSlate({ team: 'Cowboys' })
+    ));
+    renderSwitch('');
+    const field = await screen.findByLabelText('Search');
+    await user.type(field, 'Cowboys');
+    await user.click(screen.getByRole('link', { name: 'Attach to run' }));
+    expect(await screen.findByText('Packers')).toBeTruthy();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect((screen.getByLabelText('Search') as HTMLInputElement).value).toBe('');
+    expect(screen.getByLabelText('Current address').textContent).not.toContain('q=');
+    expect(screen.getByText('1 shown')).toBeTruthy();
+  });
+
+  it('does not reuse a pending tab click on the next run', async () => {
+    api.slate.mockImplementation(async (id: string) => (
+      id === runB ? oneLeagueSlate({ id: runB, team: 'Packers' }) : oneLeagueSlate({ team: 'Cowboys' })
+    ));
+    renderSwitch('?sport=Football');
+    expect(await screen.findByRole('heading', { level: 1, name: /Football/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'Hockey' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Attach to run' }));
+    expect(await screen.findByText('Packers')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'Props' }));
+    await vi.waitFor(() => {
+      const address = screen.getByLabelText('Current address').textContent ?? '';
+      expect(address.startsWith(`/runs/${runB}`)).toBe(true);
+      expect(address).toContain('view=props');
+      expect(address).not.toContain('Hockey');
+      expect(address).not.toContain('q=');
+    });
   });
 
   it('opens the first sport when no sport was requested', async () => {

@@ -18,6 +18,9 @@ export class ShareUrlError extends Error {
   }
 }
 
+/** Shown when a paste is not an allowlisted book. BetMGM has no share.betmgm.com host. */
+export const SHARE_LINK_HINT = 'Paste a DraftKings, Hard Rock Bet, BetMGM, or FanDuel link. BetMGM links use a state host such as https://www.il.betmgm.com/en/sports?options=...';
+
 export type LookupFn = (hostname: string) => Promise<string[]>;
 
 export function publicLookup(hostname: string): Promise<string[]> {
@@ -161,7 +164,7 @@ export function assertShareUrl(raw: string): URL {
   if (isIP(host) || host === 'localhost' || host.endsWith('.local') || host.endsWith('.localhost')) {
     throw new ShareUrlError('That host is not a sportsbook share link.');
   }
-  if (!fetchHostBook(host)) throw new ShareUrlError('Paste a DraftKings, Hard Rock Bet, BetMGM, or FanDuel link.');
+  if (!fetchHostBook(host)) throw new ShareUrlError(SHARE_LINK_HINT);
   return url;
 }
 
@@ -336,12 +339,12 @@ export async function unwrapShare(start: string, request: typeof guardedRequest 
 
 export function targetFromPaste(text: string): { href: string; book: SlipBook; deepLink: string | null } {
   const target = extractShareTarget(text);
-  if (!target) throw new ShareUrlError('Paste a DraftKings, Hard Rock Bet, BetMGM, or FanDuel link.');
+  if (!target) throw new ShareUrlError(SHARE_LINK_HINT);
   if (target.href.toLowerCase().startsWith('hardrock://')) {
     return { href: target.href, book: 'hardrock', deepLink: target.deepLink };
   }
   const url = assertShareUrl(target.href);
   const book = fetchHostBook(url.hostname);
-  if (!book) throw new ShareUrlError('Paste a DraftKings, Hard Rock Bet, BetMGM, or FanDuel link.');
+  if (!book) throw new ShareUrlError(SHARE_LINK_HINT);
   return { href: stripTracking(url.toString()).toString(), book, deepLink: target.deepLink };
 }

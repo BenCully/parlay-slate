@@ -5,8 +5,9 @@ import { test } from 'node:test';
 import { selectDecisionModel } from '../decisions/judge.js';
 import type { GameBrief, SideBrief } from '../espn/evidence.js';
 import { oddsCacheName, oddsRequestKey, setOddsFresh, setOddsReplay } from '../odds/cache.js';
-import { buildBoard } from '../slate/board.js';
-import { loadSavedSlate } from '../shared/legacy.js';
+import { buildBoard, cacheSentence } from '../slate/board.js';
+import { loadSavedSlate, slateDto, stripFrozenAge } from '../shared/legacy.js';
+import type { SavedSlate } from '../shared/saved-slate.js';
 import { easternDay, easternRange, oddsStamp } from '../slate/window.js';
 import type { BoardSource } from '../sports/types.js';
 
@@ -151,7 +152,7 @@ test('the favorite gate, the top 8, and the tickets stay at the documented numbe
     assert.match(text, /Dropped 0\.70/);
     assert.match(text, /top 8/);
     assert.match(text, /ReviewClub/);
-    assert.match(text, /Review 0\.79/);
+    assert.match(text, /Lean 0\.79/);
     const tickets = board.ticketGroups ?? [];
     assert.equal(tickets.length, 10);
     const slips = tickets.map((group) => group[0]?.[2] ?? '');
@@ -260,8 +261,10 @@ test('a confident verdict against the pick reads Pass, never Ready, and stays ou
     const board = await buildBoard(source, undefined);
     const text = board.groups.flat().map((row) => row.join(' | ')).join('\n');
     assert.match(text, /TakeClub/);
+    assert.match(text, /Take 0\.85/);
     assert.match(text, /Pass 0\.95/);
     assert.equal(text.includes('Ready 0.95'), false);
+    assert.equal(text.includes('Take 0.95'), false);
     const tickets = board.ticketGroups ?? [];
     assert.equal(tickets.some((group) => (group[0]?.[2] ?? '').includes('PassClub')), false);
   } finally {
@@ -782,4 +785,33 @@ test('mismatched total points are not a total, and matching ones still are (R08)
     else process.env.AUTOJEV_API_KEY = previousKey;
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test('a cache note keeps the Eastern stamp and drops a frozen relative age', () => {
+  const fresh = cacheSentence('2026-12-06T16:49:00.000Z', false);
+  assert.equal(/\d+[mhd] ago/.test(fresh), false);
+  assert.match(fresh, /Eastern\./);
+  const stored = 'Game prices are from the odds cache, saved Sat, Dec 6, 11:49 AM Eastern (4d ago). Replay kept.';
+  assert.equal(stripFrozenAge(stored), 'Game prices are from the odds cache, saved Sat, Dec 6, 11:49 AM Eastern. Replay kept.');
+  assert.equal(stripFrozenAge('Kept (the top 8).'), 'Kept (the top 8).');
+  const saved = {
+    savedAt: '2026-12-10T16:00:00.000Z',
+    oddsAt: '2026-12-06T16:49:00.000Z',
+    model: 'jev',
+    title: 'NFL',
+    groups: [],
+    sports: [{
+      label: 'Football',
+      leagues: [{
+        label: 'NFL',
+        games: { title: 'NFL', groups: [], note: stored, oddsAt: '2026-12-06T16:49:00.000Z' },
+        props: { title: 'Props', groups: [] },
+      }],
+    }],
+  } as SavedSlate;
+  const dto = slateDto(saved, { runId: 'file_0123456789abcdef01234567', now: Date.parse('2026-12-10T16:00:00.000Z') });
+  const note = dto.sports[0]?.leagues[0]?.games.note ?? '';
+  assert.equal(note.includes('ago'), false);
+  assert.match(note, /11:49 AM Eastern/);
+  assert.equal(dto.sports[0]?.leagues[0]?.games.quoteAge, '4 days old');
 });

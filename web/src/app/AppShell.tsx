@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { RailWidget } from './RailWidget';
 import { fadeRise } from '../motion/animate';
@@ -33,7 +33,7 @@ const LINKS = [
 /** One line for the browser tab. A history run shows the short form of its id. */
 export function pageTitle(pathname: string): string {
   if (pathname === '/') return 'Slate';
-  if (pathname.startsWith('/parlay-intelligence')) return 'Parlay intelligence';
+  if (pathname === '/parlay-intelligence' || /^\/parlay-intelligence\/[^/]+$/.test(pathname)) return 'Parlay intelligence';
   if (pathname === '/runs') return 'Runs';
   if (pathname === '/runs/new') return 'New run';
   const run = /^\/runs\/([^/]+)$/.exec(pathname);
@@ -41,7 +41,7 @@ export function pageTitle(pathname: string): string {
   if (pathname === '/compare') return 'Compare';
   if (pathname === '/saved-odds') return 'Saved odds';
   if (pathname === '/settings') return 'Settings';
-  return 'Parlay Slate';
+  return 'Page not found';
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -58,7 +58,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     ? `${events.progress.sport}${events.progress.league ? ` · ${events.progress.league}` : ''}`
     : null;
 
-  useEffect(() => {
+  // Before paint, so a page that knows more (a missing run) can replace it
+  // from useEffect without this write landing last.
+  useLayoutEffect(() => {
     document.title = `${pageTitle(location.pathname)} · Parlay Slate`;
   }, [location.pathname]);
 

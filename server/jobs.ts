@@ -508,6 +508,8 @@ const WORKER_ENV = [
   'ESPN_CACHE_DIR',
   'QUOTA_LOG',
   'QUOTA_LOG_PATH',
+  // The e2e server stretches the fake engine so Cancel can land inside the run.
+  'PARLAY_FAKE_MS',
 ] as const;
 
 function workerEnv(dataRoot: string, engine: 'real' | 'fake') {

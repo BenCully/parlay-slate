@@ -3,7 +3,7 @@ import type { RowDto } from '../../../../shared/contracts.js';
 import { Badge, type BadgeTone } from '../../components/Badge';
 import { MOTION, staggerIn } from '../../motion/animate';
 import { useMotion } from '../../motion/preferences';
-import { actionClass, kickoffText, missingPropLine, propMarketName, rowAction, rowTitle } from '../format';
+import { actionClass, displayActionLabel, kickoffText, marketLine, propMarketName, rowTitle } from '../format';
 import { CrestMark } from './Crest';
 import { resolveCrest, type TeamMark } from './crests';
 import styles from './slate.module.css';
@@ -74,7 +74,7 @@ export function DecisionList({
             <span className={styles.kick}>{kickoffText(row)}</span>
             <span className={styles.market}><MarketCell row={row} /></span>
             <span className={styles.price}>{row.legacy ? (row.lineText || 'Not recorded') : priceBook(row)}</span>
-            <span className={styles.action} id={`${row.id}-act`}><Badge tone={tone}>{row.legacy ? rowAction(row) : row.actionLabel}</Badge></span>
+            <span className={styles.action} id={`${row.id}-act`}><Badge tone={tone}>{displayActionLabel(row)}</Badge></span>
           </button>
         );
       })}
@@ -114,12 +114,8 @@ function SelectionText({ text, stored, query }: { text: string; stored: boolean;
 }
 
 function MarketCell({ row }: { row: RowDto }) {
-  if (row.legacy) return row.marketText || 'Not recorded';
-  const missing = missingPropLine(row);
-  if (missing) return missing;
-  const line = row.point == null ? row.side : `${row.side ?? ''} ${row.point}`.trim();
-  const text = [row.market === 'prop' ? null : row.market, line].filter(Boolean).join(' ') || 'Not recorded';
-  const name = propMarketName(row);
+  const text = marketLine(row);
+  const name = row.legacy ? null : propMarketName(row);
   if (!name) return text;
   return <>{text} <strong className={styles.propName}>{name}</strong></>;
 }

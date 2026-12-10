@@ -43,7 +43,7 @@ export function TicketPanel({
           <p>A ticket is two or three moneyline legs that already cleared the gates, one leg per game. An empty list is a normal result.</p>
         </EmptyState>
         <div className={scene.presentation === 'collapsed' ? styles.sceneSlotCollapsed : styles.sceneSlot}>
-          <SceneHost {...scene} mode="empty" ticket={null} selectedLegId={null} />
+          <SceneHost {...scene} mode="sport" ticket={null} selectedLegId={null} />
         </div>
       </div>
     );
