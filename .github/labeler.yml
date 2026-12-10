@@ -79,6 +79,7 @@ dependencies:
   - any-glob-to-any-file:
     - 'package.json'
     - 'package-lock.json'
+    - 'Dockerfile'
 
 tooling:
 - changed-files:

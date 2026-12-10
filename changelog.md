@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-10T23:46:20Z
+
+Dependabot version updates are on for npm, GitHub Actions, and the Dockerfile. The check is Monday at 09:00 America/New_York. Minor and patch npm updates are one production pull request and one development pull request. Actions updates in those bands are one pull request. Major updates stay separate. A Node image move off `node:24-bookworm` is its own pull request. Security updates are not in those groups. Version updates still wait three days after a release, and majors wait seven. Dependabot alerts and automated security updates are enabled on the repo. The `dependencies` label includes `Dockerfile`. The 0.60 and 0.80 gates are unchanged.
+
 ## 2026-12-10T23:34:45Z
 
 The desktop sidebar stays on screen while the page scrolls. The glass pane rule was setting `position: relative` and winning over the sticky rail. Scroll padding uses the rail height only under 800px, so focusing a control on a wide window no longer jumps the page. `--rail-h` is measured only while the rail is the phone bar. A dialog pins the body and pads for a classic scrollbar, because `overflow: hidden` did not stop a wheel over the dialog. Sport emblems are hidden from assistive tech. The unused height hook and the old canvas rule are gone. Playwright checks the sticky rail, the scroll padding, the phone menu, and the dialog lock. The 0.60 and 0.80 gates are unchanged. `npm test` (225), `npm run typecheck`, `npm run test:web` (116), and `npm run test:e2e` (12) pass.

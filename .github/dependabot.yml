@@ -1,0 +1,76 @@
+# Version updates for npm, GitHub Actions, and the deploy image.
+# Security updates are not in these groups, so a patched advisory opens on its own.
+# GitHub still waits three days before a version update. Majors wait seven.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: America/New_York
+    open-pull-requests-limit: 10
+    assignees:
+      - BenCully
+    commit-message:
+      prefix: deps
+      prefix-development: deps-dev
+    cooldown:
+      semver-major-days: 7
+    groups:
+      npm-prod-minor-patch:
+        applies-to: version-updates
+        dependency-type: production
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+      npm-dev-minor-patch:
+        applies-to: version-updates
+        dependency-type: development
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: America/New_York
+    open-pull-requests-limit: 5
+    assignees:
+      - BenCully
+    commit-message:
+      prefix: deps
+    cooldown:
+      semver-major-days: 7
+    groups:
+      actions-minor-patch:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+
+  # Dockerfile uses node:24-bookworm. A move off Node 24 is its own pull request.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: America/New_York
+    open-pull-requests-limit: 5
+    assignees:
+      - BenCully
+    commit-message:
+      prefix: deps
+    cooldown:
+      semver-major-days: 7
