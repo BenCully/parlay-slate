@@ -1,6 +1,7 @@
 # Version updates for npm, GitHub Actions, and the deploy image.
 # Security updates are not in these groups, so a patched advisory opens on its own.
-# GitHub still waits three days before a version update. Majors wait seven.
+# GitHub waits three days before a version update. npm majors wait seven.
+# semver-major-days is rejected for github-actions and docker.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -48,8 +49,6 @@ updates:
       - BenCully
     commit-message:
       prefix: deps
-    cooldown:
-      semver-major-days: 7
     groups:
       actions-minor-patch:
         applies-to: version-updates
@@ -72,5 +71,3 @@ updates:
       - BenCully
     commit-message:
       prefix: deps
-    cooldown:
-      semver-major-days: 7

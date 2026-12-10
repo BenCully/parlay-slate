@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-10T23:47:40Z
+
+Dependabot rejected `semver-major-days` on GitHub Actions and Docker. That wait stays on npm only. Actions and the Dockerfile keep GitHub's default three-day cooldown. The Monday schedule, the groups, and the separate security updates are unchanged.
+
 ## 2026-12-10T23:46:20Z
 
 Dependabot version updates are on for npm, GitHub Actions, and the Dockerfile. The check is Monday at 09:00 America/New_York. Minor and patch npm updates are one production pull request and one development pull request. Actions updates in those bands are one pull request. Major updates stay separate. A Node image move off `node:24-bookworm` is its own pull request. Security updates are not in those groups. Version updates still wait three days after a release, and majors wait seven. Dependabot alerts and automated security updates are enabled on the repo. The `dependencies` label includes `Dockerfile`. The 0.60 and 0.80 gates are unchanged.
