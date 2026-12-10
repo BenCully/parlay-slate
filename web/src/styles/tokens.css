@@ -66,20 +66,20 @@
 }
 
 * { box-sizing: border-box; }
-html, body, #root { height: 100dvh; min-height: 100dvh; overflow: hidden; }
-html { scroll-behavior: auto; }
-
-/* A locked 100dvh shell clips the slate once the phone header fills the
-   screen, and iOS does not pan an overflow pane nested under that lock.
-   The document scrolls instead. Ancestors stay overflow:visible so the
-   phone bar can stick. Wide, tall windows keep the inner panes. */
-@media (max-width: 799px), (max-height: 700px) {
-  html, body, #root {
-    height: auto;
-    min-height: 100dvh;
-    overflow: visible;
-  }
+html, body, #root { min-height: 100dvh; }
+html {
+  scroll-behavior: auto;
+  scroll-padding-top: 8px;
 }
+
+/* The rail is a top bar only under 800px. A desktop --rail-h is the whole
+   sidebar, and using it here would jump focus by hundreds of pixels. */
+@media (max-width: 799px) {
+  html { scroll-padding-top: calc(var(--rail-h, 0px) + 8px); }
+}
+
+html.dialog-open,
+html.dialog-open body { overflow: hidden; }
 body {
   margin: 0;
   background: var(--bg);

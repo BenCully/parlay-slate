@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   MOTION_SETTING_KEY,
   MotionProvider,
-  THREE_D_KEY,
   useMotion,
   type MotionSetting,
   type ResolvedMotion,
@@ -61,7 +60,6 @@ function storageSnapshot() {
 
 function clearRootMotion() {
   delete document.documentElement.dataset.motion;
-  delete document.documentElement.dataset.threeD;
   delete document.documentElement.dataset.paused;
   document.documentElement.style.scrollBehavior = '';
 }
@@ -81,9 +79,14 @@ describe('motion preferences', () => {
     clearRootMotion();
   });
 
-  it('keeps the storage keys', () => {
+  it('keeps the storage key', () => {
     expect(MOTION_SETTING_KEY).toBe('parlay-motion');
-    expect(THREE_D_KEY).toBe('parlay-3d');
+  });
+
+  it('drops a stored parlay-3d flag', () => {
+    localStorage.setItem('parlay-3d', '0');
+    renderHook(() => useMotion(), { wrapper: MotionProvider });
+    expect(localStorage.getItem('parlay-3d')).toBeNull();
   });
 
   it.each<{
@@ -175,43 +178,8 @@ describe('motion preferences', () => {
     expect(document.documentElement.dataset.motion).toBe('reduced');
   });
 
-  it.each<{ stored: string | null; threeD: boolean }>([
-    { stored: null, threeD: true },
-    { stored: '0', threeD: false },
-    { stored: '1', threeD: true },
-    { stored: 'yes', threeD: true },
-    { stored: '', threeD: true },
-  ])('reads parlay-3d $stored as threeD=$threeD', ({ stored, threeD }) => {
-    if (stored !== null) localStorage.setItem(THREE_D_KEY, stored);
-    const { result } = renderHook(() => useMotion(), { wrapper: MotionProvider });
-    expect(result.current.threeD).toBe(threeD);
-    expect(document.documentElement.dataset.threeD).toBe(threeD ? 'on' : 'off');
-  });
-
-  it('persists 3D across mounts and does not change the motion choice', () => {
-    localStorage.setItem(MOTION_SETTING_KEY, 'reduced');
-    const { result, unmount } = renderHook(() => useMotion(), { wrapper: MotionProvider });
-    expect(result.current.threeD).toBe(true);
-
-    act(() => result.current.setThreeD(false));
-    expect(localStorage.getItem(THREE_D_KEY)).toBe('0');
-    expect(result.current.threeD).toBe(false);
-    expect(result.current.resolved).toBe('reduced');
-    expect(document.documentElement.dataset.threeD).toBe('off');
-    unmount();
-
-    const next = renderHook(() => useMotion(), { wrapper: MotionProvider });
-    expect(next.result.current.threeD).toBe(false);
-    expect(next.result.current.setting).toBe('reduced');
-    act(() => next.result.current.setThreeD(true));
-    expect(localStorage.getItem(THREE_D_KEY)).toBe('1');
-    expect(document.documentElement.dataset.threeD).toBe('on');
-    expect(next.result.current.resolved).toBe('reduced');
-  });
-
   it('keeps pause in memory and starts the next mount unpaused', () => {
     localStorage.setItem(MOTION_SETTING_KEY, 'full');
-    localStorage.setItem(THREE_D_KEY, '1');
     const before = storageSnapshot();
     const { result, unmount } = renderHook(() => useMotion(), { wrapper: MotionProvider });
 
@@ -219,7 +187,6 @@ describe('motion preferences', () => {
     expect(result.current.paused).toBe(true);
     expect(document.documentElement.dataset.paused).toBe('on');
     expect(result.current.resolved).toBe('full');
-    expect(result.current.threeD).toBe(true);
     expect(storageSnapshot()).toEqual(before);
 
     act(() => result.current.togglePaused());
@@ -235,21 +202,18 @@ describe('motion preferences', () => {
     expect(next.result.current.paused).toBe(false);
     expect(document.documentElement.dataset.paused).toBe('off');
     expect(next.result.current.setting).toBe('full');
-    expect(next.result.current.threeD).toBe(true);
     expect(storageSnapshot()).toEqual(before);
   });
 
   it('mounts when localStorage reads throw', () => {
     installMatchMedia(true);
     localStorage.setItem(MOTION_SETTING_KEY, 'full');
-    localStorage.setItem(THREE_D_KEY, '0');
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('blocked');
     });
     const { result } = renderHook(() => useMotion(), { wrapper: MotionProvider });
     expect(result.current.setting).toBe('system');
     expect(result.current.resolved).toBe('reduced');
-    expect(result.current.threeD).toBe(true);
     expect(result.current.paused).toBe(false);
   });
 
@@ -261,20 +225,16 @@ describe('motion preferences', () => {
     expect(() => {
       act(() => {
         result.current.setSetting('reduced');
-        result.current.setThreeD(false);
         result.current.setPaused(true);
       });
     }).not.toThrow();
     expect(result.current.setting).toBe('reduced');
     expect(result.current.resolved).toBe('reduced');
-    expect(result.current.threeD).toBe(false);
     expect(result.current.paused).toBe(true);
     expect(document.documentElement.dataset.motion).toBe('reduced');
-    expect(document.documentElement.dataset.threeD).toBe('off');
     expect(document.documentElement.dataset.paused).toBe('on');
     expect(document.documentElement.style.scrollBehavior).toBe('auto');
     expect(localStorage.getItem(MOTION_SETTING_KEY)).toBeNull();
-    expect(localStorage.getItem(THREE_D_KEY)).toBeNull();
   });
 
   it('throws when useMotion is outside MotionProvider', () => {

@@ -4,15 +4,12 @@ export type MotionSetting = 'system' | 'reduced' | 'full';
 export type ResolvedMotion = 'full' | 'reduced';
 
 export const MOTION_SETTING_KEY = 'parlay-motion';
-export const THREE_D_KEY = 'parlay-3d';
 
 export type MotionState = {
   setting: MotionSetting;
   resolved: ResolvedMotion;
-  threeD: boolean;
   paused: boolean;
   setSetting: (value: MotionSetting) => void;
-  setThreeD: (value: boolean) => void;
   setPaused: (value: boolean) => void;
   togglePaused: () => void;
 };
@@ -29,14 +26,6 @@ function readSetting(): MotionSetting {
   return 'system';
 }
 
-function readThreeD(): boolean {
-  try {
-    return localStorage.getItem(THREE_D_KEY) !== '0';
-  } catch {
-    return true;
-  }
-}
-
 function systemReduced() {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -44,7 +33,6 @@ function systemReduced() {
 
 export function MotionProvider({ children }: { children: ReactNode }) {
   const [setting, setSettingState] = useState<MotionSetting>(readSetting);
-  const [threeD, setThreeDState] = useState(readThreeD);
   const [paused, setPaused] = useState(false);
   const [system, setSystem] = useState(systemReduced);
 
@@ -61,15 +49,18 @@ export function MotionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.motion = resolved;
-    root.dataset.threeD = threeD ? 'on' : 'off';
     root.dataset.paused = paused ? 'on' : 'off';
     root.style.scrollBehavior = resolved === 'reduced' ? 'auto' : '';
-  }, [resolved, threeD, paused]);
+    try {
+      localStorage.removeItem('parlay-3d');
+    } catch {
+      /* An old 3D flag can stay if storage is blocked. Nothing reads it. */
+    }
+  }, [resolved, paused]);
 
   const api = useMemo<MotionState>(() => ({
     setting,
     resolved,
-    threeD,
     paused,
     setSetting: (value) => {
       setSettingState(value);
@@ -79,17 +70,9 @@ export function MotionProvider({ children }: { children: ReactNode }) {
         /* The in-memory choice still applies for this session. */
       }
     },
-    setThreeD: (value) => {
-      setThreeDState(value);
-      try {
-        localStorage.setItem(THREE_D_KEY, value ? '1' : '0');
-      } catch {
-        /* The in-memory choice still applies for this session. */
-      }
-    },
     setPaused,
     togglePaused: () => setPaused((value) => !value),
-  }), [setting, resolved, threeD, paused]);
+  }), [setting, resolved, paused]);
 
   return <MotionContext.Provider value={api}>{children}</MotionContext.Provider>;
 }

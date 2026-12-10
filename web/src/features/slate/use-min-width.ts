@@ -19,7 +19,3 @@ function useMedia(query: string) {
 export function useMinWidth(width: number) {
   return useMedia(`(min-width: ${width}px)`);
 }
-
-export function useMinHeight(height: number) {
-  return useMedia(`(min-height: ${height}px)`);
-}

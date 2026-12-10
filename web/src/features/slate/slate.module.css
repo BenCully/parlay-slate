@@ -1,8 +1,8 @@
 .summary {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(360px, 440px);
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 16px;
-  align-items: stretch;
+  align-items: start;
   margin-bottom: 16px;
 }
 
@@ -131,8 +131,19 @@
 
 .unknown { margin: 14px 0 0; color: var(--muted); font-size: 14px; }
 
-.sceneSlot { height: 276px; min-width: 0; }
-.sceneSlotCollapsed { height: auto; min-height: 0; min-width: 0; }
+.emblemSlot,
+.emblemSlotCompact {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--radius-panel);
+}
+
+.emblemSlot { width: 249px; height: 140px; }
+.emblemSlotCompact { width: 168px; height: 96px; }
+
+.emblemSlot svg,
+.emblemSlotCompact svg { display: block; width: 100%; height: 100%; }
 
 .tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 
@@ -207,6 +218,29 @@
 .shown { min-height: 44px; color: var(--muted); font-size: 13px; line-height: 44px; }
 
 .note { margin: 0 0 10px; color: var(--muted); font-size: 14px; }
+
+.noteFold { margin: 0 0 12px; }
+.noteSummary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  color: var(--muted);
+  font-size: 14px;
+  cursor: pointer;
+  list-style: none;
+}
+.noteSummary::-webkit-details-marker { display: none; }
+.noteClamp {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.noteFold[open] .noteClamp { white-space: normal; }
+.noteMore::before { content: "More"; color: var(--ice); font-weight: 650; }
+.noteFold[open] .noteMore::before { content: "Less"; }
 .status {
   margin: 0 0 12px;
   padding: 12px 14px;
@@ -229,33 +263,39 @@
   font-weight: 650;
 }
 
+.head[data-pane][data-sticky] {
+  background-color: var(--bg);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
 .head::after {
   content: "";
   position: absolute;
   left: 0;
   right: 0;
   top: 100%;
-  height: 18px;
+  height: 8px;
   pointer-events: none;
-  background: linear-gradient(to bottom, rgba(6, 10, 15, 0.62), transparent);
+  background: linear-gradient(to bottom, rgba(11, 15, 20, 0.35), transparent);
 }
 
 .board {
   display: flex;
   flex-direction: column;
-  flex: 1;
+  flex: none;
   min-height: 0;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .mast {
-  flex: 0 0 auto;
+  flex: none;
 }
 
 .scroll {
-  flex: 1;
+  flex: none;
   min-height: 0;
-  overflow: auto;
+  overflow: visible;
   container-type: inline-size;
   container-name: decisions;
 }
@@ -331,35 +371,30 @@
 .facts div { display: grid; gap: 2px; min-width: 0; }
 .facts dt { color: var(--faint); font-size: 12px; }
 .facts dd { margin: 0; min-width: 0; overflow-wrap: break-word; }
+.slipLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.slipLine > .wrap { flex: 1 1 200px; }
 .warning { margin: 0; color: var(--call); }
 
 .server { margin: 16px 0 0; color: var(--faint); font-size: 12px; }
 
-@media (max-width: 1199px) {
-  .summary { grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); }
+@media (min-width: 1200px) {
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px 20px;
+  }
+  .meta div { display: flex; gap: 6px; align-items: baseline; }
 }
 
 @media (max-height: 799px) and (min-width: 900px) {
   .board { display: flex; flex-direction: column; }
   .notice { order: 8; }
-}
-
-@media (max-width: 799px), (max-height: 700px) {
-  .board {
-    display: flex;
-    flex-direction: column;
-    flex: none;
-    height: auto;
-    min-height: 0;
-    overflow: visible;
-  }
-  .scroll {
-    display: block;
-    flex: none;
-    height: auto;
-    min-height: 0;
-    overflow: visible;
-  }
 }
 
 @media (max-width: 899px) {
@@ -378,6 +413,11 @@
   .title, .phoneMeta, .kicker { grid-column: 1 / -1; }
   .counts, .unknown { grid-column: 1; margin-top: 8px; margin-bottom: 0; }
   .tools { grid-column: 2; margin-top: 8px; }
+}
+
+@media (max-width: 480px) {
+  .slipLine { flex-direction: column; align-items: flex-start; }
+  .slipLine > .wrap { flex-basis: auto; width: 100%; }
 }
 
 @media (max-width: 729px) {

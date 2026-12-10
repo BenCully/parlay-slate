@@ -74,11 +74,11 @@ Saved odds lists the local cache. Opening a day fills the replay form. It does n
 
 Times default to Eastern. Settings can show local time. That preference is in the browser only. It does not change the slate day, and it does not write `runs/tui-settings.json`.
 
-Settings also stores two browser-only choices. Motion is System, Reduced, or Full (`parlay-motion`). System follows the operating system. Reduced keeps short fades and turns off spatial page and scene motion. Full plays the short entrances and the sport intro. 3D visuals (`parlay-3d`) can be turned off. The slate then keeps the still sport illustration and the same rows. Pause, on the Settings page, stops the moving highlights and the 3D scene for this visit. It does not stop a run, and it is not stored. Press it again to turn them back on.
+Settings stores one browser-only motion choice. Motion is System, Reduced, or Full (`parlay-motion`). System follows the operating system. Reduced keeps short fades and turns off spatial page motion. Full plays the short entrances. Pause, on the Settings page, stops the moving highlights for this visit. It does not stop a run, and it is not stored. Press it again to turn them back on.
 
-From 800px wide, the sidebar shows a clock under the title and above the tabs. The time is the viewer's local time, to the second. A glass orb turns above the time, with a few wisps. Touching it steps the tint through a neon rainbow and then back to clear glass. Reduced motion and Pause hold the motion still. The color still changes on touch. With 3D off, a still glass orb stays. The phone bar does not show this block.
+From 800px wide, the sidebar shows a clock under the title and above the tabs. The time is the viewer's local time, to the second. A still glass orb sits above the time. Touching it steps the tint through a neon rainbow and then back to clear glass. The phone bar does not show this block.
 
-The Games and Props summary shows one sport scene: a football, soccer ball, puck, basketball, baseball, or Formula 1 wheel. Tickets replace that scene with the selected ticket's legs. Labels, prices, and caveats stay in the page. The scene is loaded after the page is readable. A phone starts on the still illustration and can open a 3D preview.
+The Games, Props, and Tickets summary shows a static sport emblem on a wide window: a football, soccer ball, puck, basketball, baseball, or Formula 1 wheel. It is at most 140px tall, and it is hidden on a phone. Tickets on a wide window also show a static ticket or empty illustration. There is no 3D preview and no WebGL scene. A phone uses a Menu button for the six destinations, the account email, and Sign out.
 
 Verification confidence is the model's confidence in the verdict. It is not a win probability. The market percentage is the posted price with vig. Usage is shown only when the run recorded tokens. A missing total is not zero.
 

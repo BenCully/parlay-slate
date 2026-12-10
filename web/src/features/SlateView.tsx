@@ -8,9 +8,7 @@ import { EmptyState } from '../components/EmptyState';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { SportIcon } from '../components/SportIcon';
 import { TabBar } from '../components/TabBar';
-import { useMotion } from '../motion/preferences';
-import { SceneHost } from '../three/SceneHost';
-import type { SceneHostProps } from '../three/contract';
+import { SportEmblem } from '../art/SportArt';
 import { sportId } from './sport-id';
 import { displayTimeZone, kickoffText, matchesAction, matchesQuery, savedClock } from './format';
 import { DecisionDetail, DecisionHeadMeta, DecisionTitle } from './slate/DecisionDetail';
@@ -19,7 +17,7 @@ import { splitWarnings } from './slate/notices';
 import { sportChoices } from './slate/params';
 import { TicketPanel } from './slate/TicketPanel';
 import styles from './slate/slate.module.css';
-import { useMinHeight, useMinWidth } from './slate/use-min-width';
+import { useMinWidth } from './slate/use-min-width';
 
 const CRITICAL_STATUS = new Set(['partial', 'failed', 'cancelled', 'interrupted']);
 
@@ -132,18 +130,10 @@ export function SlateView({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [selected]);
 
-  const motion = useMotion();
-  const wide = useMinWidth(900);
-  const tall = useMinHeight(800);
-  const inlineScene = wide && tall;
-  const scene: Omit<SceneHostProps, 'mode' | 'ticket' | 'selectedLegId' | 'onSelectLeg'> = {
-    sport: sportId(sport || selectedSport?.label || ''),
-    motion: { mode: motion.resolved, paused: motion.paused, enabled: motion.threeD },
-    quality: wide ? 'desktop' : 'mobile',
-    presentation: inlineScene ? 'inline' : 'collapsed',
-  };
+  const wideEmblem = useMinWidth(900);
+  const showEmblem = useMinWidth(730);
+  const emblemSport = sportId(sport || selectedSport?.label || '');
   const notices = splitWarnings(slate.warnings);
-  const showScene = view !== 'tickets';
   const phoneMeta = [
     slate.modelLabel ?? 'Model not recorded',
     slate.oddsSourceLabel ?? 'Source not recorded',
@@ -155,7 +145,7 @@ export function SlateView({
   return (
     <div className={styles.board} ref={boardRef}>
       <div className={styles.mast}>
-      <header className={!showScene ? undefined : inlineScene ? styles.summary : wide ? styles.summaryCompact : styles.summaryFlat}>
+      <header className={wideEmblem ? styles.summary : showEmblem ? styles.summaryCompact : styles.summaryFlat}>
         <div className={styles.summaryText}>
           <h1 className={styles.title}>
             <span className={styles.kicker}>Slate</span>
@@ -200,10 +190,10 @@ export function SlateView({
           <CountStrip slate={slate} action={action} onAction={onAction} />
           {actions ? <div className={styles.tools}>{actions}</div> : null}
         </div>
-        {showScene ? (
-          <div className={inlineScene ? styles.sceneSlot : styles.sceneSlotCollapsed}>
-            <SceneHost {...scene} mode="sport" ticket={null} selectedLegId={null} />
-          </div>
+        {showEmblem ? (
+          <figure className={wideEmblem ? styles.emblemSlot : styles.emblemSlotCompact} data-pane="" data-scene="">
+            <SportEmblem sport={emblemSport} mode="sport" />
+          </figure>
         ) : null}
       </header>
       {CRITICAL_STATUS.has(slate.status) ? (
@@ -287,6 +277,7 @@ export function SlateView({
             : filtered ? `${rows.length} of ${boardRows.length} shown` : `${rows.length} shown`}
         </span>
       </form> : null}
+      {board?.note ? <BoardNote note={board.note} /> : null}
       </div>
       <div className={styles.scroll} ref={scrollRef}>
         {!selectedSport ? (
@@ -294,7 +285,7 @@ export function SlateView({
             <p>This run did not record a {sport} board. Nothing here was invented to fill the gap.</p>
           </EmptyState>
         ) : null}
-        {selectedSport && view === 'tickets' ? <TicketPanel tickets={matchedTickets} scene={scene} league={selectedLeague?.label ?? ''} sport={sport} /> : null}
+        {selectedSport && view === 'tickets' ? <TicketPanel tickets={matchedTickets} league={selectedLeague?.label ?? ''} sport={sport} /> : null}
         {selectedSport && view !== 'tickets' ? (
           <>
             {!rows.length ? (
@@ -307,7 +298,6 @@ export function SlateView({
             <DecisionList
               label={view === 'props' ? 'Props' : 'Games'}
               rows={rows}
-              note={board?.note ?? null}
               selectedId={selected?.id ?? null}
               staggerKey={`${selectedSport?.label ?? ''}|${selectedLeague?.label ?? ''}|${view}`}
               league={selectedLeague?.label ?? ''}
@@ -332,6 +322,19 @@ export function SlateView({
         {selected ? <DecisionDetail row={selected} league={selectedLeague?.label ?? ''} sport={sport} /> : null}
       </DetailDialog>
     </div>
+  );
+}
+
+function BoardNote({ note }: { note: string }) {
+  const wide = useMinWidth(730);
+  if (wide) return <p className={styles.note}>{note}</p>;
+  return (
+    <details className={styles.noteFold}>
+      <summary className={styles.noteSummary}>
+        <span className={styles.noteClamp}>{note}</span>
+        <span className={styles.noteMore} />
+      </summary>
+    </details>
   );
 }
 

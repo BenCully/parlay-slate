@@ -1,4 +1,4 @@
-import type { SportId } from '../three/contract';
+import type { SportId } from '../features/sport-id';
 import styles from './sport-icon.module.css';
 
 /** Simple stroke pictograms. The readable name sits beside the icon. */

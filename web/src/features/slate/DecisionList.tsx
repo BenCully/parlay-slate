@@ -13,7 +13,6 @@ const TONE: Record<string, BadgeTone> = { take: 'take', lean: 'lean', pass: 'pas
 export function DecisionList({
   label,
   rows,
-  note,
   selectedId,
   staggerKey,
   league,
@@ -23,7 +22,6 @@ export function DecisionList({
 }: {
   label: string;
   rows: readonly RowDto[];
-  note: string | null;
   selectedId: string | null;
   staggerKey: string;
   league: string;
@@ -43,7 +41,6 @@ export function DecisionList({
 
   return (
     <section ref={ref} className={styles.list} aria-label={label}>
-      {note ? <p className={styles.note}>{note}</p> : null}
       {rows.length ? (
         <div className={styles.head} data-pane="" data-sticky="" aria-hidden="true">
           <span>Selection</span>

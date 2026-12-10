@@ -50,13 +50,16 @@ export function RunsPage() {
                 {run.alias ? `Alias ${run.alias}` : 'Immutable id'} · {run.immutable ? 'kept' : 'current alias'}
               </p>
               <p className={shell.idLine}>
-                {run.id}
-                <CopyButton text={run.id} label="Copy id" />
+                <code className={shell.idText}>{run.id}</code>
               </p>
               <p className={shell.help}>{run.usageKnown ? 'Usage recorded' : 'Usage not recorded'}</p>
-              {run.invalid ? <p className={shell.error}>This file is corrupt.</p> : (
-                <Button variant="ghost" className={shell.openRun} onClick={() => navigate(`/runs/${run.id}`)}>Open</Button>
-              )}
+              {run.invalid ? <p className={shell.error}>This file is corrupt.</p> : null}
+              <div className={shell.runActions}>
+                <CopyButton text={run.id} label="Copy id" />
+                {run.invalid ? null : (
+                  <Button variant="ghost" className={shell.openRun} onClick={() => navigate(`/runs/${run.id}`)}>Open</Button>
+                )}
+              </div>
             </article>
           ))}
           {!items.length ? <p>No saved runs yet.</p> : null}

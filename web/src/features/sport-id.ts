@@ -1,6 +1,6 @@
-import type { SportId } from '../three/contract';
+export type SportId = 'football' | 'soccer' | 'hockey' | 'basketball' | 'baseball' | 'f1';
 
-/** Map a slate sport label to the showcase id. The six sports are the whole set. */
+/** Map a slate sport label to the emblem id. The six sports are the whole set. */
 export function sportId(label: string): SportId {
   const name = label.trim().toLowerCase();
   if (name.startsWith('foot')) return 'football';

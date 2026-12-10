@@ -130,8 +130,10 @@ export function ComparePage() {
               </section>
             ))}
           </div>
-          <p className={shell.help}>Showing {visibleRows} of {totalRows}.</p>
-          {visibleRows < totalRows ? <Button variant="ghost" onClick={() => setShown((value) => value + PAGE)}>Show more</Button> : null}
+          <div className={styles.moreRow}>
+            <p className={shell.help}>Showing {visibleRows} of {totalRows}.</p>
+            {visibleRows < totalRows ? <Button variant="ghost" onClick={() => setShown((value) => value + PAGE)}>Show more</Button> : null}
+          </div>
         </div>
       ) : null}
     </section>

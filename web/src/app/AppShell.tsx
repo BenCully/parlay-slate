@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { RailWidget } from './RailWidget';
 import { fadeRise } from '../motion/animate';
@@ -48,6 +48,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const boot = useBootstrap();
   const location = useLocation();
   const regionRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   const { resolved } = useMotion();
   const active = boot.data?.activeRunId;
   const onActiveRun = Boolean(active && location.pathname === `/runs/${active}`);
@@ -65,10 +68,53 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [location.pathname]);
 
   useEffect(() => {
+    setMenuOpen(false);
     window.scrollTo(0, 0);
     const main = document.getElementById('content');
     if (main) main.scrollTop = 0;
   }, [location.pathname]);
+
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const menu = menuRef.current;
+    const button = menuButtonRef.current;
+    menu?.querySelector<HTMLElement>('a[href], button:not([disabled])')?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setMenuOpen(false);
+        button?.focus();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const nodes = [
+        button,
+        ...Array.from(menu?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])') ?? []),
+      ].filter((node): node is HTMLElement => Boolean(node));
+      const first = nodes[0];
+      const last = nodes[nodes.length - 1];
+      if (!first || !last) return;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    const onPointer = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (menu?.contains(target) || button?.contains(target)) return;
+      setMenuOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onPointer);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onPointer);
+    };
+  }, [menuOpen]);
 
   useEffect(() => {
     if (regionRef.current) fadeRise(regionRef.current, resolved);
@@ -77,11 +123,29 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => bindSheen(document), []);
 
   // The rail becomes the phone bar on narrow windows; sticky heads sit below it.
+  // Desktop does not publish --rail-h. That height is the whole sidebar, and
+  // scroll-padding would use it to jump focus.
   const railRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const rail = railRef.current;
-    if (!rail) return;
-    return observeRailHeight(rail);
+    if (!rail || typeof window.matchMedia !== 'function') return undefined;
+    const media = window.matchMedia('(max-width: 799px)');
+    let stop = () => {};
+    const apply = () => {
+      stop();
+      if (!media.matches) {
+        document.documentElement.style.removeProperty('--rail-h');
+        stop = () => {};
+        return;
+      }
+      stop = observeRailHeight(rail);
+    };
+    apply();
+    media.addEventListener('change', apply);
+    return () => {
+      media.removeEventListener('change', apply);
+      stop();
+    };
   }, []);
 
   // The busy banner reads activeRunId from bootstrap. While a run is active, a
@@ -98,33 +162,45 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className={styles.brandRow}>
             <Mark />
             <p className={styles.brand}>Parlay Slate</p>
+            <button
+              ref={menuButtonRef}
+              type="button"
+              className={styles.menuButton}
+              aria-expanded={menuOpen}
+              aria-controls="primary-menu"
+              onClick={() => setMenuOpen((open) => !open)}
+            >
+              Menu
+            </button>
           </div>
           <RailWidget />
-          <div className={styles.navLinks}>
-            {LINKS.map((link) => (
-              <NavLink
-                key={link.to}
-                to={link.to}
-                end={link.end}
-                className={({ isActive }) => `${styles.navLink} ${isActive ? styles.active : ''}`}
-                data-glass=""
-              >
-                <NavIcon name={link.icon} />
-                {link.to === '/parlay-intelligence' ? (
-                  <>
-                    <span className={styles.navFull}>{link.label}</span>
-                    <span className={styles.navShort}>Parlays</span>
-                  </>
-                ) : link.label}
-              </NavLink>
-            ))}
-          </div>
-          {boot.data?.accountEmail ? (
-            <div className={styles.account}>
-              <p className={styles.accountEmail}>{boot.data.accountEmail}</p>
-              <button type="button" className={`${styles.navLink} ${styles.signOut}`} onClick={() => { void signOut(); }}>Sign out</button>
+          <div id="primary-menu" ref={menuRef} className={menuOpen ? `${styles.primaryMenu} ${styles.menuOpen}` : styles.primaryMenu}>
+            <div className={styles.navLinks}>
+              {LINKS.map((link) => (
+                <NavLink
+                  key={link.to}
+                  to={link.to}
+                  end={link.end}
+                  className={({ isActive }) => `${styles.navLink} ${isActive ? styles.active : ''}`}
+                  data-glass=""
+                >
+                  <NavIcon name={link.icon} />
+                  {link.to === '/parlay-intelligence' ? (
+                    <>
+                      <span className={styles.navFull}>{link.label}</span>
+                      <span className={styles.navShort}>Parlays</span>
+                    </>
+                  ) : link.label}
+                </NavLink>
+              ))}
             </div>
-          ) : null}
+            {boot.data?.accountEmail ? (
+              <div className={styles.account}>
+                <p className={styles.accountEmail}>{boot.data.accountEmail}</p>
+                <button type="button" className={`${styles.navLink} ${styles.signOut}`} onClick={() => { void signOut(); }}>Sign out</button>
+              </div>
+            ) : null}
+          </div>
         </nav>
         <main id="content" tabIndex={-1} className={styles.main}>
           <div className={styles.workspace}>

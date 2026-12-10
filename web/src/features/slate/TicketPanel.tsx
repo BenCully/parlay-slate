@@ -1,24 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import type { TicketDto } from '../../../../shared/contracts.js';
+import { TicketEmblem, type TicketArtData } from '../../art/SportArt';
 import { CopyButton } from '../../components/CopyButton';
 import { EmptyState } from '../../components/EmptyState';
 import { fadeRise } from '../../motion/animate';
 import { useMotion } from '../../motion/preferences';
-import { SceneHost } from '../../three/SceneHost';
-import { ticketLegId, type SceneHostProps, type TicketSceneData } from '../../three/contract';
 import { ticketKickoff } from '../format';
 import { CrestMark } from './Crest';
 import { resolveCrest } from './crests';
+import { useMinWidth } from './use-min-width';
 import styles from './tickets.module.css';
 
 export function TicketPanel({
   tickets,
-  scene,
   league,
   sport,
 }: {
   tickets: readonly TicketDto[];
-  scene: Omit<SceneHostProps, 'mode' | 'ticket' | 'selectedLegId' | 'onSelectLeg'>;
   league: string;
   sport: string;
 }) {
@@ -27,6 +25,7 @@ export function TicketPanel({
   const selected = tickets.find((ticket) => ticket.id === selectedId) ?? tickets[0] ?? null;
   const cardRef = useRef<HTMLElement>(null);
   const { resolved } = useMotion();
+  const showEmblem = useMinWidth(900);
 
   useEffect(() => {
     setSelectedLegId(null);
@@ -36,15 +35,19 @@ export function TicketPanel({
     if (cardRef.current) fadeRise(cardRef.current, resolved);
   }, [selected?.id, resolved]);
 
+  const emblem = showEmblem ? (
+    <figure className={styles.emblemSlot} data-pane="" data-scene="">
+      <TicketEmblem ticket={selected ? toArt(selected) : null} />
+    </figure>
+  ) : null;
+
   if (!selected) {
     return (
       <div className={styles.layout}>
         <EmptyState title="No tickets in this slate" heading="p">
           <p>A ticket is two or three moneyline legs that already cleared the gates, one leg per game. An empty list is a normal result.</p>
         </EmptyState>
-        <div className={scene.presentation === 'collapsed' ? styles.sceneSlotCollapsed : styles.sceneSlot}>
-          <SceneHost {...scene} mode="sport" ticket={null} selectedLegId={null} />
-        </div>
+        {emblem}
       </div>
     );
   }
@@ -106,32 +109,20 @@ export function TicketPanel({
           <CopyButton text={[selected.summary, ...selected.assumptions].join('\n')} />
         </article>
       </div>
-      <div className={scene.presentation === 'collapsed' ? styles.sceneSlotCollapsed : styles.sceneSlot}>
-        <SceneHost
-          {...scene}
-          mode="ticket"
-          ticket={toScene(selected)}
-          selectedLegId={selectedLegId}
-          onSelectLeg={(legId) => {
-            setSelectedLegId(legId);
-            document.getElementById(legButtonId(legId))?.focus();
-          }}
-        />
-      </div>
+      {emblem}
     </div>
   );
 }
 
-function toScene(ticket: TicketDto): TicketSceneData {
+function toArt(ticket: TicketDto): TicketArtData {
   return {
-    id: ticket.id,
     legacy: ticket.legacy,
-    legs: ticket.legacy ? [] : ticket.legs.map((leg, index) => ({
-      id: ticketLegId(ticket.id, index),
-      label: leg.team,
-      number: index + 1,
-    })),
+    legs: ticket.legacy ? [] : ticket.legs.map((_leg, index) => ({ number: index + 1 })),
   };
+}
+
+function ticketLegId(ticketId: string, index: number) {
+  return `${ticketId}:${index}`;
 }
 
 function legButtonId(legId: string) {

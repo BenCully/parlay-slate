@@ -29,7 +29,7 @@ function RunPage() {
   if (!boot.data) return <p>Waiting for the local API.</p>;
   return (
     <>
-      <div className={shell.actions}>
+      <div className={shell.backRow}>
         <ButtonLink to="/runs" variant="ghost">All runs</ButtonLink>
       </div>
       <SlateRoute runId={runId} serverTime={boot.data.serverTime} />

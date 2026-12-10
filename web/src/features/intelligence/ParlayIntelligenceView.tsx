@@ -67,6 +67,8 @@ export function ParlayIntelligencePage() {
   // A refetch of the saved slip must not wipe those edits, and a new id must clear them.
   const loadedRef = useRef<string | null>(null);
   const dirtyRef = useRef(false);
+  const legsBlockRef = useRef<HTMLDivElement>(null);
+  const scrollNewLeg = useRef(false);
   const [deletedIds, setDeletedIds] = useState<ReadonlySet<string>>(() => new Set());
   const saved = useQuery({
     queryKey: ['parlay-slip', slipId],
@@ -74,6 +76,14 @@ export function ParlayIntelligencePage() {
     enabled: /^slip_[a-f0-9]{16}$/.test(slipId) && !deletedIds.has(slipId),
   });
   const recent = useQuery({ queryKey: ['parlay-slips'], queryFn: listParlaySlips });
+
+  useEffect(() => {
+    if (!scrollNewLeg.current) return;
+    scrollNewLeg.current = false;
+    const cards = legsBlockRef.current?.querySelectorAll('article');
+    const card = cards?.[cards.length - 1];
+    if (card && typeof card.scrollIntoView === 'function') card.scrollIntoView({ block: 'nearest' });
+  }, [legs]);
 
   useEffect(() => {
     if (!/^slip_[a-f0-9]{16}$/.test(slipId)) {
@@ -292,7 +302,7 @@ export function ParlayIntelligencePage() {
                 <option value="tail-jev">Tail-Jev</option>
               </select>
             </label>
-            <Button variant={analyzable ? 'primary' : 'ghost'} type="button" aria-label={analyzeName} disabled={!analyzable || analyze.isPending} onClick={() => analyze.mutate()}>
+            <Button className={styles.analyze} variant={analyzable ? 'primary' : 'ghost'} type="button" aria-label={analyzeName} disabled={!analyzable || analyze.isPending} onClick={() => analyze.mutate()}>
               {analyze.isPending ? 'Analyzing' : 'Analyze parlay'}
             </Button>
             <Button variant="ghost" type="button" onClick={() => navigate('/parlay-intelligence')}>Clear</Button>
@@ -307,34 +317,37 @@ export function ParlayIntelligencePage() {
           {quote.dropWeakest ? <p className={styles.note}>Dropping {quote.dropWeakest.legLabel} leaves a {formatPercent(quote.dropWeakest.newFairWinProb)} fair hit chance at {formatAmerican(quote.dropWeakest.newAmericanPrice)}.</p> : null}
         </section>
       ) : null}
-      {legs.map((leg, index) => (
-        <LegCard
-          key={leg.legId}
-          leg={leg}
-          index={index}
-          checked={checked[leg.legId] !== false}
-          onChecked={(value) => {
-            dirtyRef.current = true;
-            setChecked((current) => ({ ...current, [leg.legId]: value }));
-          }}
-          onChange={(next) => {
-            dirtyRef.current = true;
-            setLegs((current) => current.map((item) => item.legId === leg.legId ? next : item));
-          }}
-          onRemove={() => {
-            dirtyRef.current = true;
-            setLegs((current) => current.filter((item) => item.legId !== leg.legId));
-          }}
-        />
-      ))}
-      {slip ? (
-        <div className={styles.addRow}>
-          <Button variant="ghost" type="button" onClick={() => {
-            dirtyRef.current = true;
-            setLegs((current) => [...current, blankLeg(current.length + 1)]);
-          }}>Add leg</Button>
-        </div>
-      ) : null}
+      {legs.length > 0 || slip ? <div className={styles.legsBlock} ref={legsBlockRef}>
+        {legs.map((leg, index) => (
+          <LegCard
+            key={leg.legId}
+            leg={leg}
+            index={index}
+            checked={checked[leg.legId] !== false}
+            onChecked={(value) => {
+              dirtyRef.current = true;
+              setChecked((current) => ({ ...current, [leg.legId]: value }));
+            }}
+            onChange={(next) => {
+              dirtyRef.current = true;
+              setLegs((current) => current.map((item) => item.legId === leg.legId ? next : item));
+            }}
+            onRemove={() => {
+              dirtyRef.current = true;
+              setLegs((current) => current.filter((item) => item.legId !== leg.legId));
+            }}
+          />
+        ))}
+        {slip ? (
+          <div className={styles.addLeg}>
+            <Button variant="ghost" type="button" onClick={() => {
+              dirtyRef.current = true;
+              scrollNewLeg.current = true;
+              setLegs((current) => [...current, blankLeg(current.length + 1)]);
+            }}>Add leg</Button>
+          </div>
+        ) : null}
+      </div> : null}
       <RecentSlips
         slips={recent.data?.slips ?? []}
         ready={recent.data != null}
