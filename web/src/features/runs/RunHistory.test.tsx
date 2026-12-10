@@ -105,7 +105,7 @@ describe('RunsPage', () => {
       nextCursor: null,
     });
     renderPage();
-    expect(await screen.findByRole('heading', { name: /Dec 6 · Jev · All books · saved / })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: /Dec 6 · Jev · All books · started / })).toBeTruthy();
   });
 
   it('says the time was not recorded when both clocks are missing', async () => {

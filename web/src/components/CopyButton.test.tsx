@@ -14,7 +14,9 @@ describe('CopyButton', () => {
     await user.click(screen.getByRole('button', { name: 'Copy slip' }));
     expect(writeText).toHaveBeenCalledWith('Take Seahawks -6.5');
     expect(screen.getByRole('button', { name: 'Copied' })).toBeTruthy();
-    expect(screen.getAllByText('Copied').length).toBeGreaterThan(1);
+    const visible = screen.getAllByText('Copied').filter((node) => !node.hasAttribute('aria-live'));
+    expect(visible).toHaveLength(1);
+    expect(screen.getByText('Copied', { selector: '[aria-live]' })).toBeTruthy();
     cleanup();
     render(<CopyButton text="Pass" label="Copy slip" />);
     const blocked = screen.getByRole('button', { name: 'No slip to copy' });

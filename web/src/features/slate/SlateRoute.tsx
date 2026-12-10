@@ -80,6 +80,9 @@ export function NoSlate({ caps }: { caps: CapabilitiesDto }) {
 }
 
 function RunNotFound() {
+  useEffect(() => {
+    document.title = 'Run not found · Parlay Slate';
+  }, []);
   return (
     <EmptyState
       title="Run not found"
@@ -146,13 +149,28 @@ export function SlateRoute({ runId, serverTime }: { runId: string; serverTime?: 
 
   const urlQuery = params.get('q') ?? '';
   const [draftQuery, setDraftQuery] = useState(urlQuery);
+  const [draftRunId, setDraftRunId] = useState(runId);
   const draftRef = useRef(draftQuery);
+  const draftRunRef = useRef(runId);
   const queryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // The field keeps every keystroke. The URL follows, and Back/Forward is the
-  // only time the URL writes back over the field.
+  // This route stays mounted when the run id changes. Reset during render so a
+  // debounce that has not fired yet is cleared before it can write the previous
+  // run's query onto the new one.
+  if (draftRunId !== runId) {
+    if (queryTimer.current) clearTimeout(queryTimer.current);
+    queryTimer.current = null;
+    draftRef.current = urlQuery;
+    draftRunRef.current = runId;
+    pendingRef.current = null;
+    setDraftRunId(runId);
+    setDraftQuery(urlQuery);
+  }
+  // The field keeps every keystroke. The URL follows. Back and Forward write
+  // the URL back over the field. A run change does that above.
   useEffect(() => {
     if (navigationType !== 'POP') return;
     if (queryTimer.current) clearTimeout(queryTimer.current);
+    queryTimer.current = null;
     draftRef.current = urlQuery;
     setDraftQuery(urlQuery);
   }, [navigationType, urlQuery]);
@@ -170,12 +188,18 @@ export function SlateRoute({ runId, serverTime }: { runId: string; serverTime?: 
   }, [params, query.data, update, pendingRef]);
 
   function writeQuery(value: string) {
+    const ownedRun = runId;
     draftRef.current = value;
     setDraftQuery(value);
     if (queryTimer.current) clearTimeout(queryTimer.current);
-    const commit = () => update((current) => setParam(current, 'q', draftRef.current), { replace: true });
-    if (!value) commit();
-    else queryTimer.current = setTimeout(commit, 150);
+    const commit = () => {
+      if (draftRunRef.current !== ownedRun) return;
+      update((current) => setParam(current, 'q', draftRef.current), { replace: true });
+    };
+    if (!value) {
+      queryTimer.current = null;
+      commit();
+    } else queryTimer.current = setTimeout(commit, 150);
   }
 
   const cancelError = cancel.error instanceof Error ? cancel.error.message : '';

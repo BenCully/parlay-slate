@@ -37,15 +37,14 @@ import { seal } from './seal.js';
 
 const execFileAsync = promisify(execFile);
 
-/** Paths the browser app renders. Keep this list aligned with web/src/app/App.tsx. */
-const CLIENT_EXACT = new Set(['/', '/runs', '/runs/new', '/compare', '/saved-odds', '/settings']);
+/** Paths the browser app renders. One segment, matching web/src/app/App.tsx. */
+const CLIENT_EXACT = new Set(['/', '/runs', '/runs/new', '/compare', '/saved-odds', '/settings', '/parlay-intelligence']);
+const CLIENT_ONE = [/^\/runs\/[^/]+$/, /^\/parlay-intelligence\/[^/]+$/];
 
 export function isClientRoute(path: string) {
   const clean = path.length > 1 ? path.replace(/\/+$/, '') : path;
   if (CLIENT_EXACT.has(clean)) return true;
-  if (clean === '/parlay-intelligence' || clean.startsWith('/parlay-intelligence/')) return true;
-  if (clean.startsWith('/runs/')) return true;
-  return false;
+  return CLIENT_ONE.some((pattern) => pattern.test(clean));
 }
 
 async function sendPublicFile(reply: FastifyReply, file: string, type: string) {

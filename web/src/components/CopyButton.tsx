@@ -32,8 +32,6 @@ export function CopyButton({ text, label = 'Copy ticket text' }: { text: string;
       <Button variant="ghost" onClick={() => void copy()} disabled={empty}>
         {state === 'copied' ? 'Copied' : state === 'failed' ? 'Copy failed' : idle}
       </Button>
-      {state === 'copied' ? <span className={styles.status}>Copied</span> : null}
-      {state === 'failed' ? <span className={styles.failed}>Copy failed</span> : null}
       <span className={styles.live} aria-live="polite">{live}</span>
     </span>
   );

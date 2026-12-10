@@ -195,6 +195,16 @@ test('a missing page is 404 html and the favicon is served', async () => {
     assert.equal(missing.status, 404);
     assert.match(missing.headers.get('content-type') ?? '', /text\/html/);
     assert.match(await missing.text(), /Parlay Slate/);
+    const deepRun = await fetch(`${base}/runs/a/b`, { headers });
+    assert.equal(deepRun.status, 404);
+    const deepSlip = await fetch(`${base}/parlay-intelligence/a/b`, { headers });
+    assert.equal(deepSlip.status, 404);
+    const fresh = await fetch(`${base}/runs/new`, { headers });
+    assert.equal(fresh.status, 200);
+    const oneRun = await fetch(`${base}/runs/run_abcdef0123456789abcdef0123456789`, { headers });
+    assert.equal(oneRun.status, 200);
+    const oneSlip = await fetch(`${base}/parlay-intelligence/slip_0123456789abcdef`, { headers });
+    assert.equal(oneSlip.status, 200);
     const script = await fetch(`${base}/missing.js`, { headers });
     assert.equal(script.status, 404);
     assert.match(script.headers.get('content-type') ?? '', /text\/plain/);

@@ -15,7 +15,8 @@ export function cardTitle(run: RunSummaryDto) {
   const model = run.modelLabel ?? 'Saved';
   const source = run.sourceLabel ?? 'Source not recorded';
   const stamp = run.savedAt ?? run.startedAt;
-  if (run.oddsDay && stamp) return `${dayLabel(run.oddsDay)} · ${model} · ${source} · saved ${savedTime(stamp, zone)}`;
+  const when = run.savedAt ? 'saved' : 'started';
+  if (run.oddsDay && stamp) return `${dayLabel(run.oddsDay)} · ${model} · ${source} · ${when} ${savedTime(stamp, zone)}`;
   if (run.oddsDay) return `${dayLabel(run.oddsDay)} · ${model} · ${source} · time not recorded`;
   if (stamp) return `${savedClock(stamp, zone)} · ${model} · ${source}`;
   return `time not recorded · ${model} · ${source}`;

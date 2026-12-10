@@ -27,6 +27,7 @@ export function useSlateParams() {
   const location = useLocation();
   const navigationType = useNavigationType();
   const pendingRef = useRef<string | null>(null);
+  const pathRef = useRef(location.pathname);
   const paramsKey = params.toString();
 
   const fallbackSearch = useCallback(() => {
@@ -39,12 +40,18 @@ export function useSlateParams() {
   }, [location.pathname, paramsKey]);
 
   useEffect(() => {
+    // A run switch is a new pathname. The previous run's pending string must
+    // not build the next click on the run that just opened.
+    if (pathRef.current !== location.pathname) {
+      pendingRef.current = null;
+      pathRef.current = location.pathname;
+    }
     if (navigationType === 'POP') {
       pendingRef.current = null;
       return;
     }
     if (pendingRef.current != null && pendingRef.current === paramsKey) pendingRef.current = null;
-  }, [navigationType, paramsKey]);
+  }, [navigationType, paramsKey, location.pathname]);
 
   const update = useCallback((mutator: ParamUpdate, options?: { replace?: boolean }) => {
     const nextKey = nextSearch(pendingRef.current, fallbackSearch(), mutator);
