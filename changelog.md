@@ -2,6 +2,18 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-11T01:29:35Z
+
+Page titles use the Parlay intelligence color line: mint, ice, and gold. The line is 110% of the title it sits under, draws out from the left, and the colors travel along it. The slate title has the same line, and it draws again each time the sport tab changes. Reduced motion and Pause hold it still. A short window hides it. The 0.60 and 0.80 gates are unchanged.
+
+## 2026-12-11T01:20:53Z
+
+Runs and saved odds pack into a masonry grid. A wide window fits as many cards as the pane allows, from about 300px wide, and a short card does not hold the next row open. A narrow window keeps one column. The title is 16px, the run id stays on one line, and Replay is only as wide as its label until the window is under 730px, where it spans the card. Copy id still copies the whole id. Browsers with `display: grid-lanes` use that packing. The 0.60 and 0.80 gates are unchanged.
+
+## 2026-12-11T01:09:33Z
+
+The slate header no longer shows the sport drawing. Run-wide counts sit at the top right, with New run under them, and the odds card spans the width under that row. On a saved run, All runs is in that same corner instead of above the title. A narrow window stacks the counts and those links under the title. Tickets on a wide window still show the ticket drawing. The 0.60 and 0.80 gates are unchanged. `npm test` (225), `npm run typecheck`, and `npm run test:web` (116) pass. `npm run test:e2e` passed 11, and the cancel test passed when run on its own.
+
 ## 2026-12-11T00:50:10Z
 
 Dependabot updates that passed Check, Secrets, and Deploy are on main. Production is `@tanstack/react-query` 5.108.7, `react-router-dom` 7.18.7, and `@fastify/type-provider-typebox` 6.3.0. Development is Playwright 1.66.0, `@testing-library/user-event` 14.6.15, `@types/react` 19.3.3, jsdom 31.1.0, `@testing-library/jest-dom` 8.0.0, Vitest 5.1.2, and TypeScript 7.0.2. Check and Secrets use `actions/checkout` 7.0.1, and Check uses `actions/setup-node` 7.2.0. Closed without merging: the Node 25 deploy image, `@types/node` 26, Vite 8, and `@vitejs/plugin-react` 6. Those majors are ignored. Vite stays 6.4.6 and the image stays `node:24-bookworm`. After the fast-forward, `npm test` (225), `npm run typecheck`, `npm run test:api` (15), `npm run test:web` (116), `npm run test:e2e` (12), `npm run build:web`, and `npm audit --omit=dev --audit-level=high` pass. Playwright 1.66 needs the Chromium that `npx playwright install chromium` downloads. The 0.60 and 0.80 gates are unchanged.

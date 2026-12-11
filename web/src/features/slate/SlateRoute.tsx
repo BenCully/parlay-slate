@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigationType } from 'react-router-dom';
 import type { CapabilitiesDto, RunSummaryDto } from '../../../../shared/contracts.js';
 import { Button, ButtonLink } from '../../components/Button';
@@ -99,7 +99,7 @@ function RunNotFound() {
   );
 }
 
-export function SlateRoute({ runId, serverTime }: { runId: string; serverTime?: string }) {
+export function SlateRoute({ runId, serverTime, showAllRuns = false }: { runId: string; serverTime?: string; showAllRuns?: boolean }) {
   // Kickoffs are fetched Eastern and formatted in the browser, so the viewer's
   // zone is the browser's, not the server process zone.
   const local = localStorage.getItem('parlay-time') === 'local';
@@ -204,10 +204,20 @@ export function SlateRoute({ runId, serverTime }: { runId: string; serverTime?: 
 
   const cancelError = cancel.error instanceof Error ? cancel.error.message : '';
   const onCancel = () => cancel.mutate();
+  const allRuns = showAllRuns ? <ButtonLink to="/runs" variant="ghost">All runs</ButtonLink> : null;
+  const withIndex = (node: ReactNode) => {
+    if (!allRuns) return node;
+    return (
+      <>
+        <div className={shell.backRow}>{allRuns}</div>
+        {node}
+      </>
+    );
+  };
 
   if (!knownId) return <RunNotFound />;
   if (working || (pendingBoard && query.isFetching)) {
-    return (
+    return withIndex(
       <RunLoading
         status={runStatus || 'starting'}
         progress={events.progress}
@@ -215,15 +225,15 @@ export function SlateRoute({ runId, serverTime }: { runId: string; serverTime?: 
         cancelPending={cancel.isPending}
         cancelError={cancelError}
         onCancel={onCancel}
-      />
+      />,
     );
   }
-  if (query.isPending) return <Skeleton variant="slate" label="Loading the saved slate." />;
+  if (query.isPending) return withIndex(<Skeleton variant="slate" label="Loading the saved slate." />);
   if (pendingBoard && summary.data && !LIVE.has(summary.data.status)) {
     const note = events.progress.message && events.progress.message !== 'Waiting for progress.'
       ? events.progress.message
       : `The run ${summary.data.status}.`;
-    return (
+    return withIndex(
       <EmptyState
         title="This run finished without a board."
         heading="h1"
@@ -235,14 +245,14 @@ export function SlateRoute({ runId, serverTime }: { runId: string; serverTime?: 
         )}
       >
         <p>{note}</p>
-      </EmptyState>
+      </EmptyState>,
     );
   }
   if (query.error instanceof ApiError && query.error.code === 'SAVED_DATA_INVALID') {
-    return <p className={shell.error} role="alert">This saved file is corrupt and was not shown as a slate.</p>;
+    return withIndex(<p className={shell.error} role="alert">This saved file is corrupt and was not shown as a slate.</p>);
   }
   if (runNotFound(query.error)) return <RunNotFound />;
-  if (!query.data) return <Retry label="The slate could not be read." onRetry={() => void query.refetch()} />;
+  if (!query.data) return withIndex(<Retry label="The slate could not be read." onRetry={() => void query.refetch()} />);
 
   const data = query.data;
   const selected = selectionFromParams(params, data.sports);
@@ -269,7 +279,12 @@ export function SlateRoute({ runId, serverTime }: { runId: string; serverTime?: 
         action={params.get('action') ?? ''}
         zoneLabel={zoneLabel}
         serverTime={serverTime}
-        actions={<ButtonLink to="/runs/new">New run</ButtonLink>}
+        actions={(
+          <>
+            {allRuns}
+            <ButtonLink to="/runs/new">New run</ButtonLink>
+          </>
+        )}
         onSport={(value) => update((current) => paramsForSport(current, data.sports, value))}
         onLeague={(value) => update((current) => setParam(current, 'league', value))}
         onView={(value) => update((current) => setParam(current, 'view', value))}

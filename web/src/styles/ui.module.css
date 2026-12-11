@@ -372,7 +372,63 @@
 
 .stack { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 
+/* Runs and saved odds. The 2px rows are the masonry unit. useCatalogMasonry
+   sets each card's span so a short card does not hold the whole row open.
+   grid-lanes packs the same way where the browser has it. */
+.catalog {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  grid-auto-rows: 2px;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  align-items: start;
+}
+
+@supports (display: grid-lanes) {
+  .catalog {
+    display: grid-lanes;
+    grid-auto-rows: auto;
+  }
+}
+
+.catalog > p { grid-column: 1 / -1; margin: 0; }
+
+.compactCard {
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 12px;
+}
+
+.catalog > .compactCard {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.catalog > .compactCard > p { margin: 0; }
+
+.catalog > .compactCard > .sectionTitle {
+  font-size: 16px;
+  line-height: 1.25;
+}
+
+.catalog > .compactCard > .help { font-size: 13px; }
+
+.catalog > .compactCard > .idLine { min-width: 0; }
+
+.catalog > .compactCard .idText {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.catalog > .compactCard > .runActions { padding-top: 4px; }
+
 .pageTitle {
+  width: fit-content;
+  max-width: calc(100% / 1.1);
   margin: 0 0 8px;
   font-family: var(--sans);
   font-size: 32px;
@@ -380,6 +436,58 @@
   letter-spacing: -0.03em;
   line-height: 1.15;
   overflow-wrap: break-word;
+}
+
+/* The slate heading uses .mark so the line can match that title too.
+   Mint, ice, and gold. The line draws out, then those colors travel along it. */
+.mark {
+  width: fit-content;
+  max-width: calc(100% / 1.1);
+}
+
+.pageTitle::after,
+.mark::after {
+  content: "";
+  display: block;
+  width: 110%;
+  height: 4px;
+  margin-top: 8px;
+  border-radius: 999px;
+  transform-origin: left center;
+  background-image: linear-gradient(90deg, var(--accent), var(--ice) 42%, var(--lean) 72%, var(--accent));
+  background-size: 220% 100%;
+  animation: titleDraw 700ms var(--ease-out) both, titleFlow 6s linear 400ms infinite;
+}
+
+@keyframes titleDraw {
+  from { transform: scaleX(0.42); }
+  to { transform: scaleX(1); }
+}
+
+@keyframes titleFlow {
+  from { background-position: 0% 50%; }
+  to { background-position: 100% 50%; }
+}
+
+:global(:root[data-motion='reduced']) .pageTitle::after,
+:global(:root[data-paused='on']) .pageTitle::after,
+:global(:root[data-motion='reduced']) .mark::after,
+:global(:root[data-paused='on']) .mark::after {
+  animation: none;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global(:root:not([data-motion='full'])) .pageTitle::after,
+  :global(:root:not([data-motion='full'])) .mark::after {
+    animation: none;
+    transform: none;
+  }
+}
+
+@media (max-height: 499px) {
+  .pageTitle::after,
+  .mark::after { display: none; }
 }
 
 .sectionTitle {

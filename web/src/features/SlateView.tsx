@@ -7,8 +7,8 @@ import { DetailDialog } from '../components/DetailDialog';
 import { EmptyState } from '../components/EmptyState';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { SportIcon } from '../components/SportIcon';
+import shell from '../styles/ui.module.css';
 import { TabBar } from '../components/TabBar';
-import { SportEmblem } from '../art/SportArt';
 import { sportId } from './sport-id';
 import { displayTimeZone, kickoffText, matchesAction, matchesQuery, savedClock } from './format';
 import { DecisionDetail, DecisionHeadMeta, DecisionTitle } from './slate/DecisionDetail';
@@ -130,9 +130,6 @@ export function SlateView({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [selected]);
 
-  const wideEmblem = useMinWidth(900);
-  const showEmblem = useMinWidth(730);
-  const emblemSport = sportId(sport || selectedSport?.label || '');
   const notices = splitWarnings(slate.warnings);
   const phoneMeta = [
     slate.modelLabel ?? 'Model not recorded',
@@ -145,9 +142,9 @@ export function SlateView({
   return (
     <div className={styles.board} ref={boardRef}>
       <div className={styles.mast}>
-      <header className={wideEmblem ? styles.summary : showEmblem ? styles.summaryCompact : styles.summaryFlat}>
-        <div className={styles.summaryText}>
-          <h1 className={styles.title}>
+      <header className={styles.summary}>
+        <div className={styles.titleBlock}>
+          <h1 key={sport || 'slate'} className={`${styles.title} ${shell.mark}`}>
             <span className={styles.kicker}>Slate</span>
             <span className={styles.sportName}>{sport || 'Saved'}{selectedLeague ? ` · ${selectedLeague.label}` : ''}</span>
           </h1>
@@ -157,44 +154,41 @@ export function SlateView({
               <span key={`${index}-${part}`} className={styles.phoneBit}>{index > 0 ? `· ${part}` : part}</span>
             ))}
           </p>
-          <dl className={styles.meta} data-pane="">
-            <div>
-              <dt>Odds source</dt>
-              <dd>{slate.oddsSourceLabel ?? 'Not recorded'}</dd>
-            </div>
-            <div>
-              <dt>Odds day</dt>
-              <dd>{slate.oddsDay ? `${slate.oddsDay} Eastern` : 'Not recorded'}</dd>
-            </div>
-            <div>
-              <dt>Run saved</dt>
-              <dd>{slate.savedAt ? savedClock(slate.savedAt, displayTimeZone()) : 'Not recorded'}</dd>
-            </div>
-            <div>
-              <dt>Status</dt>
-              <dd>{slate.status}</dd>
-            </div>
-            <div>
-              <dt>Times</dt>
-              <dd>{zoneLabel}</dd>
-            </div>
-            <div>
-              <dt>Odds captured</dt>
-              <dd>{selectedLeague?.games.quoteAge ?? 'Not recorded'}</dd>
-            </div>
-            <div>
-              <dt>Records</dt>
-              <dd>{slate.provenance === 'legacy' ? 'Stored text' : slate.provenance === 'mixed' ? 'Mixed records' : 'Structured'}</dd>
-            </div>
-          </dl>
+        </div>
+        <div className={styles.summaryAside}>
           <CountStrip slate={slate} action={action} onAction={onAction} />
           {actions ? <div className={styles.tools}>{actions}</div> : null}
         </div>
-        {showEmblem ? (
-          <figure className={wideEmblem ? styles.emblemSlot : styles.emblemSlotCompact} data-pane="" data-scene="">
-            <SportEmblem sport={emblemSport} mode="sport" />
-          </figure>
-        ) : null}
+        <dl className={styles.meta} data-pane="">
+          <div>
+            <dt>Odds source</dt>
+            <dd>{slate.oddsSourceLabel ?? 'Not recorded'}</dd>
+          </div>
+          <div>
+            <dt>Odds day</dt>
+            <dd>{slate.oddsDay ? `${slate.oddsDay} Eastern` : 'Not recorded'}</dd>
+          </div>
+          <div>
+            <dt>Run saved</dt>
+            <dd>{slate.savedAt ? savedClock(slate.savedAt, displayTimeZone()) : 'Not recorded'}</dd>
+          </div>
+          <div>
+            <dt>Status</dt>
+            <dd>{slate.status}</dd>
+          </div>
+          <div>
+            <dt>Times</dt>
+            <dd>{zoneLabel}</dd>
+          </div>
+          <div>
+            <dt>Odds captured</dt>
+            <dd>{selectedLeague?.games.quoteAge ?? 'Not recorded'}</dd>
+          </div>
+          <div>
+            <dt>Records</dt>
+            <dd>{slate.provenance === 'legacy' ? 'Stored text' : slate.provenance === 'mixed' ? 'Mixed records' : 'Structured'}</dd>
+          </div>
+        </dl>
       </header>
       {CRITICAL_STATUS.has(slate.status) ? (
         <p className={styles.status} role="status">This run is {slate.status}. Completed boards stay visible. It was not marked complete.</p>

@@ -68,7 +68,7 @@ Start analysis opens the run page. Until the first board is saved, that page sho
 
 Each admitted run is `runs/history/<runId>/`. The runs list keeps that id after a later run replaces the same-day snapshot. Archived snapshots stay in the list. Compare joins structured rows on the event and the selection. The same team on two dates is not one row. Legacy rows are marked incomparable instead of forced together. Agreement is omitted when evidence identity was not stored.
 
-Saved odds lists the local cache. Opening a day fills the replay form. It does not fetch prices.
+Saved odds lists the local cache. Opening a day fills the replay form. It does not fetch prices. Runs and saved odds pack into a masonry grid on a wide window and one column on a narrow one. A short card does not hold the next row open. A run id that does not fit the card stays one line. Copy id still copies the whole id.
 
 ## Display
 
@@ -78,7 +78,7 @@ Settings stores one browser-only motion choice. Motion is System, Reduced, or Fu
 
 From 800px wide, the sidebar shows a clock under the title and above the tabs. The time is the viewer's local time, to the second. A still glass orb sits above the time. Touching it steps the tint through a neon rainbow and then back to clear glass. The phone bar does not show this block.
 
-The Games, Props, and Tickets summary shows a static sport emblem on a wide window: a football, soccer ball, puck, basketball, baseball, or Formula 1 wheel. It is at most 140px tall, and it is hidden on a phone. Tickets on a wide window also show a static ticket or empty illustration. There is no 3D preview and no WebGL scene. A phone uses a Menu button for the six destinations, the account email, and Sign out.
+The slate summary does not show a sport drawing. On a wide window the run-wide counts, All runs, and New run sit at the top right, beside the title. On a narrow window they stack under the title. Tickets on a wide window still show a static ticket or empty illustration. There is no 3D preview and no WebGL scene. A phone uses a Menu button for the six destinations, the account email, and Sign out.
 
 Verification confidence is the model's confidence in the verdict. It is not a win probability. The market percentage is the posted price with vig. Usage is shown only when the run recorded tokens. A missing total is not zero.
 
