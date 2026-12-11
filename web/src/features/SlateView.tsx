@@ -7,6 +7,7 @@ import { DetailDialog } from '../components/DetailDialog';
 import { EmptyState } from '../components/EmptyState';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { SportIcon } from '../components/SportIcon';
+import shell from '../styles/ui.module.css';
 import { TabBar } from '../components/TabBar';
 import { sportId } from './sport-id';
 import { displayTimeZone, kickoffText, matchesAction, matchesQuery, savedClock } from './format';
@@ -143,7 +144,7 @@ export function SlateView({
       <div className={styles.mast}>
       <header className={styles.summary}>
         <div className={styles.titleBlock}>
-          <h1 className={styles.title}>
+          <h1 key={sport || 'slate'} className={`${styles.title} ${shell.mark}`}>
             <span className={styles.kicker}>Slate</span>
             <span className={styles.sportName}>{sport || 'Saved'}{selectedLeague ? ` · ${selectedLeague.label}` : ''}</span>
           </h1>

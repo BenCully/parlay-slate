@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-11T01:29:35Z
+
+Page titles use the Parlay intelligence color line: mint, ice, and gold. The line is 110% of the title it sits under, draws out from the left, and the colors travel along it. The slate title has the same line, and it draws again each time the sport tab changes. Reduced motion and Pause hold it still. A short window hides it. The 0.60 and 0.80 gates are unchanged.
+
 ## 2026-12-11T01:20:53Z
 
 Runs and saved odds pack into a masonry grid. A wide window fits as many cards as the pane allows, from about 300px wide, and a short card does not hold the next row open. A narrow window keeps one column. The title is 16px, the run id stays on one line, and Replay is only as wide as its label until the window is under 730px, where it spans the card. Copy id still copies the whole id. Browsers with `display: grid-lanes` use that packing. The 0.60 and 0.80 gates are unchanged.

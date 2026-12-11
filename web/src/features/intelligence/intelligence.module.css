@@ -77,14 +77,6 @@
   font-size: 13px;
 }
 
-.stripe {
-  width: 88px;
-  height: 3px;
-  margin: 8px 0 10px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--accent), var(--ice) 55%, var(--lean));
-}
-
 .bookChip, .stateChip {
   display: inline-flex;
   align-items: center;
@@ -368,7 +360,6 @@
 @media (max-height: 499px) {
   .header { margin-bottom: 8px; }
   .header :global(h1) { margin-bottom: 0; font-size: 26px; }
-  .stripe { display: none; }
   .paste { margin-top: 8px; padding: 10px; gap: 8px; }
   .field {
     min-height: 0;

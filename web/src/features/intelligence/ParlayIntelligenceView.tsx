@@ -235,7 +235,6 @@ export function ParlayIntelligencePage() {
       <div className={styles.header}>
         <div>
           <h1 className={shell.pageTitle}>{slip ? `Parlay intelligence · ${slip.bookLabel}` : 'Parlay intelligence'}</h1>
-          <div className={styles.stripe} aria-hidden="true" />
           <p className={shell.help}>Paste a share link from DraftKings, Hard Rock Bet, BetMGM, or FanDuel. Previewing the slip is free. Analyzing picks uses Jev.</p>
         </div>
       </div>
