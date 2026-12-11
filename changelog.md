@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-11T01:20:53Z
+
+Runs and saved odds pack into a masonry grid. A wide window fits as many cards as the pane allows, from about 300px wide, and a short card does not hold the next row open. A narrow window keeps one column. The title is 16px, the run id stays on one line, and Replay is only as wide as its label until the window is under 730px, where it spans the card. Copy id still copies the whole id. Browsers with `display: grid-lanes` use that packing. The 0.60 and 0.80 gates are unchanged.
+
 ## 2026-12-11T01:09:33Z
 
 The slate header no longer shows the sport drawing. Run-wide counts sit at the top right, with New run under them, and the odds card spans the width under that row. On a saved run, All runs is in that same corner instead of above the title. A narrow window stacks the counts and those links under the title. Tickets on a wide window still show the ticket drawing. The 0.60 and 0.80 gates are unchanged. `npm test` (225), `npm run typecheck`, and `npm run test:web` (116) pass. `npm run test:e2e` passed 11, and the cancel test passed when run on its own.

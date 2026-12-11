@@ -68,7 +68,7 @@ Start analysis opens the run page. Until the first board is saved, that page sho
 
 Each admitted run is `runs/history/<runId>/`. The runs list keeps that id after a later run replaces the same-day snapshot. Archived snapshots stay in the list. Compare joins structured rows on the event and the selection. The same team on two dates is not one row. Legacy rows are marked incomparable instead of forced together. Agreement is omitted when evidence identity was not stored.
 
-Saved odds lists the local cache. Opening a day fills the replay form. It does not fetch prices.
+Saved odds lists the local cache. Opening a day fills the replay form. It does not fetch prices. Runs and saved odds pack into a masonry grid on a wide window and one column on a narrow one. A short card does not hold the next row open. A run id that does not fit the card stays one line. Copy id still copies the whole id.
 
 ## Display
 

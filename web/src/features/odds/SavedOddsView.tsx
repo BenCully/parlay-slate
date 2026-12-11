@@ -4,11 +4,14 @@ import { Skeleton } from '../../components/Skeleton';
 import { ButtonLink } from '../../components/Button';
 import shell from '../../styles/ui.module.css';
 import { savedOdds } from '../../app/api';
+import { useCatalogMasonry } from '../use-catalog-masonry';
 import { leagueLabel } from './league-label';
 import styles from './odds.module.css';
 
 export function OddsPage() {
   const query = useQuery({ queryKey: ['odds'], queryFn: savedOdds });
+  const dayCount = query.data?.days.length ?? 0;
+  const masonryRef = useCatalogMasonry(dayCount);
   if (query.isPending) return <Skeleton variant="list" label="Loading saved odds. This does not call a book." />;
   if (query.isError || !query.data) return <Retry label="Saved odds could not be read. This does not call a book." onRetry={() => void query.refetch()} />;
   return (
@@ -16,9 +19,9 @@ export function OddsPage() {
       <h1 className={shell.pageTitle}>Saved odds</h1>
       <p className={shell.help}>Opening a day fills the replay form and does not fetch prices. Reading this page does not call a book.</p>
       <div className={shell.cardFrame}>
-        <div className={`${shell.stack} ${shell.cardScroll}`}>
+        <div ref={masonryRef} className={`${shell.catalog} ${shell.cardScroll}`}>
           {query.data.days.map((day) => (
-            <article key={`${day.day}-${day.source}`} className={shell.rowCard} data-glass="">
+            <article key={`${day.day}-${day.source}`} className={`${shell.rowCard} ${shell.compactCard}`} data-glass="">
               <h2 className={shell.sectionTitle}>{day.day} · {day.sourceLabel}</h2>
               <ul className={styles.keys}>
                 {day.slates.length ? day.slates.map((slate) => (
@@ -26,7 +29,9 @@ export function OddsPage() {
                 )) : <li className={styles.key}>No slate files</li>}
               </ul>
               <p className={shell.help}>{day.props} prop files. {day.f1Note}</p>
-              <ButtonLink to={`/runs/new?mode=odds-replay&oddsDay=${day.day}&source=${day.source}`} variant="ghost">Replay</ButtonLink>
+              <div className={styles.replay}>
+                <ButtonLink to={`/runs/new?mode=odds-replay&oddsDay=${day.day}&source=${day.source}`} variant="ghost">Replay</ButtonLink>
+              </div>
             </article>
           ))}
           {!query.data.days.length ? <p>No saved odds yet. A slate run stores prices in the local cache.</p> : null}

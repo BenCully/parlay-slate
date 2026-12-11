@@ -8,6 +8,7 @@ import shell from '../../styles/ui.module.css';
 import { runs } from '../../app/api';
 import { CopyButton } from '../../components/CopyButton';
 import { dayLabel, displayTimeZone, savedClock, savedTime } from '../format';
+import { useCatalogMasonry } from '../use-catalog-masonry';
 
 // The card names the odds day when the save has one, and always a clock when a timestamp exists.
 export function cardTitle(run: RunSummaryDto) {
@@ -32,25 +33,26 @@ export function RunsPage() {
 
   const navigate = useNavigate();
   const loadMore = () => query.fetchNextPage();
+  const items = query.data?.pages.flatMap((page) => page.runs) ?? [];
+  const masonryRef = useCatalogMasonry(items.length);
   if (query.isPending) return <Skeleton variant="list" label="Loading history." />;
   if (!query.data) return <Retry label="Saved runs could not be read." onRetry={() => void query.refetch()} />;
 
-  const items = query.data.pages.flatMap((page) => page.runs);
   return (
     <section className={`${shell.scrollPage} ${shell.cardPage}`}>
       <h1 className={shell.pageTitle}>Runs</h1>
       <p className={shell.help}>Immutable run ids stay after a same-day snapshot is replaced. Archived files stay in this list.</p>
       <div className={shell.cardFrame}>
-        <div className={`${shell.stack} ${shell.cardScroll}`}>
+        <div ref={masonryRef} className={`${shell.catalog} ${shell.cardScroll}`}>
           {items.map((run) => (
-            <article key={run.id} className={`${shell.rowCard} ${shell.runCard}`} data-glass="">
+            <article key={run.id} className={`${shell.rowCard} ${shell.runCard} ${shell.compactCard}`} data-glass="">
               <h2 className={shell.sectionTitle}>{cardTitle(run)}</h2>
               <p>{run.status} · {run.scopeLabel}</p>
               <p className={shell.help}>
                 {run.alias ? `Alias ${run.alias}` : 'Immutable id'} · {run.immutable ? 'kept' : 'current alias'}
               </p>
               <p className={shell.idLine}>
-                <code className={shell.idText}>{run.id}</code>
+                <code className={shell.idText} title={run.id}>{run.id}</code>
               </p>
               <p className={shell.help}>{run.usageKnown ? 'Usage recorded' : 'Usage not recorded'}</p>
               {run.invalid ? <p className={shell.error}>This file is corrupt.</p> : null}
