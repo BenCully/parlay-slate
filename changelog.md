@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-11T00:50:10Z
+
+Dependabot updates that passed Check, Secrets, and Deploy are on main. Production is `@tanstack/react-query` 5.108.7, `react-router-dom` 7.18.7, and `@fastify/type-provider-typebox` 6.3.0. Development is Playwright 1.66.0, `@testing-library/user-event` 14.6.15, `@types/react` 19.3.3, jsdom 31.1.0, `@testing-library/jest-dom` 8.0.0, Vitest 5.1.2, and TypeScript 7.0.2. Check and Secrets use `actions/checkout` 7.0.1, and Check uses `actions/setup-node` 7.2.0. Closed without merging: the Node 25 deploy image, `@types/node` 26, Vite 8, and `@vitejs/plugin-react` 6. Those majors are ignored. Vite stays 6.4.6 and the image stays `node:24-bookworm`. After the fast-forward, `npm test` (225), `npm run typecheck`, `npm run test:api` (15), `npm run test:web` (116), `npm run test:e2e` (12), `npm run build:web`, and `npm audit --omit=dev --audit-level=high` pass. Playwright 1.66 needs the Chromium that `npx playwright install chromium` downloads. The 0.60 and 0.80 gates are unchanged.
+
 ## 2026-12-10T23:47:40Z
 
 Dependabot rejected `semver-major-days` on GitHub Actions and Docker. That wait stays on npm only. Actions and the Dockerfile keep GitHub's default three-day cooldown. The Monday schedule, the groups, and the separate security updates are unchanged.
