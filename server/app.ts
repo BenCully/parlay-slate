@@ -31,15 +31,18 @@ import { isCalendarDay } from '../shared/time.js';
 import { compareEntries, listCatalog, pageRuns, slateFor, type CatalogEntry } from './catalog.js';
 import { CLOCK_SKEW_MS, JobSupervisor, SUBMISSION_TTL_MS, type JobRecord } from './jobs.js';
 import { playwrightState } from '../intelligence/browser-resolver.js';
+import { registerAnalyticsRoutes } from './analytics-routes.js';
 import { registerParlayRoutes } from './intelligence-routes.js';
+import { registerReviewRoutes } from './review-routes.js';
+import type { ReviewDb } from '../review/db.js';
 import { readSession, registerAuth, sameToken, sessionCookieName, SESSION_CAP, SESSION_MAX_AGE_MS, type AuthSession, type VerifyIdToken } from './auth.js';
 import { seal } from './seal.js';
 
 const execFileAsync = promisify(execFile);
 
 /** Paths the browser app renders. One segment, matching web/src/app/App.tsx. */
-const CLIENT_EXACT = new Set(['/', '/runs', '/runs/new', '/compare', '/saved-odds', '/settings', '/parlay-intelligence']);
-const CLIENT_ONE = [/^\/runs\/[^/]+$/, /^\/parlay-intelligence\/[^/]+$/];
+const CLIENT_EXACT = new Set(['/', '/runs', '/runs/new', '/compare', '/saved-odds', '/settings', '/parlay-intelligence', '/review', '/analytics']);
+const CLIENT_ONE = [/^\/runs\/[^/]+$/, /^\/parlay-intelligence\/[^/]+$/, /^\/review\/runs\/[^/]+$/, /^\/analytics\/(football|soccer|hockey|basketball|baseball|f1)$/];
 
 export function isClientRoute(path: string) {
   const clean = path.length > 1 ? path.replace(/\/+$/, '') : path;
@@ -260,6 +263,22 @@ export async function createApp(options: AppOptions = {}) {
   } catch {
     storage = 'unavailable';
   }
+  let reviewReady = false;
+  let reviewDb: ReviewDb | null = null;
+  let stopReview = () => {};
+  if (process.env.PARLAY_REVIEW_DB !== '0') {
+    try {
+      const { openReview } = await import('../review/import.js');
+      reviewDb = openReview(paths);
+      reviewReady = reviewDb != null;
+    } catch {
+      reviewReady = false;
+    }
+    if (reviewReady && !isNodeTest()) {
+      const { startReviewRuntime } = await import('../review/runtime.js');
+      stopReview = startReviewRuntime(paths, () => jobs.activeJob() != null);
+    }
+  }
   // A Secure cookie is dropped by a browser on http://127.0.0.1, so the cookie
   // is only secure when the public host is not loopback.
   const secureCookie = publicHost.length > 0 && !publicHostIsLoopback(publicHost);
@@ -338,7 +357,8 @@ export async function createApp(options: AppOptions = {}) {
   }
 
   app.setErrorHandler((error: unknown, request, reply) => {
-    const err = error as { validation?: unknown; statusCode?: number };
+    const err = error as { validation?: unknown; statusCode?: number; name?: string; message?: string };
+    if (err.name === 'ContractError') console.error(err.message);
     const validation = Boolean(err.validation);
     const status = validation ? 400 : err.statusCode && err.statusCode >= 400 ? err.statusCode : 500;
     const code = validation ? 'INVALID_OPTIONS' : status === 404 ? 'NOT_FOUND' : 'INTERNAL';
@@ -453,7 +473,9 @@ export async function createApp(options: AppOptions = {}) {
         { id: 'the-odds-api', label: 'The Odds API', live: false },
       ],
       sports: sportCatalog(),
-      actions: ['browse', 'start-run', 'cancel', 'compare', 'export'],
+      actions: reviewReady
+        ? ['browse', 'start-run', 'cancel', 'compare', 'export', 'review', 'analytics']
+        : ['browse', 'start-run', 'cancel', 'compare', 'export'],
       activeRunId: jobs.activeJob()?.id ?? null,
       latestRunId: latest?.id ?? null,
       csrfToken: session.csrf,
@@ -694,6 +716,16 @@ export async function createApp(options: AppOptions = {}) {
     requireMutation: requireMutation as (request: unknown, reply: unknown) => { id: string } | null,
     claimAnalyze,
   });
+  registerReviewRoutes(app, {
+    paths,
+    db: reviewDb,
+    engine,
+    apiError,
+    requireMutation: requireMutation as (request: unknown, reply: unknown) => { id: string } | null,
+    claimAnalyze,
+    activeRunId: () => jobs.activeJob()?.id ?? null,
+  });
+  registerAnalyticsRoutes(app, { db: reviewDb, apiError });
 
   const webRoot = options.webRoot === undefined ? null : options.webRoot;
   if (webRoot) {
@@ -719,6 +751,9 @@ export async function createApp(options: AppOptions = {}) {
   }
 
   app.addHook('onClose', async () => {
+    stopReview();
+    const { closeReviewDb } = await import('../review/db.js');
+    closeReviewDb();
     await jobs.shutdown();
   });
 

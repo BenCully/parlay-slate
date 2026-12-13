@@ -1,5 +1,6 @@
 import { mkdir } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
+import { beginEvidenceCapture, takeEvidenceCapture, type EvidenceLine } from './evidence-sink.js';
 import { requireRunKeys, resetDecisionBreaker, selectDecisionModel } from '../decisions/judge.js';
 import { resetEvidenceCaches } from '../espn/runtime.js';
 import { oddsSource, setOddsFresh, setOddsReplay } from '../odds/cache.js';
@@ -107,6 +108,20 @@ function currentSlate(sports: SavedSport[], options: ValidatedRunOptions, runId:
   };
 }
 
+/** Index the slate after the snapshot. A database failure must not fail the run. */
+export async function ingestBestEffort(paths: RunContext['paths']) {
+  if (process.env.PARLAY_REVIEW_DB === '0') return;
+  const { ingestAfterSnapshot } = await import('../review/ingest.js');
+  await ingestAfterSnapshot(paths);
+}
+
+async function persistEvidence(history: string, runId: string, lines: EvidenceLine[]) {
+  const file = join(history, runId, 'evidence.jsonl');
+  await mkdir(dirname(file), { recursive: true });
+  const body = lines.map((line) => JSON.stringify({ decisionId: line.decisionId, evidence: line.evidence })).join('\n');
+  await writeAtomic(file, `${body}\n`);
+}
+
 async function writeJson(path: string, value: unknown) {
   await mkdir(dirname(path), { recursive: true });
   await writeAtomic(path, `${JSON.stringify(value, null, 2)}\n`);
@@ -132,6 +147,7 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
   });
   const problems: string[] = [];
   const startedAt = new Date().toISOString();
+  beginEvidenceCapture();
   const sports: SavedSport[] = [];
   let built = false;
   let failed = false;
@@ -225,6 +241,13 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
     info(message, { stage: 'cancelled' });
     return { status: 'cancelled', slate: built ? currentSlate(sports, options, context.runId, startedAt, 'cancelled', source) : null, message, problems };
   } finally {
+    const evidence = takeEvidenceCapture();
+    try {
+      if (evidence.length) await persistEvidence(context.paths.history, context.runId, evidence);
+      await ingestBestEffort(context.paths);
+    } catch (error) {
+      console.error(`Review ingest failed: ${scrubError(error, 'Review ingest failed.')}`);
+    }
     resetRun();
     setOddsFresh(false);
     setOddsReplay(null);

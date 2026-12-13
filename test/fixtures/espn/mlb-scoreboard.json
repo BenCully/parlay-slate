@@ -1,0 +1,115 @@
+{
+  "events": [
+    {
+      "id": "401816552",
+      "date": "2026-08-16T17:37Z",
+      "name": "New York Yankees at Toronto Blue Jays",
+      "competitions": [
+        {
+          "id": "401816552",
+          "date": "2026-08-16T17:37Z",
+          "status": {
+            "period": 10,
+            "type": {
+              "name": "STATUS_FINAL",
+              "state": "post",
+              "completed": true,
+              "description": "Final",
+              "detail": "Final/10"
+            }
+          },
+          "competitors": [
+            {
+              "id": "14",
+              "homeAway": "home",
+              "score": "3",
+              "order": 0,
+              "winner": false,
+              "team": {
+                "id": "14",
+                "displayName": "Toronto Blue Jays",
+                "abbreviation": "TOR"
+              },
+              "linescores": [
+                {
+                  "value": 0
+                },
+                {
+                  "value": 0
+                },
+                {
+                  "value": 0
+                },
+                {
+                  "value": 0
+                },
+                {
+                  "value": 1
+                },
+                {
+                  "value": 0
+                },
+                {
+                  "value": 0
+                },
+                {
+                  "value": 0
+                },
+                {
+                  "value": 1
+                },
+                {
+                  "value": 1
+                }
+              ]
+            },
+            {
+              "id": "10",
+              "homeAway": "away",
+              "score": "4",
+              "order": 1,
+              "winner": true,
+              "team": {
+                "id": "10",
+                "displayName": "New York Yankees",
+                "abbreviation": "NYY"
+              },
+              "linescores": [
+                {
+                  "value": 0
+                },
+                {
+                  "value": 0
+                },
+                {
+                  "value": 1
+                },
+                {
+                  "value": 0
+                },
+                {
+                  "value": 0
+                },
+                {
+                  "value": 0
+                },
+                {
+                  "value": 1
+                },
+                {
+                  "value": 0
+                },
+                {
+                  "value": 0
+                },
+                {
+                  "value": 2
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

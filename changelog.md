@@ -2,6 +2,42 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-13T18:26:50Z
+
+The gzip budget step is a shell heredoc. The previous one-line `node -e` script was invalid workflow YAML, so the Check workflow failed before any job started. The 0.60 and 0.80 gates are unchanged.
+
+## 2026-12-13T18:24:51Z
+
+Review fixes from the PR #31 pass. A lesson holdout counts only when the date is inside the graded span, the holdout has at least 5 affected and 10 decided takes, and the kept side is at least 0.5u better. Status changes follow open, validated, applied, and rejected, and a title edit rolls back if the status change is rejected. Migration `4_scorecard_take_only` makes the run W-L take-only and adds shadow wins and losses. It does not edit migrations 1–3. Layer A now loads rolling takes, calibration, Brier skill, and soccer draws, so those tags can fire. Run notes can be cleared and do not leak onto the next run. The Review list pages with a cursor, filters tags on the server, and shows Picks and Shadow separately. Manual match, reset, fetch-all, rescan, and validate are wired. Outcome fetches skip games that have not reached 3 hours after kickoff and stop after 8 misses. A final ESPN event can be refreshed once within 24 hours. The audit actor is the signed-in email, or local. CI builds the web app, checks `build/scripts/review.js` and `build/review/db.js`, runs Playwright on the fake engine, and gates gzip. Measured gzip was main 162956 bytes, analytics chunks 6362 bytes, and review chunks 6502 bytes. The gates are 175 KB, 35 KB, and 12 KB. Node 24 does not print an ExperimentalWarning for `node:sqlite`; the warning hook is gone, and the server and review commands still pass `--disable-warning=ExperimentalWarning`. The 0.60 and 0.80 gates are unchanged. `npm test` (257), `npm run typecheck`, `npm run test:api` (19), `npm run test:web` (131), and `npm run test:e2e` (16) pass.
+
+## 2026-12-13T10:16:31Z
+
+A cancelled run stays on the empty board. Refreshing the run summary after Cancel no longer puts "Analysis is running" back on the screen, and the note says the run was cancelled. `npm run test:e2e` (16) and the slate component tests pass.
+
+## 2026-12-13T10:11:54Z
+
+Sport cards show the Wilson interval beside the hit ratio, the average American price, Brier against the market, and the weekly units sparkline. Verify confidence is not a win probability. The gate lens lists Take, Lean, Pass, and Dropped, plus the 0.75, 0.80, 0.85, and 0.90 cutoffs. The banner still says the 0.80 gate is unchanged. A sport page shows the tier-by-price grid, model and prompt rows, the league breakdown, and calibration tables. League stays off the query string. Export playbook downloads the lessons as markdown. The 0.60 and 0.80 gates are unchanged. `npm run test:web` (128), `npm run typecheck`, and `npm run test:api` (18) pass.
+
+## 2026-12-13T10:02:40Z
+
+Analytics reads the graded legs by sport. Hit ratio, the Wilson interval, the beat-the-market delta, ROI, and Brier stay in `review/metrics.ts`. Odds buckets stay on vig-included implied probability. Migration `3_analytics` adds `analytics_leg_facts`, `analytics_parlay_facts`, `analytics_daily`, and `analytics_meta`. It does not create `diagnostic_tag_legs` again. Facts refresh on import, on a new Layer A post-mortem, and from `npm run review -- rebuild-analytics`. The page is read-only. The gate lens says the 0.80 gate is unchanged. A cross-sport parlay row stays visible and says there are none until a ticket spans sports. `npm test` (254), `npm run typecheck`, `npm run test:api` (18), `npm run test:web` (125), `npm run test:e2e` (16), and `npm run build:web` pass.
+
+## 2026-12-13T09:56:13Z
+
+The Review tab grades a saved run, takes a manual result only with a note, and keeps lessons. Fetch is limited to one try per run each minute and six a minute per session. Template critique is free and does not spend a model call. Jev and Tail-Jev return `PROVIDER_NOT_CONFIGURED` and do not call out. The nav is Slate and Results, with Settings at the bottom. Analytics is the other Results page, so that link is not dead. The 0.60 and 0.80 gates are unchanged. `npm test` (254), `npm run typecheck`, `npm run test:api` (18), `npm run test:web` (125), `npm run test:e2e` (16), and `npm run build:web` pass.
+
+## 2026-12-13T09:14:11Z
+
+Graded runs get a deterministic post-mortem, and lessons can move from open to validated to applied only with proof. Validation needs a what-if result, at least 20 affected legs, and a holdout that still helps. Applied needs a commit or prompt reference. Nothing in review changes the 0.60 or 0.80 gates. The free critique is the template. A fake provider is there for tests. Jev and Tail-Jev critiques are not wired: jev-recipes has no structured-generation export, and Autojev noul returns a probability rather than JSON. `npm run review -- playbook` writes the playbook. Tag membership is stored in `diagnostic_tag_legs` from migration 2 so a later analytics migration can count it. `npm test` (249), `npm run typecheck`, `npm run test:api` (15), and `npm run build:web` pass.
+
+## 2026-12-13T09:08:51Z
+
+Finished games can be graded from ESPN and the parlays settled from those results. A completed event already in the review database is not fetched again. Soccer draws are losses, an NFL tie is a push, a postponed game is a void, and an anytime touchdown does not count a passing score. A ticket that loses one leg and still has another pending is already a loss. One leg left after voids settles as a straight bet; the void alternative stays available to the settler. Take-leg ROI stays separate from lean, pass, and dropped shadow results. The 0.60 and 0.80 gates are unchanged. `npm test` (243), `npm run typecheck`, `npm run test:api` (15), and `npm run build:web` pass.
+
+## 2026-12-13T09:00:36Z
+
+Saved slates are indexed in a local SQLite file at `runs/review/parlay-review.sqlite`. `PARLAY_REVIEW_DB` overrides that path, and `PARLAY_REVIEW_DB=0` turns the ingest hooks off. `npm run review` imports the saved JSON, exports it, and backs the database up. A backup checks integrity, vacuums a consistent copy, and keeps the newest 14. The forked run worker does not open the database. New saves can store a prop market key and a Formula 1 win, top-2, or podium key. Take and lean evidence is written beside the history slate, not inside it. The 0.60 and 0.80 gates are unchanged. `npm test` (234), `npm run typecheck`, `npm run test:api` (15), and `npm run build:web` pass.
+
 ## 2026-12-11T01:29:35Z
 
 Page titles use the Parlay intelligence color line: mint, ice, and gold. The line is 110% of the title it sits under, draws out from the left, and the colors travel along it. The slate title has the same line, and it draws again each time the sport tab changes. Reduced motion and Pause hold it still. A short window hides it. The 0.60 and 0.80 gates are unchanged.

@@ -1,0 +1,98 @@
+{
+  "boxscore": {
+    "players": [
+      {
+        "team": {
+          "id": "10",
+          "displayName": "New York Yankees"
+        },
+        "statistics": [
+          {
+            "name": null,
+            "keys": [
+              "hits-atBats",
+              "atBats",
+              "runs",
+              "hits",
+              "RBIs",
+              "homeRuns",
+              "walks",
+              "strikeouts",
+              "pitches",
+              "avg",
+              "onBasePct",
+              "slugAvg"
+            ],
+            "athletes": [
+              {
+                "athlete": {
+                  "id": "5016968",
+                  "displayName": "Ben Rice"
+                },
+                "didNotPlay": false,
+                "stats": [
+                  "1-5",
+                  "5",
+                  "1",
+                  "1",
+                  "2",
+                  "1",
+                  "0",
+                  "1",
+                  "17",
+                  ".251",
+                  ".344",
+                  ".533"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "team": {
+          "id": "10",
+          "displayName": "New York Yankees"
+        },
+        "statistics": [
+          {
+            "name": null,
+            "keys": [
+              "fullInnings.partInnings",
+              "hits",
+              "runs",
+              "earnedRuns",
+              "walks",
+              "strikeouts",
+              "homeRuns",
+              "pitches-strikes",
+              "ERA",
+              "pitches"
+            ],
+            "athletes": [
+              {
+                "athlete": {
+                  "id": "41178",
+                  "displayName": "Ryan Weathers"
+                },
+                "didNotPlay": false,
+                "stats": [
+                  "7.1",
+                  "6",
+                  "1",
+                  "1",
+                  "1",
+                  "4",
+                  "0",
+                  "95-59",
+                  "3.56",
+                  "95"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

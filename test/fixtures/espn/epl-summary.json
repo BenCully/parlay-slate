@@ -1,0 +1,172 @@
+{
+  "rosters": [
+    {
+      "team": {
+        "id": "368",
+        "displayName": "Everton"
+      },
+      "roster": [
+        {
+          "athlete": {
+            "id": "159443",
+            "displayName": "Jordan Pickford"
+          },
+          "active": true,
+          "starter": true,
+          "stats": [
+            {
+              "name": "appearances",
+              "displayValue": "1"
+            },
+            {
+              "name": "redCards",
+              "displayValue": "0"
+            },
+            {
+              "name": "yellowCards",
+              "displayValue": "0"
+            },
+            {
+              "name": "goalAssists",
+              "displayValue": "0"
+            },
+            {
+              "name": "shotsOnTarget",
+              "displayValue": "0"
+            },
+            {
+              "name": "totalGoals",
+              "displayValue": "0"
+            },
+            {
+              "name": "totalShots",
+              "displayValue": "0"
+            }
+          ]
+        },
+        {
+          "athlete": {
+            "id": "252389",
+            "displayName": "Kiernan Dewsbury-Hall"
+          },
+          "active": true,
+          "starter": true,
+          "stats": [
+            {
+              "name": "appearances",
+              "displayValue": "1"
+            },
+            {
+              "name": "redCards",
+              "displayValue": "0"
+            },
+            {
+              "name": "yellowCards",
+              "displayValue": "0"
+            },
+            {
+              "name": "goalAssists",
+              "displayValue": "0"
+            },
+            {
+              "name": "shotsOnTarget",
+              "displayValue": "4"
+            },
+            {
+              "name": "totalGoals",
+              "displayValue": "1"
+            },
+            {
+              "name": "totalShots",
+              "displayValue": "4"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "team": {
+        "id": "370",
+        "displayName": "Fulham"
+      },
+      "roster": [
+        {
+          "athlete": {
+            "id": "153765",
+            "displayName": "Bernd Leno"
+          },
+          "active": true,
+          "starter": true,
+          "stats": [
+            {
+              "name": "appearances",
+              "displayValue": "1"
+            },
+            {
+              "name": "redCards",
+              "displayValue": "0"
+            },
+            {
+              "name": "yellowCards",
+              "displayValue": "0"
+            },
+            {
+              "name": "goalAssists",
+              "displayValue": "0"
+            },
+            {
+              "name": "shotsOnTarget",
+              "displayValue": "0"
+            },
+            {
+              "name": "totalGoals",
+              "displayValue": "0"
+            },
+            {
+              "name": "totalShots",
+              "displayValue": "0"
+            }
+          ]
+        },
+        {
+          "athlete": {
+            "id": "336460",
+            "displayName": "Hugo Larsson"
+          },
+          "active": true,
+          "starter": true,
+          "stats": [
+            {
+              "name": "appearances",
+              "displayValue": "1"
+            },
+            {
+              "name": "redCards",
+              "displayValue": "0"
+            },
+            {
+              "name": "yellowCards",
+              "displayValue": "0"
+            },
+            {
+              "name": "goalAssists",
+              "displayValue": "0"
+            },
+            {
+              "name": "shotsOnTarget",
+              "displayValue": "1"
+            },
+            {
+              "name": "totalGoals",
+              "displayValue": "1"
+            },
+            {
+              "name": "totalShots",
+              "displayValue": "1"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

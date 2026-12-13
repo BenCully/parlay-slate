@@ -17,7 +17,8 @@
     "../odds/**/*.ts",
     "../espn/**/*.ts",
     "../sports/**/*.ts",
-    "../ui/**/*.ts"
+    "../ui/**/*.ts",
+    "../review/**/*.ts"
   ],
   "exclude": ["../node_modules", "../web", "../test", "../build"]
 }

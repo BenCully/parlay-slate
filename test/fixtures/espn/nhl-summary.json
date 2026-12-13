@@ -1,0 +1,160 @@
+{
+  "boxscore": {
+    "players": [
+      {
+        "team": {
+          "id": "16",
+          "displayName": "Pittsburgh Penguins"
+        },
+        "statistics": [
+          {
+            "name": "forwards",
+            "keys": [
+              "blockedShots",
+              "hits",
+              "takeaways",
+              "plusMinus",
+              "timeOnIce",
+              "powerPlayTimeOnIce",
+              "shortHandedTimeOnIce",
+              "evenStrengthTimeOnIce",
+              "shifts",
+              "goals",
+              "ytdGoals",
+              "assists",
+              "shotsTotal",
+              "shotsMissed",
+              "shootoutGoals",
+              "faceoffsWon",
+              "faceoffsLost",
+              "faceoffPercent",
+              "giveaways",
+              "penalties",
+              "penaltyMinutes"
+            ],
+            "athletes": [
+              {
+                "athlete": {
+                  "id": "3114",
+                  "displayName": "Sidney Crosby"
+                },
+                "didNotPlay": false,
+                "stats": [
+                  "1",
+                  "0",
+                  "1",
+                  "0",
+                  "20:37",
+                  "4:16",
+                  "0:00",
+                  "16:21",
+                  "25",
+                  "1",
+                  "10",
+                  "0",
+                  "4",
+                  "2",
+                  "0",
+                  "10",
+                  "8",
+                  "55.6",
+                  "1",
+                  "0",
+                  "0"
+                ]
+              }
+            ]
+          },
+          {
+            "name": "goalies",
+            "keys": [
+              "goalsAgainst",
+              "shotsAgainst",
+              "shootoutSaves",
+              "shootoutShotsAgainst",
+              "saves",
+              "savePct",
+              "evenStrengthSaves",
+              "powerPlaySaves",
+              "shortHandedSaves",
+              "timeOnIce",
+              "ytdGoals",
+              "penaltyMinutes"
+            ],
+            "athletes": [
+              {
+                "athlete": {
+                  "id": "5188366",
+                  "displayName": "Sergei Murashov"
+                },
+                "didNotPlay": false,
+                "stats": [
+                  "1",
+                  "23",
+                  "0",
+                  "0",
+                  "22",
+                  ".957",
+                  "19",
+                  "2",
+                  "1",
+                  "64:27",
+                  "0",
+                  "0"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "team": {
+          "id": "20",
+          "displayName": "Tampa Bay Lightning"
+        },
+        "statistics": [
+          {
+            "name": "goalies",
+            "keys": [
+              "goalsAgainst",
+              "shotsAgainst",
+              "shootoutSaves",
+              "shootoutShotsAgainst",
+              "saves",
+              "savePct",
+              "evenStrengthSaves",
+              "powerPlaySaves",
+              "shortHandedSaves",
+              "timeOnIce",
+              "ytdGoals",
+              "penaltyMinutes"
+            ],
+            "athletes": [
+              {
+                "athlete": {
+                  "id": "2976847",
+                  "displayName": "Andrei Vasilevskiy"
+                },
+                "didNotPlay": false,
+                "stats": [
+                  "1",
+                  "22",
+                  "0",
+                  "0",
+                  "21",
+                  ".955",
+                  "18",
+                  "3",
+                  "0",
+                  "65:00",
+                  "0",
+                  "0"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,14 +1,11 @@
-import { createHash } from 'node:crypto';
-import { lstat, readdir, readFile, realpath } from 'node:fs/promises';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { dirname, join } from 'node:path';
+import { betterEntry, contained, fileId, listSlateFiles, readContained, runIdOf } from '../core/catalog-files.js';
 import type { DataPaths } from '../core/paths.js';
 import { compareSlates } from '../shared/compare-rows.js';
 import type { CompareDto, RunSummaryDto, SlateDto } from '../shared/contracts.js';
 import { loadSavedSlate, modelLabel, slateDto, sourceLabel } from '../shared/legacy.js';
 import type { SavedSlate } from '../shared/saved-slate.js';
 import { quoteAge } from '../shared/time.js';
-
-const MAX_BYTES = 20 * 1024 * 1024;
 
 export type CatalogEntry = {
   id: string;
@@ -17,74 +14,6 @@ export type CatalogEntry = {
   summary: RunSummaryDto;
   invalid: boolean;
 };
-
-async function contained(root: string, relativePath: string) {
-  const rootReal = await realpath(root);
-  const abs = resolve(rootReal, relativePath);
-  const rel = relative(rootReal, abs);
-  if (rel.startsWith('..') || rel.startsWith(sep) || rel.includes(`..${sep}`)) return null;
-  let info;
-  try {
-    info = await lstat(abs);
-  } catch {
-    return null;
-  }
-  if (info.isSymbolicLink()) {
-    let target: string;
-    try {
-      target = await realpath(abs);
-    } catch {
-      return null;
-    }
-    const escaped = relative(rootReal, target);
-    if (escaped.startsWith('..') || escaped.startsWith(sep)) return null;
-  }
-  if (!info.isFile()) return null;
-  if (info.size > MAX_BYTES) return null;
-  return abs;
-}
-
-async function readContained(root: string, relativePath: string) {
-  const abs = await contained(root, relativePath);
-  if (!abs) return null;
-  return readFile(abs, 'utf8');
-}
-
-function fileId(relativePath: string, content: string) {
-  return `file_${createHash('sha256').update(relativePath).update('\0').update(content).digest('hex').slice(0, 24)}`;
-}
-
-function runIdOf(slate: SavedSlate, relativePath: string, content: string) {
-  if (slate.runId && /^run_[0-9a-f]{32}$/.test(slate.runId)) return slate.runId;
-  return fileId(relativePath, content);
-}
-
-async function jsonFiles(root: string, dir: string, nested = false) {
-  const found: string[] = [];
-  let names: string[] = [];
-  try {
-    names = await readdir(dir);
-  } catch {
-    return found;
-  }
-  for (const name of names) {
-    if (name.startsWith('.')) continue;
-    const abs = join(dir, name);
-    let info;
-    try {
-      info = await lstat(abs);
-    } catch {
-      continue;
-    }
-    if (info.isSymbolicLink()) continue;
-    if (info.isDirectory() && nested) {
-      found.push(...await jsonFiles(root, abs, false));
-      continue;
-    }
-    if (info.isFile() && name.endsWith('.json')) found.push(relative(root, abs));
-  }
-  return found;
-}
 
 function summaryFor(id: string, relativePath: string, slate: SavedSlate | null, invalid: boolean): RunSummaryDto {
   const alias = relativePath.startsWith('snapshots/') && !relativePath.includes('/archive/')
@@ -119,11 +48,7 @@ function summaryFor(id: string, relativePath: string, slate: SavedSlate | null, 
 }
 
 export async function listCatalog(paths: DataPaths): Promise<CatalogEntry[]> {
-  const files = [
-    'runs/last-run.json',
-    ...await jsonFiles(paths.root, paths.history, true).then((rows) => rows.filter((row) => row.endsWith('/slate.json'))),
-    ...await jsonFiles(paths.root, paths.snapshots, true),
-  ];
+  const files = await listSlateFiles(paths.root, paths.history, paths.snapshots);
   const byId = new Map<string, CatalogEntry>();
   for (const relativePath of files) {
     const text = await readContained(paths.root, relativePath);
@@ -157,11 +82,6 @@ export async function listCatalog(paths: DataPaths): Promise<CatalogEntry[]> {
   const entries = [...byId.values()];
   entries.sort((a, b) => (b.savedAt ?? '').localeCompare(a.savedAt ?? '') || b.id.localeCompare(a.id));
   return entries;
-}
-
-function betterEntry(candidate: CatalogEntry, current: CatalogEntry) {
-  if (candidate.invalid !== current.invalid) return !candidate.invalid;
-  return (candidate.savedAt ?? '') > (current.savedAt ?? '');
 }
 
 function recordInvalid(byId: Map<string, CatalogEntry>, id: string, relativePath: string) {
@@ -223,4 +143,4 @@ export function entryDir(paths: DataPaths, relativePath: string) {
   return dirname(join(paths.root, relativePath));
 }
 
-export { contained };
+export { betterEntry, contained, readContained, runIdOf };

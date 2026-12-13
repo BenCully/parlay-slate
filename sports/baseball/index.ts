@@ -79,6 +79,7 @@ export const mlbLeague: LeagueDef = {
     getBrief: evidence.getBrief,
     profile,
     propsNote: '',
+    scoreboard: SCOREBOARD,
   },
 };
 

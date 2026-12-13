@@ -21,14 +21,37 @@ export function useBootstrap() {
   });
 }
 
-const LINKS = [
-  { to: '/', label: 'Slate', end: true, icon: 'slate' },
-  { to: '/parlay-intelligence', label: 'Parlay intelligence', end: false, icon: 'parlays' },
-  { to: '/runs', label: 'Runs', end: true, icon: 'runs' },
-  { to: '/compare', label: 'Compare', end: true, icon: 'compare' },
-  { to: '/saved-odds', label: 'Saved odds', end: true, icon: 'odds' },
-  { to: '/settings', label: 'Settings', end: true, icon: 'settings' },
+export const NAV_GROUPS = [
+  { id: 'slate', label: 'Slate', links: [
+    { to: '/', label: 'Slate', end: true, icon: 'slate' },
+    { to: '/parlay-intelligence', label: 'Parlay intelligence', short: 'Parlays', end: false, icon: 'parlays' },
+    { to: '/runs', label: 'Runs', end: true, icon: 'runs' },
+    { to: '/compare', label: 'Compare', end: true, icon: 'compare' },
+    { to: '/saved-odds', label: 'Saved odds', end: true, icon: 'odds' },
+  ] },
+  { id: 'results', label: 'Results', links: [
+    { to: '/analytics', label: 'Analytics', hint: 'Hit ratio by sport', end: false, icon: 'analytics' },
+    { to: '/review', label: 'Review', hint: 'Grade runs & lessons', end: false, icon: 'review' },
+  ] },
 ] as const;
+
+export const SETTINGS_LINK = { to: '/settings', label: 'Settings', end: true, icon: 'settings' } as const;
+
+type NavIconName = 'slate' | 'parlays' | 'runs' | 'compare' | 'odds' | 'analytics' | 'review' | 'settings';
+
+export const LINKS: { to: string; label: string; end: boolean; icon: NavIconName; hint?: string; short?: string }[] = [
+  ...NAV_GROUPS.flatMap((group) => [...group.links]),
+  SETTINGS_LINK,
+];
+
+const SPORT_TITLE: Record<string, string> = {
+  football: 'Football',
+  soccer: 'Soccer',
+  hockey: 'Hockey',
+  basketball: 'Basketball',
+  baseball: 'Baseball',
+  f1: 'Formula 1',
+};
 
 /** One line for the browser tab. A history run shows the short form of its id. */
 export function pageTitle(pathname: string): string {
@@ -41,6 +64,12 @@ export function pageTitle(pathname: string): string {
   if (pathname === '/compare') return 'Compare';
   if (pathname === '/saved-odds') return 'Saved odds';
   if (pathname === '/settings') return 'Settings';
+  if (pathname === '/analytics') return 'Analytics';
+  const sport = /^\/analytics\/([^/]+)$/.exec(pathname);
+  if (sport && SPORT_TITLE[sport[1] ?? '']) return `Analytics · ${SPORT_TITLE[sport[1] ?? '']}`;
+  if (pathname === '/review') return 'Review';
+  const reviewed = /^\/review\/runs\/([^/]+)$/.exec(pathname);
+  if (reviewed) return `Review · run ${reviewed[1]?.slice(-6) ?? ''}`;
   return 'Page not found';
 }
 
@@ -175,31 +204,57 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
           <RailWidget />
           <div id="primary-menu" ref={menuRef} className={menuOpen ? `${styles.primaryMenu} ${styles.menuOpen}` : styles.primaryMenu}>
-            <div className={styles.navLinks}>
-              {LINKS.map((link) => (
-                <NavLink
-                  key={link.to}
-                  to={link.to}
-                  end={link.end}
-                  className={({ isActive }) => `${styles.navLink} ${isActive ? styles.active : ''}`}
-                  data-glass=""
-                >
-                  <NavIcon name={link.icon} />
-                  {link.to === '/parlay-intelligence' ? (
-                    <>
-                      <span className={styles.navFull}>{link.label}</span>
-                      <span className={styles.navShort}>Parlays</span>
-                    </>
-                  ) : link.label}
-                </NavLink>
-              ))}
-            </div>
-            {boot.data?.accountEmail ? (
-              <div className={styles.account}>
-                <p className={styles.accountEmail}>{boot.data.accountEmail}</p>
-                <button type="button" className={`${styles.navLink} ${styles.signOut}`} onClick={() => { void signOut(); }}>Sign out</button>
+            {NAV_GROUPS.map((group) => {
+              const actions = boot.data?.actions ?? [];
+              const reviewOff = Boolean(boot.data) && !actions.includes('review') && !actions.includes('analytics');
+              const links = group.id === 'results'
+                ? group.links.filter((link) => (link.to === '/review' ? actions.includes('review') : actions.includes('analytics')))
+                : group.links;
+              return (
+              <div key={group.id} role="group" aria-labelledby={`nav-${group.id}`} className={group.id === 'results' ? styles.resultsGroup : styles.navGroup}>
+                <p id={`nav-${group.id}`} className={styles.navGroupLabel}>{group.label}</p>
+                <div className={group.id === 'results' ? styles.resultsLinks : styles.navLinks}>
+                  {group.id === 'results' && reviewOff ? <p className={styles.navHint}>Review database is off</p> : null}
+                  {links.map((link) => (
+                    <NavLink
+                      key={link.to}
+                      to={link.to}
+                      end={link.end}
+                      aria-label={'hint' in link ? `${link.label}. ${link.hint}` : undefined}
+                      className={({ isActive }) => `${styles.navLink} ${isActive ? styles.active : ''}`}
+                      data-glass=""
+                    >
+                      <NavIcon name={link.icon} />
+                      {link.to === '/parlay-intelligence' ? (
+                        <>
+                          <span className={styles.navFull}>{link.label}</span>
+                          <span className={styles.navShort}>Parlays</span>
+                        </>
+                      ) : <span>{link.label}</span>}
+                      {'hint' in link ? <span className={styles.navHint}>{link.hint}</span> : null}
+                    </NavLink>
+                  ))}
+                </div>
               </div>
-            ) : null}
+              );
+            })}
+            <div className={styles.navFooter}>
+              <NavLink
+                to={SETTINGS_LINK.to}
+                end={SETTINGS_LINK.end}
+                className={({ isActive }) => `${styles.navLink} ${styles.settingsLink} ${isActive ? styles.active : ''}`}
+                data-glass=""
+              >
+                <NavIcon name={SETTINGS_LINK.icon} />
+                <span>{SETTINGS_LINK.label}</span>
+              </NavLink>
+              {boot.data?.accountEmail ? (
+                <div className={styles.account}>
+                  <p className={styles.accountEmail}>{boot.data.accountEmail}</p>
+                  <button type="button" className={`${styles.navLink} ${styles.signOut}`} onClick={() => { void signOut(); }}>Sign out</button>
+                </div>
+              ) : null}
+            </div>
           </div>
         </nav>
         <main id="content" tabIndex={-1} className={styles.main}>
@@ -222,7 +277,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 }
 
-function NavIcon({ name }: { name: (typeof LINKS)[number]['icon'] }) {
+function NavIcon({ name }: { name: NavIconName }) {
   return (
     <svg className={styles.navIcon} viewBox="0 0 24 24" aria-hidden="true">
       {name === 'slate' ? (
@@ -259,6 +314,17 @@ function NavIcon({ name }: { name: (typeof LINKS)[number]['icon'] }) {
           <path d="M4 8h16M4 16h16" />
           <circle cx="9" cy="8" r="2" />
           <circle cx="15" cy="16" r="2" />
+        </g>
+      ) : null}
+      {name === 'analytics' ? (
+        <g fill="none" stroke="currentColor" strokeWidth="1.6">
+          <path d="M5 19h14M7.5 16v-4M12 16V8M16.5 16v-6.5" />
+        </g>
+      ) : null}
+      {name === 'review' ? (
+        <g fill="none" stroke="currentColor" strokeWidth="1.6">
+          <rect x="4.5" y="5" width="15" height="14" rx="2" />
+          <path d="M8.5 12.2l2.3 2.3 4.7-4.7" />
         </g>
       ) : null}
     </svg>

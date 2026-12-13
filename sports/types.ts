@@ -25,6 +25,8 @@ export type BoardSource = {
   /** null means the props tab is a note and makes no Odds API request. */
   profile: PropProfile | null;
   propsNote: string;
+  /** ESPN scoreboard used for the window and, later, for grading. Absent only on an unfinished source. */
+  scoreboard?: string;
 };
 
 export type LeagueDef = {

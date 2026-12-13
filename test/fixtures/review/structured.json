@@ -1,0 +1,612 @@
+{
+  "schemaVersion": 1,
+  "savedAt": "2026-12-07T22:00:00Z",
+  "runId": "run_11111111111111111111111111111111",
+  "status": "succeeded",
+  "startedAt": "2026-12-07T21:00:00Z",
+  "model": "jev",
+  "oddsSource": "books",
+  "title": "Review fixture",
+  "groups": [],
+  "sports": [
+    {
+      "label": "Football",
+      "leagues": [
+        {
+          "label": "NFL",
+          "games": {
+            "title": "NFL",
+            "groups": [],
+            "decisions": [
+              {
+                "matchup": "Kansas City Chiefs vs Las Vegas Raiders",
+                "opponent": "Las Vegas Raiders",
+                "player": null,
+                "side": null,
+                "point": null,
+                "book": "FanDuel",
+                "implied": 0.6,
+                "actionLabel": "take",
+                "slip": "Take",
+                "comment": "note",
+                "relevance": 0.7,
+                "verdict": "supported",
+                "confidence": 0.86,
+                "chosenProbability": 0.86,
+                "eligibility": "ready",
+                "evidenceHash": "abc",
+                "warning": null,
+                "kickoff": "2026-12-07T18:00:00Z",
+                "id": "e-nfl:Kansas City Chiefs",
+                "eventId": "e-nfl",
+                "market": "moneyline",
+                "team": "Kansas City Chiefs",
+                "americanPrice": -150,
+                "action": "take"
+              },
+              {
+                "matchup": "Las Vegas Raiders vs Kansas City Chiefs",
+                "opponent": "Kansas City Chiefs",
+                "player": null,
+                "side": null,
+                "point": null,
+                "book": "FanDuel",
+                "implied": 0.43478260869565216,
+                "actionLabel": "pass",
+                "slip": "Pass",
+                "comment": "note",
+                "relevance": 0.7,
+                "verdict": "contradicted",
+                "confidence": 0.86,
+                "chosenProbability": null,
+                "eligibility": "ready",
+                "evidenceHash": "abc",
+                "warning": null,
+                "kickoff": "2026-12-07T18:00:00Z",
+                "id": "e-nfl:Las Vegas Raiders",
+                "eventId": "e-nfl",
+                "market": "moneyline",
+                "team": "Las Vegas Raiders",
+                "americanPrice": 130,
+                "action": "pass"
+              },
+              {
+                "matchup": "Kansas City Chiefs vs Las Vegas Raiders",
+                "opponent": "Las Vegas Raiders",
+                "player": null,
+                "side": "favorite",
+                "point": -3.5,
+                "book": "FanDuel",
+                "implied": 0.5238095238095238,
+                "actionLabel": "lean",
+                "slip": "Pass",
+                "comment": "note",
+                "relevance": 0.7,
+                "verdict": "supported",
+                "confidence": 0.86,
+                "chosenProbability": null,
+                "eligibility": "ready",
+                "evidenceHash": "abc",
+                "warning": null,
+                "kickoff": "2026-12-07T18:00:00Z",
+                "id": "e-nfl:Kansas City Chiefs:spread",
+                "eventId": "e-nfl",
+                "market": "spread",
+                "team": "Kansas City Chiefs",
+                "americanPrice": -110,
+                "action": "lean"
+              },
+              {
+                "matchup": "Las Vegas Raiders vs Kansas City Chiefs",
+                "opponent": "Kansas City Chiefs",
+                "player": null,
+                "side": "underdog",
+                "point": 3.5,
+                "book": "FanDuel",
+                "implied": 0.5238095238095238,
+                "actionLabel": "pass",
+                "slip": "Pass",
+                "comment": "note",
+                "relevance": 0.7,
+                "verdict": "supported",
+                "confidence": 0.86,
+                "chosenProbability": null,
+                "eligibility": "ready",
+                "evidenceHash": "abc",
+                "warning": null,
+                "kickoff": "2026-12-07T18:00:00Z",
+                "id": "e-nfl:Las Vegas Raiders:spread",
+                "eventId": "e-nfl",
+                "market": "spread",
+                "team": "Las Vegas Raiders",
+                "americanPrice": -110,
+                "action": "pass"
+              },
+              {
+                "matchup": "Kansas City Chiefs vs Las Vegas Raiders",
+                "opponent": "Las Vegas Raiders",
+                "player": null,
+                "side": "Over",
+                "point": 47.5,
+                "book": "FanDuel",
+                "implied": 0.5121951219512195,
+                "actionLabel": "pass",
+                "slip": "Pass",
+                "comment": "note",
+                "relevance": 0.7,
+                "verdict": "supported",
+                "confidence": 0.86,
+                "chosenProbability": null,
+                "eligibility": "ready",
+                "evidenceHash": "abc",
+                "warning": null,
+                "kickoff": "2026-12-07T18:00:00Z",
+                "id": "e-nfl:Kansas City Chiefs:total",
+                "eventId": "e-nfl",
+                "market": "total",
+                "team": "Kansas City Chiefs",
+                "americanPrice": -105,
+                "action": "pass"
+              }
+            ],
+            "tickets": [
+              {
+                "id": "ticket-1",
+                "legs": [
+                  {
+                    "decisionId": "e-nfl:Kansas City Chiefs",
+                    "eventId": "e-nfl",
+                    "team": "Kansas City Chiefs",
+                    "book": "FanDuel",
+                    "americanPrice": -150,
+                    "kickoff": "2026-12-07T18:00:00Z"
+                  },
+                  {
+                    "decisionId": "e-nba:Boston Celtics",
+                    "eventId": "e-nba",
+                    "team": "Boston Celtics",
+                    "book": "FanDuel",
+                    "americanPrice": -300,
+                    "kickoff": "2026-12-07T20:00:00Z"
+                  }
+                ],
+                "marketProduct": 0.4,
+                "decimalProduct": 1.8666666666666665,
+                "assumptions": [],
+                "comment": "two"
+              }
+            ]
+          },
+          "props": {
+            "title": "Props",
+            "groups": [],
+            "decisions": [
+              {
+                "matchup": "Kansas City Chiefs vs Las Vegas Raiders",
+                "opponent": "Las Vegas Raiders",
+                "player": "Patrick Mahomes",
+                "side": "Over",
+                "point": 274.5,
+                "book": "FanDuel",
+                "implied": 0.5454545454545454,
+                "actionLabel": "take",
+                "slip": "Take",
+                "comment": "note",
+                "relevance": 0.7,
+                "verdict": "supported",
+                "confidence": 0.86,
+                "chosenProbability": 0.86,
+                "eligibility": "ready",
+                "evidenceHash": "abc",
+                "warning": null,
+                "kickoff": "2026-12-07T18:00:00Z",
+                "id": "e-prop:player_pass_yds:patrickmahomes:over",
+                "eventId": "e-prop",
+                "market": "prop",
+                "team": "Kansas City Chiefs",
+                "americanPrice": -120,
+                "action": "take"
+              },
+              {
+                "matchup": "Dallas Cowboys vs Seattle Seahawks",
+                "opponent": "Seattle Seahawks",
+                "player": "CeeDee Lamb",
+                "side": "Yes",
+                "point": null,
+                "book": "FanDuel",
+                "implied": 0.6,
+                "actionLabel": "take",
+                "slip": "Take",
+                "comment": "note",
+                "relevance": 0.7,
+                "verdict": "supported",
+                "confidence": 0.86,
+                "chosenProbability": 0.86,
+                "eligibility": "ready",
+                "evidenceHash": "abc",
+                "warning": null,
+                "kickoff": "2026-12-07T18:00:00Z",
+                "id": "e-prop:player_anytime_td:ceedeelamb:yes",
+                "eventId": "e-prop",
+                "market": "prop",
+                "team": "Dallas Cowboys",
+                "americanPrice": -150,
+                "action": "take"
+              },
+              {
+                "matchup": "Kansas City Chiefs vs Las Vegas Raiders",
+                "opponent": "Las Vegas Raiders",
+                "player": null,
+                "side": null,
+                "point": null,
+                "book": "FanDuel",
+                "implied": null,
+                "actionLabel": "no-line",
+                "slip": "Pass",
+                "comment": "No line",
+                "relevance": 0.7,
+                "verdict": null,
+                "confidence": null,
+                "chosenProbability": null,
+                "eligibility": "ready",
+                "evidenceHash": "abc",
+                "warning": null,
+                "kickoff": "2026-12-07T18:00:00Z",
+                "id": "Chiefs:Pass yds:missing",
+                "eventId": "e-prop",
+                "market": "prop",
+                "team": "Kansas City Chiefs",
+                "americanPrice": null,
+                "action": "no-line"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "label": "Soccer",
+      "leagues": [
+        {
+          "label": "Premier League",
+          "games": {
+            "title": "EPL",
+            "groups": [],
+            "decisions": [
+              {
+                "matchup": "Arsenal vs Chelsea",
+                "opponent": "Chelsea",
+                "player": null,
+                "side": null,
+                "point": null,
+                "book": "FanDuel",
+                "implied": 0.5238095238095238,
+                "actionLabel": "take",
+                "slip": "Take",
+                "comment": "note",
+                "relevance": 0.7,
+                "verdict": "supported",
+                "confidence": 0.86,
+                "chosenProbability": 0.86,
+                "eligibility": "ready",
+                "evidenceHash": "abc",
+                "warning": null,
+                "kickoff": "2026-12-06T14:00:00Z",
+                "id": "e-epl:Arsenal",
+                "eventId": "e-epl",
+                "market": "moneyline",
+                "team": "Arsenal",
+                "americanPrice": -110,
+                "action": "take"
+              },
+              {
+                "matchup": "Chelsea vs Arsenal",
+                "opponent": "Arsenal",
+                "player": null,
+                "side": null,
+                "point": null,
+                "book": "FanDuel",
+                "implied": 0.2631578947368421,
+                "actionLabel": "pass",
+                "slip": "Pass",
+                "comment": "note",
+                "relevance": 0.7,
+                "verdict": "supported",
+                "confidence": 0.86,
+                "chosenProbability": null,
+                "eligibility": "ready",
+                "evidenceHash": "abc",
+                "warning": null,
+                "kickoff": "2026-12-06T14:00:00Z",
+                "id": "e-epl:Chelsea",
+                "eventId": "e-epl",
+                "market": "moneyline",
+                "team": "Chelsea",
+                "americanPrice": 280,
+                "action": "pass"
+              },
+              {
+                "matchup": "Draw vs Arsenal",
+                "opponent": "Arsenal",
+                "player": null,
+                "side": null,
+                "point": null,
+                "book": "FanDuel",
+                "implied": 0.2857142857142857,
+                "actionLabel": "pass",
+                "slip": "Pass",
+                "comment": "note",
+                "relevance": 0.7,
+                "verdict": "supported",
+                "confidence": 0.86,
+                "chosenProbability": null,
+                "eligibility": "ready",
+                "evidenceHash": "abc",
+                "warning": null,
+                "kickoff": "2026-12-06T14:00:00Z",
+                "id": "e-epl:Draw",
+                "eventId": "e-epl",
+                "market": "moneyline",
+                "team": "Draw",
+                "americanPrice": 250,
+                "action": "pass"
+              }
+            ]
+          },
+          "props": {
+            "title": "Props",
+            "groups": []
+          }
+        }
+      ]
+    },
+    {
+      "label": "Hockey",
+      "leagues": [
+        {
+          "label": "NHL",
+          "games": {
+            "title": "NHL",
+            "groups": [],
+            "decisions": [
+              {
+                "matchup": "Edmonton Oilers vs Calgary Flames",
+                "opponent": "Calgary Flames",
+                "player": null,
+                "side": null,
+                "point": null,
+                "book": "FanDuel",
+                "implied": 0.6153846153846154,
+                "actionLabel": "take",
+                "slip": "Take",
+                "comment": "note",
+                "relevance": 0.7,
+                "verdict": "supported",
+                "confidence": 0.86,
+                "chosenProbability": 0.86,
+                "eligibility": "ready",
+                "evidenceHash": "abc",
+                "warning": null,
+                "kickoff": "2026-12-07T20:00:00Z",
+                "id": "e-nhl:Edmonton Oilers",
+                "eventId": "e-nhl",
+                "market": "moneyline",
+                "team": "Edmonton Oilers",
+                "americanPrice": -160,
+                "action": "take"
+              }
+            ],
+            "tickets": [
+              {
+                "id": "ticket-2",
+                "legs": [
+                  {
+                    "decisionId": "e-nfl:Kansas City Chiefs",
+                    "eventId": "e-nfl",
+                    "team": "Kansas City Chiefs",
+                    "book": "FanDuel",
+                    "americanPrice": -250,
+                    "kickoff": "2026-12-07T18:00:00Z"
+                  },
+                  {
+                    "decisionId": "e-nba:Boston Celtics",
+                    "eventId": "e-nba",
+                    "team": "Boston Celtics",
+                    "book": "FanDuel",
+                    "americanPrice": -300,
+                    "kickoff": "2026-12-07T20:00:00Z"
+                  },
+                  {
+                    "decisionId": "e-nhl:Edmonton Oilers",
+                    "eventId": "e-nhl",
+                    "team": "Edmonton Oilers",
+                    "book": "DraftKings",
+                    "americanPrice": -160,
+                    "kickoff": "2026-12-07T20:00:00Z"
+                  }
+                ],
+                "marketProduct": 0.2,
+                "decimalProduct": 3.033333333333333,
+                "assumptions": [
+                  "flat"
+                ],
+                "comment": "three"
+              }
+            ]
+          },
+          "props": {
+            "title": "Props",
+            "groups": []
+          }
+        }
+      ]
+    },
+    {
+      "label": "Basketball",
+      "leagues": [
+        {
+          "label": "NBA",
+          "games": {
+            "title": "NBA",
+            "groups": [],
+            "decisions": [
+              {
+                "matchup": "Boston Celtics vs New York Knicks",
+                "opponent": "New York Knicks",
+                "player": null,
+                "side": null,
+                "point": null,
+                "book": "FanDuel",
+                "implied": 0.75,
+                "actionLabel": "take",
+                "slip": "Take",
+                "comment": "note",
+                "relevance": 0.7,
+                "verdict": "supported",
+                "confidence": 0.86,
+                "chosenProbability": 0.86,
+                "eligibility": "ready",
+                "evidenceHash": "abc",
+                "warning": null,
+                "kickoff": "2026-12-07T20:00:00Z",
+                "id": "e-nba:Boston Celtics",
+                "eventId": "e-nba",
+                "market": "moneyline",
+                "team": "Boston Celtics",
+                "americanPrice": -300,
+                "action": "take"
+              }
+            ]
+          },
+          "props": {
+            "title": "Props",
+            "groups": []
+          }
+        }
+      ]
+    },
+    {
+      "label": "Formula 1",
+      "leagues": [
+        {
+          "label": "F1",
+          "games": {
+            "title": "F1",
+            "groups": [],
+            "decisions": [
+              {
+                "matchup": "Max Verstappen vs Charles Leclerc",
+                "opponent": "Charles Leclerc",
+                "player": null,
+                "side": "to finish on the podium",
+                "point": null,
+                "book": "FanDuel",
+                "implied": 0.6666666666666666,
+                "actionLabel": "take",
+                "slip": "Take",
+                "comment": "to finish on the podium",
+                "relevance": 0.7,
+                "verdict": "supported",
+                "confidence": 0.86,
+                "chosenProbability": 0.86,
+                "eligibility": "ready",
+                "evidenceHash": "abc",
+                "warning": null,
+                "kickoff": "2026-12-04T09:30:00Z",
+                "id": "e-f1:Max Verstappen",
+                "eventId": "e-f1",
+                "market": "moneyline",
+                "team": "Max Verstappen",
+                "americanPrice": -200,
+                "action": "take"
+              },
+              {
+                "matchup": "Charles Leclerc vs Max Verstappen",
+                "opponent": "Max Verstappen",
+                "player": null,
+                "side": "to finish top 2",
+                "point": null,
+                "book": "FanDuel",
+                "implied": 0.45454545454545453,
+                "actionLabel": "lean",
+                "slip": "Pass",
+                "comment": "note",
+                "relevance": 0.7,
+                "verdict": "supported",
+                "confidence": 0.86,
+                "chosenProbability": null,
+                "eligibility": "ready",
+                "evidenceHash": "abc",
+                "warning": null,
+                "kickoff": "2026-12-04T09:30:00Z",
+                "id": "e-f1:Charles Leclerc",
+                "eventId": "e-f1",
+                "market": "moneyline",
+                "team": "Charles Leclerc",
+                "americanPrice": 120,
+                "action": "lean"
+              },
+              {
+                "matchup": "Logan Sargeant vs Max Verstappen",
+                "opponent": "Max Verstappen",
+                "player": null,
+                "side": "to finish top 10",
+                "point": null,
+                "book": "FanDuel",
+                "implied": 0.5652173913043478,
+                "actionLabel": "pass",
+                "slip": "Pass",
+                "comment": "qualifying stays off",
+                "relevance": 0.7,
+                "verdict": "supported",
+                "confidence": 0.86,
+                "chosenProbability": null,
+                "eligibility": "ready",
+                "evidenceHash": "abc",
+                "warning": null,
+                "kickoff": "2026-12-04T09:30:00Z",
+                "id": "e-f1:Logan Sargeant",
+                "eventId": "e-f1",
+                "market": "moneyline",
+                "team": "Logan Sargeant",
+                "americanPrice": -130,
+                "action": "pass"
+              },
+              {
+                "matchup": "Lando Norris vs Max Verstappen",
+                "opponent": "Max Verstappen",
+                "player": null,
+                "side": "to win the race",
+                "point": null,
+                "book": "FanDuel",
+                "implied": 0.18181818181818182,
+                "actionLabel": "pass",
+                "slip": "Pass",
+                "comment": "note",
+                "relevance": 0.7,
+                "verdict": "supported",
+                "confidence": 0.86,
+                "chosenProbability": null,
+                "eligibility": "ready",
+                "evidenceHash": "abc",
+                "warning": null,
+                "kickoff": "2026-12-04T09:30:00Z",
+                "id": "e-f1:Lando Norris",
+                "eventId": "e-f1",
+                "market": "moneyline",
+                "marketKey": "win",
+                "team": "Lando Norris",
+                "americanPrice": 450,
+                "action": "pass"
+              }
+            ]
+          },
+          "props": {
+            "title": "Props",
+            "groups": []
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -3,6 +3,6 @@
   "compilerOptions": {
     "noEmit": true
   },
-  "include": ["./**/*.ts", "../core/**/*.ts", "../shared/**/*.ts"],
+  "include": ["./**/*.ts", "../core/**/*.ts", "../shared/**/*.ts", "../review/**/*.ts"],
   "exclude": ["../node_modules", "../web", "../build"]
 }

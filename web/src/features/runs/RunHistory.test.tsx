@@ -8,8 +8,9 @@ import type { RunSummaryDto } from '../../../../shared/contracts.js';
 import { RunsPage } from './RunHistory';
 
 const runs = vi.hoisted(() => vi.fn());
+const reviewRunIds = vi.hoisted(() => vi.fn(async () => ({ runIds: [] as string[] })));
 
-vi.mock('../../app/api', () => ({ runs }));
+vi.mock('../../app/api', () => ({ runs, reviewRunIds }));
 
 function summary(over: Partial<RunSummaryDto>): RunSummaryDto {
   return {

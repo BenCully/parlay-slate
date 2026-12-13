@@ -13,6 +13,9 @@ export type DataPaths = {
   idempotency: string;
   history: string;
   catalog: string;
+  review: string;
+  reviewDb: string;
+  reviewBackups: string;
 };
 
 function packageRoot(start: string) {
@@ -44,6 +47,9 @@ export function defaultDataRoot() {
 export function resolveDataPaths(root = defaultDataRoot()): DataPaths {
   const runs = join(root, 'runs');
   const web = join(runs, 'web');
+  const review = join(runs, 'review');
+  const configured = process.env.PARLAY_REVIEW_DB?.trim();
+  const reviewDb = configured && configured !== '0' ? configured : join(review, 'parlay-review.sqlite');
   return {
     root,
     runs,
@@ -56,5 +62,8 @@ export function resolveDataPaths(root = defaultDataRoot()): DataPaths {
     idempotency: join(web, 'idempotency'),
     history: join(runs, 'history'),
     catalog: join(web, 'catalog.json'),
+    review,
+    reviewDb,
+    reviewBackups: join(review, 'backups'),
   };
 }

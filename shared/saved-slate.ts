@@ -36,6 +36,11 @@ export type SavedDecision = {
   id: string;
   eventId: string;
   market: 'moneyline' | 'spread' | 'total' | 'prop';
+  /**
+   * Odds market key for a prop, or win | top2 | podium for Formula 1.
+   * Absent on an older save. The importer still parses the decision id.
+   */
+  marketKey?: string | null;
   matchup: string;
   team: string;
   opponent: string;

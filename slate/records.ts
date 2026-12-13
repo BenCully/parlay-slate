@@ -1,3 +1,4 @@
+import { noteEvidence } from '../core/evidence-sink.js';
 import { textHash } from '../shared/hash.js';
 import type { DecisionAction, SavedDecision, SavedTicket, SavedTicketLeg } from '../shared/saved-slate.js';
 
@@ -25,6 +26,7 @@ export function decisionRecord(
   input: Omit<SavedDecision, 'evidenceHash' | 'inputHash'> & { evidence?: string | null; claim?: string | null },
 ): SavedDecision {
   const { evidence, claim, ...rest } = input;
+  noteEvidence(rest.id, rest.action, evidence);
   const inputHash = textHash(JSON.stringify({
     provider: rest.provider ?? null,
     promptVersion: rest.promptVersion ?? null,

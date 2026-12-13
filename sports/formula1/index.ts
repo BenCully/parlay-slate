@@ -21,6 +21,7 @@ export const f1League: LeagueDef = {
     getBrief,
     profile: null,
     propsNote,
+    scoreboard: SCOREBOARD,
   },
 };
 

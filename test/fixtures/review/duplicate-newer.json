@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "savedAt": "2026-12-02T12:00:00Z",
+  "runId": "run_22222222222222222222222222222222",
+  "status": "succeeded",
+  "startedAt": "2026-12-07T21:00:00Z",
+  "model": "jev",
+  "oddsSource": "books",
+  "title": "Review fixture",
+  "groups": [],
+  "sports": [
+    {
+      "label": "Football",
+      "leagues": [
+        {
+          "label": "NFL",
+          "games": {
+            "title": "NFL",
+            "groups": [],
+            "decisions": [
+              {
+                "matchup": "Kansas City Chiefs vs Las Vegas Raiders",
+                "opponent": "Las Vegas Raiders",
+                "player": null,
+                "side": null,
+                "point": null,
+                "book": "FanDuel",
+                "implied": 0.6,
+                "actionLabel": "take",
+                "slip": "Take",
+                "comment": "newer comment",
+                "relevance": 0.7,
+                "verdict": "supported",
+                "confidence": 0.86,
+                "chosenProbability": 0.86,
+                "eligibility": "ready",
+                "evidenceHash": "abc",
+                "warning": null,
+                "kickoff": "2026-12-07T18:00:00Z",
+                "id": "e-nfl:Kansas City Chiefs",
+                "eventId": "e-nfl",
+                "market": "moneyline",
+                "team": "Kansas City Chiefs",
+                "americanPrice": -150,
+                "action": "take"
+              }
+            ]
+          },
+          "props": {
+            "title": "Props",
+            "groups": []
+          }
+        }
+      ]
+    }
+  ]
+}

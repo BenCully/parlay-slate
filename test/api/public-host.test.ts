@@ -50,6 +50,8 @@ test('the public host is accepted and Cognito blocks anonymous API calls', async
   try {
     assert.equal(await status(port, '/api/v1/health', 'evil.example'), 400);
     assert.equal(await status(port, '/api/v1/health', 'parlay.bencully.com'), 401);
+    assert.equal(await status(port, '/api/v1/review/runs', 'parlay.bencully.com'), 401);
+    assert.equal(await status(port, '/api/v1/analytics/overview', 'parlay.bencully.com'), 401);
     const login = await new Promise<{ status: number; location: string }>((resolve, reject) => {
       const req = http.request({ hostname: '127.0.0.1', port, path: '/auth/login', headers: { host: 'parlay.bencully.com' } }, (res) => {
         res.resume();

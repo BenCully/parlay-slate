@@ -10,7 +10,7 @@ export default defineConfig({
   workers: 1,
   use: { baseURL: 'http://127.0.0.1:5173' },
   webServer: {
-    command: 'node --import tsx scripts/e2e-server.ts',
+    command: 'node --disable-warning=ExperimentalWarning --import tsx scripts/e2e-server.ts',
     cwd: root,
     url: 'http://127.0.0.1:5173',
     reuseExistingServer: false,
