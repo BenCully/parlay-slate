@@ -33,6 +33,14 @@ There is no odds key. ESPN's public site is the evidence source and does not nee
 
 `npm run dev:web` serves the same saved slates in a browser at http://127.0.0.1:5173. Browsing does not call a book or a model. A new analysis starts only from the New run form. The guide is [docs/web-app.md](web-app.md). The terminal launcher below is unchanged.
 
+Analytics and Review are the Results pages. Analytics answers how graded picks did across runs. Review answers what happened on one run. Grading reads ESPN. It does not change a gate.
+
+Read a sport card as a group, not as a single percentage. The big number is the hit ratio: wins divided by wins plus losses. Pushes, voids, and games that have not finished are listed beside that record and are not in the percentage. The range under it is a 95% Wilson interval. A small sample stays dim and says so. The points next to the ratio are the beat-the-market delta: the hit ratio minus the average price of those same legs. Hitting 78% on short favorites can still be trailing the market. The chip says "Beating the market", "Trailing the market", or "Within noise".
+
+ROI is one unit flat on each Take. A win at plus money pays the plus price in units. A win at minus money pays 100 divided by the absolute price. A loss is minus one unit. Leans and passes are shadow results. They are not in the default ROI. Including them labels the units as shadow units.
+
+Calibration draws verify confidence in buckets against how often those picks won. The market line does the same with the price. Verify confidence is the model's confidence in the verdict. It is not a win probability, and it is not a stake. The 0.80 gate is unchanged. The gate lens is a simulation and says so.
+
 ## Open the launcher
 
 In a terminal, `npm start` plays a short logo, then opens the options screen. Any key or a click skips the logo. `npm start -- --no-splash` skips it. `PARLAY_SLATE_NO_ANIM=1` holds a still logo. `npm run tui` opens the same screen. A pipe, or any run that is not a terminal, skips the launcher and prints the current slate as text.

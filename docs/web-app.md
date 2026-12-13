@@ -24,7 +24,7 @@ npm run build:web
 npm run web
 ```
 
-Open http://127.0.0.1:8787. The server listens on 127.0.0.1 only. Refreshing `/`, `/parlay-intelligence`, `/runs`, `/runs/new`, `/compare`, `/saved-odds`, or `/settings` returns the app. `/api/...` does not return the HTML page.
+Open http://127.0.0.1:8787. The server listens on 127.0.0.1 only. Refreshing `/`, `/parlay-intelligence`, `/runs`, `/runs/new`, `/compare`, `/saved-odds`, `/settings`, `/review`, `/review/runs/<runId>`, `/analytics`, or `/analytics/<sport>` returns the app. The sport is `football`, `soccer`, `hockey`, `basketball`, `baseball`, or `f1`. `/api/...` does not return the HTML page. `/api/v1/review/...` and `/api/v1/analytics/...` are JSON. On a public host they sit behind the same sign-in check as the rest of `/api/v1`.
 
 When Cognito is configured, the sidebar shows the signed-in email and a Sign out button. The button posts to the server with the session token, then sends the browser to Cognito. A cross-site visit cannot log the browser out. A local server without Cognito leaves the button off. A public bind, or `PARLAY_PUBLIC_HOST`, refuses to start until `COGNITO_DOMAIN`, `COGNITO_CLIENT_ID`, `COGNITO_CLIENT_SECRET`, `COGNITO_REDIRECT_URI`, and `PARLAY_ACCOUNT_EMAIL` are all set. The domain has to be one tenant under `amazoncognito.com`. `PARLAY_ACCOUNT_EMAIL` is one address, or several separated by commas. Only those addresses can sign in. A session lasts eight hours.
 
@@ -40,11 +40,15 @@ A save from before this version is shown as stored text. `Take Chiefs -150` stay
 
 A slate with no ticket is a normal result. The 0.60 price gate and the 0.80 support gate are unchanged.
 
+Review and Analytics read the local review database. Grading a finished game and fetching outcomes read ESPN only. That does not call a book, Jev, or Tail-Jev. The template critique is free. A Jev or Tail-Jev critique would spend a model call, but those providers are not configured: the buttons say "Uses tokens" and the API returns `PROVIDER_NOT_CONFIGURED` without a network call.
+
 ## What spends a model call
 
 The New run page is read-only until you press **Start analysis**. That can use Jev tokens. The form shows the mode, model, source, and scope first. There is no second confirmation click.
 
 **Analyze parlay** on Parlay intelligence is the other model call. It grades the loaded legs with Jev or Tail-Jev and spends tokens. Load slip does not. The page names a missing `TYPESAFE_API_KEY`, `AUTOJEV_URL`, or `AUTOJEV_API_KEY` the same way New run does. A saved slip stays under `runs/parlay-intelligence/` and does not take `runs/slate.lock` or rewrite `runs/last-run.json`.
+
+A Jev or Tail-Jev post-mortem would also spend a model call. Those adapters are not configured. Template critique does not.
 
 Modes:
 
@@ -78,7 +82,35 @@ Settings stores one browser-only motion choice. Motion is System, Reduced, or Fu
 
 From 800px wide, the sidebar shows a clock under the title and above the tabs. The time is the viewer's local time, to the second. A still glass orb sits above the time. Touching it steps the tint through a neon rainbow and then back to clear glass. The phone bar does not show this block.
 
-The slate summary does not show a sport drawing. On a wide window the run-wide counts, All runs, and New run sit at the top right, beside the title. On a narrow window they stack under the title. Tickets on a wide window still show a static ticket or empty illustration. There is no 3D preview and no WebGL scene. A phone uses a Menu button for the six destinations, the account email, and Sign out.
+The slate summary does not show a sport drawing. On a wide window the run-wide counts, All runs, and New run sit at the top right, beside the title. On a narrow window they stack under the title. Tickets on a wide window still show a static ticket or empty illustration. There is no 3D preview and no WebGL scene. A phone uses a Menu button for eight destinations in two groups (Slate, Results) plus Settings. The footer of that menu is Settings, the account email, and Sign out. Results is Analytics and Review. Analytics is hit ratio by sport. Review grades a saved run and keeps the lesson playbook. The switch above those pages keeps the date, model, and sport filters.
+
+## Backup and restore
+
+The review database is the only copy of grades, notes, and lessons. The app can write a local backup with `npm run review -- backup --gzip`. On the hosted box the host timer uploads that file. Nothing here prints a key.
+
+To roll back the database on the running box, start a session and restore:
+
+```bash
+export AWS_PROFILE=bensaws
+id=$(aws ec2 describe-instances --region us-east-1 \
+  --filters Name=tag:Name,Values=parlay-bencully Name=instance-state-name,Values=running \
+  --query 'Reservations[0].Instances[0].InstanceId' --output text)
+aws ssm start-session --target "$id" --region us-east-1
+```
+
+On the host, list recent copies and restore the newest, or name one object:
+
+```bash
+sudo aws s3 ls s3://parlay-slate-backups-147630197635/parlay-review/daily/ --recursive | tail -n 5
+sudo parlay-restore
+# sudo parlay-restore parlay-review/daily/2026/12/12/parlay-review-20261212T093112Z.sqlite.gz
+```
+
+If the instance was replaced, its user data runs `parlay-deploy`, and the backup association installs the restore script on the new id. Start a session and run `sudo parlay-restore --with-slates`. That restores the slates and the database, restarts the container, and checks health. Open `/analytics` and `/review` and compare the totals with the backup date.
+
+To restore the whole disk from a snapshot, open EC2 Snapshots, filter `SnapshotCreator = dlm-parlay-daily`, and create a gp3 volume in `us-east-1a` from the newest snapshot. Stop the instance, detach the root volume, attach the new one as the root device, and start. `terraform plan` for `stacks/parlays` should show no changes.
+
+Weekly, on the host, check `systemctl list-timers parlay-backup.timer` and `journalctl -u parlay-backup --since -7d` for `parlay-backup ok`. Monthly, restore a copy into a temp path and run `PRAGMA integrity_check`.
 
 Verification confidence is the model's confidence in the verdict. It is not a win probability. The market percentage is the posted price with vig. Usage is shown only when the run recorded tokens. A missing total is not zero.
 
