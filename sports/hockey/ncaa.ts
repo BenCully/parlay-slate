@@ -22,6 +22,7 @@ function collegeLeague(options: {
       query: options.query,
       threeWay: false,
       shortNames: true,
+      scoreboard: `${base}/scoreboard`,
       window: (day) => upcomingWindow(`${base}/scoreboard`, options.label, day, (status) => `${options.scoreboardError} ${status}`),
       getBrief: evidence.getBrief,
       profile: null,

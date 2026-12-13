@@ -83,6 +83,7 @@ function profileFor(league: SoccerLeague): PropProfile | null {
 function leagueDef(league: SoccerLeague): LeagueDef {
   const evidence = evidenceFor(league.espn);
   const fotmob = createFotmob(league.fotmob);
+  const scoreboard = `https://site.api.espn.com/apis/site/v2/sports/soccer/${league.espn}/scoreboard`;
   return {
     label: league.label,
     short: league.short,
@@ -92,8 +93,9 @@ function leagueDef(league: SoccerLeague): LeagueDef {
       query: 'Which team is very likely to win this match?',
       threeWay: true,
       shortNames: true,
+      scoreboard,
       window: (day) => upcomingWindow(
-        `https://site.api.espn.com/apis/site/v2/sports/soccer/${league.espn}/scoreboard`,
+        scoreboard,
         league.label,
         day,
         (status) => `ESPN ${league.label} scoreboard returned ${status}`,

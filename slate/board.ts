@@ -11,6 +11,7 @@ import type { SavedBoard, SavedDecision, SavedProps, SavedQuoteAlt, SavedTicket,
 import type { BoardSource } from '../sports/types.js';
 import { kickoffCell } from './window.js';
 import { mapPool } from './pool.js';
+import { f1MarketKey } from '../sports/formula1/market.js';
 import { actionFromVerdict, decisionRecord, ticketRecord } from './records.js';
 import { paceMoneylineCall, paceTotalCall, seasonYearOf, slatePaceCost, type PaceMoneylineCall, type PaceTable } from '../sports/football/pace.js';
 import { PACE_TICKET_ASSUMPTION, paceMoneylineSentence, paceTicketSentence, paceTotalSentence } from '../sports/football/pace-copy.js';
@@ -924,6 +925,7 @@ function gameDecisions(
     id: leg.id,
     eventId: leg.eventId,
     market: 'moneyline',
+    marketKey: outright ? f1MarketKey(leg.phrase) : null,
     matchup: leg.game,
     team: leg.team,
     opponent: leg.opponent,

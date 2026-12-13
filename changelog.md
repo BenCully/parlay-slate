@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-13T09:00:36Z
+
+Saved slates are indexed in a local SQLite file at `runs/review/parlay-review.sqlite`. `PARLAY_REVIEW_DB` overrides that path, and `PARLAY_REVIEW_DB=0` turns the ingest hooks off. `npm run review` imports the saved JSON, exports it, and backs the database up. A backup checks integrity, vacuums a consistent copy, and keeps the newest 14. The forked run worker does not open the database. New saves can store a prop market key and a Formula 1 win, top-2, or podium key. Take and lean evidence is written beside the history slate, not inside it. The 0.60 and 0.80 gates are unchanged. `npm test` (234), `npm run typecheck`, `npm run test:api` (15), and `npm run build:web` pass.
+
 ## 2026-12-11T01:29:35Z
 
 Page titles use the Parlay intelligence color line: mint, ice, and gold. The line is 110% of the title it sits under, draws out from the left, and the colors travel along it. The slate title has the same line, and it draws again each time the sport tab changes. Reduced motion and Pause hold it still. A short window hides it. The 0.60 and 0.80 gates are unchanged.

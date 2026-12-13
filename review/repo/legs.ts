@@ -1,0 +1,164 @@
+import type { ReviewDb, SqlValue } from '../db.js';
+
+export type LegInsert = {
+  leg_id: string;
+  run_id: string;
+  decision_id: string;
+  board_kind: string;
+  sport: string;
+  league: string | null;
+  odds_key: string | null;
+  event_id: string;
+  espn_event_id: string | null;
+  kickoff: string;
+  matchup: string;
+  team: string;
+  opponent: string;
+  team_espn_id: string | null;
+  opponent_espn_id: string | null;
+  market: string;
+  market_key: string | null;
+  selection: string;
+  side: string | null;
+  player: string | null;
+  line: number | null;
+  book: string | null;
+  american_price: number | null;
+  implied_prob: number | null;
+  fair_prob: number | null;
+  fair_method: string | null;
+  hold_pct: number | null;
+  model_prob: number | null;
+  model_prob_basis: string;
+  edge: number | null;
+  relevance: number | null;
+  verdict: string | null;
+  confidence: number | null;
+  probabilities_json: string | null;
+  action: string;
+  confidence_tier: string;
+  drop_reason: string | null;
+  slip: string;
+  rationale: string;
+  eligibility: string;
+  warning: string | null;
+  evidence_hash: string | null;
+  evidence_text: string | null;
+  input_hash: string | null;
+  provider: string | null;
+  provider_model: string | null;
+  prompt_version: string | null;
+  quote_at: string | null;
+  quote_state: string | null;
+  alternatives_json: string | null;
+  gradeable: number;
+  not_gradeable_reason: string | null;
+};
+
+const LEG_COLUMNS = Object.keys({
+  leg_id: '', run_id: '', decision_id: '', board_kind: '', sport: '', league: '', odds_key: '',
+  event_id: '', espn_event_id: '', kickoff: '', matchup: '', team: '', opponent: '', team_espn_id: '',
+  opponent_espn_id: '', market: '', market_key: '', selection: '', side: '', player: '', line: '',
+  book: '', american_price: '', implied_prob: '', fair_prob: '', fair_method: '', hold_pct: '',
+  model_prob: '', model_prob_basis: '', edge: '', relevance: '', verdict: '', confidence: '',
+  probabilities_json: '', action: '', confidence_tier: '', drop_reason: '', slip: '', rationale: '',
+  eligibility: '', warning: '', evidence_hash: '', evidence_text: '', input_hash: '', provider: '',
+  provider_model: '', prompt_version: '', quote_at: '', quote_state: '', alternatives_json: '',
+  gradeable: '', not_gradeable_reason: '',
+} satisfies Record<keyof LegInsert, string>) as (keyof LegInsert)[];
+
+export type ParlayInsert = {
+  parlay_id: string;
+  run_id: string;
+  sport: string;
+  league: string | null;
+  ticket_id: string;
+  rank: number;
+  leg_count: number;
+  market_product: number;
+  fair_product: number | null;
+  decimal_product: number;
+  combined_american: number;
+  stake_units: number;
+  strategy_tag: string;
+  shared_event: number;
+  multi_book: number;
+  comment: string;
+  assumptions_json: string;
+};
+
+export type ParlayLegInsert = {
+  parlay_id: string;
+  position: number;
+  leg_id: string | null;
+  decision_id: string | null;
+  event_id: string | null;
+  team: string;
+  book: string | null;
+  american_price: number | null;
+};
+
+export function upsertLeg(db: ReviewDb, row: LegInsert) {
+  const names = LEG_COLUMNS.join(', ');
+  const values = LEG_COLUMNS.map((column) => `:${column}`).join(', ');
+  const updates = LEG_COLUMNS.filter((column) => column !== 'leg_id').map((column) => `${column} = excluded.${column}`).join(', ');
+  db.run(
+    `INSERT INTO predicted_legs (${names}) VALUES (${values}) ON CONFLICT(leg_id) DO UPDATE SET ${updates}`,
+    row as unknown as Record<string, SqlValue>,
+  );
+}
+
+export function deleteMissingLegs(db: ReviewDb, runId: string, keep: string[]) {
+  const gone = db.all<{ leg_id: string }>(
+    `SELECT leg_id FROM predicted_legs WHERE run_id = ? AND leg_id NOT IN (SELECT value FROM json_each(?))`,
+    [runId, JSON.stringify(keep)],
+  );
+  if (gone.length) {
+    db.run(
+      `DELETE FROM predicted_legs WHERE run_id = ? AND leg_id NOT IN (SELECT value FROM json_each(?))`,
+      [runId, JSON.stringify(keep)],
+    );
+  }
+  return gone.map((row) => row.leg_id);
+}
+
+export function upsertParlay(db: ReviewDb, row: ParlayInsert) {
+  const columns = Object.keys(row);
+  const values = columns.map((column) => `:${column}`).join(', ');
+  const updates = columns.filter((column) => column !== 'parlay_id').map((column) => `${column} = excluded.${column}`).join(', ');
+  db.run(
+    `INSERT INTO predicted_parlays (${columns.join(', ')}) VALUES (${values}) ON CONFLICT(parlay_id) DO UPDATE SET ${updates}`,
+    row as unknown as Record<string, SqlValue>,
+  );
+}
+
+export function replaceParlayLegs(db: ReviewDb, parlayId: string, legs: ParlayLegInsert[]) {
+  db.run('DELETE FROM parlay_legs WHERE parlay_id = ?', [parlayId]);
+  for (const leg of legs) {
+    db.run(
+      `INSERT INTO parlay_legs (parlay_id, position, leg_id, decision_id, event_id, team, book, american_price)
+       VALUES (:parlay_id, :position, :leg_id, :decision_id, :event_id, :team, :book, :american_price)`,
+      leg as unknown as Record<string, SqlValue>,
+    );
+  }
+}
+
+export function deleteMissingParlays(db: ReviewDb, runId: string, keep: string[]) {
+  db.run(
+    `DELETE FROM predicted_parlays WHERE run_id = ? AND parlay_id NOT IN (SELECT value FROM json_each(?))`,
+    [runId, JSON.stringify(keep)],
+  );
+}
+
+export function gradeableSummary(db: ReviewDb, runId: string) {
+  return db.get<{ gradeable: number | null; settled: number | null; legs: number }>(
+    `SELECT
+       SUM(CASE WHEN l.gradeable = 1 THEN 1 ELSE 0 END) AS gradeable,
+       SUM(CASE WHEN l.gradeable = 1 AND o.result IN ('win','loss','push','void') THEN 1 ELSE 0 END) AS settled,
+       COUNT(l.leg_id) AS legs
+     FROM predicted_legs l
+     LEFT JOIN leg_outcomes o ON o.leg_id = l.leg_id
+     WHERE l.run_id = ?`,
+    [runId],
+  );
+}

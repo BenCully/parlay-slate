@@ -1,0 +1,58 @@
+{
+  "boxscore": {
+    "players": [
+      {
+        "team": {
+          "id": "15",
+          "displayName": "Milwaukee Bucks"
+        },
+        "statistics": [
+          {
+            "name": null,
+            "keys": [
+              "minutes",
+              "points",
+              "fieldGoalsMade-fieldGoalsAttempted",
+              "threePointFieldGoalsMade-threePointFieldGoalsAttempted",
+              "freeThrowsMade-freeThrowsAttempted",
+              "rebounds",
+              "assists",
+              "turnovers",
+              "steals",
+              "blocks",
+              "offensiveRebounds",
+              "defensiveRebounds",
+              "fouls",
+              "plusMinus"
+            ],
+            "athletes": [
+              {
+                "athlete": {
+                  "id": "4397233",
+                  "displayName": "Pete Nance"
+                },
+                "didNotPlay": false,
+                "stats": [
+                  "29",
+                  "12",
+                  "4-6",
+                  "4-5",
+                  "0-0",
+                  "3",
+                  "3",
+                  "0",
+                  "2",
+                  "1",
+                  "1",
+                  "2",
+                  "3",
+                  "-9"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

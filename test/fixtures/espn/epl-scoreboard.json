@@ -1,0 +1,98 @@
+{
+  "events": [
+    {
+      "id": "401879212",
+      "date": "2026-12-06T14:00Z",
+      "name": "Fulham at Everton",
+      "competitions": [
+        {
+          "id": "401879212",
+          "date": "2026-12-06T14:00Z",
+          "status": {
+            "period": 2,
+            "type": {
+              "name": "STATUS_FULL_TIME",
+              "state": "post",
+              "completed": true,
+              "description": "Full Time",
+              "detail": "FT"
+            }
+          },
+          "competitors": [
+            {
+              "id": "368",
+              "homeAway": "home",
+              "score": "2",
+              "order": 0,
+              "winner": false,
+              "team": {
+                "id": "368",
+                "displayName": "Everton",
+                "abbreviation": "EVE"
+              }
+            },
+            {
+              "id": "370",
+              "homeAway": "away",
+              "score": "2",
+              "order": 1,
+              "winner": false,
+              "team": {
+                "id": "370",
+                "displayName": "Fulham",
+                "abbreviation": "FUL"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "401879209",
+      "date": "2026-12-06T16:30Z",
+      "name": "Arsenal at Tottenham Hotspur",
+      "competitions": [
+        {
+          "id": "401879209",
+          "date": "2026-12-06T16:30Z",
+          "status": {
+            "period": 2,
+            "type": {
+              "name": "STATUS_FULL_TIME",
+              "state": "post",
+              "completed": true,
+              "description": "Full Time",
+              "detail": "FT"
+            }
+          },
+          "competitors": [
+            {
+              "id": "367",
+              "homeAway": "home",
+              "score": "1",
+              "order": 0,
+              "winner": false,
+              "team": {
+                "id": "367",
+                "displayName": "Tottenham Hotspur",
+                "abbreviation": "TOT"
+              }
+            },
+            {
+              "id": "359",
+              "homeAway": "away",
+              "score": "1",
+              "order": 1,
+              "winner": false,
+              "team": {
+                "id": "359",
+                "displayName": "Arsenal",
+                "abbreviation": "ARS"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

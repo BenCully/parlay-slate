@@ -1,0 +1,69 @@
+{
+  "queriedGroups": "50",
+  "responseLeagueId": "41",
+  "events": [
+    {
+      "id": "401921888",
+      "date": "2026-12-12T19:00Z",
+      "name": "Penn State Nittany Lions at Illinois Fighting Illini",
+      "competitions": [
+        {
+          "id": "401921888",
+          "date": "2026-12-12T19:00Z",
+          "status": {
+            "period": 2,
+            "type": {
+              "name": "STATUS_FINAL",
+              "state": "post",
+              "completed": true,
+              "description": "Final",
+              "detail": "Final"
+            }
+          },
+          "competitors": [
+            {
+              "id": "356",
+              "homeAway": "home",
+              "score": "115",
+              "order": 0,
+              "winner": true,
+              "team": {
+                "id": "356",
+                "displayName": "Illinois Fighting Illini",
+                "abbreviation": "ILL"
+              },
+              "linescores": [
+                {
+                  "value": 49
+                },
+                {
+                  "value": 66
+                }
+              ]
+            },
+            {
+              "id": "213",
+              "homeAway": "away",
+              "score": "63",
+              "order": 1,
+              "winner": false,
+              "team": {
+                "id": "213",
+                "displayName": "Penn State Nittany Lions",
+                "abbreviation": "PSU"
+              },
+              "linescores": [
+                {
+                  "value": 25
+                },
+                {
+                  "value": 38
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

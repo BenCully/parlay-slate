@@ -13,6 +13,7 @@
     "odds": "node --env-file-if-exists=.env.settings --env-file-if-exists=.env --import tsx scripts/odds-days.ts",
     "compare": "node --import tsx scripts/compare.ts",
     "clear-snapshots": "node --import tsx scripts/clear-snapshots.ts",
+    "review": "node --env-file-if-exists=.env.settings --env-file-if-exists=.env --import tsx scripts/review.ts",
     "typecheck": "tsc --noEmit && tsc -p server/tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit",
     "test": "node --import tsx --test --test-concurrency=1 test/*.test.ts",
     "dev:web": "node --env-file-if-exists=.env.settings --env-file-if-exists=.env --import tsx scripts/web-dev.ts",

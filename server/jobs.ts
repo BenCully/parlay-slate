@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import type { DataPaths } from '../core/paths.js';
 import type { ValidatedRunOptions } from '../core/context.js';
 import type { RunNote } from '../core/progress.js';
-import { scrubText } from '../scripts/scrub.js';
+import { scrubError, scrubText } from '../scripts/scrub.js';
 import { writeAtomic } from '../scripts/snapshot.js';
 import type { ProgressDto, RunStatus } from '../shared/contracts.js';
 import type { SavedSlate } from '../shared/saved-slate.js';
@@ -360,7 +360,7 @@ export class JobSupervisor {
       };
       void this.appendEvent(job.id, event);
       this.emit(event);
-      void this.markHistorySlate(job, status);
+      void this.afterTerminal(job, status);
     }
     return true;
   }
@@ -384,6 +384,19 @@ export class JobSupervisor {
     };
     await this.appendEvent(job.id, event);
     this.emit(event);
+  }
+
+  /** The worker does not open the review database. Ingest here, after the slate is on disk. */
+  private async afterTerminal(job: JobRecord, status: RunStatus) {
+    try {
+      await this.markHistorySlate(job, status);
+      if (status !== 'succeeded' && status !== 'partial' && status !== 'cancelled') return;
+      if (process.env.PARLAY_REVIEW_DB === '0') return;
+      const { ingestAfterSnapshot } = await import('../review/ingest.js');
+      await ingestAfterSnapshot(this.paths);
+    } catch (error) {
+      console.error(`Review ingest failed: ${scrubError(error, 'Review ingest failed.')}`);
+    }
   }
 
   /** Rewrite the history slate and last-run when a run ended outside the worker,
@@ -520,6 +533,8 @@ function workerEnv(dataRoot: string, engine: 'real' | 'fake') {
   }
   env.PARLAY_DATA_ROOT = dataRoot;
   env.PARLAY_ENGINE = engine;
+  // The forked worker must not open the review database. The supervisor ingests after it exits.
+  env.PARLAY_REVIEW_DB = '0';
   return env;
 }
 

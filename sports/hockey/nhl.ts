@@ -35,5 +35,6 @@ export const nhlLeague: LeagueDef = {
     getBrief: evidence.getBrief,
     profile,
     propsNote: '',
+    scoreboard: SCOREBOARD,
   },
 };

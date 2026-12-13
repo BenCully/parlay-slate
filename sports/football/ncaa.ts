@@ -42,5 +42,6 @@ export const ncaaLeague: LeagueDef = {
     getBrief: evidence.getBrief,
     profile,
     propsNote: '',
+    scoreboard: SCOREBOARD,
   },
 };

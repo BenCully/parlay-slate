@@ -1,0 +1,79 @@
+{
+  "events": [
+    {
+      "id": "401873108",
+      "date": "2026-12-08T01:15Z",
+      "name": "Dallas Cowboys at Seattle Seahawks",
+      "competitions": [
+        {
+          "id": "401873108",
+          "date": "2026-12-08T01:15Z",
+          "status": {
+            "period": 4,
+            "type": {
+              "name": "STATUS_FINAL",
+              "state": "post",
+              "completed": true,
+              "description": "Final",
+              "detail": "Final"
+            }
+          },
+          "competitors": [
+            {
+              "id": "26",
+              "homeAway": "home",
+              "score": "36",
+              "order": 0,
+              "winner": true,
+              "team": {
+                "id": "26",
+                "displayName": "Seattle Seahawks",
+                "abbreviation": "SEA"
+              },
+              "linescores": [
+                {
+                  "value": 14
+                },
+                {
+                  "value": 16
+                },
+                {
+                  "value": 0
+                },
+                {
+                  "value": 6
+                }
+              ]
+            },
+            {
+              "id": "6",
+              "homeAway": "away",
+              "score": "10",
+              "order": 1,
+              "winner": false,
+              "team": {
+                "id": "6",
+                "displayName": "Dallas Cowboys",
+                "abbreviation": "DAL"
+              },
+              "linescores": [
+                {
+                  "value": 10
+                },
+                {
+                  "value": 0
+                },
+                {
+                  "value": 0
+                },
+                {
+                  "value": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

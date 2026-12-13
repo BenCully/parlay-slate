@@ -41,5 +41,6 @@ export const nflLeague: LeagueDef = {
     pace: (seasonYear) => loadNflPaceTable(seasonYear),
     profile,
     propsNote: '',
+    scoreboard: SCOREBOARD,
   },
 };

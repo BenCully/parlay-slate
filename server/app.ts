@@ -260,6 +260,20 @@ export async function createApp(options: AppOptions = {}) {
   } catch {
     storage = 'unavailable';
   }
+  let reviewReady = false;
+  let stopReview = () => {};
+  if (process.env.PARLAY_REVIEW_DB !== '0') {
+    try {
+      const { openReview } = await import('../review/import.js');
+      reviewReady = openReview(paths) != null;
+    } catch {
+      reviewReady = false;
+    }
+    if (reviewReady && !isNodeTest()) {
+      const { startReviewRuntime } = await import('../review/runtime.js');
+      stopReview = startReviewRuntime(paths);
+    }
+  }
   // A Secure cookie is dropped by a browser on http://127.0.0.1, so the cookie
   // is only secure when the public host is not loopback.
   const secureCookie = publicHost.length > 0 && !publicHostIsLoopback(publicHost);
@@ -453,7 +467,9 @@ export async function createApp(options: AppOptions = {}) {
         { id: 'the-odds-api', label: 'The Odds API', live: false },
       ],
       sports: sportCatalog(),
-      actions: ['browse', 'start-run', 'cancel', 'compare', 'export'],
+      actions: reviewReady
+        ? ['browse', 'start-run', 'cancel', 'compare', 'export', 'review']
+        : ['browse', 'start-run', 'cancel', 'compare', 'export'],
       activeRunId: jobs.activeJob()?.id ?? null,
       latestRunId: latest?.id ?? null,
       csrfToken: session.csrf,
@@ -719,6 +735,9 @@ export async function createApp(options: AppOptions = {}) {
   }
 
   app.addHook('onClose', async () => {
+    stopReview();
+    const { closeReviewDb } = await import('../review/db.js');
+    closeReviewDb();
     await jobs.shutdown();
   });
 

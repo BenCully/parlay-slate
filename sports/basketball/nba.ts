@@ -35,5 +35,6 @@ export const nbaLeague: LeagueDef = {
     getBrief: evidence.getBrief,
     profile,
     propsNote: '',
+    scoreboard: SCOREBOARD,
   },
 };

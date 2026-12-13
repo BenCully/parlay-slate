@@ -1,0 +1,79 @@
+{
+  "events": [
+    {
+      "id": "401910090",
+      "date": "2026-12-12T22:00Z",
+      "name": "Milwaukee Bucks at Memphis Grizzlies",
+      "competitions": [
+        {
+          "id": "401910090",
+          "date": "2026-12-12T22:00Z",
+          "status": {
+            "period": 4,
+            "type": {
+              "name": "STATUS_FINAL",
+              "state": "post",
+              "completed": true,
+              "description": "Final",
+              "detail": "Final"
+            }
+          },
+          "competitors": [
+            {
+              "id": "29",
+              "homeAway": "home",
+              "score": "136",
+              "order": 0,
+              "winner": true,
+              "team": {
+                "id": "29",
+                "displayName": "Memphis Grizzlies",
+                "abbreviation": "MEM"
+              },
+              "linescores": [
+                {
+                  "value": 28
+                },
+                {
+                  "value": 39
+                },
+                {
+                  "value": 31
+                },
+                {
+                  "value": 38
+                }
+              ]
+            },
+            {
+              "id": "15",
+              "homeAway": "away",
+              "score": "103",
+              "order": 1,
+              "winner": false,
+              "team": {
+                "id": "15",
+                "displayName": "Milwaukee Bucks",
+                "abbreviation": "MIL"
+              },
+              "linescores": [
+                {
+                  "value": 21
+                },
+                {
+                  "value": 22
+                },
+                {
+                  "value": 37
+                },
+                {
+                  "value": 23
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
