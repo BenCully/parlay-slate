@@ -1,6 +1,55 @@
 import type { DataPaths } from '../core/paths.js';
+import { headlineScore, type MetricLeg } from './metrics.js';
+import { openReview } from './import.js';
+import { createEspnProvider } from './outcomes/espn.js';
+import { fetchOutcomes } from './service.js';
 
-/** Filled in by the grading and playbook phases. The CLI already accepts the flags. */
-export async function runReviewCommand(command: 'fetch' | 'report' | 'playbook', _flags: Map<string, string>, _paths: DataPaths) {
-  throw new Error(`Review ${command} is not available yet.`);
+/** CLI handlers for fetch, report, and playbook. Playbook is replaced once lessons exist. */
+export async function runReviewCommand(command: 'fetch' | 'report' | 'playbook', flags: Map<string, string>, paths: DataPaths) {
+  if (command === 'playbook') throw new Error('Review playbook is not available yet.');
+  const db = openReview(paths);
+  if (!db) throw new Error('Review storage is unavailable.');
+  if (command === 'fetch') {
+    const result = await fetchOutcomes(db, createEspnProvider(), {
+      runId: flags.get('run') ?? null,
+      since: flags.get('since') ? `${flags.get('since')}T00:00:00Z` : null,
+    });
+    console.log(`checked ${result.checked} / settled ${result.settled} / pending ${result.stillPending} / unmatched ${result.unmatched}`);
+    for (const error of result.errors) console.error(error);
+    return;
+  }
+  const rows = db.all<{
+    run_id: string;
+    wins: number;
+    losses: number;
+    pushes: number;
+    voids: number;
+    net_units: number;
+    parlay_wins: number;
+    parlay_losses: number;
+  }>('SELECT run_id, wins, losses, pushes, voids, net_units, parlay_wins, parlay_losses FROM v_run_scorecard ORDER BY saved_at DESC');
+  const legs = db.all<MetricLeg>(
+    `SELECT o.result AS result, l.action AS action, l.american_price AS american, l.fair_prob AS fairProb,
+            l.implied_prob AS impliedProb, l.model_prob AS modelProb
+     FROM predicted_legs l
+     JOIN leg_outcomes o ON o.leg_id = l.leg_id
+     JOIN runs r ON r.run_id = l.run_id
+     WHERE l.gradeable = 1 AND o.result IN ('win','loss','push','void')
+       AND (? IS NULL OR r.model = ?)
+       AND (? IS NULL OR r.slate_day >= ?)
+       AND (? IS NULL OR r.slate_day <= ?)
+       AND (? IS NULL OR l.sport = ?)`,
+    [
+      flags.get('model') ?? null, flags.get('model') ?? null,
+      flags.get('from') ?? null, flags.get('from') ?? null,
+      flags.get('to') ?? null, flags.get('to') ?? null,
+      flags.get('sport') ?? null, flags.get('sport') ?? null,
+    ],
+  );
+  const score = headlineScore(legs);
+  console.log(`Take legs ${score.wins}-${score.losses}-${score.pushes}-${score.voids} hit ${score.hitRate == null ? 'n/a' : `${(score.hitRate * 100).toFixed(1)}%`} net ${score.netUnits.toFixed(2)}u`);
+  console.log(`Brier model ${score.brierModel?.toFixed(4) ?? 'n/a'} market ${score.brierMarket?.toFixed(4) ?? 'n/a'}`);
+  for (const row of rows) {
+    console.log(`${row.run_id} ${row.wins}-${row.losses}-${row.pushes}-${row.voids} ${Number(row.net_units).toFixed(2)}u parlays ${row.parlay_wins}-${row.parlay_losses}`);
+  }
 }

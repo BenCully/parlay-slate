@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-13T09:08:51Z
+
+Finished games can be graded from ESPN and the parlays settled from those results. A completed event already in the review database is not fetched again. Soccer draws are losses, an NFL tie is a push, a postponed game is a void, and an anytime touchdown does not count a passing score. A ticket that loses one leg and still has another pending is already a loss. One leg left after voids settles as a straight bet; the void alternative stays available to the settler. Take-leg ROI stays separate from lean, pass, and dropped shadow results. The 0.60 and 0.80 gates are unchanged. `npm test` (243), `npm run typecheck`, `npm run test:api` (15), and `npm run build:web` pass.
+
 ## 2026-12-13T09:00:36Z
 
 Saved slates are indexed in a local SQLite file at `runs/review/parlay-review.sqlite`. `PARLAY_REVIEW_DB` overrides that path, and `PARLAY_REVIEW_DB=0` turns the ingest hooks off. `npm run review` imports the saved JSON, exports it, and backs the database up. A backup checks integrity, vacuums a consistent copy, and keeps the newest 14. The forked run worker does not open the database. New saves can store a prop market key and a Formula 1 win, top-2, or podium key. Take and lean evidence is written beside the history slate, not inside it. The 0.60 and 0.80 gates are unchanged. `npm test` (234), `npm run typecheck`, `npm run test:api` (15), and `npm run build:web` pass.

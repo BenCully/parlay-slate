@@ -271,7 +271,7 @@ export async function createApp(options: AppOptions = {}) {
     }
     if (reviewReady && !isNodeTest()) {
       const { startReviewRuntime } = await import('../review/runtime.js');
-      stopReview = startReviewRuntime(paths);
+      stopReview = startReviewRuntime(paths, () => jobs.activeJob() != null);
     }
   }
   // A Secure cookie is dropped by a browser on http://127.0.0.1, so the cookie
