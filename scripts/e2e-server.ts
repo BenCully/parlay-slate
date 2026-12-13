@@ -200,10 +200,34 @@ await writeFile(join(root, 'runs', 'history', STRUCTURED_ID, 'manifest.json'), `
   savedAt: structuredSlate.savedAt,
 }, null, 2)}\n`);
 
+const reviewDb = join(root, 'runs', 'review', 'parlay-review.sqlite');
+process.env.PARLAY_REVIEW_DB = reviewDb;
+process.env.PARLAY_DATA_ROOT = root;
+const { importAll, openReview } = await import('../review/import.js');
+const { overrideLeg } = await import('../review/service.js');
+const { resolveDataPaths } = await import('../core/paths.js');
+const reviewPaths = resolveDataPaths(root);
+const review = openReview(reviewPaths);
+if (review) {
+  await importAll(reviewPaths, review);
+  review.run(`UPDATE predicted_legs SET implied_prob = 0.76, confidence = 0.91 WHERE decision_id = 'e2e-ncaa-take'`);
+  const graded = review.all<{ leg_id: string; decision_id: string }>(
+    `SELECT leg_id, decision_id FROM predicted_legs WHERE decision_id IN ('e2e-ncaa-take', 'e2e-epl-take')`,
+  );
+  for (const row of graded) {
+    overrideLeg(review, {
+      legId: row.leg_id,
+      result: row.decision_id === 'e2e-ncaa-take' ? 'loss' : 'win',
+      note: 'Seeded final score for the local review screen.',
+    });
+  }
+}
+
 const env = {
   ...process.env,
   PORT: '8787',
   PARLAY_DATA_ROOT: root,
+  PARLAY_REVIEW_DB: reviewDb,
   PARLAY_DEV_ORIGIN: 'http://127.0.0.1:5173',
   PARLAY_ENGINE: 'fake',
   PARLAY_FAKE_MS: '4000',

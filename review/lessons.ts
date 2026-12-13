@@ -30,6 +30,25 @@ export function createLesson(db: ReviewDb, input: LessonInput) {
   return id;
 }
 
+export function updateLesson(db: ReviewDb, id: string, patch: { title?: string; body?: string; scope?: unknown }) {
+  const now = stampIso();
+  db.run(
+    `UPDATE improvement_lessons
+     SET title = COALESCE(:title, title),
+         body = COALESCE(:body, body),
+         scope_json = COALESCE(:scope, scope_json),
+         updated_at = :updated
+     WHERE lesson_id = :id`,
+    {
+      title: patch.title ?? null,
+      body: patch.body ?? null,
+      scope: patch.scope == null ? null : JSON.stringify(patch.scope),
+      updated: now,
+      id,
+    } as Record<string, SqlValue>,
+  );
+}
+
 export function setLessonStatus(db: ReviewDb, id: string, status: LessonStatus, extra: { validation?: unknown; appliedRef?: string | null } = {}) {
   if (status === 'validated') {
     const validation = extra.validation as { nAffected?: number; holdout?: { helped?: boolean } } | undefined;

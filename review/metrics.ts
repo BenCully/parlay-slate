@@ -1,4 +1,4 @@
-import { toDecimal } from '../shared/parlay-math.js';
+import { decimalToAmerican, toDecimal } from '../shared/parlay-math.js';
 import type { ReviewDb } from './db.js';
 import type { GradeName } from './grade.js';
 
@@ -181,6 +181,114 @@ const DIMENSIONS: Record<string, string> = {
       WHEN 4 THEN 'Thu' WHEN 5 THEN 'Fri' ELSE 'Sat' END`,
   quote_state: "COALESCE(l.quote_state, '')",
 };
+
+export function confidenceTier(confidence: number | null | undefined) {
+  if (confidence == null || !Number.isFinite(confidence)) return 'none' as const;
+  if (confidence < 0.8) return 'lt80' as const;
+  if (confidence < 0.85) return '80to85' as const;
+  if (confidence < 0.9) return '85to90' as const;
+  return 'ge90' as const;
+}
+
+export function oddsBucket(impliedProb: number | null | undefined) {
+  if (impliedProb == null || !Number.isFinite(impliedProb)) return 'unpriced' as const;
+  if (impliedProb >= 0.75) return 'heavy_fav' as const;
+  if (impliedProb >= 0.55) return 'fav' as const;
+  if (impliedProb >= 0.45) return 'even' as const;
+  return 'dog' as const;
+}
+
+export type DeltaVerdict = 'beating' | 'trailing' | 'noise' | 'none';
+
+export function deltaVerdict(hit: number | null, expected: number | null, wilson: Wilson | null): DeltaVerdict {
+  if (hit == null || expected == null || !wilson) return 'none';
+  if (wilson.low > expected) return 'beating';
+  if (wilson.high < expected) return 'trailing';
+  return 'noise';
+}
+
+export type CountSummary = {
+  hit: number | null;
+  ci: [number, number] | null;
+  delta: number | null;
+  verdict: DeltaVerdict;
+  roi: number | null;
+  avgAmerican: number | null;
+  bss: number | null;
+  lowSample: boolean;
+  n: number;
+  expectedKind: 'fair' | 'vig-included' | null;
+};
+
+export function summarizeCounts(row: {
+  w: number;
+  l: number;
+  netUnits: number;
+  expected: number | null;
+  vigFallback: number;
+  avgDecimal: number | null;
+  brierModel: number | null;
+  brierMarket: number | null;
+}, minSample: number): CountSummary {
+  const n = row.w + row.l;
+  const hit = n ? row.w / n : null;
+  const wilson = wilsonInterval(row.w, n);
+  const delta = hit == null || row.expected == null ? null : hit - row.expected;
+  const bss = row.brierModel == null || row.brierMarket == null || row.brierMarket === 0 ? null : 1 - row.brierModel / row.brierMarket;
+  return {
+    hit,
+    ci: wilson ? [wilson.low, wilson.high] : null,
+    delta,
+    verdict: deltaVerdict(hit, row.expected, wilson),
+    roi: n ? row.netUnits / n : null,
+    avgAmerican: row.avgDecimal == null ? null : decimalToAmerican(row.avgDecimal),
+    bss,
+    lowSample: n < minSample,
+    n,
+    expectedKind: row.expected == null ? null : row.vigFallback > 0 ? 'vig-included' : 'fair',
+  };
+}
+
+/** Largest-triangle-three-buckets. Always keeps the first and last points. */
+export function downsampleLttb<T>(points: readonly T[], threshold: number, xOf: (point: T) => number, yOf: (point: T) => number): T[] {
+  const length = points.length;
+  if (threshold >= length || threshold < 3) return points.slice();
+  const sampled: T[] = [points[0]!];
+  const bucket = (length - 2) / (threshold - 2);
+  let a = 0;
+  for (let i = 0; i < threshold - 2; i += 1) {
+    const avgStart = Math.floor((i + 1) * bucket) + 1;
+    let avgEnd = Math.floor((i + 2) * bucket) + 1;
+    if (avgEnd > length) avgEnd = length;
+    let avgX = 0;
+    let avgY = 0;
+    const avgCount = Math.max(1, avgEnd - avgStart);
+    for (let j = avgStart; j < avgEnd; j += 1) {
+      avgX += xOf(points[j]!);
+      avgY += yOf(points[j]!);
+    }
+    avgX /= avgCount;
+    avgY /= avgCount;
+    const rangeStart = Math.floor(i * bucket) + 1;
+    const rangeEnd = Math.floor((i + 1) * bucket) + 1;
+    const ax = xOf(points[a]!);
+    const ay = yOf(points[a]!);
+    let maxArea = -1;
+    let next = rangeStart;
+    for (let j = rangeStart; j < rangeEnd && j < length; j += 1) {
+      const point = points[j]!;
+      const area = Math.abs((ax - avgX) * (yOf(point) - ay) - (ax - xOf(point)) * (avgY - ay));
+      if (area > maxArea) {
+        maxArea = area;
+        next = j;
+      }
+    }
+    sampled.push(points[next]!);
+    a = next;
+  }
+  sampled.push(points[length - 1]!);
+  return sampled;
+}
 
 export function breakdownDimensions() {
   return Object.keys(DIMENSIONS);

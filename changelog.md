@@ -2,6 +2,14 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-13T10:02:40Z
+
+Analytics reads the graded legs by sport. Hit ratio, the Wilson interval, the beat-the-market delta, ROI, and Brier stay in `review/metrics.ts`. Odds buckets stay on vig-included implied probability. Migration `3_analytics` adds `analytics_leg_facts`, `analytics_parlay_facts`, `analytics_daily`, and `analytics_meta`. It does not create `diagnostic_tag_legs` again. Facts refresh on import, on a new Layer A post-mortem, and from `npm run review -- rebuild-analytics`. The page is read-only. The gate lens says the 0.80 gate is unchanged. A cross-sport parlay row stays visible and says there are none until a ticket spans sports. `npm test` (254), `npm run typecheck`, `npm run test:api` (18), `npm run test:web` (125), `npm run test:e2e` (16), and `npm run build:web` pass.
+
+## 2026-12-13T09:56:13Z
+
+The Review tab grades a saved run, takes a manual result only with a note, and keeps lessons. Fetch is limited to one try per run each minute and six a minute per session. Template critique is free and does not spend a model call. Jev and Tail-Jev return `PROVIDER_NOT_CONFIGURED` and do not call out. The nav is Slate and Results, with Settings at the bottom. Analytics is the other Results page, so that link is not dead. The 0.60 and 0.80 gates are unchanged. `npm test` (254), `npm run typecheck`, `npm run test:api` (18), `npm run test:web` (125), `npm run test:e2e` (16), and `npm run build:web` pass.
+
 ## 2026-12-13T09:14:11Z
 
 Graded runs get a deterministic post-mortem, and lessons can move from open to validated to applied only with proof. Validation needs a what-if result, at least 20 affected legs, and a holdout that still helps. Applied needs a commit or prompt reference. Nothing in review changes the 0.60 or 0.80 gates. The free critique is the template. A fake provider is there for tests. Jev and Tail-Jev critiques are not wired: jev-recipes has no structured-generation export, and Autojev noul returns a probability rather than JSON. `npm run review -- playbook` writes the playbook. Tag membership is stored in `diagnostic_tag_legs` from migration 2 so a later analytics migration can count it. `npm test` (249), `npm run typecheck`, `npm run test:api` (15), and `npm run build:web` pass.

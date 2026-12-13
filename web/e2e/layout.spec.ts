@@ -23,7 +23,7 @@ test('three widths hold the board, the dialog, and the phone bar', async ({ page
   const closed = await rail.boundingBox();
   expect(closed && closed.height <= 64, 'compact phone header').toBeTruthy();
   await page.getByRole('button', { name: 'Menu' }).click();
-  for (const name of ['Slate', 'Parlays', 'Runs', 'Compare', 'Saved odds', 'Settings']) {
+  for (const name of ['Slate', 'Parlays', 'Runs', 'Compare', 'Saved odds', 'Analytics', 'Review', 'Settings']) {
     const link = page.getByRole('link', { name }).first();
     await expect(link).toBeVisible();
     const box = await link.boundingBox();

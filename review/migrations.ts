@@ -336,9 +336,88 @@ CREATE TABLE diagnostic_tag_legs (
 CREATE INDEX dtl_sport_tag ON diagnostic_tag_legs(sport_id, tag);
 `;
 
+const ANALYTICS_SQL = `
+CREATE TABLE analytics_leg_facts (
+  leg_id           TEXT PRIMARY KEY REFERENCES predicted_legs(leg_id) ON DELETE CASCADE,
+  run_id           TEXT NOT NULL REFERENCES runs(run_id) ON DELETE CASCADE,
+  sport_id         TEXT NOT NULL CHECK (sport_id IN ('football','soccer','hockey','basketball','baseball','f1')),
+  sport            TEXT NOT NULL,
+  league           TEXT,
+  market           TEXT NOT NULL,
+  market_key       TEXT,
+  action           TEXT NOT NULL,
+  result           TEXT NOT NULL,
+  y                INTEGER,
+  profit_units     REAL NOT NULL DEFAULT 0,
+  decimal_price    REAL,
+  american_price   INTEGER,
+  implied_prob     REAL,
+  market_prob      REAL,
+  market_prob_kind TEXT NOT NULL,
+  model_prob       REAL,
+  confidence       REAL,
+  confidence_tier  TEXT NOT NULL CHECK (confidence_tier IN ('lt80','80to85','85to90','ge90','none')),
+  odds_bucket      TEXT NOT NULL CHECK (odds_bucket IN ('heavy_fav','fav','even','dog','unpriced')),
+  model            TEXT,
+  provider_model   TEXT,
+  prompt_version   TEXT,
+  kickoff          TEXT NOT NULL,
+  kickoff_day      TEXT NOT NULL,
+  settled_at       TEXT
+);
+CREATE INDEX alf_sport_day   ON analytics_leg_facts(sport_id, kickoff_day);
+CREATE INDEX alf_slice       ON analytics_leg_facts(sport_id, action, market, result);
+CREATE INDEX alf_model       ON analytics_leg_facts(model, prompt_version, kickoff_day);
+CREATE INDEX alf_league_day  ON analytics_leg_facts(sport_id, league, kickoff_day);
+
+CREATE TABLE analytics_parlay_facts (
+  parlay_id            TEXT PRIMARY KEY REFERENCES predicted_parlays(parlay_id) ON DELETE CASCADE,
+  run_id               TEXT NOT NULL REFERENCES runs(run_id) ON DELETE CASCADE,
+  scope                TEXT NOT NULL,
+  sport_id             TEXT,
+  league               TEXT,
+  leg_count            INTEGER NOT NULL,
+  effective_leg_count  INTEGER NOT NULL,
+  legs_won             INTEGER NOT NULL,
+  result               TEXT NOT NULL,
+  near_miss            INTEGER NOT NULL,
+  net_units            REAL NOT NULL DEFAULT 0,
+  settled_decimal      REAL,
+  model                TEXT,
+  prompt_version       TEXT,
+  kickoff_day          TEXT NOT NULL
+);
+CREATE INDEX apf_scope_day ON analytics_parlay_facts(scope, kickoff_day);
+
+CREATE TABLE analytics_daily (
+  day TEXT NOT NULL,
+  sport_id TEXT NOT NULL,
+  league TEXT NOT NULL DEFAULT '',
+  market TEXT NOT NULL,
+  action TEXT NOT NULL,
+  model TEXT NOT NULL DEFAULT '',
+  prompt_version TEXT NOT NULL DEFAULT '',
+  w INTEGER NOT NULL,
+  l INTEGER NOT NULL,
+  p INTEGER NOT NULL,
+  v INTEGER NOT NULL,
+  pending INTEGER NOT NULL,
+  units REAL NOT NULL,
+  sum_market_p REAL NOT NULL,
+  sum_brier_model REAL NOT NULL,
+  n_brier_model INTEGER NOT NULL,
+  sum_brier_market REAL NOT NULL,
+  sum_decimal REAL NOT NULL,
+  PRIMARY KEY (day, sport_id, league, market, action, model, prompt_version)
+);
+
+CREATE TABLE analytics_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+`;
+
 export const MIGRATIONS: readonly Migration[] = [
   { id: 1, name: '1_review_core', sql: CORE_SQL },
   { id: 2, name: '2_review_views', sql: VIEWS_SQL },
+  { id: 3, name: '3_analytics', sql: ANALYTICS_SQL },
 ];
 
 export function migrate(db: ReviewDb) {

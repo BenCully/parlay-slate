@@ -97,11 +97,12 @@ export function storeCritique(db: ReviewDb, runId: string, provider: 'template' 
   const latest = db.get<{ version: number }>('SELECT version FROM run_postmortems WHERE run_id = ? AND layer = ? ORDER BY version DESC LIMIT 1', [runId, 'critique']);
   const version = (latest?.version ?? 0) + 1;
   const now = stampIso();
+  const id = `pm_${hash.slice(0, 12)}${version.toString(16).padStart(4, '0')}`;
   db.run(
     `INSERT INTO run_postmortems (
       postmortem_id, run_id, layer, version, metrics_json, tags_json, critique_json, provider, prompt_version, input_hash, created_at, updated_at
     ) VALUES (?, ?, 'critique', ?, '{}', '[]', ?, ?, ?, ?, ?, ?)`,
-    [`pm_${hash.slice(0, 16)}`, runId, version, JSON.stringify(accepted.critique), provider === 'fake' ? 'template' : provider, POSTMORTEM_PROMPT_VERSION, hash, now, now],
+    [id, runId, version, JSON.stringify(accepted.critique), provider === 'fake' ? 'template' : provider, POSTMORTEM_PROMPT_VERSION, hash, now, now],
   );
   return accepted;
 }

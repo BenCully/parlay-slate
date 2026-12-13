@@ -14,6 +14,7 @@ import { legIdFor, parlayIdFor, sha256 } from './ids.js';
 import { migrate } from './migrations.js';
 import { deleteMissingLegs, deleteMissingParlays, gradeableSummary, replaceParlayLegs, upsertLeg, upsertParlay, type LegInsert, type ParlayInsert, type ParlayLegInsert } from './repo/legs.js';
 import { getRun, getSource, setGradeState, touchSource, upsertRun, type RunRow } from './repo/runs.js';
+import { refreshRun } from './analytics/facts.js';
 import { stampIso } from './time.js';
 
 const ACTIONS = new Set(['take', 'lean', 'pass', 'no-call', 'no-line', 'dropped']);
@@ -112,6 +113,7 @@ function importOne(
     const settled = Number(summary?.settled ?? 0);
     const gradeState = gradeable === 0 ? 'not-gradeable' : settled === 0 ? 'ungraded' : settled >= gradeable ? 'graded' : 'partial';
     setGradeState(db, runId, gradeState, gradeState === 'graded' ? stampIso() : null, stampIso());
+    refreshRun(db, runId);
   });
   return { imported: 1, unchanged: 0, legacyOnly: mapped.run.provenance === 'legacy' ? 1 : 0, orphans };
 }

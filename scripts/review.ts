@@ -15,6 +15,7 @@ Commands:
   fetch [--run id] [--since YYYY-MM-DD]
   report [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--model jev|tail-jev] [--sport name]
   playbook [--out file]
+  rebuild-analytics              Rebuild hit-ratio facts from graded legs
 
 PARLAY_REVIEW_DB overrides the database file. PARLAY_REVIEW_DB=0 turns ingest off.
 `;
@@ -60,6 +61,14 @@ async function main() {
       return;
     }
     console.log(`backed up ${result.path} (${result.bytes} bytes, integrity ${result.integrity})`);
+    return;
+  }
+  if (command === 'rebuild-analytics') {
+    const db = openReview(paths);
+    if (!db) throw new Error('Review storage is unavailable.');
+    const { rebuildAll } = await import('../review/analytics/facts.js');
+    rebuildAll(db);
+    console.log('rebuilt analytics facts');
     return;
   }
   if (command === 'fetch' || command === 'report' || command === 'playbook') {

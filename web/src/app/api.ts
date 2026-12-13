@@ -1,4 +1,6 @@
 import type { AnalyzeSlipRequest, CapabilitiesDto, CompareDto, ParlayAnalysisDto, ParlayListDto, ParlayRecordDto, ParlaySlipDto, RunRequest, RunSummaryDto, SavedOddsDto, SlateDto } from '../../../shared/contracts.js';
+import type { AnalyticsOverviewDto, AnalyticsSportDto } from '../../../shared/analytics-contracts.js';
+import type { FetchOutcomesResultDto, LegOutcomeDto, LessonDto, ReviewRunDto, ReviewRunListDto } from '../../../shared/review-contracts.js';
 
 export class ApiError extends Error {
   status: number;
@@ -65,6 +67,37 @@ async function parse(response: Response) {
 export async function apiGet<T>(path: string): Promise<T> {
   const response = await fetch(path, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
   return parse(response) as Promise<T>;
+}
+
+export async function apiSend<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      method,
+      credentials: 'same-origin',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': csrf,
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch (error) {
+    throw new ApiError(0, 'NETWORK', error instanceof Error ? error.message : 'The network request failed.', null);
+  }
+  return parse(response) as Promise<T>;
+}
+
+export function apiPut<T>(path: string, body: unknown) {
+  return apiSend<T>('PUT', path, body);
+}
+
+export function apiPatch<T>(path: string, body: unknown) {
+  return apiSend<T>('PATCH', path, body);
+}
+
+export function apiDelete<T>(path: string, body: unknown = {}) {
+  return apiSend<T>('DELETE', path, body);
 }
 
 export async function apiPost<T>(path: string, body: unknown, key?: string): Promise<T> {
@@ -135,6 +168,73 @@ export function listParlaySlips() {
 
 export function getParlaySlip(slipId: string) {
   return apiGet<ParlayRecordDto>(`/api/v1/parlay-intelligence/${slipId}`);
+}
+
+export function reviewRuns(search = '', cursor?: string | null) {
+  const query = new URLSearchParams(search);
+  query.set('limit', '50');
+  if (cursor) query.set('cursor', cursor);
+  return apiGet<ReviewRunListDto>(`/api/v1/review/runs?${query.toString()}`);
+}
+
+export function reviewRun(runId: string) {
+  return apiGet<ReviewRunDto>(`/api/v1/review/runs/${runId}`);
+}
+
+export function fetchReviewOutcomes(runId: string) {
+  return apiPost<FetchOutcomesResultDto>(`/api/v1/review/runs/${runId}/fetch-outcomes`, {});
+}
+
+export function fetchPendingOutcomes() {
+  return apiPost<FetchOutcomesResultDto>('/api/v1/review/fetch-pending', { sinceDays: 7 });
+}
+
+export function saveLegOutcome(legId: string, body: { result: string; note: string; actualText?: string | null }) {
+  return apiPut<LegOutcomeDto>(`/api/v1/review/legs/${legId}/outcome`, body);
+}
+
+export function resetLegOutcome(legId: string) {
+  return apiDelete<LegOutcomeDto>(`/api/v1/review/legs/${legId}/outcome`, {});
+}
+
+export function generateCritique(runId: string, provider: 'template' | 'jev' | 'tail-jev') {
+  return apiPost<ReviewRunDto['critiques'][number]>(`/api/v1/review/runs/${runId}/postmortem`, { provider });
+}
+
+export function saveRunNotes(runId: string, notes: string) {
+  return apiPut<{ notes: string; updatedAt: string }>(`/api/v1/review/runs/${runId}/notes`, { notes });
+}
+
+export function reviewLessons() {
+  return apiGet<{ lessons: LessonDto[] }>('/api/v1/review/lessons');
+}
+
+export function createReviewLesson(body: { title: string; body: string; category: string; targetArea: string; scope?: Record<string, string>; runId?: string; origin?: string }) {
+  return apiPost<LessonDto>('/api/v1/review/lessons', body);
+}
+
+export function validateReviewLesson(id: string, holdoutDate?: string) {
+  return apiPost<LessonDto>(`/api/v1/review/lessons/${id}/validate`, { holdoutDate });
+}
+
+export function analyticsOverview(search: string) {
+  return apiGet<AnalyticsOverviewDto>(`/api/v1/analytics/overview?${search}`);
+}
+
+export function analyticsSport(sportId: string, search: string) {
+  return apiGet<AnalyticsSportDto>(`/api/v1/analytics/sports/${sportId}?${search}`);
+}
+
+export function analyticsTrend(sportId: string, search: string) {
+  return apiGet<{ points: { idx: number; day: string; rollingHit: number; windowN: number; cumUnits: number; warming: boolean }[]; downsampled: boolean }>(`/api/v1/analytics/sports/${sportId}/trend?${search}`);
+}
+
+export function analyticsCalibration(search: string) {
+  return apiGet<{ model: { buckets: { key: string; n: number; meanP: number; hitRate: number | null; gap: number | null; lowSample: boolean }[] }; market: { buckets: { key: string; n: number; meanP: number; hitRate: number | null; gap: number | null; lowSample: boolean }[] } }>(`/api/v1/analytics/calibration?${search}`);
+}
+
+export function analyticsGate(search: string) {
+  return apiGet<{ banner: string; actions: AnalyticsOverviewDto['sports']; cutoffs: (AnalyticsOverviewDto['sports'][number] & { cutoff: number })[] }>(`/api/v1/analytics/gate-lens?${search}`);
 }
 
 export async function deleteParlaySlip(slipId: string) {

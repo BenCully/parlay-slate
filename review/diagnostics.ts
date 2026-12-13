@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { toDecimal } from '../shared/parlay-math.js';
 import type { ReviewDb } from './db.js';
+import { refreshRun } from './analytics/facts.js';
 import { stampIso } from './time.js';
 
 export const DIAGNOSTIC_THRESHOLDS = {
@@ -418,7 +419,7 @@ export function regenerateLayerA(db: ReviewDb, runId: string) {
   );
   if (latest?.input_hash === hash) return latest.postmortem_id;
   const version = (latest?.version ?? 0) + 1;
-  const id = `pm_${hash.slice(0, 16)}`;
+  const id = `pm_${hash.slice(0, 12)}${version.toString(16).padStart(4, '0')}`;
   const now = stampIso();
   db.run(
     `INSERT INTO run_postmortems (
@@ -439,5 +440,6 @@ export function regenerateLayerA(db: ReviewDb, runId: string) {
       );
     }
   }
+  refreshRun(db, runId);
   return id;
 }

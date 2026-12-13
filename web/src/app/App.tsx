@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { ComparePage } from '../features/compare/CompareView';
 import { ParlayIntelligencePage } from '../features/intelligence/ParlayIntelligenceView';
@@ -7,6 +8,11 @@ import { RunsPage } from '../features/runs/RunHistory';
 import { SettingsPage } from '../features/settings/DisplaySettings';
 import { NoSlate, SlateRoute } from '../features/slate/SlateRoute';
 import { NotFoundPage } from './NotFoundPage';
+
+const ReviewPage = lazy(() => import('../features/review/ReviewPage').then((mod) => ({ default: mod.ReviewPage })));
+const RunReviewPage = lazy(() => import('../features/review/RunReviewPage').then((mod) => ({ default: mod.RunReviewPage })));
+const AnalyticsPage = lazy(() => import('../features/analytics/AnalyticsPage').then((mod) => ({ default: mod.AnalyticsPage })));
+const SportAnalyticsPage = lazy(() => import('../features/analytics/SportAnalyticsPage').then((mod) => ({ default: mod.SportAnalyticsPage })));
 import { Skeleton } from '../components/Skeleton';
 import { MotionProvider } from '../motion/preferences';
 import { AppShell, useBootstrap } from './AppShell';
@@ -42,6 +48,10 @@ export function App() {
           <Route path="/compare" element={<ComparePage />} />
           <Route path="/saved-odds" element={<OddsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/review" element={<Suspense fallback={<Skeleton variant="list" label="Loading review." />}><ReviewPage /></Suspense>} />
+          <Route path="/review/runs/:runId" element={<Suspense fallback={<Skeleton variant="list" label="Loading the run review." />}><RunReviewPage /></Suspense>} />
+          <Route path="/analytics" element={<Suspense fallback={<Skeleton variant="list" label="Loading analytics." />}><AnalyticsPage /></Suspense>} />
+          <Route path="/analytics/:sportId" element={<Suspense fallback={<Skeleton variant="list" label="Loading sport analytics." />}><SportAnalyticsPage /></Suspense>} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </AppShell>

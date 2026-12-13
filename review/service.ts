@@ -7,6 +7,7 @@ import { gradeLeg, GRADER_VERSION, type GradeInput, type GradeName } from './gra
 import { matchLeg, teamIsHome, type MatchCandidate } from './match.js';
 import type { EventResult, OutcomeProvider } from './outcomes/provider.js';
 import { statFor, type PlayerStatLine } from './prop-stats.js';
+import { refreshRun } from './analytics/facts.js';
 import { regenerateLayerA } from './diagnostics.js';
 import { gradeableSummary } from './repo/legs.js';
 import { appendHistory, eventsForDay, getEvent, getOutcome, setLegEvent, setSummary, upsertAutoOutcome, upsertEvent, writeManualOutcome, type StoredEvent } from './repo/outcomes.js';
@@ -397,6 +398,82 @@ export function overrideLeg(db: ReviewDb, input: {
     regenerateLayerA(db, leg.run_id);
   });
   return getOutcome(db, input.legId);
+}
+
+export function clearOverride(db: ReviewDb, legId: string, actor = 'local') {
+  const leg = db.get<{ leg_id: string; run_id: string }>('SELECT leg_id, run_id FROM predicted_legs WHERE leg_id = ?', [legId]);
+  if (!leg) throw new Error('LEG_NOT_FOUND');
+  const existing = getOutcome(db, legId);
+  const now = stampIso();
+  const restored = existing?.auto_result ?? 'pending';
+  withTx(db, () => {
+    if (!existing) {
+      upsertAutoOutcome(db, {
+        leg_id: legId,
+        result: 'pending',
+        actual_value: null,
+        actual_text: null,
+        home_score: null,
+        away_score: null,
+        espn_event_id: null,
+        match_method: null,
+        settled_at: null,
+        source: 'auto_api',
+        auto_result: 'pending',
+        override_note: null,
+        graded_by: actor,
+        grader_version: GRADER_VERSION,
+        updated_at: now,
+      });
+    } else {
+      db.run(
+        `UPDATE leg_outcomes
+         SET result = ?, source = 'auto_api', override_note = NULL, graded_by = ?, updated_at = ?, settled_at = ?
+         WHERE leg_id = ?`,
+        [restored, actor, now, restored === 'pending' ? null : now, legId],
+      );
+    }
+    appendHistory(db, legId, restored, 'auto_api', null, actor, now);
+    settleRun(db, leg.run_id);
+    refreshGrade(db, leg.run_id);
+    regenerateLayerA(db, leg.run_id);
+  });
+  return getOutcome(db, legId);
+}
+
+export function manualMatch(db: ReviewDb, legId: string, espnEventId: string) {
+  const leg = db.get<{ leg_id: string; run_id: string }>('SELECT leg_id, run_id FROM predicted_legs WHERE leg_id = ?', [legId]);
+  if (!leg) throw new Error('LEG_NOT_FOUND');
+  const event = getEvent(db, espnEventId);
+  if (!event) throw new Error('EVENT_NOT_FOUND');
+  const now = stampIso();
+  setLegEvent(db, legId, espnEventId);
+  const existing = getOutcome(db, legId);
+  if (!existing) {
+    upsertAutoOutcome(db, {
+      leg_id: legId,
+      result: 'pending',
+      actual_value: null,
+      actual_text: null,
+      home_score: event.home_score,
+      away_score: event.away_score,
+      espn_event_id: espnEventId,
+      match_method: 'manual',
+      settled_at: null,
+      source: 'auto_api',
+      auto_result: 'pending',
+      override_note: null,
+      graded_by: 'local',
+      grader_version: GRADER_VERSION,
+      updated_at: now,
+    });
+  } else if (existing.source !== 'manual') {
+    db.run(
+      `UPDATE leg_outcomes SET espn_event_id = ?, match_method = 'manual', home_score = ?, away_score = ?, updated_at = ? WHERE leg_id = ?`,
+      [espnEventId, event.home_score, event.away_score, now, legId],
+    );
+  }
+  return getOutcome(db, legId);
 }
 
 export function kickoffDue(kickoff: string, now = Date.now()) {

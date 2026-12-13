@@ -69,6 +69,10 @@ describe('Page title', () => {
     expect(pageTitle('/compare')).toBe('Compare');
     expect(pageTitle('/saved-odds')).toBe('Saved odds');
     expect(pageTitle('/settings')).toBe('Settings');
+    expect(pageTitle('/analytics')).toBe('Analytics');
+    expect(pageTitle('/analytics/hockey')).toBe('Analytics · Hockey');
+    expect(pageTitle('/review')).toBe('Review');
+    expect(pageTitle('/review/runs/run_abcdef0123456789abcdef0123456789')).toBe('Review · run 456789');
     expect(pageTitle('/does-not-exist')).toBe('Page not found');
     expect(pageTitle('/runs/a/b')).toBe('Page not found');
     expect(pageTitle('/parlay-intelligence/a/b')).toBe('Page not found');
@@ -96,6 +100,19 @@ describe('Busy banner', () => {
     renderShell('/runs/run_abcdef0123456789abcdef0123456789');
     await waitFor(() => expect(runEvents.useRunEvents).toHaveBeenLastCalledWith('run_abcdef0123456789abcdef0123456789', false));
     expect(screen.queryByRole('status')).toBeNull();
+  });
+});
+
+describe('Navigation groups', () => {
+  it('keeps Slate, Results, and Settings in visual order', async () => {
+    api.bootstrap.mockResolvedValue(caps);
+    renderShell();
+    expect(await screen.findByText('Slate', { selector: 'p' })).toBeTruthy();
+    expect(screen.getByText('Results')).toBeTruthy();
+    expect(screen.getByText('Hit ratio by sport')).toBeTruthy();
+    expect(screen.getByText('Grade runs & lessons')).toBeTruthy();
+    const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
+    expect(hrefs).toEqual(['#content', '/', '/parlay-intelligence', '/runs', '/compare', '/saved-odds', '/analytics', '/review', '/settings']);
   });
 });
 
