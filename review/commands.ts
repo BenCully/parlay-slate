@@ -6,7 +6,12 @@ import { fetchOutcomes } from './service.js';
 
 /** CLI handlers for fetch, report, and playbook. Playbook is replaced once lessons exist. */
 export async function runReviewCommand(command: 'fetch' | 'report' | 'playbook', flags: Map<string, string>, paths: DataPaths) {
-  if (command === 'playbook') throw new Error('Review playbook is not available yet.');
+  if (command === 'playbook') {
+    const { writePlaybook } = await import('./playbook.js');
+    const file = await writePlaybook(paths, flags.get('out') ?? null);
+    console.log(file);
+    return;
+  }
   const db = openReview(paths);
   if (!db) throw new Error('Review storage is unavailable.');
   if (command === 'fetch') {

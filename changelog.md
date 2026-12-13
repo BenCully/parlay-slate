@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-13T09:14:11Z
+
+Graded runs get a deterministic post-mortem, and lessons can move from open to validated to applied only with proof. Validation needs a what-if result, at least 20 affected legs, and a holdout that still helps. Applied needs a commit or prompt reference. Nothing in review changes the 0.60 or 0.80 gates. The free critique is the template. A fake provider is there for tests. Jev and Tail-Jev critiques are not wired: jev-recipes has no structured-generation export, and Autojev noul returns a probability rather than JSON. `npm run review -- playbook` writes the playbook. Tag membership is stored in `diagnostic_tag_legs` from migration 2 so a later analytics migration can count it. `npm test` (249), `npm run typecheck`, `npm run test:api` (15), and `npm run build:web` pass.
+
 ## 2026-12-13T09:08:51Z
 
 Finished games can be graded from ESPN and the parlays settled from those results. A completed event already in the review database is not fetched again. Soccer draws are losses, an NFL tie is a push, a postponed game is a void, and an anytime touchdown does not count a passing score. A ticket that loses one leg and still has another pending is already a loss. One leg left after voids settles as a straight bet; the void alternative stays available to the settler. Take-leg ROI stays separate from lean, pass, and dropped shadow results. The 0.60 and 0.80 gates are unchanged. `npm test` (243), `npm run typecheck`, `npm run test:api` (15), and `npm run build:web` pass.

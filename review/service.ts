@@ -7,6 +7,7 @@ import { gradeLeg, GRADER_VERSION, type GradeInput, type GradeName } from './gra
 import { matchLeg, teamIsHome, type MatchCandidate } from './match.js';
 import type { EventResult, OutcomeProvider } from './outcomes/provider.js';
 import { statFor, type PlayerStatLine } from './prop-stats.js';
+import { regenerateLayerA } from './diagnostics.js';
 import { gradeableSummary } from './repo/legs.js';
 import { appendHistory, eventsForDay, getEvent, getOutcome, setLegEvent, setSummary, upsertAutoOutcome, upsertEvent, writeManualOutcome, type StoredEvent } from './repo/outcomes.js';
 import { setGradeState } from './repo/runs.js';
@@ -88,6 +89,7 @@ export async function fetchOutcomes(
   for (const runId of runs) {
     settleRun(db, runId);
     refreshGrade(db, runId);
+    regenerateLayerA(db, runId);
   }
   return { checked: legs.length, settled, stillPending: pending, unmatched, errors };
 }
@@ -392,6 +394,7 @@ export function overrideLeg(db: ReviewDb, input: {
     appendHistory(db, input.legId, input.result, 'manual', note, input.actor || 'local', now);
     settleRun(db, leg.run_id);
     refreshGrade(db, leg.run_id);
+    regenerateLayerA(db, leg.run_id);
   });
   return getOutcome(db, input.legId);
 }
