@@ -1,8 +1,9 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { formatAmerican } from '../../../../shared/parlay-math.js';
-import { analyticsGate, analyticsOverview, ApiError } from '../../app/api';
+import { analyticsGate, analyticsOverview, ApiError, importReview } from '../../app/api';
+import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { SegmentedControl } from '../../components/SegmentedControl';
 import { Skeleton } from '../../components/Skeleton';
@@ -49,6 +50,27 @@ function searchOf(params: URLSearchParams) {
   return next.toString();
 }
 
+function AnalyticsEmpty({ onDone }: { onDone: () => void }) {
+  const client = useQueryClient();
+  const rescan = useMutation({
+    mutationFn: () => importReview(),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: ['analytics'] });
+      await client.invalidateQueries({ queryKey: ['review'] });
+      onDone();
+    },
+  });
+  return (
+    <section className={styles.page}>
+      <ResultsSwitch />
+      <h1 className={shell.pageTitle}>Analytics</h1>
+      <EmptyState title="Import saved runs from Review." action={<Button variant="ghost" disabled={rescan.isPending} onClick={() => rescan.mutate()}>Rescan</Button>}>
+        <p>Use Review, then Rescan.</p>
+      </EmptyState>
+    </section>
+  );
+}
+
 export function AnalyticsPage() {
   const [params, setParams] = useSearchParams();
   const search = searchOf(params);
@@ -72,13 +94,7 @@ export function AnalyticsPage() {
   if (!overview.data) return <EmptyState title="Analytics could not be loaded." />;
   const data = overview.data;
   if (data.graded === 0 && data.totals.pending === 0) {
-    return (
-      <section className={styles.page}>
-        <ResultsSwitch />
-        <h1 className={shell.pageTitle}>Analytics</h1>
-        <EmptyState title="Import saved runs from Review."><p>Use Review, then Rescan.</p></EmptyState>
-      </section>
-    );
+    return <AnalyticsEmpty onDone={() => void overview.refetch()} />;
   }
 
   return (

@@ -17,6 +17,7 @@ export type RunListQuery = {
   model: string | null;
   from: string | null;
   to: string | null;
+  tag: string | null;
 };
 
 export function listReviewRuns(db: ReviewDb, query: RunListQuery) {
@@ -29,20 +30,22 @@ export function listReviewRuns(db: ReviewDb, query: RunListQuery) {
     to: query.to,
     cursor: query.cursor,
     limit: query.limit,
+    tag: query.tag,
   };
   return db.all<Record<string, SqlValue>>(
     `SELECT r.run_id, r.saved_at, r.slate_day, r.odds_day, r.model, r.odds_source, r.grade_state, r.provenance,
             r.prompt_versions, r.gates_json, r.leg_count, r.parlay_count,
             COALESCE(s.wins, 0) AS wins, COALESCE(s.losses, 0) AS losses, COALESCE(s.pushes, 0) AS pushes,
             COALESCE(s.voids, 0) AS voids, COALESCE(s.pending, 0) AS pending, COALESCE(s.net_units, 0) AS net_units,
+            COALESCE(s.shadow_wins, 0) AS shadow_wins, COALESCE(s.shadow_losses, 0) AS shadow_losses,
             COALESCE(s.parlay_wins, 0) AS parlay_wins, COALESCE(s.parlay_losses, 0) AS parlay_losses,
             (SELECT COUNT(DISTINCT t.tag) FROM diagnostic_tag_legs t WHERE t.run_id = r.run_id) AS tag_count,
             (SELECT COUNT(DISTINCT t.tag) FROM diagnostic_tag_legs t WHERE t.run_id = r.run_id AND t.severity = 'critical') AS critical_tags,
             (SELECT COUNT(*) FROM predicted_legs l
               LEFT JOIN leg_outcomes o ON o.leg_id = l.leg_id
-              WHERE l.run_id = r.run_id AND l.gradeable = 1
+              WHERE l.run_id = r.run_id AND l.gradeable = 1 AND l.removed_at IS NULL
                 AND (o.result IS NULL OR o.result = 'pending') AND l.espn_event_id IS NULL) AS unmatched,
-            (SELECT group_concat(DISTINCT l.sport) FROM predicted_legs l WHERE l.run_id = r.run_id) AS sports
+            (SELECT group_concat(DISTINCT l.sport) FROM predicted_legs l WHERE l.run_id = r.run_id AND l.removed_at IS NULL) AS sports
      FROM runs r
      LEFT JOIN v_run_scorecard s ON s.run_id = r.run_id
      WHERE (:grade IS NULL OR r.grade_state = :grade)
@@ -50,7 +53,10 @@ export function listReviewRuns(db: ReviewDb, query: RunListQuery) {
        AND (:from IS NULL OR r.slate_day >= :from)
        AND (:to IS NULL OR r.slate_day <= :to)
        AND (:sport IS NULL OR EXISTS (
-         SELECT 1 FROM predicted_legs l WHERE l.run_id = r.run_id AND l.sport = :sport
+         SELECT 1 FROM predicted_legs l WHERE l.run_id = r.run_id AND l.removed_at IS NULL AND l.sport = :sport
+       ))
+       AND (:tag IS NULL OR EXISTS (
+         SELECT 1 FROM diagnostic_tag_legs t WHERE t.run_id = r.run_id AND t.tag = :tag
        ))
        AND (:cursor IS NULL OR r.saved_at < (SELECT saved_at FROM runs WHERE run_id = :cursor)
             OR (r.saved_at = (SELECT saved_at FROM runs WHERE run_id = :cursor) AND r.run_id < :cursor))
@@ -73,12 +79,12 @@ export function loadLegs(db: ReviewDb, runId: string) {
     `SELECT l.leg_id, l.decision_id, l.sport, l.league, l.market, l.market_key, l.selection, l.team, l.opponent,
             l.player, l.line, l.book, l.american_price, l.implied_prob, l.fair_prob, l.verdict, l.confidence,
             l.action, l.slip, l.rationale, l.eligibility, l.warning, l.relevance, l.kickoff, l.gradeable,
-            l.alternatives_json, l.quote_at, l.drop_reason,
+            l.alternatives_json, l.quote_at, l.drop_reason, l.espn_event_id, l.odds_key,
             o.result, o.actual_value, o.actual_text, o.source, o.auto_result, o.override_note, o.updated_at,
             (SELECT group_concat(DISTINCT t.tag) FROM diagnostic_tag_legs t WHERE t.leg_id = l.leg_id) AS tags
      FROM predicted_legs l
      LEFT JOIN leg_outcomes o ON o.leg_id = l.leg_id
-     WHERE l.run_id = ?
+     WHERE l.run_id = ? AND l.removed_at IS NULL
      ORDER BY l.kickoff, l.leg_id
      LIMIT 500`,
     [runId],
@@ -133,12 +139,12 @@ export function loadNotes(db: ReviewDb, runId: string) {
   return db.get<{ notes: string; updated_at: string }>('SELECT notes, updated_at FROM run_notes WHERE run_id = ?', [runId]);
 }
 
-export function saveNotes(db: ReviewDb, runId: string, notes: string) {
+export function saveNotes(db: ReviewDb, runId: string, notes: string, actor = 'local') {
   const now = stampIso();
   db.run(
-    `INSERT INTO run_notes (run_id, notes, updated_at) VALUES (?, ?, ?)
-     ON CONFLICT(run_id) DO UPDATE SET notes = excluded.notes, updated_at = excluded.updated_at`,
-    [runId, notes, now],
+    `INSERT INTO run_notes (run_id, notes, updated_at, actor) VALUES (?, ?, ?, ?)
+     ON CONFLICT(run_id) DO UPDATE SET notes = excluded.notes, updated_at = excluded.updated_at, actor = excluded.actor`,
+    [runId, notes, now, actor],
   );
   return { notes, updatedAt: now };
 }
@@ -206,7 +212,7 @@ export function whatIfLegs(db: ReviewDb, from: string | null, to: string | null)
             l.model_prob, l.sport, l.league, l.market, l.confidence, l.hold_pct, l.kickoff
      FROM predicted_legs l
      LEFT JOIN leg_outcomes o ON o.leg_id = l.leg_id
-     WHERE l.gradeable = 1 AND l.action IN ('take','lean','pass','dropped')
+     WHERE l.gradeable = 1 AND l.removed_at IS NULL AND l.action IN ('take','lean','pass','dropped')
        AND (? IS NULL OR l.kickoff >= ?) AND (? IS NULL OR l.kickoff < ?)`,
     [from, from, to, to],
   );
@@ -228,24 +234,37 @@ export function exportLegCsv(db: ReviewDb) {
             l.american_price, l.implied_prob, l.team, l.kickoff
      FROM predicted_legs l
      LEFT JOIN leg_outcomes o ON o.leg_id = l.leg_id
-     WHERE l.gradeable = 1
+     WHERE l.gradeable = 1 AND l.removed_at IS NULL
      ORDER BY l.kickoff
      LIMIT 20000`,
   );
   const headers = ['leg_id', 'run_id', 'sport', 'league', 'market', 'action', 'result', 'american_price', 'implied_prob', 'team', 'kickoff'];
   const lines = [headers.join(',')];
   for (const row of rows) {
-    lines.push(headers.map((header) => {
-      const text = row[header] == null ? '' : String(row[header]).replace(/https?:\/\/\S+/gi, '').replace(/apiKey(?:=|%3D)\S*/gi, '');
-      return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
-    }).join(','));
+    lines.push(headers.map((header) => csvCell(row[header])).join(','));
   }
   return `${lines.join('\n')}\n`;
 }
 
+export function csvCell(value: unknown) {
+  let text = value == null ? '' : String(value).replace(/https?:\/\/\S+/gi, '').replace(/apiKey(?:=|%3D)\S*/gi, '');
+  if (/^[=+\-@]/.test(text)) text = `'${text}`;
+  return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}
+
+export function listRunIds(db: ReviewDb) {
+  return db.all<{ run_id: string }>('SELECT run_id FROM runs ORDER BY saved_at DESC LIMIT 5000').map((row) => row.run_id);
+}
+
 export function topTags(db: ReviewDb, runId: string) {
   return db.all<{ tag: string }>(
-    `SELECT tag FROM diagnostic_tag_legs WHERE run_id = ? GROUP BY tag ORDER BY tag LIMIT 2`,
+    `SELECT tag,
+            MIN(CASE severity WHEN 'critical' THEN 0 WHEN 'warn' THEN 1 ELSE 2 END) AS rank,
+            COUNT(*) AS n
+     FROM diagnostic_tag_legs WHERE run_id = ?
+     GROUP BY tag
+     ORDER BY rank, n DESC, tag
+     LIMIT 2`,
     [runId],
   ).map((row) => row.tag);
 }

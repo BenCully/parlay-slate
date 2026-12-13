@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import { toDecimal } from '../shared/parlay-math.js';
 import type { ReviewDb } from './db.js';
-import { refreshRun } from './analytics/facts.js';
+import { refreshLegFacts, refreshRun } from './analytics/facts.js';
+import { calibration, scoreLegs, type MetricLeg } from './metrics.js';
 import { stampIso } from './time.js';
 
 export const DIAGNOSTIC_THRESHOLDS = {
@@ -376,20 +377,35 @@ const SPORT_ID: Record<string, string> = {
   'Formula 1': 'f1',
 };
 
+export const DIAGNOSTIC_TAG_IDS: readonly DiagnosticTagId[] = [
+  'overconfident_favorite', 'longshot_drag', 'correlated_sgp_miss', 'high_vig_market', 'single_leg_buster',
+  'sport_cold_streak', 'calibration_gap', 'gate_cost', 'no_call_cost', 'stale_price', 'thin_evidence',
+  'injury_flag_ignored', 'draw_killed_moneyline', 'key_number_push', 'market_beat_model', 'clean_run',
+];
+
+const ROLLING_N = DIAGNOSTIC_THRESHOLDS.coldSample;
+
 export function regenerateLayerA(db: ReviewDb, runId: string) {
-  const legs = db.all<DiagnosticLeg & { kickoff: string }>(
+  const activeIds = db.all<{ leg_id: string }>(
+    'SELECT leg_id FROM predicted_legs WHERE run_id = ? AND removed_at IS NULL',
+    [runId],
+  ).map((row) => row.leg_id);
+  refreshLegFacts(db, activeIds);
+  const legs = db.all<DiagnosticLeg & { kickoff: string; actualValue: number | null; alternativesJson: string | null; modelProb: number | null }>(
     `SELECT l.leg_id AS legId, l.action, COALESCE(o.result, 'pending') AS result, l.confidence, l.implied_prob AS implied,
             l.fair_prob AS fairProb, l.hold_pct AS holdPct, l.quote_state AS quoteState, l.quote_at AS quoteAt,
             l.kickoff, l.rationale, l.eligibility, l.warning, l.sport, l.league, l.market, l.line, l.drop_reason AS dropReason,
-            l.book, l.american_price AS american, l.market_key AS marketKey
+            l.book, l.american_price AS american, l.market_key AS marketKey, l.model_prob AS modelProb,
+            o.actual_value AS actualValue, l.alternatives_json AS alternativesJson
      FROM predicted_legs l
      LEFT JOIN leg_outcomes o ON o.leg_id = l.leg_id
-     WHERE l.run_id = ?`,
+     WHERE l.run_id = ? AND l.removed_at IS NULL`,
     [runId],
   ).map((leg) => ({
     ...leg,
     threeWay: leg.sport === 'Soccer' && leg.market === 'moneyline',
-    draw: false,
+    draw: leg.sport === 'Soccer' && leg.market === 'moneyline' && leg.result === 'loss' && Number(leg.actualValue) === 0,
+    alternatives: parseAlternatives(leg.alternativesJson),
   }));
   const parlays = db.all<{ parlay_id: string; shared_event: number; result: string | null }>(
     `SELECT p.parlay_id, p.shared_event, o.result
@@ -409,9 +425,30 @@ export function regenerateLayerA(db: ReviewDb, runId: string) {
       [parlay.parlay_id],
     ),
   }));
-  const input: DiagnosticInput = { legs, parlays };
+  const metricLegs: MetricLeg[] = legs.map((leg) => ({
+    result: leg.result === 'win' || leg.result === 'loss' || leg.result === 'push' || leg.result === 'void' ? leg.result : 'pending',
+    action: leg.action,
+    american: leg.american ?? null,
+    fairProb: leg.fairProb ?? null,
+    impliedProb: leg.implied ?? null,
+    modelProb: leg.modelProb ?? null,
+  }));
+  const scored = scoreLegs(metricLegs);
+  const gradedModelLegs = metricLegs.filter((leg) => (leg.result === 'win' || leg.result === 'loss') && leg.modelProb != null).length;
+  const rolling = rollingTakes(db);
+  const calibrationRows = calibration(recentModelPairs(db)).buckets
+    .filter((bucket) => bucket.gap != null)
+    .map((bucket) => ({ bucket: bucket.key, n: bucket.n, gap: bucket.gap ?? 0 }));
+  const input: DiagnosticInput = { legs, parlays, rolling, calibration: calibrationRows, bss: scored.bss, gradedModelLegs };
   const tags = diagnose(input);
-  const hash = createHash('sha256').update(JSON.stringify({ legs: legs.map((leg) => [leg.legId, leg.result, leg.action]), parlays: parlays.map((parlay) => [parlay.parlayId, parlay.result]) })).digest('hex');
+  const hash = createHash('sha256').update(JSON.stringify({
+    legs: legs.map((leg) => [leg.legId, leg.result, leg.action, leg.draw, leg.modelProb]),
+    parlays: parlays.map((parlay) => [parlay.parlayId, parlay.result]),
+    bss: scored.bss,
+    gradedModelLegs,
+    rolling,
+    calibration: calibrationRows,
+  })).digest('hex');
   const latest = db.get<{ postmortem_id: string; version: number; input_hash: string }>(
     `SELECT postmortem_id, version, input_hash FROM run_postmortems
      WHERE run_id = ? AND layer = 'deterministic' ORDER BY version DESC LIMIT 1`,
@@ -442,4 +479,56 @@ export function regenerateLayerA(db: ReviewDb, runId: string) {
   }
   refreshRun(db, runId);
   return id;
+}
+
+function parseAlternatives(raw: string | null): { book: string; americanPrice: number }[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as { book?: string; americanPrice?: number }[];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.flatMap((item) => {
+      if (!item || typeof item.book !== 'string' || typeof item.americanPrice !== 'number') return [];
+      return [{ book: item.book, americanPrice: item.americanPrice }];
+    });
+  } catch {
+    return [];
+  }
+}
+
+function rollingTakes(db: ReviewDb) {
+  const rows = db.all<{ league: string | null; y: number | null; market_prob: number | null; implied_prob: number | null }>(
+    `SELECT league, y, market_prob, implied_prob
+     FROM analytics_leg_facts
+     WHERE action = 'take' AND result IN ('win', 'loss') AND league IS NOT NULL AND league != ''
+     ORDER BY kickoff DESC, leg_id DESC`,
+  );
+  const groups = new Map<string, { hits: number; expected: number; priced: number; n: number }>();
+  for (const row of rows) {
+    const league = row.league ?? '';
+    const current = groups.get(league) ?? { hits: 0, expected: 0, priced: 0, n: 0 };
+    if (current.n >= ROLLING_N) continue;
+    current.n += 1;
+    current.hits += row.y === 1 ? 1 : 0;
+    const price = row.market_prob ?? row.implied_prob;
+    if (price != null) {
+      current.expected += price;
+      current.priced += 1;
+    }
+    groups.set(league, current);
+  }
+  return [...groups.entries()].map(([league, row]) => ({
+    league,
+    hitRate: row.n ? row.hits / row.n : 0,
+    expected: row.priced ? row.expected / row.priced : 0,
+    n: row.n,
+  }));
+}
+
+function recentModelPairs(db: ReviewDb) {
+  return db.all<{ model_prob: number; y: number }>(
+    `SELECT model_prob, y FROM analytics_leg_facts
+     WHERE action = 'take' AND result IN ('win', 'loss') AND model_prob IS NOT NULL AND y IS NOT NULL
+     ORDER BY kickoff DESC, leg_id DESC
+     LIMIT 200`,
+  ).map((row) => ({ p: row.model_prob, y: (row.y === 1 ? 1 : 0) as 0 | 1 }));
 }

@@ -105,14 +105,22 @@ describe('Busy banner', () => {
 
 describe('Navigation groups', () => {
   it('keeps Slate, Results, and Settings in visual order', async () => {
-    api.bootstrap.mockResolvedValue(caps);
+    api.bootstrap.mockResolvedValue({ ...caps, actions: ['review', 'analytics'] });
     renderShell();
-    expect(await screen.findByText('Slate', { selector: 'p' })).toBeTruthy();
+    expect(await screen.findByText('Hit ratio by sport')).toBeTruthy();
+    expect(screen.getByText('Slate', { selector: 'p' })).toBeTruthy();
     expect(screen.getByText('Results')).toBeTruthy();
-    expect(screen.getByText('Hit ratio by sport')).toBeTruthy();
     expect(screen.getByText('Grade runs & lessons')).toBeTruthy();
     const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
     expect(hrefs).toEqual(['#content', '/', '/parlay-intelligence', '/runs', '/compare', '/saved-odds', '/analytics', '/review', '/settings']);
+  });
+
+  it('says the review database is off when those actions are missing', async () => {
+    api.bootstrap.mockResolvedValue(caps);
+    renderShell();
+    expect(await screen.findByText('Review database is off')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Analytics/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Review/ })).toBeNull();
   });
 });
 

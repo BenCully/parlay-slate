@@ -102,6 +102,62 @@ test('each diagnostic tag fires on its fixture and not on the near miss', () => 
   }
 });
 
+test('regenerateLayerA fires a draw and a market-beat tag from an imported slate', async () => {
+  const { mkdtemp, mkdir, readFile, writeFile } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { resolveDataPaths } = await import('../core/paths.js');
+  const { closeReviewDb } = await import('../review/db.js');
+  const { importAll, openReview } = await import('../review/import.js');
+  const { regenerateLayerA } = await import('../review/diagnostics.js');
+  const { gradeLeg } = await import('../review/grade.js');
+  const root = await mkdtemp(join(tmpdir(), 'parlay-layer-a-'));
+  const runDir = join(root, 'runs', 'history', 'run_11111111111111111111111111111111');
+  await mkdir(runDir, { recursive: true });
+  await writeFile(join(runDir, 'slate.json'), await readFile(join(process.cwd(), 'test', 'fixtures', 'review', 'structured.json')));
+  const previous = process.env.PARLAY_REVIEW_DB;
+  delete process.env.PARLAY_REVIEW_DB;
+  const paths = resolveDataPaths(root);
+  const db = openReview(paths);
+  assert.ok(db);
+  try {
+    await importAll(paths, db);
+    const runId = 'run_11111111111111111111111111111111';
+    const takes = db.all<{ leg_id: string; sport: string; market: string }>(
+      `SELECT leg_id, sport, market FROM predicted_legs WHERE run_id = ? AND gradeable = 1 ORDER BY leg_id`,
+      [runId],
+    );
+    assert.ok(takes.length >= 8, `gradeable ${takes.length}`);
+    const graded = gradeLeg({
+      market: 'moneyline', sport: 'Soccer', threeWay: true, state: 'post', completed: true,
+      statusName: 'STATUS_FULL_TIME', teamScore: 1, opponentScore: 1,
+    });
+    assert.equal(graded.result, 'loss');
+    assert.equal(graded.actualValue, 0);
+    const now = '2026-12-08T00:00:00Z';
+    for (const [index, leg] of takes.slice(0, 8).entries()) {
+      const draw = leg.sport === 'Soccer' && leg.market === 'moneyline';
+      db.run('UPDATE predicted_legs SET model_prob = 0.95, fair_prob = 0.35, implied_prob = 0.35 WHERE leg_id = ?', [leg.leg_id]);
+      db.run(
+        `INSERT INTO leg_outcomes (leg_id, result, actual_value, source, auto_result, grader_version, updated_at)
+         VALUES (?, 'loss', ?, 'auto_api', 'loss', 'grade-v1', ?)`,
+        [leg.leg_id, draw || index === 0 ? graded.actualValue : 1, now],
+      );
+      if (index === 0 && !(leg.sport === 'Soccer' && leg.market === 'moneyline')) {
+        db.run(`UPDATE predicted_legs SET sport = 'Soccer', market = 'moneyline' WHERE leg_id = ?`, [leg.leg_id]);
+        db.run('UPDATE leg_outcomes SET actual_value = 0 WHERE leg_id = ?', [leg.leg_id]);
+      }
+    }
+    regenerateLayerA(db, runId);
+    const tags = db.all<{ tag: string }>('SELECT DISTINCT tag FROM diagnostic_tag_legs WHERE run_id = ?', [runId]).map((row) => row.tag);
+    assert.ok(tags.includes('draw_killed_moneyline'), tags.join(','));
+    assert.ok(tags.includes('market_beat_model'), tags.join(','));
+  } finally {
+    closeReviewDb(paths.reviewDb);
+    if (previous === undefined) delete process.env.PARLAY_REVIEW_DB;
+    else process.env.PARLAY_REVIEW_DB = previous;
+  }
+});
+
 test('review does not import a gate setter from decisions/judge', async () => {
   const files = await walk(join(process.cwd(), 'review'));
   for (const file of files) {

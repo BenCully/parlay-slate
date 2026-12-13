@@ -181,6 +181,26 @@ export function reviewRun(runId: string) {
   return apiGet<ReviewRunDto>(`/api/v1/review/runs/${runId}`);
 }
 
+export function reviewRunExists(runId: string) {
+  return apiGet<{ exists: boolean }>(`/api/v1/review/runs/${runId}/exists`);
+}
+
+export function reviewRunIds() {
+  return apiGet<{ runIds: string[] }>('/api/v1/review/run-ids');
+}
+
+export function matchCandidates(legId: string) {
+  return apiGet<{ events: { espnEventId: string; label: string }[] }>(`/api/v1/review/legs/${legId}/candidates`);
+}
+
+export function matchLeg(legId: string, espnEventId: string) {
+  return apiPost<LegOutcomeDto>(`/api/v1/review/legs/${legId}/match`, { espnEventId });
+}
+
+export function importReview() {
+  return apiPost<{ imported: number }>('/api/v1/review/import', {});
+}
+
 export function fetchReviewOutcomes(runId: string) {
   return apiPost<FetchOutcomesResultDto>(`/api/v1/review/runs/${runId}/fetch-outcomes`, {});
 }

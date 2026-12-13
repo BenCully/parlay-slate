@@ -204,11 +204,18 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
           <RailWidget />
           <div id="primary-menu" ref={menuRef} className={menuOpen ? `${styles.primaryMenu} ${styles.menuOpen}` : styles.primaryMenu}>
-            {NAV_GROUPS.map((group) => (
+            {NAV_GROUPS.map((group) => {
+              const actions = boot.data?.actions ?? [];
+              const reviewOff = Boolean(boot.data) && !actions.includes('review') && !actions.includes('analytics');
+              const links = group.id === 'results'
+                ? group.links.filter((link) => (link.to === '/review' ? actions.includes('review') : actions.includes('analytics')))
+                : group.links;
+              return (
               <div key={group.id} role="group" aria-labelledby={`nav-${group.id}`} className={group.id === 'results' ? styles.resultsGroup : styles.navGroup}>
                 <p id={`nav-${group.id}`} className={styles.navGroupLabel}>{group.label}</p>
                 <div className={group.id === 'results' ? styles.resultsLinks : styles.navLinks}>
-                  {group.links.map((link) => (
+                  {group.id === 'results' && reviewOff ? <p className={styles.navHint}>Review database is off</p> : null}
+                  {links.map((link) => (
                     <NavLink
                       key={link.to}
                       to={link.to}
@@ -229,7 +236,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                   ))}
                 </div>
               </div>
-            ))}
+              );
+            })}
             <div className={styles.navFooter}>
               <NavLink
                 to={SETTINGS_LINK.to}

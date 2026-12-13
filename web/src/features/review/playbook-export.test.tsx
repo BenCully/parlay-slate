@@ -10,7 +10,10 @@ const reviewRuns = vi.hoisted(() => vi.fn());
 const reviewLessons = vi.hoisted(() => vi.fn());
 const reviewPlaybook = vi.hoisted(() => vi.fn());
 
-vi.mock('../../app/api', () => ({ reviewRuns, reviewLessons, reviewPlaybook }));
+vi.mock('../../app/api', async () => {
+  const actual = await vi.importActual<typeof import('../../app/api')>('../../app/api');
+  return { ...actual, reviewRuns, reviewLessons, reviewPlaybook };
+});
 
 afterEach(() => {
   cleanup();

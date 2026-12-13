@@ -1,32 +1,27 @@
 import type { DataPaths } from '../core/paths.js';
 import { scrubError } from '../scripts/scrub.js';
-import { backupDb } from './backup.js';
 import { ingestAfterSnapshot } from './ingest.js';
 import { openReview } from './import.js';
 import { startOutcomeAutoFetch } from './service.js';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** Import on a timer-free first pass, then keep a local backup and grade finished games. */
+/** Import once, check the database, and grade finished games. Daily backups stay on the CLI. */
 export function startReviewRuntime(paths: DataPaths, activeRun: () => boolean = () => false) {
   void ingestAfterSnapshot(paths);
-  void backupQuiet(paths);
-  const timer = setInterval(() => { void backupQuiet(paths); }, DAY_MS);
-  timer.unref();
-  const stopFetch = startOutcomeAutoFetch({ paths, activeRun });
-  return () => {
-    clearInterval(timer);
-    stopFetch();
-  };
+  void checkQuiet(paths);
+  return startOutcomeAutoFetch({ paths, activeRun });
 }
 
-async function backupQuiet(paths: DataPaths) {
+async function checkQuiet(paths: DataPaths) {
   if (process.env.PARLAY_REVIEW_DB === '0') return;
   try {
     const db = openReview(paths);
     if (!db) return;
-    await backupDb(db, paths, { gzip: true });
+    const checks = db.all<Record<string, string>>('PRAGMA quick_check');
+    const messages = checks.map((row) => Object.values(row)[0] ?? '');
+    if (messages.length !== 1 || messages[0] !== 'ok') {
+      console.error(`Review database check failed: ${messages.join('; ') || 'no result'}`);
+    }
   } catch (error) {
-    console.error(`Review backup failed: ${scrubError(error, 'Review backup failed.')}`);
+    console.error(`Review database check failed: ${scrubError(error, 'Review database check failed.')}`);
   }
 }

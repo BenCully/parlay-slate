@@ -19,6 +19,7 @@ export type StoredEvent = {
   summary_json: string | null;
   fetched_at: string;
   final_at: string | null;
+  final_refetched?: number | null;
 };
 
 export function upsertEvent(db: ReviewDb, row: StoredEvent) {
@@ -41,8 +42,10 @@ export function upsertEvent(db: ReviewDb, row: StoredEvent) {
       periods_json = excluded.periods_json,
       summary_json = COALESCE(excluded.summary_json, espn_events.summary_json),
       fetched_at = excluded.fetched_at,
-      final_at = excluded.final_at
-    WHERE espn_events.completed = 0`,
+      final_at = CASE WHEN espn_events.completed = 1 THEN COALESCE(excluded.final_at, espn_events.final_at) ELSE excluded.final_at END,
+      final_refetched = CASE WHEN espn_events.completed = 1 THEN 1 ELSE espn_events.final_refetched END
+    WHERE espn_events.completed = 0
+       OR (espn_events.completed = 1 AND espn_events.final_refetched = 0)`,
     row as unknown as Record<string, SqlValue>,
   );
 }

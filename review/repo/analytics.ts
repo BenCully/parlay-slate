@@ -470,7 +470,8 @@ export function explainSport(db: ReviewDb, filter: AnalyticsFilter, sportId: str
 }
 
 function csvCell(value: unknown) {
-  const text = value == null ? '' : String(value).replace(/https?:\/\/\S+/gi, '').replace(/apiKey(?:=|%3D)\S*/gi, '');
+  let text = value == null ? '' : String(value).replace(/https?:\/\/\S+/gi, '').replace(/apiKey(?:=|%3D)\S*/gi, '');
+  if (/^[=+\-@]/.test(text)) text = `'${text}`;
   if (/[",\n]/.test(text)) return `"${text.replaceAll('"', '""')}"`;
   return text;
 }

@@ -13,12 +13,12 @@ const api = vi.hoisted(() => ({
   slate: vi.fn(),
   runSummary: vi.fn(),
   cancelRun: vi.fn(),
-  reviewRun: vi.fn(async () => { throw new Error('missing'); }),
+  reviewRunExists: vi.fn(async () => ({ exists: false })),
 }));
 
 vi.mock('../../app/api', async () => {
   const actual = await vi.importActual<typeof import('../../app/api')>('../../app/api');
-  return { ...actual, slate: api.slate, runSummary: api.runSummary, cancelRun: api.cancelRun, reviewRun: api.reviewRun };
+  return { ...actual, slate: api.slate, runSummary: api.runSummary, cancelRun: api.cancelRun, reviewRunExists: api.reviewRunExists };
 });
 
 const runId = 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';

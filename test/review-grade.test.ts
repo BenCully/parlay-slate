@@ -28,6 +28,9 @@ test('grades every market, including draws, ties, extras, props, and Formula 1',
   assert.equal(gradeLeg(final({ market: 'moneyline', sport: 'Football', teamScore: 20, opponentScore: 20 })).result, 'push');
   assert.equal(gradeLeg(final({ market: 'moneyline', threeWay: true, sport: 'Soccer', teamScore: 2, opponentScore: 2, statusName: 'STATUS_FULL_TIME' })).result, 'loss');
   assert.equal(gradeLeg(final({ market: 'moneyline', threeWay: true, sport: 'Soccer', teamScore: 2, opponentScore: 1, statusName: 'STATUS_FULL_TIME' })).result, 'win');
+  assert.equal(gradeLeg(final({
+    market: 'moneyline', threeWay: true, sport: 'Soccer', teamScore: 2, opponentScore: 1, statusName: 'STATUS_FINAL_PEN', periods: null,
+  })).result, 'pending');
   assert.equal(gradeLeg(final({ market: 'spread', line: -3.5, teamScore: 24, opponentScore: 20 })).result, 'win');
   assert.equal(gradeLeg(final({ market: 'spread', line: -3, teamScore: 20, opponentScore: 17 })).result, 'push');
   assert.equal(gradeLeg(final({ market: 'spread', line: -7, teamScore: 20, opponentScore: 17 })).result, 'loss');
@@ -201,10 +204,10 @@ test('a completed cached event is not fetched again', async () => {
   db.run(
     `INSERT INTO espn_events (
       espn_event_id, odds_key, scoreboard_day, start_at, state, status_name, completed,
-      home_name, away_name, home_score, away_score, fetched_at, final_at
+      home_name, away_name, home_score, away_score, fetched_at, final_at, final_refetched
     ) VALUES ('401', 'americanfootball_nfl', '20261207', '2026-12-07T18:00:00Z', 'post', 'STATUS_FINAL', 1,
-      'Raiders', 'Kansas City Chiefs', 20, 27, ?, ?)`,
-    [now, now],
+      'Raiders', 'Kansas City Chiefs', 20, 27, ?, ?, 1)`,
+    [now, new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z')],
   );
   let calls = 0;
   const provider = createFakeProvider({ onScoreboard: () => { calls += 1; }, events: [] });
@@ -213,6 +216,73 @@ test('a completed cached event is not fetched again', async () => {
   assert.equal(result.settled, 1);
   const outcome = db.get<{ result: string }>('SELECT result FROM leg_outcomes WHERE leg_id = ?', ['leg_aaaaaaaaaaaaaaaaaaaaaaaa']);
   assert.equal(outcome?.result, 'win');
+  closeReviewHandle(db);
+  if (previous === undefined) delete process.env.PARLAY_REVIEW_DB;
+  else process.env.PARLAY_REVIEW_DB = previous;
+});
+
+test('the run record counts takes and keeps shadow legs separate', () => {
+  const previous = process.env.PARLAY_REVIEW_DB;
+  process.env.PARLAY_REVIEW_DB = ':memory:';
+  const db = openReviewDb(resolveDataPaths());
+  assert.ok(db);
+  migrate(db);
+  const now = stampIso();
+  upsertRun(db, {
+    run_id: 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+    source_path: 'runs/history/run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/slate.json',
+    source_kind: 'history',
+    content_hash: 'abc',
+    schema_version: 1,
+    provenance: 'structured',
+    status: 'succeeded',
+    started_at: now,
+    saved_at: now,
+    slate_day: '2026-12-07',
+    odds_day: null,
+    odds_at: null,
+    mode: null,
+    model: 'jev',
+    provider_models: '[]',
+    prompt_versions: '[]',
+    odds_source: 'books',
+    gates_json: '{}',
+    config_fingerprint: 'fp',
+    sports_json: '["Football"]',
+    leg_count: 2,
+    parlay_count: 0,
+    input_tokens: null,
+    output_tokens: null,
+    raw_snapshot: null,
+    grade_state: 'graded',
+    graded_at: now,
+    imported_at: now,
+    updated_at: now,
+  });
+  for (const [id, action, result] of [
+    ['leg_bbbbbbbbbbbbbbbbbbbbbbbb', 'take', 'win'],
+    ['leg_cccccccccccccccccccccccc', 'lean', 'loss'],
+  ] as const) {
+    db.run(
+      `INSERT INTO predicted_legs (
+        leg_id, run_id, decision_id, board_kind, sport, event_id, kickoff, matchup, team, opponent,
+        market, selection, action, confidence_tier, slip, rationale, eligibility, gradeable, american_price
+      ) VALUES (?, 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', ?, 'games', 'Football', 'e', '2026-12-07T18:00:00Z', 'm', 'Home', 'Away', 'moneyline', 'Home', ?, 'ge90', 'Take', '', '', 1, -110)`,
+      [id, id, action],
+    );
+    db.run(
+      `INSERT INTO leg_outcomes (leg_id, result, source, auto_result, grader_version, updated_at) VALUES (?, ?, 'auto_api', ?, 'grade-v1', ?)`,
+      [id, result, result, now],
+    );
+  }
+  const card = db.get<{ wins: number; losses: number; shadow_wins: number; shadow_losses: number }>(
+    'SELECT wins, losses, shadow_wins, shadow_losses FROM v_run_scorecard WHERE run_id = ?',
+    ['run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'],
+  );
+  assert.equal(card?.wins, 1);
+  assert.equal(card?.losses, 0);
+  assert.equal(card?.shadow_wins, 0);
+  assert.equal(card?.shadow_losses, 1);
   closeReviewHandle(db);
   if (previous === undefined) delete process.env.PARLAY_REVIEW_DB;
   else process.env.PARLAY_REVIEW_DB = previous;

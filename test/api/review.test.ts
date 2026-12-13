@@ -115,6 +115,8 @@ test('review routes grade, note, critique, and export without secrets', async ()
     const outcome = await saved.json() as { result: string };
     assert.equal(Value.Check(LegOutcomeSchema, outcome), true);
     assert.equal(outcome.result, 'loss');
+    const history = server.db.get<{ actor: string }>('SELECT actor FROM leg_outcome_history WHERE leg_id = ? ORDER BY id DESC LIMIT 1', [legId]);
+    assert.equal(history?.actor, 'local');
     const cleared = await send(server.base, opened, 'DELETE', `/api/v1/review/legs/${legId}/outcome`, {});
     assert.equal(cleared.status, 200, await cleared.clone().text());
     assert.equal(((await cleared.json()) as { source: string }).source, 'auto_api');
@@ -160,8 +162,8 @@ test('review routes grade, note, critique, and export without secrets', async ()
         `INSERT INTO predicted_legs (
           leg_id, run_id, decision_id, board_kind, sport, league, event_id, kickoff, matchup, team, opponent,
           market, selection, action, confidence_tier, slip, rationale, eligibility, gradeable, american_price, implied_prob
-        ) VALUES (?, ?, ?, 'games', 'Football', 'Synthetic', 'e', '2026-06-01T18:00:00Z', 'm', 'Home', 'Away', 'moneyline', 'Home', 'take', 'ge90', 'Take', '', '', 1, -110, 0.52)`,
-        [id, runId, `synthetic-${index}`],
+        ) VALUES (?, ?, ?, 'games', 'Football', 'Synthetic', 'e', ?, 'm', 'Home', 'Away', 'moneyline', 'Home', 'take', 'ge90', 'Take', '', '', 1, -110, 0.52)`,
+        [id, runId, `synthetic-${index}`, index === 0 ? '2026-05-01T18:00:00Z' : index === 24 ? '2026-07-01T18:00:00Z' : '2026-06-15T18:00:00Z'],
       );
       server.db.run(
         `INSERT INTO leg_outcomes (leg_id, result, source, auto_result, grader_version, updated_at) VALUES (?, 'loss', 'auto_api', 'loss', 'grade-v1', '2026-06-02T00:00:00Z')`,
@@ -193,6 +195,95 @@ test('review routes grade, note, critique, and export without secrets', async ()
   } finally {
     globalThis.fetch = original;
     await server.close();
+  }
+});
+
+test('a signed-in email is the override history actor', async () => {
+  const previousDomain = process.env.PARLAY_COGNITO_TEST_DOMAIN;
+  process.env.PARLAY_COGNITO_TEST_DOMAIN = '1';
+  const previous = process.env.PARLAY_REVIEW_DB;
+  delete process.env.PARLAY_REVIEW_DB;
+  const root = await mkdtemp(join(tmpdir(), 'parlay-review-actor-'));
+  await mkdir(join(root, 'runs', 'history', 'run_11111111111111111111111111111111'), { recursive: true });
+  await writeFile(join(root, 'runs', 'history', 'run_11111111111111111111111111111111', 'slate.json'), await readFile(FIXTURE));
+  const email = 'ben@example.com';
+  const app = await createApp({
+    dataRoot: root,
+    engine: 'fake',
+    publicHost: 'parlay.bencully.com',
+    accountEmail: email,
+    cognito: {
+      domain: 'https://auth.example.test',
+      clientId: 'client',
+      clientSecret: 'secret',
+      redirectUri: 'https://parlay.bencully.com/auth/callback',
+    },
+    verifyIdToken: async (_token, expected) => expected.nonce ? { email } : null,
+  });
+  const db = openReview(resolveDataPaths(root));
+  assert.ok(db);
+  await app.listen({ host: '127.0.0.1', port: 0 });
+  const address = app.server.address();
+  const port = address && typeof address === 'object' ? address.port : 0;
+  const base = `http://127.0.0.1:${port}`;
+  const host = 'parlay.bencully.com';
+  const original = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (url.startsWith(base) || url.startsWith('https://auth.example.test/oauth2/token')) {
+      if (url.startsWith('https://auth.example.test/oauth2/token')) {
+        return new Response(JSON.stringify({ id_token: 'header.payload.sig' }), { status: 200 });
+      }
+      return original(input, init);
+    }
+    throw new Error('external fetch');
+  };
+  try {
+    const login = await fetch(`${base}/auth/login`, { headers: { host }, redirect: 'manual' });
+    const cookies = login.headers.getSetCookie?.() ?? [];
+    const jar = cookies.map((line) => line.split(';')[0]).filter(Boolean).join('; ');
+    const nonce = /ps_oauth_nonce=([^;]+)/.exec(jar)?.[1] ?? '';
+    const state = /ps_oauth_state=([^;]+)/.exec(jar)?.[1] ?? '';
+    assert.ok(nonce);
+    const callback = await fetch(`${base}/auth/callback?code=abc&state=${state}`, { headers: { host, cookie: jar }, redirect: 'manual' });
+    assert.equal(callback.status, 302);
+    const session = (callback.headers.getSetCookie?.() ?? []).map((line) => line.split(';')[0]).find((line) => line.startsWith('__Host-ps_session='));
+    assert.ok(session);
+    const boot = await fetch(`${base}/api/v1/bootstrap`, { headers: { host, cookie: session } });
+    const opened = await boot.json() as { csrfToken: string };
+    assert.equal(boot.status, 200);
+    const imported = await fetch(`${base}/api/v1/review/import`, {
+      method: 'POST',
+      headers: {
+        host, origin: 'https://parlay.bencully.com', cookie: session,
+        'content-type': 'application/json', 'x-csrf-token': opened.csrfToken,
+      },
+      body: '{}',
+    });
+    assert.equal(imported.status, 200);
+    const runs = await fetch(`${base}/api/v1/review/runs`, { headers: { host, cookie: session } });
+    const runId = ((await runs.json()) as { runs: { runId: string }[] }).runs[0]?.runId ?? '';
+    const detail = await fetch(`${base}/api/v1/review/runs/${runId}`, { headers: { host, cookie: session } });
+    const legId = ((await detail.json()) as { legs: { legId: string; action: string }[] }).legs.find((leg) => leg.action === 'take')?.legId ?? '';
+    const saved = await fetch(`${base}/api/v1/review/legs/${legId}/outcome`, {
+      method: 'PUT',
+      headers: {
+        host, origin: 'https://parlay.bencully.com', cookie: session,
+        'content-type': 'application/json', 'x-csrf-token': opened.csrfToken,
+      },
+      body: JSON.stringify({ result: 'loss', note: 'Signed in correction.' }),
+    });
+    assert.equal(saved.status, 200, await saved.clone().text());
+    const actor = db.get<{ actor: string }>('SELECT actor FROM leg_outcome_history WHERE leg_id = ? ORDER BY id DESC LIMIT 1', [legId]);
+    assert.equal(actor?.actor, email);
+  } finally {
+    globalThis.fetch = original;
+    await app.close();
+    if (previousDomain == null) delete process.env.PARLAY_COGNITO_TEST_DOMAIN;
+    else process.env.PARLAY_COGNITO_TEST_DOMAIN = previousDomain;
+    if (previous === undefined) delete process.env.PARLAY_REVIEW_DB;
+    else process.env.PARLAY_REVIEW_DB = previous;
+    await rm(root, { recursive: true, force: true });
   }
 });
 

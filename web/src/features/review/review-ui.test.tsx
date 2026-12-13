@@ -28,7 +28,7 @@ describe('Review controls', () => {
     trigger.focus();
     const view = render(
       <MotionProvider>
-        <OutcomeDialog open team="Coastal Ravens" autoResult="pending" returnFocus={trigger} onClose={() => undefined} onSave={() => undefined} />
+        <OutcomeDialog open team="Coastal Ravens" autoResult="loss" returnFocus={trigger} onClose={() => undefined} onSave={() => undefined} />
       </MotionProvider>,
     );
     expect(screen.getByRole('radio', { name: 'Loss' })).toBeTruthy();
@@ -39,7 +39,7 @@ describe('Review controls', () => {
     expect((screen.getByRole('radio', { name: 'Push' }) as HTMLInputElement).checked).toBe(true);
     view.rerender(
       <MotionProvider>
-        <OutcomeDialog open={false} team="Coastal Ravens" autoResult="pending" returnFocus={trigger} onClose={() => undefined} onSave={() => undefined} />
+        <OutcomeDialog open={false} team="Coastal Ravens" autoResult="loss" returnFocus={trigger} onClose={() => undefined} onSave={() => undefined} />
       </MotionProvider>,
     );
     expect(document.activeElement).toBe(trigger);

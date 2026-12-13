@@ -7,7 +7,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { Retry } from '../../components/Retry';
 import { Skeleton } from '../../components/Skeleton';
 import shell from '../../styles/ui.module.css';
-import { ApiError, cancelRun, reviewRun, runSummary, slate } from '../../app/api';
+import { ApiError, cancelRun, reviewRunExists, runSummary, slate } from '../../app/api';
 import { SlateView } from '../SlateView';
 import { RunProgressPanel } from '../runs/RunProgress';
 import { useRunEvents, type RunProgressSnapshot } from '../runs/use-run-events';
@@ -208,8 +208,8 @@ export function SlateRoute({ runId, serverTime, showAllRuns = false }: { runId: 
   const cancelError = cancel.error instanceof Error ? cancel.error.message : '';
   const onCancel = () => cancel.mutate();
   const indexed = /^run_[0-9a-f]{32}$|^file_[0-9a-f]{24}$/.test(runId);
-  const review = useQuery({ queryKey: ['review', 'exists', runId], queryFn: () => reviewRun(runId), enabled: indexed, retry: false });
-  const reviewLink = review.data ? <ButtonLink to={`/review/runs/${runId}`} variant="ghost">Review outcomes</ButtonLink> : null;
+  const review = useQuery({ queryKey: ['review', 'exists', runId], queryFn: () => reviewRunExists(runId), enabled: indexed, retry: false });
+  const reviewLink = review.data?.exists ? <ButtonLink to={`/review/runs/${runId}`} variant="ghost">Review outcomes</ButtonLink> : null;
   const allRuns = showAllRuns ? <ButtonLink to="/runs" variant="ghost">All runs</ButtonLink> : null;
   const withIndex = (node: ReactNode) => {
     if (!allRuns) return node;

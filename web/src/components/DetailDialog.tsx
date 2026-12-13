@@ -100,7 +100,8 @@ export function DetailDialog({
       dialog.removeEventListener('cancel', onCancel);
       dialog.removeEventListener('keydown', onKeyDown);
       dialog.removeEventListener('close', finish);
-      if (dialog.open) dialog.close();
+      // Do not call dialog.close() here. The close event can land after the next
+      // effect subscribes and would dismiss a dialog the user just opened.
     };
   }, [open]);
 

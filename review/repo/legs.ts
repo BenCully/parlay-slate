@@ -103,23 +103,51 @@ export function upsertLeg(db: ReviewDb, row: LegInsert) {
   const values = LEG_COLUMNS.map((column) => `:${column}`).join(', ');
   const updates = LEG_COLUMNS.filter((column) => column !== 'leg_id').map((column) => `${column} = excluded.${column}`).join(', ');
   db.run(
-    `INSERT INTO predicted_legs (${names}) VALUES (${values}) ON CONFLICT(leg_id) DO UPDATE SET ${updates}`,
+    `INSERT INTO predicted_legs (${names}) VALUES (${values}) ON CONFLICT(leg_id) DO UPDATE SET ${updates}, removed_at = NULL`,
     row as unknown as Record<string, SqlValue>,
   );
 }
 
 export function deleteMissingLegs(db: ReviewDb, runId: string, keep: string[]) {
   const gone = db.all<{ leg_id: string }>(
-    `SELECT leg_id FROM predicted_legs WHERE run_id = ? AND leg_id NOT IN (SELECT value FROM json_each(?))`,
+    `SELECT leg_id FROM predicted_legs
+     WHERE run_id = ? AND removed_at IS NULL AND leg_id NOT IN (SELECT value FROM json_each(?))`,
     [runId, JSON.stringify(keep)],
   );
-  if (gone.length) {
+  if (!gone.length) return [];
+  const ids = gone.map((row) => row.leg_id);
+  const manual = db.all<{
+    leg_id: string;
+    result: string;
+    override_note: string | null;
+    graded_by: string | null;
+  }>(
+    `SELECT leg_id, result, override_note, graded_by FROM leg_outcomes
+     WHERE source = 'manual' AND leg_id IN (SELECT value FROM json_each(?))`,
+    [JSON.stringify(ids)],
+  );
+  const now = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+  for (const row of manual) {
+    const history = db.all<Record<string, unknown>>(
+      'SELECT result, source, note, actor, at FROM leg_outcome_history WHERE leg_id = ? ORDER BY id',
+      [row.leg_id],
+    );
     db.run(
-      `DELETE FROM predicted_legs WHERE run_id = ? AND leg_id NOT IN (SELECT value FROM json_each(?))`,
-      [runId, JSON.stringify(keep)],
+      `INSERT INTO orphaned_overrides (leg_id, run_id, result, override_note, actor, history_json, removed_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [row.leg_id, runId, row.result, row.override_note, row.graded_by, JSON.stringify(history), now],
+    );
+    db.run('UPDATE predicted_legs SET removed_at = ? WHERE leg_id = ?', [now, row.leg_id]);
+  }
+  const kept = new Set(manual.map((row) => row.leg_id));
+  const drop = ids.filter((id) => !kept.has(id));
+  if (drop.length) {
+    db.run(
+      `DELETE FROM predicted_legs WHERE leg_id IN (SELECT value FROM json_each(?))`,
+      [JSON.stringify(drop)],
     );
   }
-  return gone.map((row) => row.leg_id);
+  return ids;
 }
 
 export function upsertParlay(db: ReviewDb, row: ParlayInsert) {
@@ -158,7 +186,7 @@ export function gradeableSummary(db: ReviewDb, runId: string) {
        COUNT(l.leg_id) AS legs
      FROM predicted_legs l
      LEFT JOIN leg_outcomes o ON o.leg_id = l.leg_id
-     WHERE l.run_id = ?`,
+     WHERE l.run_id = ? AND l.removed_at IS NULL`,
     [runId],
   );
 }

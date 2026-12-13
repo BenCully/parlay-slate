@@ -26,6 +26,11 @@ function HomePage() {
   return <SlateRoute runId={boot.data.latestRunId} serverTime={boot.data.serverTime} />;
 }
 
+function ReviewRunRoute() {
+  const { runId = '' } = useParams();
+  return <RunReviewPage key={runId} />;
+}
+
 function RunPage() {
   const { runId = '' } = useParams();
   const boot = useBootstrap();
@@ -49,7 +54,7 @@ export function App() {
           <Route path="/saved-odds" element={<OddsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/review" element={<Suspense fallback={<Skeleton variant="list" label="Loading review." />}><ReviewPage /></Suspense>} />
-          <Route path="/review/runs/:runId" element={<Suspense fallback={<Skeleton variant="list" label="Loading the run review." />}><RunReviewPage /></Suspense>} />
+          <Route path="/review/runs/:runId" element={<Suspense fallback={<Skeleton variant="list" label="Loading the run review." />}><ReviewRunRoute /></Suspense>} />
           <Route path="/analytics" element={<Suspense fallback={<Skeleton variant="list" label="Loading analytics." />}><AnalyticsPage /></Suspense>} />
           <Route path="/analytics/:sportId" element={<Suspense fallback={<Skeleton variant="list" label="Loading sport analytics." />}><SportAnalyticsPage /></Suspense>} />
           <Route path="*" element={<NotFoundPage />} />

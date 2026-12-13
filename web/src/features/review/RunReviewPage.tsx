@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ApiError, createReviewLesson, fetchReviewOutcomes, generateCritique, reviewRun, saveLegOutcome, saveRunNotes } from '../../app/api';
+import { ApiError, createReviewLesson, fetchReviewOutcomes, generateCritique, matchCandidates, matchLeg, resetLegOutcome, reviewRun, saveLegOutcome, saveRunNotes } from '../../app/api';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { Skeleton } from '../../components/Skeleton';
@@ -23,7 +23,9 @@ export function RunReviewPage() {
   const [active, setActive] = useState<ReviewRunDto['legs'][number] | null>(null);
   const [trigger, setTrigger] = useState<HTMLElement | null>(null);
   const [live, setLive] = useState('');
-  const [note, setNote] = useState('');
+  const [note, setNote] = useState<string | null>(null);
+  const [events, setEvents] = useState<{ espnEventId: string; label: string }[]>([]);
+  const [pickedEvent, setPickedEvent] = useState('');
   const fetch = useMutation({
     mutationFn: () => fetchReviewOutcomes(runId),
     onSuccess: async (result) => {
@@ -64,6 +66,39 @@ export function RunReviewPage() {
       setLive(error instanceof ApiError ? error.message : 'That critique is not configured.');
     },
   });
+  const notes = useMutation({
+    mutationFn: (text: string) => saveRunNotes(runId, text),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: ['review', 'run', runId] });
+    },
+  });
+  const reset = useMutation({
+    mutationFn: (legId: string) => resetLegOutcome(legId),
+    onSuccess: async () => {
+      setActive(null);
+      setLive('Reset to the automatic result.');
+      await client.invalidateQueries({ queryKey: ['review', 'run', runId] });
+    },
+    onError: () => setLive('Not saved'),
+  });
+  const match = useMutation({
+    mutationFn: (body: { legId: string; espnEventId: string }) => matchLeg(body.legId, body.espnEventId),
+    onSuccess: async () => {
+      setLive('Matched to the ESPN event.');
+      setEvents([]);
+      await client.invalidateQueries({ queryKey: ['review', 'run', runId] });
+    },
+    onError: () => setLive('Not saved'),
+  });
+  useEffect(() => {
+    setNote(null);
+    setActive(null);
+    setLive('');
+    setShowShadow(false);
+    setPanel('legs');
+    setEvents([]);
+    notes.reset();
+  }, [runId]);
   const lesson = useMutation({
     mutationFn: (body: { title: string; body: string; category: string }) => createReviewLesson({ ...body, targetArea: body.category === 'gate-proposal' ? 'gates' : 'none', runId, origin: 'human' }),
     onSuccess: async () => {
@@ -88,7 +123,8 @@ export function RunReviewPage() {
       </div>
       <p className={styles.live} role="status">{live}</p>
       <div className={styles.kpi}>
-        <p>Record {data.run.wins}-{data.run.losses}-{data.run.pushes} · {data.run.voids} void · {data.run.pending} pending</p>
+        <p>Picks {data.run.wins}-{data.run.losses} · Shadow {data.run.shadowWins}-{data.run.shadowLosses}</p>
+        <p>{data.run.pushes} push · {data.run.voids} void · {data.run.pending} pending</p>
         <p>Units {data.run.netUnits >= 0 ? '+' : ''}{data.run.netUnits.toFixed(1)}u</p>
         <p>Parlays {data.run.parlayWins}-{data.run.parlayLosses}</p>
       </div>
@@ -107,7 +143,7 @@ export function RunReviewPage() {
                       <td>{leg.market}</td>
                       <td>{leg.americanPrice ?? '—'}</td>
                       <td><ResultPill result={leg.result} /></td>
-                      <td><Button variant="ghost" className={styles.tap} onClick={(event) => { setTrigger(event.currentTarget); setActive(leg); }}>Set result</Button></td>
+                      <td><Button variant="ghost" className={styles.tap} onClick={(event) => { setTrigger(event.currentTarget); setActive(leg); setEvents([]); }}>Set result</Button></td>
                     </tr>
                   ))}
                 </tbody>
@@ -118,7 +154,8 @@ export function RunReviewPage() {
                     <div className={styles.row}><strong>{leg.team}</strong><ResultPill result={leg.result} /></div>
                     <p>{leg.market} · {leg.americanPrice ?? 'No price'}</p>
                     <p>{leg.slip}</p>
-                    <Button variant="ghost" className={styles.tap} onClick={(event) => { setTrigger(event.currentTarget); setActive(leg); }}>Set result for {leg.team}</Button>
+                    <Button variant="ghost" className={styles.tap} onClick={(event) => { setTrigger(event.currentTarget); setActive(leg); setEvents([]); }}>Set result for {leg.team}</Button>
+                    {!leg.espnEventId && leg.result === 'pending' ? <Button variant="ghost" className={styles.tap} onClick={() => { void matchCandidates(leg.legId).then((body) => { setActive(leg); setEvents(body.events); }).catch(() => setLive('Not saved')); }}>Match to ESPN event</Button> : null}
                   </article>
                 ))}
               </div>
@@ -144,16 +181,31 @@ export function RunReviewPage() {
           onTrack={(title, body, category) => lesson.mutate({ title, body, category })}
         />
       </div>
+      {events.length && active ? (
+        <label className={styles.field}>ESPN event
+          <select aria-label="ESPN event" value={pickedEvent} onChange={(event) => setPickedEvent(event.target.value)}>
+            <option value="">Choose a cached event</option>
+            {events.map((event) => <option key={event.espnEventId} value={event.espnEventId}>{event.label}</option>)}
+          </select>
+          <Button variant="ghost" disabled={!pickedEvent} onClick={() => { if (active && pickedEvent) match.mutate({ legId: active.legId, espnEventId: pickedEvent }); }}>Save match</Button>
+        </label>
+      ) : null}
       <label className={styles.field}>Your notes
-        <textarea className={styles.note} value={note || data.notes} onChange={(event) => setNote(event.target.value)} onBlur={() => { if (note && note !== data.notes) void saveRunNotes(runId, note); }} />
+        <textarea className={styles.note} value={note ?? data.notes} onChange={(event) => setNote(event.target.value)} onBlur={() => {
+          const next = note ?? data.notes;
+          if (next !== data.notes) notes.mutate(next);
+        }} />
       </label>
+      {notes.isSuccess || notes.isError ? <p role="status">{notes.isSuccess ? 'Saved' : 'Not saved'}</p> : null}
       <OutcomeDialog
+        key={active?.legId ?? 'closed'}
         open={active != null}
         team={active?.team ?? ''}
         autoResult={active?.autoResult ?? null}
         returnFocus={trigger}
         onClose={() => setActive(null)}
         onSave={(result, text) => { if (active) save.mutate({ legId: active.legId, result, note: text }); }}
+        onReset={active ? () => reset.mutate(active.legId) : undefined}
       />
     </section>
   );

@@ -17,10 +17,11 @@ export type BackupResult = { path: string; bytes: number; integrity: 'ok' };
 export async function backupDb(
   db: ReviewDb,
   paths: DataPaths,
-  options: { gzip?: boolean; out?: string; now?: Date; keep?: number } = {},
+  options: { gzip?: boolean; out?: string; now?: Date; keep?: number; quick?: boolean } = {},
 ): Promise<BackupResult> {
-  const checks = db.all<{ integrity_check: string }>('PRAGMA integrity_check');
-  const messages = checks.map((row) => row.integrity_check);
+  const quick = options.quick !== false;
+  const checks = db.all<Record<string, string>>(quick ? 'PRAGMA quick_check' : 'PRAGMA integrity_check');
+  const messages = checks.map((row) => Object.values(row)[0] ?? '');
   if (messages.length !== 1 || messages[0] !== 'ok') {
     throw new Error(`Review database integrity check failed: ${messages.join('; ') || 'no result'}`);
   }
@@ -46,7 +47,10 @@ export async function backupDb(
     ...payload.overrides.map((row) => JSON.stringify({ kind: 'override', ...row })),
     ...payload.notes.map((row) => JSON.stringify({ kind: 'note', ...row })),
   ];
-  await writeFile(join(paths.reviewBackups, `lessons-${stamp}.jsonl`), lines.length ? `${lines.join('\n')}\n` : '');
+  const lessonFile = join(paths.reviewBackups, `lessons-${stamp}.jsonl`);
+  const lessonPartial = join(paths.reviewBackups, `.lessons-${stamp}.partial.jsonl`);
+  await writeFile(lessonPartial, lines.length ? `${lines.join('\n')}\n` : '');
+  await rename(lessonPartial, lessonFile);
   await pruneBackups(paths.reviewBackups, options.keep ?? KEEP);
   const info = await stat(finalPath);
   return { path: finalPath, bytes: info.size, integrity: 'ok' };

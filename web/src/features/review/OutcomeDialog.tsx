@@ -29,7 +29,9 @@ export function OutcomeDialog({
 }) {
   const titleId = useId();
   const errorId = useId();
-  const [result, setResult] = useState('loss');
+  const graded = CHOICES.find((choice) => choice.value === autoResult);
+  const initial = graded?.value ?? 'loss';
+  const [result, setResult] = useState(initial);
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const groupRef = useRef<HTMLDivElement>(null);
@@ -75,7 +77,8 @@ export function OutcomeDialog({
       {autoResult ? <p>Automatic result: {autoResult}</p> : null}
       <label className={styles.field}>
         Note, required
-        <textarea className={styles.note} value={note} aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined} onChange={(event) => setNote(event.target.value)} />
+        <textarea className={styles.note} value={note} maxLength={400} aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined} onChange={(event) => setNote(event.target.value)} />
+        <span>{note.length}/400</span>
       </label>
       {error ? <p id={errorId} className={styles.error}>{error}</p> : null}
       <div className={styles.row}>

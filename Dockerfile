@@ -46,4 +46,4 @@ USER parlay
 
 EXPOSE 8787
 
-CMD ["node", "build/server/index.js"]
+CMD ["node", "--disable-warning=ExperimentalWarning", "build/server/index.js"]

@@ -130,7 +130,12 @@ export function refreshRun(db: ReviewDb, runId: string) {
     'SELECT DISTINCT kickoff_day, sport_id FROM analytics_leg_facts WHERE run_id = ?',
     [runId],
   );
-  const legIds = db.all<{ leg_id: string }>('SELECT leg_id FROM predicted_legs WHERE run_id = ?', [runId]).map((row) => row.leg_id);
+  db.run(
+    `DELETE FROM analytics_leg_facts
+     WHERE run_id = ? AND leg_id NOT IN (SELECT leg_id FROM predicted_legs WHERE run_id = ? AND removed_at IS NULL)`,
+    [runId, runId],
+  );
+  const legIds = db.all<{ leg_id: string }>('SELECT leg_id FROM predicted_legs WHERE run_id = ? AND removed_at IS NULL', [runId]).map((row) => row.leg_id);
   const parlayIds = db.all<{ parlay_id: string }>('SELECT parlay_id FROM predicted_parlays WHERE run_id = ?', [runId]).map((row) => row.parlay_id);
   refreshLegFacts(db, legIds);
   refreshParlayFacts(db, parlayIds);

@@ -1,7 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { reviewLessons, reviewPlaybook, reviewRuns } from '../../app/api';
+import { ApiError, fetchPendingOutcomes, importReview, reviewLessons, reviewPlaybook, reviewRuns, validateReviewLesson } from '../../app/api';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { Skeleton } from '../../components/Skeleton';
@@ -10,12 +10,12 @@ import shell from '../../styles/ui.module.css';
 import { ResultsSwitch } from '../results/ResultsSwitch';
 import { LessonCard } from './LessonCard';
 import { ReviewRunFilters } from './ReviewRunFilters';
-import { ResultPill } from './ResultPill';
+import { recordTone, ResultPill } from './ResultPill';
 import styles from './review.module.css';
 
 function apiSearch(params: URLSearchParams) {
   const next = new URLSearchParams();
-  for (const key of ['grade', 'sport', 'model', 'from', 'to']) {
+  for (const key of ['grade', 'sport', 'model', 'from', 'to', 'tag']) {
     const value = params.get(key);
     if (value && value !== 'all') next.set(key, value);
   }
@@ -49,14 +49,53 @@ function gradeLabel(state: string) {
   return 'Ungraded';
 }
 
+function reviewError(error: unknown) {
+  if (error instanceof ApiError && error.status === 503) return 'Review needs the review database.';
+  if (error instanceof ApiError && error.status === 429) return 'Too many requests. Wait a minute and try again.';
+  if (error instanceof ApiError && (error.status === 0 || error.code === 'NETWORK')) return 'The network request failed.';
+  return 'Review could not be loaded.';
+}
+
 export function ReviewPage() {
   const [params, setParams] = useSearchParams();
+  const client = useQueryClient();
   const view = params.get('view') === 'playbook' ? 'playbook' : 'runs';
-  const runs = useQuery({ queryKey: ['review', 'runs', apiSearch(params)], queryFn: () => reviewRuns(apiSearch(params)) });
+  const search = apiSearch(params);
+  const runs = useInfiniteQuery({
+    queryKey: ['review', 'runs', search],
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) => reviewRuns(search, pageParam),
+    getNextPageParam: (page) => page.nextCursor,
+  });
   const lessons = useQuery({ queryKey: ['review', 'lessons'], queryFn: reviewLessons, enabled: view === 'playbook' });
   const [exportNote, setExportNote] = useState('');
-  const tag = params.get('tag');
-  const rows = (runs.data?.runs ?? []).filter((run) => !tag || run.topTags.includes(tag));
+  const [actionNote, setActionNote] = useState('');
+  const rows = runs.data?.pages.flatMap((page) => page.runs) ?? [];
+  const rescan = useMutation({
+    mutationFn: () => importReview(),
+    onSuccess: async () => {
+      setActionNote('Rescan finished.');
+      await client.invalidateQueries({ queryKey: ['review'] });
+      await client.invalidateQueries({ queryKey: ['analytics'] });
+    },
+    onError: (error) => setActionNote(reviewError(error)),
+  });
+  const pending = useMutation({
+    mutationFn: () => fetchPendingOutcomes(),
+    onSuccess: async (result) => {
+      setActionNote(`Settled ${result.settled}. ${result.stillPending} still pending.`);
+      await client.invalidateQueries({ queryKey: ['review'] });
+    },
+    onError: (error) => setActionNote(reviewError(error)),
+  });
+  const validate = useMutation({
+    mutationFn: (body: { id: string; holdoutDate: string }) => validateReviewLesson(body.id, body.holdoutDate),
+    onSuccess: async () => {
+      setActionNote('Lesson validated.');
+      await client.invalidateQueries({ queryKey: ['review', 'lessons'] });
+    },
+    onError: (error) => setActionNote(error instanceof ApiError ? error.message : 'Not saved'),
+  });
 
   async function exportPlaybook() {
     setExportNote('');
@@ -97,26 +136,34 @@ export function ReviewPage() {
         <section aria-labelledby="review-runs">
           <h2 id="review-runs" className={shell.sectionTitle}>Runs</h2>
           <ReviewRunFilters />
+          <div className={styles.row}>
+            <Button variant="ghost" disabled={rescan.isPending} onClick={() => rescan.mutate()}>Rescan</Button>
+            <Button variant="ghost" disabled={pending.isPending} onClick={() => pending.mutate()}>Fetch all pending</Button>
+          </div>
+          {actionNote ? <p role="status">{actionNote}</p> : null}
           {runs.isPending ? <Skeleton variant="list" label="Loading review runs." /> : null}
-          {runs.isError ? <EmptyState title="Review needs the review database."><p>Start the server once to create it.</p></EmptyState> : null}
-          {runs.data && !rows.length ? <EmptyState title="No runs imported yet."><p>Run npm run review -- import or press Rescan.</p></EmptyState> : null}
+          {runs.isError ? <EmptyState title={reviewError(runs.error)}><p>Start the server once to create the database, or try again.</p></EmptyState> : null}
+          {runs.data && !rows.length ? <EmptyState title="No runs imported yet."><p>Run npm run review -- import or press Rescan.</p><Button variant="ghost" onClick={() => rescan.mutate()}>Rescan</Button></EmptyState> : null}
           <div className={styles.stack}>
             {rows.map((run) => (
               <article key={run.runId} className={styles.card}>
                 <h3>{run.slateDay ?? 'Saved run'} · {run.model ?? 'Model not recorded'}</h3>
-                <p>{gradeLabel(run.gradeState)} · <ResultPill result={run.wins || run.losses ? 'win' : 'pending'} /> {run.wins}-{run.losses}-{run.pushes}</p>
+                <p>{gradeLabel(run.gradeState)} · <ResultPill result={recordTone(run.wins, run.losses)} /> Picks {run.wins}-{run.losses} · Shadow {run.shadowWins}-{run.shadowLosses}</p>
                 <p>{run.netUnits >= 0 ? '+' : ''}{run.netUnits.toFixed(1)}u · parlays {run.parlayWins}-{run.parlayLosses}</p>
                 <Link to={`/review/runs/${run.runId}`}>Open review</Link>
               </article>
             ))}
           </div>
+          {runs.hasNextPage ? <Button variant="ghost" disabled={runs.isFetchingNextPage} onClick={() => void runs.fetchNextPage()}>Load more</Button> : null}
         </section>
       ) : (
         <section aria-labelledby="playbook-title">
           <h2 id="playbook-title" className={shell.sectionTitle}>Playbook</h2>
           {lessons.isPending ? <Skeleton variant="list" label="Loading lessons." /> : null}
           <div className={styles.columns}>
-            {(lessons.data?.lessons ?? []).map((lesson) => <LessonCard key={lesson.lessonId} lesson={lesson} />)}
+            {(lessons.data?.lessons ?? []).map((lesson) => (
+              <LessonCard key={lesson.lessonId} lesson={lesson} onValidate={(id, holdoutDate) => validate.mutate({ id, holdoutDate })} />
+            ))}
           </div>
           {lessons.data && !lessons.data.lessons.length ? <EmptyState title="No lessons yet."><p>Track a tag from a run review.</p></EmptyState> : null}
           <Button variant="ghost" onClick={() => { void exportPlaybook(); }}>Export playbook</Button>

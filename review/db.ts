@@ -21,21 +21,9 @@ const require = createRequire(import.meta.url);
 const handles = new Map<string, ReviewDb>();
 const nativeOf = new WeakMap<ReviewDb, SqliteDatabase>();
 let memorySerial = 0;
-let warningsHooked = false;
-
-function hookSqliteWarnings() {
-  if (warningsHooked) return;
-  warningsHooked = true;
-  // A listener replaces Node's default printer. Re-print every warning except SQLite's.
-  process.on('warning', (warning) => {
-    if (warning.name === 'ExperimentalWarning' && /SQLite/.test(warning.message)) return;
-    console.warn(warning.stack ?? warning.toString());
-  });
-}
 
 function loadDriver(): SqliteModule | null {
   try {
-    hookSqliteWarnings();
     return require('node:sqlite') as SqliteModule;
   } catch {
     return null;

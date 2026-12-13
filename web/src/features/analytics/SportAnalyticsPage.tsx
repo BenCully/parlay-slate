@@ -2,7 +2,9 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { analyticsCalibration, analyticsSport, analyticsTrend } from '../../app/api';
+import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
+import { Retry } from '../../components/Retry';
 import { SegmentedControl } from '../../components/SegmentedControl';
 import { Skeleton } from '../../components/Skeleton';
 import shell from '../../styles/ui.module.css';
@@ -76,11 +78,17 @@ export function SportAnalyticsPage() {
   const search = allowedSearch(params);
   const calibrationSearch = `${search ? `${search}&` : ''}sportId=${encodeURIComponent(sportId)}`;
   const [chart, setChart] = useState('chart');
+  const [showAll, setShowAll] = useState(false);
   const known = SPORTS.some((sport) => sport.value === sportId);
   const sport = useQuery({ queryKey: ['analytics', 'sport', sportId, search], queryFn: () => analyticsSport(sportId, search), enabled: known });
   const trend = useQuery({ queryKey: ['analytics', 'trend', sportId, search], queryFn: () => analyticsTrend(sportId, search), enabled: known });
   const calibration = useQuery({ queryKey: ['analytics', 'calibration', calibrationSearch], queryFn: () => analyticsCalibration(calibrationSearch), enabled: known });
   if (!known) return <EmptyState title="That sport is not on the slate." />;
+  if (sport.isError) {
+    return (
+      <EmptyState title="Sport analytics could not be loaded." action={<Retry label="The sport totals did not load." onRetry={() => void sport.refetch()} />} />
+    );
+  }
   if (sport.isPending || !sport.data) return <Skeleton variant="list" label="Loading sport analytics." />;
   const data = sport.data;
   const label = SPORTS.find((item) => item.value === sportId)?.label ?? sportId;
@@ -114,9 +122,12 @@ export function SportAnalyticsPage() {
         {chart === 'chart' ? (
           <figure>
             <svg className={styles.chart} viewBox="0 0 240 80" role="img" aria-labelledby="trend-caption" focusable="false">
-              <title id="trend-caption">Rolling hit ratio</title>
+              <title id="trend-caption">Rolling hit ratio, from 0% to 100%</title>
+              <text x="0" y="14" fontSize="8">100%</text>
+              <text x="0" y="44" fontSize="8">50%</text>
+              <text x="0" y="74" fontSize="8">0%</text>
               <polyline fill="none" stroke="currentColor" strokeWidth="2" points={(trend.data?.points ?? []).map((point, index, all) => {
-                const x = all.length <= 1 ? 0 : (index / (all.length - 1)) * 240;
+                const x = 28 + (all.length <= 1 ? 0 : (index / (all.length - 1)) * 208);
                 const y = 70 - point.rollingHit * 60;
                 return `${x},${y}`;
               }).join(' ')} />
@@ -124,14 +135,19 @@ export function SportAnalyticsPage() {
             <figcaption>{trend.data?.points.at(-1) ? `Last window ${pct(trend.data.points.at(-1)?.rollingHit ?? null)}` : 'No graded picks yet.'}</figcaption>
           </figure>
         ) : (
+          <>
+          <div className={styles.scroll}>
           <table className={styles.table}>
             <thead><tr><th>Day</th><th>Pick</th><th>Rolling hit</th><th>Window</th><th>Units</th></tr></thead>
             <tbody>
-              {(trend.data?.points ?? []).slice(0, 20).map((point) => (
+              {(showAll ? (trend.data?.points ?? []) : (trend.data?.points ?? []).slice(-20)).map((point) => (
                 <tr key={point.idx}><td>{point.day}</td><td>{point.idx}</td><td>{pct(point.rollingHit)}</td><td>{point.windowN}</td><td>{units(point.cumUnits)}</td></tr>
               ))}
             </tbody>
           </table>
+          </div>
+          {(trend.data?.points.length ?? 0) > 20 ? <Button variant="ghost" onClick={() => setShowAll((value) => !value)}>{showAll ? 'Show latest' : 'Show all'}</Button> : null}
+          </>
         )}
       </section>
       <section aria-labelledby="market-title">

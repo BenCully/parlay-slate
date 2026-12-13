@@ -108,7 +108,7 @@ sudo parlay-restore
 
 If the instance was replaced, its user data runs `parlay-deploy`, and the backup association installs the restore script on the new id. Start a session and run `sudo parlay-restore --with-slates`. That restores the slates and the database, restarts the container, and checks health. Open `/analytics` and `/review` and compare the totals with the backup date.
 
-To restore the whole disk from a snapshot, open EC2 Snapshots, filter `SnapshotCreator = dlm-parlay-daily`, and create a gp3 volume in `us-east-1a` from the newest snapshot. Stop the instance, detach the root volume, attach the new one as the root device, and start. `terraform plan` for `stacks/parlays` should show no changes.
+To restore the whole disk from a snapshot, open EC2 Snapshots, filter `SnapshotCreator = dlm-parlay-daily`, and create a gp3 volume in `us-east-1a` from the newest snapshot. Stop the instance, detach the root volume, attach the new one as the root device, and start. `terraform plan` for `stacks/parlays` should show no changes. EBS snapshots from DLM are crash-consistent only (`no_reboot`, live SQLite). The S3 `VACUUM INTO` gzip is the authoritative database copy. Whole-box recovery uses the snapshot.
 
 Weekly, on the host, check `systemctl list-timers parlay-backup.timer` and `journalctl -u parlay-backup --since -7d` for `parlay-backup ok`. Monthly, restore a copy into a temp path and run `PRAGMA integrity_check`.
 

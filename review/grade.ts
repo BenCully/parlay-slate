@@ -56,7 +56,10 @@ function gradeFormula(input: GradeInput, status: string): GradeOutput {
 
 function regulationScores(input: GradeInput, status: string): { team: number; opponent: number } | 'pending' {
   const periods = input.periods;
-  const extra = /AET|EXTRA|STATUS_FINAL_ET/.test(status) || Boolean(periods && (periods.home.length > 2 || periods.away.length > 2) && input.threeWay);
+  const extraTime = input.threeWay === true && /AET|EXTRA|STATUS_FINAL_ET/.test(status);
+  const penalties = input.threeWay === true && /STATUS_FINAL_PEN|PENALT/.test(status);
+  const longPeriods = Boolean(periods && (periods.home.length > 2 || periods.away.length > 2) && input.threeWay);
+  const extra = extraTime || penalties || longPeriods;
   if (extra) {
     if (!periods || periods.home.length < 2 || periods.away.length < 2) return 'pending';
     const home = (periods.home[0] ?? 0) + (periods.home[1] ?? 0);

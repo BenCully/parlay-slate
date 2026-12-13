@@ -292,10 +292,14 @@ function parseAnalyticsQuery(raw: Record<string, unknown>, allowed: Set<string>)
   const unknown = Object.keys(raw).filter((key) => !allowed.has(key));
   if (unknown.length) return { ok: false as const, error: `Unknown query parameter: ${unknown[0]}` };
   const today = easternDay();
-  const to = typeof raw.to === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.to) ? raw.to : today;
-  const from = typeof raw.from === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.from) ? raw.from : addDays(to, -89);
-  if (raw.from != null && typeof raw.from !== 'string') return { ok: false as const, error: 'from must be an Eastern day.' };
-  if (raw.to != null && typeof raw.to !== 'string') return { ok: false as const, error: 'to must be an Eastern day.' };
+  if (raw.from != null && (typeof raw.from !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(raw.from))) {
+    return { ok: false as const, error: 'from must be an Eastern day.' };
+  }
+  if (raw.to != null && (typeof raw.to !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(raw.to))) {
+    return { ok: false as const, error: 'to must be an Eastern day.' };
+  }
+  const to = typeof raw.to === 'string' ? raw.to : today;
+  const from = typeof raw.from === 'string' ? raw.from : addDays(to, -89);
   if (from > to) return { ok: false as const, error: 'from must be on or before to.' };
   let model: string | null = null;
   if (raw.model != null && raw.model !== '') {

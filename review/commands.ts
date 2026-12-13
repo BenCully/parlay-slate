@@ -30,9 +30,11 @@ export async function runReviewCommand(command: 'fetch' | 'report' | 'playbook',
     pushes: number;
     voids: number;
     net_units: number;
+    shadow_wins: number;
+    shadow_losses: number;
     parlay_wins: number;
     parlay_losses: number;
-  }>('SELECT run_id, wins, losses, pushes, voids, net_units, parlay_wins, parlay_losses FROM v_run_scorecard ORDER BY saved_at DESC');
+  }>('SELECT run_id, wins, losses, pushes, voids, net_units, shadow_wins, shadow_losses, parlay_wins, parlay_losses FROM v_run_scorecard ORDER BY saved_at DESC');
   const legs = db.all<MetricLeg>(
     `SELECT o.result AS result, l.action AS action, l.american_price AS american, l.fair_prob AS fairProb,
             l.implied_prob AS impliedProb, l.model_prob AS modelProb
@@ -55,6 +57,6 @@ export async function runReviewCommand(command: 'fetch' | 'report' | 'playbook',
   console.log(`Take legs ${score.wins}-${score.losses}-${score.pushes}-${score.voids} hit ${score.hitRate == null ? 'n/a' : `${(score.hitRate * 100).toFixed(1)}%`} net ${score.netUnits.toFixed(2)}u`);
   console.log(`Brier model ${score.brierModel?.toFixed(4) ?? 'n/a'} market ${score.brierMarket?.toFixed(4) ?? 'n/a'}`);
   for (const row of rows) {
-    console.log(`${row.run_id} ${row.wins}-${row.losses}-${row.pushes}-${row.voids} ${Number(row.net_units).toFixed(2)}u parlays ${row.parlay_wins}-${row.parlay_losses}`);
+    console.log(`${row.run_id} picks ${row.wins}-${row.losses}-${row.pushes}-${row.voids} shadow ${row.shadow_wins}-${row.shadow_losses} ${Number(row.net_units).toFixed(2)}u parlays ${row.parlay_wins}-${row.parlay_losses}`);
   }
 }

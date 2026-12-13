@@ -20,6 +20,7 @@ const MissCategory = Type.Union([
   Type.Literal('correlation'),
   Type.Literal('model-overconfidence'),
   Type.Literal('data-gap'),
+  Type.Literal('process'),
 ]);
 
 export const PostmortemCritiqueSchema = Type.Object({
@@ -94,6 +95,8 @@ export const WhatIfDtoSchema = Type.Object({
     before: ScoreSide,
     after: ScoreSide,
     helped: Type.Boolean(),
+    affected: Type.Integer({ minimum: 0 }),
+    decided: Type.Integer({ minimum: 0 }),
   }, { additionalProperties: false })),
 }, { additionalProperties: false });
 
@@ -112,6 +115,8 @@ export const ReviewRunListSchema = Type.Object({
     pushes: Type.Integer({ minimum: 0 }),
     voids: Type.Integer({ minimum: 0 }),
     pending: Type.Integer({ minimum: 0 }),
+    shadowWins: Type.Integer({ minimum: 0 }),
+    shadowLosses: Type.Integer({ minimum: 0 }),
     unmatched: Type.Integer({ minimum: 0 }),
     netUnits: Type.Number(),
     parlayWins: Type.Integer({ minimum: 0 }),
@@ -157,6 +162,7 @@ const LegDto = Type.Object({
   autoResult: nul(ResultName),
   overrideNote: nul(Type.String({ maxLength: 400 })),
   tags: Type.Array(Short, { maxItems: 16 }),
+  espnEventId: nul(Type.String({ maxLength: 20 })),
 }, { additionalProperties: false });
 
 const ParlayLegDto = Type.Object({
@@ -228,6 +234,8 @@ export const ReviewRunSchema = Type.Object({
     pushes: Type.Integer({ minimum: 0 }),
     voids: Type.Integer({ minimum: 0 }),
     pending: Type.Integer({ minimum: 0 }),
+    shadowWins: Type.Integer({ minimum: 0 }),
+    shadowLosses: Type.Integer({ minimum: 0 }),
     netUnits: Type.Number(),
     parlayWins: Type.Integer({ minimum: 0 }),
     parlayLosses: Type.Integer({ minimum: 0 }),
@@ -321,6 +329,21 @@ export const LessonListSchema = Type.Object({
 
 export const PlaybookSchema = Type.Object({
   lessons: Type.Array(LessonSchema, { maxItems: 200 }),
+}, { additionalProperties: false });
+
+export const ReviewExistsSchema = Type.Object({
+  exists: Type.Boolean(),
+}, { additionalProperties: false });
+
+export const ReviewRunIdsSchema = Type.Object({
+  runIds: Type.Array(RunId, { maxItems: 5000 }),
+}, { additionalProperties: false });
+
+export const MatchCandidatesSchema = Type.Object({
+  events: Type.Array(Type.Object({
+    espnEventId: Type.String({ maxLength: 20 }),
+    label: Type.String({ maxLength: 200 }),
+  }, { additionalProperties: false }), { maxItems: 40 }),
 }, { additionalProperties: false });
 
 export const ImportReportSchema = Type.Object({

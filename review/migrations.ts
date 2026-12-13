@@ -414,10 +414,91 @@ CREATE TABLE analytics_daily (
 CREATE TABLE analytics_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `;
 
+const SCORECARD_SQL = `
+ALTER TABLE predicted_legs ADD COLUMN removed_at TEXT;
+ALTER TABLE leg_outcomes ADD COLUMN last_checked_at TEXT;
+ALTER TABLE leg_outcomes ADD COLUMN fetch_attempts INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE espn_events ADD COLUMN final_refetched INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE improvement_lessons ADD COLUMN changed_by TEXT;
+ALTER TABLE run_notes ADD COLUMN actor TEXT;
+
+CREATE TABLE orphaned_overrides (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  leg_id          TEXT NOT NULL,
+  run_id          TEXT NOT NULL,
+  result          TEXT NOT NULL,
+  override_note   TEXT,
+  actor           TEXT,
+  history_json    TEXT NOT NULL,
+  removed_at      TEXT NOT NULL
+);
+
+DROP VIEW IF EXISTS v_graded_legs;
+CREATE VIEW v_graded_legs AS
+SELECT
+  l.*,
+  o.result AS outcome_result,
+  o.actual_value,
+  o.actual_text,
+  o.home_score AS outcome_home_score,
+  o.away_score AS outcome_away_score,
+  CASE WHEN o.result = 'win' THEN 1 ELSE 0 END AS y,
+  CASE
+    WHEN o.result = 'win' AND l.american_price > 0 THEN l.american_price / 100.0
+    WHEN o.result = 'win' AND l.american_price < 0 THEN 100.0 / ABS(l.american_price)
+    WHEN o.result = 'loss' THEN -1.0
+    ELSE 0.0
+  END AS profit_units
+FROM predicted_legs l
+JOIN leg_outcomes o ON o.leg_id = l.leg_id
+WHERE l.gradeable = 1 AND l.removed_at IS NULL AND o.result IN ('win', 'loss');
+
+DROP VIEW IF EXISTS v_run_scorecard;
+CREATE VIEW v_run_scorecard AS
+SELECT
+  r.run_id,
+  r.saved_at,
+  r.model,
+  r.slate_day,
+  r.grade_state,
+  COUNT(l.leg_id) AS legs_total,
+  COALESCE(SUM(CASE WHEN l.action = 'take' AND l.gradeable = 1 AND o.result IN ('win','loss','push','void') THEN 1 ELSE 0 END), 0) AS legs_graded,
+  COALESCE(SUM(CASE WHEN l.action = 'take' AND l.gradeable = 1 AND o.result = 'win' THEN 1 ELSE 0 END), 0) AS wins,
+  COALESCE(SUM(CASE WHEN l.action = 'take' AND l.gradeable = 1 AND o.result = 'loss' THEN 1 ELSE 0 END), 0) AS losses,
+  COALESCE(SUM(CASE WHEN l.action = 'take' AND l.gradeable = 1 AND o.result = 'push' THEN 1 ELSE 0 END), 0) AS pushes,
+  COALESCE(SUM(CASE WHEN l.action = 'take' AND l.gradeable = 1 AND o.result = 'void' THEN 1 ELSE 0 END), 0) AS voids,
+  COALESCE(SUM(CASE WHEN l.action = 'take' AND l.gradeable = 1 AND l.leg_id IS NOT NULL AND (o.result = 'pending' OR o.leg_id IS NULL) THEN 1 ELSE 0 END), 0) AS pending,
+  CASE
+    WHEN SUM(CASE WHEN l.action = 'take' AND l.gradeable = 1 AND o.result IN ('win','loss') THEN 1 ELSE 0 END) > 0
+    THEN 1.0 * SUM(CASE WHEN l.action = 'take' AND l.gradeable = 1 AND o.result = 'win' THEN 1 ELSE 0 END)
+         / SUM(CASE WHEN l.action = 'take' AND l.gradeable = 1 AND o.result IN ('win','loss') THEN 1 ELSE 0 END)
+    ELSE NULL
+  END AS hit_rate,
+  COALESCE(SUM(CASE
+    WHEN l.action = 'take' AND o.result = 'win' AND l.american_price > 0 THEN l.american_price / 100.0
+    WHEN l.action = 'take' AND o.result = 'win' AND l.american_price < 0 THEN 100.0 / ABS(l.american_price)
+    WHEN l.action = 'take' AND o.result = 'loss' THEN -1.0
+    ELSE 0.0
+  END), 0) AS net_units,
+  COALESCE(SUM(CASE WHEN l.action != 'take' AND l.gradeable = 1 AND o.result = 'win' THEN 1 ELSE 0 END), 0) AS shadow_wins,
+  COALESCE(SUM(CASE WHEN l.action != 'take' AND l.gradeable = 1 AND o.result = 'loss' THEN 1 ELSE 0 END), 0) AS shadow_losses,
+  (SELECT COALESCE(SUM(CASE WHEN po.result = 'win' THEN 1 ELSE 0 END), 0)
+     FROM predicted_parlays p JOIN parlay_outcomes po ON po.parlay_id = p.parlay_id WHERE p.run_id = r.run_id) AS parlay_wins,
+  (SELECT COALESCE(SUM(CASE WHEN po.result = 'loss' THEN 1 ELSE 0 END), 0)
+     FROM predicted_parlays p JOIN parlay_outcomes po ON po.parlay_id = p.parlay_id WHERE p.run_id = r.run_id) AS parlay_losses,
+  (SELECT COALESCE(SUM(CASE WHEN po.near_miss = 1 THEN 1 ELSE 0 END), 0)
+     FROM predicted_parlays p JOIN parlay_outcomes po ON po.parlay_id = p.parlay_id WHERE p.run_id = r.run_id) AS near_misses
+FROM runs r
+LEFT JOIN predicted_legs l ON l.run_id = r.run_id AND l.removed_at IS NULL
+LEFT JOIN leg_outcomes o ON o.leg_id = l.leg_id
+GROUP BY r.run_id;
+`;
+
 export const MIGRATIONS: readonly Migration[] = [
   { id: 1, name: '1_review_core', sql: CORE_SQL },
   { id: 2, name: '2_review_views', sql: VIEWS_SQL },
   { id: 3, name: '3_analytics', sql: ANALYTICS_SQL },
+  { id: 4, name: '4_scorecard_take_only', sql: SCORECARD_SQL },
 ];
 
 export function migrate(db: ReviewDb) {

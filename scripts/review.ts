@@ -55,7 +55,7 @@ async function main() {
   if (command === 'backup') {
     const db = openReview(paths);
     if (!db) throw new Error('Review storage is unavailable.');
-    const result = await backupDb(db, paths, { gzip: flags.has('gzip') });
+    const result = await backupDb(db, paths, { gzip: flags.has('gzip'), quick: false });
     if (flags.has('print-path')) {
       process.stdout.write(`${result.path}\n`);
       return;
@@ -116,7 +116,8 @@ function toCsv(rows: Record<string, unknown>[]) {
 }
 
 function csvCell(value: unknown) {
-  const text = value == null ? '' : String(value);
+  let text = value == null ? '' : String(value);
+  if (/^[=+\-@]/.test(text)) text = `'${text}`;
   if (/[",\n]/.test(text)) return `"${text.replaceAll('"', '""')}"`;
   return text;
 }

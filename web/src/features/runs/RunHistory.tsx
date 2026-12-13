@@ -5,7 +5,7 @@ import { Button } from '../../components/Button';
 import { Retry } from '../../components/Retry';
 import { Skeleton } from '../../components/Skeleton';
 import shell from '../../styles/ui.module.css';
-import { reviewRuns, runs } from '../../app/api';
+import { reviewRunIds, runs } from '../../app/api';
 import { CopyButton } from '../../components/CopyButton';
 import { dayLabel, displayTimeZone, savedClock, savedTime } from '../format';
 import { useCatalogMasonry } from '../use-catalog-masonry';
@@ -31,7 +31,7 @@ export function RunsPage() {
     getNextPageParam: (page) => page.nextCursor,
   });
 
-  const indexed = useQuery({ queryKey: ['review', 'runs', 'cards'], queryFn: () => reviewRuns(''), retry: false });
+  const indexed = useQuery({ queryKey: ['review', 'ids'], queryFn: reviewRunIds, retry: false });
   const navigate = useNavigate();
   const loadMore = () => query.fetchNextPage();
   const items = query.data?.pages.flatMap((page) => page.runs) ?? [];
@@ -62,8 +62,8 @@ export function RunsPage() {
                 {run.invalid ? null : (
                   <Button variant="ghost" className={shell.openRun} onClick={() => navigate(`/runs/${run.id}`)}>Open</Button>
                 )}
-                {!run.invalid && indexed.data?.runs.some((row) => row.runId === run.id) ? (
-                  <Link to={`/review/runs/${run.id}`}>Review <span>{indexed.data.runs.find((row) => row.runId === run.id)?.gradeState}</span></Link>
+                {!run.invalid && indexed.data?.runIds.includes(run.id) ? (
+                  <Link to={`/review/runs/${run.id}`}>Review</Link>
                 ) : null}
               </div>
             </article>

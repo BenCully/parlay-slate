@@ -294,14 +294,24 @@ export function breakdownDimensions() {
   return Object.keys(DIMENSIONS);
 }
 
-export function breakdown(db: ReviewDb, _filter: Record<string, unknown>, dimension: string) {
+export function breakdown(db: ReviewDb, filter: Record<string, unknown>, dimension: string) {
   const expression = DIMENSIONS[dimension];
   if (!expression) throw new Error(`Unknown breakdown dimension: ${dimension}`);
+  const clauses: string[] = ['l.removed_at IS NULL'];
+  const params: (string | number)[] = [];
+  for (const key of ['sport', 'league', 'market', 'action'] as const) {
+    const value = filter[key];
+    if (typeof value !== 'string' || !value) continue;
+    clauses.push(`l.${key} = ?`);
+    params.push(value);
+  }
   return db.all<{ key: string; n: number }>(
     `SELECT ${expression} AS key, COUNT(*) AS n
      FROM predicted_legs l
      JOIN runs r ON r.run_id = l.run_id
+     WHERE ${clauses.join(' AND ')}
      GROUP BY 1
      ORDER BY 1`,
+    params,
   );
 }

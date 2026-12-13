@@ -14,13 +14,32 @@ export type CritiqueResult = {
   promptVersion: string;
 };
 
+const MISS_CATEGORY: Record<string, PostmortemCritique['key_misses'][number]['category']> = {
+  overconfident_favorite: 'model-overconfidence',
+  longshot_drag: 'price',
+  correlated_sgp_miss: 'correlation',
+  high_vig_market: 'price',
+  single_leg_buster: 'correlation',
+  sport_cold_streak: 'process',
+  calibration_gap: 'model-overconfidence',
+  gate_cost: 'process',
+  no_call_cost: 'data-gap',
+  stale_price: 'process',
+  thin_evidence: 'evidence',
+  injury_flag_ignored: 'injury',
+  draw_killed_moneyline: 'variance',
+  key_number_push: 'variance',
+  market_beat_model: 'model-overconfidence',
+  clean_run: 'variance',
+};
+
 export function templateCritique(packet: CritiquePacket): PostmortemCritique {
   const tags = [...packet.tags].sort((a, b) => a.tag.localeCompare(b.tag));
   const misses = tags.flatMap((tag) => tag.legIds.slice(0, 1).map((legId) => ({
     legId,
     why: tag.evidence.slice(0, 400),
     signal_missed: tag.tag,
-    category: 'variance' as const,
+    category: MISS_CATEGORY[tag.tag] ?? 'variance',
   }))).slice(0, 8);
   return {
     summary: (tags.length ? `Layer A flagged ${tags.length} pattern(s).` : 'No diagnostic tags.').slice(0, 600),
@@ -35,7 +54,7 @@ export function templateCritique(packet: CritiquePacket): PostmortemCritique {
       testable_rule: null,
     })),
     prompt_or_filter_diff_suggestion: null,
-    variance_vs_process: tags.some((tag) => tag.severity === 'critical') ? 'mostly-process' : tags.length ? 'mixed' : 'mostly-variance',
+    variance_vs_process: varianceLabel(misses, tags),
     confidence_note: 'This is one run. Verify confidence is not a win probability.',
   };
 }
@@ -105,6 +124,18 @@ export function storeCritique(db: ReviewDb, runId: string, provider: 'template' 
     [id, runId, version, JSON.stringify(accepted.critique), provider === 'fake' ? 'template' : provider, POSTMORTEM_PROMPT_VERSION, hash, now, now],
   );
   return accepted;
+}
+
+function varianceLabel(
+  misses: { category: string }[],
+  tags: { severity: string }[],
+): PostmortemCritique['variance_vs_process'] {
+  if (!tags.length) return 'mostly-variance';
+  const processMiss = misses.some((row) => row.category === 'process' || row.category === 'data-gap');
+  const varianceMiss = misses.some((row) => row.category === 'variance');
+  if (processMiss && varianceMiss) return 'mixed';
+  if (processMiss || tags.some((tag) => tag.severity === 'critical')) return 'mostly-process';
+  return tags.length ? 'mixed' : 'mostly-variance';
 }
 
 function extractJson(text: string) {
