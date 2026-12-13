@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-13T18:26:50Z
+
+The gzip budget step is a shell heredoc. The previous one-line `node -e` script was invalid workflow YAML, so the Check workflow failed before any job started. The 0.60 and 0.80 gates are unchanged.
+
 ## 2026-12-13T18:24:51Z
 
 Review fixes from the PR #31 pass. A lesson holdout counts only when the date is inside the graded span, the holdout has at least 5 affected and 10 decided takes, and the kept side is at least 0.5u better. Status changes follow open, validated, applied, and rejected, and a title edit rolls back if the status change is rejected. Migration `4_scorecard_take_only` makes the run W-L take-only and adds shadow wins and losses. It does not edit migrations 1–3. Layer A now loads rolling takes, calibration, Brier skill, and soccer draws, so those tags can fire. Run notes can be cleared and do not leak onto the next run. The Review list pages with a cursor, filters tags on the server, and shows Picks and Shadow separately. Manual match, reset, fetch-all, rescan, and validate are wired. Outcome fetches skip games that have not reached 3 hours after kickoff and stop after 8 misses. A final ESPN event can be refreshed once within 24 hours. The audit actor is the signed-in email, or local. CI builds the web app, checks `build/scripts/review.js` and `build/review/db.js`, runs Playwright on the fake engine, and gates gzip. Measured gzip was main 162956 bytes, analytics chunks 6362 bytes, and review chunks 6502 bytes. The gates are 175 KB, 35 KB, and 12 KB. Node 24 does not print an ExperimentalWarning for `node:sqlite`; the warning hook is gone, and the server and review commands still pass `--disable-warning=ExperimentalWarning`. The 0.60 and 0.80 gates are unchanged. `npm test` (257), `npm run typecheck`, `npm run test:api` (19), `npm run test:web` (131), and `npm run test:e2e` (16) pass.

@@ -26,7 +26,8 @@ jobs:
       - run: test -f build/scripts/review.js
       - run: test -f build/review/db.js
       - name: Gzip budgets
-        run: node --input-type=module -e '
+        run: |
+          node --input-type=module <<'END'
           import { gzipSync } from "node:zlib";
           import { readdirSync, readFileSync } from "node:fs";
           import { join } from "node:path";
@@ -37,11 +38,11 @@ jobs:
           const main = sized[0];
           const analyticsBytes = sized.filter((file) => /analytics/i.test(file.name)).reduce((sum, file) => sum + file.bytes, 0);
           const reviewBytes = sized.filter((file) => /review/i.test(file.name)).reduce((sum, file) => sum + file.bytes, 0);
-          console.log(JSON.stringify({ main: main?.bytes, analytics: analyticsBytes, review: reviewBytes, files: sized }, null, 2));
+          console.log(JSON.stringify({ main: main && main.bytes, analytics: analyticsBytes, review: reviewBytes }));
           if (!main || main.bytes > 175000) throw new Error("main chunk gzip grew past 175 KB");
           if (analyticsBytes > 35000) throw new Error("analytics gzip grew past 35 KB");
           if (reviewBytes > 12000) throw new Error("review gzip grew past 12 KB");
-        '
+          END
       - run: npm audit --omit=dev --audit-level=high
 
   e2e:
