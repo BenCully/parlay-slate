@@ -25,3 +25,22 @@ export function verdictText(verdict: string) {
 export function record(row: { w: number; l: number; p: number }) {
   return `${row.w}-${row.l}-${row.p}`;
 }
+
+/** Wilson interval as whole percents, for example 62–78%. */
+export function wilson(ci: [number, number] | null) {
+  if (!ci) return null;
+  return `${Math.round(ci[0] * 100)}\u2013${Math.round(ci[1] * 100)}%`;
+}
+
+export function signedPoints(delta: number | null) {
+  if (delta == null) return '\u2014';
+  const pts = delta * 100;
+  const sign = pts > 0 ? '+' : '';
+  return `${sign}${pts.toFixed(1)}`;
+}
+
+export function tierCell(row: { hit: number | null; n: number; delta: number | null; lowSample: boolean } | undefined) {
+  if (!row) return '\u2014';
+  if (row.lowSample) return 'few';
+  return `${pct(row.hit)} (${row.n}) ${signedPoints(row.delta)}`;
+}

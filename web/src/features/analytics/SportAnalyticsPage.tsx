@@ -1,13 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { analyticsSport, analyticsTrend } from '../../app/api';
+import { analyticsCalibration, analyticsSport, analyticsTrend } from '../../app/api';
 import { EmptyState } from '../../components/EmptyState';
 import { SegmentedControl } from '../../components/SegmentedControl';
 import { Skeleton } from '../../components/Skeleton';
 import shell from '../../styles/ui.module.css';
 import { ResultsSwitch } from '../results/ResultsSwitch';
-import { pct, points, record, units, verdictText } from './analytics-format';
+import { pct, points, record, tierCell, units, verdictText } from './analytics-format';
 import styles from './analytics.module.css';
 
 const SPORTS = [
@@ -19,18 +19,80 @@ const SPORTS = [
   { value: 'f1', label: 'Formula 1' },
 ];
 
+const BUCKETS = [
+  ['heavy_fav', 'Heavy fav'],
+  ['fav', 'Fav'],
+  ['even', 'Even'],
+  ['dog', 'Dog'],
+] as const;
+
+const TIER_ORDER = ['ge90', '85to90', '80to85', 'lt80', 'none'];
+const TIER_LABEL: Record<string, string> = {
+  ge90: '0.90 and up',
+  '85to90': '0.85–0.90',
+  '80to85': '0.80–0.85',
+  lt80: 'Under 0.80',
+  none: 'No confidence',
+};
+
+const OVERVIEW_KEYS = ['from', 'to', 'model', 'promptVersion', 'markets', 'scope', 'minSample', 'groupBy', 'zone'];
+
+function allowedSearch(params: URLSearchParams) {
+  const next = new URLSearchParams();
+  for (const key of OVERVIEW_KEYS) {
+    const value = params.get(key);
+    if (value) next.set(key, value);
+  }
+  return next.toString();
+}
+
+function modelPromptNote(rows: { ci: [number, number] | null }[]) {
+  if (rows.length !== 2) return null;
+  const left = rows[0]?.ci;
+  const right = rows[1]?.ci;
+  if (!left || !right) return null;
+  if (left[0] <= right[1] && right[0] <= left[1]) return 'No clear difference';
+  return null;
+}
+
+function gapLine(report: { model: { buckets: { key: string; n: number; gap: number | null }[] }; market: { buckets: { key: string; n: number; gap: number | null }[] } }) {
+  const rows = [
+    ...report.model.buckets.map((bucket) => ({ side: 'model', ...bucket })),
+    ...report.market.buckets.map((bucket) => ({ side: 'market', ...bucket })),
+  ].filter((bucket) => bucket.gap != null && bucket.n > 0);
+  const top = rows.reduce<(typeof rows)[number] | null>((best, row) => {
+    if (!best || Math.abs(row.gap ?? 0) > Math.abs(best.gap ?? 0)) return row;
+    return best;
+  }, null);
+  if (!top || top.gap == null) return 'No calibration gap in this range.';
+  const sign = top.gap > 0 ? '+' : '';
+  return `Biggest gap: ${top.side} ${top.key}, ${sign}${(top.gap * 100).toFixed(1)} pts.`;
+}
+
 export function SportAnalyticsPage() {
   const { sportId = '' } = useParams();
   const [params] = useSearchParams();
-  const search = params.toString();
+  // league is not an allowed query key and would 400. The breakdown is data.leagues.
+  const search = allowedSearch(params);
+  const calibrationSearch = `${search ? `${search}&` : ''}sportId=${encodeURIComponent(sportId)}`;
   const [chart, setChart] = useState('chart');
   const known = SPORTS.some((sport) => sport.value === sportId);
   const sport = useQuery({ queryKey: ['analytics', 'sport', sportId, search], queryFn: () => analyticsSport(sportId, search), enabled: known });
   const trend = useQuery({ queryKey: ['analytics', 'trend', sportId, search], queryFn: () => analyticsTrend(sportId, search), enabled: known });
+  const calibration = useQuery({ queryKey: ['analytics', 'calibration', calibrationSearch], queryFn: () => analyticsCalibration(calibrationSearch), enabled: known });
   if (!known) return <EmptyState title="That sport is not on the slate." />;
   if (sport.isPending || !sport.data) return <Skeleton variant="list" label="Loading sport analytics." />;
   const data = sport.data;
   const label = SPORTS.find((item) => item.value === sportId)?.label ?? sportId;
+  const tiers: string[] = [];
+  for (const tier of TIER_ORDER) {
+    if (data.tierBucketGrid.some((row) => row.tier === tier)) tiers.push(tier);
+  }
+  for (const row of data.tierBucketGrid) {
+    if (!tiers.includes(row.tier)) tiers.push(row.tier);
+  }
+  const promptNote = modelPromptNote(data.modelPromptGrid);
+  const calibrationReport = calibration.data;
   return (
     <section className={styles.page}>
       <ResultsSwitch />
@@ -78,6 +140,92 @@ export function SportAnalyticsPage() {
           <thead><tr><th>Market</th><th>W-L-P</th><th>Hit</th><th>Units</th></tr></thead>
           <tbody>{data.markets.map((row) => <tr key={row.key}><td>{row.label}</td><td>{record(row)}</td><td>{pct(row.hit)}</td><td>{units(row.netUnits)}</td></tr>)}</tbody>
         </table>
+      </section>
+      {tiers.length ? (
+        <section aria-labelledby="tier-title">
+          <h2 id="tier-title">Tier by price</h2>
+          <div className={styles.scroll}>
+            <table className={styles.table}>
+              <thead>
+                <tr>
+                  <th>Tier</th>
+                  {BUCKETS.map(([, name]) => <th key={name}>{name}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {tiers.map((tier) => (
+                  <tr key={tier}>
+                    <th scope="row">{TIER_LABEL[tier] ?? tier}</th>
+                    {BUCKETS.map(([bucket]) => (
+                      <td key={bucket}>{tierCell(data.tierBucketGrid.find((row) => row.tier === tier && row.bucket === bucket))}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
+      <section aria-labelledby="prompt-title">
+        <h2 id="prompt-title">Model and prompt</h2>
+        {data.modelPromptGrid.length ? (
+          <div className={styles.scroll}>
+            <table className={styles.table}>
+              <thead><tr><th>Model · prompt</th><th>Record</th><th>Hit</th><th>Units</th></tr></thead>
+              <tbody>
+                {data.modelPromptGrid.map((row) => (
+                  <tr key={row.key}><td>{row.label}</td><td>{record(row)}</td><td>{pct(row.hit)}</td><td>{units(row.netUnits)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : <p>No model split in this range.</p>}
+        {promptNote ? <p>{promptNote}</p> : null}
+      </section>
+      {data.leagues.length > 1 ? (
+        <section aria-labelledby="league-title">
+          <h2 id="league-title">Leagues</h2>
+          <div className={styles.scroll}>
+            <table className={styles.table}>
+              <thead><tr><th>League</th><th>W-L-P</th><th>Hit</th><th>Units</th></tr></thead>
+              <tbody>
+                {data.leagues.map((row) => (
+                  <tr key={row.key}><td>{row.label}</td><td>{record(row)}</td><td>{pct(row.hit)}</td><td>{units(row.netUnits)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
+      <section aria-labelledby="calibration-title">
+        <h2 id="calibration-title">Calibration</h2>
+        {calibrationReport ? (
+          <figure>
+            <div className={styles.scroll}>
+              <table className={styles.table}>
+                <caption>Model buckets</caption>
+                <thead><tr><th>Bucket</th><th>n</th><th>Mean p</th><th>Hit rate</th></tr></thead>
+                <tbody>
+                  {calibrationReport.model.buckets.map((bucket) => (
+                    <tr key={`model-${bucket.key}`}><td>{bucket.key}</td><td>{bucket.n}</td><td>{pct(bucket.meanP)}</td><td>{pct(bucket.hitRate)}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className={styles.scroll}>
+              <table className={styles.table}>
+                <caption>Market buckets</caption>
+                <thead><tr><th>Bucket</th><th>n</th><th>Mean p</th><th>Hit rate</th></tr></thead>
+                <tbody>
+                  {calibrationReport.market.buckets.map((bucket) => (
+                    <tr key={`market-${bucket.key}`}><td>{bucket.key}</td><td>{bucket.n}</td><td>{pct(bucket.meanP)}</td><td>{pct(bucket.hitRate)}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <figcaption>{gapLine(calibrationReport)}</figcaption>
+          </figure>
+        ) : <p>{calibration.isPending ? 'Loading calibration.' : 'Calibration could not be loaded.'}</p>}
       </section>
       <section aria-labelledby="tags-title">
         <h2 id="tags-title">Failure tags</h2>

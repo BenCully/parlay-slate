@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { reviewLessons, reviewRuns } from '../../app/api';
+import { reviewLessons, reviewPlaybook, reviewRuns } from '../../app/api';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { Skeleton } from '../../components/Skeleton';
@@ -21,6 +22,26 @@ function apiSearch(params: URLSearchParams) {
   return next.toString();
 }
 
+const PLAYBOOK_STATUS = ['open', 'validated', 'applied', 'rejected'] as const;
+
+function playbookMarkdown(lessons: { title: string; body: string; status: string; category: string; targetArea: string; appliedRef: string | null }[]) {
+  const lines = ['# Playbook', ''];
+  for (const status of PLAYBOOK_STATUS) {
+    lines.push(`## ${status[0]!.toUpperCase()}${status.slice(1)}`, '');
+    const rows = lessons.filter((lesson) => lesson.status === status);
+    if (!rows.length) {
+      lines.push('None.', '');
+      continue;
+    }
+    for (const lesson of rows) {
+      lines.push(`### ${lesson.title}`, '', lesson.body, '', `Category: ${lesson.category}. Target: ${lesson.targetArea}.`);
+      if (lesson.appliedRef) lines.push(`Applied: ${lesson.appliedRef}.`);
+      lines.push('');
+    }
+  }
+  return `${lines.join('\n')}\n`;
+}
+
 function gradeLabel(state: string) {
   if (state === 'graded') return 'Graded';
   if (state === 'partial') return 'Partial';
@@ -33,8 +54,28 @@ export function ReviewPage() {
   const view = params.get('view') === 'playbook' ? 'playbook' : 'runs';
   const runs = useQuery({ queryKey: ['review', 'runs', apiSearch(params)], queryFn: () => reviewRuns(apiSearch(params)) });
   const lessons = useQuery({ queryKey: ['review', 'lessons'], queryFn: reviewLessons, enabled: view === 'playbook' });
+  const [exportNote, setExportNote] = useState('');
   const tag = params.get('tag');
   const rows = (runs.data?.runs ?? []).filter((run) => !tag || run.topTags.includes(tag));
+
+  async function exportPlaybook() {
+    setExportNote('');
+    try {
+      const book = await reviewPlaybook();
+      const blob = new Blob([playbookMarkdown(book.lessons)], { type: 'text/markdown' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'PLAYBOOK.md';
+      document.body.append(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setExportNote('Playbook downloaded.');
+    } catch {
+      setExportNote('The playbook could not be downloaded.');
+    }
+  }
 
   return (
     <section className={styles.page}>
@@ -78,7 +119,8 @@ export function ReviewPage() {
             {(lessons.data?.lessons ?? []).map((lesson) => <LessonCard key={lesson.lessonId} lesson={lesson} />)}
           </div>
           {lessons.data && !lessons.data.lessons.length ? <EmptyState title="No lessons yet."><p>Track a tag from a run review.</p></EmptyState> : null}
-          <Button variant="ghost" onClick={() => { /* exported from the cards */ }}>Export playbook</Button>
+          <Button variant="ghost" onClick={() => { void exportPlaybook(); }}>Export playbook</Button>
+          {exportNote ? <p>{exportNote}</p> : null}
         </section>
       )}
     </section>

@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-13T10:11:54Z
+
+Sport cards show the Wilson interval beside the hit ratio, the average American price, Brier against the market, and the weekly units sparkline. Verify confidence is not a win probability. The gate lens lists Take, Lean, Pass, and Dropped, plus the 0.75, 0.80, 0.85, and 0.90 cutoffs. The banner still says the 0.80 gate is unchanged. A sport page shows the tier-by-price grid, model and prompt rows, the league breakdown, and calibration tables. League stays off the query string. Export playbook downloads the lessons as markdown. The 0.60 and 0.80 gates are unchanged. `npm run test:web` (128), `npm run typecheck`, and `npm run test:api` (18) pass.
+
 ## 2026-12-13T10:02:40Z
 
 Analytics reads the graded legs by sport. Hit ratio, the Wilson interval, the beat-the-market delta, ROI, and Brier stay in `review/metrics.ts`. Odds buckets stay on vig-included implied probability. Migration `3_analytics` adds `analytics_leg_facts`, `analytics_parlay_facts`, `analytics_daily`, and `analytics_meta`. It does not create `diagnostic_tag_legs` again. Facts refresh on import, on a new Layer A post-mortem, and from `npm run review -- rebuild-analytics`. The page is read-only. The gate lens says the 0.80 gate is unchanged. A cross-sport parlay row stays visible and says there are none until a ticket spans sports. `npm test` (254), `npm run typecheck`, `npm run test:api` (18), `npm run test:web` (125), `npm run test:e2e` (16), and `npm run build:web` pass.

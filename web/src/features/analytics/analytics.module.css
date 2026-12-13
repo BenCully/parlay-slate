@@ -36,6 +36,10 @@
   overflow-wrap: anywhere;
 }
 .hit { margin: 0; font-size: 32px; font-variant-numeric: tabular-nums; }
+.ci { font-size: 0.45em; color: var(--muted); }
+.spark { display: block; width: 60px; height: 20px; }
+.scroll { min-width: 0; max-width: 100%; overflow-x: auto; }
+.table caption { padding: 8px; font-weight: 600; text-align: left; }
 .muted { opacity: 0.72; }
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
 .tile { min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--panel); }

@@ -209,6 +209,10 @@ export function reviewLessons() {
   return apiGet<{ lessons: LessonDto[] }>('/api/v1/review/lessons');
 }
 
+export function reviewPlaybook() {
+  return apiGet<{ lessons: LessonDto[] }>('/api/v1/review/playbook');
+}
+
 export function createReviewLesson(body: { title: string; body: string; category: string; targetArea: string; scope?: Record<string, string>; runId?: string; origin?: string }) {
   return apiPost<LessonDto>('/api/v1/review/lessons', body);
 }
