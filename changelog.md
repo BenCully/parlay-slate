@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-13T10:16:31Z
+
+A cancelled run stays on the empty board. Refreshing the run summary after Cancel no longer puts "Analysis is running" back on the screen, and the note says the run was cancelled. `npm run test:e2e` (16) and the slate component tests pass.
+
 ## 2026-12-13T10:11:54Z
 
 Sport cards show the Wilson interval beside the hit ratio, the average American price, Brier against the market, and the weekly units sparkline. Verify confidence is not a win probability. The gate lens lists Take, Lean, Pass, and Dropped, plus the 0.75, 0.80, 0.85, and 0.90 cutoffs. The banner still says the 0.80 gate is unchanged. A sport page shows the tier-by-price grid, model and prompt rows, the league breakdown, and calibration tables. League stays off the query string. Export playbook downloads the lessons as markdown. The 0.60 and 0.80 gates are unchanged. `npm run test:web` (128), `npm run typecheck`, and `npm run test:api` (18) pass.

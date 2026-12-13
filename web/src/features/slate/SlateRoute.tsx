@@ -134,9 +134,12 @@ export function SlateRoute({ runId, serverTime, showAllRuns = false }: { runId: 
   const runStatus = summary.data?.status ?? '';
   const slateLive = query.data?.status === 'starting' || query.data?.status === 'running' || query.data?.status === 'cancelling';
   const hardSlateError = query.error instanceof ApiError && !slateNotReady(query.error);
+  const terminal = Boolean(summary.data && !LIVE.has(summary.data.status));
   // A refetch clears the slate error until it settles, so the wait reads the run
   // summary instead; otherwise the skeleton flashes over the panel every poll.
-  const working = !query.data && !hardSlateError && (summary.isFetching || LIVE.has(runStatus));
+  // A finished status stays on the empty state. Cancel invalidates the summary,
+  // and that refetch must not put "Analysis is running" back on the screen.
+  const working = !query.data && !hardSlateError && !terminal && (summary.isFetching || LIVE.has(runStatus));
   const events = useRunEvents(runId, (slateLive || LIVE.has(runStatus) || pendingBoard) && RUN_ID.test(runId));
   const cancel = useMutation({
     mutationFn: () => cancelRun(runId),
@@ -219,23 +222,15 @@ export function SlateRoute({ runId, serverTime, showAllRuns = false }: { runId: 
   };
 
   if (!knownId) return <RunNotFound />;
-  if (working || (pendingBoard && query.isFetching)) {
-    return withIndex(
-      <RunLoading
-        status={runStatus || 'starting'}
-        progress={events.progress}
-        disconnected={events.disconnected}
-        cancelPending={cancel.isPending}
-        cancelError={cancelError}
-        onCancel={onCancel}
-      />,
-    );
-  }
-  if (query.isPending) return withIndex(<Skeleton variant="slate" label="Loading the saved slate." />);
   if (pendingBoard && summary.data && !LIVE.has(summary.data.status)) {
-    const note = events.progress.message && events.progress.message !== 'Waiting for progress.'
-      ? events.progress.message
+    const statusNote = summary.data.status === 'cancelled'
+      ? 'The run was cancelled.'
       : `The run ${summary.data.status}.`;
+    const note = summary.data.status === 'cancelled'
+      ? statusNote
+      : events.progress.message && events.progress.message !== 'Waiting for progress.'
+        ? events.progress.message
+        : statusNote;
     return withIndex(
       <EmptyState
         title="This run finished without a board."
@@ -251,6 +246,19 @@ export function SlateRoute({ runId, serverTime, showAllRuns = false }: { runId: 
       </EmptyState>,
     );
   }
+  if (working || (pendingBoard && query.isFetching)) {
+    return withIndex(
+      <RunLoading
+        status={runStatus || 'starting'}
+        progress={events.progress}
+        disconnected={events.disconnected}
+        cancelPending={cancel.isPending}
+        cancelError={cancelError}
+        onCancel={onCancel}
+      />,
+    );
+  }
+  if (query.isPending) return withIndex(<Skeleton variant="slate" label="Loading the saved slate." />);
   if (query.error instanceof ApiError && query.error.code === 'SAVED_DATA_INVALID') {
     return withIndex(<p className={shell.error} role="alert">This saved file is corrupt and was not shown as a slate.</p>);
   }
