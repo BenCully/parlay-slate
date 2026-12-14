@@ -2,6 +2,18 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-14T00:22:00Z
+
+Jev verify for a Games board now sends one game's claims in each request. Prompt version is 3. The questions are the same. Tail-Jev still asks one claim at a time. Props stay in batches of 50. The gate numbers are unchanged. `npm test` (274 pass, 2 todo) and `npm run typecheck` pass.
+
+## 2026-12-14T00:17:08Z
+
+Added `shared/risk.ts` as the single source of the gates. A risk level is a whole number from 0 to 100, and `assertPolicyWithinBounds` rejects anything outside the fixed bounds. The CLI, the TUI, and the web form cannot set a level other than the default yet. Risk 50 reproduces the previous gates exactly: favorite 0.60, rerank 0.60 and top 8, verify 0.80, 2- and 3-leg tickets, top 10, and a 3-game prop sample. AGENTS.md now says a gate moves only through the level the user chooses, inside the bounds, and every run records its gates. Near-even games keep only their favorite. The -160/-155 test game drops the away leg because both prices clear 0.60. The gate numbers at risk 50 are unchanged. `npm test` (273 pass, 2 todo) and `npm run typecheck` pass.
+
+## 2026-12-13T23:54:41Z
+
+Jev verify now gates on the chosen option's probability, the same as Tail-Jev. Before, model=jev gated on the provider's separate confidence field. That value is now kept in providerConfidence. No gate value changed: the 0.60 favorite gate, the 0.60 and top 8 rerank, and the 0.80 verify gate stay. A local read of the 3 `runs/history/*/slate.json` files and the 10 `snapshots/*.json` files found 1085 decision objects with a verdict: 1076 in history and 9 in `snapshots/2026-12-01-jev.json`. The other snapshot files had none. All 1085 have a numeric confidence. None have a probabilities field, so none have both confidence and probabilities[verdict], and the historical difference was not counted. `npm test` (259) and `npm run typecheck` pass.
+
 ## 2026-12-13T18:26:50Z
 
 The gzip budget step is a shell heredoc. The previous one-line `node -e` script was invalid workflow YAML, so the Check workflow failed before any job started. The 0.60 and 0.80 gates are unchanged.

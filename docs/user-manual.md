@@ -4,6 +4,8 @@ Parlay Slate finds 2-leg and 3-leg moneyline parlays for the NFL, NCAA football,
 
 Prices come from FanDuel, DraftKings, BetMGM, and Caesars. The slate keeps a moneyline when the book already prices that side at 60% or better. It writes a short brief from ESPN, then asks a decision model whether the brief supports the pick. The default model is [jev-recipes](https://github.com/agencyenterprise/jev-recipes) on TypeSafe. `model=tail-jev` asks Autojev on the tailnet instead.
 
+Every gate number in this manual (60%, 0.60, 0.80, the top 8, 2- and 3-leg tickets, the top 10) is the value at the default risk level, 50. A run can use another level; the Risk section explains how.
+
 The pictures in this manual are saved slates, opened with `npm run view` and `npm run compare`. Those commands do not call a book, ESPN, or a decision model. A slate keeps the slip text it stored. Slips saved before the Lean wording still say `Take` for a supported pick under 0.80. A run today says `Lean` for that pick.
 
 ## Install
@@ -148,12 +150,12 @@ Before the screen, the terminal prints each league, the board title, `Checking N
 
 ## How a game row is decided
 
-A moneyline stays on the board when its implied win probability is at least 0.60. That is about -150. The 0.60 gate reads the posted price, vig included, so a closer price such as -148 stays off.
+A moneyline stays on the board when its implied win probability is at least the favorite floor, 0.60 at the default risk level. That is about -150. The floor reads the posted price, vig included, so a closer price such as -148 stays off at the default.
 
 The model then answers two questions.
 
 1. Rerank keeps up to 8 favorites with relevance at least 0.60. The NFL asks which NFL team is very likely to win. NCAA asks the same about a college team. Soccer asks which team is very likely to win the match. The NHL, NBA, and MLB ask which team in that league is very likely to win the game. NCAA men's and women's basketball, and NCAA men's and women's hockey, ask the same about that college team. Formula 1 asks which driver is very likely to win the race, finish top 2, or finish on the podium. A favorite under that cutoff, or outside the top 8, is `Dropped`. The Decision cell includes the relevance.
-2. Verify reads the brief. The leg is ready for a ticket when the verdict supports the pick and the confidence is at least 0.80. On Autojev that confidence is the probability of the chosen verdict, not a separate confidence field on the response.
+2. Verify reads the brief. The leg is ready for a ticket when the verdict supports the pick and the confidence is at least the verify gate (0.80 at the default risk level). On Autojev that confidence is the probability of the chosen verdict, not a separate confidence field on the response.
 
 A missing score or a missing verify result is `No call`. It is not a failed gate.
 
@@ -178,13 +180,13 @@ La Liga on 2026-11-20 has five favorites at 60% or better. Real Madrid is Ready 
 
 ## Tickets
 
-Scroll to the bottom of a Games page. When at least two moneylines cleared 0.80, a second table lists the tickets.
+Scroll to the bottom of a Games page. When at least two moneylines cleared the verify gate, a second table lists the tickets.
 
 ![The La Liga ticket table for 2026-11-15. Hit 74.3%, payout 1.35x, ticket Real Madrid -600 plus Barcelona -650.](screenshots/la-liga-ticket.png)
 
 Hit is the product of the moneyline implied probabilities. Payout is the decimal-odds product. This slate has one ticket, `Real Madrid -600 + Barcelona -650`, at 74.3% and 1.35x. The comment names the teams that cleared 0.80. Legs never share a game. The table keeps 2-leg and 3-leg parlays, the top 10 by hit rate. Spreads, totals, and props are not legs.
 
-Fewer than two cleared legs prints `No parlay. A ticket needs two legs the brief supports at 0.80 or better.` No favorite at 60% prints `No qualifying legs.`
+Fewer than two cleared legs prints `No parlay. A ticket needs two legs the brief supports at 0.80 or better.` at the default risk level; at another level the run's own verify gate replaces 0.80. No favorite at the favorite floor (60% by default) prints `No qualifying legs.`
 
 The note under the 2026-11-15 board says the prices came from the odds cache and that the replay kept games that have since kicked off. That save has five soccer leagues. A current run adds Ligue 1 after Bundesliga, as the 2026-11-20 La Liga picture shows, and MLS after Ligue 1.
 
@@ -218,7 +220,7 @@ This saved day has no driver at 60% or better, so the page says `No qualifying l
 
 Decision columns sit side by side, then Agree and Slips. Agree is Agreed when both slip strings match, including when both say Pass. It is Disagreed when the slips differ or one side has no row. On this page, 21 rows agree and 9 disagree. The Bills moneyline is one disagreement: Jev is Review 0.37 and Pass, and Tail-Jev is Review 0.65 and `Take Bills -15000`. The Jaguars moneyline agrees, so the slip is shown once. The same Agree column is on Props and on the ticket table. A ticket row agrees when both models include that ticket.
 
-Both models keep the 0.60 rerank gate and the 0.80 verify gate. The `Take` slips in this picture are the text stored on that day. A run today says `Lean` when the support is under 0.80.
+Both models use the same gates at the same risk level: 0.60 rerank and 0.80 verify at the default. The `Take` slips in this picture are the text stored on that day. A run today says `Lean` when the support is under the verify gate.
 
 ## Which games are included
 

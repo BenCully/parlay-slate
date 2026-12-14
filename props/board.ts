@@ -13,8 +13,10 @@ import { DECISION_PROMPT_VERSION, decisionModel } from '../decisions/judge.js';
 import type { DecisionAction, SavedDecision, SavedTeamMark, SourceCoverage } from '../shared/saved-slate.js';
 import { kickoffCell } from '../slate/window.js';
 import type { PlayerRef } from '../espn/players.js';
+import { LEGACY_POLICY, type GatePolicy } from '../shared/risk.js';
+import { formatGate } from '../slate/gate-copy.js';
 
-const VERIFY_MIN = 0.8;
+// The gates live in shared/risk.ts. Do not copy a number here.
 
 export type YesCopy = {
   slip: (who: string, price: string) => string;
@@ -251,6 +253,7 @@ function mix(text: string) {
 
 export function pickExtra<T extends { implied: number; market: string; player: string }>(team: string, options: T[]): T | null {
   if (!options.length) return null;
+  // Prop pick floor stays 0.60. Props are not ticket legs, so this is not a risk knob.
   const likely = options
     .filter((option) => option.implied >= 0.6)
     .sort((a, b) => b.implied - a.implied || a.market.localeCompare(b.market) || a.player.localeCompare(b.player));
@@ -267,6 +270,7 @@ export function pickLayeredExtra<T extends { implied: number; market: string; pl
   for (let index = 0; index < tiers.length; index++) {
     const tier = tiers[index];
     if (!tier?.length) continue;
+    // Prop pick floor stays 0.60. Props are not ticket legs, so this is not a risk knob.
     const likely = tier.filter((option) => option.implied >= 0.6);
     if (likely.length) return pickExtra(team, likely);
     if (index === tiers.length - 1) return pickExtra(team, tier);
@@ -326,19 +330,20 @@ function support(check: PropCheck) {
   return check.probabilities?.supported ?? check.confidence;
 }
 
-function sideLabel(check: PropCheck | undefined) {
+function sideLabel(check: PropCheck | undefined, policy: GatePolicy = LEGACY_POLICY) {
   if (!check) return 'No call';
-  const confidence = formatConfidence(check.confidence);
+  const confidence = formatConfidence(check.confidence, policy);
   if (check.verdict === 'supported' && check.status === 'ready') return `Take ${confidence}`;
   if (check.verdict === 'supported') return `Lean ${confidence}`;
   return `Pass ${confidence}`;
 }
 
-function gateSentence(check: PropCheck | undefined, thing: string) {
+function gateSentence(check: PropCheck | undefined, thing: string, policy: GatePolicy = LEGACY_POLICY) {
   if (!check) return 'Verify did not return a decision.';
-  const confidence = formatConfidence(check.confidence);
-  if (check.verdict === 'supported' && check.status === 'ready') return `Verify supports the ${thing} at ${confidence}, which clears 0.80.`;
-  if (check.verdict === 'supported') return `Verify leans toward the ${thing} at ${confidence}, short of 0.80.`;
+  const confidence = formatConfidence(check.confidence, policy);
+  const gate = formatGate(policy.verifyMin);
+  if (check.verdict === 'supported' && check.status === 'ready') return `Verify supports the ${thing} at ${confidence}, which clears ${gate}.`;
+  if (check.verdict === 'supported') return `Verify leans toward the ${thing} at ${confidence}, short of ${gate}.`;
   if (check.verdict === 'contradicted') return `Verify says the log cuts against the ${thing} at ${confidence}.`;
   return `Verify says the log does not establish the ${thing} at ${confidence}.`;
 }
@@ -361,7 +366,7 @@ function thingFor(info: MarketInfo, side: SideName) {
   return `${side.toLowerCase()} ${info.label.toLowerCase()}`;
 }
 
-export async function loadPropBoard(games: SlateGame[], profile: PropProfile) {
+export async function loadPropBoard(games: SlateGame[], profile: PropProfile, policy: GatePolicy = LEGACY_POLICY) {
   const notes: string[] = [];
   let remaining: number | null = null;
   let cachedGames = 0;
@@ -372,7 +377,7 @@ export async function loadPropBoard(games: SlateGame[], profile: PropProfile) {
       remaining,
       claimOf: new Map<string, string>(),
       async finish(_checks: Array<PropCheck & { id: string }>, problem?: string) {
-        return finishBoard([], new Map(), problem ? [problem, 'No upcoming games to price.'] : ['No upcoming games to price.'], profile, new Map(), new Map());
+        return finishBoard([], new Map(), problem ? [problem, 'No upcoming games to price.'] : ['No upcoming games to price.'], profile, new Map(), new Map(), undefined, policy);
       },
     };
   }
@@ -477,7 +482,7 @@ export async function loadPropBoard(games: SlateGame[], profile: PropProfile) {
       const coverage = reads.length
         ? buildCoverage({ configured: oddsSource(), used: used ?? oddsSource(), reads, at })
         : undefined;
-      return finishBoard(built, verdicts, problem ? [problem, ...notes] : notes, profile, shorts, claimOf, coverage);
+      return finishBoard(built, verdicts, problem ? [problem, ...notes] : notes, profile, shorts, claimOf, coverage, policy);
     },
   };
 }
@@ -748,10 +753,11 @@ async function finishBoard(
   shorts: Map<string, string>,
   claimOf: Map<string, string>,
   coverage?: SourceCoverage,
+  policy: GatePolicy = LEGACY_POLICY,
 ) {
-  const rows = groups.map((group) => group.map((row) => paint(row, verdicts, shorts)));
+  const rows = groups.map((group) => group.map((row) => paint(row, verdicts, shorts, policy)));
   const marks = await propMarks(groups, profile);
-  const decisions = groups.flat().map((row) => propDecision(row, verdicts, shorts, marks, profile, claimOf));
+  const decisions = groups.flat().map((row) => propDecision(row, verdicts, shorts, marks, profile, claimOf, policy));
   const extra = notes.filter(Boolean);
   return {
     title: profile.title,
@@ -774,9 +780,9 @@ async function propMarks(groups: Built[][], profile: PropProfile) {
   return marks;
 }
 
-function sampleSentence(games: number) {
+function sampleSentence(games: number, sampleMin = LEGACY_POLICY.propMinSampleGames) {
   const word = games === 1 ? 'game' : 'games';
-  return `Only ${games} prior ${word} in the ESPN log; a take needs at least ${PROP_MIN_SAMPLE_GAMES}, so this is a lean.`;
+  return `Only ${games} prior ${word} in the ESPN log; a take needs at least ${sampleMin}, so this is a lean.`;
 }
 
 /** A supported verify at 0.80 stays a lean when the log is shorter than the sample gate.
@@ -788,10 +794,12 @@ export function applySampleGate(input: {
   slip: string;
   eligibility: string;
   comment: string;
+  sampleMin?: number;
 }) {
   const games = input.sampleGames;
-  if (games == null || games <= 0 || games >= PROP_MIN_SAMPLE_GAMES || input.action !== 'take') return input;
-  const sentence = sampleSentence(games);
+  const sampleMin = input.sampleMin ?? LEGACY_POLICY.propMinSampleGames;
+  if (games == null || games <= 0 || games >= sampleMin || input.action !== 'take') return input;
+  const sentence = sampleSentence(games, sampleMin);
   const label = /^Lean\b/.test(input.label) ? input.label : input.label.replace(/^Take\b/, 'Lean').replace(/^Ready\b/, 'Lean');
   const slip = /^Lean\b/.test(input.slip) ? input.slip : input.slip.replace(/^Take\b/, 'Lean');
   return {
@@ -811,16 +819,17 @@ function propDecision(
   marks: Map<string, SavedTeamMark>,
   profile: PropProfile,
   claimOf: Map<string, string>,
+  policy: GatePolicy = LEGACY_POLICY,
 ): SavedDecision {
-  const painted = paint(row, verdicts, shorts);
+  const painted = paint(row, verdicts, shorts, policy);
   const team = shorts.get(row.team) ?? nick(row.team);
-  // Props skip rerank, so the rerank gates do not apply. The 0.80 verify gate does.
+  // Props skip rerank, so the rerank gates do not apply. The verify gate does.
   const prov = {
     sport: profile.sport,
     league: null as string | null,
     provider: decisionModel(),
     promptVersion: DECISION_PROMPT_VERSION,
-    gates: { rerankMin: null, topK: null, verifyMin: VERIFY_MIN },
+    gates: { rerankMin: null, topK: null, verifyMin: policy.verifyMin },
     quoteAt: row.quote.at,
     quoteState: row.quote.state,
   };
@@ -891,10 +900,11 @@ function propDecision(
   const observedAt = chosenBrief.observedAt;
   const gated = applySampleGate({
     sampleGames: chosenBrief.sampleGames,
+    sampleMin: policy.propMinSampleGames,
     action: active ? actionFromVerdict(active.verdict, active.status, false, false, false) : 'no-call',
     label: painted[4] ?? 'No call',
     slip: painted[5] ?? 'Pass',
-    eligibility: gateSentence(active, thingFor(row.info, side)),
+    eligibility: gateSentence(active, thingFor(row.info, side), policy),
     comment: painted[6] ?? '',
   });
   return decisionRecord({
@@ -945,7 +955,7 @@ function markFields(marks: Map<string, SavedTeamMark>, team: string, opponent: s
   };
 }
 
-function paint(row: Built, verdicts: Map<string, PropCheck>, shorts: Map<string, string>): string[] {
+function paint(row: Built, verdicts: Map<string, PropCheck>, shorts: Map<string, string>, policy: GatePolicy = LEGACY_POLICY): string[] {
   const team = shorts.get(row.team) ?? nick(row.team);
   const when = kickoffCell(row.commence);
   if (row.kind === 'missing') return [team, when, '', row.label, 'No line', 'Pass', row.reason];
@@ -959,11 +969,12 @@ function paint(row: Built, verdicts: Map<string, PropCheck>, shorts: Map<string,
     const brief = underWins ? row.underBrief : row.overBrief;
     const gated = applySampleGate({
       sampleGames: brief.sampleGames,
+      sampleMin: policy.propMinSampleGames,
       action: check ? actionFromVerdict(check.verdict, check.status, false, false, false) : 'no-call',
-      label: sideLabel(check),
+      label: sideLabel(check, policy),
       slip: slipText(row.player.name, row.info, side, row.point, price, check),
       eligibility: '',
-      comment: comment(row, side, row.point, price, check, false, brief.blurb, shorts),
+      comment: comment(row, side, row.point, price, check, false, brief.blurb, shorts, policy),
     });
     return [
       team,
@@ -979,11 +990,12 @@ function paint(row: Built, verdicts: Map<string, PropCheck>, shorts: Map<string,
   const chance = row.extra ? ` Priced at ${(row.implied * 100).toFixed(1)}%, the extra stat for the ${team}.` : '';
   const gated = applySampleGate({
     sampleGames: row.brief.sampleGames,
+    sampleMin: policy.propMinSampleGames,
     action: check ? actionFromVerdict(check.verdict, check.status, false, false, false) : 'no-call',
-    label: sideLabel(check),
+    label: sideLabel(check, policy),
     slip: slipText(row.player.name, row.info, row.side, row.point, row.price, check),
     eligibility: '',
-    comment: `${comment(row, row.side, row.point, row.price, check, row.extra, row.brief.blurb, shorts)}${chance}`,
+    comment: `${comment(row, row.side, row.point, row.price, check, row.extra, row.brief.blurb, shorts, policy)}${chance}`,
   });
   return [
     team,
@@ -996,11 +1008,11 @@ function paint(row: Built, verdicts: Map<string, PropCheck>, shorts: Map<string,
   ];
 }
 
-function comment(row: YardRow | SingleRow, side: SideName, point: number | null, price: number, check: PropCheck | undefined, extra: boolean, blurb: string, shorts: Map<string, string>) {
+function comment(row: YardRow | SingleRow, side: SideName, point: number | null, price: number, check: PropCheck | undefined, extra: boolean, blurb: string, shorts: Map<string, string>, policy: GatePolicy = LEGACY_POLICY) {
   const place = row.home ? 'at home' : 'on the road';
   const lead = extra ? 'Extra. ' : '';
   const opponent = shorts.get(row.opponent);
   const versus = opponent ?? `the ${nick(row.opponent)}`;
-  return `${lead}${row.player.name} (${row.player.pos || 'player'}) ${lineText(row.info.label, side, point, price)}, ${place} vs ${versus}. ${blurb} ${gateSentence(check, thingFor(row.info, side))} Line is ${row.book}.`;
+  return `${lead}${row.player.name} (${row.player.pos || 'player'}) ${lineText(row.info.label, side, point, price)}, ${place} vs ${versus}. ${blurb} ${gateSentence(check, thingFor(row.info, side), policy)} Line is ${row.book}.`;
 }
 

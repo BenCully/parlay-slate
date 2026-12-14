@@ -38,7 +38,7 @@ Parlay intelligence is the other free preview. Pasting a DraftKings, Hard Rock B
 
 A save from before this version is shown as stored text. `Take Chiefs -150` stays that sentence. The page does not invent an event id, a price, or a win probability from it. Counts that were not stored stay unknown.
 
-A slate with no ticket is a normal result. The 0.60 price gate and the 0.80 support gate are unchanged.
+A slate with no ticket is a normal result. The 0.60 price gate and the 0.80 support gate are the defaults at risk 50. The Risk control on New run is the only way to move them, and it never moves a gate to make a ticket.
 
 Review and Analytics read the local review database. Grading a finished game and fetching outcomes read ESPN only. That does not call a book, Jev, or Tail-Jev. The template critique is free. A Jev or Tail-Jev critique would spend a model call, but those providers are not configured: the buttons say "Uses tokens" and the API returns `PROVIDER_NOT_CONFIGURED` without a network call.
 
@@ -127,4 +127,4 @@ npm run build:web
 
 `npm test`, `test:api`, and `test:web` stay offline. `test:e2e` uses a fake engine so it does not call a book or a model. Playwright needs Chromium: `npx playwright install chromium`.
 
-The web UI does not change the decision gates, the markets, the book order, or the ticket rules. Those still live in the engine. A browser run uses the same engine as `npm run slate`.
+The web UI does not set the decision gates, the markets, the book order, or the ticket rules. The engine does. The one input the UI passes is the risk level, which the engine turns into gates through `shared/risk.ts`. A browser run uses the same engine as `npm run slate`.

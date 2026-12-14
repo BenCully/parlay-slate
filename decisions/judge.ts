@@ -1,8 +1,9 @@
 // model=jev uses jev-recipes (TypeSafe). model=tail-jev and model=autojev call Autojev.
 // Both keep the same 0.60 rerank and 0.80 verify gates. AUTOJEV_URL is the /v1 base.
 // Each call is one systemone question and sends AUTOJEV_API_KEY as a bearer token.
-// A noul answer is the yes probability. A choice answer includes a separate confidence
-// field; the 0.80 gate reads the chosen option's probability, not that field.
+// A noul answer is the yes probability. Both models gate on probabilities[verdict],
+// the chosen option's probability. The provider's own confidence is stored as
+// providerConfidence and is not the gate.
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { info, linkedTimeout, problem as reportProblem, rethrowIfStopped, throwIfStopped } from '../core/progress.js';
@@ -77,10 +78,10 @@ const VERIFY_CRITERIA: Record<Verdict, string> = {
 
 const VERDICTS = ['supported', 'contradicted', 'unsupported'] as const;
 
-/** Bumped when the rerank or verify questions, criteria, or evidence rules change.
- *  R01 removed the asserted outcome from the evidence, so decisions made on an
- *  earlier prompt cannot be reused (R13/R19). */
-export const DECISION_PROMPT_VERSION = '2';
+/** Bumped when the rerank or verify questions, criteria, evidence rules, or
+ *  request shape change. Version 3 sends one game's claims per verify request.
+ *  The question text is unchanged. */
+export const DECISION_PROMPT_VERSION = '3';
 
 export type DecisionUsage = { inputTokens: number | null; outputTokens: number | null };
 
@@ -354,7 +355,10 @@ export async function rerank(input: {
   };
 }
 
-export async function verify(input: { claims: Claim[]; minConfidence: number }): Promise<{
+export async function verify(
+  input: { claims: Claim[]; minConfidence: number },
+  deps?: { client?: { systemOne: (request: unknown, options?: unknown) => PromiseLike<unknown> } },
+): Promise<{
   checks: {
     id: string;
     verdict: Verdict;
@@ -373,15 +377,30 @@ export async function verify(input: { claims: Claim[]; minConfidence: number }):
     assertBreakerClosed();
     const started = Date.now();
     try {
-      const result = await jevVerify(input, jevCall());
-      noteDecisionSuccess();
+      const result = await jevVerify(input, deps?.client ? { client: deps.client } : jevCall());
+      // jev-recipes stores the provider's confidence on check.confidence and
+      // sets status from that field. Gate on probabilities[verdict] instead.
       const meta = {
         providerModel: typeof result.model === 'string' ? result.model : null,
         usage: usageOf(result.usage),
-        providerConfidence: null,
         executionMs: Date.now() - started,
       };
-      return { checks: result.checks.map((check) => ({ ...check, ...meta })) };
+      const checks = result.checks.map((check) => {
+        const confidence = chosenVerdictProbability(check.probabilities, check.verdict);
+        return {
+          id: check.id,
+          verdict: check.verdict,
+          confidence,
+          status: confidence >= input.minConfidence ? 'ready' as const : 'review' as const,
+          probabilities: check.probabilities,
+          providerModel: meta.providerModel,
+          usage: meta.usage,
+          providerConfidence: check.confidence,
+          executionMs: meta.executionMs,
+        };
+      });
+      noteDecisionSuccess();
+      return { checks };
     } catch (error) {
       rethrowIfStopped(error);
       noteDecisionFailure(error, 'The decision check failed.');
@@ -454,6 +473,14 @@ export async function verify(input: { claims: Claim[]; minConfidence: number }):
   }
   const problem = joinProblems(problems);
   return { checks, ...(problem ? { problem } : {}), ...(stopped ? { stopped } : {}) };
+}
+
+function chosenVerdictProbability(probabilities: Partial<Record<string, number>> | null | undefined, verdict: string) {
+  const confidence = probabilities?.[verdict];
+  if (typeof confidence !== 'number' || !Number.isFinite(confidence)) {
+    throw new Error('Jev verify did not include a finite probability for the chosen verdict.');
+  }
+  return confidence;
 }
 
 async function autojevConfig() {

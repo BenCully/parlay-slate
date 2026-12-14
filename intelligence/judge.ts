@@ -1,8 +1,10 @@
-// One systemOne call per leg. The 0.80 supported bar matches the slate verify gate.
+// One systemOne call per leg. The take bar is LEGACY_POLICY.verifyMin (0.80).
+// Intelligence does not follow the run's risk level.
 // model=jev uses TypeSafe. model=tail-jev posts the same questions to Autojev.
 import { choice, score, TypeSafeClient } from '@typesafe-ai/sdk';
 import { assertTailnetBase } from '../decisions/judge.js';
 import type { AnalyzedLegDto } from '../shared/contracts.js';
+import { LEGACY_POLICY } from '../shared/risk.js';
 import { judgeState, type LegFacts } from './evidence.js';
 
 function noRedirect(input: string, init?: RequestInit) {
@@ -150,7 +152,7 @@ export function judgementFrom(response: JudgeAnswer): LegJudgement {
 
 function gradeFrom(verdict: Verdict | null, confidence: number | null): LegJudgement['grade'] {
   if (!verdict || confidence == null) return 'no-call';
-  if (verdict === 'supported' && confidence >= 0.8) return 'take';
+  if (verdict === 'supported' && confidence >= LEGACY_POLICY.verifyMin) return 'take';
   if (verdict === 'supported') return 'lean';
   if (verdict === 'contradicted') return 'fade';
   return 'pass';

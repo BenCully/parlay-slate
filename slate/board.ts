@@ -15,11 +15,10 @@ import { f1MarketKey } from '../sports/formula1/market.js';
 import { actionFromVerdict, decisionRecord, ticketRecord } from './records.js';
 import { paceMoneylineCall, paceTotalCall, seasonYearOf, slatePaceCost, type PaceMoneylineCall, type PaceTable } from '../sports/football/pace.js';
 import { PACE_TICKET_ASSUMPTION, paceMoneylineSentence, paceTicketSentence, paceTotalSentence } from '../sports/football/pace-copy.js';
+import { LEGACY_POLICY, type GatePolicy } from '../shared/risk.js';
+import { formatAtGate, formatGate, formatPercent } from './gate-copy.js';
 
-const MIN_IMPLIED = 0.6;
-const RERANK_TOP_K = 8;
-const RERANK_MIN = 0.6;
-const VERIFY_MIN = 0.8;
+// The gates live in shared/risk.ts. Do not copy a number here.
 
 type Quote = { point: number; price: number };
 
@@ -241,40 +240,35 @@ export type Judgment =
   | { kind: 'missed'; stage: 'rerank' | 'verify' }
   | { kind: 'checked'; verdict: 'supported' | 'contradicted' | 'unsupported'; confidence: number; status: 'ready' | 'review' };
 
-/** Two decimals, unless rounding would move the score across the 0.60 gate. */
-export function formatRelevance(value: number) {
-  const text = value.toFixed(2);
-  const shown = Number(text);
-  if ((shown >= RERANK_MIN && value < RERANK_MIN) || (shown < RERANK_MIN && value >= RERANK_MIN)) return value.toFixed(3);
-  return text;
+/** Two decimals, unless rounding would move the score across the rerank gate. */
+export function formatRelevance(value: number, policy: GatePolicy = LEGACY_POLICY) {
+  return formatAtGate(value, policy.rerankMin);
 }
 
-export function droppedCall(relevance: number | null, reason: DropReason, thing = 'win') {
+export function droppedCall(relevance: number | null, reason: DropReason, thing = 'win', policy: GatePolicy = LEGACY_POLICY) {
+  const floor = formatGate(policy.rerankMin);
   if (reason === 'cap' && relevance != null) {
-    return `Rerank scored the brief at ${formatRelevance(relevance)}, which clears 0.60, but only the top ${RERANK_TOP_K} briefs are checked. Left out.`;
+    return `Rerank scored the brief at ${formatRelevance(relevance, policy)}, which clears ${floor}, but only the top ${policy.rerankTopK} briefs are checked. Left out.`;
   }
-  if (relevance == null) return `Rerank scored the brief under 0.60, so the ${thing} was never checked. Left out.`;
-  return `Rerank scored the brief at ${formatRelevance(relevance)}, under 0.60, so the ${thing} was never checked. Left out.`;
+  if (relevance == null) return `Rerank scored the brief under ${floor}, so the ${thing} was never checked. Left out.`;
+  return `Rerank scored the brief at ${formatRelevance(relevance, policy)}, under ${floor}, so the ${thing} was never checked. Left out.`;
 }
 
-/** Two decimals, unless rounding would move the score across the 0.80 gate
+/** Two decimals, unless rounding would move the score across the verify gate
  *  and the label would contradict the Take/Lean verb. */
-export function formatConfidence(value: number) {
-  const text = value.toFixed(2);
-  const shown = Number(text);
-  if ((shown >= VERIFY_MIN && value < VERIFY_MIN) || (shown < VERIFY_MIN && value >= VERIFY_MIN)) return value.toFixed(3);
-  return text;
+export function formatConfidence(value: number, policy: GatePolicy = LEGACY_POLICY) {
+  return formatAtGate(value, policy.verifyMin);
 }
 
 /** The Decision label reads the verdict first. An unsupported or contradicted
  *  check is a Pass at any confidence; only supported verdicts can say Take
  *  (0.80 cleared) or Lean (short of it). */
-function decisionLabel(judgment: Judgment) {
+function decisionLabel(judgment: Judgment, policy: GatePolicy = LEGACY_POLICY) {
   if (judgment.kind === 'missed') return 'No call';
   if (judgment.kind === 'dropped') {
-    return judgment.relevance == null ? 'Dropped' : `Dropped ${formatRelevance(judgment.relevance)}`;
+    return judgment.relevance == null ? 'Dropped' : `Dropped ${formatRelevance(judgment.relevance, policy)}`;
   }
-  const confidence = formatConfidence(judgment.confidence);
+  const confidence = formatConfidence(judgment.confidence, policy);
   if (judgment.verdict !== 'supported') return `Pass ${confidence}`;
   return `${judgment.status === 'ready' ? 'Take' : 'Lean'} ${confidence}`;
 }
@@ -333,16 +327,17 @@ type Check = {
   executionMs?: number | null;
 };
 
-function gateSentence(check: Check, thing: string) {
-  const confidence = formatConfidence(check.confidence);
-  if (check.verdict === 'supported' && check.status === 'ready') return `Verify supports the ${thing} at ${confidence}, which clears 0.80.`;
-  if (check.verdict === 'supported') return `Verify leans toward the ${thing} at ${confidence}, short of 0.80.`;
+function gateSentence(check: Check, thing: string, policy: GatePolicy = LEGACY_POLICY) {
+  const confidence = formatConfidence(check.confidence, policy);
+  const gate = formatGate(policy.verifyMin);
+  if (check.verdict === 'supported' && check.status === 'ready') return `Verify supports the ${thing} at ${confidence}, which clears ${gate}.`;
+  if (check.verdict === 'supported') return `Verify leans toward the ${thing} at ${confidence}, short of ${gate}.`;
   if (check.verdict === 'contradicted') return `Verify says the brief cuts against the ${thing} at ${confidence}.`;
   return `Verify says the brief does not establish the ${thing} at ${confidence}.`;
 }
 
-function sideLabel(check: Check) {
-  const confidence = formatConfidence(check.confidence);
+function sideLabel(check: Check, policy: GatePolicy = LEGACY_POLICY) {
+  const confidence = formatConfidence(check.confidence, policy);
   if (check.verdict === 'supported' && check.status === 'ready') return `Take ${confidence}`;
   if (check.verdict === 'supported') return `Lean ${confidence}`;
   return `Pass ${confidence}`;
@@ -382,22 +377,24 @@ export function totalSlip(side: 'Over' | 'Under', point: number, check: Check) {
   return `${slipVerb(check.status)} the ${side.toLowerCase()} ${points(point)}`;
 }
 
-function callSentence(judgment: Judgment, thing: string) {
+function callSentence(judgment: Judgment, thing: string, policy: GatePolicy = LEGACY_POLICY) {
   if (judgment.kind === 'missed') {
     return judgment.stage === 'rerank'
       ? 'Rerank did not return a score for the brief. Left out.'
       : `Verify did not return a decision for the ${thing}. Left out.`;
   }
-  if (judgment.kind === 'dropped') return droppedCall(judgment.relevance, judgment.reason, thing);
+  if (judgment.kind === 'dropped') return droppedCall(judgment.relevance, judgment.reason, thing, policy);
+  const confidence = formatConfidence(judgment.confidence, policy);
+  const gate = formatGate(policy.verifyMin);
   if (judgment.verdict === 'supported' && judgment.status === 'ready') {
-    return `Verify says the brief supports the ${thing} at ${formatConfidence(judgment.confidence)}, which clears 0.80. Eligible for a parlay.`;
+    return `Verify says the brief supports the ${thing} at ${confidence}, which clears ${gate}. Eligible for a parlay.`;
   }
-  if (judgment.verdict === 'supported') return `Verify leans toward the ${thing} at ${formatConfidence(judgment.confidence)}, short of 0.80. Left out.`;
-  if (judgment.verdict === 'contradicted') return `Verify says the brief cuts against the ${thing} at ${formatConfidence(judgment.confidence)}. Left out.`;
-  return `Verify says the brief does not establish the ${thing} at ${formatConfidence(judgment.confidence)}. Left out.`;
+  if (judgment.verdict === 'supported') return `Verify leans toward the ${thing} at ${confidence}, short of ${gate}. Left out.`;
+  if (judgment.verdict === 'contradicted') return `Verify says the brief cuts against the ${thing} at ${confidence}. Left out.`;
+  return `Verify says the brief does not establish the ${thing} at ${confidence}. Left out.`;
 }
 
-function decisionComment(leg: Leg, brief: GameBrief, judgment: Judgment, nick: Nick, shortNames: boolean, pace: string | null) {
+function decisionComment(leg: Leg, brief: GameBrief, judgment: Judgment, nick: Nick, shortNames: boolean, pace: string | null, policy: GatePolicy = LEGACY_POLICY) {
   const opp = nick(brief.opponent.name);
   const article = shortNames ? '' : 'the ';
   const site = leg.home ? `hosting ${article}${opp}` : `at ${article}${opp}`;
@@ -408,21 +405,21 @@ function decisionComment(leg: Leg, brief: GameBrief, judgment: Judgment, nick: N
   const injuries = notes.length ? `Injuries: ${notes.join('; ')}.` : 'No significant injuries on either report.';
   const table = tableClause(brief, nick);
   const price = atBook(`Price is ${priceText(leg.price)}`, leg.book);
-  return [price, facts, table, injuries, callSentence(judgment, 'win'), pace].filter(Boolean).join(' ');
+  return [price, facts, table, injuries, callSentence(judgment, 'win', policy), pace].filter(Boolean).join(' ');
 }
 
-function outrightComment(leg: Leg, brief: GameBrief, judgment: Judgment) {
+function outrightComment(leg: Leg, brief: GameBrief, judgment: Judgment, policy: GatePolicy = LEGACY_POLICY) {
   const price = atBook(`Price is ${priceText(leg.price)}`, leg.book);
-  return [price, brief.text, callSentence(judgment, 'bet')].filter(Boolean).join(' ');
+  return [price, brief.text, callSentence(judgment, 'bet', policy)].filter(Boolean).join(' ');
 }
 
-function spreadComment(leg: Leg, brief: GameBrief, check: Check, nick: Nick) {
+function spreadComment(leg: Leg, brief: GameBrief, check: Check, nick: Nick, policy: GatePolicy = LEGACY_POLICY) {
   const quote = leg.spread!;
   return [
     atBook(`${nick(leg.team)} ${signed(quote.point)} (${priceText(quote.price)})`, leg.spreadBook),
     `Last 5 margin: ${nick(brief.pick.name)} ${marginText(brief.pick)}; ${nick(brief.opponent.name)} ${marginText(brief.opponent)}.`,
     tableClause(brief, nick),
-    gateSentence(check, 'cover'),
+    gateSentence(check, 'cover', policy),
   ].filter(Boolean).join(' ');
 }
 
@@ -430,7 +427,7 @@ function supportChance(check: Check) {
   return check.probabilities?.supported ?? check.confidence;
 }
 
-function totalComment(leg: Leg, brief: GameBrief, side: 'Over' | 'Under', check: Check, otherSide: 'Over' | 'Under', other: Check, nick: Nick, pace: string | null) {
+function totalComment(leg: Leg, brief: GameBrief, side: 'Over' | 'Under', check: Check, otherSide: 'Over' | 'Under', other: Check, nick: Nick, pace: string | null, policy: GatePolicy = LEGACY_POLICY) {
   const quote = leg.total!;
   const price = side === 'Over' ? quote.overPrice : quote.underPrice;
   return [
@@ -438,7 +435,7 @@ function totalComment(leg: Leg, brief: GameBrief, side: 'Over' | 'Under', check:
     `${nick(brief.pick.name)} last 5: ${scoringText(brief.pick)}. ${nick(brief.opponent.name)} last 5: ${scoringText(brief.opponent)}.`,
     tableClause(brief, nick),
     `The ${side.toLowerCase()} is the stronger side (${supportChance(check).toFixed(2)} vs ${supportChance(other).toFixed(2)}).`,
-    gateSentence(check, side === 'Over' ? 'over' : 'under'),
+    gateSentence(check, side === 'Over' ? 'over' : 'under', policy),
     pace,
   ].filter(Boolean).join(' ');
 }
@@ -473,42 +470,84 @@ function slateGames(legs: Leg[]): SlateGame[] {
   return [...games.values()].sort((a, b) => Math.max(b.homeImplied, b.awayImplied) - Math.max(a.homeImplied, a.awayImplied));
 }
 
-async function verifyAll(claims: { id: string; claim: string; evidence: string }[]) {
-  const checks: (Check & { id: string })[] = [];
-  const problems: string[] = [];
-  const size = 50;
-  for (let index = 0; index < claims.length; index += size) {
-    throwIfStopped();
-    // The run-wide breaker replaces this loop's own counter (R12): once it is
-    // open, no further provider calls happen, and finished rows stay.
-    if (decisionBreakerOpen()) {
-      problems.push(decisionBreakerProblem());
-      break;
+type VerifyClaim = { id: string; claim: string; evidence: string; batchKey?: string };
+
+/** One group per game when claims carry a batch key. Otherwise slices of 50, for props. */
+export function groupClaimsByBatch(claims: VerifyClaim[]): VerifyClaim[][] {
+  if (!claims.some((claim) => claim.batchKey)) {
+    const groups: VerifyClaim[][] = [];
+    for (let index = 0; index < claims.length; index += 50) groups.push(claims.slice(index, index + 50));
+    return groups;
+  }
+  const order: string[] = [];
+  const byKey = new Map<string, VerifyClaim[]>();
+  for (const claim of claims) {
+    const key = claim.batchKey ?? claim.id;
+    const group = byKey.get(key);
+    if (group) group.push(claim);
+    else {
+      byKey.set(key, [claim]);
+      order.push(key);
     }
-    const slice = claims.slice(index, index + size);
-    info(`Checking ${index + slice.length} of ${claims.length} claims...`, { stage: 'verify', completed: index, total: claims.length });
+  }
+  return order.map((key) => byKey.get(key)!);
+}
+
+async function verifyAll(claims: VerifyClaim[], policy: GatePolicy) {
+  const groups = groupClaimsByBatch(claims);
+  const perGame = claims.some((claim) => claim.batchKey);
+  const slots: Array<(Check & { id: string })[] | undefined> = new Array(groups.length);
+  const problems: string[] = [];
+  let next = 0;
+  let stopped = false;
+  const runOne = async (index: number) => {
+    const slice = groups[index]!;
+    const done = groups.slice(0, index).reduce((sum, group) => sum + group.length, 0);
+    info(`Checking ${done + slice.length} of ${claims.length} claims...`, { stage: 'verify', completed: done, total: claims.length });
     try {
-      const result = await verify({ claims: slice, minConfidence: 0.8 });
-      checks.push(...result.checks);
+      const result = await verify({ claims: slice.map(({ id, claim, evidence }) => ({ id, claim, evidence })), minConfidence: policy.verifyMin });
+      slots[index] = result.checks;
       if (result.problem) problems.push(scrubText(result.problem));
-      if (result.stopped) break;
+      if (result.stopped) stopped = true;
     } catch (error) {
       rethrowIfStopped(error);
       if (isCancelled(error)) throw error;
       const message = scrubText(error instanceof Error ? error.message : 'The decision check failed.');
       problems.push(message);
       reportProblem(message, { stage: 'verify' });
-      if (decisionBreakerOpen()) break;
+    }
+  };
+  const worker = async () => {
+    for (;;) {
+      if (stopped || decisionBreakerOpen()) return;
+      const index = next;
+      next += 1;
+      if (index >= groups.length) return;
+      throwIfStopped();
+      await runOne(index);
+    }
+  };
+  if (perGame) await Promise.all([worker(), worker()]);
+  else {
+    for (let index = 0; index < groups.length; index += 1) {
+      if (decisionBreakerOpen()) {
+        problems.push(decisionBreakerProblem());
+        break;
+      }
+      await runOne(index);
+      if (stopped) break;
     }
   }
+  if (decisionBreakerOpen()) problems.push(decisionBreakerProblem());
+  const checks = slots.flatMap((rows) => rows ?? []);
   const problem = [...new Set(problems)].join(' ');
   return { checks, ...(problem ? { problem } : {}) };
 }
 
-async function propTab(pending: ReturnType<typeof loadPropBoard>): Promise<SavedProps> {
+async function propTab(pending: ReturnType<typeof loadPropBoard>, policy: GatePolicy): Promise<SavedProps> {
   try {
     const board = await pending;
-    const verified = board.claims.length ? await verifyAll(board.claims) : { checks: [] };
+    const verified = board.claims.length ? await verifyAll(board.claims, policy) : { checks: [] };
     if (board.remaining != null) info(`Odds API credits remaining: ${board.remaining}.`, { stage: 'odds' });
     return await board.finish(verified.checks, verified.problem);
   } catch (error) {
@@ -519,13 +558,31 @@ async function propTab(pending: ReturnType<typeof loadPropBoard>): Promise<Saved
 
 export type BuiltBoard = SavedBoard & { props: SavedProps };
 
-export type BoardBuildOptions = { includeProps?: boolean; league?: string };
+export type BoardBuildOptions = { includeProps?: boolean; league?: string; policy?: GatePolicy };
 
 export async function buildBoard(source: BoardSource, day: string | undefined, options?: BoardBuildOptions): Promise<BuiltBoard> {
-  return buildBoardInner(source, day, options?.includeProps !== false, options?.league ?? null);
+  return buildBoardInner(source, day, options?.includeProps !== false, options?.league ?? null, options?.policy ?? LEGACY_POLICY);
 }
 
-async function buildBoardInner(source: BoardSource, day: string | undefined, includeProps: boolean, league: string | null): Promise<BuiltBoard> {
+/** Keep one moneyline per event. The higher implied price stays. Home wins a tie. */
+function onePerEvent(legs: Leg[]): { kept: Leg[]; games: number } {
+  const best = new Map<string, Leg>();
+  const collided = new Set<string>();
+  for (const leg of legs) {
+    const current = best.get(leg.eventId);
+    if (!current) {
+      best.set(leg.eventId, leg);
+      continue;
+    }
+    collided.add(leg.eventId);
+    const legWins = leg.implied > current.implied || (leg.implied === current.implied && leg.home && !current.home);
+    if (legWins) best.set(leg.eventId, leg);
+  }
+  const ids = new Set([...best.values()].map((leg) => leg.id));
+  return { kept: legs.filter((leg) => ids.has(leg.id)), games: collided.size };
+}
+
+async function buildBoardInner(source: BoardSource, day: string | undefined, includeProps: boolean, league: string | null, policy: GatePolicy): Promise<BuiltBoard> {
   const slate = await source.window(day);
   const outright = source.outright === true;
   const pulled = await getLegs(source.oddsKey, slate.from, slate.to, source.threeWay, outright);
@@ -538,27 +595,31 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
     reads: pulled.reads,
     at: oddsAt || new Date().toISOString(),
   });
-  const legs = allLegs.filter((leg) => leg.implied >= MIN_IMPLIED);
-  const propBoard = source.profile === null || !includeProps ? null : loadPropBoard(slateGames(allLegs), source.profile);
+  const priced = allLegs.filter((leg) => leg.implied >= policy.minImplied);
+  const favoriteOnly = outright ? { kept: priced, games: 0 } : onePerEvent(priced);
+  const legs = favoriteOnly.kept;
+  if (favoriteOnly.games > 0) info(`${favoriteOnly.games} near-even games kept their favorite only`, { stage: 'odds' });
+  const propBoard = source.profile === null || !includeProps ? null : loadPropBoard(slateGames(allLegs), source.profile, policy);
   propBoard?.catch(() => {});
   // Canonical events, not display phrases (R07): alias spellings count once.
   const games = new Set(legs.map((leg) => leg.eventKey)).size;
   const replay = oddsReplayDay();
-  const drivers = `${games} driver${games === 1 ? '' : 's'} priced at 60% or better`;
+  const floorText = formatPercent(policy.minImplied);
+  const drivers = `${games} driver${games === 1 ? '' : 's'} priced at ${floorText} or better`;
   const title = outright
     ? replay
       ? `${slate.label}. Odds saved on ${replay}: ${drivers}.`
       : `${slate.label}: ${drivers}.`
     : replay
-      ? `${slate.label}. Odds saved on ${replay}: ${games} game${games === 1 ? '' : 's'} with a favorite at 60% or better.`
-      : `${slate.label}: ${games} upcoming game${games === 1 ? '' : 's'} with a favorite at 60% or better.`;
+      ? `${slate.label}. Odds saved on ${replay}: ${games} game${games === 1 ? '' : 's'} with a favorite at ${floorText} or better.`
+      : `${slate.label}: ${games} upcoming game${games === 1 ? '' : 's'} with a favorite at ${floorText} or better.`;
   const skippedProps: SavedProps = source.profile === null || includeProps
     ? { title: outright ? 'Props' : 'Player props', groups: [] as string[][][], note: source.propsNote, availability: 'empty' }
     : { title: 'Player props', groups: [], note: 'Props were not requested for this run.', availability: 'empty' };
   const noteFor = (note?: string) => withCache([note, ...pulled.omitted].filter(Boolean).join(' '), cachedAt, source.fanduelNote, coverage);
   info(title, { stage: 'odds' });
   if (!legs.length) {
-    const props = propBoard ? await propTab(propBoard) : skippedProps;
+    const props = propBoard ? await propTab(propBoard, policy) : skippedProps;
     info('No qualifying legs.', { stage: 'odds' });
     return { title, groups: [], note: noteFor('No qualifying legs.'), props, oddsAt, availability: 'empty', cached: cachedAt != null, decisions: [], sourceCoverage: coverage };
   }
@@ -597,8 +658,8 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
     ranked = await rerank({
       query: source.query,
       items: briefs.map((row) => ({ id: row.leg.id, text: `${row.leg.pick}. ${row.brief.text}` })),
-      topK: RERANK_TOP_K,
-      minRelevance: RERANK_MIN,
+      topK: policy.rerankTopK,
+      minRelevance: policy.rerankMin,
     });
     rankProblem = scrubText(ranked.problem ?? '');
   } catch (error) {
@@ -660,15 +721,19 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
   }
 
   const claims = briefs.flatMap(({ leg, brief }) => {
-    const rows = rankedIds.has(leg.id)
+    const batchKey = leg.eventId;
+    const rows: VerifyClaim[] = rankedIds.has(leg.id)
       ? [{
           id: leg.id,
+          batchKey,
           claim: `${leg.pick} on ${kickoffLabel(leg.commence)}.`,
           evidence: brief.text,
         }]
-      : [];    if (leg.spread) {
+      : [];
+    if (leg.spread) {
       rows.push({
         id: `${leg.id}:spread`,
+        batchKey,
         claim: spreadClaim(leg, source.unit),
         evidence: lineContext(leg, brief),
       });
@@ -678,11 +743,13 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
       rows.push(
         {
           id: `${leg.id}:over`,
+          batchKey,
           claim: `${leg.game} goes over ${points(leg.total.point)} total ${source.unit} on ${when}.`,
           evidence: lineContext(leg, brief),
         },
         {
           id: `${leg.id}:under`,
+          batchKey,
           claim: `${leg.game} stays under ${points(leg.total.point)} total ${source.unit} on ${when}.`,
           evidence: lineContext(leg, brief),
         },
@@ -691,7 +758,7 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
     return rows;
   });
   const verified = claims.length && !ranked.stopped
-    ? await verifyAll(claims)
+    ? await verifyAll(claims, policy)
     : { checks: [] as (Check & { id: string })[], problem: undefined as string | undefined };
   const problem = [rankProblem, verified.problem].filter(Boolean).join(' ');
   const verdict = new Map(verified.checks.map((check) => [check.id, check]));
@@ -704,7 +771,7 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
     league: league ?? null,
     provider: decisionModel(),
     promptVersion: DECISION_PROMPT_VERSION,
-    gates: { rerankMin: RERANK_MIN, topK: RERANK_TOP_K, verifyMin: VERIFY_MIN },
+    gates: { rerankMin: policy.rerankMin, topK: policy.rerankTopK, verifyMin: policy.verifyMin },
     quoteAt: oddsAt || null,
     quoteState: (cachedAt != null ? 'cached' : 'live') as 'cached' | 'live',
     evidenceCutoff: null as string | null,
@@ -715,7 +782,7 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
     if (!rankedIds.has(id)) {
       const relevance = scoreOf.get(id);
       if (relevance == null) return { kind: 'missed', stage: 'rerank' };
-      if (relevance >= RERANK_MIN) return { kind: 'dropped', relevance, reason: 'cap' };
+      if (relevance >= policy.rerankMin) return { kind: 'dropped', relevance, reason: 'cap' };
       return { kind: 'dropped', relevance, reason: 'gate' };
     }
     if (!check) return { kind: 'missed', stage: 'verify' };
@@ -731,9 +798,9 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
         when,
         priceText(leg.price),
         `${(leg.implied * 100).toFixed(1)}%`,
-        decisionLabel(judgment),
+        decisionLabel(judgment, policy),
         moneylineSlip(leg, judgment, nick),
-        outright ? outrightComment(leg, brief, judgment) : decisionComment(leg, brief, judgment, nick, source.shortNames, paceSentence),
+        outright ? outrightComment(leg, brief, judgment, policy) : decisionComment(leg, brief, judgment, nick, source.shortNames, paceSentence, policy),
       ];
       const spreadCheck = verdict.get(`${leg.id}:spread`);
       const spread = !leg.spread
@@ -745,14 +812,14 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
               when,
               signed(leg.spread.point),
               priceText(leg.spread.price),
-              sideLabel(spreadCheck),
+              sideLabel(spreadCheck, policy),
               spreadSlip(leg, spreadCheck, nick),
-              spreadComment(leg, brief, spreadCheck, nick),
+              spreadComment(leg, brief, spreadCheck, nick, policy),
             ];
       if (outright) return [moneyline];
       const overCheck = verdict.get(`${leg.id}:over`);
       const underCheck = verdict.get(`${leg.id}:under`);
-      const total = totalRow(leg, brief, overCheck, underCheck, nick, when, paceTotalSentences.get(leg.id) ?? null);
+      const total = totalRow(leg, brief, overCheck, underCheck, nick, when, paceTotalSentences.get(leg.id) ?? null, policy);
       return [moneyline, spread, total];
     });
 
@@ -774,6 +841,7 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
     claimOf,
     paceMoneySentences.get(leg.id) ?? null,
     paceTotalSentences.get(leg.id) ?? null,
+    policy,
   ));
   const meta = { decisions, cached: cachedAt != null, availability: groups.length ? 'ready' as const : 'empty' as const, sourceCoverage: coverage };
 
@@ -781,12 +849,13 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
     .filter((check) => check.status === 'ready' && check.verdict === 'supported')
     .map((check) => legs.find((leg) => leg.id === check.id)!)
     .filter(Boolean);
-  const props = propBoard ? await propTab(propBoard) : skippedProps;
+  const props = propBoard ? await propTab(propBoard, policy) : skippedProps;
   if (keep.length < 2) {
     const names = keep.map((leg) => nick(leg.team));
     const onlyName = names.length === 1 ? (source.shortNames ? names[0] : `the ${names[0]}`) : '';
-    const only = onlyName ? ` Only ${onlyName} cleared 0.80.` : '';
-    const note = [`No parlay. A ticket needs two legs the brief supports at 0.80 or better.${only}`, problem].filter(Boolean).join(' ');
+    const gate = formatGate(policy.verifyMin);
+    const only = onlyName ? ` Only ${onlyName} cleared ${gate}.` : '';
+    const note = [`No parlay. A ticket needs two legs the brief supports at ${gate} or better.${only}`, problem].filter(Boolean).join(' ');
     return { title, groups, note: noteFor(note), props, oddsAt, ...meta };
   }
 
@@ -799,7 +868,13 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
       // permission because each driver selection carries its own key.
       if (!cur.some((leg) => leg.eventKey === keep[i].eventKey)) pick(i + 1, [...cur, keep[i]], size);
   };
-  [2, 3].forEach((size) => pick(0, [], size));
+  let ticketCapNote = '';
+  if (keep.length > 40) {
+    keep.sort((a, b) => b.implied - a.implied);
+    keep.length = 40;
+    ticketCapNote = 'Ticket combinations used the 40 shortest prices.';
+  }
+  for (const size of policy.ticketSizes) pick(0, [], size);
 
   const tickets = combos
     .map((parlay) => ({
@@ -808,7 +883,7 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
       payout: parlay.reduce((product, leg) => product * toDecimal(leg.price), 1),
     }))
     .sort((a, b) => b.hitProb - a.hitProb)
-    .slice(0, 10);
+    .slice(0, policy.maxTickets);
 
   // The pace cost verdict rides on the ticket comment, and the independence
   // assumption joins the ticket's other assumptions, only when pace priced
@@ -818,7 +893,7 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
       const call = paceMoney.get(leg.id);
       return { edge: call?.edge ?? null, confidence: call?.game.confidence ?? null };
     }));
-    const base = `${listNames(parlay.map((leg) => nick(leg.team)))} each cleared 0.80. The hit rate multiplies their market prices. It is not a separate prediction.`;
+    const base = `${listNames(parlay.map((leg) => nick(leg.team)))} each cleared ${formatGate(policy.verifyMin)}. The hit rate multiplies their market prices. It is not a separate prediction.`;
     return {
       cost,
       text: cost ? `${base} ${paceTicketSentence(cost)}` : base,
@@ -851,7 +926,7 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
       };
     }),
   }));
-  return { title, groups, ticketGroups, tickets: savedTickets, note: noteFor(problem || undefined), props, oddsAt, ...meta };
+  return { title, groups, ticketGroups, tickets: savedTickets, note: noteFor([problem, ticketCapNote].filter(Boolean).join(' ') || undefined), props, oddsAt, ...meta };
 }
 
 /** Provenance shared by every decision on one board (R13). */
@@ -885,6 +960,7 @@ function gameDecisions(
   claimOf: Map<string, string>,
   paceMoney: string | null,
   paceTotal: { Over: string; Under: string } | null,
+  policy: GatePolicy = LEGACY_POLICY,
 ): SavedDecision[] {
   // The rerank call produced the relevance for every row on this board; the
   // verify call produced each check. Timing and usage come from that call (R13).
@@ -943,17 +1019,17 @@ function gameDecisions(
       judgment.kind === 'dropped',
       false,
     ),
-    actionLabel: decisionLabel(judgment),
+    actionLabel: decisionLabel(judgment, policy),
     slip: moneylineSlip(leg, judgment, nick),
-    comment: outright ? outrightComment(leg, brief, judgment) : decisionComment(leg, brief, judgment, nick, shortNames, paceMoney),
+    comment: outright ? outrightComment(leg, brief, judgment, policy) : decisionComment(leg, brief, judgment, nick, shortNames, paceMoney, policy),
     relevance,
     verdict: judgment.kind === 'checked' ? judgment.verdict : null,
     confidence: judgment.kind === 'checked' ? judgment.confidence : null,
     eligibility: judgment.kind === 'dropped'
-      ? droppedCall(judgment.relevance, judgment.reason)
+      ? droppedCall(judgment.relevance, judgment.reason, 'win', policy)
       : judgment.kind === 'missed'
         ? 'No call. The model did not return this decision.'
-        : gateSentence({ verdict: judgment.verdict, confidence: judgment.confidence, status: judgment.status }, 'win'),
+        : gateSentence({ verdict: judgment.verdict, confidence: judgment.confidence, status: judgment.status }, 'win', policy),
     evidence,
     warning: injuryWarning ? `Injury status unknown: ${injuryWarning}.` : null,
     ...prov,
@@ -1015,13 +1091,13 @@ function gameDecisions(
       action: spreadCheck
         ? actionFromVerdict(spreadCheck.verdict, spreadCheck.status, false, false, false)
         : 'no-call',
-      actionLabel: spreadCheck ? sideLabel(spreadCheck) : 'No call',
+      actionLabel: spreadCheck ? sideLabel(spreadCheck, policy) : 'No call',
       slip: spreadCheck ? spreadSlip(leg, spreadCheck, nick) : 'Pass',
-      comment: spreadCheck ? spreadComment(leg, brief, spreadCheck, nick) : 'Verify did not return a spread decision.',
+      comment: spreadCheck ? spreadComment(leg, brief, spreadCheck, nick, policy) : 'Verify did not return a spread decision.',
       relevance: null,
       verdict: spreadCheck?.verdict ?? null,
       confidence: spreadCheck?.confidence ?? null,
-      eligibility: spreadCheck ? gateSentence(spreadCheck, 'spread') : 'No call. Verify did not return a spread decision.',
+      eligibility: spreadCheck ? gateSentence(spreadCheck, 'spread', policy) : 'No call. Verify did not return a spread decision.',
       evidence,
       warning: null,
       ...prov,
@@ -1029,7 +1105,7 @@ function gameDecisions(
       quotedAlternatives: leg.alternatives.filter((alt) => alt.market === 'spread'),
       claim: claimOf.get(`${leg.id}:spread`) ?? null,
     });
-  const total = totalDecision(leg, overCheck, underCheck, evidence, prov, claimOf, paceTotal);
+  const total = totalDecision(leg, overCheck, underCheck, evidence, prov, claimOf, paceTotal, policy);
   return [moneyline, spread, total].map((decision) => stampMarks(decision, brief));
 }
 
@@ -1057,6 +1133,7 @@ function totalDecision(
   prov: DecisionProv,
   claimOf: Map<string, string>,
   paceTotal: { Over: string; Under: string } | null,
+  policy: GatePolicy = LEGACY_POLICY,
 ): SavedDecision {
   const base = {
     id: `${leg.id}:total`,
@@ -1141,12 +1218,12 @@ function totalDecision(
     americanPrice: price,
     implied: implied(price),
     action: actionFromVerdict(check.verdict, check.status, false, false, false),
-    actionLabel: sideLabel(check),
+    actionLabel: sideLabel(check, policy),
     slip: totalSlip(side, leg.total.point, check),
-    comment: [gateSentence(check, `${side.toLowerCase()} total`), pace].filter(Boolean).join(' '),
+    comment: [gateSentence(check, `${side.toLowerCase()} total`, policy), pace].filter(Boolean).join(' '),
     verdict: check.verdict,
     confidence: check.confidence,
-    eligibility: gateSentence(check, `${side.toLowerCase()} total`),
+    eligibility: gateSentence(check, `${side.toLowerCase()} total`, policy),
     warning: null,
     providerModel: check.providerModel ?? null,
     usage: check.usage ?? null,
@@ -1160,7 +1237,7 @@ function totalDecision(
   });
 }
 
-function totalRow(leg: Leg, brief: GameBrief, overCheck: Check | undefined, underCheck: Check | undefined, nick: Nick, when: string, paceTotal: { Over: string; Under: string } | null) {
+function totalRow(leg: Leg, brief: GameBrief, overCheck: Check | undefined, underCheck: Check | undefined, nick: Nick, when: string, paceTotal: { Over: string; Under: string } | null, policy: GatePolicy = LEGACY_POLICY) {
   if (!leg.total) return ['  Over/Under', when, 'n/a', 'n/a', 'No line', 'Pass', 'No book posted a total.'];
   if (!overCheck || !underCheck) {
     const quote = atBook(`Total ${points(leg.total.point)}`, leg.totalBook);
@@ -1177,8 +1254,8 @@ function totalRow(leg: Leg, brief: GameBrief, overCheck: Check | undefined, unde
     when,
     points(leg.total.point),
     priceText(price),
-    sideLabel(check),
+    sideLabel(check, policy),
     totalSlip(side, leg.total.point, check),
-    totalComment(leg, brief, side, check, otherSide, other, nick, paceTotal?.[side] ?? null),
+    totalComment(leg, brief, side, check, otherSide, other, nick, paceTotal?.[side] ?? null, policy),
   ];
 }

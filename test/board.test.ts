@@ -6,6 +6,7 @@ import { selectDecisionModel } from '../decisions/judge.js';
 import type { GameBrief, SideBrief } from '../espn/evidence.js';
 import { oddsCacheName, oddsRequestKey, setOddsFresh, setOddsReplay } from '../odds/cache.js';
 import { buildBoard, cacheSentence } from '../slate/board.js';
+import { resolveRiskPolicy } from '../shared/risk.js';
 import { loadSavedSlate, slateDto, stripFrozenAge } from '../shared/legacy.js';
 import type { SavedSlate } from '../shared/saved-slate.js';
 import { easternDay, easternRange, oddsStamp } from '../slate/window.js';
@@ -149,7 +150,10 @@ test('the favorite gate, the top 8, and the tickets stay at the documented numbe
     assert.match(text, /GateCity/);
     assert.match(text, /Dropped 0\.59/);
     assert.match(text, /CapCity/);
-    assert.match(text, /Dropped 0\.70/);
+    assert.match(text, /Pass 0\.90/);
+    assert.equal(text.includes('VigAway |'), false);
+    assert.match(text, /ReadyF/);
+    assert.match(text, /Dropped 0\.65/);
     assert.match(text, /top 8/);
     assert.match(text, /ReviewClub/);
     assert.match(text, /Lean 0\.79/);
@@ -814,4 +818,105 @@ test('a cache note keeps the Eastern stamp and drops a frozen relative age', () 
   assert.equal(note.includes('ago'), false);
   assert.match(note, /11:49 AM Eastern/);
   assert.equal(dto.sports[0]?.leagues[0]?.games.quoteAge, '4 days old');
+});
+
+test('a near pick em keeps one favorite and an outright keeps every driver (T8)', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-t8-`);
+  const previousDir = process.env.ODDS_CACHE_DIR;
+  const previousCache = process.env.ODDS_CACHE;
+  const previousSource = process.env.ODDS_SOURCE;
+  const previousUrl = process.env.AUTOJEV_URL;
+  const previousKey = process.env.AUTOJEV_API_KEY;
+  const original = globalThis.fetch;
+  const kickoff = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const { from, to } = easternRange(easternDay(kickoff));
+  const commence = oddsStamp(kickoff.toISOString());
+  process.env.ODDS_CACHE_DIR = dir;
+  process.env.ODDS_CACHE = '1';
+  process.env.ODDS_SOURCE = 'the-odds-api';
+  process.env.AUTOJEV_URL = 'http://stub/v1';
+  process.env.AUTOJEV_API_KEY = 'test-key';
+  setOddsReplay(null);
+  setOddsFresh(false);
+  selectDecisionModel('tail-jev');
+  globalThis.fetch = async () => Response.json({
+    answers: { answer: { noul: 0.9, choice: 'supported', probabilities: { supported: 0.9, contradicted: 0.05, unsupported: 0.05 } } },
+  });
+  const write = async (oddsKey: string, body: unknown[], sourceName: 'the-odds-api' | 'fanduel') => {
+    const url = `https://api.the-odds-api.com/v4/sports/${oddsKey}/odds?regions=us&markets=h2h,spreads,totals&oddsFormat=american&commenceTimeFrom=${from}&commenceTimeTo=${to}`;
+    const key = oddsRequestKey(url);
+    const file = sourceName === 'fanduel' ? `${dir}/${oddsCacheName(key.hash, 'fanduel')}` : `${dir}/${key.hash}.json`;
+    await writeFile(file, `${JSON.stringify({ savedAt: '2026-12-13T12:00:00.000Z', remaining: null, request: key.request, source: sourceName, body })}\n`);
+  };
+  const h2h = (id: string, home: string, homePrice: number, away: string, awayPrice: number) => ({
+    id,
+    commence_time: commence,
+    home_team: home,
+    away_team: away,
+    bookmakers: [{ key: 'fanduel', markets: [{ key: 'h2h', outcomes: [{ name: home, price: homePrice }, { name: away, price: awayPrice }] }] }],
+  });
+  try {
+    await write('americanfootball_nfl', [
+      h2h('near', 'NearHome', -120, 'NearAway', -115),
+      h2h('tie', 'TieHome', -110, 'TieAway', -110),
+    ], 'the-odds-api');
+    const nfl: BoardSource = {
+      oddsKey: 'americanfootball_nfl',
+      unit: 'points',
+      query: 'Which NFL team is very likely to win this game?',
+      threeWay: false,
+      shortNames: false,
+      window: async () => ({ from, to, label: 'NFL near' }),
+      getBrief: async (leg) => ({ text: 'rel=0.90', pick: side(leg.team), opponent: side(leg.opponent) }),
+      profile: null,
+      propsNote: 'No props.',
+    };
+    const low = await buildBoard(nfl, undefined, { policy: resolveRiskPolicy(90), includeProps: false });
+    const names = low.groups.flat().map((row) => row[0]);
+    assert.equal(names.includes('NearHome'), true);
+    assert.equal(names.includes('NearAway'), false);
+    assert.equal(names.includes('TieHome'), true);
+    assert.equal(names.includes('TieAway'), false);
+    const balanced = await buildBoard(nfl, undefined, { policy: resolveRiskPolicy(50), includeProps: false });
+    const balancedNames = balanced.groups.flat().map((row) => row[0]);
+    assert.equal(balancedNames.includes('NearHome'), false);
+    assert.equal(balancedNames.includes('TieHome'), false);
+
+    await write('motorsport_f1', [
+      { id: 'race:a', commence_time: commence, home_team: 'DriverA', away_team: 'Field', bookmakers: [{ key: 'fanduel', markets: [{ key: 'h2h', outcomes: [{ name: 'DriverA', price: -110, description: 'to win' }] }] }] },
+      { id: 'race:b', commence_time: commence, home_team: 'DriverB', away_team: 'Field', bookmakers: [{ key: 'fanduel', markets: [{ key: 'h2h', outcomes: [{ name: 'DriverB', price: -115, description: 'to win' }] }] }] },
+    ], 'fanduel');
+    const f1: BoardSource = {
+      oddsKey: 'motorsport_f1',
+      unit: 'places',
+      query: 'Which driver?',
+      threeWay: false,
+      outright: true,
+      shortNames: false,
+      window: async () => ({ from, to, label: 'F1 near' }),
+      getBrief: async (leg) => ({ text: 'rel=0.90', pick: side(leg.team), opponent: side(leg.opponent) }),
+      profile: null,
+      propsNote: 'No props.',
+    };
+    const drivers = await buildBoard(f1, undefined, { policy: resolveRiskPolicy(90), includeProps: false });
+    const driverText = drivers.groups.flat().map((row) => row.join(' | ')).join('\n');
+    assert.match(driverText, /DriverA/);
+    assert.match(driverText, /DriverB/);
+  } finally {
+    selectDecisionModel('jev');
+    setOddsReplay(null);
+    setOddsFresh(false);
+    globalThis.fetch = original;
+    if (previousDir == null) delete process.env.ODDS_CACHE_DIR;
+    else process.env.ODDS_CACHE_DIR = previousDir;
+    if (previousCache == null) delete process.env.ODDS_CACHE;
+    else process.env.ODDS_CACHE = previousCache;
+    if (previousSource == null) delete process.env.ODDS_SOURCE;
+    else process.env.ODDS_SOURCE = previousSource;
+    if (previousUrl == null) delete process.env.AUTOJEV_URL;
+    else process.env.AUTOJEV_URL = previousUrl;
+    if (previousKey == null) delete process.env.AUTOJEV_API_KEY;
+    else process.env.AUTOJEV_API_KEY = previousKey;
+    await rm(dir, { recursive: true, force: true });
+  }
 });
