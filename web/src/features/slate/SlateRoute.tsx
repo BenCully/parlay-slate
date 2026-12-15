@@ -119,6 +119,8 @@ export function SlateRoute({ runId, serverTime, showAllRuns = false }: { runId: 
       if (summary && !LIVE.has(summary.status)) return false;
       return 2000;
     },
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
   });
   const pendingBoard = !query.data && slateNotReady(query.error);
   const summary = useQuery({
@@ -208,7 +210,14 @@ export function SlateRoute({ runId, serverTime, showAllRuns = false }: { runId: 
   const cancelError = cancel.error instanceof Error ? cancel.error.message : '';
   const onCancel = () => cancel.mutate();
   const indexed = /^run_[0-9a-f]{32}$|^file_[0-9a-f]{24}$/.test(runId);
-  const review = useQuery({ queryKey: ['review', 'exists', runId], queryFn: () => reviewRunExists(runId), enabled: indexed, retry: false });
+  const review = useQuery({
+    queryKey: ['review', 'exists', runId],
+    queryFn: () => reviewRunExists(runId),
+    enabled: indexed,
+    retry: false,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+  });
   const reviewLink = review.data?.exists ? <ButtonLink to={`/review/runs/${runId}`} variant="ghost">Review outcomes</ButtonLink> : null;
   const allRuns = showAllRuns ? <ButtonLink to="/runs" variant="ghost">All runs</ButtonLink> : null;
   const withIndex = (node: ReactNode) => {

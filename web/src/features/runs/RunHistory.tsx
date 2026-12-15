@@ -29,9 +29,17 @@ export function RunsPage() {
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) => runs(pageParam),
     getNextPageParam: (page) => page.nextCursor,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
   });
 
-  const indexed = useQuery({ queryKey: ['review', 'ids'], queryFn: reviewRunIds, retry: false });
+  const indexed = useQuery({
+    queryKey: ['review', 'ids'],
+    queryFn: reviewRunIds,
+    retry: false,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+  });
   const navigate = useNavigate();
   const loadMore = () => query.fetchNextPage();
   const items = query.data?.pages.flatMap((page) => page.runs) ?? [];

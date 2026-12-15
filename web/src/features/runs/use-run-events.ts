@@ -82,6 +82,9 @@ export function useRunEvents(runId: string, live: boolean) {
         invalidateSlate();
         void queryClient.invalidateQueries({ queryKey: ['bootstrap'] });
         void queryClient.invalidateQueries({ queryKey: ['run', runId] });
+        void queryClient.invalidateQueries({ queryKey: ['run-history'] });
+        void queryClient.invalidateQueries({ queryKey: ['compare-runs'] });
+        void queryClient.invalidateQueries({ queryKey: ['odds'] });
         stop();
       }
     });
@@ -95,7 +98,12 @@ export function useRunEvents(runId: string, live: boolean) {
     // anything, so the busy banner would keep a run that already ended.
     return () => {
       source.close();
-      if (!closed) void queryClient.invalidateQueries({ queryKey: ['bootstrap'] });
+      if (!closed) {
+        void queryClient.invalidateQueries({ queryKey: ['bootstrap'] });
+        void queryClient.invalidateQueries({ queryKey: ['run-history'] });
+        void queryClient.invalidateQueries({ queryKey: ['compare-runs'] });
+        void queryClient.invalidateQueries({ queryKey: ['odds'] });
+      }
       closed = true;
     };
   }, [live, runId, queryClient]);

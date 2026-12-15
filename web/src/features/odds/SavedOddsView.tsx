@@ -9,7 +9,12 @@ import { leagueLabel } from './league-label';
 import styles from './odds.module.css';
 
 export function OddsPage() {
-  const query = useQuery({ queryKey: ['odds'], queryFn: savedOdds });
+  const query = useQuery({
+    queryKey: ['odds'],
+    queryFn: savedOdds,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+  });
   const dayCount = query.data?.days.length ?? 0;
   const masonryRef = useCatalogMasonry(dayCount);
   if (query.isPending) return <Skeleton variant="list" label="Loading saved odds. This does not call a book." />;

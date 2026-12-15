@@ -23,6 +23,8 @@ export function ComparePage() {
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) => runs(pageParam ?? undefined),
     getNextPageParam: (page) => page.nextCursor,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
   });
   useEffect(() => {
     if (list.hasNextPage && !list.isFetchingNextPage) void list.fetchNextPage();
@@ -37,6 +39,8 @@ export function ComparePage() {
     queryKey: ['compare', left, right],
     queryFn: () => compare(left, right),
     enabled: Boolean(left && right),
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
   });
   useEffect(() => {
     setShown(PAGE);

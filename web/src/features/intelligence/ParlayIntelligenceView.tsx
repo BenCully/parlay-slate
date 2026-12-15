@@ -74,8 +74,15 @@ export function ParlayIntelligencePage() {
     queryKey: ['parlay-slip', slipId],
     queryFn: () => getParlaySlip(slipId),
     enabled: /^slip_[a-f0-9]{16}$/.test(slipId) && !deletedIds.has(slipId),
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
   });
-  const recent = useQuery({ queryKey: ['parlay-slips'], queryFn: listParlaySlips });
+  const recent = useQuery({
+    queryKey: ['parlay-slips'],
+    queryFn: listParlaySlips,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+  });
 
   useEffect(() => {
     if (!scrollNewLeg.current) return;

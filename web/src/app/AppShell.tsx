@@ -18,6 +18,8 @@ export function useBootstrap() {
       rememberSession(body.csrfToken);
       return body;
     },
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
   });
 }
 

@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-15T22:40:56Z
+
+Local-data queries no longer refetch on every window focus. Bootstrap, the slate by run, review-exists, the runs list, both Compare queries, saved odds, and Parlay intelligence slips carry 30-60s stale times with focus refetch off, replacing the global 5s default for those queries only; live-run polling is unchanged. The run event stream now also invalidates the runs-history, compare-runs, and odds lists when a run finishes (or when leaving a live run page early), so a just-finished run appears in those lists at once despite the longer stale times. The 0.60 and 0.80 gates are unchanged. `npm run typecheck`, `npm test` (273), `npm run test:web` (134), `npm run test:e2e` (16), and `npm run build:web` (main 163.11 KB gz) pass.
+
 ## 2026-12-15T22:40:44Z
 
 The server catalog caches each saved slate's summary keyed by file stat (mtime, size, ctime), so opening a slate, the runs list, bootstrap, and Compare no longer re-read and re-parse every saved file on every call. A rewritten file invalidates itself on the next call, cold reads run in bounded chunks of 32 in the original order, and the data root's realpath is memoized instead of resolved per file. `quoteAge` is recomputed on every call so a cached summary never freezes a quote's age. The 0.60 and 0.80 gates are unchanged. `npm run typecheck`, `npm test` (273), `npm run test:api` (20), `npm run test:web` (134), and `npm run test:e2e` (16) pass.
