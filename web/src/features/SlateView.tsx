@@ -146,7 +146,9 @@ export function SlateView({
   // The dialog holds the row id, not the clicked object, so a refreshed slate
   // updates the open dialog and a row that left the board closes it.
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const selected = selectedId == null ? null : boardRows.find((row) => row.id === selectedId) ?? null;
+  // Tickets have no board of their own: a leg opens its games row.
+  const lookupRows = view === 'tickets' ? selectedLeague?.games.rows ?? [] : boardRows;
+  const selected = selectedId == null ? null : lookupRows.find((row) => row.id === selectedId) ?? null;
   // A new board starts with placeholders collapsed again.
   useEffect(() => {
     setPlaceholdersOpen(false);
@@ -404,7 +406,21 @@ export function SlateView({
             <p>This run did not record a {sport} board. Nothing here was invented to fill the gap.</p>
           </EmptyState>
         ) : null}
-        {selectedSport && view === 'tickets' ? <TicketPanel tickets={matchedTickets} league={selectedLeague?.label ?? ''} sport={sport} /> : null}
+        {selectedSport && view === 'tickets' ? (
+          <TicketPanel
+            tickets={matchedTickets}
+            league={selectedLeague?.label ?? ''}
+            sport={sport}
+            onLegOpen={(decisionId, trigger) => {
+              triggerRef.current = trigger;
+              setSelectedId(decisionId);
+            }}
+            onShowTakes={() => {
+              onView('games');
+              onAction('take');
+            }}
+          />
+        ) : null}
         {selectedSport && view !== 'tickets' ? (
           <>
             {!rows.length ? (

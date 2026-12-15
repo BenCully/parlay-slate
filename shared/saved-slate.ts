@@ -115,6 +115,8 @@ export type SavedTicketLeg = {
   book: string | null;
   americanPrice: number | null;
   kickoff: string | null;
+  /** Formula 1 bet phrase for this leg, such as "to finish top 2". Absent on older saves and on non-outright legs. */
+  phrase?: string | null;
   /** Present when the slate copied an ESPN team mark onto this leg. */
   teamMark?: SavedTeamMark;
 };

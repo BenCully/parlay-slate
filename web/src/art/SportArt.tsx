@@ -153,12 +153,7 @@ function SportMark({ sport, rim }: { sport: SportId; rim: string }) {
 }
 
 function EmptyArt() {
-  return (
-    <g>
-      <ellipse cx="330" cy="210" rx="92" ry="18" fill={INK.plinth} />
-      <ellipse cx="330" cy="188" rx="54" ry="16" fill="none" stroke={INK.mute} strokeWidth="2" />
-    </g>
-  );
+  return <TicketArt ticket={null} />;
 }
 
 function TicketArt({ ticket }: { ticket: TicketArtData | null }) {

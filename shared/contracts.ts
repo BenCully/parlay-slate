@@ -152,6 +152,7 @@ export const StructuredRowSchema = Type.Object({
     unsupported: Type.Optional(Type.Number()),
   }, { additionalProperties: false })),
   chosenProbability: Type.Optional(Type.Number()),
+  providerConfidence: Type.Optional(Type.Number()),
   gates: Type.Optional(GatesSchema),
   dropReason: Type.Optional(Type.Union([
     Type.Literal('gate'),
@@ -198,6 +199,8 @@ export const TicketSchema = Type.Object({
     book: nul(Type.String({ maxLength: 80 })),
     kickoff: nul(Type.String({ maxLength: 40 })),
     eventId: nul(Type.String({ maxLength: 160 })),
+    decisionId: Type.Optional(nul(Type.String({ maxLength: 240 }))),
+    phrase: Type.Optional(nul(Type.String({ maxLength: 120 }))),
     teamMark: Type.Optional(nul(TeamMarkSchema)),
   }, { additionalProperties: false }), { maxItems: 6 }),
   marketProduct: nul(Type.Number()),

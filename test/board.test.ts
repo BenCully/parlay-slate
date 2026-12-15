@@ -370,6 +370,117 @@ test('a Formula 1 driver with one moneyline is a leg', async () => {
   }
 });
 
+test('Formula 1 ticket legs carry their phrase, and a same-race ticket carries the same-race assumption', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-f1-tickets-`);
+  const previousDir = process.env.ODDS_CACHE_DIR;
+  const previousCache = process.env.ODDS_CACHE;
+  const previousSource = process.env.ODDS_SOURCE;
+  const previousUrl = process.env.AUTOJEV_URL;
+  const previousKey = process.env.AUTOJEV_API_KEY;
+  const original = globalThis.fetch;
+  const kickoff = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const { from, to } = easternRange(easternDay(kickoff));
+  const oddsKey = 'motorsport_f1';
+  const url = `https://api.the-odds-api.com/v4/sports/${oddsKey}/odds?regions=us&markets=h2h,spreads,totals&oddsFormat=american&commenceTimeFrom=${from}&commenceTimeTo=${to}`;
+  process.env.ODDS_CACHE_DIR = dir;
+  process.env.ODDS_CACHE = '1';
+  process.env.ODDS_SOURCE = 'the-odds-api';
+  process.env.AUTOJEV_URL = 'http://stub/v1';
+  process.env.AUTOJEV_API_KEY = 'test-key';
+  setOddsReplay(null);
+  setOddsFresh(false);
+  selectDecisionModel('tail-jev');
+  const key = oddsRequestKey(url);
+  const driverEvent = (id: string, driver: string, race: string, price: number, phrase: string) => ({
+    id,
+    commence_time: oddsStamp(kickoff.toISOString()),
+    home_team: driver,
+    away_team: race,
+    bookmakers: [{
+      key: 'fanduel',
+      markets: [{
+        key: 'h2h',
+        outcomes: [{ name: driver, price, description: phrase }],
+      }],
+    }],
+  });
+  await writeFile(`${dir}/${oddsCacheName(key.hash, 'fanduel')}`, `${JSON.stringify({
+    savedAt: new Date().toISOString(),
+    remaining: null,
+    request: key.request,
+    source: 'fanduel',
+    body: [
+      // Two drivers from race1 share the race prefix before the colon; the
+      // third driver is the only leg from race2.
+      driverEvent('race1:sel-max', 'Max Verstappen', 'Las Vegas Grand Prix', -200, 'to win the race'),
+      driverEvent('race1:sel-norris', 'Lando Norris', 'Las Vegas Grand Prix', -180, 'to finish top 2'),
+      driverEvent('race2:sel-ham', 'Lewis Hamilton', 'Sao Paulo Grand Prix', -170, 'to finish on the podium'),
+    ],
+  })}\n`);
+  globalThis.fetch = async () => Response.json({
+    answers: { answer: { noul: 0.9, choice: 'supported', probabilities: { supported: 0.9, contradicted: 0.05, unsupported: 0.05 } } },
+  });
+  const source: BoardSource = {
+    oddsKey,
+    unit: 'points',
+    query: 'Which driver is very likely to win the race, finish top 2, or finish on the podium?',
+    threeWay: false,
+    outright: true,
+    shortNames: false,
+    window: async () => ({ from, to, label: 'Formula 1 test' }),
+    getBrief: async (leg) => ({
+      text: 'rel=0.90',
+      pick: side(leg.team),
+      opponent: side(leg.opponent),
+    }),
+    profile: null,
+    propsNote: 'Formula 1 has no player props.',
+  };
+  try {
+    const board = await buildBoard(source, undefined);
+    const tickets = board.tickets ?? [];
+    assert.ok(tickets.length >= 1);
+    const phraseByTeam: Record<string, string> = {
+      Verstappen: 'to win the race',
+      Norris: 'to finish top 2',
+      Hamilton: 'to finish on the podium',
+    };
+    const decisionIds = new Set((board.decisions ?? []).map((decision) => decision.id));
+    for (const ticket of tickets) {
+      for (const leg of ticket.legs) {
+        assert.equal(leg.phrase, phraseByTeam[leg.team], `phrase for ${leg.team}`);
+        assert.ok(leg.decisionId != null && decisionIds.has(leg.decisionId), `decisionId for ${leg.team}`);
+      }
+    }
+    const sameRaceSentence = 'More than one leg is from the same race. Those legs are not independent.';
+    const sameRace = tickets.find((ticket) => ticket.legs.some((leg) => leg.team === 'Verstappen') && ticket.legs.some((leg) => leg.team === 'Norris'));
+    assert.ok(sameRace);
+    assert.equal(sameRace.assumptions.includes(sameRaceSentence), true);
+    const differentRaces = tickets.find((ticket) => ticket.legs.some((leg) => leg.team === 'Verstappen') && ticket.legs.some((leg) => leg.team === 'Hamilton') && !ticket.legs.some((leg) => leg.team === 'Norris'));
+    assert.ok(differentRaces);
+    assert.equal(differentRaces.assumptions.includes(sameRaceSentence), false);
+    const ticketText = (board.ticketGroups ?? []).flat().map((row) => row.join(' | ')).join('\n');
+    assert.match(ticketText, /Verstappen to win the race/);
+    assert.match(ticketText, /Norris to finish top 2/);
+  } finally {
+    selectDecisionModel('jev');
+    setOddsReplay(null);
+    setOddsFresh(false);
+    globalThis.fetch = original;
+    if (previousDir == null) delete process.env.ODDS_CACHE_DIR;
+    else process.env.ODDS_CACHE_DIR = previousDir;
+    if (previousCache == null) delete process.env.ODDS_CACHE;
+    else process.env.ODDS_CACHE = previousCache;
+    if (previousSource == null) delete process.env.ODDS_SOURCE;
+    else process.env.ODDS_SOURCE = previousSource;
+    if (previousUrl == null) delete process.env.AUTOJEV_URL;
+    else process.env.AUTOJEV_URL = previousUrl;
+    if (previousKey == null) delete process.env.AUTOJEV_API_KEY;
+    else process.env.AUTOJEV_API_KEY = previousKey;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('a saved decision keeps its provenance, round-trips, and carries no secret (R13)', async () => {
   const dir = await mkdtemp(`${tmpdir()}/parlay-r13-`);
   const previousDir = process.env.ODDS_CACHE_DIR;

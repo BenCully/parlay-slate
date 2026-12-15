@@ -853,7 +853,7 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
     id: `ticket-${index + 1}`,
     marketProduct: hitProb,
     decimalProduct: payout,
-    sharedEvent: new Set(parlay.map((leg) => leg.eventId)).size < parlay.length,
+    sharedEvent: new Set(parlay.map((leg) => (outright || leg.phrase ? leg.eventId.split(':')[0] : leg.eventId))).size < parlay.length,
     comment: ticketText[index]!.text,
     extraAssumptions: ticketText[index]!.cost ? [PACE_TICKET_ASSUMPTION] : [],
     legs: parlay.map((leg) => {
@@ -865,6 +865,7 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
         book: leg.book,
         americanPrice: leg.price,
         kickoff: leg.commence,
+        ...(leg.phrase ? { phrase: leg.phrase } : {}),
         ...(teamMark ? { teamMark } : {}),
       };
     }),

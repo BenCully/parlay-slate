@@ -251,6 +251,7 @@ function structuredRow(decision: SavedDecision, timeZone: string): StructuredRow
     ...(decision.opponentMark ? { opponentMark: decision.opponentMark } : {}),
     ...(Object.keys(pickedProbabilities).length ? { probabilities: pickedProbabilities } : {}),
     ...(decision.chosenProbability != null ? { chosenProbability: decision.chosenProbability } : {}),
+    ...(typeof decision.providerConfidence === 'number' && Number.isFinite(decision.providerConfidence) ? { providerConfidence: decision.providerConfidence } : {}),
     ...(decision.gates != null ? {
       gates: {
         favoriteMin: decision.gates.favoriteMin ?? null,
@@ -292,21 +293,31 @@ function legacyTicket(group: string[][], index: number): TicketDto {
 }
 
 function structuredTicket(ticket: SavedTicket): TicketDto {
+  const legPhrase = (leg: SavedTicket['legs'][number]) => (
+    typeof leg.phrase === 'string' && leg.phrase ? leg.phrase.slice(0, 120) : null
+  );
   return {
     legacy: false,
     id: ticket.id,
     summary: ticket.legs.map((leg) => {
       const price = priceText(leg.americanPrice);
-      return price ? `${leg.team} ${price}` : leg.team;
+      const phrase = legPhrase(leg);
+      const label = phrase ? `${leg.team} ${phrase}` : leg.team;
+      return price ? `${label} ${price}` : label;
     }).join(' + '),
-    legs: ticket.legs.map((leg) => ({
-      team: leg.team,
-      priceText: priceText(leg.americanPrice),
-      book: leg.book,
-      kickoff: leg.kickoff,
-      eventId: leg.eventId,
-      ...(leg.teamMark ? { teamMark: leg.teamMark } : {}),
-    })),
+    legs: ticket.legs.map((leg) => {
+      const phrase = legPhrase(leg);
+      return {
+        team: leg.team,
+        priceText: priceText(leg.americanPrice),
+        book: leg.book,
+        kickoff: leg.kickoff,
+        eventId: leg.eventId,
+        ...(typeof leg.decisionId === 'string' && leg.decisionId ? { decisionId: leg.decisionId.slice(0, 240) } : {}),
+        ...(phrase ? { phrase } : {}),
+        ...(leg.teamMark ? { teamMark: leg.teamMark } : {}),
+      };
+    }),
     marketProduct: ticket.marketProduct,
     decimalProduct: ticket.decimalProduct,
     assumptions: ticket.assumptions,

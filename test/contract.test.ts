@@ -461,3 +461,100 @@ test('a board note over the DTO cap is truncated so the DTO seals', () => {
   assert.equal(note?.length, 4000);
   assert.equal(note?.endsWith('…'), true);
 });
+
+test('providerConfidence passes through and stays absent when null, and ticket legs carry decisionId and phrase', () => {
+  const baseDecision: SavedDecision = {
+    id: 'alpha:moneyline',
+    eventId: 'event-nov-21',
+    market: 'moneyline',
+    matchup: 'Alpha at Beta',
+    team: 'Alpha',
+    opponent: 'Beta',
+    player: null,
+    side: null,
+    point: null,
+    kickoff: '2026-11-21T18:00:00Z',
+    book: 'FanDuel',
+    americanPrice: -140,
+    implied: 0.583,
+    action: 'take',
+    actionLabel: 'Ready 0.91',
+    slip: 'Take Alpha -140',
+    comment: 'supported',
+    relevance: 0.8,
+    verdict: 'supported',
+    confidence: 0.91,
+    eligibility: 'clears 0.80',
+    evidenceHash: 'aaaa1111',
+    warning: null,
+  };
+  const saved: SavedSlate = {
+    savedAt: '2026-11-21T12:00:00.000Z',
+    schemaVersion: 1,
+    model: 'jev',
+    title: 'NFL',
+    groups: [],
+    sports: [{
+      label: 'Football',
+      leagues: [{
+        label: 'NFL',
+        games: {
+          title: 'NFL',
+          groups: [],
+          decisions: [
+            { ...baseDecision, providerConfidence: 0.37 },
+            { ...baseDecision, id: 'beta:moneyline', team: 'Beta', providerConfidence: null },
+          ],
+          tickets: [{
+            id: 'ticket-1',
+            legs: [
+              {
+                decisionId: 'race1:sel-max:Max Verstappen',
+                eventId: 'race1:sel-max',
+                team: 'Max Verstappen',
+                book: 'FanDuel',
+                americanPrice: -150,
+                kickoff: '2026-11-21T18:00:00Z',
+                phrase: 'to win the race',
+              },
+              {
+                decisionId: null,
+                eventId: 'event-nov-21',
+                team: 'Alpha',
+                book: 'FanDuel',
+                americanPrice: -140,
+                kickoff: '2026-11-21T18:00:00Z',
+              },
+            ],
+            marketProduct: 0.35,
+            decimalProduct: 2.86,
+            assumptions: ['The market product multiplies vig-included prices.'],
+            comment: 'each cleared 0.80',
+          }],
+        },
+        props: { title: 'Props', groups: [] },
+      }],
+    }],
+  };
+  const dto = slateDto(saved, { runId: 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' });
+  assert.equal(Value.Check(SlateSchema, dto), true);
+  const games = dto.sports[0]?.leagues[0]?.games;
+  const rows = games?.rows ?? [];
+  assert.equal(rows.length, 2);
+  const [withConfidence, withoutConfidence] = rows;
+  if (!withConfidence || withConfidence.legacy || !withoutConfidence || withoutConfidence.legacy) {
+    assert.fail('expected structured games rows');
+    return;
+  }
+  assert.equal(withConfidence.providerConfidence, 0.37);
+  assert.equal('providerConfidence' in withoutConfidence, false);
+
+  const ticket = games?.tickets[0];
+  assert.ok(ticket);
+  if (!ticket) return;
+  assert.equal(ticket.legs[0]?.decisionId, 'race1:sel-max:Max Verstappen');
+  assert.equal(ticket.legs[0]?.phrase, 'to win the race');
+  assert.equal('decisionId' in (ticket.legs[1] ?? {}), false);
+  assert.equal('phrase' in (ticket.legs[1] ?? {}), false);
+  assert.equal(ticket.summary, 'Max Verstappen to win the race -150 + Alpha -140');
+});

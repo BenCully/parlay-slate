@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, type ReactNode } from 'react';
 import type { RowDto } from '../../../../shared/contracts.js';
 import { Badge, type BadgeTone } from '../../components/Badge';
 import { MOTION, staggerIn } from '../../motion/animate';
@@ -7,6 +7,7 @@ import { actionClass, displayActionLabel, isPlaceholderProp, kickoffText, market
 import { CrestMark } from './Crest';
 import { resolveCrest, useCrestVersion, type TeamMark } from './crests';
 import type { SlateGroup } from './grouping';
+import { Meter, percentText, twoDecimalText } from './meters';
 import styles from './slate.module.css';
 
 const TONE: Record<string, BadgeTone> = { take: 'take', lean: 'lean', pass: 'pass', call: 'call' };
@@ -238,13 +239,6 @@ function propsGroupCrests(group: SlateGroup, league: string, sport: string) {
   );
 }
 
-function clamp01(value: number) {
-  return Math.min(1, Math.max(0, value));
-}
-
-const percentText = (value: number) => `${Math.round(clamp01(value) * 100)}%`;
-const twoDecimalText = (value: number) => clamp01(value).toFixed(2);
-
 /**
  * Threshold meters for one grouped games row. The bar and tick are decorative;
  * the numbers beside them carry the reading. Fills stay neutral so a meter
@@ -293,37 +287,6 @@ function ThresholdMeters({ row, propsMode = false }: { row: StructuredRow; props
   }
   if (!meters.length) return null;
   return <span className={styles.meters}>{meters}</span>;
-}
-
-function Meter({
-  label,
-  value,
-  gate,
-  format,
-  suffix,
-}: {
-  label: string;
-  value: number;
-  gate?: number | null;
-  format: (value: number) => string;
-  suffix?: string;
-}) {
-  const fill: CSSProperties = { width: `${clamp01(value) * 100}%` };
-  const tick: CSSProperties = { left: `${clamp01(gate ?? 0) * 100}%` };
-  return (
-    <span className={styles.meter}>
-      <span className={styles.meterLabel}>{label}</span>
-      <span className={styles.meterBar} aria-hidden="true">
-        <span className={styles.meterFill} style={fill} />
-        {gate != null ? <span className={styles.meterTick} style={tick} /> : null}
-      </span>
-      <span className={styles.meterValue}>
-        {format(value)}
-        {gate != null ? <span className={styles.meterGate}> / {format(gate)}</span> : null}
-        {suffix ? ` ${suffix}` : ''}
-      </span>
-    </span>
-  );
 }
 
 /** The one place the search matched, wrapped in a quiet lean mark. The comment is not on the row, so it never highlights. */
