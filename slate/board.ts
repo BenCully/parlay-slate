@@ -722,7 +722,7 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
     league: league ?? null,
     provider: decisionModel(),
     promptVersion: DECISION_PROMPT_VERSION,
-    gates: { rerankMin: RERANK_MIN, topK: RERANK_TOP_K, verifyMin: VERIFY_MIN },
+    gates: { favoriteMin: MIN_IMPLIED, rerankMin: RERANK_MIN, topK: RERANK_TOP_K, verifyMin: VERIFY_MIN },
     quoteAt: oddsAt || null,
     quoteState: (cachedAt != null ? 'cached' : 'live') as 'cached' | 'live',
     evidenceCutoff: null as string | null,
@@ -878,7 +878,7 @@ type DecisionProv = {
   league: string | null;
   provider: string;
   promptVersion: string;
-  gates: { rerankMin: number; topK: number; verifyMin: number };
+  gates: { favoriteMin: number; rerankMin: number; topK: number; verifyMin: number };
   quoteAt: string | null;
   quoteState: 'cached' | 'live';
   evidenceObservedAt: string | null;

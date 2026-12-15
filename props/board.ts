@@ -773,7 +773,7 @@ async function finishBoard(
     groups: rows,
     decisions,
     availability: rows.length ? 'ready' as const : 'empty' as const,
-    note: [profile.note, ...extra].join(' '),
+    note: [...new Set([profile.note, ...extra].filter(Boolean))].join(' '),
     ...(coverage ? { sourceCoverage: coverage } : {}),
     ...(quote?.oddsAt ? { oddsAt: quote.oddsAt } : {}),
     ...(quote ? { cached: quote.cached } : {}),
@@ -837,7 +837,7 @@ function propDecision(
     league: null as string | null,
     provider: decisionModel(),
     promptVersion: DECISION_PROMPT_VERSION,
-    gates: { rerankMin: null, topK: null, verifyMin: VERIFY_MIN },
+    gates: { favoriteMin: null, rerankMin: null, topK: null, verifyMin: VERIFY_MIN },
     quoteAt: row.quote.at,
     quoteState: row.quote.state,
   };

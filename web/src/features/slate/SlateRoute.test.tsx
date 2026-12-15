@@ -193,6 +193,12 @@ describe('SlateRoute', () => {
     };
   }
 
+  function withRows(rows: unknown[]) {
+    const slate = oneLeagueSlate();
+    (slate.sports[0]!.leagues[0]!.games as unknown as { rows: unknown[] }).rows = rows;
+    return slate;
+  }
+
   function renderRouteAt(search: string) {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const wrapper = ({ children }: { children: ReactNode }) => (
@@ -473,6 +479,58 @@ describe('SlateRoute', () => {
     await user.type(screen.getByLabelText('Search'), 'x');
     expect(scroller!.scrollTop).toBe(0);
     expect(window.scrollY).toBe(0);
+  });
+
+  it('orders game groups by implied when sort=implied is in the url', async () => {
+    const low = {
+      ...row,
+      id: 'r-low',
+      eventId: 'e-low',
+      team: 'LowTeam',
+      matchup: 'LowTeam @ Opp',
+      slip: 'Take LowTeam -150',
+      implied: 0.55,
+      kickoff: '2026-12-01T17:30:00Z',
+    };
+    const high = {
+      ...row,
+      id: 'r-high',
+      eventId: 'e-high',
+      team: 'HighTeam',
+      matchup: 'HighTeam @ Opp',
+      slip: 'Take HighTeam -150',
+      implied: 0.75,
+      kickoff: '2026-12-02T17:30:00Z',
+    };
+    api.slate.mockResolvedValue(withRows([low, high]));
+    renderRouteAt('?sort=implied');
+    expect(await screen.findByText('2 shown')).toBeTruthy();
+    expect((screen.getByLabelText('Sort') as HTMLSelectElement).value).toBe('implied');
+    const buttons = Array.from(document.querySelectorAll('[data-decision-row]'));
+    expect(buttons).toHaveLength(2);
+    // Kickoff alone would put the earlier LowTeam group first.
+    expect(buttons[0]!.textContent).toContain('HighTeam');
+    expect(buttons[1]!.textContent).toContain('LowTeam');
+  });
+
+  it('shows only spread rows for ?market=spread and reset clears the facet', async () => {
+    const user = userEvent.setup();
+    const moneyline = { ...row, id: 'r-ml' };
+    const spread = { ...row, id: 'r-sp', market: 'spread' as const, side: 'favorite', point: -3.5 };
+    const total = { ...row, id: 'r-tot', market: 'total' as const, side: 'Over', point: 47.5 };
+    api.slate.mockResolvedValue(withRows([moneyline, spread, total]));
+    renderSwitch('?market=spread');
+    expect(await screen.findByText('1 of 3 shown')).toBeTruthy();
+    expect((screen.getByLabelText('Market') as HTMLSelectElement).value).toBe('spread');
+    const buttons = Array.from(document.querySelectorAll('[data-decision-row]'));
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]!.textContent).toContain('Arsenal -3.5');
+    await user.click(screen.getByRole('button', { name: 'Reset filters' }));
+    expect(await screen.findByText('3 shown')).toBeTruthy();
+    expect((screen.getByLabelText('Market') as HTMLSelectElement).value).toBe('');
+    await vi.waitFor(() => {
+      expect(screen.getByLabelText('Current address').textContent ?? '').not.toContain('market=');
+    });
   });
 
   it('updates an open dialog from a refreshed slate and closes when the row is gone', async () => {

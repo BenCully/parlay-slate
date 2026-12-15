@@ -14,6 +14,7 @@ import { displayTimeZone, kickoffText, matchesAction, matchesQuery, savedClock }
 import { DecisionDetail, DecisionHeadMeta, DecisionTitle } from './slate/DecisionDetail';
 import { DecisionList } from './slate/DecisionList';
 import { loadLeague } from './slate/crests';
+import { GROUP_SORTS, MARKET_FACETS, groupRows, sortGroups, type GroupSort } from './slate/grouping';
 import { splitWarnings } from './slate/notices';
 import { sportChoices } from './slate/params';
 import { TicketPanel } from './slate/TicketPanel';
@@ -29,11 +30,15 @@ export function SlateView({
   view,
   query,
   action,
+  sort = 'kickoff',
+  market = '',
   onSport,
   onLeague,
   onView,
   onQuery,
   onAction,
+  onSort,
+  onMarket,
   actions,
   zoneLabel = 'Eastern time',
   serverTime,
@@ -44,11 +49,15 @@ export function SlateView({
   view: string;
   query: string;
   action: string;
+  sort?: string;
+  market?: string;
   onSport: (value: string) => void;
   onLeague: (value: string) => void;
   onView: (value: string) => void;
   onQuery: (value: string) => void;
   onAction: (value: string) => void;
+  onSort?: (value: string) => void;
+  onMarket?: (value: string) => void;
   actions?: ReactNode;
   zoneLabel?: string;
   serverTime?: string;
@@ -63,8 +72,16 @@ export function SlateView({
   }, [selectedLeague?.label]);
   const board = view === 'props' ? selectedLeague?.props : view === 'tickets' ? null : selectedLeague?.games;
   const boardRows = board?.rows ?? [];
-  const rows = boardRows.filter((row) => matchesQuery(row, query) && matchesAction(row, action));
-  const filtered = query.trim() !== '' || action !== '';
+  const queried = boardRows.filter((row) => matchesQuery(row, query) && matchesAction(row, action));
+  // The market facet and grouping are games-only; props rows pass through untouched.
+  const onGames = view === 'games';
+  const marketFacet = onGames && (MARKET_FACETS as readonly string[]).includes(market) ? market : '';
+  const rows = marketFacet
+    ? queried.filter((row) => !row.legacy && row.market === marketFacet)
+    : queried;
+  const sortKey: GroupSort = (GROUP_SORTS as readonly string[]).includes(sort) ? (sort as GroupSort) : 'kickoff';
+  const groups = onGames ? sortGroups(groupRows(rows, sport || selectedSport?.label || ''), sortKey) : undefined;
+  const filtered = query.trim() !== '' || action !== '' || marketFacet !== '';
   const tickets = selectedLeague?.games.tickets ?? [];
   const ticketQuery = query.trim().toLowerCase();
   const matchedTickets = tickets.filter((ticket) => {
@@ -89,7 +106,7 @@ export function SlateView({
     window.scrollTo(0, 0);
     const main = document.getElementById('content');
     if (main) main.scrollTop = 0;
-  }, [sport, league, view, query, action]);
+  }, [sport, league, view, query, action, sort, market]);
   const closeDetail = useCallback(() => {
     const trigger = triggerRef.current;
     setSelectedId(null);
@@ -286,7 +303,27 @@ export function SlateView({
             </select>
           </label>
         )}
-        {query || action ? <Button variant="ghost" onClick={() => { onQuery(''); onAction(''); }}>Reset filters</Button> : null}
+        {view === 'tickets' ? null : (
+          <label>Sort
+            <select data-glass="sunken" value={sortKey} onChange={(event) => onSort?.(event.target.value)} aria-label="Sort">
+              <option value="kickoff">Kickoff</option>
+              <option value="implied">Implied</option>
+              <option value="relevance">Relevance</option>
+              <option value="confidence">Confidence</option>
+            </select>
+          </label>
+        )}
+        {onGames ? (
+          <label>Market
+            <select data-glass="sunken" value={marketFacet} onChange={(event) => onMarket?.(event.target.value)} aria-label="Market">
+              <option value="">All markets</option>
+              <option value="moneyline">Moneyline</option>
+              <option value="spread">Spread</option>
+              <option value="total">Total</option>
+            </select>
+          </label>
+        ) : null}
+        {query || action || marketFacet ? <Button variant="ghost" onClick={() => { onQuery(''); onAction(''); onMarket?.(''); }}>Reset filters</Button> : null}
         <span className={styles.shown} aria-live="polite">
           {view === 'tickets'
             ? `${matchedTickets.length} ${matchedTickets.length === 1 ? 'ticket' : 'tickets'}`
@@ -307,8 +344,8 @@ export function SlateView({
         {selectedSport && view !== 'tickets' ? (
           <>
             {!rows.length ? (
-              <EmptyState title={query || action ? 'Nothing matches' : 'Nothing is listed'} heading="p">
-                <p>{query || action
+              <EmptyState title={query || action || marketFacet ? 'Nothing matches' : 'Nothing is listed'} heading="p">
+                <p>{query || action || marketFacet
                   ? 'Nothing in this view matches the filter. A slate with no tickets can still be a normal result.'
                   : `${selectedLeague?.label ?? selectedSport.label} has nothing on ${view === 'props' ? 'Props' : 'Games'}.`}</p>
               </EmptyState>
@@ -316,6 +353,7 @@ export function SlateView({
             <DecisionList
               label={view === 'props' ? 'Props' : 'Games'}
               rows={rows}
+              groups={groups}
               selectedId={selected?.id ?? null}
               staggerKey={`${selectedSport?.label ?? ''}|${selectedLeague?.label ?? ''}|${view}`}
               league={selectedLeague?.label ?? ''}

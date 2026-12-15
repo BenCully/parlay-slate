@@ -490,7 +490,7 @@ test('a saved decision keeps its provenance, round-trips, and carries no secret 
       assert.equal(decision.league, 'NFL');
       assert.equal(decision.provider, 'tail-jev');
       assert.ok(typeof decision.promptVersion === 'string' && decision.promptVersion.length > 0);
-      assert.deepEqual(decision.gates, { rerankMin: 0.6, topK: 8, verifyMin: 0.8 });
+      assert.deepEqual(decision.gates, { favoriteMin: 0.6, rerankMin: 0.6, topK: 8, verifyMin: 0.8 });
       assert.equal(decision.quoteState, 'cached');
       assert.ok(decision.quoteAt && Number.isFinite(Date.parse(decision.quoteAt)));
       assert.ok(decision.evidenceObservedAt && Number.isFinite(Date.parse(decision.evidenceObservedAt)));

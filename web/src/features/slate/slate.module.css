@@ -375,7 +375,58 @@
 .marketHead,
 .market { justify-self: start; text-align: left; }
 .propName { margin-left: 0.35em; color: var(--text); font-weight: 700; }
-.action { justify-self: end; }
+.action { display: flex; align-items: center; gap: 6px; justify-self: end; }
+.chev { color: var(--faint); font-size: 16px; line-height: 1; }
+
+/* Grouped games: the gates column replaces kickoff, which moves to the
+   group head. Legacy singletons keep their kickoff cell in that column. */
+.listGrouped .head,
+.listGrouped .row {
+  grid-template-columns: minmax(0, 1.6fr) minmax(168px, 1.1fr) minmax(120px, 1fr) minmax(84px, 0.6fr) auto;
+}
+
+.group { content-visibility: auto; contain-intrinsic-size: auto 180px; }
+
+.groupHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 14px 12px 6px;
+}
+.groupMatch { min-width: 0; font-size: 15px; font-weight: 700; overflow-wrap: break-word; }
+.groupKick { margin-left: auto; color: var(--muted); font-size: 13px; text-align: right; }
+
+.gates { min-width: 0; }
+.meters { display: grid; gap: 3px; min-width: 0; }
+.meter { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 11px; line-height: 1.3; }
+.meterLabel { flex: 0 0 54px; color: var(--faint); font-size: 10px; font-weight: 650; letter-spacing: 0.02em; }
+.meterBar {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 24px;
+  height: 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 14%, transparent);
+}
+.meterFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--text) 68%, transparent);
+}
+.meterTick {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--text);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4);
+}
+.meterValue { flex: 0 0 auto; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.meterGate { color: var(--faint); }
 
 .detail { display: grid; gap: 10px; min-width: 0; }
 .headMeta {
@@ -476,6 +527,9 @@
   .kick { grid-area: kick; }
   .market { grid-area: market; }
   .price { grid-area: price; justify-self: start; }
+  .listGrouped .row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "selection" "gates" "market" "price" "action"; }
+  .listGrouped .gates, .listGrouped .kick { grid-area: gates; }
+  .listGrouped .row + .row { margin-top: 6px; }
 }
 
 /* The context bar wraps to a second line on narrow panes; --ctx-h grows
@@ -494,4 +548,7 @@
   .kick { grid-area: kick; }
   .market { grid-area: market; }
   .price { grid-area: price; justify-self: start; }
+  .listGrouped .row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "selection" "gates" "market" "price" "action"; }
+  .listGrouped .gates, .listGrouped .kick { grid-area: gates; }
+  .listGrouped .row + .row { margin-top: 6px; }
 }

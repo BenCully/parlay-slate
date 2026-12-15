@@ -329,11 +329,13 @@ describe('slate filters', () => {
     expect(await screen.findByText('NFL has nothing on Props.')).toBeTruthy();
   });
 
-  it('names each row by the matchup and the action, not the kickoff or the price', async () => {
+  it('names each grouped games row by selection, market, and action, not the kickoff or the price', async () => {
     render(<Harness />);
-    const row = await screen.findByRole('button', { name: /^Team 1 at Rival 1\s*Pass 0\.40$/ });
-    expect(row.textContent).toContain('Sun Nov 22, 1:00 PM');
+    const row = await screen.findByRole('button', { name: /^Team 1 moneyline Pass 0\.40$/ });
+    expect(row.textContent).not.toContain('Sun Nov 22, 1:00 PM');
     expect(row.textContent).toContain('-150');
+    // The kickoff moved to the matchup group header above the rows.
+    expect(screen.getAllByText('Sun Nov 22, 1:00 PM').length).toBeGreaterThan(0);
   });
 
   it('walks the board with j, k, Home, and End without opening the dialog', async () => {

@@ -99,6 +99,20 @@ body::before {
   background: var(--room-mint), var(--room-ice), var(--room-floor), var(--room-base);
 }
 
+/* Visually hidden, still read by assistive tech. Plain class name: callers
+   use className="sr", not a CSS-module key. */
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 button, input, select, textarea { font: inherit; color: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }

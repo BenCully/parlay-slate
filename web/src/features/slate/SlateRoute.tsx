@@ -11,6 +11,7 @@ import { ApiError, cancelRun, reviewRunExists, runSummary, slate } from '../../a
 import { SlateView } from '../SlateView';
 import { RunProgressPanel } from '../runs/RunProgress';
 import { useRunEvents, type RunProgressSnapshot } from '../runs/use-run-events';
+import { GROUP_SORTS, MARKET_FACETS } from './grouping';
 import { readStoredView, writeStoredView, type StoredView } from './last-view';
 import { cleanedParams, paramsForSport, resolveSelection, setParam, smartSelection } from './params';
 import { useSlateParams } from './use-slate-params';
@@ -295,6 +296,10 @@ export function SlateRoute({ runId, serverTime, showAllRuns = false }: { runId: 
     smartRef.current = { runId, selection: smart };
   }
   const selected = resolveSelection(params, data.sports, stored, smart);
+  const sortParam = params.get('sort') ?? '';
+  const sort = (GROUP_SORTS as readonly string[]).includes(sortParam) ? sortParam : 'kickoff';
+  const marketParam = params.get('market') ?? '';
+  const market = (MARKET_FACETS as readonly string[]).includes(marketParam) ? marketParam : '';
   const zoneLabel = local ? 'Local time, display only' : 'Eastern time';
 
   // Only a user sport/league/view choice is remembered, for this run only.
@@ -322,6 +327,8 @@ export function SlateRoute({ runId, serverTime, showAllRuns = false }: { runId: 
         view={selected.view}
         query={draftQuery}
         action={params.get('action') ?? ''}
+        sort={sort}
+        market={market}
         zoneLabel={zoneLabel}
         serverTime={serverTime}
         actions={(
@@ -347,6 +354,8 @@ export function SlateRoute({ runId, serverTime, showAllRuns = false }: { runId: 
         }}
         onQuery={writeQuery}
         onAction={(value) => update((current) => setParam(current, 'action', value))}
+        onSort={(value) => update((current) => setParam(current, 'sort', value === 'kickoff' ? '' : value))}
+        onMarket={(value) => update((current) => setParam(current, 'market', value))}
       />
     </section>
   );

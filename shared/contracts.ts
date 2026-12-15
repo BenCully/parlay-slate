@@ -77,6 +77,7 @@ const TeamMarkSchema = Type.Object({
 }, { additionalProperties: false });
 
 const GatesSchema = Type.Object({
+  favoriteMin: Type.Optional(nul(Type.Number())),
   rerankMin: nul(Type.Number()),
   topK: nul(Type.Number()),
   verifyMin: Type.Number(),

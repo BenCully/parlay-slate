@@ -207,7 +207,7 @@ test('provenance fields pass through to the DTO and malformed alternatives are f
     promptVersion: 'decision-v3',
     probabilities: { supported: 0.72, contradicted: 0.18, unsupported: 0.1, unheardOf: 0.99 },
     chosenProbability: 0.72,
-    gates: { rerankMin: 0.6, topK: 8, verifyMin: 0.8 },
+    gates: { favoriteMin: 0.6, rerankMin: 0.6, topK: 8, verifyMin: 0.8 },
     dropReason: 'cap',
   };
   const propsDecision: SavedDecision = {
@@ -217,7 +217,7 @@ test('provenance fields pass through to the DTO and malformed alternatives are f
     player: 'Alpha Player',
     side: 'Over',
     point: 24.5,
-    gates: { rerankMin: null, topK: null, verifyMin: 0.8 },
+    gates: { favoriteMin: null, rerankMin: null, topK: null, verifyMin: 0.8 },
     probabilities: { unheardOf: 0.5 },
   };
   const saved: SavedSlate = {
@@ -263,7 +263,8 @@ test('provenance fields pass through to the DTO and malformed alternatives are f
   }
   assert.deepEqual(row.probabilities, { supported: 0.72, contradicted: 0.18, unsupported: 0.1 });
   assert.equal(row.chosenProbability, 0.72);
-  assert.deepEqual(row.gates, { rerankMin: 0.6, topK: 8, verifyMin: 0.8 });
+  assert.deepEqual(row.gates, { favoriteMin: 0.6, rerankMin: 0.6, topK: 8, verifyMin: 0.8 });
+  assert.equal(row.gates?.favoriteMin, 0.6);
   assert.equal(row.dropReason, 'cap');
   assert.equal(row.quoteAt, '2026-11-21T12:00:00Z');
   assert.equal(row.quoteState, 'live');
@@ -291,7 +292,8 @@ test('provenance fields pass through to the DTO and malformed alternatives are f
     assert.fail('expected a structured props row');
     return;
   }
-  assert.deepEqual(propRow.gates, { rerankMin: null, topK: null, verifyMin: 0.8 });
+  assert.deepEqual(propRow.gates, { favoriteMin: null, rerankMin: null, topK: null, verifyMin: 0.8 });
+  assert.equal(propRow.gates?.favoriteMin, null);
   // No picked probability keys and no other provenance: those fields stay absent.
   assert.equal('probabilities' in propRow, false);
   assert.equal('chosenProbability' in propRow, false);
@@ -433,4 +435,29 @@ test('source coverage lists are filtered, sliced, and truncated so the DTO seals
   assert.equal('booksFailed' in withoutCoverage, false);
   assert.equal('sourceUsed' in withoutCoverage, false);
   assert.equal('coverageReason' in withoutCoverage, false);
+});
+
+test('a board note over the DTO cap is truncated so the DTO seals', () => {
+  const saved: SavedSlate = {
+    savedAt: '2026-11-21T12:00:00.000Z',
+    schemaVersion: 1,
+    model: 'jev',
+    title: 'NFL',
+    groups: [],
+    sports: [{
+      label: 'Football',
+      leagues: [{
+        label: 'NFL',
+        games: { title: 'NFL', groups: [], note: 'x'.repeat(4500) },
+        props: { title: 'Props', groups: [] },
+      }],
+    }],
+  };
+  const dto = slateDto(saved, { runId: 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' });
+  assert.equal(Value.Check(SlateSchema, dto), true);
+  const note = dto.sports[0]?.leagues[0]?.games.note;
+  assert.ok(note);
+  assert.ok((note?.length ?? 0) <= 4000);
+  assert.equal(note?.length, 4000);
+  assert.equal(note?.endsWith('…'), true);
 });

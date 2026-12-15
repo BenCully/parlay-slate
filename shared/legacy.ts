@@ -78,7 +78,7 @@ function isDecision(value: unknown): value is SavedDecision {
   }
   if (value.gates != null) {
     if (!isRecord(value.gates) || typeof value.gates.verifyMin !== 'number' || !Number.isFinite(value.gates.verifyMin)) return false;
-    for (const field of ['rerankMin', 'topK'] as const) {
+    for (const field of ['favoriteMin', 'rerankMin', 'topK'] as const) {
       const raw = value.gates[field];
       if (raw != null && (typeof raw !== 'number' || !Number.isFinite(raw))) return false;
     }
@@ -253,6 +253,7 @@ function structuredRow(decision: SavedDecision, timeZone: string): StructuredRow
     ...(decision.chosenProbability != null ? { chosenProbability: decision.chosenProbability } : {}),
     ...(decision.gates != null ? {
       gates: {
+        favoriteMin: decision.gates.favoriteMin ?? null,
         rerankMin: decision.gates.rerankMin ?? null,
         topK: decision.gates.topK ?? null,
         verifyMin: decision.gates.verifyMin,
@@ -345,9 +346,11 @@ function boardDto(board: SavedBoard | undefined, kind: 'games' | 'props', prefix
       .map((label) => label.slice(0, 40))
     : null);
   const coverage = source.sourceCoverage;
+  const strippedNote = source.note ? stripFrozenAge(source.note) : null;
+  const note = strippedNote && strippedNote.length > 4000 ? `${strippedNote.slice(0, 3999)}…` : strippedNote;
   return {
     title: source.title,
-    note: source.note ? stripFrozenAge(source.note) : null,
+    note,
     kind,
     rows: boardRows(source, kind, prefix, timeZone),
     tickets,

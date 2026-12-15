@@ -1,4 +1,5 @@
 import type { SlateDto } from '../../../../shared/contracts.js';
+import { GROUP_SORTS, MARKET_FACETS } from './grouping';
 import type { StoredView } from './last-view';
 
 export type SportList = SlateDto['sports'];
@@ -118,6 +119,16 @@ export function cleanedParams(params: URLSearchParams, sports: SportList) {
   const view = next.get('view');
   if (view && view !== 'games' && view !== 'props' && view !== 'tickets') {
     next.delete('view');
+    changed = true;
+  }
+  const sort = next.get('sort');
+  if (sort && !(GROUP_SORTS as readonly string[]).includes(sort)) {
+    next.delete('sort');
+    changed = true;
+  }
+  const market = next.get('market');
+  if (market && !(MARKET_FACETS as readonly string[]).includes(market)) {
+    next.delete('market');
     changed = true;
   }
   return { next, changed };

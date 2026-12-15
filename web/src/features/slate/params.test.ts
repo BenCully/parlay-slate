@@ -116,6 +116,20 @@ describe('slate url params', () => {
     expect(next.get('league')).toBeNull();
     expect(next.get('view')).toBeNull();
   });
+
+  it('clears an invalid sort and market already in the url', () => {
+    const { next, changed } = cleanedParams(new URLSearchParams('sort=price&market=props'), sports);
+    expect(changed).toBe(true);
+    expect(next.get('sort')).toBeNull();
+    expect(next.get('market')).toBeNull();
+  });
+
+  it('keeps a valid sort and market already in the url', () => {
+    const { next, changed } = cleanedParams(new URLSearchParams('sort=implied&market=spread'), sports);
+    expect(changed).toBe(false);
+    expect(next.get('sort')).toBe('implied');
+    expect(next.get('market')).toBe('spread');
+  });
 });
 
 type Row = SlateDto['sports'][number]['leagues'][number]['games']['rows'][number];

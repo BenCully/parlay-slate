@@ -21,6 +21,7 @@ export type SavedQuoteAlt = {
 
 /** The gate values a decision was judged against. Props skip rerank, so those two stay null there. */
 export type SavedGates = {
+  favoriteMin?: number | null;
   rerankMin: number | null;
   topK: number | null;
   verifyMin: number;
