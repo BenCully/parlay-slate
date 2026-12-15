@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-15T19:54:43Z
+
+`local-scratch/` is gitignored. Files put there stay on this machine. The gates are unchanged.
+
 ## 2026-12-14T00:22:00Z
 
 Jev verify for a Games board now sends one game's claims in each request. Prompt version is 3. The questions are the same. Tail-Jev still asks one claim at a time. Props stay in batches of 50. The gate numbers are unchanged. `npm test` (274 pass, 2 todo) and `npm run typecheck` pass.
