@@ -548,7 +548,12 @@ sheen rAF-throttle; security guardrails (`createApp` public-host refusal,
 CSP before any HTML rendering — see swarm appendix). *No visible change
 except fixes it forces.* Exit: budget headroom ≥35 KB gz; zero new literals
 of old breakpoints; Pause demonstrably parks every animation; catalog
-summaries cached (slate open ~11 ms regardless of history size).
+summaries cached (slate open ~11 ms regardless of history size). **Landed so far
+(2026-12-15):** slices 0, 0b (motion, a11y, catalog cache, stale times), and 0c
+(security) complete; Intelligence/Compare lazy (main 162.95 → 153.18 KB gz;
+note check.yml's `/review/i` budget regex now also counts the CompareView
+chunk — 8,744/12,000 bytes, watch it as Compare grows). Crest catalog split
+(the remaining diet to ~123–128 KB) is next.
 
 ### Quick wins (S, can land inside Phase 0 PRs)
 Masthead collision fix; dialog duplicate badge; `.sr` definition; sport
