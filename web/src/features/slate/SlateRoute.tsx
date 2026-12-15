@@ -300,6 +300,9 @@ export function SlateRoute({ runId, serverTime, showAllRuns = false }: { runId: 
   const sort = (GROUP_SORTS as readonly string[]).includes(sortParam) ? sortParam : 'kickoff';
   const marketParam = params.get('market') ?? '';
   const market = (MARKET_FACETS as readonly string[]).includes(marketParam) ? marketParam : '';
+  // Board-shaped values cannot be validated here; SlateView checks the
+  // value against the markets priced on the current board.
+  const propMarket = params.get('propMarket') ?? '';
   const zoneLabel = local ? 'Local time, display only' : 'Eastern time';
 
   // Only a user sport/league/view choice is remembered, for this run only.
@@ -329,6 +332,7 @@ export function SlateRoute({ runId, serverTime, showAllRuns = false }: { runId: 
         action={params.get('action') ?? ''}
         sort={sort}
         market={market}
+        propMarket={propMarket}
         zoneLabel={zoneLabel}
         serverTime={serverTime}
         actions={(
@@ -356,6 +360,7 @@ export function SlateRoute({ runId, serverTime, showAllRuns = false }: { runId: 
         onAction={(value) => update((current) => setParam(current, 'action', value))}
         onSort={(value) => update((current) => setParam(current, 'sort', value === 'kickoff' ? '' : value))}
         onMarket={(value) => update((current) => setParam(current, 'market', value))}
+        onPropMarket={(value) => update((current) => setParam(current, 'propMarket', value))}
       />
     </section>
   );

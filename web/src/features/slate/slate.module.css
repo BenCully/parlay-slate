@@ -397,6 +397,28 @@
 .groupMatch { min-width: 0; font-size: 15px; font-weight: 700; overflow-wrap: break-word; }
 .groupKick { margin-left: auto; color: var(--muted); font-size: 13px; text-align: right; }
 
+/* Props groups: a quiet team label over each team block, and the team as a
+   muted tail on the player selection. Plain divs, never decision rows. */
+.teamSubhead {
+  padding: 12px 12px 2px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.selectionTeam { color: var(--muted); font-weight: 400; }
+
+/* Placeholder collapse head over the props list. */
+.placeholderHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 12px;
+}
+.placeholderText { flex: 1 1 240px; margin: 0; color: var(--muted); font-size: 14px; }
+
 .gates { min-width: 0; }
 .meters { display: grid; gap: 3px; min-width: 0; }
 .meter { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 11px; line-height: 1.3; }

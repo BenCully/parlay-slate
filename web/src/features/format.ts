@@ -71,6 +71,11 @@ export function missingPropLine(row: RowDto) {
   return fromId?.[1] ?? null;
 }
 
+/** A placeholder prop row: the book posted no priced line for that market. */
+export function isPlaceholderProp(row: RowDto) {
+  return missingPropLine(row) !== null;
+}
+
 /** Labels that are not the market key with its prefix removed. */
 const PROP_LABEL: Record<string, string> = {
   player_goal_scorer_anytime: 'anytime goal',
@@ -80,11 +85,21 @@ const PROP_LABEL: Record<string, string> = {
   batter_stolen_bases: 'steals',
 };
 
-/** Short prop name from a priced prop row id, such as `rebounds`. A missing line keeps its own label. */
-export function propMarketName(row: RowDto): string | null {
+/**
+ * The raw prop market key for a priced prop row, such as `player_rebounds`.
+ * The DTO `marketKey` wins when the save recorded one; otherwise the key is
+ * parsed from the row id. Missing, legacy, and non-prop rows have no key.
+ */
+export function marketKeyOf(row: RowDto): string | null {
   if (row.legacy || row.market !== 'prop' || missingPropLine(row)) return null;
+  if (row.marketKey) return row.marketKey;
   const match = row.id.match(/:((?:player|batter|pitcher)_[a-z0-9_]+):[a-z0-9]+:(?:over|under|yes)$/);
-  const key = match?.[1];
+  return match?.[1] ?? null;
+}
+
+/** Short prop name from a priced prop row, such as `rebounds`. A missing line keeps its own label. */
+export function propMarketName(row: RowDto): string | null {
+  const key = marketKeyOf(row);
   if (!key) return null;
   return PROP_LABEL[key] ?? key.replace(/^(?:player|batter|pitcher)_/, '').replace(/_/g, ' ');
 }

@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-15T23:43:45Z
+
+Props group by game and team (UI upgrade plan slice 7). Priced props render under a game header (matchup crests and kickoff) and team subheads, player first with the team secondary, the line ("Over 29.5") and market name beside it, and the same Implied/Verify meters as games (no relevance meter — props skip rerank). When a board is mostly placeholder rows (no priced props at all, or at least half missing), zero-priced team blocks collapse behind an honest header ("Books posted no priced props for {league} in this run — N placeholder rows hidden") with a Show placeholders toggle and a counts clause; any search or filter lifts the collapse. A Market facet (named from the priced market keys on the board) joins Action, and the shared Sort control now applies to props at group level. Legacy prop rows keep today's flat rendering. The 0.60 and 0.80 gates are unchanged. `npm run typecheck`, `npm test` (280), `npm run test:api` (20), `npm run test:web` (186), `npm run test:e2e` (16), and `npm run build:web` (main 133.61 KB gz) pass.
+
 ## 2026-12-15T23:33:02Z
 
 Engine robustness guards (swarm E12). A malformed FotMob payload (a table, standings, fixture, or expected-goals field changing shape) now falls back to the plain ESPN brief for that match instead of failing the whole soccer league board; missing optional FotMob fields still degrade gracefully as before. A malformed ESPN injuries report (not an array, or a team list that is not an array) reads as unavailable with a stated reason instead of sorting as a clean bill of health; an empty report still reads clean. The 0.60 and 0.80 gates are unchanged. `npm run typecheck` and `npm test` (280) pass.

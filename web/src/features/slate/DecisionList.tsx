@@ -3,7 +3,7 @@ import type { RowDto } from '../../../../shared/contracts.js';
 import { Badge, type BadgeTone } from '../../components/Badge';
 import { MOTION, staggerIn } from '../../motion/animate';
 import { useMotion } from '../../motion/preferences';
-import { actionClass, displayActionLabel, kickoffText, marketLine, propMarketName, rowTitle } from '../format';
+import { actionClass, displayActionLabel, isPlaceholderProp, kickoffText, marketLine, propMarketName, rowTitle } from '../format';
 import { CrestMark } from './Crest';
 import { resolveCrest, useCrestVersion, type TeamMark } from './crests';
 import type { SlateGroup } from './grouping';
@@ -14,9 +14,11 @@ const TONE: Record<string, BadgeTone> = { take: 'take', lean: 'lean', pass: 'pas
 type StructuredRow = Extract<RowDto, { legacy: false }>;
 
 export function DecisionList({
+  id,
   label,
   rows,
   groups,
+  propsMode = false,
   selectedId,
   staggerKey,
   league,
@@ -24,10 +26,13 @@ export function DecisionList({
   query,
   onOpen,
 }: {
+  id?: string;
   label: string;
   rows: readonly RowDto[];
-  /** Games only. When present, rows render inside matchup groups. */
+  /** When present, rows render inside matchup groups. */
   groups?: readonly SlateGroup[];
+  /** Props groups: player-led selections, team subheads, and labeled heads. */
+  propsMode?: boolean;
   selectedId: string | null;
   staggerKey: string;
   league: string;
@@ -51,7 +56,7 @@ export function DecisionList({
   const gatesHead = grouped && groups.some((group) => group.header);
 
   return (
-    <section ref={ref} className={grouped ? `${styles.list} ${styles.listGrouped}` : styles.list} aria-label={label}>
+    <section ref={ref} id={id} className={grouped ? `${styles.list} ${styles.listGrouped}` : styles.list} aria-label={label}>
       {shown ? (
         <div className={styles.head} data-pane="" data-sticky="" aria-hidden="true">
           <span>Selection</span>
@@ -63,23 +68,44 @@ export function DecisionList({
       ) : null}
       {grouped
         ? groups.map((group) => {
-            const body = group.rows.map((row) => (
-              <DecisionRow
-                key={row.id}
-                row={row}
-                grouped={group.header}
-                selectedId={selectedId}
-                league={league}
-                sport={sport}
-                query={query}
-                onOpen={onOpen}
-              />
-            ));
+            const inProps = propsMode && group.header;
+            const body: ReactNode[] = [];
+            for (const row of group.rows) {
+              const subhead = inProps ? group.subheadBefore?.[row.id] : undefined;
+              if (subhead) {
+                body.push(
+                  <div key={`${group.key}-subhead-${row.id}`} className={styles.teamSubhead}>{subhead}</div>,
+                );
+              }
+              body.push(
+                <DecisionRow
+                  key={row.id}
+                  row={row}
+                  grouped={group.header}
+                  propsMode={inProps}
+                  selectedId={selectedId}
+                  league={league}
+                  sport={sport}
+                  query={query}
+                  onOpen={onOpen}
+                />,
+              );
+            }
             if (!group.header) return <Fragment key={group.key}>{body}</Fragment>;
             return (
               <div className={styles.group} key={group.key}>
                 {group.headerRow && !group.headerRow.legacy ? (
-                  <GroupHead row={group.headerRow} league={league} sport={sport} />
+                  inProps ? (
+                    <GroupHead
+                      row={group.headerRow}
+                      league={league}
+                      sport={sport}
+                      title={group.headerLabel}
+                      crests={propsGroupCrests(group, league, sport)}
+                    />
+                  ) : (
+                    <GroupHead row={group.headerRow} league={league} sport={sport} />
+                  )
                 ) : null}
                 {body}
               </div>
@@ -104,6 +130,7 @@ export function DecisionList({
 function DecisionRow({
   row,
   grouped,
+  propsMode = false,
   selectedId,
   league,
   sport,
@@ -112,6 +139,7 @@ function DecisionRow({
 }: {
   row: RowDto;
   grouped: boolean;
+  propsMode?: boolean;
   selectedId: string | null;
   league: string;
   sport: string;
@@ -132,7 +160,16 @@ function DecisionRow({
       onClick={(event) => onOpen(row, event.currentTarget)}
     >
       <span className={styles.selection} id={`${row.id}-sel`}>
-        {groupedStructured ? (
+        {groupedStructured && propsMode ? (
+          <span className={styles.selectionText}>
+            {/* The separator sits inside the strong so the accessible name
+                keeps the "Player · Team" spacing across the muted span. */}
+            <strong><Hit text={row.team ? `${row.player ?? marketLine(row)} ·` : row.player ?? marketLine(row)} query={query} /></strong>
+            {row.team ? (
+              <span className={styles.selectionTeam}><Hit text={` ${row.team}`} query={query} /></span>
+            ) : null}
+          </span>
+        ) : groupedStructured ? (
           row.market === 'moneyline' ? (
             <strong className={styles.selectionText}><Hit text={row.team} query={query} /></strong>
           ) : (
@@ -146,7 +183,7 @@ function DecisionRow({
         )}
       </span>
       {groupedStructured ? (
-        <span className={styles.gates}><ThresholdMeters row={row} /></span>
+        <span className={styles.gates}><ThresholdMeters row={row} propsMode={propsMode} /></span>
       ) : (
         <span className={styles.kick}>{kickoffText(row)}</span>
       )}
@@ -160,15 +197,44 @@ function DecisionRow({
   );
 }
 
-/** Matchup header over a group: crest pair, matchup or race name, kickoff. A plain div, never a row. */
-function GroupHead({ row, league, sport }: { row: StructuredRow; league: string; sport: string }) {
+/**
+ * Matchup header over a group: crest pair, matchup or race name, kickoff. A
+ * plain div, never a row. Props groups pass their distinct-team label and
+ * crests instead of the lead row's matchup pair.
+ */
+function GroupHead({
+  row,
+  league,
+  sport,
+  title,
+  crests,
+}: {
+  row: StructuredRow;
+  league: string;
+  sport: string;
+  title?: string;
+  crests?: readonly ReturnType<typeof resolveCrest>[];
+}) {
   const formula = sport === 'Formula 1';
   return (
     <div className={styles.groupHead}>
-      {formula ? null : <CrestMark crests={matchupCrests(row, league)} />}
-      <span className={styles.groupMatch}>{formula ? row.opponent : row.matchup}</span>
+      {formula ? null : <CrestMark crests={crests ?? matchupCrests(row, league)} />}
+      <span className={styles.groupMatch}>{formula ? row.opponent : title ?? row.matchup}</span>
       <span className={styles.groupKick}>{kickoffText(row)}</span>
     </div>
+  );
+}
+
+/** One crest per distinct team in a props group, marked from that team's first row. */
+function propsGroupCrests(group: SlateGroup, league: string, sport: string) {
+  const formula = sport === 'Formula 1';
+  const firstByTeam = new Map<string, StructuredRow>();
+  for (const row of group.rows) {
+    if (row.legacy || firstByTeam.has(row.team)) continue;
+    firstByTeam.set(row.team, row);
+  }
+  return [...firstByTeam.values()].map((row) =>
+    resolveCrest(row.team, formula ? null : league, row.teamMark ?? null, { formula }),
   );
 }
 
@@ -184,7 +250,10 @@ const twoDecimalText = (value: number) => clamp01(value).toFixed(2);
  * the numbers beside them carry the reading. Fills stay neutral so a meter
  * never reads as a verdict.
  */
-function ThresholdMeters({ row }: { row: StructuredRow }) {
+function ThresholdMeters({ row, propsMode = false }: { row: StructuredRow; propsMode?: boolean }) {
+  // Placeholder props posted no line, so their gates cell stays blank.
+  // Prop rows carry no rerank reading, so relevance never meters on props.
+  if (propsMode && isPlaceholderProp(row)) return null;
   const gates = row.gates;
   const meters: ReactNode[] = [];
   if (row.implied != null) {
@@ -198,7 +267,7 @@ function ThresholdMeters({ row }: { row: StructuredRow }) {
       />,
     );
   }
-  if (row.relevance != null) {
+  if (!propsMode && row.relevance != null) {
     meters.push(
       <Meter
         key="relevance"

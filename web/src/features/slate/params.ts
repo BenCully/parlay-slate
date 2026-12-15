@@ -131,6 +131,13 @@ export function cleanedParams(params: URLSearchParams, sports: SportList) {
     next.delete('market');
     changed = true;
   }
+  // The prop market is board-shaped, so only its format is checked here;
+  // SlateView decides whether the value names a market on this board.
+  const propMarket = next.get('propMarket');
+  if (propMarket && (propMarket.length > 40 || propMarket.trim() === '')) {
+    next.delete('propMarket');
+    changed = true;
+  }
   return { next, changed };
 }
 

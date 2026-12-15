@@ -10,11 +10,12 @@ import { SportIcon } from '../components/SportIcon';
 import shell from '../styles/ui.module.css';
 import { TabBar } from '../components/TabBar';
 import { sportId } from './sport-id';
-import { displayTimeZone, kickoffText, matchesAction, matchesQuery, savedClock } from './format';
+import { displayTimeZone, kickoffText, marketKeyOf, matchesAction, matchesQuery, propMarketName, savedClock } from './format';
 import { DecisionDetail, DecisionHeadMeta, DecisionTitle } from './slate/DecisionDetail';
 import { DecisionList } from './slate/DecisionList';
 import { loadLeague } from './slate/crests';
 import { GROUP_SORTS, MARKET_FACETS, groupRows, sortGroups, type GroupSort } from './slate/grouping';
+import { groupPropRows, partitionPropGroups, propPlaceholderStats } from './slate/props-grouping';
 import { splitWarnings } from './slate/notices';
 import { sportChoices } from './slate/params';
 import { TicketPanel } from './slate/TicketPanel';
@@ -32,6 +33,7 @@ export function SlateView({
   action,
   sort = 'kickoff',
   market = '',
+  propMarket = '',
   onSport,
   onLeague,
   onView,
@@ -39,6 +41,7 @@ export function SlateView({
   onAction,
   onSort,
   onMarket,
+  onPropMarket,
   actions,
   zoneLabel = 'Eastern time',
   serverTime,
@@ -51,6 +54,7 @@ export function SlateView({
   action: string;
   sort?: string;
   market?: string;
+  propMarket?: string;
   onSport: (value: string) => void;
   onLeague: (value: string) => void;
   onView: (value: string) => void;
@@ -58,6 +62,7 @@ export function SlateView({
   onAction: (value: string) => void;
   onSort?: (value: string) => void;
   onMarket?: (value: string) => void;
+  onPropMarket?: (value: string) => void;
   actions?: ReactNode;
   zoneLabel?: string;
   serverTime?: string;
@@ -70,18 +75,60 @@ export function SlateView({
     const label = selectedLeague?.label;
     if (label) void loadLeague(label);
   }, [selectedLeague?.label]);
+  // Placeholder collapse on Props. Local only; reset on a board change below.
+  const [placeholdersOpen, setPlaceholdersOpen] = useState(false);
   const board = view === 'props' ? selectedLeague?.props : view === 'tickets' ? null : selectedLeague?.games;
   const boardRows = board?.rows ?? [];
-  const queried = boardRows.filter((row) => matchesQuery(row, query) && matchesAction(row, action));
-  // The market facet and grouping are games-only; props rows pass through untouched.
   const onGames = view === 'games';
+  const onProps = view === 'props';
   const marketFacet = onGames && (MARKET_FACETS as readonly string[]).includes(market) ? market : '';
-  const rows = marketFacet
+  // Prop markets are whatever this board priced, in first-appearance order.
+  // A URL value naming none of them behaves like an unknown games facet:
+  // it sanitizes to no facet, filters nothing, and is not an active filter.
+  const propMarketOptions: { key: string; label: string }[] = [];
+  if (onProps) {
+    for (const row of boardRows) {
+      const key = marketKeyOf(row);
+      if (!key || propMarketOptions.some((option) => option.key === key)) continue;
+      propMarketOptions.push({ key, label: propMarketName(row) ?? key });
+    }
+  }
+  const propMarketFacet = onProps && propMarketOptions.some((option) => option.key === propMarket) ? propMarket : '';
+  const queried = boardRows.filter((row) => matchesQuery(row, query) && matchesAction(row, action));
+  const gamesRows = marketFacet
     ? queried.filter((row) => !row.legacy && row.market === marketFacet)
     : queried;
+  const rows = propMarketFacet
+    ? gamesRows.filter((row) => marketKeyOf(row) === propMarketFacet)
+    : gamesRows;
   const sortKey: GroupSort = (GROUP_SORTS as readonly string[]).includes(sort) ? (sort as GroupSort) : 'kickoff';
-  const groups = onGames ? sortGroups(groupRows(rows, sport || selectedSport?.label || ''), sortKey) : undefined;
-  const filtered = query.trim() !== '' || action !== '' || marketFacet !== '';
+  const filterActive = query.trim() !== '' || action !== '' || marketFacet !== '' || propMarketFacet !== '';
+  const filtered = filterActive;
+  // Placeholder collapse (props only): zero-priced team blocks hide when the
+  // board is mostly placeholders. Any filter lifts it; sort does not.
+  const propStats = onProps ? propPlaceholderStats(boardRows) : null;
+  const propTotal = propStats ? propStats.priced + propStats.missing : 0;
+  const collapseTrigger = Boolean(
+    propStats && propStats.missing > 0 && (propStats.priced === 0 || (propTotal > 0 && propStats.missing / propTotal >= 0.5)),
+  );
+  // Partition before sorting so a partly hidden game's sort key comes from
+  // its priced block, not from a placeholder first block (null metric).
+  const groupedProps = onProps ? groupPropRows(rows) : undefined;
+  const partitionedProps = onProps ? partitionPropGroups(groupedProps ?? []) : null;
+  const hiddenPlaceholderRows = partitionedProps?.hiddenRows ?? 0;
+  const collapseActive = collapseTrigger && !filterActive && !placeholdersOpen && hiddenPlaceholderRows > 0;
+  const groups = onGames
+    ? sortGroups(groupRows(rows, sport || selectedSport?.label || ''), sortKey)
+    : onProps
+      ? sortGroups(collapseActive && partitionedProps ? partitionedProps.groups : (groupedProps ?? []), sortKey)
+      : undefined;
+  const visibleCount = groups ? groups.reduce((count, group) => count + group.rows.length, 0) : rows.length;
+  const showPlaceholderHead = onProps && collapseTrigger && !filterActive && hiddenPlaceholderRows > 0;
+  const placeholderHeadText = !propStats
+    ? ''
+    : propStats.priced === 0
+      ? `Books posted no priced props for ${selectedLeague?.label ?? league} in this run — ${hiddenPlaceholderRows} placeholder rows ${placeholdersOpen ? 'shown' : 'hidden'}`
+      : `No priced props for ${propStats.missingTeams.length} ${propStats.missingTeams.length === 1 ? 'team' : 'teams'} in this run — ${hiddenPlaceholderRows} placeholder rows ${placeholdersOpen ? 'shown' : 'hidden'}`;
   const tickets = selectedLeague?.games.tickets ?? [];
   const ticketQuery = query.trim().toLowerCase();
   const matchedTickets = tickets.filter((ticket) => {
@@ -91,6 +138,7 @@ export function SlateView({
   });
   const searchId = useId();
   const titleId = useId();
+  const propsListId = useId().replace(/:/g, '');
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
   const boardRef = useRef<HTMLDivElement | null>(null);
@@ -99,6 +147,10 @@ export function SlateView({
   // updates the open dialog and a row that left the board closes it.
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = selectedId == null ? null : boardRows.find((row) => row.id === selectedId) ?? null;
+  // A new board starts with placeholders collapsed again.
+  useEffect(() => {
+    setPlaceholdersOpen(false);
+  }, [sport, league, view]);
   // A filter, a sport, a league, or a shorter tab can leave the scroller parked
   // below the new rows, so the board looks empty. Start it at the top again.
   useEffect(() => {
@@ -106,7 +158,7 @@ export function SlateView({
     window.scrollTo(0, 0);
     const main = document.getElementById('content');
     if (main) main.scrollTop = 0;
-  }, [sport, league, view, query, action, sort, market]);
+  }, [sport, league, view, query, action, sort, market, propMarket]);
   const closeDetail = useCallback(() => {
     const trigger = triggerRef.current;
     setSelectedId(null);
@@ -323,11 +375,23 @@ export function SlateView({
             </select>
           </label>
         ) : null}
-        {query || action || marketFacet ? <Button variant="ghost" onClick={() => { onQuery(''); onAction(''); onMarket?.(''); }}>Reset filters</Button> : null}
+        {onProps ? (
+          <label>Market
+            <select data-glass="sunken" value={propMarketFacet} onChange={(event) => onPropMarket?.(event.target.value)} aria-label="Market">
+              <option value="">All markets</option>
+              {propMarketOptions.map((option) => (
+                <option key={option.key} value={option.key}>{option.label}</option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+        {query || action || marketFacet || propMarketFacet ? <Button variant="ghost" onClick={() => { onQuery(''); onAction(''); onMarket?.(''); onPropMarket?.(''); }}>Reset filters</Button> : null}
         <span className={styles.shown} aria-live="polite">
           {view === 'tickets'
             ? `${matchedTickets.length} ${matchedTickets.length === 1 ? 'ticket' : 'tickets'}`
-            : filtered ? `${rows.length} of ${boardRows.length} shown` : `${rows.length} shown`}
+            : filtered ? `${rows.length} of ${boardRows.length} shown`
+              : collapseActive ? `${visibleCount} shown · ${hiddenPlaceholderRows} placeholders hidden`
+                : `${rows.length} shown`}
         </span>
       </form> : null}
       {board && (board.note || board.booksFailed?.length || (board.kind === 'props' && board.availability === 'failed'))
@@ -344,16 +408,31 @@ export function SlateView({
         {selectedSport && view !== 'tickets' ? (
           <>
             {!rows.length ? (
-              <EmptyState title={query || action || marketFacet ? 'Nothing matches' : 'Nothing is listed'} heading="p">
-                <p>{query || action || marketFacet
+              <EmptyState title={filtered ? 'Nothing matches' : 'Nothing is listed'} heading="p">
+                <p>{filtered
                   ? 'Nothing in this view matches the filter. A slate with no tickets can still be a normal result.'
                   : `${selectedLeague?.label ?? selectedSport.label} has nothing on ${view === 'props' ? 'Props' : 'Games'}.`}</p>
               </EmptyState>
             ) : null}
+            {showPlaceholderHead ? (
+              <div className={styles.placeholderHead}>
+                <p className={styles.placeholderText}>{placeholderHeadText}</p>
+                <Button
+                  variant="ghost"
+                  aria-expanded={placeholdersOpen}
+                  aria-controls={propsListId}
+                  onClick={() => setPlaceholdersOpen((open) => !open)}
+                >
+                  {placeholdersOpen ? 'Hide placeholders' : `Show ${hiddenPlaceholderRows} placeholders`}
+                </Button>
+              </div>
+            ) : null}
             <DecisionList
+              id={onProps ? propsListId : undefined}
               label={view === 'props' ? 'Props' : 'Games'}
               rows={rows}
               groups={groups}
+              propsMode={onProps && groups !== undefined}
               selectedId={selected?.id ?? null}
               staggerKey={`${selectedSport?.label ?? ''}|${selectedLeague?.label ?? ''}|${view}`}
               league={selectedLeague?.label ?? ''}

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LegacyRowDto, SlateDto } from '../../../shared/contracts.js';
 import { MotionProvider } from '../motion/preferences';
-import { displayActionLabel, kickoffText, marketLine, matchesAction, matchesQuery, propMarketName, savedClock, ticketKickoff } from './format';
+import { displayActionLabel, kickoffText, marketKeyOf, marketLine, matchesAction, matchesQuery, propMarketName, savedClock, ticketKickoff } from './format';
 import { DecisionList } from './slate/DecisionList';
 import { SlateView } from './SlateView';
 
@@ -131,6 +131,69 @@ function smallSlate(): SlateDto {
       }],
     }],
   };
+}
+
+type StructuredFixture = Extract<SlateDto['sports'][number]['leagues'][number]['games']['rows'][number], { legacy: false }>;
+
+function propFixture(over: Partial<StructuredFixture>): StructuredFixture {
+  return {
+    ...decision(0, 'pass'),
+    id: 'evt-priced:player_points:alice:over',
+    eventId: 'evt-priced',
+    market: 'prop' as const,
+    matchup: 'Alpha vs Beta',
+    team: 'Alpha',
+    opponent: 'Beta',
+    player: 'Alice',
+    side: 'Over',
+    point: 10.5,
+    relevance: null,
+    ...over,
+  };
+}
+
+function missingFixture(over: Partial<StructuredFixture>): StructuredFixture {
+  return propFixture({
+    matchup: 'Alpha',
+    opponent: '',
+    player: null,
+    side: null,
+    point: null,
+    book: null,
+    americanPrice: null,
+    priceText: null,
+    implied: null,
+    action: 'no-line',
+    actionLabel: 'No line',
+    verdict: null,
+    confidence: null,
+    confidenceMeaning: 'not-recorded',
+    slip: 'Pass',
+    ...over,
+  });
+}
+
+/** One priced game (with a missing Alpha row) beside one missing-only game. */
+function propsSlate(): SlateDto {
+  const full = slate();
+  const rows: StructuredFixture[] = [
+    propFixture({ marketKey: 'player_points' }),
+    propFixture({
+      id: 'evt-priced:player_points:bob:over',
+      team: 'Beta',
+      opponent: 'Alpha',
+      player: 'Bob',
+      point: 8.5,
+      marketKey: 'player_points',
+    }),
+    missingFixture({ id: 'Alpha:Rebounds:missing' }),
+    missingFixture({ id: 'Gamma:Points:missing', eventId: 'evt-missing', team: 'Gamma', matchup: 'Gamma' }),
+    missingFixture({ id: 'Gamma:Assists:missing', eventId: 'evt-missing', team: 'Gamma', matchup: 'Gamma' }),
+    missingFixture({ id: 'Delta:Points:missing', eventId: 'evt-missing', team: 'Delta', matchup: 'Delta' }),
+  ];
+  full.sports[0]!.leagues[0]!.props.rows = rows;
+  full.counts = { ...full.counts, pass: 2, noCall: 4 };
+  return full;
 }
 
 function Harness() {
@@ -303,10 +366,114 @@ describe('slate filters', () => {
       </MotionProvider>,
     );
     expect(screen.getByText('480 shown')).toBeTruthy();
+    expect(screen.queryByText(/placeholder rows/)).toBeNull();
     const row = screen.getByRole('button', { name: /Player 12 ·/ });
     expect(row.textContent ?? '').not.toMatch(/not a win probability/i);
     await user.type(screen.getByLabelText('Search'), 'Player 12');
     expect(queries).toBeGreaterThan(0);
+  });
+
+  it('collapses placeholder-only games on props and expands them from the toggle', async () => {
+    const user = userEvent.setup();
+    render(
+      <MotionProvider>
+        <SlateView
+          slate={propsSlate()}
+          sport="Football"
+          league="NFL"
+          view="props"
+          query=""
+          action=""
+          onSport={() => {}}
+          onLeague={() => {}}
+          onView={() => {}}
+          onQuery={() => {}}
+          onAction={() => {}}
+          onPropMarket={() => {}}
+        />
+      </MotionProvider>,
+    );
+    expect(screen.getByText('No priced props for 2 teams in this run — 3 placeholder rows hidden')).toBeTruthy();
+    expect(screen.getByText('3 shown · 3 placeholders hidden')).toBeTruthy();
+    // The priced game stays whole, missing row included; the missing game is absent.
+    expect(screen.getByText('Alpha vs Beta')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Rebounds ·/ })).toBeTruthy();
+    expect(screen.queryByText('Gamma')).toBeNull();
+    expect(screen.queryByText('Delta')).toBeNull();
+    expect(document.querySelectorAll('[data-decision-row]')).toHaveLength(3);
+    const toggle = screen.getByRole('button', { name: 'Show 3 placeholders' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    const controlled = document.getElementById(toggle.getAttribute('aria-controls') ?? '');
+    expect(controlled?.id).toBeTruthy();
+    expect(controlled?.textContent ?? '').toContain('Alice');
+
+    await user.click(toggle);
+    expect(screen.getByText('No priced props for 2 teams in this run — 3 placeholder rows shown')).toBeTruthy();
+    expect(screen.getByText('6 shown')).toBeTruthy();
+    expect(screen.getAllByText('Gamma').length).toBeGreaterThan(0);
+    expect(document.querySelectorAll('[data-decision-row]')).toHaveLength(6);
+    const hide = screen.getByRole('button', { name: 'Hide placeholders' });
+    expect(hide.getAttribute('aria-expanded')).toBe('true');
+
+    await user.click(hide);
+    expect(screen.getByText('3 shown · 3 placeholders hidden')).toBeTruthy();
+    expect(screen.queryByText('Gamma')).toBeNull();
+  });
+
+  it('lifts the placeholder collapse while a filter is on', () => {
+    render(
+      <MotionProvider>
+        <SlateView
+          slate={propsSlate()}
+          sport="Football"
+          league="NFL"
+          view="props"
+          query="Gamma"
+          action=""
+          onSport={() => {}}
+          onLeague={() => {}}
+          onView={() => {}}
+          onQuery={() => {}}
+          onAction={() => {}}
+          onPropMarket={() => {}}
+        />
+      </MotionProvider>,
+    );
+    expect(screen.queryByText(/placeholder rows/)).toBeNull();
+    expect(screen.getByText('2 of 6 shown')).toBeTruthy();
+    const buttons = Array.from(document.querySelectorAll('[data-decision-row]'));
+    expect(buttons).toHaveLength(2);
+    expect(buttons.every((button) => (button.textContent ?? '').includes('Gamma'))).toBe(true);
+  });
+
+  it('names the league when every prop row is a placeholder', async () => {
+    const user = userEvent.setup();
+    const full = propsSlate();
+    full.sports[0]!.leagues[0]!.props.rows = full.sports[0]!.leagues[0]!.props.rows.slice(3);
+    render(
+      <MotionProvider>
+        <SlateView
+          slate={full}
+          sport="Football"
+          league="NFL"
+          view="props"
+          query=""
+          action=""
+          onSport={() => {}}
+          onLeague={() => {}}
+          onView={() => {}}
+          onQuery={() => {}}
+          onAction={() => {}}
+          onPropMarket={() => {}}
+        />
+      </MotionProvider>,
+    );
+    expect(screen.getByText('Books posted no priced props for NFL in this run — 3 placeholder rows hidden')).toBeTruthy();
+    expect(screen.getByText('0 shown · 3 placeholders hidden')).toBeTruthy();
+    expect(document.querySelectorAll('[data-decision-row]')).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: 'Show 3 placeholders' }));
+    expect(screen.getByText('3 shown')).toBeTruthy();
+    expect(document.querySelectorAll('[data-decision-row]')).toHaveLength(3);
   });
 
   it('counts a filtered board out of the whole board and hides reset until a filter is on', async () => {
@@ -408,6 +575,15 @@ describe('prop market name', () => {
     expect(propMarketName({ ...row, id: 'evt:player_goal_scorer_anytime:name:yes', side: 'Yes', point: null })).toBe('anytime goal');
     expect(propMarketName({ ...row, id: 'Spurs:Threes:missing', player: null, side: null, point: null })).toBeNull();
     expect(propMarketName({ ...row, market: 'moneyline', player: null })).toBeNull();
+  });
+
+  it('prefers the recorded market key and falls back to the id', () => {
+    const row = priced();
+    expect(marketKeyOf(row)).toBe('player_rebounds');
+    expect(marketKeyOf({ ...row, id: 'no-market-here', marketKey: 'player_rebounds' })).toBe('player_rebounds');
+    expect(propMarketName({ ...row, id: 'no-market-here', marketKey: 'player_rebounds' })).toBe('rebounds');
+    expect(propMarketName({ ...row, id: 'no-market-here', marketKey: 'player_goal_scorer_anytime' })).toBe('anytime goal');
+    expect(marketKeyOf({ ...row, id: 'Spurs:Threes:missing', player: null, side: null, point: null, marketKey: 'player_threes' })).toBeNull();
   });
 
   it('shows the prop name beside the line', () => {

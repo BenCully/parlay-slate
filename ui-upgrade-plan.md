@@ -873,7 +873,7 @@ Tests: `web/e2e/{slate,layout,scroll,browse,run,intelligence,review,analytics}.s
 4. `/contracts: lift row provenance + source coverage (optional fields)` (server+shared, tests). **Done 2026-12-15**, with E7 (props `oddsAt`/`cached` engine write) and E8 (board `availability` DTO + failed-props marker). Code reality amended the plan's "everything already persists": games `sourceCoverage` was built but dropped by `gamesOf()` in `core/run.ts` — persistence fix landed here. All fields optional; gates copied verbatim from recorded `SavedGates` (mergeable with `dynamic-gates`, whose `SavedGates` shape is identical).
 5. `ui: slate masthead + smart landing`. **Done 2026-12-15.** Model chip lives in the sticky context bar (single `Model Jev` match for e2e strict queries); Favorites is an informational chip (no favorite-gate value exists in the DTO, so none is printed); stored-view precedence is per-field (URL field > stored same-run > frozen smart > first board).
 6. `ui: games grouped by matchup + threshold meters`. **Done 2026-12-15**, with the `favoriteMin` gates lift (engine stamps the existing constant; old saves render no tick) and E11 (note truncation at the DTO cap + props note dedupe). Default sort is now kickoff; density toggle rides with slice 16 (Settings).
-7. `ui: props grouping + placeholder collapse`.
+7. `ui: props grouping + placeholder collapse`. **Done 2026-12-15.** Collapse unit is the zero-priced (game,team) block, triggered at ≥50% missing; team facet deferred (search covers teams).
 8. `ui: decision inspector v2`.
 9. `ui: runs filters + card anatomy` (+usage aggregate contract PR before it).
 10. `ui: compare v2`.

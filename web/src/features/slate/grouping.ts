@@ -13,6 +13,16 @@ export type SlateGroup = {
   /** First row after within-group ordering; null on legacy singletons. */
   headerRow: RowDto | null;
   rows: RowDto[];
+  /** Props only: distinct team shorts in appearance order, joined with ` vs `. */
+  headerLabel?: string;
+  /** Props only: row id to team label for the first row of each team block. */
+  subheadBefore?: Readonly<Record<string, string>>;
+  /**
+   * Props only: team labels whose (game, team) block holds zero priced rows.
+   * The placeholder collapse hides those blocks; priced blocks stay whole.
+   * Games groups omit this.
+   */
+  placeholderTeams?: ReadonlySet<string>;
 };
 
 type StructuredRow = Extract<RowDto, { legacy: false }>;

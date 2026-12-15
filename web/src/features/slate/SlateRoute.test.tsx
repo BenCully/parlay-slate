@@ -533,6 +533,43 @@ describe('SlateRoute', () => {
     });
   });
 
+  it('shows only points rows for ?propMarket=player_points on props and reset clears it', async () => {
+    const user = userEvent.setup();
+    const slate = oneLeagueSlate();
+    const points = {
+      ...row,
+      id: 'e1:player_points:alice:over',
+      market: 'prop' as const,
+      marketKey: 'player_points',
+      player: 'Alice',
+      side: 'Over',
+      point: 10.5,
+    };
+    const rebounds = {
+      ...row,
+      id: 'e1:player_rebounds:alice:over',
+      market: 'prop' as const,
+      marketKey: 'player_rebounds',
+      player: 'Alice',
+      side: 'Over',
+      point: 5.5,
+    };
+    (slate.sports[0]!.leagues[0]!.props as unknown as { rows: unknown[] }).rows = [points, rebounds];
+    api.slate.mockResolvedValue(slate);
+    renderSwitch('?view=props&propMarket=player_points');
+    expect(await screen.findByText('1 of 2 shown')).toBeTruthy();
+    expect((screen.getByLabelText('Market') as HTMLSelectElement).value).toBe('player_points');
+    const buttons = Array.from(document.querySelectorAll('[data-decision-row]'));
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]!.textContent).toContain('Over 10.5 points');
+    await user.click(screen.getByRole('button', { name: 'Reset filters' }));
+    expect(await screen.findByText('2 shown')).toBeTruthy();
+    expect((screen.getByLabelText('Market') as HTMLSelectElement).value).toBe('');
+    await vi.waitFor(() => {
+      expect(screen.getByLabelText('Current address').textContent ?? '').not.toContain('propMarket=');
+    });
+  });
+
   it('updates an open dialog from a refreshed slate and closes when the row is gone', async () => {
     const user = userEvent.setup();
     api.slate.mockResolvedValue(oneLeagueSlate());

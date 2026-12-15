@@ -130,6 +130,24 @@ describe('slate url params', () => {
     expect(next.get('sort')).toBe('implied');
     expect(next.get('market')).toBe('spread');
   });
+
+  it('keeps a prop market value regardless of the board', () => {
+    const { next, changed } = cleanedParams(new URLSearchParams('propMarket=player_points'), sports);
+    expect(changed).toBe(false);
+    expect(next.get('propMarket')).toBe('player_points');
+  });
+
+  it('clears an overlong or blank prop market already in the url', () => {
+    const long = cleanedParams(new URLSearchParams(`propMarket=${'x'.repeat(41)}`), sports);
+    expect(long.changed).toBe(true);
+    expect(long.next.get('propMarket')).toBeNull();
+    const blank = cleanedParams(new URLSearchParams('propMarket=++'), sports);
+    expect(blank.changed).toBe(true);
+    expect(blank.next.get('propMarket')).toBeNull();
+    const exact = cleanedParams(new URLSearchParams(`propMarket=${'x'.repeat(40)}`), sports);
+    expect(exact.changed).toBe(false);
+    expect(exact.next.get('propMarket')).toBe('x'.repeat(40));
+  });
 });
 
 type Row = SlateDto['sports'][number]['leagues'][number]['games']['rows'][number];
