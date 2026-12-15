@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-15T22:21:37Z
+
+Security guardrails from `ui-upgrade-plan.md` Appendix C slice 0c. `createApp` now refuses to start on a public host without Cognito instead of serving an anonymous session, with a test-only bypass option that production never sets. Sign-in requires the ID token's `email_verified` claim to be boolean true. Responses carry a real Content Security Policy (`default-src 'self'`, scripts self-only, crest images from `a.espncdn.com`) instead of only `frame-ancestors`; the built app was loaded in a browser under the policy with no violations. The 0.60 and 0.80 gates are unchanged. `npm run typecheck`, `npm test` (268), `npm run test:api` (20), and `npm run test:web` (131) pass.
+
 ## 2026-12-15T22:17:30Z
 
 Engine data-integrity batch from `ui-upgrade-plan.md` Appendix C slice 0 (E1, E2, E3, E5, E9, E10). Priced prop rows now store the full merged event id instead of truncating at BetMGM's colon, and the compare key takes the market as the third-from-last id segment and rebuilds the event segment from the intact id, so old saves with truncated event ids pair again when the composite matches; missing rows keep their label segment. Composite book-presence differences and missing-to-priced row joining are deliberately not canonicalized. `chosenProbability` now comes from each decision's own check (spread rows no longer reuse the moneyline judgment, prop rows no longer always store the supported probability). Moneyline `quotedAlternatives` are filtered to the requested market and ordered by book order, one row per book. A zero-row schema-v1 save reads as structured with zero counts instead of legacy text. Replayed games carry the injury warning when the historical injury report is unavailable. Tail-Jev rerank usage accumulates across items instead of keeping the last item's tokens. No on-disk schema change and no gate change: the 0.60 and 0.80 gates are unchanged. `npm test` (268), `npm run typecheck`, `npm run test:web` (131), `npm run test:api` (19), `npm run test:e2e` (16), and `npm run build:web` (main 162.95 KB gz, unchanged) pass.

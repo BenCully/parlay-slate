@@ -74,6 +74,9 @@ export type AppOptions = {
   devOrigin?: string | null;
   publicHost?: string | null;
   cognito?: CognitoConfig | null;
+  // Test-only escape hatch for the public-host-without-Cognito refusal in
+  // createApp. Production callers (server/index.ts) must never set this.
+  allowPublicHostWithoutAuth?: boolean;
   accountEmail?: string | null;
   accountEmails?: readonly string[] | null;
   verifyIdToken?: VerifyIdToken;
@@ -248,6 +251,9 @@ export async function createApp(options: AppOptions = {}) {
   const devOrigin = options.devOrigin ?? process.env.PARLAY_DEV_ORIGIN?.trim() ?? null;
   const publicHost = (options.publicHost ?? process.env.PARLAY_PUBLIC_HOST?.trim() ?? '').replace(/:\d+$/, '');
   const cognito = configuredCognito(options, publicHost);
+  if (publicHost && !cognito && !options.allowPublicHostWithoutAuth) {
+    throw new Error('Refusing to start. A public host requires Cognito authentication, but no Cognito config is set. Configure Cognito before serving on a public host.');
+  }
   const accountEmails = options.accountEmails
     ? parseAccountEmails(options.accountEmails.join(','))
     : parseAccountEmails(options.accountEmail ?? cognitoFields(process.env).PARLAY_ACCOUNT_EMAIL);
@@ -335,7 +341,7 @@ export async function createApp(options: AppOptions = {}) {
 
   app.addHook('onRequest', async (request, reply) => {
     reply.header('X-Content-Type-Options', 'nosniff');
-    reply.header('Content-Security-Policy', "frame-ancestors 'none'");
+    reply.header('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://a.espncdn.com data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
     reply.header('Referrer-Policy', 'no-referrer');
     reply.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
     if (secureCookie) reply.header('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');

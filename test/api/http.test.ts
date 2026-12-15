@@ -188,6 +188,8 @@ test('a missing page is 404 html and the favicon is served', async () => {
     assert.match(touch.headers.get('content-type') ?? '', /image\/png/);
     const home = await fetch(`${base}/runs`, { headers });
     assert.equal(home.status, 200);
+    assert.match(home.headers.get('content-security-policy') ?? '', /default-src 'self'/);
+    assert.match(home.headers.get('content-security-policy') ?? '', /script-src 'self'/);
     assert.match(await home.text(), /Parlay Slate/);
     const slash = await fetch(`${base}/runs/`, { headers });
     assert.equal(slash.status, 200);

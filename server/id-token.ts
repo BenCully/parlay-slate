@@ -17,6 +17,7 @@ type JwtClaims = {
   exp?: number;
   token_use?: string;
   email?: string;
+  email_verified?: boolean;
   nonce?: string;
 };
 
@@ -84,6 +85,7 @@ export async function verifyCognitoIdToken(
   if (typeof claims.exp !== 'number' || claims.exp * 1000 < now - 60_000) return null;
   if (claims.token_use !== 'id' || claims.nonce !== expected.nonce) return null;
   if (typeof claims.email !== 'string' || !claims.email.includes('@')) return null;
+  if (claims.email_verified !== true) return null;
   let keys: CognitoJwk[];
   try {
     keys = await loadKeys(claims.iss);
