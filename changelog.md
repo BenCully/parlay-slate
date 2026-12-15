@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-15T22:28:17Z
+
+Pause now parks JavaScript motion, not only CSS. The WAAPI helpers (`fadeRise`, `fadeOut`, `staggerIn`) take the paused flag and create no animation while Pause is on, the skeleton pulse and the tab marker no longer move under Pause, the Data notes chevron transition is off under Pause, and Compare's panel fade moved from an inline style to CSS with reduced-motion and Pause kills. A dialog close under Pause is instant. Three dead reduced-motion rules that reset properties nothing set are deleted. Nothing changes while motion is allowed. The 0.60 and 0.80 gates are unchanged. `npm run typecheck`, `npm test` (268), `npm run test:web` (133), `npm run test:e2e` (16), and `npm run build:web` (main 163.00 KB gz) pass. Verified live on the fake-engine slate: with Pause on, a league switch creates zero animations.
+
 ## 2026-12-15T22:21:37Z
 
 Security guardrails from `ui-upgrade-plan.md` Appendix C slice 0c. `createApp` now refuses to start on a public host without Cognito instead of serving an anonymous session, with a test-only bypass option that production never sets. Sign-in requires the ID token's `email_verified` claim to be boolean true. Responses carry a real Content Security Policy (`default-src 'self'`, scripts self-only, crest images from `a.espncdn.com`) instead of only `frame-ancestors`; the built app was loaded in a browser under the policy with no violations. The 0.60 and 0.80 gates are unchanged. `npm run typecheck`, `npm test` (268), `npm run test:api` (20), and `npm run test:web` (131) pass.

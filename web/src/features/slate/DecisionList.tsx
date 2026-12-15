@@ -30,14 +30,14 @@ export function DecisionList({
   onOpen: (row: RowDto, trigger: HTMLButtonElement) => void;
 }) {
   const ref = useRef<HTMLElement>(null);
-  const { resolved } = useMotion();
+  const { resolved, paused } = useMotion();
   useEffect(() => {
     const root = ref.current;
     if (!root) return;
     const nodes = Array.from(root.querySelectorAll('[data-decision-row]')).slice(0, MOTION.staggerCap);
-    staggerIn(nodes, resolved);
+    staggerIn(nodes, resolved, paused);
     // Search and action filters must not replay this entrance.
-  }, [staggerKey, resolved]);
+  }, [staggerKey, resolved, paused]);
 
   return (
     <section ref={ref} className={styles.list} aria-label={label}>

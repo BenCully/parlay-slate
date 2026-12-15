@@ -80,7 +80,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const menuRef = useRef<HTMLDivElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const { resolved } = useMotion();
+  const { resolved, paused } = useMotion();
   const active = boot.data?.activeRunId;
   const onActiveRun = Boolean(active && location.pathname === `/runs/${active}`);
   // The banner names the sport while the worker moves. On the run page the page's own
@@ -146,8 +146,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [menuOpen]);
 
   useEffect(() => {
-    if (regionRef.current) fadeRise(regionRef.current, resolved);
-  }, [location.pathname, resolved]);
+    if (regionRef.current) fadeRise(regionRef.current, resolved, 0, paused);
+  }, [location.pathname, resolved, paused]);
 
   useEffect(() => bindSheen(document), []);
 

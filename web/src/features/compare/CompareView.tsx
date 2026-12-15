@@ -5,7 +5,7 @@ import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { Retry } from '../../components/Retry';
 import { Skeleton } from '../../components/Skeleton';
-import { MOTION, fadeRise } from '../../motion/animate';
+import { fadeRise } from '../../motion/animate';
 import { useMotion } from '../../motion/preferences';
 import shell from '../../styles/ui.module.css';
 import { compare, runs } from '../../app/api';
@@ -32,7 +32,7 @@ export function ComparePage() {
   const [right, setRight] = useState('');
   const [shown, setShown] = useState(PAGE);
   const regionRef = useRef<HTMLDivElement>(null);
-  const { resolved } = useMotion();
+  const { resolved, paused } = useMotion();
   const query = useQuery({
     queryKey: ['compare', left, right],
     queryFn: () => compare(left, right),
@@ -43,8 +43,8 @@ export function ComparePage() {
   }, [left, right]);
 
   useEffect(() => {
-    if (regionRef.current && query.data) fadeRise(regionRef.current, resolved);
-  }, [query.data, resolved]);
+    if (regionRef.current && query.data) fadeRise(regionRef.current, resolved, 0, paused);
+  }, [query.data, resolved, paused]);
 
   // Rows group under a heading per sport and league. Groups keep their row
   // order, and Show more appends whole groups rather than splitting a league.
@@ -107,9 +107,8 @@ export function ComparePage() {
       {query.data ? (
         <div
           ref={regionRef}
-          className={`${shell.scrollBody} ${query.isFetching ? styles.dim : ''}`}
+          className={`${shell.scrollBody} ${styles.region} ${query.isFetching ? styles.dim : ''}`}
           aria-busy={query.isFetching}
-          style={{ transition: `opacity ${MOTION.filter}ms var(--ease-out)` }}
         >
           {query.data.inputMismatch.map((line) => <p key={line}>{line}</p>)}
           <p className={styles.agreement}>{agreementText(query.data.agreement)}</p>

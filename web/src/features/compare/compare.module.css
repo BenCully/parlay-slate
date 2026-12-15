@@ -7,7 +7,12 @@
   border-radius: var(--radius-control);
   color: var(--text);
 }
-.dim { opacity: 0.55; }
+.region { transition: opacity var(--dur-filter) var(--ease-out); }
+.dim { opacity: 0.55; transition: opacity var(--dur-filter) var(--ease-out); }
+:root[data-motion='reduced'] .dim,
+:root[data-paused='on'] .dim,
+:root[data-motion='reduced'] .region,
+:root[data-paused='on'] .region { transition: none; }
 .agreement { margin: 0 0 12px; overflow-wrap: break-word; }
 .list { display: grid; gap: 10px; }
 

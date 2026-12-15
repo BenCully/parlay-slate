@@ -57,9 +57,6 @@
 @media (max-width: 560px) {
   .cards { grid-template-columns: 1fr; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .card { transition: none; }
-}
 @media (forced-colors: active) {
   .card { border-top-color: CanvasText; }
 }

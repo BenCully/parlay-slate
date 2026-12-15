@@ -24,7 +24,7 @@ export function TicketPanel({
   const [selectedLegId, setSelectedLegId] = useState<string | null>(null);
   const selected = tickets.find((ticket) => ticket.id === selectedId) ?? tickets[0] ?? null;
   const cardRef = useRef<HTMLElement>(null);
-  const { resolved } = useMotion();
+  const { resolved, paused } = useMotion();
   const showEmblem = useMinWidth(900);
 
   useEffect(() => {
@@ -32,8 +32,8 @@ export function TicketPanel({
   }, [selected?.id]);
 
   useEffect(() => {
-    if (cardRef.current) fadeRise(cardRef.current, resolved);
-  }, [selected?.id, resolved]);
+    if (cardRef.current) fadeRise(cardRef.current, resolved, 0, paused);
+  }, [selected?.id, resolved, paused]);
 
   const emblem = showEmblem ? (
     <figure className={styles.emblemSlot} data-pane="" data-scene="">

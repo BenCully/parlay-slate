@@ -27,17 +27,21 @@
 .wide { width: 100%; }
 .mid { width: min(420px, 80%); }
 
-:root:not([data-motion='reduced']) .bar,
-:root:not([data-motion='reduced']) .row,
-:root:not([data-motion='reduced']) .title,
-:root:not([data-motion='reduced']) .scene {
+:root:not([data-motion='reduced']):not([data-paused='on']) .bar,
+:root:not([data-motion='reduced']):not([data-paused='on']) .row,
+:root:not([data-motion='reduced']):not([data-paused='on']) .title,
+:root:not([data-motion='reduced']):not([data-paused='on']) .scene {
   animation: pulse 1.1s ease-in-out infinite;
 }
 
 :root[data-motion='reduced'] .bar,
 :root[data-motion='reduced'] .row,
 :root[data-motion='reduced'] .title,
-:root[data-motion='reduced'] .scene { animation: none; }
+:root[data-motion='reduced'] .scene,
+:root[data-paused='on'] .bar,
+:root[data-paused='on'] .row,
+:root[data-paused='on'] .title,
+:root[data-paused='on'] .scene { animation: none; }
 
 @keyframes pulse {
   0%, 100% { opacity: 0.55; }
