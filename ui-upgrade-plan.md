@@ -870,7 +870,7 @@ Tests: `web/e2e/{slate,layout,scroll,browse,run,intelligence,review,analytics}.s
 1. `ui: tokens v2 + breakpoint scale (no visual change)` + crest diet.
 2. `ui: field/link/filter primitives` (tests, no page switches yet).
 3. `ui: quick-win fixes` (masthead, dialog badge, sr class, switcher, checkbox).
-4. `/contracts: lift row provenance + source coverage (optional fields)` (server+shared, tests).
+4. `/contracts: lift row provenance + source coverage (optional fields)` (server+shared, tests). **Done 2026-12-15**, with E7 (props `oddsAt`/`cached` engine write) and E8 (board `availability` DTO + failed-props marker). Code reality amended the plan's "everything already persists": games `sourceCoverage` was built but dropped by `gamesOf()` in `core/run.ts` — persistence fix landed here. All fields optional; gates copied verbatim from recorded `SavedGates` (mergeable with `dynamic-gates`, whose `SavedGates` shape is identical).
 5. `ui: slate masthead + smart landing`.
 6. `ui: games grouped by matchup + threshold meters`.
 7. `ui: props grouping + placeholder collapse`.

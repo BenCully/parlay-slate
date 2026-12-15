@@ -479,6 +479,11 @@ test('a saved decision keeps its provenance, round-trips, and carries no secret 
     const board = await buildBoard(source, undefined, { league: 'NFL' });
     const decisions = board.decisions ?? [];
     assert.ok(decisions.length >= 3);
+    // The games board carries its source coverage (R15): the saved body priced
+    // both FanDuel and DraftKings, so both answered.
+    assert.ok(board.sourceCoverage);
+    assert.ok(board.sourceCoverage.answered.includes('FanDuel'));
+    assert.ok(board.sourceCoverage.answered.includes('DraftKings'));
     // Every new field is present on every decision, even a dropped or no-line one.
     for (const decision of decisions) {
       assert.equal(decision.sport, oddsKey);

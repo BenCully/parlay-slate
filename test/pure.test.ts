@@ -3910,8 +3910,9 @@ test('a prop row falls through the books when the first book has no usable line 
   try {
     const url = `https://api.the-odds-api.com/v4/sports/americanfootball_nfl/events/r06/odds?regions=us&oddsFormat=american&markets=${markets.join(',')}`;
     const { hash, request } = oddsRequestKey(url);
+    const fixtureSavedAt = new Date().toISOString();
     await writeFile(`${dir}/${hash}.json`, `${JSON.stringify({
-      savedAt: new Date().toISOString(),
+      savedAt: fixtureSavedAt,
       remaining: null,
       request,
       body: {
@@ -3940,6 +3941,9 @@ test('a prop row falls through the books when the first book has no usable line 
     // The tab keeps its own coverage: both books answered with prices (R15).
     assert.ok(board.sourceCoverage?.answered.includes('FanDuel'));
     assert.ok(board.sourceCoverage?.answered.includes('DraftKings'));
+    // The fixture is a cache save, so the tab carries its savedAt and cached (E7).
+    assert.equal(board.oddsAt, fixtureSavedAt);
+    assert.equal(board.cached, true);
 
     // A market posted by every book that matched nobody is a player-unmatched
     // row, not a nothing-posted row (R06).

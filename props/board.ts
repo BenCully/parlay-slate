@@ -479,7 +479,15 @@ export async function loadPropBoard(games: SlateGame[], profile: PropProfile) {
       const coverage = reads.length
         ? buildCoverage({ configured: oddsSource(), used: used ?? oddsSource(), reads, at })
         : undefined;
-      return finishBoard(built, verdicts, problem ? [problem, ...notes] : notes, profile, shorts, claimOf, coverage);
+      const quoted = events.filter((event) => !event.skipped && !event.error);
+      const maxAt = quoted.map((event) => event.quote.at)
+        .reduce((latest, at) => (at != null && (latest == null || Date.parse(at) > Date.parse(latest)) ? at : latest), null as string | null);
+      // No quoted event means no read happened: leave oddsAt/cached absent
+      // (unknown) instead of asserting a live read that never occurred.
+      const quote = quoted.length > 0
+        ? { oddsAt: maxAt, cached: quoted.every((event) => event.quote.state === 'cached') }
+        : undefined;
+      return finishBoard(built, verdicts, problem ? [problem, ...notes] : notes, profile, shorts, claimOf, coverage, quote);
     },
   };
 }
@@ -754,6 +762,7 @@ async function finishBoard(
   shorts: Map<string, string>,
   claimOf: Map<string, string>,
   coverage?: SourceCoverage,
+  quote?: { oddsAt: string | null; cached: boolean },
 ) {
   const rows = groups.map((group) => group.map((row) => paint(row, verdicts, shorts)));
   const marks = await propMarks(groups, profile);
@@ -766,6 +775,8 @@ async function finishBoard(
     availability: rows.length ? 'ready' as const : 'empty' as const,
     note: [profile.note, ...extra].join(' '),
     ...(coverage ? { sourceCoverage: coverage } : {}),
+    ...(quote?.oddsAt ? { oddsAt: quote.oddsAt } : {}),
+    ...(quote ? { cached: quote.cached } : {}),
   };
 }
 

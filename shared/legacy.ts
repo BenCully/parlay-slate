@@ -197,6 +197,28 @@ function priceText(price: number | null) {
 
 function structuredRow(decision: SavedDecision, timeZone: string): StructuredRowDto {
   const confidence = typeof decision.confidence === 'number' ? decision.confidence : null;
+  const pickedProbabilities: { supported?: number; contradicted?: number; unsupported?: number } = {};
+  if (decision.probabilities != null) {
+    for (const key of ['supported', 'contradicted', 'unsupported'] as const) {
+      const raw: unknown = decision.probabilities[key];
+      if (typeof raw === 'number' && Number.isFinite(raw)) pickedProbabilities[key] = raw;
+    }
+  }
+  // The loader does not validate an alternative's market or side, so filter
+  // here: a malformed alternative is dropped instead of failing the seal.
+  const quotedAlternatives = decision.quotedAlternatives != null
+    ? decision.quotedAlternatives
+      .filter((alt) => (alt.market === 'moneyline' || alt.market === 'spread' || alt.market === 'total')
+        && typeof alt.side === 'string' && typeof alt.book === 'string')
+      .slice(0, 12)
+      .map((alt) => ({
+        market: alt.market,
+        side: alt.side.slice(0, 120),
+        book: alt.book.slice(0, 80),
+        americanPrice: alt.americanPrice,
+        point: typeof alt.point === 'number' && Number.isFinite(alt.point) ? alt.point : null,
+      }))
+    : null;
   return {
     legacy: false,
     id: decision.id,
@@ -227,6 +249,27 @@ function structuredRow(decision: SavedDecision, timeZone: string): StructuredRow
     warning: decision.warning,
     ...(decision.teamMark ? { teamMark: decision.teamMark } : {}),
     ...(decision.opponentMark ? { opponentMark: decision.opponentMark } : {}),
+    ...(Object.keys(pickedProbabilities).length ? { probabilities: pickedProbabilities } : {}),
+    ...(decision.chosenProbability != null ? { chosenProbability: decision.chosenProbability } : {}),
+    ...(decision.gates != null ? {
+      gates: {
+        rerankMin: decision.gates.rerankMin ?? null,
+        topK: decision.gates.topK ?? null,
+        verifyMin: decision.gates.verifyMin,
+      },
+    } : {}),
+    // Union/string provenance is producer-shaped but not loader-validated to
+    // the DTO caps, so whitelist or truncate here instead of failing the seal.
+    ...(decision.dropReason === 'gate' || decision.dropReason === 'cap' ? { dropReason: decision.dropReason } : {}),
+    ...(typeof decision.quoteAt === 'string' && decision.quoteAt.length <= 40 ? { quoteAt: decision.quoteAt } : {}),
+    ...(decision.quoteState === 'cached' || decision.quoteState === 'live' ? { quoteState: decision.quoteState } : {}),
+    ...(quotedAlternatives != null ? { quotedAlternatives } : {}),
+    ...(typeof decision.evidenceObservedAt === 'string' && decision.evidenceObservedAt.length <= 40 ? { evidenceObservedAt: decision.evidenceObservedAt } : {}),
+    ...(typeof decision.evidenceCutoff === 'string' && decision.evidenceCutoff.length <= 40 ? { evidenceCutoff: decision.evidenceCutoff } : {}),
+    ...(typeof decision.provider === 'string' ? { provider: decision.provider.slice(0, 120) } : {}),
+    ...(typeof decision.providerModel === 'string' ? { providerModel: decision.providerModel.slice(0, 120) } : {}),
+    ...(typeof decision.promptVersion === 'string' ? { promptVersion: decision.promptVersion.slice(0, 40) } : {}),
+    ...(typeof decision.marketKey === 'string' ? { marketKey: decision.marketKey.slice(0, 120) } : {}),
   };
 }
 
@@ -302,8 +345,11 @@ function boardDto(board: SavedBoard | undefined, kind: 'games' | 'props', prefix
     quoteAt: source.oddsAt ?? null,
     quoteAge: quoteAge(source.oddsAt, now),
     cached: typeof source.cached === 'boolean' ? source.cached : null,
-    sourceHealth: 'not-recorded',
-    booksAnswered: null,
+    sourceHealth: source.sourceCoverage ? 'recorded' : 'not-recorded',
+    booksAnswered: source.sourceCoverage?.answered?.slice(0, 8) ?? null,
+    ...(source.availability === 'ready' || source.availability === 'empty' || source.availability === 'failed'
+      ? { availability: source.availability }
+      : {}),
   };
 }
 
@@ -393,7 +439,10 @@ export function slateDto(saved: SavedSlate, options: SlateViewOptions): SlateDto
   if (provenance !== 'structured') {
     warnings.push('This save stores decision text. Relevance, verification confidence, and book quotes were not recorded as numbers.');
   }
-  if (saved.oddsSource === 'books') {
+  const anySourceCoverage = dtoSports.some((sport) => sport.leagues.some(
+    (league) => league.games.sourceHealth === 'recorded' || league.props.sourceHealth === 'recorded',
+  ));
+  if (saved.oddsSource === 'books' && !anySourceCoverage) {
     warnings.push('The configured source is all books. Which books answered was not recorded on this save.');
   }
   if (saved.oddsDay) {

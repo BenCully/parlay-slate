@@ -27,6 +27,7 @@ function gamesOf(board: BuiltBoard): SavedBoard {
     availability: board.availability,
     ...(board.oddsAt ? { oddsAt: board.oddsAt } : {}),
     ...(typeof board.cached === 'boolean' ? { cached: board.cached } : {}),
+    ...(board.sourceCoverage ? { sourceCoverage: board.sourceCoverage } : {}),
   };
 }
 

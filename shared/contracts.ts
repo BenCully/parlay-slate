@@ -76,6 +76,24 @@ const TeamMarkSchema = Type.Object({
   logo: nul(Type.String({ maxLength: 240 })),
 }, { additionalProperties: false });
 
+const GatesSchema = Type.Object({
+  rerankMin: nul(Type.Number()),
+  topK: nul(Type.Number()),
+  verifyMin: Type.Number(),
+}, { additionalProperties: false });
+
+const QuotedAltSchema = Type.Object({
+  market: Type.Union([
+    Type.Literal('moneyline'),
+    Type.Literal('spread'),
+    Type.Literal('total'),
+  ]),
+  side: Type.String({ maxLength: 120 }),
+  book: Type.String({ maxLength: 80 }),
+  americanPrice: Type.Number(),
+  point: nul(Type.Number()),
+}, { additionalProperties: false });
+
 const ActionSchema = Type.Union([
   Type.Literal('take'),
   Type.Literal('lean'),
@@ -127,6 +145,29 @@ export const StructuredRowSchema = Type.Object({
   warning: nul(Type.String({ maxLength: 400 })),
   teamMark: Type.Optional(nul(TeamMarkSchema)),
   opponentMark: Type.Optional(nul(TeamMarkSchema)),
+  probabilities: Type.Optional(Type.Object({
+    supported: Type.Optional(Type.Number()),
+    contradicted: Type.Optional(Type.Number()),
+    unsupported: Type.Optional(Type.Number()),
+  }, { additionalProperties: false })),
+  chosenProbability: Type.Optional(Type.Number()),
+  gates: Type.Optional(GatesSchema),
+  dropReason: Type.Optional(Type.Union([
+    Type.Literal('gate'),
+    Type.Literal('cap'),
+  ])),
+  quoteAt: Type.Optional(Type.String({ maxLength: 40 })),
+  quoteState: Type.Optional(Type.Union([
+    Type.Literal('cached'),
+    Type.Literal('live'),
+  ])),
+  quotedAlternatives: Type.Optional(Type.Array(QuotedAltSchema, { maxItems: 12 })),
+  evidenceObservedAt: Type.Optional(Type.String({ maxLength: 40 })),
+  evidenceCutoff: Type.Optional(Type.String({ maxLength: 40 })),
+  provider: Type.Optional(Type.String({ maxLength: 120 })),
+  providerModel: Type.Optional(Type.String({ maxLength: 120 })),
+  promptVersion: Type.Optional(Type.String({ maxLength: 40 })),
+  marketKey: Type.Optional(Type.String({ maxLength: 120 })),
 }, { additionalProperties: false });
 
 export const LegacyRowSchema = Type.Object({
@@ -175,6 +216,11 @@ export const BoardSchema = Type.Object({
   cached: nul(Type.Boolean()),
   sourceHealth: Type.Union([Type.Literal('not-recorded'), Type.Literal('recorded')]),
   booksAnswered: nul(Type.Array(Type.String({ maxLength: 40 }), { maxItems: 8 })),
+  availability: Type.Optional(Type.Union([
+    Type.Literal('ready'),
+    Type.Literal('empty'),
+    Type.Literal('failed'),
+  ])),
 }, { additionalProperties: false });
 
 export const LeagueSchema = Type.Object({

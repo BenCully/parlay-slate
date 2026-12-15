@@ -166,6 +166,9 @@ export type SavedProps = {
   availability?: BoardAvailability;
   /** How the prices behind this tab were read (R15). Absent on an older save. */
   sourceCoverage?: SourceCoverage;
+  /** When these prop prices were read. Absent on an older save. */
+  oddsAt?: string;
+  cached?: boolean;
 };
 
 export type SavedBoard = SavedProps & {

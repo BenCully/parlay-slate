@@ -531,7 +531,7 @@ async function propTab(pending: ReturnType<typeof loadPropBoard>): Promise<Saved
     return await board.finish(verified.checks, verified.problem);
   } catch (error) {
     const message = scrubText(error instanceof Error ? error.message : 'Player props failed.');
-    return { title: 'Player props', groups: [], note: message };
+    return { title: 'Player props', groups: [], note: message, availability: 'failed' };
   }
 }
 

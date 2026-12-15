@@ -88,6 +88,8 @@ test('corrupt JSON is rejected and a nested save round-trips', () => {
   const left = slateDto(saved, { runId: 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' });
   const right = slateDto(other, { runId: 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' });
   assert.equal(Value.Check(SlateSchema, left), true);
+  // No board recorded source coverage, so the books warning still fires.
+  assert.equal(left.warnings.some((warning) => warning.includes('Which books answered was not recorded')), true);
   const compared = compareSlates(left, right, { left: 'nov21', right: 'nov29' });
   assert.equal(compared.rows.some((row) => row.state === 'comparable' && row.left && row.right), false);
   assert.ok(compared.rows.every((row) => row.state === 'one-missing' || row.state === 'ambiguous'));
@@ -159,4 +161,202 @@ test('a v1 save with text group rows still stays legacy', () => {
   assert.equal(dto.provenance, 'legacy');
   assert.deepEqual(dto.counts, { favorites: null, take: null, lean: null, pass: null, noCall: null, tickets: null, legacy: true });
   assert.equal(dto.warnings.some((warning) => warning.includes('stores decision text')), true);
+});
+
+test('provenance fields pass through to the DTO and malformed alternatives are filtered', () => {
+  const baseDecision: SavedDecision = {
+    id: 'alpha:moneyline',
+    eventId: 'event-nov-21',
+    market: 'moneyline',
+    matchup: 'Alpha at Beta',
+    team: 'Alpha',
+    opponent: 'Beta',
+    player: null,
+    side: null,
+    point: null,
+    kickoff: '2026-11-21T18:00:00Z',
+    book: 'FanDuel',
+    americanPrice: -140,
+    implied: 0.583,
+    action: 'take',
+    actionLabel: 'Ready 0.91',
+    slip: 'Take Alpha -140',
+    comment: 'supported',
+    relevance: 0.8,
+    verdict: 'supported',
+    confidence: 0.91,
+    eligibility: 'clears 0.80',
+    evidenceHash: 'aaaa1111',
+    warning: null,
+  };
+  const goodAlt = { market: 'spread' as const, side: 'Alpha -3.5', book: 'DraftKings', americanPrice: 110, point: -3.5 };
+  const fullDecision: SavedDecision = {
+    ...baseDecision,
+    marketKey: 'moneyline',
+    quoteAt: '2026-11-21T12:00:00Z',
+    quoteState: 'live',
+    quotedAlternatives: [
+      goodAlt,
+      { market: 'prop', side: 'Alpha -3.5', book: 'BetMGM', americanPrice: 100, point: -3.5 },
+      { market: 'total', side: 42, book: 'Caesars', americanPrice: 100, point: 44.5 },
+    ] as unknown as SavedDecision['quotedAlternatives'],
+    evidenceObservedAt: '2026-11-21T11:00:00Z',
+    evidenceCutoff: '2026-11-21T17:30:00Z',
+    provider: 'jev',
+    providerModel: 'jev-test-model',
+    promptVersion: 'decision-v3',
+    probabilities: { supported: 0.72, contradicted: 0.18, unsupported: 0.1, unheardOf: 0.99 },
+    chosenProbability: 0.72,
+    gates: { rerankMin: 0.6, topK: 8, verifyMin: 0.8 },
+    dropReason: 'cap',
+  };
+  const propsDecision: SavedDecision = {
+    ...baseDecision,
+    id: 'alpha:player-points',
+    market: 'prop',
+    player: 'Alpha Player',
+    side: 'Over',
+    point: 24.5,
+    gates: { rerankMin: null, topK: null, verifyMin: 0.8 },
+    probabilities: { unheardOf: 0.5 },
+  };
+  const saved: SavedSlate = {
+    savedAt: '2026-11-21T12:00:00.000Z',
+    schemaVersion: 1,
+    model: 'jev',
+    oddsSource: 'books',
+    title: 'NFL',
+    groups: [],
+    sports: [{
+      label: 'Football',
+      leagues: [{
+        label: 'NFL',
+        games: {
+          title: 'NFL',
+          groups: [],
+          decisions: [fullDecision],
+          availability: 'ready',
+          sourceCoverage: {
+            configured: 'books',
+            used: 'books',
+            attempted: ['FanDuel', 'DraftKings'],
+            answered: ['FanDuel', 'DraftKings'],
+            empty: [],
+            unsupported: ['Caesars'],
+            failed: [],
+            reason: null,
+            at: '2026-11-21T12:00:00.000Z',
+          },
+        },
+        props: { title: 'Props', groups: [], decisions: [propsDecision], availability: 'empty' },
+      }],
+    }],
+  };
+  const dto = slateDto(saved, { runId: 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' });
+  // The malformed alternatives are filtered out, so the DTO still seals.
+  assert.equal(Value.Check(SlateSchema, dto), true);
+  const games = dto.sports[0]?.leagues[0]?.games;
+  const row = games?.rows[0];
+  if (!row || row.legacy) {
+    assert.fail('expected a structured games row');
+    return;
+  }
+  assert.deepEqual(row.probabilities, { supported: 0.72, contradicted: 0.18, unsupported: 0.1 });
+  assert.equal(row.chosenProbability, 0.72);
+  assert.deepEqual(row.gates, { rerankMin: 0.6, topK: 8, verifyMin: 0.8 });
+  assert.equal(row.dropReason, 'cap');
+  assert.equal(row.quoteAt, '2026-11-21T12:00:00Z');
+  assert.equal(row.quoteState, 'live');
+  assert.deepEqual(row.quotedAlternatives, [goodAlt]);
+  assert.equal(row.evidenceObservedAt, '2026-11-21T11:00:00Z');
+  assert.equal(row.evidenceCutoff, '2026-11-21T17:30:00Z');
+  assert.equal(row.provider, 'jev');
+  assert.equal(row.providerModel, 'jev-test-model');
+  assert.equal(row.promptVersion, 'decision-v3');
+  assert.equal(row.marketKey, 'moneyline');
+  assert.equal(games?.sourceHealth, 'recorded');
+  assert.deepEqual(games?.booksAnswered, ['FanDuel', 'DraftKings']);
+  assert.equal(games?.availability, 'ready');
+  // A board recorded coverage, so the books warning does not fire.
+  assert.equal(dto.warnings.some((warning) => warning.includes('Which books answered was not recorded')), false);
+
+  const props = dto.sports[0]?.leagues[0]?.props;
+  const propRow = props?.rows[0];
+  if (!propRow || propRow.legacy) {
+    assert.fail('expected a structured props row');
+    return;
+  }
+  assert.deepEqual(propRow.gates, { rerankMin: null, topK: null, verifyMin: 0.8 });
+  // No picked probability keys and no other provenance: those fields stay absent.
+  assert.equal('probabilities' in propRow, false);
+  assert.equal('chosenProbability' in propRow, false);
+  assert.equal('dropReason' in propRow, false);
+  assert.equal('quoteAt' in propRow, false);
+  assert.equal('quoteState' in propRow, false);
+  assert.equal('quotedAlternatives' in propRow, false);
+  assert.equal('provider' in propRow, false);
+  assert.equal('marketKey' in propRow, false);
+  assert.equal(props?.sourceHealth, 'not-recorded');
+  assert.equal(props?.booksAnswered, null);
+  assert.equal(props?.availability, 'empty');
+});
+
+test('oversized or invalid provenance strings are truncated, whitelisted, or omitted so the DTO seals', () => {
+  const decision: SavedDecision = {
+    id: 'alpha:moneyline',
+    eventId: 'event-nov-21',
+    market: 'moneyline',
+    matchup: 'Alpha at Beta',
+    team: 'Alpha',
+    opponent: 'Beta',
+    player: null,
+    side: null,
+    point: null,
+    kickoff: '2026-11-21T18:00:00Z',
+    book: 'FanDuel',
+    americanPrice: -140,
+    implied: 0.583,
+    action: 'take',
+    actionLabel: 'Ready 0.91',
+    slip: 'Take Alpha -140',
+    comment: 'supported',
+    relevance: 0.8,
+    verdict: 'supported',
+    confidence: 0.91,
+    eligibility: 'clears 0.80',
+    evidenceHash: 'aaaa1111',
+    warning: null,
+    providerModel: 'm'.repeat(150),
+    dropReason: 'bogus' as SavedDecision['dropReason'],
+    quoteState: 'stale' as SavedDecision['quoteState'],
+    quoteAt: 'q'.repeat(41),
+    marketKey: 'k'.repeat(150),
+  };
+  const saved: SavedSlate = {
+    savedAt: '2026-11-21T12:00:00.000Z',
+    schemaVersion: 1,
+    model: 'jev',
+    title: 'NFL',
+    groups: [],
+    sports: [{
+      label: 'Football',
+      leagues: [{
+        label: 'NFL',
+        games: { title: 'NFL', groups: [], decisions: [decision] },
+        props: { title: 'Props', groups: [] },
+      }],
+    }],
+  };
+  const dto = slateDto(saved, { runId: 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' });
+  assert.equal(Value.Check(SlateSchema, dto), true);
+  const row = dto.sports[0]?.leagues[0]?.games.rows[0];
+  if (!row || row.legacy) {
+    assert.fail('expected a structured games row');
+    return;
+  }
+  assert.equal(row.providerModel?.length, 120);
+  assert.equal(row.marketKey?.length, 120);
+  assert.equal('dropReason' in row, false);
+  assert.equal('quoteState' in row, false);
+  assert.equal('quoteAt' in row, false);
 });

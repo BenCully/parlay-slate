@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-15T23:00:54Z
+
+The browser DTO now carries decision provenance and board source health (UI upgrade plan slice 4, plus E7/E8). Structured rows expose probabilities, chosen probability, recorded gates, drop reason, quote time/state, quoted alternatives, evidence times, provider/model/prompt version, and market key — all optional fields copied from what the run recorded, with string caps truncated and unions whitelisted so a malformed save can never fail the response seal. Boards report recorded source coverage with the books that answered (games coverage is now also persisted by the run walker, which previously dropped it) and their availability. Props boards record their own odds time and cached state from the actual prop reads; a props board that never read a price records neither. A failed props load is marked `failed` instead of empty. The "which books answered" warning now fires only when no board recorded coverage. No gate values change: gates are copied from each decision's recorded gates, never literals. `npm run typecheck`, `npm test` (275), `npm run test:api` (20), `npm run test:web` (134), and `npm run test:e2e` (16) pass.
+
 ## 2026-12-15T22:51:59Z
 
 The crest catalog splits into twelve per-league chunks loaded on demand. Opening a slate preloads only the selected league; Compare preloads all twelve; crests show initials until their league arrives and swap in when it lands. The catalog leaves the main chunk entirely: main JS drops from 147.48 KB to 128.66 KB gz, completing the Phase 0 diet (162.95 KB at the start). League-less crest lookup answers only once every league has loaded, so a partially loaded set never shows another league's crest. The 0.60 and 0.80 gates are unchanged. `npm run typecheck`, `npm run test:web` (134), `npm test` (273), and `npm run test:e2e` (16) pass.
