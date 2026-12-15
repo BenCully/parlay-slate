@@ -8,6 +8,7 @@ import { aliasTarget, clubKey, matchKey, nameKey } from '../espn/evidence.js';
 import { bookEventId, placeholderEvent } from './direct.js';
 import type { OddsOutcome } from './cache.js';
 import { americanPrice, fetchJson } from './http.js';
+import { LEGACY_POLICY } from '../shared/risk.js';
 import { oddsStamp } from '../slate/window.js';
 
 const SPORTSBOOK_APP = 'FhMFpcPWXMeyZxOx';
@@ -620,7 +621,7 @@ async function loadSoccerLines(eventIds: string[]) {
   return map;
 }
 
-/** Hardest Formula 1 bet first. A driver keeps the first one whose price clears 0.60. */
+/** Hardest Formula 1 bet first. A driver keeps the first one whose price clears the favorite floor. */
 export const F1_DRIVER_MARKETS = [
   { type: 'OUTRIGHT_BETTING', phrase: 'to win the race' },
   { type: 'F1_ALT_DRIVER_TO_FINISH_TOP_2', phrase: 'to finish top 2' },
@@ -639,13 +640,13 @@ export type DriverQuote = {
 
 export type DriverBet = DriverQuote & { phrase: string };
 
-/** One bet per driver. Race win beats top 2, and top 2 beats a podium, when each price is at least 0.60. */
-export function chooseDriverBets(quotes: DriverQuote[]): DriverBet[] {
+/** One bet per driver. Race win beats top 2, and top 2 beats a podium, when each price clears minImplied. */
+export function chooseDriverBets(quotes: DriverQuote[], minImplied = LEGACY_POLICY.minImplied): DriverBet[] {
   const best = new Map<string, DriverBet & { rank: number }>();
   for (const quote of quotes) {
     const rank = F1_DRIVER_RANK.get(quote.marketType as (typeof F1_DRIVER_MARKETS)[number]['type']);
     if (rank == null) continue;
-    if (americanImplied(quote.price) < 0.6) continue;
+    if (americanImplied(quote.price) < minImplied) continue;
     const key = nameKey(quote.name);
     if (!key) continue;
     const phrase = F1_DRIVER_PHRASE.get(quote.marketType as (typeof F1_DRIVER_MARKETS)[number]['type']);
@@ -661,6 +662,27 @@ export function chooseDriverBets(quotes: DriverQuote[]): DriverBet[] {
     selectionId: bet.selectionId,
     phrase: bet.phrase,
   }));
+}
+
+/** Every posted driver bet, without a favorite-floor filter, so the cache body
+ *  stays independent of the run's risk level. The board chooses the hardest
+ *  bet that clears policy.minImplied for each driver. */
+function postedDriverBets(quotes: DriverQuote[]): DriverBet[] {
+  const seen = new Set<string>();
+  const out: DriverBet[] = [];
+  for (const quote of quotes) {
+    const rank = F1_DRIVER_RANK.get(quote.marketType as (typeof F1_DRIVER_MARKETS)[number]['type']);
+    if (rank == null) continue;
+    const key = nameKey(quote.name);
+    if (!key) continue;
+    const phrase = F1_DRIVER_PHRASE.get(quote.marketType as (typeof F1_DRIVER_MARKETS)[number]['type']);
+    if (!phrase) continue;
+    const id = `${key}|${quote.marketType}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push({ ...quote, phrase });
+  }
+  return out;
 }
 
 function raceLabel(name: string) {
@@ -696,7 +718,8 @@ function runnerQuotes(market: FdMarket, price: FdPrice | undefined): DriverQuote
   return rows;
 }
 
-/** One race becomes one event per driver whose hardest qualifying bet clears 0.60. */
+/** One race becomes one event per posted driver bet. The board picks the
+ *  hardest bet clearing the run's favorite floor for each driver. */
 async function outrightSlate(sportKey: string, sport: FanDuelSport, from: string, to: string): Promise<FdSlateEvent[]> {
   const { events, markets } = attachmentsOf(await getJson(layoutUrl(sport)));
   const byEvent = new Map<string, FdMarket[]>();
@@ -728,7 +751,7 @@ async function outrightSlate(sportKey: string, sport: FanDuelSport, from: string
   for (const race of races) {
     const quotes = race.markets.flatMap((market) => runnerQuotes(market, prices.get(String(market.marketId))));
     const raceName = raceLabel(String(race.event.name ?? ''));
-    for (const bet of chooseDriverBets(quotes)) {
+    for (const bet of postedDriverBets(quotes)) {
       slate.push({
         id: `${race.event.eventId}:${bet.selectionId}`,
         sport_key: sportKey,

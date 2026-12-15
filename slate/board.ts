@@ -15,7 +15,7 @@ import { f1MarketKey } from '../sports/formula1/market.js';
 import { actionFromVerdict, decisionRecord, ticketRecord } from './records.js';
 import { paceMoneylineCall, paceTotalCall, seasonYearOf, slatePaceCost, type PaceMoneylineCall, type PaceTable } from '../sports/football/pace.js';
 import { PACE_TICKET_ASSUMPTION, paceMoneylineSentence, paceTicketSentence, paceTotalSentence } from '../sports/football/pace-copy.js';
-import { LEGACY_POLICY, type GatePolicy } from '../shared/risk.js';
+import { LEGACY_POLICY, assertPolicyWithinBounds, type GatePolicy } from '../shared/risk.js';
 import { formatAtGate, formatGate, formatPercent } from './gate-copy.js';
 
 // The gates live in shared/risk.ts. Do not copy a number here.
@@ -54,6 +54,8 @@ type Leg = {
   totalBook: string | null;
   /** Other books' quotes for the moneyline, the spread, and both total sides (R13). */
   alternatives: AltQuote[];
+  /** The opponent's spread quote in the same posted spread market. */
+  oppositeSpread: Quote | null;
 };
 
 export function implied(american: number) {
@@ -174,9 +176,14 @@ async function getLegs(oddsKey: string, from: string, to: string, threeWay: bool
     return moneylines.flatMap((outcome) => {
       if (threeWay && /^(draw|tie)$/i.test(String(outcome.name))) return [];
       if (outright && outcome.name !== game.home_team) return [];
+      const opponentName = outcome.name === game.home_team ? game.away_team : game.home_team;
       const spreadOutcome = spreads.find((quote) => quote.name === outcome.name);
       const spread = !outright && spreadOutcome && typeof spreadOutcome.point === 'number'
         ? { point: spreadOutcome.point, price: spreadOutcome.price }
+        : null;
+      const oppositeSpreadOutcome = !outright ? spreads.find((quote) => quote.name === opponentName) : undefined;
+      const oppositeSpread = !outright && oppositeSpreadOutcome && typeof oppositeSpreadOutcome.point === 'number'
+        ? { point: oppositeSpreadOutcome.point, price: oppositeSpreadOutcome.price }
         : null;
       const phrase = outright ? outcome.description?.trim() || undefined : undefined;
       const moneyAlts = altsOf('moneyline', (quote) => quote.name === outcome.name ? outcome.name : null);
@@ -187,13 +194,15 @@ async function getLegs(oddsKey: string, from: string, to: string, threeWay: bool
         ? altsOf('total', (quote) => quote.name === 'Over' || quote.name === 'Under' ? quote.name : null)
         : [];
       return [{
-        id: `${game.id}:${outcome.name}`,
+        id: outright ? `${game.id}:${outcome.name}:${phrase ?? 'win'}` : `${game.id}:${outcome.name}`,
         eventId: String(game.id),
-        eventKey: outright ? `${game.id}:${outcome.name}` : eventKeyOf(oddsKey, game),
+        // Formula 1 keys one driver per race, so different drivers in the same
+        // race stay distinct and two bets on the same driver share one key.
+        eventKey: outright ? `${String(game.id).split(':')[0]}:${outcome.name}` : eventKeyOf(oddsKey, game),
         game: outright ? `${game.away_team}: ${outcome.name}` : `${game.away_team} @ ${game.home_team}`,
         pick: phrase ? `${outcome.name} ${phrase}` : `${outcome.name} to win`,
         team: outcome.name,
-        opponent: outcome.name === game.home_team ? game.away_team : game.home_team,
+        opponent: opponentName,
         home: outcome.name === game.home_team,
         price: outcome.price,
         implied: implied(outcome.price),
@@ -205,6 +214,7 @@ async function getLegs(oddsKey: string, from: string, to: string, threeWay: bool
         total: outright ? null : total,
         totalBook: !outright && total ? totalMarket?.book ?? null : null,
         alternatives: [...moneyAlts, ...spreadAlts, ...totalAlts],
+        oppositeSpread,
       }];
     });
   });
@@ -319,7 +329,7 @@ type Check = {
   verdict: 'supported' | 'contradicted' | 'unsupported';
   confidence: number;
   status: 'ready' | 'review';
-  probabilities?: { supported?: number };
+  probabilities?: Record<'supported' | 'contradicted' | 'unsupported', number>;
   /** Provider metadata for the call that produced this check (R13). */
   providerModel?: string | null;
   usage?: DecisionUsage | null;
@@ -500,9 +510,10 @@ async function verifyAll(claims: VerifyClaim[], policy: GatePolicy) {
   const problems: string[] = [];
   let next = 0;
   let stopped = false;
+  const completedClaims = () => slots.reduce((sum, rows) => sum + (rows?.length ?? 0), 0);
   const runOne = async (index: number) => {
     const slice = groups[index]!;
-    const done = groups.slice(0, index).reduce((sum, group) => sum + group.length, 0);
+    const done = completedClaims();
     info(`Checking ${done + slice.length} of ${claims.length} claims...`, { stage: 'verify', completed: done, total: claims.length });
     try {
       const result = await verify({ claims: slice.map(({ id, claim, evidence }) => ({ id, claim, evidence })), minConfidence: policy.verifyMin });
@@ -561,7 +572,8 @@ export type BuiltBoard = SavedBoard & { props: SavedProps };
 export type BoardBuildOptions = { includeProps?: boolean; league?: string; policy?: GatePolicy };
 
 export async function buildBoard(source: BoardSource, day: string | undefined, options?: BoardBuildOptions): Promise<BuiltBoard> {
-  return buildBoardInner(source, day, options?.includeProps !== false, options?.league ?? null, options?.policy ?? LEGACY_POLICY);
+  const policy = assertPolicyWithinBounds(options?.policy ?? LEGACY_POLICY);
+  return buildBoardInner(source, day, options?.includeProps !== false, options?.league ?? null, policy);
 }
 
 /** Keep one moneyline per event. The higher implied price stays. Home wins a tie. */
@@ -582,6 +594,26 @@ function onePerEvent(legs: Leg[]): { kept: Leg[]; games: number } {
   return { kept: legs.filter((leg) => ids.has(leg.id)), games: collided.size };
 }
 
+/** Formula 1 keeps the hardest posted bet that clears the policy floor for each driver:
+ *  race win, then top 2, then podium. Two drivers from one race stay separate. */
+function outrightFavorite(legs: Leg[]): { kept: Leg[]; games: number } {
+  const rankOf = (leg: Leg) => {
+    const key = f1MarketKey(leg.phrase);
+    if (key === 'win') return 0;
+    if (key === 'top2') return 1;
+    if (key === 'podium') return 2;
+    return 3;
+  };
+  const best = new Map<string, Leg>();
+  for (const leg of legs) {
+    const current = best.get(leg.eventKey);
+    if (current && rankOf(current) <= rankOf(leg)) continue;
+    best.set(leg.eventKey, leg);
+  }
+  const ids = new Set([...best.values()].map((leg) => leg.id));
+  return { kept: legs.filter((leg) => ids.has(leg.id)), games: 0 };
+}
+
 async function buildBoardInner(source: BoardSource, day: string | undefined, includeProps: boolean, league: string | null, policy: GatePolicy): Promise<BuiltBoard> {
   const slate = await source.window(day);
   const outright = source.outright === true;
@@ -596,9 +628,12 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
     at: oddsAt || new Date().toISOString(),
   });
   const priced = allLegs.filter((leg) => leg.implied >= policy.minImplied);
-  const favoriteOnly = outright ? { kept: priced, games: 0 } : onePerEvent(priced);
+  const favoriteOnly = outright ? outrightFavorite(priced) : onePerEvent(priced);
   const legs = favoriteOnly.kept;
-  if (favoriteOnly.games > 0) info(`${favoriteOnly.games} near-even games kept their favorite only`, { stage: 'odds' });
+  if (favoriteOnly.games > 0) {
+    const game = favoriteOnly.games === 1 ? 'game' : 'games';
+    info(`${favoriteOnly.games} near-even ${game} kept ${favoriteOnly.games === 1 ? 'its' : 'their'} favorite only`, { stage: 'odds' });
+  }
   const propBoard = source.profile === null || !includeProps ? null : loadPropBoard(slateGames(allLegs), source.profile, policy);
   propBoard?.catch(() => {});
   // Canonical events, not display phrases (R07): alias spellings count once.
@@ -771,7 +806,15 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
     league: league ?? null,
     provider: decisionModel(),
     promptVersion: DECISION_PROMPT_VERSION,
-    gates: { rerankMin: policy.rerankMin, topK: policy.rerankTopK, verifyMin: policy.verifyMin },
+    gates: {
+      favoriteMin: policy.minImplied,
+      rerankMin: policy.rerankMin,
+      topK: policy.rerankTopK,
+      verifyMin: policy.verifyMin,
+      ticketSizes: [...policy.ticketSizes],
+      maxTickets: policy.maxTickets,
+      propMinSampleGames: policy.propMinSampleGames,
+    },
     quoteAt: oddsAt || null,
     quoteState: (cachedAt != null ? 'cached' : 'live') as 'cached' | 'live',
     evidenceCutoff: null as string | null,
@@ -868,12 +911,6 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
       // permission because each driver selection carries its own key.
       if (!cur.some((leg) => leg.eventKey === keep[i].eventKey)) pick(i + 1, [...cur, keep[i]], size);
   };
-  let ticketCapNote = '';
-  if (keep.length > 40) {
-    keep.sort((a, b) => b.implied - a.implied);
-    keep.length = 40;
-    ticketCapNote = 'Ticket combinations used the 40 shortest prices.';
-  }
   for (const size of policy.ticketSizes) pick(0, [], size);
 
   const tickets = combos
@@ -926,7 +963,7 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
       };
     }),
   }));
-  return { title, groups, ticketGroups, tickets: savedTickets, note: noteFor([problem, ticketCapNote].filter(Boolean).join(' ') || undefined), props, oddsAt, ...meta };
+  return { title, groups, ticketGroups, tickets: savedTickets, note: noteFor(problem || undefined), props, oddsAt, ...meta };
 }
 
 /** Provenance shared by every decision on one board (R13). */
@@ -935,7 +972,15 @@ type DecisionProv = {
   league: string | null;
   provider: string;
   promptVersion: string;
-  gates: { rerankMin: number; topK: number; verifyMin: number };
+  gates: {
+    favoriteMin: number;
+    rerankMin: number;
+    topK: number;
+    verifyMin: number;
+    ticketSizes: number[];
+    maxTickets: number;
+    propMinSampleGames: number;
+  };
   quoteAt: string | null;
   quoteState: 'cached' | 'live';
   evidenceObservedAt: string | null;
@@ -979,9 +1024,9 @@ function gameDecisions(
     const probabilities = check.probabilities && Object.keys(check.probabilities).length
       ? { ...check.probabilities } as Record<string, number>
       : null;
-    const chosenProbability = judgment.kind === 'checked'
-      ? probabilities?.[judgment.verdict] ?? judgment.confidence
-      : null;
+    const chosenProbability = probabilities && check.verdict
+      ? probabilities[check.verdict] ?? check.confidence
+      : check.confidence;
     return {
       providerModel: check.providerModel ?? null,
       usage: check.usage ?? null,
@@ -1105,8 +1150,48 @@ function gameDecisions(
       quotedAlternatives: leg.alternatives.filter((alt) => alt.market === 'spread'),
       claim: claimOf.get(`${leg.id}:spread`) ?? null,
     });
+  const spreadFlip = leg.spread && spreadCheck?.verdict === 'contradicted'
+    ? decisionRecord({
+      id: `${leg.id}:spread-flip`,
+      eventId: leg.eventId,
+      market: 'spread',
+      matchup: leg.game,
+      team: leg.opponent,
+      opponent: leg.team,
+      player: null,
+      side: (leg.oppositeSpread?.point ?? -leg.spread.point) < 0 ? 'favorite' : 'underdog',
+      point: leg.oppositeSpread?.point ?? -leg.spread.point,
+      kickoff: leg.commence,
+      book: leg.spreadBook,
+      americanPrice: leg.oppositeSpread?.price ?? null,
+      implied: leg.oppositeSpread ? implied(leg.oppositeSpread.price) : null,
+      action: spreadCheck.status === 'ready' ? 'take' : 'lean',
+      actionLabel: `${spreadCheck.status === 'ready' ? 'Take' : 'Lean'} ${formatConfidence(spreadCheck.confidence, policy)}`,
+      slip: spreadSlip(leg, spreadCheck, nick),
+      comment: spreadComment(leg, brief, spreadCheck, nick, policy),
+      relevance: null,
+      verdict: 'contradicted',
+      confidence: spreadCheck.confidence,
+      eligibility: gateSentence(spreadCheck, 'spread', policy),
+      evidence,
+      warning: null,
+      derivedFrom: 'spread-flip',
+      ...prov,
+      providerModel: spreadCheck.providerModel ?? null,
+      usage: spreadCheck.usage ?? null,
+      executionMs: spreadCheck.executionMs ?? null,
+      providerConfidence: spreadCheck.providerConfidence ?? null,
+      probabilities: spreadCheck.probabilities && Object.keys(spreadCheck.probabilities).length
+        ? { ...spreadCheck.probabilities } as Record<string, number>
+        : null,
+      chosenProbability: spreadCheck.probabilities?.[spreadCheck.verdict] ?? spreadCheck.confidence,
+      dropReason: null,
+      quotedAlternatives: [],
+      claim: claimOf.get(`${leg.id}:spread`) ?? null,
+    })
+    : null;
   const total = totalDecision(leg, overCheck, underCheck, evidence, prov, claimOf, paceTotal, policy);
-  return [moneyline, spread, total].map((decision) => stampMarks(decision, brief));
+  return [moneyline, spread, ...(spreadFlip ? [spreadFlip] : []), total].map((decision) => stampMarks(decision, brief));
 }
 
 function savedMark(mark: GameBrief['pick']['mark']) {

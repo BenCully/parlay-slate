@@ -80,7 +80,8 @@ export function assertPolicyWithinBounds(p: GatePolicy): GatePolicy {
   if (!Number.isInteger(p.maxTickets) || !within(p.maxTickets, b.maxTickets)) bad.push('maxTickets');
   if (!Number.isInteger(p.propMinSampleGames) || !within(p.propMinSampleGames, b.propMinSampleGames)) bad.push('propMinSampleGames');
   const s = p.ticketSizes;
-  if (!s.length || s[0] !== 2 || s.some((n, i) => n > b.maxLegs || (i > 0 && n !== s[i - 1] + 1))) bad.push('ticketSizes');
+  const expected = ticketSizesFor(p.riskPct);
+  if (!Array.isArray(s) || s.length !== expected.length || s.some((n, i) => n !== expected[i])) bad.push('ticketSizes');
   if (p.policyVersion !== RISK_POLICY_VERSION) bad.push('policyVersion');
   if (bad.length) throw new RiskBoundsError(`Gate policy outside the fixed bounds: ${bad.join(', ')}.`);
   return p;

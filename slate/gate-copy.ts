@@ -27,10 +27,14 @@ export function favoriteFloorPhrase(policy: GatePolicy): string {
   return `${formatPercent(policy.minImplied)} or better`;
 }
 
-/** Two decimals, unless rounding would move the score across `gate`. */
+/** Two decimals, unless rounding would move the score across `gate`. More
+ *  decimals are added until the displayed number stays on the same side of
+ *  the gate as the raw value. */
 export function formatAtGate(value: number, gate: number): string {
-  const text = value.toFixed(2);
-  const shown = Number(text);
-  if ((shown >= gate && value < gate) || (shown < gate && value >= gate)) return value.toFixed(3);
-  return text;
+  for (let digits = 2; digits <= 6; digits += 1) {
+    const text = value.toFixed(digits);
+    const shown = Number(text);
+    if (!((shown >= gate && value < gate) || (shown < gate && value >= gate))) return text;
+  }
+  return String(value);
 }

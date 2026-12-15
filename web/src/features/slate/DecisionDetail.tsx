@@ -107,7 +107,7 @@ function StructuredDetail({ row, league, sport }: { row: Extract<RowDto, { legac
           <dt>Market implied probability</dt>
           <dd>
             {row.implied == null ? 'Not recorded' : `${(row.implied * 100).toFixed(1)}%`}
-            . Separate from verification confidence. The 0.60 gate uses the posted price, vig included.
+            . Separate from verification confidence. The favorite gate uses the posted price, vig included.
           </dd>
         </div>
         <div>

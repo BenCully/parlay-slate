@@ -1,4 +1,5 @@
 import { scrubText } from '../../scripts/scrub.js';
+import { LEGACY_POLICY } from '../../shared/risk.js';
 import type { DiagnosticTag } from '../diagnostics.js';
 
 export type PacketLeg = {
@@ -33,13 +34,20 @@ export function scrubPacketText(text: string) {
 
 export function buildPacket(input: {
   model?: string | null;
+  gates?: { rerankMin: number; topK: number; verifyMin: number; favoriteMin: number };
   tags: DiagnosticTag[];
   legs: PacketLeg[];
   lessons?: { title: string; status: string }[];
 }): CritiquePacket {
+  const gates = input.gates ?? {
+    rerankMin: LEGACY_POLICY.rerankMin,
+    topK: LEGACY_POLICY.rerankTopK,
+    verifyMin: LEGACY_POLICY.verifyMin,
+    favoriteMin: LEGACY_POLICY.minImplied,
+  };
   return {
     model: input.model ?? null,
-    gates: { rerankMin: 0.6, topK: 8, verifyMin: 0.8, favoriteMin: 0.6 },
+    gates,
     tags: input.tags.map((tag) => ({
       tag: tag.tag,
       severity: tag.severity,

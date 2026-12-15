@@ -78,10 +78,12 @@ function isDecision(value: unknown): value is SavedDecision {
   }
   if (value.gates != null) {
     if (!isRecord(value.gates) || typeof value.gates.verifyMin !== 'number' || !Number.isFinite(value.gates.verifyMin)) return false;
-    for (const field of ['rerankMin', 'topK'] as const) {
+    for (const field of ['favoriteMin', 'rerankMin', 'topK', 'maxTickets', 'propMinSampleGames'] as const) {
       const raw = value.gates[field];
       if (raw != null && (typeof raw !== 'number' || !Number.isFinite(raw))) return false;
     }
+    const sizes = value.gates.ticketSizes;
+    if (sizes != null && (!Array.isArray(sizes) || sizes.some((n) => typeof n !== 'number' || !Number.isFinite(n)))) return false;
   }
   if (value.usage != null) {
     if (!isRecord(value.usage)) return false;
@@ -98,7 +100,7 @@ function isDecision(value: unknown): value is SavedDecision {
         || (alt.point != null && (typeof alt.point !== 'number' || !Number.isFinite(alt.point)))) return false;
     }
   }
-  for (const field of ['quoteAt', 'evidenceObservedAt', 'evidenceCutoff', 'provider', 'providerModel', 'promptVersion', 'inputHash'] as const) {
+  for (const field of ['quoteAt', 'evidenceObservedAt', 'evidenceCutoff', 'provider', 'providerModel', 'promptVersion', 'inputHash', 'derivedFrom'] as const) {
     const raw = value[field];
     if (raw != null && typeof raw !== 'string') return false;
   }
@@ -131,6 +133,20 @@ export function loadSavedSlate(value: unknown): SavedLoad {
     }
   }
   if (value.groups == null && value.sports == null) return { ok: false, message: 'Invalid saved slate: this file has no board.' };
+  if (value.risk != null) {
+    if (!isRecord(value.risk) || !isRecord(value.risk.gates)) return { ok: false, message: 'Invalid saved slate: the risk block is unreadable.' };
+    if (typeof value.risk.level !== 'number' || !Number.isFinite(value.risk.level)) return { ok: false, message: 'Invalid saved slate: the risk level is unreadable.' };
+    if (typeof value.risk.policyVersion !== 'string') return { ok: false, message: 'Invalid saved slate: the risk policy version is unreadable.' };
+    const gates = value.risk.gates;
+    for (const field of ['minImplied', 'rerankMin', 'rerankTopK', 'verifyMin', 'maxTickets', 'propMinSampleGames'] as const) {
+      const raw = gates[field];
+      if (typeof raw !== 'number' || !Number.isFinite(raw)) return { ok: false, message: 'Invalid saved slate: a risk gate value is unreadable.' };
+    }
+    const sizes = gates.ticketSizes;
+    if (!Array.isArray(sizes) || sizes.some((n) => typeof n !== 'number' || !Number.isFinite(n))) {
+      return { ok: false, message: 'Invalid saved slate: the risk ticket sizes are unreadable.' };
+    }
+  }
   const slate = value as SavedSlate;
   if (!slate.savedAt) slate.savedAt = '';
   if (!slate.groups) slate.groups = [];

@@ -7,6 +7,7 @@
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { info, linkedTimeout, problem as reportProblem, rethrowIfStopped, throwIfStopped } from '../core/progress.js';
+import { assertRiskAllowed } from '../core/risk-env.js';
 import { isTailnetAddress } from '../intelligence/url-guard.js';
 import { scrubText } from '../scripts/scrub.js';
 import { isCalendarDay } from '../slate/window.js';
@@ -116,6 +117,7 @@ export function readStartArgs(argv: string[]) {
   let model = 'jev';
   let odds: string | undefined;
   let fresh = false;
+  let risk: number | undefined;
   const positional: string[] = [];
   for (const arg of argv) {
     if (arg === '--') continue;
@@ -135,7 +137,17 @@ export function readStartArgs(argv: string[]) {
       if (!odds) throw new Error('odds= needs a YYYY-MM-DD day, the Eastern day the prices were saved.');
       continue;
     }
-    if (arg.startsWith('--')) throw new Error(`Unknown option "${arg}". Use --fresh, model=, or odds=.`);
+    const riskArg = /^(?:--)?risk=(.*)$/.exec(arg);
+    if (riskArg) {
+      const text = riskArg[1].trim();
+      if (!text) throw new Error('risk= needs a whole number from 0 to 100.');
+      const value = Number(text);
+      if (!Number.isFinite(value) || !Number.isInteger(value)) throw new Error('risk= must be a whole number from 0 to 100.');
+      assertRiskAllowed(value);
+      risk = value;
+      continue;
+    }
+    if (arg.startsWith('--')) throw new Error(`Unknown option "${arg}". Use --fresh, model=, odds=, or risk=.`);
     positional.push(arg);
   }
   const dates = positional.filter((arg) => !arg.endsWith('.json'));
@@ -146,7 +158,7 @@ export function readStartArgs(argv: string[]) {
   }
   if (odds && fresh) throw new Error('odds= reads saved prices only. Leave off --fresh.');
   if (odds && dates[0]) throw new Error('Pass a slate date or odds=YYYY-MM-DD, not both.');
-  return { day: dates[0], model, odds, fresh };
+  return { day: dates[0], model, odds, fresh, ...(risk != null ? { risk } : {}) };
 }
 
 /** `autojev` is tail-jev. An unknown name returns null and does not change the active model. */

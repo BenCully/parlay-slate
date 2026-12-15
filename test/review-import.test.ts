@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -131,5 +131,85 @@ test('a changed file re-imports and keeps the leg outcome', async () => {
     assert.equal(outcome?.rationale, 'rewritten');
   } finally {
     staged.restore();
+  }
+});
+
+test('a derived spread flip is imported and graded as the flipped bet', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'parlay-review-flip-'));
+  const history = join(root, 'runs', 'history');
+  await mkdir(history, { recursive: true });
+  await mkdir(join(root, 'snapshots'), { recursive: true });
+  const run = `run_${'f'.repeat(32)}`;
+  await mkdir(join(history, run), { recursive: true });
+  await writeFile(join(history, run, 'slate.json'), JSON.stringify({
+    savedAt: '2026-12-13T18:00:00Z',
+    schemaVersion: 1,
+    runId: run,
+    model: 'jev',
+    oddsSource: 'books',
+    title: 'NFL',
+    groups: [],
+    sports: [{
+      label: 'Football',
+      leagues: [{
+        label: 'NFL',
+        short: 'NFL',
+        games: {
+          title: 'NFL',
+          groups: [],
+          decisions: [{
+            id: 'flip-game:FlipHome:spread-flip',
+            eventId: 'flip-game',
+            market: 'spread',
+            matchup: 'FlipAway @ FlipHome',
+            team: 'FlipAway',
+            opponent: 'FlipHome',
+            player: null,
+            side: 'underdog',
+            point: 6.5,
+            kickoff: '2026-12-13T18:00:00Z',
+            book: 'FanDuel',
+            americanPrice: -110,
+            implied: 0.5238095238095238,
+            action: 'take',
+            actionLabel: 'Take 0.85',
+            slip: 'Take FlipAway +6.5',
+            comment: 'Verify says the brief cuts against the cover at 0.85.',
+            relevance: null,
+            verdict: 'contradicted',
+            confidence: 0.85,
+            eligibility: 'Verify says the brief cuts against the cover at 0.85.',
+            evidenceHash: null,
+            warning: null,
+            derivedFrom: 'spread-flip',
+          }],
+        },
+        props: { title: 'Props', groups: [] },
+      }],
+    }],
+  }));
+  const previous = process.env.PARLAY_REVIEW_DB;
+  delete process.env.PARLAY_REVIEW_DB;
+  const paths = resolveDataPaths(root);
+  const db = openReview(paths);
+  assert.ok(db);
+  try {
+    const report = await importAll(paths, db);
+    assert.equal(report.imported, 1);
+    const leg = db.get<{ team: string; line: number; action: string; selection: string; gradeable: number }>(
+      `SELECT team, line, action, selection, gradeable
+       FROM predicted_legs WHERE run_id = ? AND decision_id = ?`,
+      [run, 'flip-game:FlipHome:spread-flip'],
+    );
+    assert.equal(leg?.team, 'FlipAway');
+    assert.equal(leg?.line, 6.5);
+    assert.equal(leg?.action, 'take');
+    assert.equal(leg?.selection, 'FlipAway +6.5');
+    assert.equal(Number(leg?.gradeable), 1);
+  } finally {
+    closeReviewDb(paths.reviewDb);
+    if (previous === undefined) delete process.env.PARLAY_REVIEW_DB;
+    else process.env.PARLAY_REVIEW_DB = previous;
+    await rm(root, { recursive: true, force: true });
   }
 });

@@ -2,6 +2,7 @@ import { access, readdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { normalizeModelName, readStartArgs } from '../../decisions/judge.js';
+import { defaultRisk, riskCeiling } from '../../core/risk-env.js';
 import { listSavedOdds, oddsReplayCommand, oddsSourceLabel, type SavedOddsDay } from '../../odds/cache.js';
 import { isCalendarDay, todayEastern } from '../../slate/window.js';
 import { missingSlateLines, slateFile } from '../../scripts/view.js';
@@ -31,6 +32,7 @@ export type SlateForm = {
   day: string;
   model: 'jev' | 'tail-jev';
   oddsSource: OddsSourceId;
+  risk: number;
   fresh: boolean;
   oddsDay: string;
   snapshot: string;
@@ -48,6 +50,7 @@ export type FormContext = {
   lastRun: boolean;
   lastRunPath: string;
   oddsLines: string[];
+  riskMax: number;
 };
 
 export function defaultForm(today: string, source: OddsSourceId): SlateForm {
@@ -57,6 +60,7 @@ export function defaultForm(today: string, source: OddsSourceId): SlateForm {
     day: today,
     model: 'jev',
     oddsSource: source,
+    risk: defaultRisk(),
     fresh: false,
     oddsDay: '',
     snapshot: '',
@@ -73,6 +77,7 @@ export function formFromSettings(settings: TuiSettings, today: string): SlateFor
     day: dayOk ? saved : today,
     model: settings.model,
     oddsSource: settings.oddsSource,
+    risk: defaultRisk(),
     fresh: settings.fresh,
     oddsDay: settings.oddsDay ?? '',
     snapshot: settings.snapshot ?? '',
@@ -137,6 +142,7 @@ export function commandPreview(form: SlateForm, envSource: string) {
     if (form.oddsDay) parts.push(`odds=${form.oddsDay}`);
   } else if (form.dateMode === 'day' && form.day) parts.push(form.day);
   parts.push(`model=${form.model}`);
+  if (form.risk !== defaultRisk()) parts.push(`risk=${form.risk}`);
   if (form.action === 'start' && form.fresh) parts.push('--fresh');
   const command = `npm run slate -- ${parts.join(' ')}`;
   return form.oddsSource === envSource ? command : `ODDS_SOURCE=${form.oddsSource} ${command}`;
@@ -147,6 +153,9 @@ export function formIssues(form: SlateForm, ctx: FormContext) {
   if (form.action === 'start' || form.action === 'replay') {
     const keys = keyStatus(form.model);
     if (!keys.startsWith('Keys:')) issues.push(keys);
+    if (!Number.isInteger(form.risk) || form.risk < 0 || form.risk > ctx.riskMax) {
+      issues.push(`Risk must be a whole number from 0 to ${ctx.riskMax}.`);
+    }
   }
   if (form.action === 'start') {
     if (form.oddsSource === 'the-odds-api') issues.push('The Odds API only opens saved files. Choose Replay saved odds.');
@@ -199,6 +208,12 @@ export function applyPrefill(form: SlateForm, argv: string[]): { form: SlateForm
       next.action = 'replay';
       next.fresh = false;
       sawOdds = true;
+      continue;
+    }
+    const riskArg = /^(?:--)?risk=(.*)$/.exec(arg);
+    if (riskArg) {
+      const value = Number((riskArg[1] ?? '').trim());
+      if (Number.isInteger(value) && value >= 0 && value <= riskCeiling()) next.risk = value;
       continue;
     }
     if (isCalendarDay(arg)) {
@@ -303,5 +318,6 @@ export async function loadContext(): Promise<FormContext> {
     lastRun,
     lastRunPath,
     oddsLines: formatOddsLines(days),
+    riskMax: riskCeiling(),
   };
 }

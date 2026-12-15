@@ -1,4 +1,5 @@
 import { addDays, isCalendarDay } from '../../slate/window.js';
+import { RISK_PRESETS } from '../../shared/risk.js';
 import {
   SOURCE_LABELS,
   SOURCE_ORDER,
@@ -23,7 +24,7 @@ export const ACTIONS: { id: TuiAction; label: string }[] = [
   { id: 'clear-snapshots', label: 'Clear snapshots' },
 ];
 
-export type FocusId = 'action' | 'date-mode' | 'day' | 'odds-day' | 'model' | 'source' | 'fresh' | 'snapshot' | 'compare' | 'run' | 'quit';
+export type FocusId = 'action' | 'date-mode' | 'day' | 'odds-day' | 'model' | 'source' | 'risk' | 'fresh' | 'snapshot' | 'compare' | 'run' | 'quit';
 
 export type UiState = SlateForm & {
   focus: FocusId;
@@ -57,6 +58,7 @@ export function createUi(form: SlateForm, message = ''): UiState {
     day: form.day,
     model: form.model,
     oddsSource: form.oddsSource,
+    risk: form.risk,
     fresh: form.fresh,
     oddsDay: form.oddsDay,
     snapshot: form.snapshot,
@@ -78,8 +80,8 @@ export function focusOrder(state: UiState): FocusId[] {
   if (state.action === 'start') {
     order.push('date-mode');
     if (state.dateMode === 'day') order.push('day');
-    order.push('model', 'source', 'fresh');
-  } else if (state.action === 'replay') order.push('odds-day', 'model', 'source');
+    order.push('model', 'source', 'risk', 'fresh');
+  } else if (state.action === 'replay') order.push('odds-day', 'model', 'source', 'risk');
   else if (state.action === 'view-snapshot') order.push('snapshot');
   else if (state.action === 'compare') order.push('compare');
   order.push('run', 'quit');
@@ -92,6 +94,7 @@ export function focusedHitId(state: UiState) {
   if (state.focus === 'date-mode') return `date:${state.dateMode}`;
   if (state.focus === 'model') return `model:${state.model}`;
   if (state.focus === 'source') return `source:${state.oddsSource}`;
+  if (state.focus === 'risk') return `risk:${state.risk}`;
   if (state.focus === 'odds-day') return `odds:${state.oddsDay}:${state.oddsSource}`;
   if (state.focus === 'snapshot') return `snap:${state.snapshot}`;
   if (state.focus === 'compare') return `cmp:${state.compareDay}`;
@@ -179,6 +182,10 @@ function addFlow(layout: Layout, prefix: string, items: { id: string; text: stri
 
 function radio(on: boolean, label: string) {
   return `${on ? '(•)' : '( )'} ${label}`;
+}
+
+function clampTuiRisk(value: number, ctx: FormContext) {
+  return Math.min(ctx.riskMax, Math.max(0, Math.round(value)));
 }
 
 function cycle<T>(items: T[], current: T, delta: number) {
@@ -306,6 +313,16 @@ function reduceMain(state: UiState, event: FormEvent, ctx: FormContext): { state
       const oddsSource = id.slice('source:'.length) as OddsSourceId;
       return { state: { ...state, oddsSource, focus: 'source', message: '' }, effect: { type: 'none' } };
     }
+    if (id === 'risk-down' || id === 'risk-up') {
+      const step = id === 'risk-up' ? 5 : -5;
+      return { state: { ...state, risk: clampTuiRisk(state.risk + step, ctx), focus: 'risk', message: '' }, effect: { type: 'none' } };
+    }
+    if (id.startsWith('risk:')) {
+      const value = Number(id.slice('risk:'.length));
+      if (Number.isInteger(value) && value >= 0 && value <= ctx.riskMax) {
+        return { state: { ...state, risk: value, focus: 'risk', message: '' }, effect: { type: 'none' } };
+      }
+    }
     if (id.startsWith('odds:')) {
       const choice = ctx.oddsDays.find((day) => id === `odds:${day.day}:${day.source}`);
       if (choice) return { state: selectOdds(state, choice), effect: { type: 'none' } };
@@ -343,6 +360,9 @@ function reduceMain(state: UiState, event: FormEvent, ctx: FormContext): { state
   }
   if (state.focus === 'model' && delta) {
     return { state: { ...state, model: state.model === 'jev' ? 'tail-jev' : 'jev', message: '' }, effect: { type: 'none' } };
+  }
+  if (state.focus === 'risk' && delta) {
+    return { state: { ...state, risk: clampTuiRisk(state.risk + delta * 5, ctx), message: '' }, effect: { type: 'none' } };
   }
   if (state.focus === 'source' && delta) {
     return { state: { ...state, oddsSource: cycle(SOURCE_ORDER, state.oddsSource, delta), message: '' }, effect: { type: 'none' } };
@@ -472,6 +492,15 @@ export function layoutScreen(state: UiState, ctx: FormContext, width: number): L
       id: `source:${id}`,
       text: radio(state.oddsSource === id, SOURCE_LABELS[id]),
     })), width);
+    addLine(layout, '', width);
+    addFlow(layout, ' Risk       ', [
+      { id: `risk:${RISK_PRESETS.conservative}`, text: radio(state.risk === RISK_PRESETS.conservative, `Conservative ${RISK_PRESETS.conservative}`) },
+      { id: `risk:${RISK_PRESETS.balanced}`, text: radio(state.risk === RISK_PRESETS.balanced, `Balanced ${RISK_PRESETS.balanced}`) },
+      { id: `risk:${RISK_PRESETS.aggressive}`, text: radio(state.risk === RISK_PRESETS.aggressive, `Aggressive ${RISK_PRESETS.aggressive}`) },
+      { id: 'risk-down', text: '[<]' },
+      { id: `risk:${state.risk}`, text: `[ ${state.risk} ]` },
+      { id: 'risk-up', text: '[>]' },
+    ], width);
     addLine(layout, '', width);
   }
   if (state.action === 'start') {

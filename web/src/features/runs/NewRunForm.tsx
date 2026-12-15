@@ -49,16 +49,24 @@ export function NewRunPage() {
   const [includeProps, setIncludeProps] = useState(true);
   const [fresh, setFresh] = useState(false);
   const [scope, setScope] = useState('all');
+  const [risk, setRisk] = useState(params.get('risk') ?? '');
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
   const urlDay = params.get('day');
   const urlOddsDay = params.get('oddsDay');
+  const urlRisk = params.get('risk');
 
   // An empty day field defaults to today's Eastern day. A link that passed a day keeps its own value.
   useEffect(() => {
     if (mode === 'day' && day === '' && urlDay == null) setDay(easternDay());
     if (mode === 'odds-replay' && oddsDay === '' && urlOddsDay == null) setOddsDay(easternDay());
   }, [mode, day, oddsDay, urlDay, urlOddsDay]);
+
+  const caps = boot.data;
+  // The server's default risk is the form's starting risk unless the URL named one.
+  useEffect(() => {
+    if (caps && risk === '' && urlRisk == null) setRisk(String(caps.riskDefault));
+  }, [caps, risk, urlRisk]);
   const mutation = useMutation({
     mutationFn: async (body: RunRequest) => startRun(body, currentSubmissionKey(JSON.stringify(body))),
     onSuccess: async (result) => {
@@ -79,9 +87,10 @@ export function NewRunPage() {
     },
   });
 
-  const caps = boot.data;
   const choices = caps ? visibleSources(caps, mode) : [];
   const sourceId = choices.some((item) => item.id === source) ? source : choices[0]?.id ?? 'books';
+  const riskNumber = Number(risk);
+  const riskValid = caps != null && risk.trim() !== '' && Number.isInteger(riskNumber) && riskNumber >= 0 && riskNumber <= caps.riskMax;
   const body = useMemo<RunRequest | null>(() => {
     if (!caps) return null;
     const common = {
@@ -89,11 +98,12 @@ export function NewRunPage() {
       source: sourceId as RunRequest['source'],
       scope: leagueScope(scope),
       includeProps,
+      risk: riskValid ? riskNumber : caps.riskDefault,
     };
     if (mode === 'day') return { mode, day, ...common, fresh };
     if (mode === 'odds-replay') return { mode, oddsDay, ...common };
     return { mode: 'current', ...common, fresh };
-  }, [caps, mode, day, oddsDay, model, sourceId, includeProps, fresh, scope]);
+  }, [caps, mode, day, oddsDay, model, sourceId, includeProps, fresh, scope, riskValid, riskNumber]);
 
   if (boot.isPending) return <Skeleton variant="form" label="Loading the run form." />;
   if (!caps || !body) return <p>Waiting for the local API.</p>;
@@ -152,6 +162,10 @@ export function NewRunPage() {
             )))}
           </select>
         </label>
+        <label className={shell.field}>Risk
+          <input data-glass="sunken" type="number" aria-label="Risk" min={0} max={caps.riskMax} step={1} value={risk} onChange={(event) => setRisk(event.target.value)} />
+        </label>
+        {!riskValid ? <p className={`${shell.error} ${styles.span}`} role="alert">Risk must be a whole number from 0 to {caps.riskMax}.</p> : null}
         <label className={shell.check}>
           <input type="checkbox" checked={includeProps} onChange={(event) => setIncludeProps(event.target.checked)} />
           Include props
@@ -165,7 +179,7 @@ export function NewRunPage() {
           </label>
         )}
         <div className={`${styles.summary} ${styles.span}`} data-pane="">
-          <p>Mode {modeLabel(mode)}. Model {selectedModel?.label ?? model}. Source {sourceLabel}. Scope {scopeLabel}.</p>
+          <p>Mode {modeLabel(mode)}. Model {selectedModel?.label ?? model}. Source {sourceLabel}. Scope {scopeLabel}. Risk {riskValid ? riskNumber : 'invalid'}.</p>
           {selectedModel && !selectedModel.configured ? (
             <p>Missing server configuration: {selectedModel.missing.join(', ')}. Values stay in .env.</p>
           ) : null}
@@ -173,7 +187,7 @@ export function NewRunPage() {
         {mutation.isPending ? <p className={`${shell.help} ${styles.span}`} role="status">Starting the run.</p> : null}
         {error ? <p className={`${shell.error} ${styles.span}`} role="alert">{error}</p> : null}
         <div className={`${shell.actions} ${styles.span}`}>
-          <Button type="submit" disabled={mutation.isPending || Boolean(caps.activeRunId)} aria-busy={mutation.isPending}>
+          <Button type="submit" disabled={mutation.isPending || Boolean(caps.activeRunId) || !riskValid} aria-busy={mutation.isPending}>
             {mutation.isPending ? 'Starting analysis' : 'Start analysis'}
           </Button>
         </div>

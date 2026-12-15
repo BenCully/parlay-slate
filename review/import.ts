@@ -7,6 +7,7 @@ import { sportsOf } from '../shared/saved-slate.js';
 import { easternDay } from '../slate/window.js';
 import { SPORTS } from '../sports/index.js';
 import { f1MarketKey } from '../sports/formula1/market.js';
+import { LEGACY_POLICY } from '../shared/risk.js';
 import type { ReviewDb } from './db.js';
 import { openReviewDb, withTx } from './db.js';
 import { fairQuotes, type FairSide } from './fair.js';
@@ -19,7 +20,32 @@ import { stampIso } from './time.js';
 
 const ACTIONS = new Set(['take', 'lean', 'pass', 'no-call', 'no-line', 'dropped']);
 const VERDICTS = new Set(['supported', 'contradicted', 'unsupported']);
-const GATES = { rerankMin: 0.6, topK: 8, verifyMin: 0.8, favoriteMin: 0.6 };
+
+function gatesPayload(slate: SavedSlate) {
+  const risk = slate.risk ?? {
+    level: LEGACY_POLICY.riskPct,
+    policyVersion: LEGACY_POLICY.policyVersion,
+    gates: {
+      minImplied: LEGACY_POLICY.minImplied,
+      rerankMin: LEGACY_POLICY.rerankMin,
+      rerankTopK: LEGACY_POLICY.rerankTopK,
+      verifyMin: LEGACY_POLICY.verifyMin,
+      ticketSizes: LEGACY_POLICY.ticketSizes,
+      maxTickets: LEGACY_POLICY.maxTickets,
+      propMinSampleGames: LEGACY_POLICY.propMinSampleGames,
+    },
+  };
+  return JSON.stringify({
+    risk: risk.level,
+    favoriteMin: risk.gates.minImplied,
+    rerankMin: risk.gates.rerankMin,
+    topK: risk.gates.rerankTopK,
+    verifyMin: risk.gates.verifyMin,
+    ticketSizes: risk.gates.ticketSizes,
+    maxTickets: risk.gates.maxTickets,
+    propMinSampleGames: risk.gates.propMinSampleGames,
+  });
+}
 
 export type ImportReport = {
   imported: number;
@@ -158,7 +184,7 @@ function mapSlate(runId: string, relativePath: string, hash: string, slate: Save
   const provenance = sawDecision && sawLegacy ? 'mixed' : sawDecision ? 'structured' : 'legacy';
   const kickoffs = legs.map((leg) => easternDay(leg.kickoff)).filter(Boolean).sort();
   const promptList = [...prompts].sort();
-  const gates = JSON.stringify(GATES);
+  const gates = gatesPayload(slate);
   const run: RunRow = {
     run_id: runId,
     source_path: relativePath,

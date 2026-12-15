@@ -41,6 +41,7 @@ const runFields = {
   source: SourceSchema,
   scope: ScopeSchema,
   includeProps: Type.Boolean(),
+  risk: Type.Optional(Type.Integer({ minimum: 0, maximum: 100 })),
 };
 
 export const RunRequestSchema = Type.Union([
@@ -284,6 +285,8 @@ export const CapabilitiesSchema = Type.Object({
   accountEmail: nul(Type.String({ maxLength: 254 })),
   submissionTtlMs: Type.Integer({ minimum: 1 }),
   clockSkewMs: Type.Integer({ minimum: 0 }),
+  riskDefault: Type.Integer({ minimum: 0, maximum: 100 }),
+  riskMax: Type.Integer({ minimum: 0, maximum: 100 }),
   curl: Type.Union([Type.Literal('present'), Type.Literal('missing')]),
   playwright: Type.Union([Type.Literal('present'), Type.Literal('missing')]),
   storage: Type.Union([Type.Literal('ready'), Type.Literal('unavailable')]),

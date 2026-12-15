@@ -36,6 +36,8 @@ const caps: CapabilitiesDto = {
   accountEmail: null,
   submissionTtlMs: 1000,
   clockSkewMs: 0,
+  riskDefault: 50,
+  riskMax: 100,
   curl: 'present',
   playwright: 'present',
   storage: 'ready',

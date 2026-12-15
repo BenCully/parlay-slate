@@ -168,3 +168,44 @@ test('model=jev is ready at a 0.85 chosen probability when the provider confiden
     selectDecisionModel('jev');
   }
 });
+
+test('model=jev fails the whole group when the chosen probability is missing or not finite', async () => {
+  selectDecisionModel('jev');
+  resetDecisionBreaker();
+  try {
+    const missingClient = {
+      systemOne: async () => ({
+        model: 'jev-test',
+        usage: { input_tokens: 12, output_tokens: 4 },
+        answers: {
+          claim_0: {
+            type: 'choice',
+            choice: 'supported',
+            confidence: 0.9,
+            probabilities: { contradicted: 0.5, unsupported: 0.5 },
+          },
+        },
+      }),
+    };
+    await assert.rejects(verify(verifyClaim, { client: missingClient }), /probability|record|valid/i);
+    resetDecisionBreaker();
+    const nonFiniteClient = {
+      systemOne: async () => ({
+        model: 'jev-test',
+        usage: { input_tokens: 12, output_tokens: 4 },
+        answers: {
+          claim_0: {
+            type: 'choice',
+            choice: 'supported',
+            confidence: 0.9,
+            probabilities: { supported: Number.NaN, contradicted: 0.5, unsupported: 0.5 },
+          },
+        },
+      }),
+    };
+    await assert.rejects(verify(verifyClaim, { client: nonFiniteClient }), /finite|number|probability|valid/i);
+  } finally {
+    resetDecisionBreaker();
+    selectDecisionModel('jev');
+  }
+});

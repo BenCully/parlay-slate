@@ -18,6 +18,9 @@ import {
   type GatePolicy,
 } from '../shared/risk.js';
 import { assertRiskAllowed, defaultRisk, riskCeiling } from '../core/risk-env.js';
+import { buildBoard } from '../slate/board.js';
+import { formatAtGate } from '../slate/gate-copy.js';
+import type { BoardSource } from '../sports/types.js';
 
 const rows = JSON.parse(readFileSync(new URL('./fixtures/risk-table.json', import.meta.url), 'utf8')) as Array<{
   risk: number;
@@ -91,6 +94,8 @@ test('G1 a tampered policy throws RiskBoundsError', () => {
   const bad = { ...LEGACY_POLICY, verifyMin: 0.5 };
   assert.throws(() => assertPolicyWithinBounds(bad), RiskBoundsError);
   assert.throws(() => assertPolicyWithinBounds({ ...LEGACY_POLICY, ticketSizes: [3] }), /ticketSizes/);
+  assert.throws(() => assertPolicyWithinBounds({ ...LEGACY_POLICY, ticketSizes: [2, 3, 4] }), /ticketSizes/);
+  assert.throws(() => assertPolicyWithinBounds({ ...resolveRiskPolicy(10), ticketSizes: [2, 3] }), /ticketSizes/);
   assert.throws(() => assertPolicyWithinBounds({ ...LEGACY_POLICY, policyVersion: '9' }), /policyVersion/);
 });
 
@@ -113,13 +118,50 @@ test('G2 the anchor fingerprint matches the committed hash', () => {
 test('the ceiling and the default stay in core/risk-env.ts', () => {
   assert.equal(riskCeiling({}), 100);
   assert.equal(riskCeiling({ PARLAY_RISK_MAX: '80' }), 80);
-  assert.equal(riskCeiling({ PARLAY_RISK_MAX: 'nope' }), 50);
+  assert.equal(riskCeiling({ PARLAY_RISK_MAX: ' ' }), 100);
+  assert.throws(() => riskCeiling({ PARLAY_RISK_MAX: 'nope' }), RiskBoundsError);
+  assert.throws(() => riskCeiling({ PARLAY_RISK_MAX: '150' }), RiskBoundsError);
   assert.equal(defaultRisk({ PARLAY_RISK_DEFAULT: '70', PARLAY_RISK_MAX: '60' }), 60);
   assert.equal(assertRiskAllowed(40, { PARLAY_RISK_MAX: '60' }), 40);
   assert.throws(() => assertRiskAllowed(70, { PARLAY_RISK_MAX: '60' }), RiskBoundsError);
+  assert.throws(() => assertRiskAllowed(-1), RiskBoundsError);
+  assert.throws(() => assertRiskAllowed(50.5), RiskBoundsError);
+  assert.throws(() => defaultRisk({ PARLAY_RISK_DEFAULT: 'nope' }), RiskBoundsError);
+});
+
+test('formatAtGate stays on the raw side of the gate at rounding boundaries', () => {
+  assert.equal(formatAtGate(0.799, 0.8), '0.799');
+  assert.equal(formatAtGate(0.7995, 0.8), '0.799');
+  assert.equal(formatAtGate(0.7996, 0.8), '0.7996');
+  assert.equal(formatAtGate(0.5995, 0.6), '0.5995');
+  assert.equal(formatAtGate(0.8, 0.8), '0.80');
+  assert.equal(formatAtGate(0.804, 0.8), '0.80');
 });
 
 test('a policy passed through assertPolicyWithinBounds is the same object', () => {
   const policy: GatePolicy = resolveRiskPolicy(25);
   assert.equal(assertPolicyWithinBounds(policy), policy);
+});
+
+test('buildBoard rejects a tampered policy before pricing', async () => {
+  let called = false;
+  const source: BoardSource = {
+    oddsKey: 'americanfootball_nfl',
+    unit: 'points',
+    query: 'Which NFL team is very likely to win this game?',
+    threeWay: false,
+    shortNames: false,
+    window: async () => {
+      called = true;
+      return { from: '', to: '', label: 'Never read' };
+    },
+    getBrief: async () => { throw new Error('never called'); },
+    profile: null,
+    propsNote: 'No props.',
+  };
+  await assert.rejects(
+    buildBoard(source, undefined, { policy: { ...LEGACY_POLICY, verifyMin: 0.5 } }),
+    RiskBoundsError,
+  );
+  assert.equal(called, false);
 });

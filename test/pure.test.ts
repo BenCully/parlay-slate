@@ -249,6 +249,18 @@ test('start args accept model before or after the day', () => {
   assert.throws(() => readStartArgs(['model=']), /model= needs/);
 });
 
+test('start args accept risk= and reject an invalid or above-ceiling level', () => {
+  assert.deepEqual(readStartArgs(['risk=90']), { day: undefined, model: 'jev', odds: undefined, fresh: false, risk: 90 });
+  assert.throws(() => readStartArgs(['risk=']), /risk= needs/);
+  assert.throws(() => readStartArgs(['risk=abc']), /whole number/);
+  assert.throws(() => readStartArgs(['risk=50.5']), /whole number/);
+  assert.throws(() => readStartArgs(['risk=101']), /whole number/);
+  withEnv({ PARLAY_RISK_MAX: '60' }, () => {
+    assert.equal(readStartArgs(['risk=60']).risk, 60);
+    assert.throws(() => readStartArgs(['risk=70']), /limit of 60/);
+  });
+});
+
 test('the actual start entry rejects a typo in non-TTY mode (R09)', async () => {
   const previousKey = process.env.TYPESAFE_API_KEY;
   delete process.env.TYPESAFE_API_KEY;
@@ -562,6 +574,43 @@ test('an invalid Autojev probability or a disagreeing choice is a contract failu
     await assert.rejects(verify({ claims, minConfidence: 0.8 }), /at most 100 claims/);
   } finally {
     globalThis.fetch = original;
+    selectDecisionModel('jev');
+    if (previousUrl == null) delete process.env.AUTOJEV_URL;
+    else process.env.AUTOJEV_URL = previousUrl;
+    if (previousKey == null) delete process.env.AUTOJEV_API_KEY;
+    else process.env.AUTOJEV_API_KEY = previousKey;
+  }
+});
+
+test('a Tail-Jev claim missing its chosen probability fails only that claim', async () => {
+  const previousUrl = process.env.AUTOJEV_URL;
+  const previousKey = process.env.AUTOJEV_API_KEY;
+  const original = globalThis.fetch;
+  process.env.AUTOJEV_URL = 'http://100.64.0.8/v1';
+  process.env.AUTOJEV_API_KEY = 'test-key';
+  selectDecisionModel('tail-jev');
+  const answers = [
+    { choice: 'supported', probabilities: { contradicted: 0.5, unsupported: 0.5 } },
+    { choice: 'supported', probabilities: { supported: 0.91, contradicted: 0.04, unsupported: 0.05 } },
+  ];
+  let calls = 0;
+  globalThis.fetch = async () => Response.json({ answers: { answer: answers[calls++] } });
+  try {
+    resetDecisionBreaker();
+    const result = await verify({
+      claims: [
+        { id: 'a', claim: 'Chiefs win.', evidence: 'Chiefs are 8-2.' },
+        { id: 'b', claim: 'Bills win.', evidence: 'Bills are 7-3.' },
+      ],
+      minConfidence: 0.8,
+    });
+    assert.deepEqual(result.checks.map((check) => check.id), ['b']);
+    assert.equal(result.checks[0]?.confidence, 0.91);
+    assert.match(result.problem ?? '', /Autojev decide/);
+    assert.equal(result.stopped, undefined);
+  } finally {
+    globalThis.fetch = original;
+    resetDecisionBreaker();
     selectDecisionModel('jev');
     if (previousUrl == null) delete process.env.AUTOJEV_URL;
     else process.env.AUTOJEV_URL = previousUrl;
@@ -1960,6 +2009,28 @@ test('a Formula 1 driver keeps the hardest bet that clears 0.60', () => {
   assert.equal(byName.has('Lando Norris'), false);
   assert.equal(byName.get('Kimi Antonelli')?.phrase, 'to win the race');
   assert.equal(byName.get('Kimi Antonelli')?.price, -150);
+  assert.equal(byName.has('Yes'), false);
+});
+
+test('Formula 1 driver selection honors a lower favorite floor', () => {
+  const quotes = [
+    { marketType: 'PODIUM_FINISH', name: 'Max Verstappen', price: -360, selectionId: 'podium-max' },
+    { marketType: 'F1_ALT_DRIVER_TO_FINISH_TOP_2', name: 'Max Verstappen', price: -195, selectionId: 'top2-max' },
+    { marketType: 'OUTRIGHT_BETTING', name: 'Max Verstappen', price: 145, selectionId: 'win-max' },
+    { marketType: 'PODIUM_FINISH', name: 'George Russell', price: -195, selectionId: 'podium-george' },
+    { marketType: 'F1_ALT_DRIVER_TO_FINISH_TOP_2', name: 'George Russell', price: 140, selectionId: 'top2-george' },
+    { marketType: 'PODIUM_FINISH', name: 'Lando Norris', price: -140, selectionId: 'podium-lando' },
+    { marketType: 'OUTRIGHT_BETTING', name: 'Kimi Antonelli', price: -150, selectionId: 'win-kimi' },
+    { marketType: 'PODIUM_FINISH', name: 'Kimi Antonelli', price: -400, selectionId: 'podium-kimi' },
+    { marketType: 'SAFETY_CAR', name: 'Yes', price: -275, selectionId: 'safety' },
+  ];
+  const chosen = chooseDriverBets(quotes, 0.5);
+  const byName = new Map(chosen.map((bet) => [bet.name, bet]));
+  assert.equal(byName.get('Max Verstappen')?.phrase, 'to finish top 2');
+  assert.equal(byName.has('Lando Norris'), true);
+  assert.equal(byName.get('Lando Norris')?.phrase, 'to finish on the podium');
+  assert.equal(byName.get('George Russell')?.phrase, 'to finish on the podium');
+  assert.equal(byName.get('Kimi Antonelli')?.phrase, 'to win the race');
   assert.equal(byName.has('Yes'), false);
 });
 

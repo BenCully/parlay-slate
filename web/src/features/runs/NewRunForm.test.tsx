@@ -45,6 +45,8 @@ const caps: CapabilitiesDto = {
   accountEmail: null,
   submissionTtlMs: 1000,
   clockSkewMs: 0,
+  riskDefault: 50,
+  riskMax: 100,
   curl: 'present',
   playwright: 'missing',
   storage: 'ready',
@@ -109,5 +111,19 @@ describe('NewRunPage', () => {
     await vi.waitFor(() => expect(invalidate).toHaveBeenCalled());
     expect(invalidate).toHaveBeenCalledWith(expect.objectContaining({ queryKey: ['bootstrap'] }));
     expect(api.startRun).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes the chosen risk level to the start request', async () => {
+    const user = userEvent.setup();
+    api.bootstrap.mockResolvedValue(caps);
+    api.startRun.mockResolvedValue({ runId: 'run_new0001', status: 'started', eventsUrl: '/events', slateUrl: '/slate' });
+    renderPage();
+    await screen.findByRole('heading', { name: 'New run' });
+    const risk = screen.getByLabelText('Risk') as HTMLInputElement;
+    expect(risk.value).toBe('50');
+    fireEvent.change(risk, { target: { value: '90' } });
+    await user.click(screen.getByRole('button', { name: 'Start analysis' }));
+    await vi.waitFor(() => expect(api.startRun).toHaveBeenCalled());
+    expect(api.startRun).toHaveBeenCalledWith(expect.objectContaining({ risk: 90 }), expect.any(String));
   });
 });

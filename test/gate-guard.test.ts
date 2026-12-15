@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
-import { readdir, readFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import test from 'node:test';
-import { LEGACY_POLICY } from '../shared/risk.js';
+import { resolveDataPaths } from '../core/paths.js';
+import { LEGACY_POLICY, resolveRiskPolicy } from '../shared/risk.js';
 import { judgementFrom } from '../intelligence/judge.js';
+import { runFake } from '../server/fake-engine.js';
 
 const root = new URL('..', import.meta.url).pathname;
 
@@ -49,8 +52,8 @@ test('G3 gate constants are not hard-coded outside shared/risk.ts', async () => 
     .split('\n')
     .map((line) => line.trim())
     .filter((line) => line && !line.startsWith('#'));
-  const dirs = ['slate', 'props', 'decisions', 'core', 'scripts', 'server', 'ui', 'web/src'];
-  const pattern = /minConfidence:\s*0\.8\b|const (MIN_IMPLIED|VERIFY_MIN|RERANK_MIN|RERANK_TOP_K)\b/;
+  const dirs = ['slate', 'props', 'decisions', 'core', 'scripts', 'server', 'ui', 'web/src', 'review', 'odds'];
+  const pattern = /minConfidence:\s*0\.8\b|const (MIN_IMPLIED|VERIFY_MIN|RERANK_MIN|RERANK_TOP_K|PROP_MIN_SAMPLE_GAMES)\b|\b(minImplied|rerankMin|verifyMin|favoriteMin|propMinSampleGames)\s*:\s*0\.(?:5|6|7|8|9)\b/;
   const hits: string[] = [];
   for (const dir of dirs) {
     for (const file of await filesUnder(join(root, dir))) {
@@ -82,6 +85,64 @@ test('G7 intelligence stays on the legacy 0.80 take bar', () => {
   assert.equal(lean.grade, 'lean');
 });
 
-// G5 lands with the slate risk block. G6 lands with the CLI and the TUI.
-test('G5 recorded gates match the policy', { todo: true }, () => {});
-test('G6 the server never writes the risk level', { todo: true }, () => {});
+test('G5 recorded gates match the policy', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-g5-`);
+  const paths = resolveDataPaths(dir);
+  const runId = `run_${'a'.repeat(32)}`;
+  try {
+    await runFake({
+      mode: 'current',
+      model: 'jev',
+      source: 'books',
+      scope: { type: 'all' },
+      includeProps: true,
+      fresh: false,
+      risk: 90,
+    }, { paths, runId, signal: new AbortController().signal });
+    const policy = resolveRiskPolicy(90);
+    const saved = JSON.parse(await readFile(paths.lastRun, 'utf8')) as {
+      risk: { level: number; policyVersion: string; gates: Record<string, unknown> };
+      sports: { leagues: { games: { decisions: { gates: Record<string, unknown> }[] } }[] }[];
+    };
+    assert.equal(saved.risk.level, policy.riskPct);
+    assert.equal(saved.risk.policyVersion, policy.policyVersion);
+    assert.deepEqual(saved.risk.gates, {
+      minImplied: policy.minImplied,
+      rerankMin: policy.rerankMin,
+      rerankTopK: policy.rerankTopK,
+      verifyMin: policy.verifyMin,
+      ticketSizes: policy.ticketSizes,
+      maxTickets: policy.maxTickets,
+      propMinSampleGames: policy.propMinSampleGames,
+    });
+    const manifest = JSON.parse(await readFile(join(paths.history, runId, 'manifest.json'), 'utf8')) as {
+      options: { risk: number };
+      risk: Record<string, unknown>;
+    };
+    assert.equal(manifest.options.risk, 90);
+    assert.deepEqual(manifest.risk, saved.risk);
+    const decision = saved.sports[0]?.leagues[0]?.games.decisions[0];
+    assert.ok(decision);
+    assert.deepEqual(decision.gates, {
+      favoriteMin: policy.minImplied,
+      rerankMin: policy.rerankMin,
+      topK: policy.rerankTopK,
+      verifyMin: policy.verifyMin,
+      ticketSizes: policy.ticketSizes,
+      maxTickets: policy.maxTickets,
+      propMinSampleGames: policy.propMinSampleGames,
+    });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('G6 the server never writes the risk level', async () => {
+  const app = await readFile(join(root, 'server/app.ts'), 'utf8');
+  assert.equal(app.includes('PARLAY_RISK_DEFAULT'), false);
+  assert.equal(app.includes('PARLAY_RISK_MAX'), false);
+  assert.match(app, /assertRiskAllowed\(body\.risk \?\? defaultRisk\(\)\)/);
+  const jobs = await readFile(join(root, 'server/jobs.ts'), 'utf8');
+  const worker = jobs.slice(jobs.indexOf('WORKER_ENV'), jobs.indexOf('WORKER_ENV') + 1200);
+  assert.equal(worker.includes('PARLAY_RISK'), false);
+});

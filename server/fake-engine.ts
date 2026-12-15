@@ -2,7 +2,8 @@ import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { RunContext, RunOutcome, ValidatedRunOptions } from '../core/context.js';
 import { writeAtomic } from '../scripts/snapshot.js';
-import type { SavedSlate } from '../shared/saved-slate.js';
+import { resolveRiskPolicy } from '../shared/risk.js';
+import type { SavedRisk, SavedSlate } from '../shared/saved-slate.js';
 
 /** Test seam. The server ignores PARLAY_ENGINE=fake unless the process is a test. It does not call a book or a model. */
 export async function runFake(options: ValidatedRunOptions, context: RunContext): Promise<RunOutcome> {
@@ -21,6 +22,20 @@ export async function runFake(options: ValidatedRunOptions, context: RunContext)
     context.onProgress?.({ level: 'info', message: 'Test engine cancelled.', stage: 'cancelled' });
     return { status: 'cancelled', slate: null, message: 'The run was cancelled.', problems: [] };
   }
+  const policy = resolveRiskPolicy(options.risk);
+  const riskBlock: SavedRisk = {
+    level: policy.riskPct,
+    policyVersion: policy.policyVersion,
+    gates: {
+      minImplied: policy.minImplied,
+      rerankMin: policy.rerankMin,
+      rerankTopK: policy.rerankTopK,
+      verifyMin: policy.verifyMin,
+      ticketSizes: [...policy.ticketSizes],
+      maxTickets: policy.maxTickets,
+      propMinSampleGames: policy.propMinSampleGames,
+    },
+  };
   const saved: SavedSlate = {
     schemaVersion: 1,
     runId: context.runId,
@@ -28,6 +43,7 @@ export async function runFake(options: ValidatedRunOptions, context: RunContext)
     startedAt: new Date().toISOString(),
     savedAt: new Date().toISOString(),
     model: options.model,
+    risk: riskBlock,
     oddsSource: options.source,
     ...(options.oddsDay ? { oddsDay: options.oddsDay } : {}),
     title: 'Test engine slate',
@@ -62,9 +78,18 @@ export async function runFake(options: ValidatedRunOptions, context: RunContext)
             relevance: 0.9,
             verdict: 'supported',
             confidence: 0.91,
-            eligibility: 'Verify supports the win at 0.91, which clears 0.80.',
+            eligibility: `Verify supports the win at 0.91, which clears ${policy.verifyMin.toFixed(2)}.`,
             evidenceHash: 'testengine',
             warning: null,
+            gates: {
+              favoriteMin: policy.minImplied,
+              rerankMin: policy.rerankMin,
+              topK: policy.rerankTopK,
+              verifyMin: policy.verifyMin,
+              ticketSizes: [...policy.ticketSizes],
+              maxTickets: policy.maxTickets,
+              propMinSampleGames: policy.propMinSampleGames,
+            },
           }],
         },
         props: { title: 'Player props', groups: [], note: 'Props were not requested for this test engine.', availability: 'empty' },
@@ -80,6 +105,7 @@ export async function runFake(options: ValidatedRunOptions, context: RunContext)
     runId: context.runId,
     status: 'succeeded',
     options,
+    risk: riskBlock,
     startedAt: saved.startedAt,
     savedAt: saved.savedAt,
   }, null, 2)}\n`);

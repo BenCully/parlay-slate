@@ -2,19 +2,23 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
-## 2026-12-15T19:54:43Z
+## 2026-12-15T22:50:54Z
+
+Fixed the PR 35 review findings. Contradicted spread flips are saved as their own decision with `derivedFrom: 'spread-flip'`, and Review grades the flipped side. Formula 1 FanDuel caches every posted driver bet, and the board keeps the hardest bet clearing the run's favorite floor for each driver. A malformed `PARLAY_RISK_MAX` throws instead of silently capping at 50; `assertPolicyWithinBounds` enforces ticket-size edges, and `buildBoard`/`loadPropBoard` validate passed policies. Risk controls are wired: `risk=` on the CLI, the Risk row in the TUI, the Risk field on the web New run form, and the server request risk/default/ceiling. Runs record the level and resolved gates on the slate (`risk` block), in the manifest, and in each decision's `gates`; Review stores them and shows them. Docs now describe the controls and the Risk section. Gate-guard G3 is broader and G5/G6 are implemented. `formatAtGate` stays on the raw side at rounding boundaries, verify progress counts completed groups, the unreachable 40-leg ticket cap and leftover `PROP_MIN_SAMPLE_GAMES` are gone, and Review/postmortem/web hard-coded gate values use `shared/risk.ts`. Risk 50 gates are unchanged: favorite 0.60, rerank 0.60 and top 8, verify 0.80, 2- and 3-leg tickets, top 10, and a 3-game prop sample. `npm test` (286 pass, 0 todo), `npm run typecheck`, `npm run test:api` (20 pass), `npm run test:web` (132 pass), `npm run build:web`, and `npm run test:e2e` (16 pass) pass.
+
+## 2026-12-15T19:55:00Z
 
 `local-scratch/` is gitignored. Files put there stay on this machine. The gates are unchanged.
 
-## 2026-12-14T00:22:00Z
+## 2026-12-14T18:16:03Z
 
 Jev verify for a Games board now sends one game's claims in each request. Prompt version is 3. The questions are the same. Tail-Jev still asks one claim at a time. Props stay in batches of 50. The gate numbers are unchanged. `npm test` (274 pass, 2 todo) and `npm run typecheck` pass.
 
-## 2026-12-14T00:17:08Z
+## 2026-12-14T18:16:03Z
 
 Added `shared/risk.ts` as the single source of the gates. A risk level is a whole number from 0 to 100, and `assertPolicyWithinBounds` rejects anything outside the fixed bounds. The CLI, the TUI, and the web form cannot set a level other than the default yet. Risk 50 reproduces the previous gates exactly: favorite 0.60, rerank 0.60 and top 8, verify 0.80, 2- and 3-leg tickets, top 10, and a 3-game prop sample. AGENTS.md now says a gate moves only through the level the user chooses, inside the bounds, and every run records its gates. Near-even games keep only their favorite. The -160/-155 test game drops the away leg because both prices clear 0.60. The gate numbers at risk 50 are unchanged. `npm test` (273 pass, 2 todo) and `npm run typecheck` pass.
 
-## 2026-12-13T23:54:41Z
+## 2026-12-14T18:16:03Z
 
 Jev verify now gates on the chosen option's probability, the same as Tail-Jev. Before, model=jev gated on the provider's separate confidence field. That value is now kept in providerConfidence. No gate value changed: the 0.60 favorite gate, the 0.60 and top 8 rerank, and the 0.80 verify gate stay. A local read of the 3 `runs/history/*/slate.json` files and the 10 `snapshots/*.json` files found 1085 decision objects with a verdict: 1076 in history and 9 in `snapshots/2026-12-01-jev.json`. The other snapshot files had none. All 1085 have a numeric confidence. None have a probabilities field, so none have both confidence and probabilities[verdict], and the historical difference was not counted. `npm test` (259) and `npm run typecheck` pass.
 

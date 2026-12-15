@@ -13,7 +13,7 @@ import { DECISION_PROMPT_VERSION, decisionModel } from '../decisions/judge.js';
 import type { DecisionAction, SavedDecision, SavedTeamMark, SourceCoverage } from '../shared/saved-slate.js';
 import { kickoffCell } from '../slate/window.js';
 import type { PlayerRef } from '../espn/players.js';
-import { LEGACY_POLICY, type GatePolicy } from '../shared/risk.js';
+import { LEGACY_POLICY, assertPolicyWithinBounds, type GatePolicy } from '../shared/risk.js';
 import { formatGate } from '../slate/gate-copy.js';
 
 // The gates live in shared/risk.ts. Do not copy a number here.
@@ -75,8 +75,7 @@ type Brief = {
   sampleGames: number | null;
 };
 
-/** A take needs this many prior games. Fewer logged games stay a lean. Ben can change it. */
-export const PROP_MIN_SAMPLE_GAMES = 3;
+/** A take needs this many prior games. The sample gate lives in shared/risk.ts. */
 
 /** One injury lookup sentence. Only a successful, relevant lookup may read as
  *  clean health; a failed or unmatched report says the status is unknown (R02). */
@@ -367,6 +366,7 @@ function thingFor(info: MarketInfo, side: SideName) {
 }
 
 export async function loadPropBoard(games: SlateGame[], profile: PropProfile, policy: GatePolicy = LEGACY_POLICY) {
+  policy = assertPolicyWithinBounds(policy);
   const notes: string[] = [];
   let remaining: number | null = null;
   let cachedGames = 0;
@@ -785,7 +785,7 @@ function sampleSentence(games: number, sampleMin = LEGACY_POLICY.propMinSampleGa
   return `Only ${games} prior ${word} in the ESPN log; a take needs at least ${sampleMin}, so this is a lean.`;
 }
 
-/** A supported verify at 0.80 stays a lean when the log is shorter than the sample gate.
+/** A supported verify at the verify gate stays a lean when the log is shorter than the sample gate.
  *  Verdict and confidence are left as Verify returned them. */
 export function applySampleGate(input: {
   sampleGames: number | null | undefined;
@@ -829,7 +829,15 @@ function propDecision(
     league: null as string | null,
     provider: decisionModel(),
     promptVersion: DECISION_PROMPT_VERSION,
-    gates: { rerankMin: null, topK: null, verifyMin: policy.verifyMin },
+    gates: {
+      favoriteMin: null,
+      rerankMin: null,
+      topK: null,
+      verifyMin: policy.verifyMin,
+      ticketSizes: null,
+      maxTickets: null,
+      propMinSampleGames: policy.propMinSampleGames,
+    },
     quoteAt: row.quote.at,
     quoteState: row.quote.state,
   };

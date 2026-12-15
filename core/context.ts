@@ -15,6 +15,7 @@ export type ValidatedRunOptions = {
   scope: RunScope;
   includeProps: boolean;
   fresh: boolean;
+  risk: number;
 };
 
 export type RunContext = {

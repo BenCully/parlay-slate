@@ -45,7 +45,7 @@ export function TicketPanel({
     return (
       <div className={styles.layout}>
         <EmptyState title="No tickets in this slate" heading="p">
-          <p>A ticket is two or three moneyline legs that already cleared the gates, one leg per game. An empty list is a normal result.</p>
+          <p>A ticket is a moneyline parlay sized by the run's ticket gates, one leg per game. An empty list is a normal result.</p>
         </EmptyState>
         {emblem}
       </div>

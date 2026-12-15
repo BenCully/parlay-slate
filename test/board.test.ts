@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { test } from 'node:test';
-import { selectDecisionModel } from '../decisions/judge.js';
+import { resetDecisionBreaker, selectDecisionModel } from '../decisions/judge.js';
 import type { GameBrief, SideBrief } from '../espn/evidence.js';
 import { oddsCacheName, oddsRequestKey, setOddsFresh, setOddsReplay } from '../odds/cache.js';
 import { buildBoard, cacheSentence } from '../slate/board.js';
@@ -485,8 +485,16 @@ test('a saved decision keeps its provenance, round-trips, and carries no secret 
       assert.equal(decision.sport, oddsKey);
       assert.equal(decision.league, 'NFL');
       assert.equal(decision.provider, 'tail-jev');
-      assert.ok(typeof decision.promptVersion === 'string' && decision.promptVersion.length > 0);
-      assert.deepEqual(decision.gates, { rerankMin: 0.6, topK: 8, verifyMin: 0.8 });
+      assert.equal(decision.promptVersion, '3');
+      assert.deepEqual(decision.gates, {
+        favoriteMin: 0.6,
+        rerankMin: 0.6,
+        topK: 8,
+        verifyMin: 0.8,
+        ticketSizes: [2, 3],
+        maxTickets: 10,
+        propMinSampleGames: 3,
+      });
       assert.equal(decision.quoteState, 'cached');
       assert.ok(decision.quoteAt && Number.isFinite(Date.parse(decision.quoteAt)));
       assert.ok(decision.evidenceObservedAt && Number.isFinite(Date.parse(decision.evidenceObservedAt)));
@@ -871,20 +879,24 @@ test('a near pick em keeps one favorite and an outright keeps every driver (T8)'
       profile: null,
       propsNote: 'No props.',
     };
-    const low = await buildBoard(nfl, undefined, { policy: resolveRiskPolicy(90), includeProps: false });
+    const lowPolicy = resolveRiskPolicy(90);
+    const low = await buildBoard(nfl, undefined, { policy: lowPolicy, includeProps: false });
     const names = low.groups.flat().map((row) => row[0]);
     assert.equal(names.includes('NearHome'), true);
     assert.equal(names.includes('NearAway'), false);
     assert.equal(names.includes('TieHome'), true);
     assert.equal(names.includes('TieAway'), false);
+    assert.equal(low.decisions?.[0]?.gates?.favoriteMin, lowPolicy.minImplied);
+    assert.deepEqual(low.decisions?.[0]?.gates?.ticketSizes, lowPolicy.ticketSizes);
+    assert.equal(low.decisions?.[0]?.gates?.maxTickets, lowPolicy.maxTickets);
     const balanced = await buildBoard(nfl, undefined, { policy: resolveRiskPolicy(50), includeProps: false });
     const balancedNames = balanced.groups.flat().map((row) => row[0]);
     assert.equal(balancedNames.includes('NearHome'), false);
     assert.equal(balancedNames.includes('TieHome'), false);
 
     await write('motorsport_f1', [
-      { id: 'race:a', commence_time: commence, home_team: 'DriverA', away_team: 'Field', bookmakers: [{ key: 'fanduel', markets: [{ key: 'h2h', outcomes: [{ name: 'DriverA', price: -110, description: 'to win' }] }] }] },
-      { id: 'race:b', commence_time: commence, home_team: 'DriverB', away_team: 'Field', bookmakers: [{ key: 'fanduel', markets: [{ key: 'h2h', outcomes: [{ name: 'DriverB', price: -115, description: 'to win' }] }] }] },
+      { id: 'race:a', commence_time: commence, home_team: 'DriverA', away_team: 'Field', bookmakers: [{ key: 'fanduel', markets: [{ key: 'h2h', outcomes: [{ name: 'DriverA', price: -110, description: 'to win' }, { name: 'DriverA', price: -400, description: 'to finish on the podium' }] }] }] },
+      { id: 'race:b', commence_time: commence, home_team: 'DriverB', away_team: 'Field', bookmakers: [{ key: 'fanduel', markets: [{ key: 'h2h', outcomes: [{ name: 'DriverB', price: -115, description: 'to win' }, { name: 'DriverB', price: -500, description: 'to finish top 2' }] }] }] },
     ], 'fanduel');
     const f1: BoardSource = {
       oddsKey: 'motorsport_f1',
@@ -902,7 +914,215 @@ test('a near pick em keeps one favorite and an outright keeps every driver (T8)'
     const driverText = drivers.groups.flat().map((row) => row.join(' | ')).join('\n');
     assert.match(driverText, /DriverA/);
     assert.match(driverText, /DriverB/);
+    assert.match(driverText, /DriverA to win/);
+    assert.match(driverText, /DriverB to win/);
+    assert.equal(driverText.includes('DriverA to finish on the podium'), false);
+    const drivers50 = await buildBoard(f1, undefined, { policy: resolveRiskPolicy(50), includeProps: false });
+    const driverText50 = drivers50.groups.flat().map((row) => row.join(' | ')).join('\n');
+    assert.match(driverText50, /DriverA to finish on the podium/);
+    assert.match(driverText50, /DriverB to finish top 2/);
+    assert.equal(driverText50.includes('DriverA to win'), false);
+    assert.equal(driverText50.includes('DriverB to win'), false);
   } finally {
+    selectDecisionModel('jev');
+    setOddsReplay(null);
+    setOddsFresh(false);
+    globalThis.fetch = original;
+    if (previousDir == null) delete process.env.ODDS_CACHE_DIR;
+    else process.env.ODDS_CACHE_DIR = previousDir;
+    if (previousCache == null) delete process.env.ODDS_CACHE;
+    else process.env.ODDS_CACHE = previousCache;
+    if (previousSource == null) delete process.env.ODDS_SOURCE;
+    else process.env.ODDS_SOURCE = previousSource;
+    if (previousUrl == null) delete process.env.AUTOJEV_URL;
+    else process.env.AUTOJEV_URL = previousUrl;
+    if (previousKey == null) delete process.env.AUTOJEV_API_KEY;
+    else process.env.AUTOJEV_API_KEY = previousKey;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a contradicted spread saves its flip as a derivedFrom decision', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-flip-`);
+  const previousDir = process.env.ODDS_CACHE_DIR;
+  const previousCache = process.env.ODDS_CACHE;
+  const previousSource = process.env.ODDS_SOURCE;
+  const previousUrl = process.env.AUTOJEV_URL;
+  const previousKey = process.env.AUTOJEV_API_KEY;
+  const original = globalThis.fetch;
+  const kickoff = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const { from, to } = easternRange(easternDay(kickoff));
+  const commence = oddsStamp(kickoff.toISOString());
+  const oddsKey = 'americanfootball_nfl';
+  const url = `https://api.the-odds-api.com/v4/sports/${oddsKey}/odds?regions=us&markets=h2h,spreads,totals&oddsFormat=american&commenceTimeFrom=${from}&commenceTimeTo=${to}`;
+  process.env.ODDS_CACHE_DIR = dir;
+  process.env.ODDS_CACHE = '1';
+  process.env.ODDS_SOURCE = 'the-odds-api';
+  process.env.AUTOJEV_URL = 'http://stub/v1';
+  process.env.AUTOJEV_API_KEY = 'test-key';
+  setOddsReplay(null);
+  setOddsFresh(false);
+  selectDecisionModel('tail-jev');
+  const key = oddsRequestKey(url);
+  await writeFile(`${dir}/${key.hash}.json`, `${JSON.stringify({
+    savedAt: '2026-12-13T12:00:00.000Z',
+    remaining: null,
+    request: key.request,
+    source: 'the-odds-api',
+    body: [{
+      id: 'flip-game',
+      commence_time: commence,
+      home_team: 'FlipHome',
+      away_team: 'FlipAway',
+      bookmakers: [{
+        key: 'fanduel',
+        markets: [
+          { key: 'h2h', outcomes: [{ name: 'FlipHome', price: -300 }, { name: 'FlipAway', price: 240 }] },
+          { key: 'spreads', outcomes: [{ name: 'FlipHome', price: -110, point: -6.5 }, { name: 'FlipAway', price: -110, point: 6.5 }] },
+        ],
+      }],
+    }],
+  })}\n`);
+  globalThis.fetch = async (_input, init) => {
+    const body = JSON.parse(String(init?.body ?? '{}')) as { state?: { item?: string; claim?: string }; questions?: { answer?: { type?: string } } };
+    if (body.questions?.answer?.type === 'noul') {
+      return Response.json({ answers: { answer: { noul: 0.99 } } });
+    }
+    const claim = body.state?.claim ?? '';
+    const spreadClaim = claim.includes('wins by more') || claim.includes('covers');
+    return Response.json({
+      answers: {
+        answer: {
+          choice: spreadClaim ? 'contradicted' : 'supported',
+          probabilities: spreadClaim
+            ? { supported: 0.1, contradicted: 0.85, unsupported: 0.05 }
+            : { supported: 0.85, contradicted: 0.05, unsupported: 0.1 },
+        },
+      },
+    });
+  };
+  const source: BoardSource = {
+    oddsKey,
+    unit: 'points',
+    query: 'Which NFL team is very likely to win this game?',
+    threeWay: false,
+    shortNames: false,
+    window: async () => ({ from, to, label: 'NFL flip' }),
+    getBrief: async (leg) => ({ text: 'rel=0.99', pick: side(leg.team), opponent: side(leg.opponent) }),
+    profile: null,
+    propsNote: 'No props.',
+  };
+  try {
+    const board = await buildBoard(source, undefined, { includeProps: false });
+    const decisions = board.decisions ?? [];
+    const flip = decisions.find((row) => row.id === 'flip-game:FlipHome:spread-flip');
+    assert.ok(flip);
+    assert.equal(flip.derivedFrom, 'spread-flip');
+    assert.equal(flip.team, 'FlipAway');
+    assert.equal(flip.opponent, 'FlipHome');
+    assert.equal(flip.point, 6.5);
+    assert.equal(flip.americanPrice, -110);
+    assert.equal(flip.action, 'take');
+    assert.equal(flip.actionLabel, 'Take 0.85');
+    assert.equal(flip.slip, 'Take FlipAway +6.5');
+    assert.equal(flip.verdict, 'contradicted');
+    assert.equal(flip.confidence, 0.85);
+    assert.equal(flip.chosenProbability, 0.85);
+    const original = decisions.find((row) => row.id === 'flip-game:FlipHome:spread');
+    assert.ok(original);
+    assert.equal(original.action, 'pass');
+    assert.equal(original.derivedFrom, undefined);
+  } finally {
+    selectDecisionModel('jev');
+    setOddsReplay(null);
+    setOddsFresh(false);
+    globalThis.fetch = original;
+    if (previousDir == null) delete process.env.ODDS_CACHE_DIR;
+    else process.env.ODDS_CACHE_DIR = previousDir;
+    if (previousCache == null) delete process.env.ODDS_CACHE;
+    else process.env.ODDS_CACHE = previousCache;
+    if (previousSource == null) delete process.env.ODDS_SOURCE;
+    else process.env.ODDS_SOURCE = previousSource;
+    if (previousUrl == null) delete process.env.AUTOJEV_URL;
+    else process.env.AUTOJEV_URL = previousUrl;
+    if (previousKey == null) delete process.env.AUTOJEV_API_KEY;
+    else process.env.AUTOJEV_API_KEY = previousKey;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('one failed game group leaves the other game checks in place', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-group-`);
+  const previousDir = process.env.ODDS_CACHE_DIR;
+  const previousCache = process.env.ODDS_CACHE;
+  const previousSource = process.env.ODDS_SOURCE;
+  const previousUrl = process.env.AUTOJEV_URL;
+  const previousKey = process.env.AUTOJEV_API_KEY;
+  const original = globalThis.fetch;
+  const kickoff = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const { from, to } = easternRange(easternDay(kickoff));
+  const commence = oddsStamp(kickoff.toISOString());
+  const oddsKey = 'americanfootball_nfl';
+  const url = `https://api.the-odds-api.com/v4/sports/${oddsKey}/odds?regions=us&markets=h2h,spreads,totals&oddsFormat=american&commenceTimeFrom=${from}&commenceTimeTo=${to}`;
+  process.env.ODDS_CACHE_DIR = dir;
+  process.env.ODDS_CACHE = '1';
+  process.env.ODDS_SOURCE = 'the-odds-api';
+  process.env.AUTOJEV_URL = 'http://stub/v1';
+  process.env.AUTOJEV_API_KEY = 'test-key';
+  setOddsReplay(null);
+  setOddsFresh(false);
+  selectDecisionModel('tail-jev');
+  resetDecisionBreaker();
+  const key = oddsRequestKey(url);
+  await writeFile(`${dir}/${key.hash}.json`, `${JSON.stringify({
+    savedAt: '2026-12-13T12:00:00.000Z',
+    remaining: null,
+    request: key.request,
+    source: 'the-odds-api',
+    body: ['GoodGame', 'BadGame'].map((team) => ({
+      id: team.toLowerCase(),
+      commence_time: commence,
+      home_team: team,
+      away_team: `${team} Opp`,
+      bookmakers: [{ key: 'fanduel', markets: [{ key: 'h2h', outcomes: [{ name: team, price: -300 }, { name: `${team} Opp`, price: 200 }] }] }],
+    })),
+  })}\n`);
+  globalThis.fetch = async (_input, init) => {
+    const body = JSON.parse(String(init?.body ?? '{}')) as { state?: { item?: string; claim?: string }; questions?: { answer?: { type?: string } } };
+    if (body.questions?.answer?.type === 'noul') return Response.json({ answers: { answer: { noul: 0.99 } } });
+    const claim = body.state?.claim ?? '';
+    if (claim.includes('BadGame')) {
+      const error = new Error('timed out');
+      error.name = 'TimeoutError';
+      throw error;
+    }
+    return Response.json({ answers: { answer: { choice: 'supported', probabilities: { supported: 0.9, contradicted: 0.05, unsupported: 0.05 } } } });
+  };
+  const source: BoardSource = {
+    oddsKey,
+    unit: 'points',
+    query: 'Which NFL team is very likely to win this game?',
+    threeWay: false,
+    shortNames: false,
+    window: async () => ({ from, to, label: 'NFL groups' }),
+    getBrief: async (leg) => ({ text: 'rel=0.99', pick: side(leg.team), opponent: side(leg.opponent) }),
+    profile: null,
+    propsNote: 'No props.',
+  };
+  try {
+    const board = await buildBoard(source, undefined, { includeProps: false });
+    const good = board.decisions?.find((row) => row.id === 'goodgame:GoodGame');
+    const bad = board.decisions?.find((row) => row.id === 'badgame:BadGame');
+    assert.equal(good?.action, 'take');
+    assert.equal(good?.slip, 'Take GoodGame -300');
+    assert.equal(bad?.action, 'no-call');
+    assert.equal(bad?.verdict, null);
+    assert.equal(bad?.confidence, null);
+    assert.match(board.note ?? '', /timed out/);
+    assert.equal(board.groups.flat().some((row) => row[0] === 'GoodGame'), true);
+    assert.equal(board.groups.flat().some((row) => row[0] === 'BadGame'), true);
+  } finally {
+    resetDecisionBreaker();
     selectDecisionModel('jev');
     setOddsReplay(null);
     setOddsFresh(false);

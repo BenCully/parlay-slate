@@ -9,7 +9,7 @@ const route = classifyStart(process.argv.slice(2));
 async function direct(args: string[]) {
   const { runSlate } = await import('./parlays.js');
   const parsed = readStartArgs(args);
-  await runSlate({ day: parsed.day, model: parsed.model, odds: parsed.odds, fresh: parsed.fresh });
+  await runSlate({ day: parsed.day, model: parsed.model, odds: parsed.odds, fresh: parsed.fresh, risk: parsed.risk });
 }
 
 const opening = route.mode === 'slate' || !process.stdin.isTTY || !process.stdout.isTTY

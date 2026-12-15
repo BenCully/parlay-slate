@@ -53,7 +53,7 @@ In a terminal, `npm start` plays a short logo, then opens the options screen. An
 
 Click a choice, or press Tab, Shift-Tab, and the arrow keys to move. Enter runs the focused action. The line under the form is the command that Run will use. `q`, Esc, Quit, or the x button leaves the launcher. Ctrl-C restores the terminal and exits.
 
-The last options you run are kept in `runs/tui-settings.json`. The next launch opens on those choices.
+The last options you run are kept in `runs/tui-settings.json`. The next launch opens on those choices, except Risk: the Risk row starts at `PARLAY_RISK_DEFAULT` each launch and is not saved.
 
 ### Actions
 
@@ -79,7 +79,7 @@ The form tells you when a key is missing. `Keys: TYPESAFE_API_KEY ok.` means the
 
 ## Run from the command line
 
-A date, `model=`, `odds=`, or `--fresh` skips the launcher. `model=` can sit before or after the date.
+A date, `model=`, `odds=`, `risk=`, or `--fresh` skips the launcher. `model=` and `risk=` can sit before or after the date.
 
 ```bash
 # Launcher.
@@ -96,6 +96,9 @@ npm start -- 2026-11-15
 
 # The same day, with Tail-Jev. model=autojev is the same choice.
 npm start -- 2026-11-15 model=tail-jev
+
+# The same day at a chosen risk level, 0 to 100. Default is 50.
+npm run slate -- 2026-11-15 risk=75
 
 # Replay prices saved that Eastern day. Does not fetch.
 npm run slate -- odds=2026-11-15 model=jev
@@ -127,6 +130,22 @@ Formula 1 prices come from FanDuel on every run, including when the odds source 
 
 A second slate exits while the first is still running, including while its screen is open. The message names the other process id. Sitting on the launcher does not hold that lock.
 
+## Risk level
+
+Each run has a risk level, a whole number from 0 to 100. The default is 50. Only the level the user chooses moves a gate. `risk=` on the command line, the Risk row in the TUI, or the Risk field on the web New run form is the request. A run without a level uses `PARLAY_RISK_DEFAULT` (default 50). `PARLAY_RISK_MAX` is the highest level this machine accepts (default 100); a malformed value fails instead of silently lowering the ceiling. Both variables are read only by `core/risk-env.ts`, and neither the TUI nor the web form remembers a risk choice from an earlier run.
+
+`shared/risk.ts` holds the gate numbers. It interpolates the anchors at levels 0, 50, and 100 and checks the fixed bounds: favorite and rerank floors 0.50 to 0.70, rerank top 6 to 12, verify gate 0.70 to 0.90, tickets of 2 to 4 legs (2 only below 20, 4 only from 70), 4 to 20 tickets, and a prop sample of 3 to 5 games. Every pick is still a market favorite.
+
+| Level | Favorite | Rerank | Rerank top | Verify | Ticket legs | Tickets | Prop sample |
+|---|---|---|---|---|---|---|---|
+| 0 | 0.70 | 0.70 | 6 | 0.90 | 2 | 4 | 5 |
+| 25 | 0.65 | 0.65 | 7 | 0.85 | 2-3 | 7 | 4 |
+| 50 | 0.60 | 0.60 | 8 | 0.80 | 2-3 | 10 | 3 |
+| 75 | 0.55 | 0.55 | 10 | 0.75 | 2-4 | 15 | 3 |
+| 100 | 0.50 | 0.50 | 12 | 0.70 | 2-4 | 20 | 3 |
+
+Every run records its level and resolved gates on the slate (`risk` block), in the manifest, and in each decision's `gates`. Review stores them and shows them on the run page. A slate with no `risk` block ran before levels existed, with the gates of level 50. A level changes gates only; it never changes the Jev questions, the evidence, or the meaning of `DECISION_PROMPT_VERSION`. Intelligence keeps its own fixed 0.80 take bar.
+
 ## The slate screen
 
 ![NFL Games for the week of 2026-11-20. Football, NFL, and Games are selected. The odds source is FanDuel, DraftKings, BetMGM, and Caesars. The Bills are -1600, Review 0.38, and the stored slip still says Take.](screenshots/nfl-games.png)
@@ -155,7 +174,7 @@ A moneyline stays on the board when its implied win probability is at least the 
 The model then answers two questions.
 
 1. Rerank keeps up to 8 favorites with relevance at least 0.60. The NFL asks which NFL team is very likely to win. NCAA asks the same about a college team. Soccer asks which team is very likely to win the match. The NHL, NBA, and MLB ask which team in that league is very likely to win the game. NCAA men's and women's basketball, and NCAA men's and women's hockey, ask the same about that college team. Formula 1 asks which driver is very likely to win the race, finish top 2, or finish on the podium. A favorite under that cutoff, or outside the top 8, is `Dropped`. The Decision cell includes the relevance.
-2. Verify reads the brief. The leg is ready for a ticket when the verdict supports the pick and the confidence is at least the verify gate (0.80 at the default risk level). On Autojev that confidence is the probability of the chosen verdict, not a separate confidence field on the response.
+2. Verify reads the brief. The leg is ready for a ticket when the verdict supports the pick and the confidence is at least the verify gate (0.80 at the default risk level). Both Jev and Tail-Jev gate on the probability of the chosen verdict, not a separate confidence field on the response.
 
 A missing score or a missing verify result is `No call`. It is not a failed gate.
 
@@ -184,7 +203,7 @@ Scroll to the bottom of a Games page. When at least two moneylines cleared the v
 
 ![The La Liga ticket table for 2026-11-15. Hit 74.3%, payout 1.35x, ticket Real Madrid -600 plus Barcelona -650.](screenshots/la-liga-ticket.png)
 
-Hit is the product of the moneyline implied probabilities. Payout is the decimal-odds product. This slate has one ticket, `Real Madrid -600 + Barcelona -650`, at 74.3% and 1.35x. The comment names the teams that cleared 0.80. Legs never share a game. The table keeps 2-leg and 3-leg parlays, the top 10 by hit rate. Spreads, totals, and props are not legs.
+Hit is the product of the moneyline implied probabilities. Payout is the decimal-odds product. This slate has one ticket, `Real Madrid -600 + Barcelona -650`, at 74.3% and 1.35x. The comment names the teams that cleared the verify gate (0.80 at the default risk level). Legs never share a game. The table keeps the run's ticket sizes (2- and 3-leg parlays at the default) and its top count (top 10 at the default) by hit rate. Spreads, totals, and props are not legs.
 
 Fewer than two cleared legs prints `No parlay. A ticket needs two legs the brief supports at 0.80 or better.` at the default risk level; at another level the run's own verify gate replaces 0.80. No favorite at the favorite floor (60% by default) prints `No qualifying legs.`
 
@@ -192,7 +211,7 @@ The note under the 2026-11-15 board says the prices came from the odds cache and
 
 ## Props
 
-Props is the other page under the league. The columns are Team, Player, Line, Decision, Slip, and Comment. Each team still to play is one group. Decision is `Take 0.82`, `Lean 0.70`, or `Pass 0.61`. A missing market is `No line` and the screen groups it with No call. A check that did not come back is `No call`. A supported prop whose ESPN log has fewer than 3 games stays a Lean even when verify clears 0.80. The verdict and the confidence stay what verify returned, and the eligibility says why it is a lean. Older screenshots can still show `Ready` and `Review`.
+Props is the other page under the league. The columns are Team, Player, Line, Decision, Slip, and Comment. Each team still to play is one group. Decision is `Take 0.82`, `Lean 0.70`, or `Pass 0.61`. A missing market is `No line` and the screen groups it with No call. A check that did not come back is `No call`. A supported prop whose ESPN log has fewer than the prop sample gate (3 games at the default risk level) stays a Lean even when verify clears the verify gate. The verdict and the confidence stay what verify returned, and the eligibility says why it is a lean. Older screenshots can still show `Ready` and `Review`.
 
 Slip is `Take` when the player's ESPN game log supports the side at 0.80 or better, and `Lean` when it supports the side under 0.80. Those rows stay off the tickets.
 
@@ -206,7 +225,7 @@ The NHL shows an anytime goal, points, shots on goal, assists, and one extra of 
 
 ## Formula 1
 
-Formula 1 is FanDuel only. Each driver priced at 60% or better is one moneyline. The bet is the race win when that price clears 0.60, otherwise a top-2 finish, otherwise a podium. A driver keeps only that one bet. Two drivers from the same race can share a ticket. The Games page has no spread and no total. A slip reads `Take Verstappen to finish top 2 -195`. The brief is the ESPN championship standing and the points from the last five races. The Props tab is a note. Qualifying, fastest lap, top 10, and team markets stay off the slate.
+Formula 1 is FanDuel only. Each driver priced at the favorite floor (60% at the default risk level) is one moneyline. The bet is the race win when that price clears the favorite floor, otherwise a top-2 finish, otherwise a podium. A driver keeps only that one bet. Two drivers from the same race can share a ticket. The Games page has no spread and no total. A slip reads `Take Verstappen to finish top 2 -195`. The brief is the ESPN championship standing and the points from the last five races. The Props tab is a note. Qualifying, fastest lap, top 10, and team markets stay off the slate.
 
 ![Formula 1 Games for 2026-11-20. The tab is F1, and the board says no driver was priced at 60% or better.](screenshots/formula1.png)
 
