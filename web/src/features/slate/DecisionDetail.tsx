@@ -3,7 +3,7 @@ import { Badge, type BadgeTone } from '../../components/Badge';
 import { CopyButton } from '../../components/CopyButton';
 import { actionClass, displayActionLabel, kickoffText, marketLine, printedAction, rowTitle } from '../format';
 import { CrestMark } from './Crest';
-import { resolveCrest } from './crests';
+import { resolveCrest, useCrestVersion } from './crests';
 import styles from './slate.module.css';
 
 const TONE: Record<string, BadgeTone> = { take: 'take', lean: 'lean', pass: 'pass', call: 'call' };
@@ -19,6 +19,7 @@ export function DecisionTitle({
   league: string;
   sport: string;
 }) {
+  useCrestVersion();
   return (
     <h2 id={titleId} className={styles.detailTitle}>
       <CrestMark crests={titleCrests(row, league, sport)} />
@@ -87,6 +88,7 @@ function titleCrests(row: RowDto, league: string, sport: string) {
 }
 
 function StructuredDetail({ row, league, sport }: { row: Extract<RowDto, { legacy: false }>; league: string; sport: string }) {
+  useCrestVersion();
   const tone = TONE[actionClass(row.action)] ?? 'pass';
   return (
     <>

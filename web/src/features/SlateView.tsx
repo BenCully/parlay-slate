@@ -13,6 +13,7 @@ import { sportId } from './sport-id';
 import { displayTimeZone, kickoffText, matchesAction, matchesQuery, savedClock } from './format';
 import { DecisionDetail, DecisionHeadMeta, DecisionTitle } from './slate/DecisionDetail';
 import { DecisionList } from './slate/DecisionList';
+import { loadLeague } from './slate/crests';
 import { splitWarnings } from './slate/notices';
 import { sportChoices } from './slate/params';
 import { TicketPanel } from './slate/TicketPanel';
@@ -56,6 +57,10 @@ export function SlateView({
   // The first sport is the fallback only when nothing was requested.
   const selectedSport = slate.sports.find((item) => item.label === sport) ?? (sport ? undefined : slate.sports[0]);
   const selectedLeague = selectedSport?.leagues.find((item) => item.label === league) ?? selectedSport?.leagues[0];
+  useEffect(() => {
+    const label = selectedLeague?.label;
+    if (label) void loadLeague(label);
+  }, [selectedLeague?.label]);
   const board = view === 'props' ? selectedLeague?.props : view === 'tickets' ? null : selectedLeague?.games;
   const boardRows = board?.rows ?? [];
   const rows = boardRows.filter((row) => matchesQuery(row, query) && matchesAction(row, action));

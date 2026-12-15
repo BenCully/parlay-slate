@@ -552,8 +552,9 @@ summaries cached (slate open ~11 ms regardless of history size). **Landed so far
 (2026-12-15):** slices 0, 0b (motion, a11y, catalog cache, stale times), and 0c
 (security) complete; Intelligence/Compare lazy (main 162.95 → 153.18 KB gz;
 note check.yml's `/review/i` budget regex now also counts the CompareView
-chunk — 8,744/12,000 bytes, watch it as Compare grows). Crest catalog split
-(the remaining diet to ~123–128 KB) is next.
+chunk — 8,744/12,000 bytes, watch it as Compare grows). Crest diet complete:
+URL column dropped (1a) and catalog split per league loaded on demand (1b) —
+main 162.95 → 128.66 KB gz, Phase 0 budget exit met (≥35 KB headroom).
 
 ### Quick wins (S, can land inside Phase 0 PRs)
 Masthead collision fix; dialog duplicate badge; `.sr` definition; sport

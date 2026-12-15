@@ -7,7 +7,7 @@ import { fadeRise } from '../../motion/animate';
 import { useMotion } from '../../motion/preferences';
 import { ticketKickoff } from '../format';
 import { CrestMark } from './Crest';
-import { resolveCrest } from './crests';
+import { resolveCrest, useCrestVersion } from './crests';
 import { useMinWidth } from './use-min-width';
 import styles from './tickets.module.css';
 
@@ -20,6 +20,7 @@ export function TicketPanel({
   league: string;
   sport: string;
 }) {
+  useCrestVersion();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedLegId, setSelectedLegId] = useState<string | null>(null);
   const selected = tickets.find((ticket) => ticket.id === selectedId) ?? tickets[0] ?? null;

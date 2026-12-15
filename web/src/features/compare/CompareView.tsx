@@ -11,12 +11,16 @@ import shell from '../../styles/ui.module.css';
 import { compare, runs } from '../../app/api';
 import { dayLabel, displayTimeZone, savedClock, shortPercent } from '../format';
 import { CrestMark } from '../slate/Crest';
-import { crestsInLabel } from '../slate/crests';
+import { crestsInLabel, loadAllLeagues, useCrestVersion } from '../slate/crests';
 import styles from './compare.module.css';
 
 const PAGE = 80;
 
 export function ComparePage() {
+  useCrestVersion();
+  useEffect(() => {
+    void loadAllLeagues();
+  }, []);
   // Every saved run is offered, not just the first page: pages load until the catalog runs out.
   const list = useInfiniteQuery({
     queryKey: ['compare-runs'],

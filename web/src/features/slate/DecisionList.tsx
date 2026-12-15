@@ -5,7 +5,7 @@ import { MOTION, staggerIn } from '../../motion/animate';
 import { useMotion } from '../../motion/preferences';
 import { actionClass, displayActionLabel, kickoffText, marketLine, propMarketName, rowTitle } from '../format';
 import { CrestMark } from './Crest';
-import { resolveCrest, type TeamMark } from './crests';
+import { resolveCrest, useCrestVersion, type TeamMark } from './crests';
 import styles from './slate.module.css';
 
 const TONE: Record<string, BadgeTone> = { take: 'take', lean: 'lean', pass: 'pass', call: 'call' };
@@ -29,6 +29,7 @@ export function DecisionList({
   query: string;
   onOpen: (row: RowDto, trigger: HTMLButtonElement) => void;
 }) {
+  useCrestVersion();
   const ref = useRef<HTMLElement>(null);
   const { resolved, paused } = useMotion();
   useEffect(() => {
