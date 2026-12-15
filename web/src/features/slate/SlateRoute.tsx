@@ -11,7 +11,8 @@ import { ApiError, cancelRun, reviewRunExists, runSummary, slate } from '../../a
 import { SlateView } from '../SlateView';
 import { RunProgressPanel } from '../runs/RunProgress';
 import { useRunEvents, type RunProgressSnapshot } from '../runs/use-run-events';
-import { cleanedParams, paramsForSport, selectionFromParams, setParam } from './params';
+import { readStoredView, writeStoredView, type StoredView } from './last-view';
+import { cleanedParams, paramsForSport, resolveSelection, setParam, smartSelection } from './params';
 import { useSlateParams } from './use-slate-params';
 
 const LIVE = new Set(['starting', 'running', 'cancelling']);
@@ -158,6 +159,9 @@ export function SlateRoute({ runId, serverTime, showAllRuns = false }: { runId: 
   const draftRef = useRef(draftQuery);
   const draftRunRef = useRef(runId);
   const queryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The smart landing is frozen for a run: computed once, when its slate is
+  // first present, so boards saved mid-run do not move the opening board.
+  const smartRef = useRef<{ runId: string; selection: ReturnType<typeof smartSelection> } | null>(null);
   // This route stays mounted when the run id changes. Reset during render so a
   // debounce that has not fired yet is cleared before it can write the previous
   // run's query onto the new one.
@@ -167,6 +171,7 @@ export function SlateRoute({ runId, serverTime, showAllRuns = false }: { runId: 
     draftRef.current = urlQuery;
     draftRunRef.current = runId;
     pendingRef.current = null;
+    smartRef.current = null;
     setDraftRunId(runId);
     setDraftQuery(urlQuery);
   }
@@ -275,8 +280,28 @@ export function SlateRoute({ runId, serverTime, showAllRuns = false }: { runId: 
   if (!query.data) return withIndex(<Retry label="The slate could not be read." onRetry={() => void query.refetch()} />);
 
   const data = query.data;
-  const selected = selectionFromParams(params, data.sports);
+  // Per-field precedence (resolveSelection): each URL param wins its own
+  // field, then this run's stored view, then the frozen smart pick. A known
+  // sport param this save lacks keeps its empty state. Nothing here writes
+  // defaults back into the URL.
+  const storedRaw = readStoredView();
+  const stored = storedRaw && storedRaw.runId === runId ? storedRaw : null;
+  // Freeze the smart pick the first time this run's slate is present, even
+  // when a URL param or the stored view wins this render.
+  const frozenSmart = smartRef.current;
+  let smart = frozenSmart && frozenSmart.runId === runId ? frozenSmart.selection : null;
+  if (!smart) {
+    smart = smartSelection(data);
+    smartRef.current = { runId, selection: smart };
+  }
+  const selected = resolveSelection(params, data.sports, stored, smart);
   const zoneLabel = local ? 'Local time, display only' : 'Eastern time';
+
+  // Only a user sport/league/view choice is remembered, for this run only.
+  const rememberView = (sportLabel: string, leagueLabel: string, viewValue: string) => {
+    const view: StoredView['view'] = viewValue === 'props' || viewValue === 'tickets' ? viewValue : 'games';
+    writeStoredView({ runId, sport: sportLabel, league: leagueLabel, view });
+  };
 
   return (
     <section className={shell.fill}>
@@ -293,7 +318,7 @@ export function SlateRoute({ runId, serverTime, showAllRuns = false }: { runId: 
       <SlateView
         slate={data}
         sport={selected.label}
-        league={selected.league?.label ?? ''}
+        league={selected.league}
         view={selected.view}
         query={draftQuery}
         action={params.get('action') ?? ''}
@@ -306,9 +331,20 @@ export function SlateRoute({ runId, serverTime, showAllRuns = false }: { runId: 
             <ButtonLink to="/runs/new">New run</ButtonLink>
           </>
         )}
-        onSport={(value) => update((current) => paramsForSport(current, data.sports, value))}
-        onLeague={(value) => update((current) => setParam(current, 'league', value))}
-        onView={(value) => update((current) => setParam(current, 'view', value))}
+        onSport={(value) => {
+          const leagues = data.sports.find((item) => item.label === value)?.leagues ?? [];
+          const leagueLabel = leagues.some((item) => item.label === selected.league) ? selected.league : leagues[0]?.label ?? '';
+          rememberView(value, leagueLabel, selected.view);
+          update((current) => paramsForSport(current, data.sports, value));
+        }}
+        onLeague={(value) => {
+          rememberView(selected.label, value, selected.view);
+          update((current) => setParam(current, 'league', value));
+        }}
+        onView={(value) => {
+          rememberView(selected.label, selected.league, value);
+          update((current) => setParam(current, 'view', value));
+        }}
         onQuery={writeQuery}
         onAction={(value) => update((current) => setParam(current, 'action', value))}
       />

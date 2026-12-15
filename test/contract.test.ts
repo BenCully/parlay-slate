@@ -239,12 +239,12 @@ test('provenance fields pass through to the DTO and malformed alternatives are f
           sourceCoverage: {
             configured: 'books',
             used: 'books',
-            attempted: ['FanDuel', 'DraftKings'],
+            attempted: ['FanDuel', 'DraftKings', 'BetMGM', 'Caesars', 'Hard Rock'],
             answered: ['FanDuel', 'DraftKings'],
-            empty: [],
+            empty: ['BetMGM'],
             unsupported: ['Caesars'],
-            failed: [],
-            reason: null,
+            failed: ['Hard Rock'],
+            reason: 'BetMGM did not post a line for this league.',
             at: '2026-11-21T12:00:00.000Z',
           },
         },
@@ -276,6 +276,11 @@ test('provenance fields pass through to the DTO and malformed alternatives are f
   assert.equal(row.marketKey, 'moneyline');
   assert.equal(games?.sourceHealth, 'recorded');
   assert.deepEqual(games?.booksAnswered, ['FanDuel', 'DraftKings']);
+  assert.deepEqual(games?.booksEmpty, ['BetMGM']);
+  assert.deepEqual(games?.booksUnsupported, ['Caesars']);
+  assert.deepEqual(games?.booksFailed, ['Hard Rock']);
+  assert.equal(games?.sourceUsed, 'books');
+  assert.equal(games?.coverageReason, 'BetMGM did not post a line for this league.');
   assert.equal(games?.availability, 'ready');
   // A board recorded coverage, so the books warning does not fire.
   assert.equal(dto.warnings.some((warning) => warning.includes('Which books answered was not recorded')), false);
@@ -298,6 +303,11 @@ test('provenance fields pass through to the DTO and malformed alternatives are f
   assert.equal('marketKey' in propRow, false);
   assert.equal(props?.sourceHealth, 'not-recorded');
   assert.equal(props?.booksAnswered, null);
+  assert.equal(props && 'booksEmpty' in props, false);
+  assert.equal(props && 'booksUnsupported' in props, false);
+  assert.equal(props && 'booksFailed' in props, false);
+  assert.equal(props && 'sourceUsed' in props, false);
+  assert.equal(props && 'coverageReason' in props, false);
   assert.equal(props?.availability, 'empty');
 });
 
@@ -359,4 +369,68 @@ test('oversized or invalid provenance strings are truncated, whitelisted, or omi
   assert.equal('dropReason' in row, false);
   assert.equal('quoteState' in row, false);
   assert.equal('quoteAt' in row, false);
+});
+
+test('source coverage lists are filtered, sliced, and truncated so the DTO seals', () => {
+  const longLabel = 'L'.repeat(50);
+  const saved: SavedSlate = {
+    savedAt: '2026-11-21T12:00:00.000Z',
+    schemaVersion: 1,
+    model: 'jev',
+    oddsSource: 'books',
+    title: 'NFL',
+    groups: [],
+    sports: [{
+      label: 'Football',
+      leagues: [{
+        label: 'NFL',
+        games: {
+          title: 'NFL',
+          groups: [],
+          sourceCoverage: {
+            configured: 'books',
+            used: 'u'.repeat(50),
+            attempted: ['FanDuel', 'DraftKings', 'BetMGM', 'Caesars', 'Hard Rock'],
+            // A non-string entry is dropped before slicing; 9 string entries
+            // slice to 8 and the over-long label truncates to 40 chars.
+            answered: ['FanDuel', 42, 'DraftKings', longLabel, 'Book 4', 'Book 5', 'Book 6', 'Book 7', 'Book 8', 'Book 9'] as unknown as string[],
+            empty: ['BetMGM'],
+            unsupported: ['Caesars'],
+            failed: ['Hard Rock', longLabel, 'Book 3', 'Book 4', 'Book 5', 'Book 6', 'Book 7', 'Book 8', 'Book 9'],
+            reason: `BetMGM did not post a line. ${'x'.repeat(450)}`,
+            at: '2026-11-21T12:00:00.000Z',
+          },
+        },
+        props: { title: 'Props', groups: [] },
+      }],
+    }],
+  };
+  const dto = slateDto(saved, { runId: 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' });
+  assert.equal(Value.Check(SlateSchema, dto), true);
+  const board = dto.sports[0]?.leagues[0]?.games;
+  assert.ok(board);
+  if (!board) return;
+  assert.equal(board.sourceHealth, 'recorded');
+  assert.deepEqual(board.booksAnswered, ['FanDuel', 'DraftKings', 'L'.repeat(40), 'Book 4', 'Book 5', 'Book 6', 'Book 7', 'Book 8']);
+  assert.equal(board.booksAnswered?.length, 8);
+  assert.equal(board.booksAnswered?.[2]?.length, 40);
+  assert.deepEqual(board.booksEmpty, ['BetMGM']);
+  assert.deepEqual(board.booksUnsupported, ['Caesars']);
+  assert.deepEqual(board.booksFailed, ['Hard Rock', 'L'.repeat(40), 'Book 3', 'Book 4', 'Book 5', 'Book 6', 'Book 7', 'Book 8']);
+  assert.equal(board.booksFailed?.length, 8);
+  assert.equal(board.booksFailed?.[1]?.length, 40);
+  assert.equal(board.sourceUsed, 'u'.repeat(40));
+  assert.equal(board.coverageReason?.length, 400);
+  assert.equal(board.coverageReason?.startsWith('BetMGM did not post a line. '), true);
+
+  const withoutCoverage = dto.sports[0]?.leagues[0]?.props;
+  assert.ok(withoutCoverage);
+  if (!withoutCoverage) return;
+  assert.equal(withoutCoverage.sourceHealth, 'not-recorded');
+  assert.equal(withoutCoverage.booksAnswered, null);
+  assert.equal('booksEmpty' in withoutCoverage, false);
+  assert.equal('booksUnsupported' in withoutCoverage, false);
+  assert.equal('booksFailed' in withoutCoverage, false);
+  assert.equal('sourceUsed' in withoutCoverage, false);
+  assert.equal('coverageReason' in withoutCoverage, false);
 });

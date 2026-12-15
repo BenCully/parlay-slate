@@ -336,6 +336,15 @@ function boardDto(board: SavedBoard | undefined, kind: 'games' | 'props', prefix
       ? source.tickets.map(structuredTicket)
       : (source.ticketGroups ?? []).map(legacyTicket))
     : [];
+  // The loader checks string-ness only, so a >40-char label would fail the
+  // seal. Filter non-string entries (corrupt saves), slice, then truncate.
+  const bookLabels = (labels: unknown): string[] | null => (Array.isArray(labels)
+    ? labels
+      .filter((label): label is string => typeof label === 'string')
+      .slice(0, 8)
+      .map((label) => label.slice(0, 40))
+    : null);
+  const coverage = source.sourceCoverage;
   return {
     title: source.title,
     note: source.note ? stripFrozenAge(source.note) : null,
@@ -345,8 +354,17 @@ function boardDto(board: SavedBoard | undefined, kind: 'games' | 'props', prefix
     quoteAt: source.oddsAt ?? null,
     quoteAge: quoteAge(source.oddsAt, now),
     cached: typeof source.cached === 'boolean' ? source.cached : null,
-    sourceHealth: source.sourceCoverage ? 'recorded' : 'not-recorded',
-    booksAnswered: source.sourceCoverage?.answered?.slice(0, 8) ?? null,
+    sourceHealth: coverage ? 'recorded' : 'not-recorded',
+    booksAnswered: coverage ? bookLabels(coverage.answered) : null,
+    ...(coverage
+      ? {
+        booksEmpty: bookLabels(coverage.empty),
+        booksUnsupported: bookLabels(coverage.unsupported),
+        booksFailed: bookLabels(coverage.failed),
+        sourceUsed: typeof coverage.used === 'string' ? coverage.used.slice(0, 40) : null,
+        coverageReason: typeof coverage.reason === 'string' ? coverage.reason.slice(0, 400) : null,
+      }
+      : {}),
     ...(source.availability === 'ready' || source.availability === 'empty' || source.availability === 'failed'
       ? { availability: source.availability }
       : {}),

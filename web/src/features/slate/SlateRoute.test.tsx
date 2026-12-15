@@ -71,6 +71,7 @@ function renderRoute() {
 }
 
 beforeEach(() => {
+  localStorage.clear();
   api.runSummary.mockResolvedValue(summary('succeeded'));
 });
 
@@ -161,6 +162,34 @@ describe('SlateRoute', () => {
       }],
       counts: { favorites: 0, take: 1, lean: 0, pass: 0, noCall: 0, tickets: 0, legacy: false },
       warnings: [],
+    };
+  }
+
+  /** Football first with only a Pass row; Soccer second with the Take row. */
+  function twoBoardSlate() {
+    const base = oneLeagueSlate();
+    const league = base.sports[0]!.leagues[0]!;
+    const passRow = {
+      ...row,
+      id: 'r-pass',
+      team: 'Cowboys',
+      matchup: 'Cowboys @ Eagles',
+      slip: 'Pass Cowboys -150',
+      action: 'pass' as const,
+      actionLabel: 'Pass',
+    };
+    const nflLeague = { ...league, label: 'NFL', games: { ...league.games, rows: [passRow] } };
+    const laLigaLeague = {
+      ...league,
+      label: 'La Liga',
+      games: { ...league.games, rows: [{ ...passRow, id: 'r-pass-2', team: 'Sevilla', matchup: 'Sevilla @ Betis' }] },
+    };
+    return {
+      ...base,
+      sports: [
+        { label: 'Football', leagues: [nflLeague] },
+        { label: 'Soccer', leagues: [{ ...league, label: 'Premier League' }, laLigaLeague] },
+      ],
     };
   }
 
@@ -369,6 +398,50 @@ describe('SlateRoute', () => {
   it('opens the first sport when no sport was requested', async () => {
     api.slate.mockResolvedValue(oneLeagueSlate());
     renderRouteAt('');
+    expect(await screen.findByText('1 shown')).toBeTruthy();
+  });
+
+  it('lands on the league with a take when no params or stored view apply', async () => {
+    api.slate.mockResolvedValue(twoBoardSlate());
+    renderRouteAt('');
+    expect(await screen.findByRole('heading', { level: 1, name: /Soccer · Premier League/ })).toBeTruthy();
+    expect(await screen.findByText('1 shown')).toBeTruthy();
+  });
+
+  it('restores the stored sport, league, and view for the same run', async () => {
+    localStorage.setItem('parlay-slate-view', JSON.stringify({ runId, sport: 'Soccer', league: 'La Liga', view: 'props' }));
+    api.slate.mockResolvedValue(twoBoardSlate());
+    renderRouteAt('');
+    expect(await screen.findByRole('heading', { level: 1, name: /Soccer · La Liga/ })).toBeTruthy();
+    expect(await screen.findByText('La Liga has nothing on Props.')).toBeTruthy();
+  });
+
+  it('lets url sport and league beat the stored view, with view inherited per field', async () => {
+    localStorage.setItem('parlay-slate-view', JSON.stringify({ runId, sport: 'Football', league: 'NFL', view: 'props' }));
+    api.slate.mockResolvedValue(twoBoardSlate());
+    renderRouteAt(`?sport=Soccer&league=${encodeURIComponent('La Liga')}`);
+    expect(await screen.findByRole('heading', { level: 1, name: /Soccer · La Liga/ })).toBeTruthy();
+    // The URL carries no view, so the stored view fills that field.
+    expect(await screen.findByText('La Liga has nothing on Props.')).toBeTruthy();
+  });
+
+  it('keeps the landed sport when clicking a league tab, then a view tab', async () => {
+    const user = userEvent.setup();
+    api.slate.mockResolvedValue(twoBoardSlate());
+    renderRouteAt('');
+    expect(await screen.findByRole('heading', { level: 1, name: /Soccer · Premier League/ })).toBeTruthy();
+    await user.click(screen.getByRole('tab', { name: 'La Liga' }));
+    expect(await screen.findByRole('heading', { level: 1, name: /Soccer · La Liga/ })).toBeTruthy();
+    await user.click(screen.getByRole('tab', { name: 'Props' }));
+    expect(await screen.findByRole('heading', { level: 1, name: /Soccer · La Liga/ })).toBeTruthy();
+    expect(await screen.findByText('La Liga has nothing on Props.')).toBeTruthy();
+  });
+
+  it('ignores a stored view from another run and lands on the smart board', async () => {
+    localStorage.setItem('parlay-slate-view', JSON.stringify({ runId: runB, sport: 'Football', league: 'NFL', view: 'props' }));
+    api.slate.mockResolvedValue(twoBoardSlate());
+    renderRouteAt('');
+    expect(await screen.findByRole('heading', { level: 1, name: /Soccer · Premier League/ })).toBeTruthy();
     expect(await screen.findByText('1 shown')).toBeTruthy();
   });
 

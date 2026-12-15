@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import type { RowDto, SlateDto } from '../../../shared/contracts.js';
+import { Fragment, useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import type { BoardDto, RowDto, SlateDto } from '../../../shared/contracts.js';
 import { Badge, type BadgeTone } from '../components/Badge';
 import { Button } from '../components/Button';
 import { DataNotice } from '../components/DataNotice';
@@ -135,7 +135,21 @@ export function SlateView({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [selected]);
 
-  const notices = splitWarnings(slate.warnings);
+  const notices = splitWarnings([
+    ...slate.warnings,
+    `Records: ${slate.provenance === 'legacy' ? 'Stored text' : slate.provenance === 'mixed' ? 'Mixed records' : 'Structured'}`,
+    `Times: ${zoneLabel}`,
+  ]);
+  // The board the source-health strip and the sticky bar describe: props on
+  // the Props view, games otherwise (Tickets read the games board).
+  const sourceBoard = view === 'props' ? selectedLeague?.props : selectedLeague?.games;
+  const contextBits = [
+    `Model ${slate.modelLabel ?? 'Not recorded'}`,
+    slate.oddsSourceLabel ?? 'Not recorded',
+    slate.oddsDay ? `${slate.oddsDay} Eastern` : 'Not recorded',
+    sourceBoard?.quoteAge ? `Odds ${sourceBoard.quoteAge}` : 'Not recorded',
+    slate.status,
+  ];
   const phoneMeta = [
     slate.modelLabel ?? 'Model not recorded',
     slate.oddsSourceLabel ?? 'Source not recorded',
@@ -149,11 +163,10 @@ export function SlateView({
       <div className={styles.mast}>
       <header className={styles.summary}>
         <div className={styles.titleBlock}>
-          <h1 key={sport || 'slate'} className={`${styles.title} ${shell.mark}`}>
+          <h1 key={sport || 'slate'} className={`${styles.title} ${shell.pageLine}`}>
             <span className={styles.kicker}>Slate</span>
             <span className={styles.sportName}>{sport || 'Saved'}{selectedLeague ? ` · ${selectedLeague.label}` : ''}</span>
           </h1>
-          <p className={styles.model}>Model {slate.modelLabel ?? 'Not recorded'}</p>
           <p className={styles.phoneMeta}>
             {phoneMeta.map((part, index) => (
               <span key={`${index}-${part}`} className={styles.phoneBit}>{index > 0 ? `· ${part}` : part}</span>
@@ -182,22 +195,25 @@ export function SlateView({
             <dd>{slate.status}</dd>
           </div>
           <div>
-            <dt>Times</dt>
-            <dd>{zoneLabel}</dd>
-          </div>
-          <div>
             <dt>Odds captured</dt>
             <dd>{selectedLeague?.games.quoteAge ?? 'Not recorded'}</dd>
           </div>
-          <div>
-            <dt>Records</dt>
-            <dd>{slate.provenance === 'legacy' ? 'Stored text' : slate.provenance === 'mixed' ? 'Mixed records' : 'Structured'}</dd>
-          </div>
         </dl>
       </header>
+      <SourceStrip slate={slate} board={sourceBoard} />
       {CRITICAL_STATUS.has(slate.status) ? (
         <p className={styles.status} role="status">This run is {slate.status}. Completed boards stay visible. It was not marked complete.</p>
       ) : null}
+      </div>
+      <div className={styles.contextBar} data-pane="" data-sticky="" aria-label="Run context">
+        {contextBits.map((bit, index) => (
+          <Fragment key={`${index}-${bit}`}>
+            {index > 0 ? <span className={styles.contextSep} aria-hidden="true">·</span> : null}
+            <span className={styles.contextBit}>{bit}</span>
+          </Fragment>
+        ))}
+      </div>
+      <div className={styles.mast}>
       <div className={styles.notice}><DataNotice warnings={notices.all} critical={notices.critical} /></div>
       <nav className={styles.chooser} aria-label="Board">
         <div className={styles.sportBand}>
@@ -277,7 +293,9 @@ export function SlateView({
             : filtered ? `${rows.length} of ${boardRows.length} shown` : `${rows.length} shown`}
         </span>
       </form> : null}
-      {board?.note ? <BoardNote note={board.note} /> : null}
+      {board && (board.note || board.booksFailed?.length || (board.kind === 'props' && board.availability === 'failed'))
+        ? <BoardNote note={board.note} booksFailed={board.booksFailed} availability={board.availability} kind={board.kind} />
+        : null}
       </div>
       <div className={styles.scroll} ref={scrollRef}>
         {!selectedSport ? (
@@ -325,16 +343,72 @@ export function SlateView({
   );
 }
 
-function BoardNote({ note }: { note: string }) {
-  const wide = useMinWidth(730);
-  if (wide) return <p className={styles.note}>{note}</p>;
+function FailedBookChips({ books }: { books: readonly string[] }) {
   return (
+    <ul className={styles.failedBooks} aria-label="Books that didn't answer">
+      {books.map((book) => (
+        <li key={book}>
+          <span className={styles.bookChip} aria-label={`${book} didn't answer`}>{book}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Which books answered this board. Hidden until the save recorded coverage. */
+function SourceStrip({ slate, board }: { slate: SlateDto; board: BoardDto | undefined }) {
+  if (!board || board.sourceHealth !== 'recorded') return null;
+  const answered = board.booksAnswered ?? [];
+  const failed = board.booksFailed ?? [];
+  const empty = board.booksEmpty ?? [];
+  const unsupported = board.booksUnsupported ?? [];
+  const prefix = answered.length === 1 && board.sourceUsed === 'fanduel' && slate.oddsSource !== 'fanduel'
+    ? 'FanDuel only · '
+    : '';
+  const answeredText = answered.length ? `${answered.join(', ')} answered` : 'No book answered';
+  return (
+    <div className={styles.sourceStrip}>
+      <span>{prefix}{answeredText}</span>
+      {failed.length ? <FailedBookChips books={failed} /> : null}
+      {empty.map((book) => <span key={`empty-${book}`} className={styles.sourceSeg}>{`${book}: empty`}</span>)}
+      {unsupported.map((book) => <span key={`unsupported-${book}`} className={styles.sourceSeg}>{`${book}: no market`}</span>)}
+    </div>
+  );
+}
+
+function BoardNote({ note, booksFailed, availability, kind }: {
+  note: string | null;
+  booksFailed?: readonly string[] | null;
+  availability?: BoardDto['availability'];
+  kind: BoardDto['kind'];
+}) {
+  const wide = useMinWidth(730);
+  const failed = booksFailed ?? [];
+  // A headline is state-derived only: failed books, or a props load that
+  // failed. Otherwise the note renders exactly as it did.
+  const headline = failed.length
+    ? `${failed.join(', ')} didn't answer`
+    : kind === 'props' && availability === 'failed'
+      ? 'Props failed to load'
+      : null;
+  const fold = !note ? null : wide ? (
+    <p className={styles.note}>{note}</p>
+  ) : (
     <details className={styles.noteFold}>
       <summary className={styles.noteSummary}>
         <span className={styles.noteClamp}>{note}</span>
         <span className={styles.noteMore} />
       </summary>
     </details>
+  );
+  if (!headline) return fold;
+  // The source strip above already chips the failed books; the headline
+  // names them here without repeating the chips.
+  return (
+    <div className={styles.noteWrap}>
+      <p className={styles.noteHeadline}>{headline}</p>
+      {fold}
+    </div>
   );
 }
 
@@ -345,36 +419,39 @@ function CountStrip({ slate, action, onAction }: { slate: SlateDto; action: stri
     ['Lean', slate.counts.lean, 'lean'],
     ['Pass', slate.counts.pass, 'pass'],
     ['No call', slate.counts.noCall, 'no-call'],
-    ['Tickets', slate.counts.tickets, 'neutral'],
   ] as const;
-  const badgeTone: Record<(typeof items)[number][2], BadgeTone> = { take: 'take', lean: 'lean', pass: 'pass', 'no-call': 'call', neutral: 'neutral' };
+  const badgeTone: Record<(typeof items)[number][2], BadgeTone> = { take: 'take', lean: 'lean', pass: 'pass', 'no-call': 'call' };
+  const actionLabels: Record<string, string> = { take: 'Take', lean: 'Lean', pass: 'Pass', 'no-call': 'No call' };
   return (
-    <ul className={styles.counts} aria-label="Run-wide counts">
-      {items.map(([label, value, id]) => {
-        if (id === 'neutral') {
+    <>
+      <ul className={styles.counts} aria-label="Run-wide counts">
+        {items.map(([label, value, id]) => {
+          const pressed = action === id;
           return (
             <li key={label} className={styles.count} data-glass="still">
-              <Badge tone="neutral">{label}</Badge>
-              <span>{value == null ? 'Not recorded' : value}</span>
+              {/* The chip sets the action select; a second press clears it. */}
+              <button
+                type="button"
+                className={styles.countChip}
+                aria-pressed={pressed}
+                onClick={() => onAction(pressed ? '' : id)}
+              >
+                <Badge tone={badgeTone[id]}>{label}</Badge>
+                <span>{value == null ? 'Not recorded' : value}</span>
+              </button>
             </li>
           );
-        }
-        const pressed = action === id;
-        return (
-          <li key={label} className={styles.count} data-glass="still">
-            {/* The chip sets the action select; a second press clears it. */}
-            <button
-              type="button"
-              className={styles.countChip}
-              aria-pressed={pressed}
-              onClick={() => onAction(pressed ? '' : id)}
-            >
-              <Badge tone={badgeTone[id]}>{label}</Badge>
-              <span>{value == null ? 'Not recorded' : value}</span>
-            </button>
-          </li>
-        );
-      })}
-    </ul>
+        })}
+        <li className={styles.count} data-glass="still" aria-label="Moneyline favorites on this run">
+          <Badge tone="neutral">Favorites</Badge>
+          <span>{slate.counts.favorites == null ? '–' : slate.counts.favorites}</span>
+        </li>
+        <li className={styles.count} data-glass="still">
+          <Badge tone="neutral">Tickets</Badge>
+          <span>{slate.counts.tickets == null ? 'Not recorded' : slate.counts.tickets}</span>
+        </li>
+      </ul>
+      {action ? <p className={styles.filteredText}>Filtered: {actionLabels[action] ?? action}</p> : null}
+    </>
   );
 }

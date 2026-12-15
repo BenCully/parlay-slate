@@ -47,12 +47,6 @@
 
 .sportName { display: block; margin-top: 2px; }
 
-.model {
-  margin: 8px 0 0;
-  color: var(--muted);
-  font-size: 14px;
-}
-
 .phoneMeta { display: none; margin: 8px 0 0; color: var(--muted); font-size: 13px; }
 .phoneBit { white-space: nowrap; }
 
@@ -84,7 +78,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 32px;
+  min-height: 44px;
   padding: 4px 10px 4px 4px;
   border-radius: 999px;
   font-size: 13px;
@@ -97,7 +91,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 24px;
+  min-height: 44px;
   margin: -4px -10px -4px -4px;
   padding: 4px 10px 4px 4px;
   border: 0;
@@ -118,6 +112,47 @@
 }
 
 .unknown { margin: 0; color: var(--muted); font-size: 14px; }
+
+.filteredText { margin: 0; color: var(--muted); font-size: 13px; }
+
+/* Source health under the meta strip. Failed books get a neutral bordered
+   chip: deliberately none of the decision colors. */
+.sourceStrip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.sourceStrip .failedBooks { margin: 0; }
+.sourceSeg { color: var(--faint); }
+.failedBooks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bookChip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 2px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--glass-sunken);
+  color: var(--text);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.noteWrap { margin: 0 0 12px; }
+.noteHeadline { margin: 0 0 8px; color: var(--text); font-size: 14px; font-weight: 650; }
+.noteWrap .failedBooks { margin: 0 0 8px; }
+.noteWrap .note,
+.noteWrap .noteFold { margin-bottom: 0; }
 
 .tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
 
@@ -238,9 +273,16 @@
 }
 
 .head[data-pane][data-sticky] {
+  top: var(--ctx-h, 40px);
   background-color: var(--bg);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
+}
+
+@media (max-width: 799px) {
+  .head[data-pane][data-sticky] {
+    top: calc(var(--rail-h, 0px) + var(--ctx-h, 40px));
+  }
 }
 
 .head::after {
@@ -255,6 +297,7 @@
 }
 
 .board {
+  --ctx-h: 40px;
   display: flex;
   flex-direction: column;
   flex: none;
@@ -265,6 +308,26 @@
 .mast {
   flex: none;
 }
+
+/* Sticky run context, a direct child of .board so it holds while the board
+   scrolls under it. [data-pane][data-sticky] in tokens.css supplies the top
+   offset and frost; --ctx-h is the single height source the column head
+   below it offsets by. Static in every motion mode: no animation here. */
+.contextBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  height: var(--ctx-h);
+  margin: 0 0 12px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.3;
+}
+.contextBit { white-space: nowrap; }
+.contextSep { color: var(--faint); }
 
 .scroll {
   flex: none;
@@ -384,7 +447,7 @@
   .summaryAside .tools { justify-content: flex-start; }
   .board { display: flex; flex-direction: column; }
   .notice { order: 8; }
-  .meta, .model { display: none; }
+  .meta { display: none; }
   .phoneMeta {
     display: flex;
     flex-wrap: wrap;
@@ -413,6 +476,13 @@
   .kick { grid-area: kick; }
   .market { grid-area: market; }
   .price { grid-area: price; justify-self: start; }
+}
+
+/* The context bar wraps to a second line on narrow panes; --ctx-h grows
+   with it so the column head still sticks under the bar, never under it. */
+@media (max-width: 599px) {
+  .board { --ctx-h: 64px; }
+  .contextBar { font-size: 12px; padding-inline: 10px; }
 }
 
 @container decisions (max-width: 640px) {

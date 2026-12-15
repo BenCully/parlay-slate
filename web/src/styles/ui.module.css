@@ -473,15 +473,17 @@
   overflow-wrap: break-word;
 }
 
-/* The slate heading uses .mark so the line can match that title too.
-   Mint, ice, and gold. The line draws out, then those colors travel along it. */
-.mark {
+/* The slate heading uses .pageLine so the line can match that title too.
+   Mint, ice, and gold. The line draws out, then those colors travel along it.
+   .pageLine carries no fixed height: the first .mark (rail logo) does, and
+   sharing it clipped the two-line slate heading. */
+.pageLine {
   width: fit-content;
   max-width: calc(100% / 1.1);
 }
 
 .pageTitle::after,
-.mark::after {
+.pageLine::after {
   content: "";
   display: block;
   width: 110%;
@@ -506,15 +508,15 @@
 
 :global(:root[data-motion='reduced']) .pageTitle::after,
 :global(:root[data-paused='on']) .pageTitle::after,
-:global(:root[data-motion='reduced']) .mark::after,
-:global(:root[data-paused='on']) .mark::after {
+:global(:root[data-motion='reduced']) .pageLine::after,
+:global(:root[data-paused='on']) .pageLine::after {
   animation: none;
   transform: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
   :global(:root:not([data-motion='full'])) .pageTitle::after,
-  :global(:root:not([data-motion='full'])) .mark::after {
+  :global(:root:not([data-motion='full'])) .pageLine::after {
     animation: none;
     transform: none;
   }
@@ -522,7 +524,7 @@
 
 @media (max-height: 499px) {
   .pageTitle::after,
-  .mark::after { display: none; }
+  .pageLine::after { display: none; }
 }
 
 .sectionTitle {

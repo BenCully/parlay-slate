@@ -216,6 +216,11 @@ export const BoardSchema = Type.Object({
   cached: nul(Type.Boolean()),
   sourceHealth: Type.Union([Type.Literal('not-recorded'), Type.Literal('recorded')]),
   booksAnswered: nul(Type.Array(Type.String({ maxLength: 40 }), { maxItems: 8 })),
+  booksEmpty: Type.Optional(nul(Type.Array(Type.String({ maxLength: 40 }), { maxItems: 8 }))),
+  booksUnsupported: Type.Optional(nul(Type.Array(Type.String({ maxLength: 40 }), { maxItems: 8 }))),
+  booksFailed: Type.Optional(nul(Type.Array(Type.String({ maxLength: 40 }), { maxItems: 8 }))),
+  sourceUsed: Type.Optional(nul(Type.String({ maxLength: 40 }))),
+  coverageReason: Type.Optional(nul(Type.String({ maxLength: 400 }))),
   availability: Type.Optional(Type.Union([
     Type.Literal('ready'),
     Type.Literal('empty'),
