@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-15T23:33:02Z
+
+Engine robustness guards (swarm E12). A malformed FotMob payload (a table, standings, fixture, or expected-goals field changing shape) now falls back to the plain ESPN brief for that match instead of failing the whole soccer league board; missing optional FotMob fields still degrade gracefully as before. A malformed ESPN injuries report (not an array, or a team list that is not an array) reads as unavailable with a stated reason instead of sorting as a clean bill of health; an empty report still reads clean. The 0.60 and 0.80 gates are unchanged. `npm run typecheck` and `npm test` (280) pass.
+
 ## 2026-12-15T23:29:27Z
 
 Games boards group by matchup (UI upgrade plan slice 6). Moneyline, spread, and total for one game render under one header (crest pair, matchup, kickoff); Formula 1 groups by race; legacy rows stay ungrouped. Each row carries threshold meters — implied against the recorded favorite gate (moneyline only), relevance against the rerank gate with dropped/at-cap text, and chosen probability against the verify gate — bars plus visible numbers, never color alone. The header column becomes "Gates". Boards sort by kickoff (new default), implied, relevance, or confidence, with a market facet (All/Moneyline/Spread/Total), both URL-backed. Away-team crests move to the group header; rows gain a chevron. The recorded gates gain the favorite floor (`favoriteMin`, copied from run data — older saves show no tick), board notes are truncated at the DTO cap and duplicate prop-note lines deduped (E11), and a working `.sr` visually-hidden utility lands in tokens. Props boards are unchanged. The 0.60 and 0.80 gates are unchanged VALUES stamped from the engine constants, never literals in the web app. `npm run typecheck`, `npm test` (277), `npm run test:api` (20), `npm run test:web` (164), `npm run test:e2e` (16), and `npm run build:web` (main 131.98 KB gz) pass.

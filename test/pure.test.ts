@@ -33,7 +33,7 @@ import { ncaaLeague } from '../sports/football/ncaa.js';
 import { soccer } from '../sports/soccer/index.js';
 import { describeDriver, driverLine, driverLines, matchDriver, standingsSeason } from '../sports/formula1/brief.js';
 import { hockey, realExtra as nhlRealExtra } from '../sports/hockey/index.js';
-import { absenceText, applyFotmob, matchClub, openAbsences, parseLeague, pickFixture, type FotmobLeague } from '../sports/soccer/fotmob.js';
+import { absenceText, applyFotmob, createFotmob, matchClub, openAbsences, parseLeague, pickFixture, type FotmobLeague } from '../sports/soccer/fotmob.js';
 import { headerText, type ScreenPage } from '../ui/table.js';
 
 process.env.QUOTA_LOG ??= '0';
@@ -200,6 +200,77 @@ test('fotmob table matches clubs and keeps the nearer fixture', () => {
   ], Date.parse('2026-11-21T16:15:00Z'));
   assert.equal(absenceText(closed), '');
   assert.equal(closed.length, 0);
+});
+
+test('fotmob parseLeague drops malformed array shapes instead of throwing (E12)', () => {
+  const row = { name: 'Paris Saint-Germain', shortName: 'PSG', id: 9847, played: 10, wins: 7, draws: 2, losses: 1, goalConDiff: 12, idx: 1 };
+  const validTable = { all: [row], home: [], away: [], xg: [] };
+  assert.equal(parseLeague(null), null);
+  assert.equal(parseLeague('nope'), null);
+  assert.equal(parseLeague({ table: {} }), null);
+  assert.equal(parseLeague({ table: [{ data: { table: { ...validTable, all: {} } } }] }), null);
+  assert.equal(parseLeague({ table: [{ data: { table: { ...validTable, xg: {} } } }] }), null);
+  assert.equal(parseLeague({ table: [{ data: { table: { ...validTable, home: {} } } }] }), null);
+  assert.equal(parseLeague({ table: [{ data: { table: validTable } }], fixtures: { allMatches: {} } }), null);
+  // A missing fixtures field keeps the older degradation (E12): the table
+  // still parses and only the fixture read is empty.
+  const noFixtures = parseLeague({ table: [{ data: { table: validTable } }] });
+  assert.equal(noFixtures?.teams.length, 1);
+  assert.deepEqual(noFixtures?.fixtures, []);
+});
+
+test('fotmob enrich falls back to the ESPN brief on a malformed league shape (E12)', async () => {
+  const original = globalThis.fetch;
+  const originalError = console.error;
+  const errors: string[] = [];
+  console.error = (...args: unknown[]) => { errors.push(args.map(String).join(' ')); };
+  const espnBrief = (): GameBrief => ({
+    text: 'Paris Saint Germain to win. Paris Saint-Germain injury report: nobody listed Out, Doubtful, Questionable, or on injured reserve. Nice are fine.',
+    pick: { name: 'Paris Saint-Germain', short: 'PSG', record: '7-1-2', rest: '6 days rest', injury: 'no significant injuries listed', margin: 1, scored: 2, allowed: 1 },
+    opponent: { name: 'Nice', short: 'Nice', record: '5-3-2', rest: '6 days rest', injury: 'no significant injuries listed', margin: 0, scored: 1, allowed: 1 },
+  });
+  const leg = { team: 'Paris Saint Germain', opponent: 'Nice', home: false, commence: '2026-11-21T16:15:00Z' };
+  const fixtures = [
+    { id: '2', home: { id: '9831', name: 'Nice' }, away: { id: '9847', name: 'Paris Saint-Germain' }, status: { utcTime: '2026-11-21T16:15:00.000Z' } },
+  ];
+  const row = (id: number, name: string, idx: number) => ({
+    name, shortName: name, id, played: 10, wins: 7, draws: 2, losses: 1, goalConDiff: 12, idx,
+  });
+  const rows = [row(9847, 'Paris Saint-Germain', 1), row(9831, 'Nice', 4)];
+  // Standings rows, the xG split, the fixtures, and the standings block
+  // itself each arrive in the wrong shape in one case below (E12).
+  const malformed: unknown[] = [
+    { table: [{ data: { table: { all: { id: 9847 }, home: [], away: [], xg: [] } } }], fixtures: { allMatches: fixtures } },
+    { table: [{ data: { table: { all: rows, home: [], away: [], xg: { id: 9847, xg: 26 } } } }], fixtures: { allMatches: fixtures } },
+    { table: [{ data: { table: { all: rows, home: [], away: [], xg: [] } } }], fixtures: { allMatches: { id: '2' } } },
+    { table: { data: { table: { all: rows } } }, fixtures: { allMatches: fixtures } },
+  ];
+  let payload: unknown;
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url.includes('/api/data/leagues')) return Response.json(payload);
+    if (url.includes('/api/data/matchDetails')) return Response.json({});
+    throw new Error(`unexpected ${url}`);
+  };
+  try {
+    for (const body of malformed) {
+      payload = body;
+      const brief = espnBrief();
+      const next = await createFotmob(47).enrich(leg, async () => brief);
+      assert.deepEqual(next, brief);
+      assert.equal(next.text.includes('FotMob table:'), false);
+    }
+    // No fixtures field at all keeps the older degradation (E12): the table
+    // line applies, no absence is read, and nothing throws.
+    payload = { table: [{ data: { table: { all: rows, home: [], away: [], xg: [] } } }] };
+    const withTable = await createFotmob(47).enrich(leg, async () => espnBrief());
+    assert.match(withTable.text, /FotMob table:/);
+    assert.equal(withTable.pick.injury, 'no significant injuries listed');
+  } finally {
+    globalThis.fetch = original;
+    console.error = originalError;
+  }
+  assert.match(errors.join('\n'), /FotMob league 47 had no table/);
 });
 
 test('odds cache key drops the api key and the kickoff window', () => {
@@ -437,6 +508,71 @@ test('an unmatched team and a real report keep their injury states apart (R02)',
     assert.equal(brief.opponent.injury, 'injury report unavailable (no ESPN team match)');
   } finally {
     globalThis.fetch = original;
+  }
+});
+
+test('a non-array ESPN injuries report reads as unavailable, not clean (E12)', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-e12-`);
+  const previousCache = process.env.ESPN_CACHE_DIR;
+  const original = globalThis.fetch;
+  process.env.ESPN_CACHE_DIR = dir;
+  const teamsBody = {
+    sports: [{
+      leagues: [{
+        teams: [
+          { team: { displayName: 'Kansas City Chiefs', abbreviation: 'KC', id: '1', shortDisplayName: 'Chiefs' } },
+          { team: { displayName: 'Buffalo Bills', abbreviation: 'BUF', id: '2', shortDisplayName: 'Bills' } },
+        ],
+      }],
+    }],
+  };
+  let injuriesBody: unknown;
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url.includes('/schedule')) return new Response(JSON.stringify({ events: [] }));
+    if (url.includes('/injuries')) return new Response(JSON.stringify(injuriesBody));
+    if (url.includes('/teams')) return new Response(JSON.stringify(teamsBody));
+    throw new Error(`unexpected ${url}`);
+  };
+  const kickoff = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+  const leg = { team: 'Kansas City Chiefs', opponent: 'Buffalo Bills', home: true, commence: kickoff };
+  try {
+    const variants: Array<[string, unknown]> = [
+      ['object', { injuries: {} }],
+      ['string', { injuries: 'nope' }],
+      ['null', { injuries: null }],
+      ['missing', { items: [] }],
+    ];
+    for (const [label, body] of variants) {
+      injuriesBody = body;
+      const evidence = createEvidence(`https://example.test/e12-${label}`, NFL_EVIDENCE);
+      const reading = await evidence.injuryFor('Kansas City Chiefs', 'Patrick Mahomes');
+      assert.equal(reading.state, 'unavailable', label);
+      assert.match(reading.reason ?? '', /ESPN \/injuries returned a malformed report: injuries is not an array/, label);
+      const brief = await evidence.getBrief(leg);
+      assert.match(brief.pick.injury, /injury report unavailable \(ESPN \/injuries returned a malformed report: injuries is not an array\)/, label);
+      assert.match(brief.text, /The injury report is unavailable \(ESPN \/injuries returned a malformed report: injuries is not an array\)\./, label);
+      assert.equal(brief.text.includes('no significant injuries listed'), false, label);
+      assert.equal(brief.text.includes('nobody listed'), false, label);
+      assert.equal(brief.pick.injury.includes('no significant injuries listed'), false, label);
+    }
+    // A team list in the wrong shape is unavailable for the whole report (E12).
+    injuriesBody = { injuries: [{ displayName: 'Kansas City Chiefs', injuries: { Patrick: 'Mahomes' } }] };
+    const badList = createEvidence('https://example.test/e12-badlist', NFL_EVIDENCE);
+    const badReading = await badList.injuryFor('Kansas City Chiefs', 'Patrick Mahomes');
+    assert.equal(badReading.state, 'unavailable');
+    assert.match(badReading.reason ?? '', /a team injuries list is not an array/);
+    // An empty list is a real report: it still reads clean.
+    injuriesBody = { injuries: [] };
+    const clean = createEvidence('https://example.test/e12-clean', NFL_EVIDENCE);
+    const cleanBrief = await clean.getBrief(leg);
+    assert.equal(cleanBrief.pick.injury, 'no significant injuries listed');
+    assert.equal((await clean.injuryFor('Kansas City Chiefs', 'Patrick Mahomes')).state, 'notListed');
+  } finally {
+    globalThis.fetch = original;
+    if (previousCache == null) delete process.env.ESPN_CACHE_DIR;
+    else process.env.ESPN_CACHE_DIR = previousCache;
+    await rm(dir, { recursive: true, force: true });
   }
 });
 
