@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-15T22:33:04Z
+
+Accessibility one-liners from `ui-upgrade-plan.md` slice 0b-b. The `--faint` text token brightens from `#8191a5` to `#93a5ba` so small meta text clears 4.5:1 on the worst-case hovered glass fill (a contrast test now pins it), while staying distinct from `--muted`. A route change moves focus to `<main>` with a visible 3px outline restored, so keyboard users land at the top of the new page instead of nowhere. Escape inside slate search no longer propagates to the shell, so clearing a search does not also close the phone menu. The active nav item draws a `Highlight` outline under forced colors, where its shadow and mint fill vanish. The nav link transition now stops under Reduced motion and Pause, closing the last 0b-a residual. The 0.60 and 0.80 gates are unchanged. `npm run typecheck`, `npm test` (268), `npm run test:web` (134), `npm run test:e2e` (16), and `npm run build:web` (main 163.03 KB gz) pass.
+
 ## 2026-12-15T22:28:17Z
 
 Pause now parks JavaScript motion, not only CSS. The WAAPI helpers (`fadeRise`, `fadeOut`, `staggerIn`) take the paused flag and create no animation while Pause is on, the skeleton pulse and the tab marker no longer move under Pause, the Data notes chevron transition is off under Pause, and Compare's panel fade moved from an inline style to CSS with reduced-motion and Pause kills. A dialog close under Pause is instant. Three dead reduced-motion rules that reset properties nothing set are deleted. Nothing changes while motion is allowed. The 0.60 and 0.80 gates are unchanged. `npm run typecheck`, `npm test` (268), `npm run test:web` (133), `npm run test:e2e` (16), and `npm run build:web` (main 163.00 KB gz) pass. Verified live on the fake-engine slate: with Pause on, a league switch creates zero animations.

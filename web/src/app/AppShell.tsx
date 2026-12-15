@@ -100,7 +100,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     setMenuOpen(false);
     window.scrollTo(0, 0);
     const main = document.getElementById('content');
-    if (main) main.scrollTop = 0;
+    if (main) {
+      main.scrollTop = 0;
+      main.focus({ preventScroll: true });
+    }
   }, [location.pathname]);
 
   useEffect(() => {

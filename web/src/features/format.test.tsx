@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LegacyRowDto, SlateDto } from '../../../shared/contracts.js';
 import { MotionProvider } from '../motion/preferences';
 import { displayActionLabel, kickoffText, marketLine, matchesAction, matchesQuery, propMarketName, savedClock, ticketKickoff } from './format';
@@ -370,7 +370,16 @@ describe('slate filters', () => {
     expect(document.activeElement).toBe(field);
     await user.type(field, 'Rival 2');
     expect(await screen.findByText('1 of 9 shown')).toBeTruthy();
-    fireEvent.keyDown(field, { key: 'Escape' });
+    // AppShell listens on document for Escape to close the mobile menu; the
+    // search handler must stop Escape from reaching a parent listener.
+    const onParentKeyDown = vi.fn();
+    document.addEventListener('keydown', onParentKeyDown);
+    try {
+      fireEvent.keyDown(field, { key: 'Escape' });
+    } finally {
+      document.removeEventListener('keydown', onParentKeyDown);
+    }
+    expect(onParentKeyDown).not.toHaveBeenCalled();
     expect(await screen.findByText('9 shown')).toBeTruthy();
     expect(document.activeElement).not.toBe(field);
   });

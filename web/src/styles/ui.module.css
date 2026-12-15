@@ -73,6 +73,13 @@
   transition: color var(--dur-hover) var(--ease-out), box-shadow var(--dur-hover) var(--ease-out);
 }
 
+:global(:root[data-motion='reduced']) .navLink,
+:global(:root[data-paused='on']) .navLink { transition: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  :global(:root:not([data-motion='full'])) .navLink { transition: none; }
+}
+
 .navFull { display: inline; }
 .navShort { display: none; }
 
@@ -95,6 +102,11 @@
 .active {
   color: var(--text);
   box-shadow: inset 3px 0 0 var(--accent), var(--glass-shadow), inset 0 1px 0 var(--glass-edge-top);
+}
+
+@media (forced-colors: active) {
+  .active,
+  .rail .active { outline: 2px solid Highlight; outline-offset: -2px; }
 }
 
 .navLinks { display: contents; }
@@ -242,6 +254,8 @@
   display: flex;
   flex-direction: column;
 }
+
+.main:focus-visible { outline: 3px solid var(--focus); }
 
 .workspace {
   display: flex;

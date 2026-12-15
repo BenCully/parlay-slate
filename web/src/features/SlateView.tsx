@@ -246,6 +246,7 @@ export function SlateView({
               if (event.key !== 'Escape') return;
               if (!query && !action) return;
               event.preventDefault();
+              event.stopPropagation();
               onQuery('');
               onAction('');
               event.currentTarget.blur();
