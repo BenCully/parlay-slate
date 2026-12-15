@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-15T22:40:44Z
+
+The server catalog caches each saved slate's summary keyed by file stat (mtime, size, ctime), so opening a slate, the runs list, bootstrap, and Compare no longer re-read and re-parse every saved file on every call. A rewritten file invalidates itself on the next call, cold reads run in bounded chunks of 32 in the original order, and the data root's realpath is memoized instead of resolved per file. `quoteAge` is recomputed on every call so a cached summary never freezes a quote's age. The 0.60 and 0.80 gates are unchanged. `npm run typecheck`, `npm test` (273), `npm run test:api` (20), `npm run test:web` (134), and `npm run test:e2e` (16) pass.
+
 ## 2026-12-15T22:33:04Z
 
 Accessibility one-liners from `ui-upgrade-plan.md` slice 0b-b. The `--faint` text token brightens from `#8191a5` to `#93a5ba` so small meta text clears 4.5:1 on the worst-case hovered glass fill (a contrast test now pins it), while staying distinct from `--muted`. A route change moves focus to `<main>` with a visible 3px outline restored, so keyboard users land at the top of the new page instead of nowhere. Escape inside slate search no longer propagates to the shell, so clearing a search does not also close the phone menu. The active nav item draws a `Highlight` outline under forced colors, where its shadow and mint fill vanish. The nav link transition now stops under Reduced motion and Pause, closing the last 0b-a residual. The 0.60 and 0.80 gates are unchanged. `npm run typecheck`, `npm test` (268), `npm run test:web` (134), `npm run test:e2e` (16), and `npm run build:web` (main 163.03 KB gz) pass.
