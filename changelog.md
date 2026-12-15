@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-15T22:46:47Z
+
+The crest catalog drops its URL column: every entry's ESPN logo URL is derived from its id or abbreviation at lookup time, verified identical for all 2,423 entries against the stored URLs. The catalog file shrinks from 204,683 to 74,965 bytes and the main JS chunk from 153.18 KB to 147.48 KB gz. Crest images now load lazily (`loading="lazy"`, `decoding="async"`) with the initials fallback unchanged. Resolver behavior is identical. The 0.60 and 0.80 gates are unchanged. `npm run typecheck`, `npm run test:web` (134), `npm test` (273), `npm run test:e2e` (16), and `npm run build:web` pass.
+
 ## 2026-12-15T22:43:28Z
 
 Parlay intelligence and Compare load lazily like Review and Analytics, with skeleton fallbacks matching the other lazy routes. The main JS chunk drops from 163.11 KB to 153.18 KB gz; Intelligence (8.13 KB gz) and Compare (2.24 KB gz) are separate chunks. No route, copy, or behavior change. The 0.60 and 0.80 gates are unchanged. `npm run typecheck`, `npm run test:web` (134), and `npm run test:e2e` (16) pass.

@@ -3,7 +3,7 @@ import catalogJson from './crest-catalog.json';
 
 export type TeamMark = { espnId: string; abbr: string; logo: string | null };
 
-type Entry = [string, string, string];
+type Entry = [string, string];
 type Catalog = Record<string, Record<string, Entry>>;
 
 const CATALOG = catalogJson as unknown as Catalog;
@@ -89,7 +89,7 @@ function lookup(name: string, league: string) {
   if (!table || !name.trim()) return null;
   for (const key of keysFor(name, CLUB.has(league))) {
     const hit = table[key];
-    const src = safeLogo(hit?.[2]);
+    const src = hit ? safeLogo(constructedLogo(league, { espnId: hit[0], abbr: hit[1], logo: null })) : null;
     if (src) return src;
   }
   return null;
