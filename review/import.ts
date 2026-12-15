@@ -348,7 +348,7 @@ function marketKeyOf(decision: SavedDecision, sport: string) {
   if (decision.market === 'prop') {
     if (decision.id.endsWith(':missing')) return null;
     const parts = decision.id.split(':');
-    return parts.length >= 4 ? parts[1] || null : null;
+    return parts.length >= 4 ? parts.at(-3) || null : null;
   }
   if (sport === 'Formula 1') {
     return f1MarketKey(decision.side) ?? f1MarketKey(decision.actionLabel) ?? f1MarketKey(decision.comment) ?? f1MarketKey(decision.slip);

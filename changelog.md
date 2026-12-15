@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-15T22:17:30Z
+
+Engine data-integrity batch from `ui-upgrade-plan.md` Appendix C slice 0 (E1, E2, E3, E5, E9, E10). Priced prop rows now store the full merged event id instead of truncating at BetMGM's colon, and the compare key takes the market as the third-from-last id segment and rebuilds the event segment from the intact id, so old saves with truncated event ids pair again when the composite matches; missing rows keep their label segment. Composite book-presence differences and missing-to-priced row joining are deliberately not canonicalized. `chosenProbability` now comes from each decision's own check (spread rows no longer reuse the moneyline judgment, prop rows no longer always store the supported probability). Moneyline `quotedAlternatives` are filtered to the requested market and ordered by book order, one row per book. A zero-row schema-v1 save reads as structured with zero counts instead of legacy text. Replayed games carry the injury warning when the historical injury report is unavailable. Tail-Jev rerank usage accumulates across items instead of keeping the last item's tokens. No on-disk schema change and no gate change: the 0.60 and 0.80 gates are unchanged. `npm test` (268), `npm run typecheck`, `npm run test:web` (131), `npm run test:api` (19), `npm run test:e2e` (16), and `npm run build:web` (main 162.95 KB gz, unchanged) pass.
+
 ## 2026-12-13T18:26:50Z
 
 The gzip budget step is a shell heredoc. The previous one-line `node -e` script was invalid workflow YAML, so the Check workflow failed before any job started. The 0.60 and 0.80 gates are unchanged.

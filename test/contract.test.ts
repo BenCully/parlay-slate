@@ -92,3 +92,71 @@ test('corrupt JSON is rejected and a nested save round-trips', () => {
   assert.equal(compared.rows.some((row) => row.state === 'comparable' && row.left && row.right), false);
   assert.ok(compared.rows.every((row) => row.state === 'one-missing' || row.state === 'ambiguous'));
 });
+
+test('a v1 save with zero rows is structured with zero counts and no decision-text warning', () => {
+  const saved: SavedSlate = {
+    savedAt: '2026-11-21T12:00:00.000Z',
+    schemaVersion: 1,
+    model: 'jev',
+    title: 'NFL',
+    groups: [],
+    sports: [{
+      label: 'Football',
+      leagues: [{
+        label: 'NFL',
+        games: { title: 'NFL', groups: [] },
+        props: { title: 'Props', groups: [] },
+      }],
+    }],
+  };
+  const dto = slateDto(saved, { runId: 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' });
+  assert.equal(Value.Check(SlateSchema, dto), true);
+  assert.equal(dto.provenance, 'structured');
+  assert.deepEqual(dto.counts, { favorites: 0, take: 0, lean: 0, pass: 0, noCall: 0, tickets: 0, legacy: false });
+  assert.equal(dto.warnings.some((warning) => warning.includes('stores decision text')), false);
+});
+
+test('an identical zero-row save without schemaVersion stays legacy with null counts and the warning', () => {
+  const saved: SavedSlate = {
+    savedAt: '2026-11-21T12:00:00.000Z',
+    model: 'jev',
+    title: 'NFL',
+    groups: [],
+    sports: [{
+      label: 'Football',
+      leagues: [{
+        label: 'NFL',
+        games: { title: 'NFL', groups: [] },
+        props: { title: 'Props', groups: [] },
+      }],
+    }],
+  };
+  const dto = slateDto(saved, { runId: 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' });
+  assert.equal(Value.Check(SlateSchema, dto), true);
+  assert.equal(dto.provenance, 'legacy');
+  assert.deepEqual(dto.counts, { favorites: null, take: null, lean: null, pass: null, noCall: null, tickets: null, legacy: true });
+  assert.equal(dto.warnings.some((warning) => warning.includes('stores decision text')), true);
+});
+
+test('a v1 save with text group rows still stays legacy', () => {
+  const saved: SavedSlate = {
+    savedAt: '2026-11-21T12:00:00.000Z',
+    schemaVersion: 1,
+    model: 'jev',
+    title: 'NFL',
+    groups: [],
+    sports: [{
+      label: 'Football',
+      leagues: [{
+        label: 'NFL',
+        games: { title: 'NFL', groups: [[['Chiefs', '-150', '60.0%', 'Pass', 'Take Chiefs -150', 'stored note']]] },
+        props: { title: 'Props', groups: [] },
+      }],
+    }],
+  };
+  const dto = slateDto(saved, { runId: 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' });
+  assert.equal(Value.Check(SlateSchema, dto), true);
+  assert.equal(dto.provenance, 'legacy');
+  assert.deepEqual(dto.counts, { favorites: null, take: null, lean: null, pass: null, noCall: null, tickets: null, legacy: true });
+  assert.equal(dto.warnings.some((warning) => warning.includes('stores decision text')), true);
+});

@@ -43,7 +43,7 @@ export type PropCheck = {
   verdict: 'supported' | 'contradicted' | 'unsupported';
   confidence: number;
   status: 'ready' | 'review';
-  probabilities?: { supported?: number };
+  probabilities?: Partial<Record<'supported' | 'contradicted' | 'unsupported', number>>;
   /** Provider metadata for the call that produced this check (R13). */
   providerModel?: string | null;
   usage?: { inputTokens: number | null; outputTokens: number | null } | null;
@@ -99,6 +99,7 @@ type QuoteRead = { at: string | null; state: 'cached' | 'live' };
 
 type YardRow = {
   kind: 'yard';
+  eventId: string;
   team: string;
   opponent: string;
   home: boolean;
@@ -118,6 +119,7 @@ type YardRow = {
 
 type SingleRow = {
   kind: 'single';
+  eventId: string;
   team: string;
   opponent: string;
   home: boolean;
@@ -568,6 +570,7 @@ async function coreRow(
     const price = best.price;
     return {
       kind: 'single',
+      eventId: game.eventId,
       team: team.name,
       opponent: team.opponent,
       home: team.home,
@@ -601,6 +604,7 @@ async function coreRow(
       const sideWord = picked.side === 'Over' ? 'over' : 'under';
       return {
         kind: 'single',
+        eventId: game.eventId,
         team: team.name,
         opponent: team.opponent,
         home: team.home,
@@ -626,6 +630,7 @@ async function coreRow(
   ]);
   return {
     kind: 'yard',
+    eventId: game.eventId,
     team: team.name,
     opponent: team.opponent,
     home: team.home,
@@ -718,6 +723,7 @@ async function extraRow(
   const sideWord = picked.side === 'Over' ? 'over' : picked.side === 'Under' ? 'under' : 'yes';
   return {
     kind: 'single',
+    eventId: game.eventId,
     team: team.name,
     opponent: team.opponent,
     home: team.home,
@@ -824,19 +830,20 @@ function propDecision(
     quoteAt: row.quote.at,
     quoteState: row.quote.state,
   };
-  const metaOf = (check: PropCheck | undefined) => ({
-    providerModel: check?.providerModel ?? null,
-    usage: check?.usage ?? null,
-    executionMs: check?.executionMs ?? null,
-    providerConfidence: check?.providerConfidence ?? null,
-    probabilities: check?.probabilities && Object.keys(check.probabilities).length
+  const metaOf = (check: PropCheck | undefined) => {
+    const probabilities = check?.probabilities && Object.keys(check.probabilities).length
       ? { ...check.probabilities } as Record<string, number>
-      : null,
-    chosenProbability: check
-      ? (check.probabilities && 'supported' in check.probabilities ? check.probabilities.supported ?? check.confidence : check.confidence)
-      : null,
-    dropReason: null as 'gate' | 'cap' | null,
-  });
+      : null;
+    return {
+      providerModel: check?.providerModel ?? null,
+      usage: check?.usage ?? null,
+      executionMs: check?.executionMs ?? null,
+      providerConfidence: check?.providerConfidence ?? null,
+      probabilities,
+      chosenProbability: check ? (probabilities?.[check.verdict] ?? check.confidence) : null,
+      dropReason: null as 'gate' | 'cap' | null,
+    };
+  };
   if (row.kind === 'missing') {
     return decisionRecord({
       id: `${row.team}:${row.label}:missing`,
@@ -899,7 +906,7 @@ function propDecision(
   });
   return decisionRecord({
     id: chosenId,
-    eventId: row.kind === 'single' ? row.id.split(':')[0] ?? '' : row.overId.split(':')[0] ?? '',
+    eventId: row.eventId,
     market: 'prop',
     marketKey: row.info.market,
     matchup: `${team} vs ${shorts.get(row.opponent) ?? nick(row.opponent)}`,

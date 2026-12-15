@@ -685,6 +685,61 @@ test('the run breaker spans rank, Games, and Props verification and resets per r
   }
 });
 
+test('tail-jev rerank sums usage across its per-item calls (E10)', async () => {
+  const previousUrl = process.env.AUTOJEV_URL;
+  const previousKey = process.env.AUTOJEV_API_KEY;
+  const original = globalThis.fetch;
+  process.env.AUTOJEV_URL = 'http://100.64.0.8/v1';
+  process.env.AUTOJEV_API_KEY = 'test-key';
+  selectDecisionModel('tail-jev');
+  type UsageIn = { inputTokens?: number; outputTokens?: number } | undefined;
+  let scenario: UsageIn[] = [];
+  let calls = 0;
+  globalThis.fetch = async () => {
+    const usage = scenario[calls];
+    calls += 1;
+    const payload: Record<string, unknown> = { answers: { answer: { noul: 0.9 } } };
+    if (usage) payload.usage = usage;
+    return Response.json(payload);
+  };
+  const runRerank = async (usages: UsageIn[]) => {
+    scenario = usages;
+    calls = 0;
+    resetDecisionBreaker();
+    return rerank({ query: 'q', items: [{ id: 'a', text: 'a' }, { id: 'b', text: 'b' }, { id: 'c', text: 'c' }], topK: 8, minRelevance: 0.6 });
+  };
+  try {
+    const summed = await runRerank([
+      { inputTokens: 10, outputTokens: 1 },
+      { inputTokens: 20, outputTokens: 2 },
+      { inputTokens: 30, outputTokens: 3 },
+    ]);
+    assert.deepEqual(summed.usage, { inputTokens: 60, outputTokens: 6 });
+    const none = await runRerank([undefined, undefined, undefined]);
+    assert.equal(none.usage, null);
+    const middleOmitted = await runRerank([
+      { inputTokens: 10, outputTokens: 1 },
+      undefined,
+      { inputTokens: 30, outputTokens: 3 },
+    ]);
+    assert.deepEqual(middleOmitted.usage, { inputTokens: 40, outputTokens: 4 });
+    const partial = await runRerank([
+      { inputTokens: 10 },
+      { outputTokens: 2 },
+      { inputTokens: 30, outputTokens: 3 },
+    ]);
+    assert.deepEqual(partial.usage, { inputTokens: 40, outputTokens: 5 });
+  } finally {
+    resetDecisionBreaker();
+    globalThis.fetch = original;
+    selectDecisionModel('jev');
+    if (previousUrl == null) delete process.env.AUTOJEV_URL;
+    else process.env.AUTOJEV_URL = previousUrl;
+    if (previousKey == null) delete process.env.AUTOJEV_API_KEY;
+    else process.env.AUTOJEV_API_KEY = previousKey;
+  }
+});
+
 test('verification keeps the checks that finished before the breaker tripped (R12)', async () => {
   const previousUrl = process.env.AUTOJEV_URL;
   const previousKey = process.env.AUTOJEV_API_KEY;
@@ -3539,6 +3594,183 @@ test('a supported prop under 0.80 says Lean', async () => {
     const board = await loaded.finish([{ id, verdict: 'supported', confidence: 0.7, status: 'review' }]);
     const slip = board.groups.flat().find((row) => row[2] === 'Patrick Mahomes')?.[5] ?? '';
     assert.match(slip, /^Lean /);
+  } finally {
+    setOddsReplay(null);
+    if (previousDir == null) delete process.env.ODDS_CACHE_DIR;
+    else process.env.ODDS_CACHE_DIR = previousDir;
+    if (previousSource == null) delete process.env.ODDS_SOURCE;
+    else process.env.ODDS_SOURCE = previousSource;
+    if (previousCache == null) delete process.env.ODDS_CACHE;
+    else process.env.ODDS_CACHE = previousCache;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('priced prop decisions keep the full composite event id (E1)', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-e1-`);
+  const previousDir = process.env.ODDS_CACHE_DIR;
+  const previousSource = process.env.ODDS_SOURCE;
+  const previousCache = process.env.ODDS_CACHE;
+  const composite = 'fd=10,dk=20,mgm=6:44037,czr=';
+  const markets = ['player_anytime_td', 'player_passing_yards'];
+  const profile: PropProfile = {
+    sport: 'americanfootball_nfl',
+    markets,
+    core: [
+      {
+        market: 'player_anytime_td',
+        label: 'Anytime TD',
+        phrase: 'rushing or receiving touchdowns',
+        stat: 'touchdowns',
+        yes: {
+          slip: (who, price) => `Take ${who} anytime TD ${price}`,
+          thing: 'anytime touchdown',
+          claim: (player, opponent, when) => `${player} scores a touchdown against ${opponent} on ${when}.`,
+        },
+      },
+      { market: 'player_passing_yards', label: 'Passing yards', phrase: 'passing yards', stat: 'passingYards' },
+    ],
+    extra: [],
+    title: 'Props',
+    note: 'Props.',
+    loadRosters: async () => ({
+      match: (team, player) => team === 'Chiefs' && player === 'Patrick Mahomes' ? { id: player, name: player, pos: 'QB', team } : null,
+      failed: [],
+    }),
+    injuryFor: async () => ({ state: 'notListed', text: null, reason: null }),
+    recentStat: async () => () => ({ text: 'no recent games', games: null }),
+    realExtra: () => false,
+    featureExtra: () => false,
+  };
+  process.env.ODDS_CACHE_DIR = dir;
+  process.env.ODDS_CACHE = '1';
+  process.env.ODDS_SOURCE = 'the-odds-api';
+  setOddsReplay(null);
+  try {
+    const url = `https://api.the-odds-api.com/v4/sports/americanfootball_nfl/events/${composite}/odds?regions=us&oddsFormat=american&markets=${markets.join(',')}`;
+    const { hash, request } = oddsRequestKey(url);
+    await writeFile(`${dir}/${hash}.json`, `${JSON.stringify({
+      savedAt: new Date().toISOString(),
+      remaining: null,
+      request,
+      body: {
+        id: composite,
+        commence_time: '2026-11-21T23:00:00Z',
+        home_team: 'Chiefs',
+        away_team: 'Bills',
+        bookmakers: [{
+          key: 'fanduel',
+          markets: [
+            { key: 'player_anytime_td', outcomes: [{ name: 'Yes', description: 'Patrick Mahomes', price: -150 }] },
+            {
+              key: 'player_passing_yards',
+              outcomes: [
+                { name: 'Over', description: 'Patrick Mahomes', price: -110, point: 250.5 },
+                { name: 'Under', description: 'Patrick Mahomes', price: -110, point: 250.5 },
+              ],
+            },
+          ],
+        }],
+      },
+    })}\n`);
+    const loaded = await loadPropBoard([
+      { eventId: composite, home: 'Chiefs', away: 'Bills', commence: '2026-11-21T23:00:00Z', homeImplied: 0.7, awayImplied: 0.3 },
+    ], profile);
+    const checks = loaded.claims.map((claim) => {
+      if (claim.id.endsWith(':under')) return { id: claim.id, verdict: 'supported' as const, confidence: 0.9, status: 'ready' as const, probabilities: { supported: 0.9, contradicted: 0.05, unsupported: 0.05 } };
+      if (claim.id.endsWith(':over')) return { id: claim.id, verdict: 'supported' as const, confidence: 0.5, status: 'review' as const, probabilities: { supported: 0.5, contradicted: 0.3, unsupported: 0.2 } };
+      return { id: claim.id, verdict: 'supported' as const, confidence: 0.9, status: 'ready' as const, probabilities: { supported: 0.9, contradicted: 0.05, unsupported: 0.05 } };
+    });
+    const board = await loaded.finish(checks);
+    const decisions = board.decisions ?? [];
+    const single = decisions.find((row) => row.player === 'Patrick Mahomes' && row.side === 'Yes');
+    const yardUnder = decisions.find((row) => row.player === 'Patrick Mahomes' && row.side === 'Under');
+    assert.ok(single);
+    assert.ok(yardUnder);
+    assert.equal(single?.eventId, composite);
+    assert.equal(yardUnder?.eventId, composite);
+  } finally {
+    setOddsReplay(null);
+    if (previousDir == null) delete process.env.ODDS_CACHE_DIR;
+    else process.env.ODDS_CACHE_DIR = previousDir;
+    if (previousSource == null) delete process.env.ODDS_SOURCE;
+    else process.env.ODDS_SOURCE = previousSource;
+    if (previousCache == null) delete process.env.ODDS_CACHE;
+    else process.env.ODDS_CACHE = previousCache;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a prop decision chosen probability follows the verdict (E2)', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-e2-`);
+  const previousDir = process.env.ODDS_CACHE_DIR;
+  const previousSource = process.env.ODDS_SOURCE;
+  const previousCache = process.env.ODDS_CACHE;
+  const markets = ['player_anytime_td'];
+  const profile: PropProfile = {
+    sport: 'americanfootball_nfl',
+    markets,
+    core: [{
+      market: 'player_anytime_td',
+      label: 'Anytime TD',
+      phrase: 'rushing or receiving touchdowns',
+      stat: 'touchdowns',
+      yes: {
+        slip: (who, price) => `Take ${who} anytime TD ${price}`,
+        thing: 'anytime touchdown',
+        claim: (player, opponent, when) => `${player} scores a touchdown against ${opponent} on ${when}.`,
+      },
+    }],
+    extra: [],
+    title: 'Props',
+    note: 'Props.',
+    loadRosters: async () => ({
+      match: (team, player) => ({ id: player, name: player, pos: 'QB', team }),
+      failed: [],
+    }),
+    injuryFor: async () => ({ state: 'notListed', text: null, reason: null }),
+    recentStat: async () => () => ({ text: 'no recent games', games: null }),
+    realExtra: () => false,
+    featureExtra: () => false,
+  };
+  process.env.ODDS_CACHE_DIR = dir;
+  process.env.ODDS_CACHE = '1';
+  process.env.ODDS_SOURCE = 'the-odds-api';
+  setOddsReplay(null);
+  try {
+    const url = `https://api.the-odds-api.com/v4/sports/americanfootball_nfl/events/e2kc/odds?regions=us&oddsFormat=american&markets=${markets.join(',')}`;
+    const { hash, request } = oddsRequestKey(url);
+    await writeFile(`${dir}/${hash}.json`, `${JSON.stringify({
+      savedAt: new Date().toISOString(),
+      remaining: null,
+      request,
+      body: {
+        id: 'e2kc',
+        commence_time: '2026-11-21T23:00:00Z',
+        home_team: 'Chiefs',
+        away_team: 'Bills',
+        bookmakers: [{
+          key: 'fanduel',
+          markets: [{ key: 'player_anytime_td', outcomes: [{ name: 'Yes', description: 'Patrick Mahomes', price: -150 }] }],
+        }],
+      },
+    })}\n`);
+    const loaded = await loadPropBoard([
+      { eventId: 'e2kc', home: 'Chiefs', away: 'Bills', commence: '2026-11-21T23:00:00Z', homeImplied: 0.7, awayImplied: 0.3 },
+    ], profile);
+    const id = loaded.claims[0]?.id ?? '';
+    const contradicted = await loaded.finish([{ id, verdict: 'contradicted', confidence: 0.55, status: 'review', probabilities: { supported: 0.05, contradicted: 0.85, unsupported: 0.1 } }]);
+    const contradictedRow = (contradicted.decisions ?? []).find((row) => row.player === 'Patrick Mahomes');
+    assert.equal(contradictedRow?.verdict, 'contradicted');
+    assert.equal(contradictedRow?.chosenProbability, 0.85);
+    assert.deepEqual(contradictedRow?.probabilities, { supported: 0.05, contradicted: 0.85, unsupported: 0.1 });
+    const unsupported = await loaded.finish([{ id, verdict: 'unsupported', confidence: 0.55, status: 'review', probabilities: { supported: 0.05, contradicted: 0.1, unsupported: 0.71 } }]);
+    const unsupportedRow = (unsupported.decisions ?? []).find((row) => row.player === 'Patrick Mahomes');
+    assert.equal(unsupportedRow?.verdict, 'unsupported');
+    assert.equal(unsupportedRow?.chosenProbability, 0.71);
+    const fallback = await loaded.finish([{ id, verdict: 'supported', confidence: 0.77, status: 'review' }]);
+    const fallbackRow = (fallback.decisions ?? []).find((row) => row.player === 'Patrick Mahomes');
+    assert.equal(fallbackRow?.chosenProbability, 0.77);
   } finally {
     setOddsReplay(null);
     if (previousDir == null) delete process.env.ODDS_CACHE_DIR;

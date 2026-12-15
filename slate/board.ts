@@ -1,7 +1,7 @@
 // One Games board and its Props board. The sport module supplies the odds key, the window, and the brief.
 import { info, isCancelled, problem as reportProblem, rethrowIfStopped, throwIfStopped } from '../core/progress.js';
 import { rerank, verify, DECISION_PROMPT_VERSION, decisionModel, decisionBreakerOpen, decisionBreakerProblem, type DecisionUsage } from '../decisions/judge.js';
-import { postedMarket, bookLabel } from '../odds/books.js';
+import { BOOKS, postedMarket, bookLabel } from '../odds/books.js';
 import { eventKeyOf } from '../odds/direct.js';
 import type { GameBrief } from '../espn/evidence.js';
 import { ageLabel, buildCoverage, isDirectOddsSource, oddsGet, oddsReplayDay, oddsRequestSource, oddsSource, oddsSourceLabel, type BookRead, type OddsOutcome } from '../odds/cache.js';
@@ -148,26 +148,44 @@ async function getLegs(oddsKey: string, from: string, to: string, threeWay: bool
     const total = over && under && typeof over.point === 'number' && typeof under.point === 'number' && over.point === under.point
       ? { point: over.point, overPrice: over.price, underPrice: under.price }
       : null;
+    // Book order (FanDuel, DraftKings, BetMGM, Caesars), then any other book
+    // in payload order. One entry per book key.
+    const orderedBooks: typeof books = [];
+    const seenBooks = new Set<string>();
+    for (const key of BOOKS) {
+      const book = books.find((item) => item.key === key);
+      if (book && !seenBooks.has(book.key)) {
+        seenBooks.add(book.key);
+        orderedBooks.push(book);
+      }
+    }
+    for (const book of books) {
+      if (!seenBooks.has(book.key)) {
+        seenBooks.add(book.key);
+        orderedBooks.push(book);
+      }
+    }
     /** Every book's quote for one selection, in book order. The winning book is left in. */
     const altsOf = (
       market: AltQuote['market'],
       match: (outcome: OddsOutcome) => string | null,
     ): AltQuote[] => {
+      const rawKey = market === 'moneyline' ? 'h2h' : market === 'spread' ? 'spreads' : 'totals';
       const alts: AltQuote[] = [];
-      for (const book of books) {
-        for (const bookMarket of book.markets ?? []) {
-          for (const outcome of bookMarket.outcomes ?? []) {
-            const side = match(outcome);
-            if (side == null) continue;
-            alts.push({
-              market,
-              side,
-              book: bookLabel(book),
-              americanPrice: outcome.price,
-              point: typeof outcome.point === 'number' ? outcome.point : null,
-            });
-            break;
-          }
+      for (const book of orderedBooks) {
+        const bookMarket = (book.markets ?? []).find((item) => item.key === rawKey);
+        if (!bookMarket) continue;
+        for (const outcome of bookMarket.outcomes ?? []) {
+          const side = match(outcome);
+          if (side == null) continue;
+          alts.push({
+            market,
+            side,
+            book: bookLabel(book),
+            americanPrice: outcome.price,
+            point: typeof outcome.point === 'number' ? outcome.point : null,
+          });
+          break;
         }
       }
       return alts;
@@ -903,9 +921,7 @@ function gameDecisions(
     const probabilities = check.probabilities && Object.keys(check.probabilities).length
       ? { ...check.probabilities } as Record<string, number>
       : null;
-    const chosenProbability = judgment.kind === 'checked'
-      ? probabilities?.[judgment.verdict] ?? judgment.confidence
-      : null;
+    const chosenProbability = probabilities?.[check.verdict] ?? check.confidence;
     return {
       providerModel: check.providerModel ?? null,
       usage: check.usage ?? null,
@@ -920,7 +936,7 @@ function gameDecisions(
   const spreadMeta = metaOf(spreadCheck, null);
   // A failed injury report rides on the affected pick, not only stderr (R02).
   const injuryWarning = [brief.pick.injury, brief.opponent.injury]
-    .find((injury) => injury.startsWith('injury report unavailable')) ?? null;
+    .find((injury) => injury.includes('injury report unavailable')) ?? null;
   const moneyline = decisionRecord({
     id: leg.id,
     eventId: leg.eventId,

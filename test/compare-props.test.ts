@@ -5,7 +5,7 @@ import type { LegacyRowDto, RowDto, SlateDto } from '../shared/contracts.js';
 
 const structured: RowDto = {
   legacy: false,
-  id: 'event-1:player_points:jaxson:dart:over',
+  id: 'event-1:player_points:jaxsondart:over',
   eventId: 'event-1',
   market: 'prop',
   matchup: 'Giants @ Patriots',
@@ -74,8 +74,8 @@ const legacyRow: LegacyRowDto = {
 };
 
 test('props at the same number on different stats stay separate rows', () => {
-  const points = { ...structured, id: 'event-1:player_points:jaxson:dart:over' };
-  const assists = { ...structured, id: 'event-1:player_assists:jaxson:dart:over' };
+  const points = { ...structured, id: 'event-1:player_points:jaxsondart:over' };
+  const assists = { ...structured, id: 'event-1:player_assists:jaxsondart:over' };
   const left = slateWith([points], 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
   const right = slateWith([assists], 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
   const compared = compareSlates(left, right, { left: 'a', right: 'b' });
@@ -167,4 +167,59 @@ test('a legacy save beside a structured save still shows its rows', () => {
   // The structured row and the legacy row each appear; neither is dropped.
   assert.equal(states.filter((state) => state === 'one-missing').length, 2);
   assert.ok(compared.rows.every((row) => row.left || row.right));
+});
+
+test('an old save with a truncated eventId pairs with a full-eventId row on the intact id', () => {
+  const composite = 'fd=10,dk=20,mgm=6:44037,czr=';
+  const truncated = 'fd=10,dk=20,mgm=6';
+  const id = `${composite}:player_points:jaxsondart:over`;
+  const oldRow: RowDto = { ...structured, id, eventId: truncated };
+  const newRow: RowDto = { ...structured, id, eventId: composite };
+  const left = slateWith([oldRow], 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+  const right = slateWith([newRow], 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
+  const compared = compareSlates(left, right, { left: 'a', right: 'b' });
+  assert.equal(compared.rows.length, 1);
+  assert.equal(compared.rows[0]?.state, 'comparable');
+  assert.equal(compared.agreement.comparable, 1);
+});
+
+test('different stats on composite ids stay separate', () => {
+  const composite = 'fd=10,dk=20,mgm=6:44037,czr=';
+  const points: RowDto = { ...structured, id: `${composite}:player_points:jaxsondart:over`, eventId: composite };
+  const assists: RowDto = { ...structured, id: `${composite}:player_assists:jaxsondart:over`, eventId: composite };
+  const left = slateWith([points], 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+  const right = slateWith([assists], 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
+  const compared = compareSlates(left, right, { left: 'a', right: 'b' });
+  assert.equal(compared.rows.length, 2);
+  assert.equal(compared.rows.every((row) => row.state === 'one-missing'), true);
+});
+
+test('two missing rows for one team and event with different labels stay distinct', () => {
+  const missing = (label: string): RowDto => ({
+    ...structured,
+    id: `New York Giants:${label}:missing`,
+    eventId: 'event-1',
+    team: 'New York Giants',
+    player: null,
+    side: null,
+    point: null,
+    americanPrice: null,
+    priceText: null,
+    implied: null,
+    action: 'no-line',
+    actionLabel: 'No line',
+    slip: 'Pass',
+    relevance: null,
+    verdict: null,
+    confidence: null,
+    evidenceHash: null,
+  });
+  const rushing = missing('Rushing Yards');
+  const receiving = missing('Receiving Yards');
+  const left = slateWith([rushing, receiving], 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+  const right = slateWith([rushing, receiving], 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
+  const compared = compareSlates(left, right, { left: 'a', right: 'b' });
+  assert.equal(compared.rows.length, 2);
+  assert.ok(compared.rows.every((row) => row.state === 'comparable'));
+  assert.equal(compared.rows.some((row) => row.state === 'ambiguous'), false);
 });

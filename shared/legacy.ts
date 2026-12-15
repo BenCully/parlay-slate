@@ -323,7 +323,7 @@ export function modelLabel(model: string | null | undefined) {
   return null;
 }
 
-function provenanceOf(sports: SavedSport[], dtoSports: SlateDto['sports']): SlateDto['provenance'] {
+function provenanceOf(sports: SavedSport[], dtoSports: SlateDto['sports'], schemaVersion?: 1): SlateDto['provenance'] {
   let structured = 0;
   let legacy = 0;
   for (const sport of dtoSports) {
@@ -336,6 +336,7 @@ function provenanceOf(sports: SavedSport[], dtoSports: SlateDto['sports']): Slat
   }
   if (structured && legacy) return 'mixed';
   if (structured) return 'structured';
+  if (!legacy && schemaVersion === 1) return 'structured';
   if (legacy || sports.length) return 'legacy';
   return 'legacy';
 }
@@ -387,7 +388,7 @@ export function slateDto(saved: SavedSlate, options: SlateViewOptions): SlateDto
       props: boardDto(league.props, 'props', `${sport.label}-${league.label}-props`, timeZone, now),
     })),
   }));
-  const provenance = provenanceOf(sports, dtoSports);
+  const provenance = provenanceOf(sports, dtoSports, saved.schemaVersion);
   const warnings: string[] = [];
   if (provenance !== 'structured') {
     warnings.push('This save stores decision text. Relevance, verification confidence, and book quotes were not recorded as numbers.');
@@ -439,8 +440,14 @@ type DecisionKeyParts = {
  *  agree. */
 export function decisionKeyOf(row: DecisionKeyParts) {
   if (row.market === 'prop') {
-    const stat = row.id.split(':')[1] ?? '';
-    return [row.eventId, 'prop', stat, row.team ?? '', row.player ?? '', row.point ?? ''].join('|');
+    const parts = row.id.split(':');
+    if (row.id.endsWith(':missing')) {
+      const stat = parts.at(-2) ?? '';
+      return [row.eventId, 'prop', stat, row.team ?? '', row.player ?? '', row.point ?? ''].join('|');
+    }
+    const stat = parts.at(-3) ?? '';
+    const eventId = parts.slice(0, -3).join(':');
+    return [eventId || row.eventId, 'prop', stat, row.team ?? '', row.player ?? '', row.point ?? ''].join('|');
   }
   if (row.market === 'total') return [row.eventId, 'total', row.point ?? ''].join('|');
   return [row.eventId, row.market, row.player ?? '', row.side ?? '', row.point ?? ''].join('|');

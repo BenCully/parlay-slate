@@ -1,6 +1,7 @@
 # UI upgrade plan — the next level for the browser app
 
-Status: **Plan only. No code changed.** Written 2026-12-15 from a code audit of
+Status: **Implementing on `ui-upgrade-plan`** (worktree `parlay-slate-ui-upgrade`).
+Slice 0 landed 2026-12-15; remaining slices track in Appendix C below. Written 2026-12-15 from a code audit of
 `main` (421777d, "Add Review and Analytics for past slates") and a live walk of
 parlay.bencully.com (signed in with the agent login from the repo `.env`, read-only
 — nothing submitted, no run started, no slip analyzed).
@@ -856,7 +857,7 @@ Tests: `web/e2e/{slate,layout,scroll,browse,run,intelligence,review,analytics}.s
 
 ## Appendix C — Suggested PR slicing (after approval)
 
-0. `engine: prop event-id + compare key repair (E1), chosenProbability per-check (E2), altsOf market filter (E3), zero-row provenance (E5), historical-injury warning (E9), tail-jev usage accumulate (E10)` — data-integrity batch, lands before Phase 1; E4/E6/E7/E8/E11/E12 ride with their UI phases.
+0. `engine: prop event-id + compare key repair (E1), chosenProbability per-check (E2), altsOf market filter (E3), zero-row provenance (E5), historical-injury warning (E9), tail-jev usage accumulate (E10)` — data-integrity batch, lands before Phase 1; E4/E6/E7/E8/E11/E12 ride with their UI phases. **Done 2026-12-15.** Two amendments from code reality: (a) the compare-key repair guards missing rows with the label segment (`at(-2)`) instead of a blind third-from-last, and derives the event segment from the intact `id` (`slice(0,-3)`) so truncated-eventId old saves actually re-pair; composite book-presence mismatches and missing↔priced joining stay unrepaired — they need an explicit key-canonicalization decision, not a silent extension. (b) The same-pattern `marketKeyOf` fallback in `review/import.ts` landed with E1; E5's review-import provenance mirror did not (zero-row grade state is 0 either way) and stays deferred. Zero on-disk schema change.
 0b. `server: catalog summary cache + id map, per-query stale times` and `ui: Pause/motion respect + --faint contrast + route-focus/Escape fixes` — Phase 0 amendments from the swarm.
 0c. `server: createApp public-host refusal + email_verified check` — security guardrails (small, any time before new entrypoints).
 
