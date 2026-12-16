@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-16T00:25:02Z
+
+Saved odds group by source (UI upgrade plan slice 11 UI half). Days render under fixed-order source sections (All books, FanDuel, DraftKings, BetMGM, Caesars, The Odds API) with the Formula 1 note once per section instead of on every card; card headings are day-only, zero-game league chips dim, and Replay buttons align at card feet. Each section keeps its own masonry grid. The header now says opening a day fills the replay form and fetches nothing. Chip game counts remain raw saved-body lengths. The 0.60 and 0.80 gates are unchanged. `npm run typecheck`, `npm test` (293), `npm run test:api` (21), `npm run test:web` (221), and `npm run test:e2e` (16) pass.
+
 ## 2026-12-16T00:24:53Z
 
 Saved-odds replay now honors the saved window (swarm E4). `odds=` replays filter each same-day candidate record to the requested one-day window before choosing, and pick by the live path's freshness rule (newest record with games beats a newer empty one); when every record filters out, the replay is an honest empty board rather than a miss, and a corrupt save still reports the corrupt-cache error. A four-day soccer save replayed under a one-day title now shows only that day's games. Prop replays are unchanged (prop requests carry no window). Live reads are untouched. The 0.60 and 0.80 gates are unchanged. `npm run typecheck` and `npm test` (293) pass.
