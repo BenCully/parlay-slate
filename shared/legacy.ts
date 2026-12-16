@@ -50,6 +50,15 @@ function isSourceCoverage(value: unknown): value is SourceCoverage {
   return true;
 }
 
+function isScope(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  if (value.type === 'all') return true;
+  if (value.type !== 'leagues' || !Array.isArray(value.leagues)) return false;
+  return value.leagues.every(
+    (league) => isRecord(league) && typeof league.sport === 'string' && typeof league.league === 'string',
+  );
+}
+
 function isUsageSummary(value: unknown): value is SavedUsageSummary {
   if (!isRecord(value) || typeof value.at !== 'string') return false;
   for (const field of [
@@ -195,6 +204,11 @@ export function loadSavedSlate(value: unknown): SavedLoad {
     for (const sport of value.sports) {
       if (!isRecord(sport) || typeof sport.label !== 'string')
         return { ok: false, message: 'Invalid saved slate: a sport is unreadable.' };
+      // Retained-section marks on a scoped save (R20) are optional stamps.
+      for (const field of ['fromSavedAt', 'fromRunId'] as const) {
+        if (sport[field] != null && typeof sport[field] !== 'string')
+          return { ok: false, message: 'Invalid saved slate: a sport origin mark is unreadable.' };
+      }
       if (sport.leagues != null) {
         if (!Array.isArray(sport.leagues))
           return { ok: false, message: 'Invalid saved slate: the league list is unreadable.' };
@@ -209,6 +223,14 @@ export function loadSavedSlate(value: unknown): SavedLoad {
               ok: false,
               message: 'Invalid saved slate: a league board or one of its decision rows is unreadable.',
             };
+          }
+          for (const field of ['fromSavedAt', 'fromRunId'] as const) {
+            if (league[field] != null && typeof league[field] !== 'string') {
+              return {
+                ok: false,
+                message: 'Invalid saved slate: a league origin mark is unreadable.',
+              };
+            }
           }
         }
       }
@@ -226,6 +248,8 @@ export function loadSavedSlate(value: unknown): SavedLoad {
   }
   if (value.groups == null && value.sports == null)
     return { ok: false, message: 'Invalid saved slate: this file has no board.' };
+  if (value.scope != null && !isScope(value.scope))
+    return { ok: false, message: 'Invalid saved slate: the run scope is unreadable.' };
   if (value.usageSummary != null && !isUsageSummary(value.usageSummary))
     return { ok: false, message: 'Invalid saved slate: the usage summary is unreadable.' };
   if (value.risk != null) {
@@ -642,6 +666,12 @@ export function slateDto(saved: SavedSlate, options: SlateViewOptions): SlateDto
   if (saved.oddsDay) {
     warnings.push(
       `Prices are the odds saved on ${saved.oddsDay} (Eastern). Evidence may be current. This is not a frozen backtest.`,
+    );
+  }
+  if (saved.scope?.type === 'leagues') {
+    warnings.push(
+      `Scoped save: this run built ${saved.scope.leagues.map((league) => league.league).join(', ')}. ` +
+        'Sections marked from an earlier run keep that run\u2019s saved time.',
     );
   }
   const slate: SlateDto = {

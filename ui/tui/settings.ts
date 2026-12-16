@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { normalizeModelName } from '../../decisions/judge.js';
 import { oddsSource } from '../../odds/cache.js';
 import { isCalendarDay } from '../../slate/window.js';
+import { normalizeLeagueIds } from '../../sports/index.js';
 
 const ODDS_SOURCES = ['books', 'fanduel', 'draftkings', 'betmgm', 'caesars', 'the-odds-api'] as const;
 
@@ -23,6 +24,10 @@ export type TuiSettings = {
   oddsDay?: string;
   snapshot?: string;
   compareDay?: string;
+  /** Canonical league ids selected on the Sports row (R20). Absent means every league. */
+  sports?: string[];
+  /** Whether Props run. Absent means Props on. A risk choice is never stored here. */
+  props?: boolean;
 };
 
 const ACTIONS = new Set<TuiAction>([
@@ -77,6 +82,11 @@ export function parseSettings(value: unknown, fallbackSource: OddsSourceId): Tui
     model,
     oddsSource: source,
     fresh: raw.fresh === true,
+    // Same validation the CLI uses; a saved bad id falls back to every league.
+    sports: normalizeLeagueIds(
+      Array.isArray(raw.sports) ? raw.sports.filter((id) => typeof id === 'string') : undefined,
+    ),
+    props: raw.props !== false,
   };
   if (typeof raw.day === 'string' && isCalendarDay(raw.day)) settings.day = raw.day;
   if (typeof raw.oddsDay === 'string' && isCalendarDay(raw.oddsDay)) settings.oddsDay = raw.oddsDay;
@@ -94,6 +104,8 @@ function stored(settings: TuiSettings) {
     model: settings.model,
     oddsSource: settings.oddsSource,
     fresh: settings.fresh,
+    sports: normalizeLeagueIds(settings.sports),
+    props: settings.props ?? true,
     ...(settings.oddsDay ? { oddsDay: settings.oddsDay } : {}),
     ...(settings.snapshot ? { snapshot: settings.snapshot } : {}),
     ...(settings.compareDay ? { compareDay: settings.compareDay } : {}),

@@ -1,13 +1,14 @@
 import { access, readdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { normalizeModelName, readStartArgs } from '../../decisions/judge.js';
-import { defaultRisk, riskCeiling } from '../../core/risk-env.js';
-import { listSavedOdds, oddsReplayCommand, oddsSourceLabel, type SavedOddsDay } from '../../odds/cache.js';
-import { isCalendarDay, todayEastern } from '../../slate/window.js';
-import { missingSlateLines, slateFile } from '../../scripts/view.js';
-import { defaultOddsSource, isOddsSource, type OddsSourceId, type TuiAction, type TuiSettings } from './settings.js';
 import { envValue } from '../../core/env.js';
+import { defaultRisk, riskCeiling } from '../../core/risk-env.js';
+import { normalizeModelName, readStartArgs } from '../../decisions/judge.js';
+import { listSavedOdds, oddsReplayCommand, oddsSourceLabel, type SavedOddsDay } from '../../odds/cache.js';
+import { missingSlateLines, slateFile } from '../../scripts/view.js';
+import { isCalendarDay, todayEastern } from '../../slate/window.js';
+import { collapsedSportsParam, normalizeLeagueIds } from '../../sports/index.js';
+import { defaultOddsSource, isOddsSource, type OddsSourceId, type TuiAction, type TuiSettings } from './settings.js';
 
 export const SOURCE_LABELS: Record<OddsSourceId, string> = {
   books: 'All books',
@@ -31,6 +32,10 @@ export type SlateForm = {
   oddsDay: string;
   snapshot: string;
   compareDay: string;
+  /** Canonical league ids selected on the Sports row. Every league by default. */
+  sports: string[];
+  /** Whether Props run. True by default; false is a Games-only run. */
+  props: boolean;
 };
 
 export type OddsChoice = { day: string; source: string; label: string };
@@ -59,6 +64,8 @@ export function defaultForm(today: string, source: OddsSourceId): SlateForm {
     oddsDay: '',
     snapshot: '',
     compareDay: '',
+    sports: normalizeLeagueIds(undefined),
+    props: true,
   };
 }
 
@@ -76,6 +83,8 @@ export function formFromSettings(settings: TuiSettings, today: string): SlateFor
     oddsDay: settings.oddsDay ?? '',
     snapshot: settings.snapshot ?? '',
     compareDay: settings.compareDay ?? '',
+    sports: normalizeLeagueIds(settings.sports),
+    props: settings.props ?? true,
   };
 }
 
@@ -88,6 +97,8 @@ export function settingsFromForm(form: SlateForm): TuiSettings {
     model: form.model,
     oddsSource: form.oddsSource,
     fresh: form.action === 'start' && form.fresh,
+    sports: normalizeLeagueIds(form.sports),
+    props: form.props,
     ...(isCalendarDay(form.oddsDay) ? { oddsDay: form.oddsDay } : {}),
     ...(form.snapshot ? { snapshot: form.snapshot } : {}),
     ...(isCalendarDay(form.compareDay) ? { compareDay: form.compareDay } : {}),
@@ -145,6 +156,9 @@ export function commandPreview(form: SlateForm, envSource: string) {
   } else if (form.dateMode === 'day' && form.day) parts.push(form.day);
   parts.push(`model=${form.model}`);
   if (form.risk !== defaultRisk()) parts.push(`risk=${form.risk}`);
+  const sports = collapsedSportsParam(form.sports);
+  if (sports) parts.push(`sports=${sports}`);
+  if (!form.props) parts.push('props=off');
   if (form.action === 'start' && form.fresh) parts.push('--fresh');
   const command = `npm run slate -- ${parts.join(' ')}`;
   return form.oddsSource === envSource ? command : `ODDS_SOURCE=${form.oddsSource} ${command}`;
@@ -158,6 +172,7 @@ export function formIssues(form: SlateForm, ctx: FormContext) {
     if (!Number.isInteger(form.risk) || form.risk < 0 || form.risk > ctx.riskMax) {
       issues.push(`Risk must be a whole number from 0 to ${ctx.riskMax}.`);
     }
+    if (!form.sports?.length) issues.push('Pick at least one sport league to run.');
   }
   if (form.action === 'start') {
     if (form.oddsSource === 'the-odds-api')
@@ -231,6 +246,17 @@ export function applyPrefill(form: SlateForm, argv: string[]): { form: SlateForm
         return { form, error: `risk=${raw || '(empty)'} ignored: whole number 0 to ${max}.` };
       }
       next.risk = value;
+      continue;
+    }
+    const sportsArg = /^(?:--)?sports=(.*)$/.exec(arg);
+    if (sportsArg) {
+      // readStartArgs above already rejected an unknown or empty id.
+      next.sports = normalizeLeagueIds((sportsArg[1] ?? '').split(','));
+      continue;
+    }
+    const propsArg = /^(?:--)?props=(.*)$/.exec(arg);
+    if (propsArg) {
+      next.props = false;
       continue;
     }
     if (isCalendarDay(arg)) {

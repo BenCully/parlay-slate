@@ -1,4 +1,4 @@
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { requireRunKeys, resetDecisionBreaker, selectDecisionModel } from '../decisions/judge.js';
 import { resetTelemetry, telemetryAggregate, telemetrySummaryText } from '../decisions/telemetry.js';
@@ -6,13 +6,14 @@ import { resetEvidenceCaches } from '../espn/runtime.js';
 import { oddsSource, setOddsFresh, setOddsReplay } from '../odds/cache.js';
 import { resetBookReads } from '../odds/direct.js';
 import { scrubError } from '../scripts/scrub.js';
-import { saveDecisionSnapshot, writeAtomic } from '../scripts/snapshot.js';
+import { mergeScopedSnapshot, saveDecisionSnapshot, writeAtomic } from '../scripts/snapshot.js';
+import { loadSavedSlate } from '../shared/legacy.js';
 import { type GatePolicy, resolveRiskPolicy, riskBlockOf } from '../shared/risk.js';
 import type { SavedBoard, SavedLeague, SavedSlate, SavedSport } from '../shared/saved-slate.js';
 import { type BuiltBoard, buildBoard } from '../slate/board/index.js';
 import { flushTimingLog, resetTiming, setTimingContext, timed, timingSportTotals } from '../slate/timing.js';
 import { todayEastern } from '../slate/window.js';
-import { type LeagueDef, SPORTS, type Sport } from '../sports/index.js';
+import { isKnownScopeLeague, type LeagueDef, SPORTS, type Sport } from '../sports/index.js';
 import type { RunContext, RunOutcome, RunScope, ValidatedRunOptions } from './context.js';
 import { deleteEnv, envIs, envRaw, setEnv } from './env.js';
 import { beginEvidenceCapture, type EvidenceLine, takeEvidenceCapture } from './evidence-sink.js';
@@ -36,6 +37,37 @@ function gamesOf(board: BuiltBoard): SavedBoard {
     ...(typeof board.cached === 'boolean' ? { cached: board.cached } : {}),
     ...(board.sourceCoverage ? { sourceCoverage: board.sourceCoverage } : {}),
   };
+}
+
+/** Reject a scoped league this build does not know. The web worker already
+ *  checks its request (server `normalizeRequest`); this is the same door for
+ *  every other caller, and it runs before any key check or network read. */
+function assertKnownScope(scope: RunScope) {
+  if (scope.type !== 'leagues') return;
+  for (const league of scope.leagues) {
+    if (!isKnownScopeLeague(league.sport, league.league))
+      throw new Error(`Unknown league ${league.sport} / ${league.league} in the run scope.`);
+  }
+}
+
+/** The pre-execution scope line (R20). Candidate counts for a model-work
+ *  estimate only exist inside a board build, after prices and briefs, so the
+ *  scope is listed here and no request estimate is printed at this seam. */
+function scopeLine(scope: RunScope, includeProps: boolean) {
+  const sports =
+    scope.type === 'all' ? 'All sports' : scope.leagues.map((league) => `${league.sport}/${league.league}`).join(', ');
+  return `Scope: ${sports}. Props: ${includeProps ? 'on' : 'off (Games only)'}.`;
+}
+
+/** Read the previous snapshot for this day and model, when one can be read. */
+async function previousSnapshot(dir: string, label: string, model: string): Promise<SavedSlate | undefined> {
+  try {
+    const body = await readFile(join(dir, `${label}-${model}.json`), 'utf8');
+    const loaded = loadSavedSlate(JSON.parse(body) as unknown);
+    return loaded.ok ? loaded.slate : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function wanted(scope: RunScope, sport: string, league: string) {
@@ -135,6 +167,8 @@ function currentSlate(
     model: options.model,
     risk: riskBlockOf(policy),
     ...(usageSummary.requests || usageSummary.cacheHits ? { usageSummary } : {}),
+    // Only a scoped run records its scope, so a full save stays as it was (R20).
+    ...(options.scope.type === 'leagues' ? { scope: options.scope } : {}),
     oddsSource: source,
     ...(oddsAt ? { oddsAt } : {}),
     ...(options.oddsDay ? { oddsDay: options.oddsDay } : {}),
@@ -170,6 +204,7 @@ async function writeJson(path: string, value: unknown) {
  * Walk the sports and save the boards. Does not open a screen, set an exit code, or own the process lock.
  */
 export async function executeSlate(options: ValidatedRunOptions, context: RunContext): Promise<RunOutcome> {
+  assertKnownScope(options.scope);
   const previousSource = envRaw('ODDS_SOURCE');
   const sourceSet = options.source !== '';
   if (sourceSet) setEnv('ODDS_SOURCE', options.source);
@@ -242,6 +277,7 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
         : `Decisions: ${chosen}.`,
       { stage: 'starting' },
     );
+    info(scopeLine(options.scope, options.includeProps), { stage: 'starting' });
     const label = options.oddsDay ?? options.day ?? todayEastern();
     setTimingContext({ day: label });
     for (const sport of SPORTS) {
@@ -312,13 +348,21 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
     const status = failed ? 'partial' : 'succeeded';
     const saved = currentSlate(sports, options, context.runId, startedAt, status, source, policy);
     await remember(status);
+    // A scoped save keeps the sports and leagues it skipped from the previous
+    // snapshot for this day and model, marked with their origin (R20). The
+    // checkpoint above stays this run's own boards.
+    const previous =
+      saved.scope?.type === 'leagues'
+        ? await previousSnapshot(context.paths.snapshots, label, saved.model ?? 'jev')
+        : undefined;
+    const merged = previous ? mergeScopedSnapshot(previous, saved) : saved;
     const { path, archived } = await timed('snapshot', 'run', () =>
-      saveDecisionSnapshot(context.paths.snapshots, label, saved.model ?? 'jev', saved),
+      saveDecisionSnapshot(context.paths.snapshots, label, merged.model ?? 'jev', merged),
     );
     if (archived) console.log(`Archived ${archived}`);
     console.log(`Saved ${path}`);
     info('Snapshot saved.', { stage: 'finished' });
-    return { status, slate: saved, message: '', problems };
+    return { status, slate: merged, message: '', problems };
   } catch (error) {
     if (!isCancelled(error)) throw error;
     const message = 'The run was cancelled. Completed boards were kept.';

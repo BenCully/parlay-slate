@@ -15,6 +15,8 @@ async function direct(args: string[]) {
     odds: parsed.odds,
     fresh: parsed.fresh,
     risk: parsed.risk,
+    ...(parsed.sports ? { sports: parsed.sports } : {}),
+    ...(parsed.props != null ? { props: parsed.props } : {}),
   });
 }
 

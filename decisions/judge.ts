@@ -24,6 +24,7 @@ import { assertRiskAllowed } from '../core/risk-env.js';
 import { isTailnetAddress } from '../intelligence/url-guard.js';
 import { scrubText } from '../scripts/scrub.js';
 import { isCalendarDay } from '../slate/window.js';
+import { parseSportsArg } from '../sports/index.js';
 import { recordProviderRequest } from './telemetry.js';
 
 function noRedirect(input: string, init?: RequestInit) {
@@ -125,6 +126,8 @@ export function readStartArgs(argv: string[]) {
   let odds: string | undefined;
   let fresh = false;
   let risk: number | undefined;
+  let sports: string[] | undefined;
+  let props: false | undefined;
   const positional: string[] = [];
   for (const arg of argv) {
     if (arg === '--') continue;
@@ -144,6 +147,21 @@ export function readStartArgs(argv: string[]) {
       if (!odds) throw new Error('odds= needs a YYYY-MM-DD day, the Eastern day the prices were saved.');
       continue;
     }
+    const sportsArg = /^(?:--)?sports=(.*)$/.exec(arg);
+    if (sportsArg) {
+      // Throws before any key, lock, or network step (R20), naming the valid ids.
+      sports = parseSportsArg(sportsArg[1] ?? '');
+      continue;
+    }
+    const propsArg = /^(?:--)?props=(.*)$/.exec(arg);
+    if (propsArg) {
+      const value = (propsArg[1] ?? '').trim().toLowerCase();
+      if (!value) throw new Error('props= needs off for a Games-only run. The only valid value is props=off.');
+      if (value !== 'off')
+        throw new Error(`Unknown props value "${(propsArg[1] ?? '').trim()}". Use props=off for a Games-only run.`);
+      props = false;
+      continue;
+    }
     const riskArg = /^(?:--)?risk=(.*)$/.exec(arg);
     if (riskArg) {
       const text = (riskArg[1] ?? '').trim();
@@ -155,7 +173,8 @@ export function readStartArgs(argv: string[]) {
       risk = value;
       continue;
     }
-    if (arg.startsWith('--')) throw new Error(`Unknown option "${arg}". Use --fresh, model=, odds=, or risk=.`);
+    if (arg.startsWith('--'))
+      throw new Error(`Unknown option "${arg}". Use --fresh, model=, odds=, risk=, sports=, or props=.`);
     positional.push(arg);
   }
   const dates = positional.filter((arg) => !arg.endsWith('.json'));
@@ -166,7 +185,15 @@ export function readStartArgs(argv: string[]) {
   }
   if (odds && fresh) throw new Error('odds= reads saved prices only. Leave off --fresh.');
   if (odds && dates[0]) throw new Error('Pass a slate date or odds=YYYY-MM-DD, not both.');
-  return { day: dates[0], model, odds, fresh, ...(risk != null ? { risk } : {}) };
+  return {
+    day: dates[0],
+    model,
+    odds,
+    fresh,
+    ...(risk != null ? { risk } : {}),
+    ...(sports ? { sports } : {}),
+    ...(props != null ? { props } : {}),
+  };
 }
 
 /** `autojev` is tail-jev. An unknown name returns null and does not change the active model. */

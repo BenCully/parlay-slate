@@ -7,17 +7,18 @@
 //      npm run slate -- odds=2026-11-15 model=jev prices saved that Eastern day, no live fetch
 // npm start with those same arguments does this too. Bare npm start opens the launcher.
 import { randomBytes } from 'node:crypto';
+import { envValue } from '../core/env.js';
 import { assertNetworkAllowed } from '../core/network.js';
-import { executeSlate, type RunOutcome } from '../core/run.js';
 import { resolveDataPaths } from '../core/paths.js';
 import { assertRiskAllowed, defaultRisk } from '../core/risk-env.js';
-import { readStartArgs, requireRunKeys, selectDecisionModel, normalizeModelName } from '../decisions/judge.js';
+import { executeSlate, type RunOutcome } from '../core/run.js';
+import { normalizeModelName, readStartArgs, requireRunKeys, selectDecisionModel } from '../decisions/judge.js';
+import { scopeFromSportIds } from '../sports/index.js';
 import { showSlate } from '../ui/screen.js';
 import type { ScreenClose } from '../ui/term.js';
 import { isDirectRun } from './entry.js';
 import { acquireRunLock } from './lock.js';
 import { scrubError } from './scrub.js';
-import { envValue } from '../core/env.js';
 
 export type RunSlateOptions = {
   day?: string;
@@ -26,6 +27,10 @@ export type RunSlateOptions = {
   fresh?: boolean;
   /** The risk level chosen by this run request. Omitted runs use the default risk. */
   risk?: number;
+  /** Sport and league ids to run (`sports=`). Omitted runs every sport. */
+  sports?: string[];
+  /** False runs Games only, with no Props odds, rosters, or verify calls. Default true. */
+  props?: boolean;
   /** Sets ODDS_SOURCE for this run only, then restores the previous value. */
   source?: string;
   /** Cancels the run from outside the signal handlers; tests use this. */
@@ -49,6 +54,9 @@ export function slateRunResult(outcome: RunOutcome, close: ScreenClose = 'quit')
 
 export async function runSlate(options: RunSlateOptions = {}): Promise<SlateRunResult> {
   const paths = resolveDataPaths();
+  // Validate the scope first: an unknown id fails before keys, lock, or network (R20).
+  const scope = options.sports ? scopeFromSportIds(options.sports) : { type: 'all' as const };
+  const includeProps = options.props !== false;
   const model = normalizeModelName(options.model ?? 'jev') ?? selectDecisionModel(options.model ?? 'jev');
   // A live run under PARLAY_OFFLINE=1 fails here, before any network call.
   // An odds= replay reads only saved prices; its decision calls still hit
@@ -87,8 +95,8 @@ export async function runSlate(options: RunSlateOptions = {}): Promise<SlateRunR
         ...(options.odds ? { oddsDay: options.odds } : {}),
         model,
         source: options.source ?? (envValue('ODDS_SOURCE') || 'books'),
-        scope: { type: 'all' },
-        includeProps: true,
+        scope,
+        includeProps,
         fresh: Boolean(options.fresh),
         risk: requestedRisk,
       },
@@ -137,6 +145,8 @@ if (isDirectRun(import.meta.url)) {
     odds: args.odds,
     fresh: args.fresh,
     risk: args.risk,
+    ...(args.sports ? { sports: args.sports } : {}),
+    ...(args.props != null ? { props: args.props } : {}),
   }).catch((error) => {
     console.error(scrubError(error, 'The slate failed.'));
     process.exit(1);

@@ -1,8 +1,8 @@
 import { oddsSourceLabel } from '../odds/cache.js';
+import { rowsHaveDate, type SavedBoard, type SavedSlate, sportsOf } from '../shared/saved-slate.js';
 import { easternDay } from '../slate/window.js';
 import { SPORTS } from '../sports/index.js';
-import { rowsHaveDate, sportsOf, type SavedBoard, type SavedSlate } from '../shared/saved-slate.js';
-import { headerText, presentScreen, renderTable, wrapParagraph, type ScreenPage } from './table.js';
+import { headerText, presentScreen, renderTable, type ScreenPage, wrapParagraph } from './table.js';
 
 export type {
   SavedBoard,
@@ -80,6 +80,24 @@ function propsPage(props: SavedBoard | undefined): ScreenPage {
   return { label: 'Props', render: (width) => renderProps(props, width) };
 }
 
+type OriginMark = { fromSavedAt?: string; fromRunId?: string };
+
+/** A retained section of a scoped save names the run that built it (R20), so
+ *  an older board never reads as part of the run that kept it. */
+function withOrigin(page: ScreenPage, mark: OriginMark | undefined): ScreenPage {
+  if (!mark?.fromSavedAt) return page;
+  const render = page.render;
+  const at = mark.fromSavedAt;
+  return {
+    ...page,
+    render: (width: number) => [
+      ...wrapParagraph(`From an earlier run (saved ${at}).`, width),
+      '',
+      ...(render?.(width) ?? []),
+    ],
+  };
+}
+
 const sportShort: Record<string, string> = {
   Football: 'FB',
   Soccer: 'Soc',
@@ -154,7 +172,10 @@ function slatePagesBase(saved: SavedSlate): ScreenPage[] {
         children: sport.leagues.map((league) => ({
           label: league.label,
           short: league.short,
-          children: [gamesPage(league.games), propsPage(league.props)],
+          children: [
+            withOrigin(gamesPage(league.games), league.fromSavedAt ? league : sport),
+            withOrigin(propsPage(league.props), league.fromSavedAt ? league : sport),
+          ],
         })),
       };
     }
@@ -162,8 +183,8 @@ function slatePagesBase(saved: SavedSlate): ScreenPage[] {
       label: sport.label,
       short,
       children: [
-        gamesPage(sport.games ?? { title: sport.label, groups: [], note: 'No games in this save.' }),
-        propsPage(sport.props),
+        withOrigin(gamesPage(sport.games ?? { title: sport.label, groups: [], note: 'No games in this save.' }), sport),
+        withOrigin(propsPage(sport.props), sport),
       ],
     };
   });

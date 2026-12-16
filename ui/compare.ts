@@ -1,16 +1,16 @@
 // Side-by-side decisions from two saved slates. No network calls.
 import { decisionKeyOf } from '../shared/legacy.js';
-import { presentScreen, renderTable, wrapParagraph, type ScreenPage } from './table.js';
 import {
   rowsHaveDate,
-  savedOddsDate,
-  savedOddsLabel,
-  sportsOf,
   type SavedBoard,
   type SavedLeague,
   type SavedSlate,
   type SavedSport,
+  savedOddsDate,
+  savedOddsLabel,
+  sportsOf,
 } from './screen.js';
+import { presentScreen, renderTable, type ScreenPage, wrapParagraph } from './table.js';
 
 const sportShort: Record<string, string> = {
   Football: 'FB',
@@ -299,7 +299,13 @@ function riskText(saved: SavedSlate) {
 
 function stamp(saved: SavedSlate, name: string) {
   const odds = saved.oddsDay ? `, odds saved ${saved.oddsDay}` : '';
-  return `${name} ${saved.savedAt}${odds} · ${riskText(saved)}`;
+  // A scoped save is not a full run beside a full one (R20): name its scope so
+  // retained sections from an earlier run do not read as fresh decisions.
+  const scope =
+    saved.scope?.type === 'leagues'
+      ? ` · scoped: ${saved.scope.leagues.map((league) => league.league).join(', ')}`
+      : '';
+  return `${name} ${saved.savedAt}${odds} · ${riskText(saved)}${scope}`;
 }
 
 function notes(left: SavedBoard | undefined, right: SavedBoard | undefined, width: number) {
