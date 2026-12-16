@@ -89,7 +89,7 @@ not run from here.
 | `npm run test:api` | 26 pass, ~11 s | 26 pass |
 | `npm run typecheck` | pass, ~1 s | pass (stricter: `noUncheckedIndexedAccess` etc.) |
 | `npm run test:web` | 287 pass, ~7 s | 287 pass |
-| `npm run build:web` | pass | pass; gzip main 132,747 B (was 132,810 B) |
+| `npm run build:web` | pass | pass; gzip main 132,733 B (was 132,810 B; 132,747 B at branch completion, re-measured on current main 2026-12-16) |
 | `npm run test:e2e` | not run (ports held) | 16/16 pass |
 | `npm run check` | did not exist | green in ~35 s (<= 45 s budget) |
 | `npm run check:full` | did not exist | green locally in ~69 s; green in clean container |
