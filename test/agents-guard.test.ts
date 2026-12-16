@@ -46,6 +46,16 @@ test('root AGENTS.md fits the size budget and keeps the preserved sentence', () 
   assert.ok(lineCount(text) <= 150, `root AGENTS.md has ${lineCount(text)} lines (max 150)`);
   assert.ok(bytes <= 16 * 1024, `root AGENTS.md is ${bytes} bytes (max 16384)`);
   assert.ok(text.includes(PRESERVED), 'preserved paid-run sentence is missing or altered in root AGENTS.md');
+  // Load-bearing risk rules that must not be lost in a future slimming pass.
+  for (const needle of [
+    '| 100 | 0.50 | 0.50 | 12 | 0.70 | 2-4 | 20 | 3 |',
+    '2 legs only below 20',
+    'fixed 0.80 take bar',
+    'to force a ticket or make a check pass',
+    'defaults to 50 and `PARLAY_RISK_MAX` to',
+  ]) {
+    assert.ok(text.includes(needle), `root AGENTS.md is missing: ${needle}`);
+  }
 });
 
 test('every AGENTS.md keeps lines short and the root-to-leaf chain under 24 KiB', () => {

@@ -11,7 +11,7 @@ Update this file in the same turn as the work, before starting the next item.
 - One item at a time. The next open row stays `Todo`.
 - Do not delete an open note. Move a finished note into that row or into the log.
 - Add one log line for each item that lands.
-- A status edit here does not get a changelog entry. A visual change still gets `changelog.md`.
+- A status edit here does not get a changelog entry. A visual change still gets `CHANGELOG.md`.
 
 ## Standard
 
@@ -101,7 +101,7 @@ Browse with the watch-chrome skill, in its own window, on the same saved run. De
 
 Hover the rail, a sport tab, a row, a crest, a card, a field, and the mint button. The rim should be obvious in a still shot taken while the pointer is on the control. Then set Motion to Reduced and confirm the room light and the rim do not travel.
 
-Confirm a long matchup still stays off the badge, the dialog still scrolls to the end of a comment, and no word leaves its pane. Run `npm run test:web` and `npm run typecheck` if CSS or components change. A visual change gets `changelog.md`. A status edit in this file does not.
+Confirm a long matchup still stays off the badge, the dialog still scrolls to the end of a comment, and no word leaves its pane. Run `npm run test:web` and `npm run typecheck` if CSS or components change. A visual change gets `CHANGELOG.md`. A status edit in this file does not.
 
 ## Log
 

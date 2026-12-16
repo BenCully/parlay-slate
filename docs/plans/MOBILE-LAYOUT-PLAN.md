@@ -438,106 +438,80 @@ Both:
 
 Rail clipped to `Co`. Counts beside New run. Empty 3D well.
 
-![Slate header on an iPhone width](screenshots/mobile/01-slate-top.png)
 
 Sport row clipped after Hockey. Games, Props, and Tickets fit.
 
-![Slate tabs](screenshots/mobile/02-slate-board.png)
 
 Matchup and price share a card.
 
-![Soccer cards](screenshots/mobile/04-slate-bottom.png)
 
 Filter controls wrap into an uneven grid.
 
-![Parlay intelligence](screenshots/mobile/05-intelligence.png)
 
 Delete squeezes the slip headline.
 
-![Recent slips](screenshots/mobile/06-intelligence-list.png)
 
 Open is a blue underlined link. The run id is a raw string.
 
-![Runs](screenshots/mobile/08-runs.png)
 
 Odds keys as pills. Replay is already a button.
 
-![Saved odds](screenshots/mobile/14-saved-odds.png)
 
 Device Hub, iPhone 16 Pro, portrait. The page starts under the black status band. Safari's address bar covers the search field.
 
-![Portrait on the iPhone 16 Pro](screenshots/mobile/sim-portrait-slate.png)
 
 Device Hub, Landscape Left. The rail fits. The 3D well fills the rest of the screen, and the home indicator sits on that well.
 
-![Landscape on the iPhone 16 Pro](screenshots/mobile/sim-land-slate.png)
 
 Chrome, iPhone 14 landscape. Pause fits. The board is still below the well.
 
-![iPhone 14 landscape header](screenshots/mobile/land14-slate.png)
 
 Chrome, iPhone SE landscape. Pause is clipped.
 
-![Small phone landscape](screenshots/mobile/land-se-slate.png)
 
 Load slip sits beside the field. The book chips are cut off.
 
-![Parlay intelligence in landscape](screenshots/mobile/land14-intel.png)
 
 Open is still below the first run card.
 
-![Runs in landscape](screenshots/mobile/land14-runs.png)
 
 iPad (A16) portrait. The rail fits, including Pause. The empty 3D well is a wide band. The table is readable.
 
-![iPad portrait, Premier League](screenshots/mobile/ipad-portrait-soccer.png)
 
 Long NCAA names wrap inside the selection cell.
 
-![iPad portrait, NCAA](screenshots/mobile/ipad-portrait-ncaa.png)
 
 Compare does not fill the screen, so the rail stretches and the links sit in the middle of an empty card.
 
-![iPad portrait, Compare](screenshots/mobile/ipad-portrait-compare.png)
 
 Open is a blue underlined link, one thin row across the card.
 
-![iPad portrait, Runs](screenshots/mobile/ipad-portrait-runs.png)
 
 Pills still show the odds keys. Replay is a button.
 
-![iPad portrait, Saved odds](screenshots/mobile/ipad-portrait-odds.png)
 
 The detail sheet fills the portrait web view. The facts end and the rest is empty. This shot is the 820×1094 layout viewport, without Safari's chrome.
 
-![iPad portrait width, game detail](screenshots/mobile/ipad-portrait-dialog.png)
 
 iPad (A16) landscape in Device Hub. The sidebar is on. Odds day and Saved ellipsize. Pause is below the web view. The games are below this screen.
 
-![iPad landscape, Premier League](screenshots/mobile/ipad-land-soccer.png)
 
 Landscape Compare uses the sidebar. Pause is not on the screen. The two selects fit.
 
-![iPad landscape, Compare](screenshots/mobile/ipad-land-compare.png)
 
 ## After
 
 Phone portrait on the iPhone 18 Pro. The rail wraps, Pause is on the second row, and the sports sit in two rows. New run is full width. The 3D slot is the preview button.
 
-![Phone portrait after the rail wrap](screenshots/mobile/after-sim-phone-portrait.png)
 
 Phone landscape, 750×340. One rail row, including Pause. The sport row is on the first screen.
 
-![Phone landscape first screen](screenshots/mobile/after-phone-landscape-first.png)
 
 iPad portrait Compare. The sidebar is a column. Pause sits above the home indicator. The two selects stay on one row.
 
-![iPad portrait Compare](screenshots/mobile/after-sim-ipad-compare.png)
 
 iPad portrait width, game detail. The dialog is a centered card. Close stays in the head. The body scrolls.
 
-![iPad portrait dialog](screenshots/mobile/after-ipad-portrait-dialog.png)
 
 iPad landscape in Device Hub. Pause is in the sidebar. The odds day and the saved time are fully visible. Sunderland is on the first screen.
 
-![iPad landscape sidebar and first game](screenshots/mobile/after-sim-ipad-landscape.png)

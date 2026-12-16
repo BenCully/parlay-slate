@@ -10,7 +10,7 @@ The pictures in this manual are saved slates, opened with `npm run view` and `np
 
 ## Install
 
-You need Node.js 22.23.4 or newer.
+You need Node.js 26 or newer (`nvm use` reads `.nvmrc`).
 
 ```bash
 cd parlay-slate

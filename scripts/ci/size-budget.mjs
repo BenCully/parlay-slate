@@ -1,14 +1,12 @@
 // File-size budget (Phase 4 of docs/plans/agent-friendly-repo-plan.md):
 // files should fit one read. Source files warn over 600 lines and fail
 // over 900; test files fail over 1,500; any code line over 400 chars
-// fails. Allow-listed files warn instead of failing and must be gone by
-// their removal phase (Phase 5 splits the current offenders).
+// fails. The allow-list is empty (Phase 5 split the offenders); a new
+// entry must name the phase that removes it.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-const ALLOW = new Map([
-  ['odds/fanduel.ts', 'Phase 5'],
-]);
+const ALLOW = new Map([]);
 
 const SKIP = new Set(['node_modules', '.git', 'build', 'runs', 'snapshots', 'odds-cache', 'espn-cache', 'local-scratch', 'test-results']);
 const root = process.cwd();

@@ -4,7 +4,7 @@ Parlay Slate can run in a local browser. The terminal launcher still works. The 
 
 ## Start
 
-From the repository, with Node 22.23.4 or newer:
+From the repository, with Node 26 or newer (`nvm use` reads `.nvmrc`):
 
 ```bash
 npm install

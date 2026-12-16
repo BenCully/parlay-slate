@@ -25,29 +25,21 @@ Chrome, automated, on `http://127.0.0.1:5173/parlay-intelligence`, at 1440×900 
 
 Pasted, then Reading FanDuel.
 
-![Share link pasted](screenshots/fx2-01-pasted-1440.png)
 
-![Reading FanDuel](screenshots/fx2-02-reading-1440.png)
 
 Loaded slip at 1440. Same game is named before Analyze. Edit leg stays closed.
 
-![Loaded Knicks at Bulls slip](screenshots/fx2-03-loaded-1440.png)
 
-![Bulls moneyline and Over 230.5](screenshots/fx2-04-legs-1440.png)
 
 Over unchecked. The combined price follows the Bulls leg.
 
-![Over unchecked](screenshots/fx2-05-unchecked-1440.png)
 
 The new row is FanDuel · 2 legs · Read. The earlier empty read is 2 selections · Unpriced.
 
-![Recent slips](screenshots/fx2-06-history-1440.png)
 
 Phone width. Paste another link is under the loaded line, and the rail fades after Runs.
 
-![Phone summary](screenshots/fx2-07-phone-390.png)
 
-![Phone legs](screenshots/fx2-08-phone-leg-390.png)
 
 Watched December 1, 2026, in Chrome, on the dev app at `http://127.0.0.1:5173/parlay-intelligence`, at 1440×900 and 390×844. Pasted `https://sportsbook.fanduel.com/addToBetslip?shareCode=FX2JVXT`. Did not press Analyze.
 

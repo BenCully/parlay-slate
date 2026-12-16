@@ -69,10 +69,10 @@ docs:
 - changed-files:
   - any-glob-to-any-file:
     - 'README.md'
-    - 'AGENTS.md'
-    - 'FUTURE-IDEAS.md'
-    - 'DIRECT-BOOKS.md'
-    - 'changelog.md'
+    - '**/AGENTS.md'
+    - 'docs/plans/FUTURE-IDEAS.md'
+    - 'docs/plans/DIRECT-BOOKS.md'
+    - 'CHANGELOG.md'
 
 dependencies:
 - changed-files:
