@@ -1,10 +1,12 @@
 // User-supplied share links are fetched on the local server. Every hop stays on an allowlisted book host.
+
+import type { LookupAddress } from 'node:dns';
 import dnsPromises from 'node:dns/promises';
 import https from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
-import type { LookupAddress } from 'node:dns';
+import { assertNetworkAllowed } from '../core/network.js';
+import { extractShareTarget, type SlipBook, stripTracking } from '../shared/share-link.js';
 import { fetchHostBook } from './resolvers/hosts.js';
-import { extractShareTarget, stripTracking, type SlipBook } from '../shared/share-link.js';
 
 const MAX_BYTES = 2 * 1024 * 1024;
 const MAX_HOPS = 5;
@@ -337,6 +339,10 @@ export async function guardedRequest(
   resolve: LookupFn = publicLookup,
   timeoutMs = 15_000,
 ): Promise<GuardedResponse> {
+  // https.request bypasses the fetch gate, so the production lookup path
+  // gates here. An injected lookup is the test seam (loopback servers),
+  // the same philosophy as a stubbed fetch in core/network.ts.
+  if (resolve === publicLookup) assertNetworkAllowed('odds');
   if (inFlight >= MAX_IN_FLIGHT) throw new ShareUrlError('Too many share reads are already running.');
   inFlight += 1;
   try {

@@ -2,6 +2,7 @@
 // Turn it on with ODDS_SOURCE=fanduel. It needs no Odds API key and spends no credits.
 // Games come from the content-managed page. Player props come from the facet search for that event.
 // Team names resolve to ESPN display names with no prompt. A miss keeps the FanDuel name.
+import { assertNetworkAllowed } from '../../core/network.js';
 import { linkedTimeout, rethrowIfStopped } from '../../core/progress.js';
 import { readEspnCache, writeEspnCache } from '../../espn/cache.js';
 import { aliasTarget, clubKey, matchKey, nameKey } from '../../espn/evidence.js';
@@ -237,6 +238,7 @@ export async function espnTeams(sport: FanDuelSport) {
   if (cached !== undefined) return teamsFrom(cached);
   let res: Response;
   try {
+    assertNetworkAllowed('espn');
     res = await fetch(url, { signal: linkedTimeout(ESPN_TIMEOUT_MS) });
   } catch (error) {
     rethrowIfStopped(error);

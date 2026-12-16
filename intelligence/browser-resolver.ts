@@ -2,6 +2,7 @@
 // The browser only opens allowlisted sportsbook hosts, blocks downloads and service workers, and stops at 12 seconds.
 import { access } from 'node:fs/promises';
 import { isIP } from 'node:net';
+import { assertNetworkAllowed } from '../core/network.js';
 import { fetchHostBook } from './resolvers/hosts.js';
 import { isPrivateAddress, publicLookup, ShareUrlError } from './url-guard.js';
 
@@ -126,6 +127,7 @@ async function captureSharePage(href: string): Promise<ShareCapture> {
 }
 
 export async function captureShareJson(href: string): Promise<unknown | null> {
+  assertNetworkAllowed('odds');
   const page = await captureSharePage(href);
   return page.json ?? (page.text ? page.text : null);
 }

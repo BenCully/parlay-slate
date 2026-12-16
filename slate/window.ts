@@ -1,3 +1,4 @@
+import { assertNetworkAllowed } from '../core/network.js';
 import { linkedTimeout, rethrowIfStopped } from '../core/progress.js';
 
 // Eastern slate windows. A sport picks the scoreboard and how far past the last kickoff to look.
@@ -146,6 +147,7 @@ export async function scoreboardEvents(url: string, failure: (status: number) =>
   };
   let res: Response;
   try {
+    assertNetworkAllowed('espn');
     res = await fetch(url, { signal: linkedTimeout(10_000) });
   } catch (error) {
     rethrowIfStopped(error);

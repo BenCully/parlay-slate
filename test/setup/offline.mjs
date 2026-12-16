@@ -9,6 +9,9 @@
 // - globalThis.fetch throws for any unstubbed non-loopback URL. Tests
 //   that stub fetch assign their stub first; loopback URLs (local API
 //   tests) pass through to the real fetch.
+// The trap wraps fetch only: curl subprocesses, https.request, and
+// browser capture are gated in code (core/network.ts call sites) and
+// pinned by test/network-gate.test.ts.
 import dns from 'node:dns';
 import dnsPromises from 'node:dns/promises';
 
@@ -50,7 +53,7 @@ function fetchUrl(input) {
   return input?.url ?? '';
 }
 function isLoopbackHost(host) {
-  return host === 'localhost' || host === '::1' || host.startsWith('127.');
+  return host === 'localhost' || host === '::1' || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host);
 }
 async function trappedFetch(input, init) {
   let host = '';

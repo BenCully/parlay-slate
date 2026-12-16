@@ -1,5 +1,6 @@
 // League table, expected goals, and unavailable players from FotMob's public web routes.
 // No key. A miss leaves the ESPN brief unchanged. The previous match lineup is not a projection.
+import { assertNetworkAllowed } from '../../core/network.js';
 import { linkedTimeout, rethrowIfStopped } from '../../core/progress.js';
 import { clubKey, type EvidenceLeg, type GameBrief } from '../../espn/evidence.js';
 import { registerEvidenceReset } from '../../espn/runtime.js';
@@ -63,6 +64,7 @@ function fotmobUrl(path: string, query: Record<string, string>) {
 async function fotmobGet(url: URL, label: string): Promise<any | null> {
   await gate();
   try {
+    assertNetworkAllowed('espn');
     const res = await fetch(url, {
       headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
       redirect: 'manual',

@@ -1,3 +1,4 @@
+import { assertNetworkAllowed, OfflineError } from '../core/network.js';
 import { linkedTimeout, rethrowIfStopped } from '../core/progress.js';
 import { aliasForKey, aliasTarget, canonName, clubKey, matchKey, nameKey } from '../shared/names.js';
 import { readEspnCache, writeEspnCache } from './cache.js';
@@ -168,6 +169,7 @@ function logoHref(logos: unknown): string | null {
 const ESPN_TIMEOUT_MS = 10_000;
 
 function espnFailure(error: unknown, path: string) {
+  if (error instanceof OfflineError) return error.message;
   const name = error instanceof Error ? error.name : '';
   if (name === 'TimeoutError' || name === 'AbortError') return `ESPN ${path} timed out.`;
   if (error instanceof Error && error.message.startsWith('ESPN ')) return error.message;
@@ -196,9 +198,11 @@ function buildClient(base: string, style: EvidenceStyle) {
     if (cached !== undefined) return cached;
     let res: Response;
     try {
+      assertNetworkAllowed('espn');
       res = await fetch(url, { signal: linkedTimeout(ESPN_TIMEOUT_MS) });
     } catch (error) {
       rethrowIfStopped(error);
+      if (error instanceof OfflineError) throw error;
       throw new Error(espnFailure(error, path));
     }
     if (!res.ok) throw new Error(`ESPN ${path} returned ${res.status}`);

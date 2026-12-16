@@ -2,6 +2,7 @@
 // Node fetch is blocked by the edge, so these calls use curl HTTP/1.1, the same way BetMGM does.
 // Selection ids are wider than a JS number, so the body is quoted before it is parsed. Prices come from the root ladder.
 import { execFile } from 'node:child_process';
+import { assertNetworkAllowed } from '../core/network.js';
 import { rethrowIfStopped, runSignal } from '../core/progress.js';
 import { BROWSER } from './http.js';
 
@@ -325,6 +326,8 @@ export type HardRockRead = { rows: HardRockSelection[]; answered: boolean };
 /** Look up selection ids on the public offer. `answered` is false when every state channel was blocked. */
 export async function fetchHardRockSelections(ids: string[]): Promise<HardRockRead> {
   if (!ids.length) return { rows: [], answered: true };
+  // Before the try below: its catch swallows errors into a partial read.
+  assertNetworkAllowed('odds');
   const wanted = new Set(ids);
   const found = new Map<string, HardRockSelection>();
   let answered = false;

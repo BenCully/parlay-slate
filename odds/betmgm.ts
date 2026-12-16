@@ -3,12 +3,13 @@
 // Node fetch is blocked on the fixtures host from this machine, so those calls use curl HTTP/1.1.
 // Do not print the command or the access id. A non-200 stops. There is no paid fallback.
 import { execFile } from 'node:child_process';
+import { envRaw } from '../core/env.js';
+import { assertNetworkAllowed } from '../core/network.js';
 import { rethrowIfStopped, runSignal } from '../core/progress.js';
 import { bookEventId, decodedEventId, placeholderEvent } from './direct.js';
-import { pickBalanced, teamResolver, type LineQuote } from './fanduel/index.js';
-import { americanPrice, BookError, fetchJson, inWindow, mapPool, textValue, BROWSER } from './http.js';
-import { bookEvent, outcome, type Market, type Outcome } from './shape.js';
-import { envRaw } from '../core/env.js';
+import { type LineQuote, pickBalanced, teamResolver } from './fanduel/index.js';
+import { americanPrice, BookError, BROWSER, fetchJson, inWindow, mapPool, textValue } from './http.js';
+import { bookEvent, type Market, type Outcome, outcome } from './shape.js';
 
 const CONFIG = 'https://www.il.betmgm.com/en/api/clientconfig?browserUrl=http%3A%2F%2Fwww.il.betmgm.com%2Fen%2Fsports';
 
@@ -207,6 +208,9 @@ function runCurl(args: string[], input: string): Promise<string> {
 }
 
 async function curlJson(url: string): Promise<unknown> {
+  // Curl escapes the fetch gate and the test preload trap, so it gates here.
+  // A cached session must not skip this (clientConfig returns it directly).
+  assertNetworkAllowed('odds');
   let stdout = '';
   try {
     stdout = await runCurl(

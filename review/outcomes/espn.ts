@@ -1,3 +1,4 @@
+import { assertNetworkAllowed } from '../../core/network.js';
 import { scrubError } from '../../scripts/scrub.js';
 import { mapPool } from '../../slate/pool.js';
 import { SPORTS } from '../../sports/index.js';
@@ -49,6 +50,7 @@ async function espnGet(url: string, signal: AbortSignal) {
     const timeout = AbortSignal.timeout(10_000);
     const linked = AbortSignal.any([signal, timeout]);
     try {
+      assertNetworkAllowed('espn');
       const response = await fetch(url, { signal: linked });
       if (response.status >= 500 && attempt < 2) {
         await delay(attempt);

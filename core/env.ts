@@ -153,7 +153,12 @@ export const ENV_REGISTRY = [
   {
     name: 'PARLAY_OFFLINE_ESPN',
     group: 'runtime',
-    description: 'Set to 1 to also block ESPN reads under PARLAY_OFFLINE.',
+    description: 'Set to 1 to block free-evidence reads (ESPN/FotMob) in code (core/network.ts).',
+  },
+  {
+    name: 'PARLAY_SLATE_NO_ANIM',
+    group: 'runtime',
+    description: 'Set to anything but 0 to hold the launcher logo still instead of animating it.',
   },
   {
     name: 'ESPN_CACHE_DIR',
@@ -246,7 +251,7 @@ export function deleteEnv(name: EnvName): void {
   delete process.env[name];
 }
 
-/** Whole-env snapshot for the few call sites that pass/spread the env object. */
+/** Whole-env copy for the few call sites that pass/spread the env object. */
 export function envSnapshot(): NodeJS.ProcessEnv {
-  return process.env;
+  return { ...process.env };
 }

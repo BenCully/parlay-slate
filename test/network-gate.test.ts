@@ -40,6 +40,23 @@ const PATTERNS: Record<string, Record<string, string>> = {
   'createClient(': {
     'decisions/judge.ts': 'inside jevCall, gated immediately before construction',
   },
+  // Curl subprocesses bypass fetch entirely (gate and preload trap), so the
+  // two curl callers must gate at their entry points.
+  'execFile(': {
+    'odds/betmgm.ts': 'curlJson gates before spawning curl (cached session included)',
+    'odds/hardrock.ts': 'fetchHardRockSelections gates before any curl',
+  },
+  'https.request': {
+    'intelligence/url-guard.ts': 'guardedRequest gates on the production lookup path',
+  },
+  captureShareJson: {
+    'intelligence/browser-resolver.ts': 'gates at entry before opening a browser',
+    'intelligence/resolvers/index.ts': 'default capture delegates to the gated captureShareJson',
+  },
+  hardrocksportsbook: {
+    'odds/hardrock.ts': 'fetchHardRockSelections gates before any curl',
+    'shared/share-link.ts': 'host parsing only; fetches gate in url-guard',
+  },
 };
 
 function sourceFiles(): string[] {
@@ -49,7 +66,7 @@ function sourceFiles(): string[] {
       if (entry.name === 'node_modules') continue;
       const path = join(dir, entry.name);
       if (entry.isDirectory()) walk(path);
-      else if (/\.tsx?$/.test(entry.name)) out.push(path);
+      else if (/\.(tsx?|mjs)$/.test(entry.name)) out.push(path);
     }
   };
   for (const dir of SRC_DIRS) walk(dir);
@@ -80,6 +97,13 @@ test('paid endpoints appear only in allow-listed, gated files', () => {
     ['intelligence/judge.ts', "assertNetworkAllowed('autojev')"],
     ['odds/http.ts', "assertNetworkAllowed('odds')"],
     ['odds/draftkings.ts', "assertNetworkAllowed('odds')"],
+    ['odds/betmgm.ts', "assertNetworkAllowed('odds')"],
+    ['odds/hardrock.ts', "assertNetworkAllowed('odds')"],
+    ['intelligence/url-guard.ts', "assertNetworkAllowed('odds')"],
+    ['intelligence/browser-resolver.ts', "assertNetworkAllowed('odds')"],
+    ['core/run.ts', 'assertNetworkAllowed('],
+    ['server/jobs.ts', "'PARLAY_OFFLINE'"],
+    ['espn/evidence.ts', "assertNetworkAllowed('espn')"],
     ['slate/board/legs.ts', 'oddsGet('],
     ['props/board.ts', 'oddsGet('],
   ];

@@ -6,6 +6,31 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-15T23:01:47-06:00
+
+PR #38 review fix: close the offline-gate bypasses found in review. The
+curl subprocess paths now gate at their entry points (`odds/hardrock.ts`
+`fetchHardRockSelections` before its error-swallowing try, `odds/betmgm.ts`
+`curlJson` so a cached session cannot skip the gate); share-link fetches
+gate in `guardedRequest` (production lookup path; an injected lookup stays
+the test seam) and in `captureShareJson`. The web worker env now passes
+`PARLAY_OFFLINE`/`PARLAY_OFFLINE_ESPN` (`server/jobs.ts`), and
+`executeSlate` fails fast offline on live runs (`core/run.ts`, `odds=`
+replays and cancelled runs exempt), so CLI and worker share one fail-fast.
+`PARLAY_OFFLINE_ESPN=1` is wired at the ESPN/FotMob fetch choke points
+(evidence, players, NFL quarters, scoreboard window, F1 brief, FanDuel team
+names, FotMob, Review outcomes); disk-cache hits still serve, and a blocked
+read degrades like any failed read. `test/network-gate.test.ts` now also
+patterns `execFile(`, `https.request`, `captureShareJson`, and
+`hardrocksportsbook`, requires the gate strings in the curl/https/worker
+files, and scans `.mjs` sources. The test preload loopback check is a real
+`127.x.x.x` match (no `127.evil.com` pass). `PARLAY_SLATE_NO_ANIM` joins the
+env registry and `.env.example`; `envSnapshot()` returns a copy. No gate
+number, question, or prompt changed; risk-50 output unchanged. Verified:
+typecheck, `npm test` 347 pass, `test:api` 26 pass, and a stub-`curl` probe
+proving `fetchHardRockSelections` throws `OfflineError` under
+`PARLAY_OFFLINE=1` without invoking curl.
+
 ## 2026-12-15T21:47:43-06:00
 
 Baseline for the agent-friendly repo refactor (plan:

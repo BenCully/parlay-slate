@@ -1,8 +1,9 @@
 // Championship form for one Formula 1 driver. ESPN's standings page, no key.
 // A miss leaves a short brief so the race still reaches the decision model.
+import { assertNetworkAllowed } from '../../core/network.js';
 import { linkedTimeout, rethrowIfStopped } from '../../core/progress.js';
 import { readEspnCacheStamped, writeEspnCache } from '../../espn/cache.js';
-import { nameKey, type EvidenceLeg, type GameBrief, type SideBrief } from '../../espn/evidence.js';
+import { type EvidenceLeg, type GameBrief, nameKey, type SideBrief } from '../../espn/evidence.js';
 import { registerEvidenceReset } from '../../espn/runtime.js';
 
 const STANDINGS = 'https://site.api.espn.com/apis/v2/sports/racing/f1/standings';
@@ -155,6 +156,7 @@ async function fetchDrivers(): Promise<StandingRead> {
   }
   let res: Response;
   try {
+    assertNetworkAllowed('espn');
     res = await fetch(STANDINGS, { signal: linkedTimeout(TIMEOUT_MS) });
   } catch (error) {
     rethrowIfStopped(error);

@@ -1,17 +1,17 @@
+import { type ChildProcess, spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
-import { DATA_BUDGET_BYTES, savedDataBytes } from './budget.js';
-import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import type { DataPaths } from '../core/paths.js';
+import { fileURLToPath } from 'node:url';
 import type { ValidatedRunOptions } from '../core/context.js';
+import { envIs, envRaw } from '../core/env.js';
+import type { DataPaths } from '../core/paths.js';
 import type { RunNote } from '../core/progress.js';
 import { scrubError, scrubText } from '../scripts/scrub.js';
 import { writeAtomic } from '../scripts/snapshot.js';
 import type { ProgressDto, RunStatus } from '../shared/contracts.js';
 import type { SavedSlate } from '../shared/saved-slate.js';
-import { envIs, envRaw } from '../core/env.js';
+import { DATA_BUDGET_BYTES, savedDataBytes } from './budget.js';
 
 export const SUBMISSION_TTL_MS = 15 * 60 * 1000;
 export const CLOCK_SKEW_MS = 2 * 60 * 1000;
@@ -579,6 +579,8 @@ const WORKER_ENV = [
   'AUTOJEV_URL',
   'AUTOJEV_API_KEY',
   'ODDS_SOURCE',
+  'PARLAY_OFFLINE',
+  'PARLAY_OFFLINE_ESPN',
   'ODDS_CACHE',
   'ODDS_CACHE_HOURS',
   'ODDS_CACHE_DIR',

@@ -1,21 +1,22 @@
 import { mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { beginEvidenceCapture, takeEvidenceCapture, type EvidenceLine } from './evidence-sink.js';
 import { requireRunKeys, resetDecisionBreaker, selectDecisionModel } from '../decisions/judge.js';
 import { resetEvidenceCaches } from '../espn/runtime.js';
 import { oddsSource, setOddsFresh, setOddsReplay } from '../odds/cache.js';
 import { resetBookReads } from '../odds/direct.js';
 import { scrubError } from '../scripts/scrub.js';
 import { saveDecisionSnapshot, writeAtomic } from '../scripts/snapshot.js';
-import { buildBoard, type BuiltBoard } from '../slate/board/index.js';
-import { todayEastern } from '../slate/window.js';
-import { SPORTS, type LeagueDef, type Sport } from '../sports/index.js';
-import { resolveRiskPolicy, riskBlockOf, type GatePolicy } from '../shared/risk.js';
-import { assertRiskAllowed } from './risk-env.js';
+import { type GatePolicy, resolveRiskPolicy, riskBlockOf } from '../shared/risk.js';
 import type { SavedBoard, SavedLeague, SavedSlate, SavedSport } from '../shared/saved-slate.js';
+import { type BuiltBoard, buildBoard } from '../slate/board/index.js';
+import { todayEastern } from '../slate/window.js';
+import { type LeagueDef, SPORTS, type Sport } from '../sports/index.js';
 import type { RunContext, RunOutcome, RunScope, ValidatedRunOptions } from './context.js';
-import { configureRun, info, isCancelled, problem, resetRun, throwIfStopped } from './progress.js';
 import { deleteEnv, envIs, envRaw, setEnv } from './env.js';
+import { beginEvidenceCapture, type EvidenceLine, takeEvidenceCapture } from './evidence-sink.js';
+import { assertNetworkAllowed } from './network.js';
+import { configureRun, info, isCancelled, problem, resetRun, throwIfStopped } from './progress.js';
+import { assertRiskAllowed } from './risk-env.js';
 
 export type { RunContext, RunOutcome, ValidatedRunOptions } from './context.js';
 
@@ -185,6 +186,12 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
   let failed = false;
   let source = options.source;
   assertRiskAllowed(options.risk);
+  // Offline fail-fast for every caller. The CLI asserts earlier, before the
+  // run lock; the web worker reaches only this point. An odds= replay reads
+  // saved prices only, so it is exempt, as is an already-cancelled run.
+  if (!options.oddsDay && !context.signal?.aborted) {
+    assertNetworkAllowed(options.model === 'tail-jev' ? 'autojev' : 'typesafe');
+  }
   const policy = resolveRiskPolicy(options.risk);
   const remember = async (status: SavedSlate['status'], sport?: string) => {
     if (!built) return;

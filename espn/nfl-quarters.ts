@@ -5,14 +5,15 @@
 // briefs use. One request per team per season, at most four at a time.
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { linkedTimeout, rethrowIfStopped } from '../core/progress.js';
+import { envValue } from '../core/env.js';
+import { assertNetworkAllowed, OfflineError } from '../core/network.js';
 import { resolveDataPaths } from '../core/paths.js';
-import { easternDay } from '../slate/window.js';
+import { linkedTimeout, rethrowIfStopped } from '../core/progress.js';
 import { mapPool } from '../slate/pool.js';
+import { easternDay } from '../slate/window.js';
+import type { PaceGameRow, PaceGameState, PaceTable } from '../sports/football/pace.js';
 import { readEspnCache, writeEspnCache } from './cache.js';
 import { registerEvidenceReset } from './runtime.js';
-import type { PaceGameRow, PaceGameState, PaceTable } from '../sports/football/pace.js';
-import { envValue } from '../core/env.js';
 
 const NFL_BASE = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const TEAM_LIMIT = 32;
@@ -94,9 +95,11 @@ async function espnJson(path: string): Promise<unknown> {
   if (cached !== undefined) return cached;
   let res: Response;
   try {
+    assertNetworkAllowed('espn');
     res = await fetch(url, { signal: linkedTimeout(ESPN_TIMEOUT_MS) });
   } catch (error) {
     rethrowIfStopped(error);
+    if (error instanceof OfflineError) throw error;
     throw new Error(`ESPN ${path} did not answer.`);
   }
   if (!res.ok) throw new Error(`ESPN ${path} returned ${res.status}`);
