@@ -11,10 +11,16 @@ import { useBootstrap } from '../../app/AppShell';
 import { Badge, type BadgeTone } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { CopyButton } from '../../components/CopyButton';
+import { Meter } from '../slate/meters';
 import shell from '../../styles/ui.module.css';
 import styles from './intelligence.module.css';
 
 type Leg = ResolvedLegDto | AnalyzedLegDto;
+
+// Unsaved leg edits by slip id, so leaving and returning to a slip in this tab
+// restores them. Cleared when analysis saves them, when the slip is deleted, and
+// when the same link is loaded afresh.
+const editDrafts = new Map<string, { legs: Leg[]; checked: Record<string, boolean> }>();
 
 const TONE: Record<string, BadgeTone> = { take: 'take', lean: 'lean', pass: 'pass', fade: 'call', 'no-call': 'call' };
 const MARKETS = ['moneyline', 'spread', 'total', 'prop', 'other'] as const;
@@ -92,6 +98,21 @@ export function ParlayIntelligencePage() {
     if (card && typeof card.scrollIntoView === 'function') card.scrollIntoView({ block: 'nearest' });
   }, [legs]);
 
+  // A paste anywhere outside a field that detects as a book link fills the share
+  // field and opens it. A paste into a field keeps the native behavior instead.
+  useEffect(() => {
+    function onPaste(event: ClipboardEvent) {
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return;
+      const pasted = event.clipboardData?.getData('text') ?? '';
+      if (!pasted || !detectBook(pasted)) return;
+      setText(pasted);
+      setPasteOpen(true);
+    }
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, []);
+
   useEffect(() => {
     if (!/^slip_[a-f0-9]{16}$/.test(slipId)) {
       loadedRef.current = null;
@@ -121,12 +142,20 @@ export function ParlayIntelligencePage() {
     if (!saved.data || saved.data.slip.slipId !== slipId) return;
     if (loadedRef.current === slipId && dirtyRef.current) return;
     loadedRef.current = slipId;
-    dirtyRef.current = false;
     setSlip(saved.data.slip);
     setAnalysis(saved.data.analysis);
-    const next = saved.data.analysis?.legs ?? saved.data.slip.legs;
-    setLegs(next);
-    setChecked(Object.fromEntries(next.map((leg) => [leg.legId, true])));
+    const draft = editDrafts.get(slipId);
+    if (draft) {
+      // Restored edits are still unsaved, so a refetch must not wipe them.
+      dirtyRef.current = true;
+      setLegs(draft.legs);
+      setChecked(draft.checked);
+    } else {
+      dirtyRef.current = false;
+      const next = saved.data.analysis?.legs ?? saved.data.slip.legs;
+      setLegs(next);
+      setChecked(Object.fromEntries(next.map((leg) => [leg.legId, true])));
+    }
     setText('');
     setPasteOpen(false);
     setError('');
@@ -135,6 +164,7 @@ export function ParlayIntelligencePage() {
   const resolve = useMutation({
     mutationFn: () => resolveParlayLink(text),
     onSuccess: async (next) => {
+      editDrafts.delete(next.slipId);
       queryClient.setQueryData(['parlay-slip', next.slipId], { slip: next, analysis: null });
       setError('');
       setText('');
@@ -177,6 +207,7 @@ export function ParlayIntelligencePage() {
       });
     },
     onSuccess: async (next) => {
+      editDrafts.delete(next.slipId);
       setAnalysis(next);
       dirtyRef.current = false;
       setLegs((current) => current.map((leg) => next.legs.find((item) => item.legId === leg.legId) ?? leg));
@@ -199,6 +230,9 @@ export function ParlayIntelligencePage() {
 
   const book = detectBook(text);
   const selectedModel = boot.data?.models.find((item) => item.id === model);
+  // Until the bootstrap answers, do not block Analyze; once known, an
+  // unconfigured model disables it (the .env help text beside it says why).
+  const selectedModelConfigured = selectedModel ? selectedModel.configured : true;
   const display = analysis && analysis.slipId === slip?.slipId ? analysis : null;
   const resolvedCount = legs.filter(priced).length;
   const headline = display?.summary.overallHeadline ?? previewHeadline(quote);
@@ -237,6 +271,12 @@ export function ParlayIntelligencePage() {
     }
   }
 
+  function rememberDraft(nextLegs: Leg[], nextChecked: Record<string, boolean>) {
+    const key = slip?.slipId ?? slipId;
+    if (!/^slip_[a-f0-9]{16}$/.test(key)) return;
+    editDrafts.set(key, { legs: [...nextLegs], checked: { ...nextChecked } });
+  }
+
   return (
     <section className={shell.scrollPage}>
       <div className={styles.header}>
@@ -263,7 +303,6 @@ export function ParlayIntelligencePage() {
             <span className={`${styles.bookChip} ${styles.bookBetmgm} ${book === 'betmgm' ? styles.detected : ''}`} data-detected={book === 'betmgm' ? 'true' : undefined}>BetMGM</span>
             <span className={`${styles.bookChip} ${styles.bookFanduel} ${book === 'fanduel' ? styles.detected : ''}`} data-detected={book === 'fanduel' ? 'true' : undefined}>FanDuel</span>
           </p>
-          {error ? <p className={shell.error} role="alert">{error}</p> : null}
         </form>
       ) : (
         <div className={styles.collapsed} data-pane="">
@@ -271,6 +310,7 @@ export function ParlayIntelligencePage() {
           <Button variant="ghost" type="button" onClick={() => { setPasteOpen(true); setError(''); }}>Paste another link</Button>
         </div>
       )}
+      {error ? <p className={shell.error} role="alert">{error}</p> : null}
       {deletedIds.has(slipId) || slipNotFound(saved.error) ? (
         <p className={shell.error} role="status">
           This slip was deleted. <Link to="/parlay-intelligence">Back to Parlay intelligence</Link>
@@ -287,13 +327,14 @@ export function ParlayIntelligencePage() {
           {slip.sourceUrl ? <p className={styles.source}>{slip.sourceUrl}</p> : null}
           {resolvedCount ? (
             <>
-              <div className={styles.metrics}>
+              <div className={styles.metrics} aria-live="polite">
                 {slip.sharedParlayAmerican != null ? <span>Quoted <strong>{formatAmerican(slip.sharedParlayAmerican)}</strong></span> : null}
                 {quote.calculatedAmerican != null ? <span>Combined <strong>{formatAmerican(quote.calculatedAmerican)}</strong></span> : null}
                 {quote.tenPayout != null ? <span>$10 pays <strong>{formatMoney(quote.tenPayout)}</strong></span> : null}
                 {quote.hundredPayout != null ? <span>$100 pays <strong>{formatMoney(quote.hundredPayout)}</strong></span> : null}
                 {quote.fairCombinedWinProb != null ? <span>{fairLabel} <strong>{formatPercent(quote.fairCombinedWinProb)}</strong></span> : null}
                 {quote.rawCombinedImpliedProb != null ? <span>Vig break-even <strong>{formatPercent(quote.rawCombinedImpliedProb)}</strong></span> : null}
+                {quote.estimatedHoldPct != null ? <span>Hold <strong>{formatPercent(quote.estimatedHoldPct)}</strong></span> : null}
               </div>
               <p className={styles.headline}>{headline}</p>
             </>
@@ -308,7 +349,7 @@ export function ParlayIntelligencePage() {
                 <option value="tail-jev">Tail-Jev</option>
               </select>
             </label>
-            <Button className={styles.analyze} variant={analyzable ? 'primary' : 'ghost'} type="button" aria-label={analyzeName} disabled={!analyzable || analyze.isPending} onClick={() => analyze.mutate()}>
+            <Button className={styles.analyze} variant={analyzable ? 'primary' : 'ghost'} type="button" aria-label={analyzeName} disabled={!analyzable || analyze.isPending || !selectedModelConfigured} onClick={() => analyze.mutate()}>
               {analyze.isPending ? 'Analyzing' : 'Analyze parlay'}
             </Button>
             <Button variant="ghost" type="button" onClick={() => navigate('/parlay-intelligence')}>Clear</Button>
@@ -330,17 +371,25 @@ export function ParlayIntelligencePage() {
             leg={leg}
             index={index}
             checked={checked[leg.legId] !== false}
+            weakestLegId={quote.weakestLegId}
+            activeLegCount={quote.activeLegCount}
             onChecked={(value) => {
               dirtyRef.current = true;
-              setChecked((current) => ({ ...current, [leg.legId]: value }));
+              const nextChecked = { ...checked, [leg.legId]: value };
+              setChecked(nextChecked);
+              rememberDraft(legs, nextChecked);
             }}
             onChange={(next) => {
               dirtyRef.current = true;
-              setLegs((current) => current.map((item) => item.legId === leg.legId ? next : item));
+              const nextLegs = legs.map((item) => item.legId === leg.legId ? next : item);
+              setLegs(nextLegs);
+              rememberDraft(nextLegs, checked);
             }}
             onRemove={() => {
               dirtyRef.current = true;
-              setLegs((current) => current.filter((item) => item.legId !== leg.legId));
+              const nextLegs = legs.filter((item) => item.legId !== leg.legId);
+              setLegs(nextLegs);
+              rememberDraft(nextLegs, checked);
             }}
           />
         ))}
@@ -349,7 +398,9 @@ export function ParlayIntelligencePage() {
             <Button variant="ghost" type="button" onClick={() => {
               dirtyRef.current = true;
               scrollNewLeg.current = true;
-              setLegs((current) => [...current, blankLeg(current.length + 1)]);
+              const nextLegs = [...legs, blankLeg(legs.length + 1)];
+              setLegs(nextLegs);
+              rememberDraft(nextLegs, checked);
             }}>Add leg</Button>
           </div>
         ) : null}
@@ -359,6 +410,7 @@ export function ParlayIntelligencePage() {
         ready={recent.data != null}
         currentId={slipId}
         onDeleted={(slipIdToDrop) => {
+          editDrafts.delete(slipIdToDrop);
           setDeletedIds((current) => new Set(current).add(slipIdToDrop));
           if (slipIdToDrop === slipId) navigate('/parlay-intelligence', { replace: true });
         }}
@@ -410,6 +462,42 @@ function RecentSlips({ slips, ready, currentId, onDeleted }: {
     });
   }, [bookFilter, query, slips, sort, stateFilter]);
 
+  function renderRow(item: SlipRow) {
+    const count = historyCount(item);
+    const state = historyState(item);
+    const current = item.slipId === currentId;
+    return (
+      <li key={item.slipId} className={styles.historyItem}>
+        <Link className={current ? styles.current : styles.historyLink} data-glass="" data-book={item.book} aria-current={current ? 'page' : undefined} to={`/parlay-intelligence/${item.slipId}`}>
+          <span className={styles.historyTop}>
+            <span className={`${styles.bookChip} ${bookTone(item.book)}`}>{item.bookLabel}</span>
+            <span>{count}</span>
+            <span className={`${styles.stateChip} ${stateTone(state)}`}>{state}</span>
+          </span>
+          <span className={styles.historyMeta}>{kickoffLabel(item.updatedAt, displayTimeZone()) || item.updatedAt}</span>
+          <span className={`${styles.historyMeta} ${styles.historyHeadline}`}>{item.headline}</span>
+        </Link>
+        {pending === item.slipId ? (
+          <div className={styles.confirm}>
+            <span>Delete this slip?</span>
+            <Button variant="ghost" className={styles.deleteBtn} type="button" onClick={() => remove.mutate(item.slipId)}>Delete</Button>
+            <Button variant="ghost" className={styles.deleteBtn} type="button" onClick={() => setPending('')}>Cancel</Button>
+          </div>
+        ) : (
+          <Button variant="ghost" className={styles.deleteBtn} type="button" aria-label={`Delete ${item.bookLabel} ${count}`} onClick={() => setPending(item.slipId)}>Delete</Button>
+        )}
+      </li>
+    );
+  }
+
+  // Dead reads sit behind one collapsed summary in the all-states view; any
+  // state filter shows the rows flat, as before.
+  const grouped = stateFilter === 'all';
+  const readable = rows.filter((item) => historyState(item) !== 'Not read');
+  const deadReads = rows.filter((item) => historyState(item) === 'Not read');
+  const deadReason = sharedDeadReason(deadReads);
+  const deadOpen = deadReads.some((item) => item.slipId === currentId);
+
   return (
     <section className={styles.history} data-pane="" aria-label="Recent slips">
       <div className={styles.historyHead}>
@@ -439,35 +527,19 @@ function RecentSlips({ slips, ready, currentId, onDeleted }: {
           <option value="book">Book</option>
         </select>
       </div>
-      <ul className={styles.historyList}>
-        {rows.map((item) => {
-          const count = historyCount(item);
-          const state = historyState(item);
-          const current = item.slipId === currentId;
-          return (
-            <li key={item.slipId} className={styles.historyItem}>
-              <Link className={current ? styles.current : styles.historyLink} data-glass="" data-book={item.book} aria-current={current ? 'page' : undefined} to={`/parlay-intelligence/${item.slipId}`}>
-                <span className={styles.historyTop}>
-                  <span className={`${styles.bookChip} ${bookTone(item.book)}`}>{item.bookLabel}</span>
-                  <span>{count}</span>
-                  <span className={`${styles.stateChip} ${stateTone(state)}`}>{state}</span>
-                </span>
-                <span className={styles.historyMeta}>{kickoffLabel(item.updatedAt, displayTimeZone()) || item.updatedAt}</span>
-                <span className={`${styles.historyMeta} ${styles.historyHeadline}`}>{item.headline}</span>
-              </Link>
-              {pending === item.slipId ? (
-                <div className={styles.confirm}>
-                  <span>Delete this slip?</span>
-                  <Button variant="ghost" type="button" onClick={() => remove.mutate(item.slipId)}>Delete</Button>
-                  <Button variant="ghost" type="button" onClick={() => setPending('')}>Cancel</Button>
-                </div>
-              ) : (
-                <Button variant="ghost" type="button" aria-label={`Delete ${item.bookLabel} ${count}`} onClick={() => setPending(item.slipId)}>Delete</Button>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      {grouped ? (
+        <>
+          {readable.length ? <ul className={styles.historyList}>{readable.map((item) => renderRow(item))}</ul> : null}
+          {deadReads.length ? (
+            <details className={`${styles.details} ${styles.deadGroup}`} open={deadOpen}>
+              <summary>{`Not read (${deadReads.length})${deadReason ? ` · ${deadReason}` : ''}`}</summary>
+              <ul className={styles.historyList}>{deadReads.map((item) => renderRow(item))}</ul>
+            </details>
+          ) : null}
+        </>
+      ) : (
+        <ul className={styles.historyList}>{rows.map((item) => renderRow(item))}</ul>
+      )}
       {ready && slips.length === 0 ? <p className={shell.help}>No saved slips yet.</p> : null}
       {ready && slips.length > 0 && rows.length === 0 ? <p className={shell.help}>No slips match.</p> : null}
       {remove.isError ? <p className={shell.error} role="alert">{remove.error instanceof Error ? remove.error.message : 'That slip was not deleted.'}</p> : null}
@@ -508,21 +580,39 @@ function historyState(item: { analyzed: boolean; legCount: number; pricedCount: 
   return 'Not read';
 }
 
-function LegCard({ leg, index, checked, onChecked, onChange, onRemove }: {
+function deadReadReason(headline: string): string | null {
+  if (headline.includes('was seen and the slip was not read')) return 'Share link unread';
+  if (headline.includes('did not expand') || headline.includes('did not include') || headline.includes('did not publish')) return 'Link incomplete';
+  return null;
+}
+
+function sharedDeadReason(items: SlipRow[]): string | null {
+  if (!items.length) return null;
+  const reason = deadReadReason(items[0]!.headline);
+  if (!reason) return null;
+  return items.every((item) => deadReadReason(item.headline) === reason) ? reason : null;
+}
+
+function LegCard({ leg, index, checked, weakestLegId, activeLegCount, onChecked, onChange, onRemove }: {
   leg: Leg;
   index: number;
   checked: boolean;
+  weakestLegId: string | null;
+  activeLegCount: number;
   onChecked: (value: boolean) => void;
   onChange: (leg: Leg) => void;
   onRemove: () => void;
 }) {
   const analyzed = isAnalyzed(leg) && leg.grade != null;
   const longshot = leg.fairWinProb != null && leg.fairWinProb < 0.4;
+  const weakest = activeLegCount > 1 && weakestLegId != null && leg.legId === weakestLegId;
+  const evidenceStrength = isAnalyzed(leg) ? leg.evidenceStrength : null;
+  const fairPct = leg.fairWinProb == null ? null : Math.round(Math.min(1, Math.max(0, leg.fairWinProb)) * 100);
   const title = leg.league ? `Leg ${index + 1} · ${leg.league}` : `Leg ${index + 1}`;
   const who = leg.player || leg.team || leg.selectionLabel;
   const line = leg.point == null ? '' : ` ${leg.point > 0 && leg.market === 'spread' ? '+' : ''}${leg.point}`;
   return (
-    <article className={`${styles.leg} ${checked ? '' : styles.dim}`} data-glass="" data-status={leg.status}>
+    <article className={`${styles.leg} ${checked ? '' : styles.dim} ${weakest ? styles.legWeakest : ''}`} data-glass="" data-status={leg.status}>
       <div className={styles.legTop}>
         <label className={styles.check}>
           <input type="checkbox" checked={checked} onChange={(event) => onChecked(event.target.checked)} />
@@ -530,15 +620,21 @@ function LegCard({ leg, index, checked, onChecked, onChange, onRemove }: {
         </label>
         <span className={styles.badges}>
           {longshot ? <Badge tone="lean">Longshot leg</Badge> : null}
+          {weakest ? <Badge tone="call">Weakest leg</Badge> : null}
           {analyzed ? <Badge tone={TONE[leg.grade] ?? 'neutral'}>{leg.gradeLabel}</Badge> : null}
+          {evidenceStrength ? <Badge tone="neutral">Evidence: {evidenceStrength}</Badge> : null}
           {leg.status !== 'resolved' ? <Badge tone="call">{leg.status === 'expired' ? 'Expired' : 'Needs edit'}</Badge> : null}
         </span>
       </div>
       {leg.status === 'resolved' ? (
         <>
           <p className={styles.pick}>{who}{leg.market !== 'other' ? ` · ${leg.market}${line}` : ''}{leg.effectiveAmericanPrice != null ? ` · ${formatAmerican(leg.effectiveAmericanPrice)}` : ''}</p>
+          {leg.fairWinProb != null && fairPct != null ? (
+            <div className={styles.fairMeter} role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={fairPct} aria-label={`Fair win chance ${fairPct}%`}>
+              <Meter label="Fair" value={leg.fairWinProb} format={formatPercent} />
+            </div>
+          ) : null}
           <p className={styles.sub}>{leg.matchup}{leg.kickoffLabel ? ` · ${leg.kickoffLabel}` : ''}</p>
-          {leg.fairWinProb != null ? <p className={styles.line}>Fair {formatPercent(leg.fairWinProb)}</p> : null}
         </>
       ) : (
         <>
