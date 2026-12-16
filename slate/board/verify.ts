@@ -1,62 +1,15 @@
 // One Games board and its Props board. The sport module supplies the odds key, the window, and the brief.
 import { info, isCancelled, problem as reportProblem, rethrowIfStopped, throwIfStopped } from '../../core/progress.js';
 import {
-  DECISION_PROMPT_VERSION,
   type DecisionModel,
   type DecisionUsage,
   decisionBreakerOpen,
   decisionBreakerProblem,
   decisionModel,
-  rerank,
   verify,
 } from '../../decisions/judge.js';
-import type { GameBrief } from '../../espn/evidence.js';
-import { BOOKS, bookLabel, postedMarket } from '../../odds/books.js';
-import {
-  ageLabel,
-  type BookRead,
-  buildCoverage,
-  isDirectOddsSource,
-  type OddsOutcome,
-  oddsGet,
-  oddsReplayDay,
-  oddsRequestSource,
-  oddsSource,
-  oddsSourceLabel,
-} from '../../odds/cache.js';
-import { eventKeyOf } from '../../odds/direct.js';
-import { loadPropBoard, type SlateGame } from '../../props/board.js';
 import { scrubText } from '../../scripts/scrub.js';
-import { implied } from '../../shared/parlay-math.js';
-import { assertPolicyWithinBounds, type GatePolicy, LEGACY_POLICY } from '../../shared/risk.js';
-import type {
-  SavedBoard,
-  SavedDecision,
-  SavedProps,
-  SavedQuoteAlt,
-  SavedTicket,
-  SourceCoverage,
-} from '../../shared/saved-slate.js';
-import {
-  type PaceMoneylineCall,
-  type PaceTable,
-  paceMoneylineCall,
-  paceTotalCall,
-  seasonYearOf,
-  slatePaceCost,
-} from '../../sports/football/pace.js';
-import {
-  PACE_TICKET_ASSUMPTION,
-  paceMoneylineSentence,
-  paceTicketSentence,
-  paceTotalSentence,
-} from '../../sports/football/pace-copy.js';
-import { f1MarketKey } from '../../sports/formula1/market.js';
-import type { BoardSource } from '../../sports/types.js';
-import { formatAtGate, formatGate, formatPercent } from '../gate-copy.js';
-import { mapPool } from '../pool.js';
-import { actionFromVerdict, decisionRecord, ticketRecord } from '../records.js';
-import { kickoffCell } from '../window.js';
+import type { GatePolicy } from '../../shared/risk.js';
 
 const PARSE_ERROR =
   /zod|invalid_type|invalid input|expected .* received|Unexpected token|schema|validation|too_small|too_big|required|"code"\s*:|"path"\s*:/i;

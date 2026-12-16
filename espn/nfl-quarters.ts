@@ -283,7 +283,7 @@ function numericOf(raw: unknown): number | null {
 
 /** The first four numeric linescore values in order: the regulation quarters.
  *  Overtime stays out, and anything else skips the game. */
-export function quarterValues(side: { linescores?: unknown }): [number, number, number, number] | null {
+function quarterValues(side: { linescores?: unknown }): [number, number, number, number] | null {
   const list = side.linescores;
   if (!Array.isArray(list) || list.length < 4) return null;
   const values: number[] = [];

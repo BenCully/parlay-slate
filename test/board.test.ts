@@ -2,13 +2,11 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { test } from 'node:test';
-import { resetDecisionBreaker, selectDecisionModel } from '../decisions/judge.js';
+import { selectDecisionModel } from '../decisions/judge.js';
 import type { GameBrief, SideBrief } from '../espn/evidence.js';
 import { oddsCacheName, oddsRequestKey, setOddsFresh, setOddsReplay } from '../odds/cache.js';
-import { loadSavedSlate, slateDto, stripFrozenAge } from '../shared/legacy.js';
-import { resolveRiskPolicy } from '../shared/risk.js';
-import type { SavedSlate } from '../shared/saved-slate.js';
-import { buildBoard, cacheSentence } from '../slate/board/index.js';
+import { loadSavedSlate } from '../shared/legacy.js';
+import { buildBoard } from '../slate/board/index.js';
 import { easternDay, easternRange, oddsStamp } from '../slate/window.js';
 import type { BoardSource } from '../sports/types.js';
 

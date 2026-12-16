@@ -78,7 +78,7 @@ export const RunRequestSchema = Type.Union([
   ),
 ]);
 
-export const ApiErrorSchema = Type.Object(
+const ApiErrorSchema = Type.Object(
   {
     code: Type.String({ minLength: 1, maxLength: 64 }),
     message: Type.String({ minLength: 1, maxLength: 400 }),

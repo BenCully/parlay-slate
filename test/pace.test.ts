@@ -2,24 +2,7 @@
 // the copy predicates, the ESPN fixture parser, and a board with and without the
 // pace hook. No network: the loader is injectable and every read is a fixture.
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { test } from 'node:test';
-import { selectDecisionModel } from '../decisions/judge.js';
-import type { GameBrief, SideBrief } from '../espn/evidence.js';
-import {
-  collectLinescores,
-  easternStamp,
-  loadNflPaceTable,
-  parseScheduleRows,
-  quarterValues,
-  readScoreboardGame,
-} from '../espn/nfl-quarters.js';
-import { resetEvidenceCaches } from '../espn/runtime.js';
-import { oddsRequestKey, setOddsFresh, setOddsReplay } from '../odds/cache.js';
-import { buildBoard } from '../slate/board/index.js';
-import { easternDay, easternRange, oddsStamp } from '../slate/window.js';
 import {
   matchupPoints,
   normalCdf,
@@ -38,13 +21,11 @@ import {
   slipPaceCost,
 } from '../sports/football/pace.js';
 import {
-  PACE_TICKET_ASSUMPTION,
   paceMoneylineSentence,
   paceSlipCostSentence,
   paceTicketSentence,
   paceTotalSentence,
 } from '../sports/football/pace-copy.js';
-import type { BoardSource } from '../sports/types.js';
 
 // ---------- The worked shrinkage cases ----------
 

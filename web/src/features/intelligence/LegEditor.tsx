@@ -1,42 +1,12 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import type {
-  AnalyzedLegDto,
-  ParlayAnalysisDto,
-  ParlayListDto,
-  ParlaySlipDto,
-  ResolvedLegDto,
-} from '../../../../shared/contracts.js';
-import {
-  formatAmerican,
-  formatMoney,
-  formatPercent,
-  gradeRank,
-  quoteSlip,
-  type SlipQuote,
-} from '../../../../shared/parlay-math.js';
-import { BOOK_LABEL, detectBook } from '../../../../shared/share-link.js';
+import { useState } from 'react';
+import { formatAmerican, formatPercent } from '../../../../shared/parlay-math.js';
 import { kickoffLabel } from '../../../../shared/time.js';
-import { useBootstrap } from '../../app/AppShell';
-import {
-  ApiError,
-  analyzeParlaySlip,
-  deleteParlaySlip,
-  getParlaySlip,
-  listParlaySlips,
-  resolveParlayLink,
-} from '../../app/api';
-import { Badge, type BadgeTone } from '../../components/Badge';
+import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
-import { CopyButton } from '../../components/CopyButton';
-import { StateView } from '../../components/StateView';
-import shell from '../../styles/ui.module.css';
-import { displayTimeZone } from '../format';
 import { Meter } from '../slate/meters';
 import styles from './intelligence.module.css';
 
-import { applyLeg, composed, isAnalyzed, type Leg, MARKETS, pricePatch, TONE } from './leg-model';
+import { applyLeg, isAnalyzed, type Leg, MARKETS, pricePatch, TONE } from './leg-model';
 
 export function LegCard({
   leg,
@@ -192,7 +162,7 @@ function LineField({ leg, index, onChange }: { leg: Leg; index: number; onChange
   );
 }
 
-export function Editor({ leg, index, onChange }: { leg: Leg; index: number; onChange: (leg: Leg) => void }) {
+function Editor({ leg, index, onChange }: { leg: Leg; index: number; onChange: (leg: Leg) => void }) {
   const set = (partial: Partial<Leg>, label = true) => onChange(applyLeg(leg, partial, label));
   return (
     <div className={styles.editor}>

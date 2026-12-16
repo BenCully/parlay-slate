@@ -5,12 +5,11 @@
 import { assertNetworkAllowed } from '../../core/network.js';
 import { linkedTimeout, rethrowIfStopped } from '../../core/progress.js';
 import { readEspnCache, writeEspnCache } from '../../espn/cache.js';
-import { aliasTarget, clubKey, matchKey, nameKey } from '../../espn/evidence.js';
+import { aliasTarget, clubKey, matchKey } from '../../espn/evidence.js';
 import { implied } from '../../shared/parlay-math.js';
-import { LEGACY_POLICY } from '../../shared/risk.js';
 import { oddsStamp } from '../../slate/window.js';
 import type { OddsOutcome } from '../cache.js';
-import { bookEventId, placeholderEvent } from '../direct.js';
+import { placeholderEvent } from '../direct.js';
 import { americanPrice, fetchJson } from '../http.js';
 import type { PropOutcome } from './props.js';
 

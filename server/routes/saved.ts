@@ -1,61 +1,8 @@
-import { execFile } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
-import type { Dirent } from 'node:fs';
-import { access, lstat, readdir, readFile } from 'node:fs/promises';
-import { basename, extname, join } from 'node:path';
-import { promisify } from 'node:util';
-import cookie from '@fastify/cookie';
-import fastifyStatic from '@fastify/static';
-import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
-import Fastify, { type FastifyInstance, type FastifyReply } from 'fastify';
-import { envIs, envSnapshot, envValue, setEnv } from '../../core/env.js';
-import { type DataPaths, resolveDataPaths } from '../../core/paths.js';
-import { assertRiskAllowed, defaultRisk, riskCeiling } from '../../core/risk-env.js';
-import { normalizeModelName } from '../../decisions/judge.js';
-import { playwrightState } from '../../intelligence/browser-resolver.js';
+import type { FastifyInstance } from 'fastify';
+import type { DataPaths } from '../../core/paths.js';
 import { listSavedOdds } from '../../odds/cache.js';
-import type { ReviewDb } from '../../review/db.js';
-import {
-  AcceptedRunSchema,
-  type ApiError,
-  ApiErrorSchema,
-  CapabilitiesSchema,
-  CompareSchema,
-  HealthSchema,
-  type ProgressDto,
-  RunListSchema,
-  type RunRequest,
-  RunRequestSchema,
-  RunSummarySchema,
-  SavedOddsSchema,
-  SlateSchema,
-} from '../../shared/contracts.js';
-import { isCalendarDay } from '../../shared/time.js';
-import { SPORTS } from '../../sports/index.js';
-import { registerAnalyticsRoutes } from '../analytics-routes.js';
-import {
-  type AuthSession,
-  readSession,
-  registerAuth,
-  SESSION_CAP,
-  SESSION_MAX_AGE_MS,
-  sameToken,
-  sessionCookieName,
-  type VerifyIdToken,
-} from '../auth.js';
-import { type CatalogEntry, compareEntries, listCatalog, pageRuns, slateFor } from '../catalog.js';
-import {
-  type CognitoConfig,
-  cognitoDomainError,
-  cognitoFields,
-  isLoopbackHost,
-  isNodeTest,
-  parseAccountEmails,
-  redirectUriError,
-} from '../exposure.js';
-import { registerParlayRoutes } from '../intelligence-routes.js';
-import { CLOCK_SKEW_MS, type JobRecord, JobSupervisor, SUBMISSION_TTL_MS } from '../jobs.js';
-import { registerReviewRoutes } from '../review-routes.js';
+import { type ApiError, CompareSchema, SavedOddsSchema } from '../../shared/contracts.js';
+import { type CatalogEntry, compareEntries } from '../catalog.js';
 import { seal } from '../seal.js';
 
 import { SOURCE_LABELS } from './runs.js';

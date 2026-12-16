@@ -151,12 +151,6 @@ export function saveNotes(db: ReviewDb, runId: string, notes: string, actor = 'l
   return { notes, updatedAt: now };
 }
 
-export function legRun(db: ReviewDb, legId: string) {
-  return db.get<{ leg_id: string; run_id: string }>('SELECT leg_id, run_id FROM predicted_legs WHERE leg_id = ?', [
-    legId,
-  ]);
-}
-
 export function parlaysTouching(db: ReviewDb, legId: string) {
   return db.all<{
     parlay_id: string;

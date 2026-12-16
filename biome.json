@@ -33,6 +33,16 @@
       }
     },
     {
+      "includes": ["ui/**/*.ts"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noFocusedTests": "off"
+          }
+        }
+      }
+    },
+    {
       "includes": ["**/*.test.{ts,tsx}", "web/e2e/**/*.ts"],
       "linter": {
         "rules": {

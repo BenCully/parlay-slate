@@ -1,10 +1,9 @@
-import { cleanup, render } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { AppShell } from './AppShell';
 import { MotionProvider } from '../motion/preferences';
+import { AppShell } from './AppShell';
 import { observeRailHeight } from './rail-height';
 
 type Entry = { contentRect: { height: number } };

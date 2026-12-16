@@ -1,6 +1,5 @@
 import { assertNetworkAllowed } from '../../core/network.js';
 import { scrubError } from '../../scripts/scrub.js';
-import { mapPool } from '../../slate/pool.js';
 import { SPORTS } from '../../sports/index.js';
 import { parseBoxScore, parseScoreboard } from './parse.js';
 import type { OutcomeProvider } from './provider.js';

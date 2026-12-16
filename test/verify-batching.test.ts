@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import test from 'node:test';
-import { resetDecisionBreaker, selectDecisionModel, verify } from '../decisions/judge.js';
-import type { GameBrief, SideBrief } from '../espn/evidence.js';
 import { configureRun, resetRun } from '../core/progress.js';
+import { resetDecisionBreaker, selectDecisionModel } from '../decisions/judge.js';
+import type { SideBrief } from '../espn/evidence.js';
 import { oddsRequestKey, setOddsFresh, setOddsReplay } from '../odds/cache.js';
-import { buildBoard, VERIFY_WORKERS } from '../slate/board/index.js';
 import { resolveRiskPolicy } from '../shared/risk.js';
+import { buildBoard, VERIFY_WORKERS } from '../slate/board/index.js';
 import { easternDay, easternRange, oddsStamp } from '../slate/window.js';
 import type { BoardSource } from '../sports/types.js';
 

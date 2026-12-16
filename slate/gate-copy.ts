@@ -1,6 +1,3 @@
-// Sentences for the gates in shared/risk.ts. At risk 50 the text matches the old literals.
-import type { GatePolicy } from '../shared/risk.js';
-
 /** 0.8 → "0.80". Two decimals, so 0.6 and 0.8 stay the strings the slips already use. */
 export function formatGate(value: number): string {
   return value.toFixed(2);

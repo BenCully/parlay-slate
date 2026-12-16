@@ -1,12 +1,12 @@
 import type { Stats } from 'node:fs';
 import { lstat } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { betterEntry, fileId, listSlateFiles, readContained, runIdOf } from '../core/catalog-files.js';
 import type { DataPaths } from '../core/paths.js';
 import { compareSlates } from '../shared/compare-rows.js';
 import type { CompareDto, RunSummaryDto, SlateDto } from '../shared/contracts.js';
 import { loadSavedSlate, modelLabel, slateDto, sourceLabel } from '../shared/legacy.js';
-import { sportsOf, type SavedSlate } from '../shared/saved-slate.js';
+import { type SavedSlate, sportsOf } from '../shared/saved-slate.js';
 import { quoteAge } from '../shared/time.js';
 
 export type CatalogEntry = {

@@ -1,53 +1,28 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import type {
-  AnalyzedLegDto,
-  ParlayAnalysisDto,
-  ParlayListDto,
-  ParlaySlipDto,
-  ResolvedLegDto,
-} from '../../../../shared/contracts.js';
-import {
-  formatAmerican,
-  formatMoney,
-  formatPercent,
-  gradeRank,
-  quoteSlip,
-  type SlipQuote,
-} from '../../../../shared/parlay-math.js';
+import type { ParlayAnalysisDto, ParlaySlipDto } from '../../../../shared/contracts.js';
+import { formatAmerican, formatMoney, formatPercent, gradeRank, quoteSlip } from '../../../../shared/parlay-math.js';
 import { BOOK_LABEL, detectBook } from '../../../../shared/share-link.js';
 import { kickoffLabel } from '../../../../shared/time.js';
 import { useBootstrap } from '../../app/AppShell';
-import {
-  ApiError,
-  analyzeParlaySlip,
-  deleteParlaySlip,
-  getParlaySlip,
-  listParlaySlips,
-  resolveParlayLink,
-} from '../../app/api';
-import { Badge, type BadgeTone } from '../../components/Badge';
+import { ApiError, analyzeParlaySlip, getParlaySlip, listParlaySlips, resolveParlayLink } from '../../app/api';
 import { Button } from '../../components/Button';
 import { CopyButton } from '../../components/CopyButton';
-import { StateView } from '../../components/StateView';
 import shell from '../../styles/ui.module.css';
 import { displayTimeZone } from '../format';
-import { Meter } from '../slate/meters';
 import styles from './intelligence.module.css';
-import { Editor, LegCard } from './LegEditor';
+import { LegCard } from './LegEditor';
 import {
   blankLeg,
   editDrafts,
   isAnalyzed,
   type Leg,
-  MARKETS,
   previewHeadline,
   priced,
   readClipboard,
   ready,
   slipNotFound,
-  TONE,
 } from './leg-model';
 import { RecentSlips } from './RecentSlips';
 

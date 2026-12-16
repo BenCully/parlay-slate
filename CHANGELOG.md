@@ -6,6 +6,25 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-15T23:04:34-06:00
+
+PR #38 review fix: delete the dead imports the Phase 5 splits carried over.
+Biome flagged 969 `noUnusedImports` warnings (each new module/test suite
+inherited the old file's whole import block; knip does not see intra-file
+unused imports, and `npm run lint` could never fail on warnings, so the
+lint step was ~97% noise). Removed them with
+`biome lint --only=lint/correctness/noUnusedImports --write --unsafe` plus a
+formatter pass: 51 files, ~2,600 lines deleted. Removing those imports
+orphaned 18 exports knip now reports; they are de-exported in place
+(Phase 4 pattern) except `legRun` (`review/repo/review-read.ts`), which had
+no caller at all and is deleted. `suspicious/noFocusedTests` is off for
+`ui/**` (it false-positived on the TUI layout helper named `fit()`; this
+codebase uses `node:test`, where focus is `.only`). Lint drops from 1,181
+warnings to ~205 (pre-existing `!` assertions, `any`, effect deps — left
+visible per the Phase 4 stance). Verified: typecheck pass, `npm test` 349
+pass, `test:api` 26 pass, `test:web` 287 pass, knip 0 issues. Risk-50
+output unchanged.
+
 ## 2026-12-15T23:02:39-06:00
 
 PR #38 review fix: the paid-command agent hook denies every paid form.

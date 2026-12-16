@@ -13,37 +13,14 @@ import {
   easternStamp,
   loadNflPaceTable,
   parseScheduleRows,
-  quarterValues,
   readScoreboardGame,
 } from '../espn/nfl-quarters.js';
 import { resetEvidenceCaches } from '../espn/runtime.js';
 import { oddsRequestKey, setOddsFresh, setOddsReplay } from '../odds/cache.js';
 import { buildBoard } from '../slate/board/index.js';
 import { easternDay, easternRange, oddsStamp } from '../slate/window.js';
-import {
-  matchupPoints,
-  normalCdf,
-  PACE_EDGE,
-  PACE_Z80,
-  type PaceGame,
-  type PaceGameRow,
-  type PaceMoneylineCall,
-  type PaceTable,
-  type PaceTotalCall,
-  paceMoneylineCall,
-  paceTotalCall,
-  seasonYearOf,
-  shrinkRate,
-  slatePaceCost,
-  slipPaceCost,
-} from '../sports/football/pace.js';
-import {
-  PACE_TICKET_ASSUMPTION,
-  paceMoneylineSentence,
-  paceSlipCostSentence,
-  paceTicketSentence,
-  paceTotalSentence,
-} from '../sports/football/pace-copy.js';
+import { type PaceGameRow, type PaceTable, seasonYearOf } from '../sports/football/pace.js';
+import { PACE_TICKET_ASSUMPTION } from '../sports/football/pace-copy.js';
 import type { BoardSource } from '../sports/types.js';
 
 const UNIT_KICKOFF = '2026-10-15T23:00:00Z';

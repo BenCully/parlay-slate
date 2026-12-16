@@ -1,42 +1,22 @@
-// Player props for one sport. The sport module supplies the markets and the ESPN lookups.
-// Lines come from The Odds API event odds (same key as the slate).
-// The brief is the player's ESPN game log. No extra account.
-import { info } from '../core/progress.js';
 import { decisionModel, PROPS_PROMPT_VERSION } from '../decisions/judge.js';
-import { type InjuryReading, nameKey } from '../espn/evidence.js';
-import type { PlayerRef } from '../espn/players.js';
-import { BOOKS, bookLabel } from '../odds/books.js';
-import {
-  type BookRead,
-  buildCoverage,
-  isDirectOddsSource,
-  type OddsBook,
-  type OddsOutcome,
-  oddsGet,
-  oddsReplayDay,
-  oddsRequestSource,
-  oddsSource,
-  oddsSourceLabel,
-} from '../odds/cache.js';
-import { scrubText } from '../scripts/scrub.js';
+import { nameKey } from '../espn/evidence.js';
 import { implied } from '../shared/parlay-math.js';
-import { assertPolicyWithinBounds, type GatePolicy, LEGACY_POLICY } from '../shared/risk.js';
+import { type GatePolicy, LEGACY_POLICY } from '../shared/risk.js';
 import type { DecisionAction, SavedDecision, SavedTeamMark, SourceCoverage } from '../shared/saved-slate.js';
 import { formatConfidence } from '../slate/board/index.js';
 import { formatGate } from '../slate/gate-copy.js';
-import { mapPool } from '../slate/pool.js';
 import { actionFromVerdict, decisionRecord } from '../slate/records.js';
 import { kickoffCell } from '../slate/window.js';
-import { injuryWarningOf, kickoffLabel, nick, points, priceText } from './lines.js';
+import { injuryWarningOf, nick, points, priceText } from './lines.js';
 import type { Built, MarketInfo, PropCheck, PropProfile, SideName, SingleRow, YardRow } from './types.js';
 
 // The gates live in shared/risk.ts. Do not copy a number here.
 
-export function support(check: PropCheck) {
+function support(check: PropCheck) {
   return check.probabilities?.supported ?? check.confidence;
 }
 
-export function sideLabel(check: PropCheck | undefined, policy: GatePolicy = LEGACY_POLICY) {
+function sideLabel(check: PropCheck | undefined, policy: GatePolicy = LEGACY_POLICY) {
   if (!check) return 'No call';
   const confidence = formatConfidence(check.confidence, policy);
   if (check.verdict === 'supported' && check.status === 'ready') return `Take ${confidence}`;
@@ -44,7 +24,7 @@ export function sideLabel(check: PropCheck | undefined, policy: GatePolicy = LEG
   return `Pass ${confidence}`;
 }
 
-export function gateSentence(check: PropCheck | undefined, thing: string, policy: GatePolicy = LEGACY_POLICY) {
+function gateSentence(check: PropCheck | undefined, thing: string, policy: GatePolicy = LEGACY_POLICY) {
   if (!check) return 'Verify did not return a decision.';
   const confidence = formatConfidence(check.confidence, policy);
   const gate = formatGate(policy.verifyMin);
@@ -55,12 +35,12 @@ export function gateSentence(check: PropCheck | undefined, thing: string, policy
   return `Verify says the log does not establish the ${thing} at ${confidence}.`;
 }
 
-export function lineText(label: string, side: SideName, point: number | null, price: number) {
+function lineText(label: string, side: SideName, point: number | null, price: number) {
   if (point == null || side === 'Yes') return `${label} ${priceText(price)}`;
   return `${label} ${side.toLowerCase()} ${points(point)} (${priceText(price)})`;
 }
 
-export function slipText(
+function slipText(
   player: string,
   info: MarketInfo,
   side: SideName,
@@ -76,7 +56,7 @@ export function slipText(
   return `${verb} ${who} ${side.toLowerCase()} ${points(point ?? 0)} ${info.label.toLowerCase()}`;
 }
 
-export function thingFor(info: MarketInfo, side: SideName) {
+function thingFor(info: MarketInfo, side: SideName) {
   if (side === 'Yes') return info.yes?.thing ?? 'anytime touchdown';
   return `${side.toLowerCase()} ${info.label.toLowerCase()}`;
 }
@@ -113,7 +93,7 @@ export async function finishBoard(
   };
 }
 
-export async function propMarks(groups: Built[][], profile: PropProfile) {
+async function propMarks(groups: Built[][], profile: PropProfile) {
   const marks = new Map<string, SavedTeamMark>();
   if (!profile.teamMark) return marks;
   const names = [...new Set(groups.flat().flatMap((row) => [row.team, opponentOf(row)].filter(Boolean)))];
@@ -133,7 +113,7 @@ function sampleSentence(games: number, sampleMin = LEGACY_POLICY.propMinSampleGa
 
 /** A supported verify at the verify gate stays a lean when the log is shorter than the sample gate.
  *  Verdict and confidence are left as Verify returned them. */
-export function applySampleGate(input: {
+function applySampleGate(input: {
   sampleGames: number | null | undefined;
   action: DecisionAction;
   label: string;

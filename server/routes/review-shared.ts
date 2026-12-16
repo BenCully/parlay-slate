@@ -1,66 +1,24 @@
 import { Type } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
-import type { FastifyInstance } from 'fastify';
 import { envIs } from '../../core/env.js';
 import type { DataPaths } from '../../core/paths.js';
 import type { ReviewDb } from '../../review/db.js';
-import { DIAGNOSTIC_TAG_IDS, type DiagnosticTag } from '../../review/diagnostics.js';
-import { importAll } from '../../review/import.js';
-import { createLesson, patchLesson, setLessonStatus } from '../../review/lessons.js';
+import type { DiagnosticTag } from '../../review/diagnostics.js';
 import { createEspnProvider } from '../../review/outcomes/espn.js';
 import { createFakeProvider } from '../../review/outcomes/fake.js';
-import { buildPacket } from '../../review/postmortem/packet.js';
-import { storeCritique, templateCritique } from '../../review/postmortem/providers.js';
 import { TAG_LABEL } from '../../review/repo/analytics.js';
-import {
-  eventsOnDay,
-  exportLegCsv,
-  getLesson,
-  isRunId,
-  legRun,
-  lessonLinks,
-  listLessons,
-  listReviewRuns,
-  listRunIds,
-  loadCritiques,
-  loadLayerA,
-  loadLegs,
-  loadNotes,
-  loadParlays,
-  loadRun,
-  parlaysTouching,
-  runExists,
-  saveNotes,
-  topTags,
-  whatIfLegs,
-  whatIfParlays,
-} from '../../review/repo/review-read.js';
-import { clearOverride, fetchOutcomes, manualMatch, overrideLeg } from '../../review/service.js';
-import { HOLDOUT_DAY, holdoutDateAllowed, type WhatIfRule, whatIf } from '../../review/whatif.js';
+import { isRunId, lessonLinks, parlaysTouching, whatIfLegs, whatIfParlays } from '../../review/repo/review-read.js';
+import { type WhatIfRule, whatIf } from '../../review/whatif.js';
 import type { ApiError } from '../../shared/contracts.js';
 import {
-  FetchOutcomesResultSchema,
-  ImportReportSchema,
-  LegOutcomeSchema,
-  LessonListSchema,
-  LessonSchema,
-  MatchCandidatesSchema,
-  NotesSchema,
-  PlaybookSchema,
   type PostmortemCritique,
   PostmortemCritiqueSchema,
-  PostmortemDtoSchema,
-  ReviewExistsSchema,
-  ReviewRunIdsSchema,
-  ReviewRunListSchema,
-  ReviewRunSchema,
   type WhatIfDto,
   WhatIfDtoSchema,
 } from '../../shared/review-contracts.js';
 import { LEGACY_POLICY } from '../../shared/risk.js';
 import { easternDay } from '../../slate/window.js';
 import { isNodeTest } from '../exposure.js';
-import { seal } from '../seal.js';
 
 export type Reply = {
   code: (status: number) => { send: (body: unknown) => unknown };
@@ -95,7 +53,7 @@ export const TARGETS = new Set([
   'none',
 ]);
 export const RESULTS = new Set(['win', 'loss', 'push', 'void']);
-export const DayField = Type.String({ pattern: '^\\d{4}-\\d{2}-\\d{2}$', maxLength: 10 });
+const DayField = Type.String({ pattern: '^\\d{4}-\\d{2}-\\d{2}$', maxLength: 10 });
 export const FetchPendingSchema = Type.Object(
   { sinceDays: Type.Optional(Type.Integer({ minimum: 1, maximum: 14 })) },
   { additionalProperties: false },
@@ -454,7 +412,7 @@ export function lessonDto(db: ReviewDb, row: Record<string, unknown>) {
   };
 }
 
-export function asWhatIf(raw: unknown): WhatIfDto | null {
+function asWhatIf(raw: unknown): WhatIfDto | null {
   let value = raw;
   if (typeof raw === 'string') {
     try {
@@ -528,7 +486,7 @@ export function runWhatIf(
   };
 }
 
-export function side(value: {
+function side(value: {
   hitRate: number | null;
   netUnits: number;
   roi: number | null;
@@ -655,7 +613,7 @@ export function gradeState(value: unknown) {
   return 'ungraded' as const;
 }
 
-export function resultName(value: unknown): 'win' | 'loss' | 'push' | 'void' | 'pending' {
+function resultName(value: unknown): 'win' | 'loss' | 'push' | 'void' | 'pending' {
   const textValue = String(value ?? '');
   if (textValue === 'win' || textValue === 'loss' || textValue === 'push' || textValue === 'void') return textValue;
   return 'pending';

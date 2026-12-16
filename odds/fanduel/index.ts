@@ -1,24 +1,11 @@
-// FanDuel's internal sportsbook API, normalized into the shape the boards read from The Odds API.
-// Turn it on with ODDS_SOURCE=fanduel. It needs no Odds API key and spends no credits.
-// Games come from the content-managed page. Player props come from the facet search for that event.
-// Team names resolve to ESPN display names with no prompt. A miss keeps the FanDuel name.
-import { linkedTimeout, rethrowIfStopped } from '../../core/progress.js';
-import { readEspnCache, writeEspnCache } from '../../espn/cache.js';
-import { aliasTarget, clubKey, matchKey, nameKey } from '../../espn/evidence.js';
-import { implied } from '../../shared/parlay-math.js';
-import { LEGACY_POLICY } from '../../shared/risk.js';
 import { oddsStamp } from '../../slate/window.js';
-import type { OddsOutcome } from '../cache.js';
 import { bookEventId, placeholderEvent } from '../direct.js';
-import { americanPrice, fetchJson } from '../http.js';
 import { outrightSlate } from './outright.js';
 import {
   attachmentsOf,
   buildTeamIndex,
   espnTeams,
-  eventShell,
   eventSides,
-  type FanDuelSport,
   type FdEvent,
   type FdMarket,
   type FdSlateEvent,
@@ -36,7 +23,7 @@ import {
   SPORTSBOOK_APP,
   soccerQuotes,
 } from './parse.js';
-import { fanduelProps, propOutcomes } from './props.js';
+import { fanduelProps } from './props.js';
 
 export async function fanduelSlate(sportKey: string, from: string, to: string): Promise<FdSlateEvent[]> {
   const sport = SPORTS[sportKey];

@@ -1,37 +1,37 @@
 import { requireRunKeys } from '../decisions/judge.js';
+import { teamAbbr } from '../espn/evidence.js';
+import { loadNflPaceTable, nflScoreboardGame } from '../espn/nfl-quarters.js';
 import { scrubText } from '../scripts/scrub.js';
 import type {
-  AnalyzeSlipRequest,
   AnalyzedLegDto,
+  AnalyzeSlipRequest,
   ParlayAnalysisDto,
   ParlaySlipDto,
   ResolvedLegDto,
 } from '../shared/contracts.js';
-import { fairFromSides, toDecimal } from '../shared/parlay-math.js';
 import { aliasTarget, matchKey } from '../shared/names.js';
-import { BOOK_LABEL, type SlipBook } from '../shared/share-link.js';
+import { fairFromSides, toDecimal } from '../shared/parlay-math.js';
+import { BOOK_LABEL } from '../shared/share-link.js';
 import { kickoffLabel } from '../shared/time.js';
-import { teamAbbr } from '../espn/evidence.js';
-import { loadNflPaceTable, nflScoreboardGame } from '../espn/nfl-quarters.js';
-import { loadSavedEvents, savedQuotesFor } from './crossbook.js';
-import { evidenceForLeg, type LegFacts } from './evidence.js';
-import { clientFor, judgeLeg, judgePair, type JudgeClient, type LegJudgement } from './judge.js';
-import { identifyLeague } from './leagues.js';
-import { explainLeg, explainSlip, pairKey, type Relation } from './reasoning.js';
-import { resolveBook, type ResolverDeps } from './resolvers/index.js';
-import { finishLeg } from './resolvers/shape.js';
-import { newLegId, newSlipId } from './store.js';
-import { targetFromPaste } from './url-guard.js';
 import {
-  paceMoneylineCall,
-  paceTotalCall,
-  seasonYearOf,
-  slipPaceCost,
   type PaceMoneylineCall,
   type PaceTotalCall,
+  paceMoneylineCall,
+  paceTotalCall,
   type SlipCostLeg,
+  seasonYearOf,
+  slipPaceCost,
 } from '../sports/football/pace.js';
 import { paceSlipCostSentence } from '../sports/football/pace-copy.js';
+import { loadSavedEvents, savedQuotesFor } from './crossbook.js';
+import { evidenceForLeg, type LegFacts } from './evidence.js';
+import { clientFor, type JudgeClient, judgeLeg, judgePair, type LegJudgement } from './judge.js';
+import { identifyLeague } from './leagues.js';
+import { explainLeg, explainSlip, pairKey, type Relation } from './reasoning.js';
+import { type ResolverDeps, resolveBook } from './resolvers/index.js';
+import { finishLeg } from './resolvers/shape.js';
+import { newSlipId } from './store.js';
+import { targetFromPaste } from './url-guard.js';
 
 export class SlipInputError extends Error {
   constructor(message: string) {

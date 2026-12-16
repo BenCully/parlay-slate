@@ -1,35 +1,27 @@
-import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { BoardDto, RowDto, SlateDto } from '../../../shared/contracts.js';
 import { Badge, type BadgeTone } from '../components/Badge';
 import { Button } from '../components/Button';
 import { DataNotice } from '../components/DataNotice';
 import { DetailDialog } from '../components/DetailDialog';
-import { StateView } from '../components/StateView';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { SportIcon } from '../components/SportIcon';
-import shell from '../styles/ui.module.css';
+import { StateView } from '../components/StateView';
 import { TabBar } from '../components/TabBar';
-import { sportId } from './sport-id';
-import { SPORT_ACCENT } from './sport-accent';
-import {
-  displayTimeZone,
-  kickoffText,
-  marketKeyOf,
-  matchesAction,
-  matchesQuery,
-  propMarketName,
-  savedClock,
-} from './format';
+import shell from '../styles/ui.module.css';
+import { displayTimeZone, marketKeyOf, matchesAction, matchesQuery, propMarketName, savedClock } from './format';
+import { loadLeague } from './slate/crests';
 import { DecisionDetail, DecisionHeadMeta, DecisionTitle } from './slate/DecisionDetail';
 import { DecisionList } from './slate/DecisionList';
-import { loadLeague } from './slate/crests';
-import { GROUP_SORTS, MARKET_FACETS, groupRows, sortGroups, type GroupSort } from './slate/grouping';
-import { groupPropRows, partitionPropGroups, propStatsFromGroups } from './slate/props-grouping';
+import { GROUP_SORTS, type GroupSort, groupRows, MARKET_FACETS, sortGroups } from './slate/grouping';
 import { splitWarnings } from './slate/notices';
 import { sportChoices } from './slate/params';
-import { TicketPanel } from './slate/TicketPanel';
+import { groupPropRows, partitionPropGroups, propStatsFromGroups } from './slate/props-grouping';
 import styles from './slate/slate.module.css';
+import { TicketPanel } from './slate/TicketPanel';
 import { useMinWidth } from './slate/use-min-width';
+import { SPORT_ACCENT } from './sport-accent';
+import { sportId } from './sport-id';
 
 const CRITICAL_STATUS = new Set(['partial', 'failed', 'cancelled', 'interrupted']);
 

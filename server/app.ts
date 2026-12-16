@@ -7,31 +7,13 @@ import { promisify } from 'node:util';
 import cookie from '@fastify/cookie';
 import fastifyStatic from '@fastify/static';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
-import Fastify, { type FastifyInstance, type FastifyReply } from 'fastify';
+import Fastify, { type FastifyReply } from 'fastify';
 import { envIs, envSnapshot, envValue, setEnv } from '../core/env.js';
 import { type DataPaths, resolveDataPaths } from '../core/paths.js';
-import { assertRiskAllowed, defaultRisk, riskCeiling } from '../core/risk-env.js';
-import { normalizeModelName } from '../decisions/judge.js';
+import { defaultRisk, riskCeiling } from '../core/risk-env.js';
 import { playwrightState } from '../intelligence/browser-resolver.js';
-import { listSavedOdds } from '../odds/cache.js';
 import type { ReviewDb } from '../review/db.js';
-import {
-  AcceptedRunSchema,
-  type ApiError,
-  ApiErrorSchema,
-  CapabilitiesSchema,
-  CompareSchema,
-  HealthSchema,
-  type ProgressDto,
-  RunListSchema,
-  type RunRequest,
-  RunRequestSchema,
-  RunSummarySchema,
-  SavedOddsSchema,
-  SlateSchema,
-} from '../shared/contracts.js';
-import { isCalendarDay } from '../shared/time.js';
-import { SPORTS } from '../sports/index.js';
+import { type ApiError, CapabilitiesSchema, HealthSchema } from '../shared/contracts.js';
 import { registerAnalyticsRoutes } from './analytics-routes.js';
 import {
   type AuthSession,
@@ -43,7 +25,7 @@ import {
   sessionCookieName,
   type VerifyIdToken,
 } from './auth.js';
-import { type CatalogEntry, compareEntries, listCatalog, pageRuns, slateFor } from './catalog.js';
+import { type CatalogEntry, listCatalog } from './catalog.js';
 import {
   type CognitoConfig,
   cognitoDomainError,
@@ -54,7 +36,7 @@ import {
   redirectUriError,
 } from './exposure.js';
 import { registerParlayRoutes } from './intelligence-routes.js';
-import { CLOCK_SKEW_MS, type JobRecord, JobSupervisor, SUBMISSION_TTL_MS } from './jobs.js';
+import { CLOCK_SKEW_MS, JobSupervisor, SUBMISSION_TTL_MS } from './jobs.js';
 import { registerReviewRoutes } from './review-routes.js';
 import { modelChoices, registerRunsRoutes, sportCatalog } from './routes/runs.js';
 import { registerSavedRoutes } from './routes/saved.js';

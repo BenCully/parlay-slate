@@ -1,16 +1,4 @@
-// FanDuel's internal sportsbook API, normalized into the shape the boards read from The Odds API.
-// Turn it on with ODDS_SOURCE=fanduel. It needs no Odds API key and spends no credits.
-// Games come from the content-managed page. Player props come from the facet search for that event.
-// Team names resolve to ESPN display names with no prompt. A miss keeps the FanDuel name.
-import { linkedTimeout, rethrowIfStopped } from '../../core/progress.js';
-import { readEspnCache, writeEspnCache } from '../../espn/cache.js';
-import { aliasTarget, clubKey, matchKey, nameKey } from '../../espn/evidence.js';
-import { implied } from '../../shared/parlay-math.js';
-import { LEGACY_POLICY } from '../../shared/risk.js';
-import { oddsStamp } from '../../slate/window.js';
-import type { OddsOutcome } from '../cache.js';
-import { bookEventId, placeholderEvent } from '../direct.js';
-import { americanPrice, fetchJson } from '../http.js';
+import { americanPrice } from '../http.js';
 
 import {
   attachmentsOf,
@@ -18,12 +6,8 @@ import {
   eventShell,
   type FdDetail,
   type FdEvent,
-  type FdMarket,
-  type FdPrice,
-  type FdPropsMarket,
   facetSearch,
   fetchPrices,
-  sidesFromName,
 } from './parse.js';
 
 export type PropClass =

@@ -1,40 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import type {
-  AnalyzedLegDto,
-  ParlayAnalysisDto,
-  ParlayListDto,
-  ParlaySlipDto,
-  ResolvedLegDto,
-} from '../../../../shared/contracts.js';
-import {
-  formatAmerican,
-  formatMoney,
-  formatPercent,
-  gradeRank,
-  quoteSlip,
-  type SlipQuote,
-} from '../../../../shared/parlay-math.js';
-import { BOOK_LABEL, detectBook } from '../../../../shared/share-link.js';
-import { kickoffLabel } from '../../../../shared/time.js';
-import { useBootstrap } from '../../app/AppShell';
-import {
-  ApiError,
-  analyzeParlaySlip,
-  deleteParlaySlip,
-  getParlaySlip,
-  listParlaySlips,
-  resolveParlayLink,
-} from '../../app/api';
-import { Badge, type BadgeTone } from '../../components/Badge';
-import { Button } from '../../components/Button';
-import { CopyButton } from '../../components/CopyButton';
-import { StateView } from '../../components/StateView';
-import shell from '../../styles/ui.module.css';
-import { displayTimeZone } from '../format';
-import { Meter } from '../slate/meters';
-import styles from './intelligence.module.css';
+import type { AnalyzedLegDto, ResolvedLegDto } from '../../../../shared/contracts.js';
+import { formatPercent, type SlipQuote } from '../../../../shared/parlay-math.js';
+import type { BadgeTone } from '../../components/Badge';
 
 export type Leg = ResolvedLegDto | AnalyzedLegDto;
 
@@ -90,7 +56,7 @@ export function previewHeadline(quote: SlipQuote) {
   return `${formatPercent(quote.fairCombinedWinProb)} fair chance${one}.`;
 }
 
-export function composed(leg: Leg) {
+function composed(leg: Leg) {
   if (leg.player && leg.side)
     return `${leg.player} ${leg.side}${leg.point == null ? '' : ` ${leg.point}`}`.replace(/\s+/g, ' ').trim();
   if (leg.market === 'total' && leg.side) return `${leg.side}${leg.point == null ? '' : ` ${leg.point}`}`.trim();

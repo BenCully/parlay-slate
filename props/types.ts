@@ -1,32 +1,6 @@
-// Player props for one sport. The sport module supplies the markets and the ESPN lookups.
-// Lines come from The Odds API event odds (same key as the slate).
-// The brief is the player's ESPN game log. No extra account.
-import { info } from '../core/progress.js';
-import { decisionModel, PROPS_PROMPT_VERSION } from '../decisions/judge.js';
-import { type InjuryReading, nameKey } from '../espn/evidence.js';
+import type { InjuryReading } from '../espn/evidence.js';
 import type { PlayerRef } from '../espn/players.js';
-import { BOOKS, bookLabel } from '../odds/books.js';
-import {
-  type BookRead,
-  buildCoverage,
-  isDirectOddsSource,
-  type OddsBook,
-  type OddsOutcome,
-  oddsGet,
-  oddsReplayDay,
-  oddsRequestSource,
-  oddsSource,
-  oddsSourceLabel,
-} from '../odds/cache.js';
-import { scrubText } from '../scripts/scrub.js';
-import { implied } from '../shared/parlay-math.js';
-import { assertPolicyWithinBounds, type GatePolicy, LEGACY_POLICY } from '../shared/risk.js';
-import type { DecisionAction, SavedDecision, SavedTeamMark, SourceCoverage } from '../shared/saved-slate.js';
-import { formatConfidence } from '../slate/board/index.js';
-import { formatGate } from '../slate/gate-copy.js';
-import { mapPool } from '../slate/pool.js';
-import { actionFromVerdict, decisionRecord } from '../slate/records.js';
-import { kickoffCell } from '../slate/window.js';
+import type { SavedTeamMark } from '../shared/saved-slate.js';
 
 // The gates live in shared/risk.ts. Do not copy a number here.
 

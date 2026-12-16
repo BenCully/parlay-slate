@@ -1,89 +1,32 @@
 import { Type } from '@sinclair/typebox';
-import { Value } from '@sinclair/typebox/value';
 import type { FastifyInstance } from 'fastify';
-import { envIs } from '../../core/env.js';
-import type { DataPaths } from '../../core/paths.js';
-import type { ReviewDb } from '../../review/db.js';
-import { DIAGNOSTIC_TAG_IDS, type DiagnosticTag } from '../../review/diagnostics.js';
-import { importAll } from '../../review/import.js';
-import { createLesson, patchLesson, setLessonStatus } from '../../review/lessons.js';
-import { createEspnProvider } from '../../review/outcomes/espn.js';
-import { createFakeProvider } from '../../review/outcomes/fake.js';
 import { buildPacket } from '../../review/postmortem/packet.js';
 import { storeCritique, templateCritique } from '../../review/postmortem/providers.js';
-import { TAG_LABEL } from '../../review/repo/analytics.js';
 import {
   eventsOnDay,
-  exportLegCsv,
-  getLesson,
   isRunId,
-  legRun,
-  lessonLinks,
-  listLessons,
-  listReviewRuns,
-  listRunIds,
   loadCritiques,
   loadLayerA,
   loadLegs,
-  loadNotes,
-  loadParlays,
   loadRun,
-  parlaysTouching,
   runExists,
-  saveNotes,
-  topTags,
-  whatIfLegs,
-  whatIfParlays,
 } from '../../review/repo/review-read.js';
 import { clearOverride, fetchOutcomes, manualMatch, overrideLeg } from '../../review/service.js';
-import { HOLDOUT_DAY, holdoutDateAllowed, type WhatIfRule, whatIf } from '../../review/whatif.js';
-import type { ApiError } from '../../shared/contracts.js';
 import {
   FetchOutcomesResultSchema,
-  ImportReportSchema,
   LegOutcomeSchema,
-  LessonListSchema,
-  LessonSchema,
   MatchCandidatesSchema,
-  NotesSchema,
-  PlaybookSchema,
-  type PostmortemCritique,
-  PostmortemCritiqueSchema,
   PostmortemDtoSchema,
-  ReviewExistsSchema,
-  ReviewRunIdsSchema,
-  ReviewRunListSchema,
-  ReviewRunSchema,
-  type WhatIfDto,
-  WhatIfDtoSchema,
 } from '../../shared/review-contracts.js';
-import { LEGACY_POLICY } from '../../shared/risk.js';
-import { easternDay } from '../../slate/window.js';
-import { isNodeTest } from '../exposure.js';
 import { seal } from '../seal.js';
 import {
-  asWhatIf,
-  CATEGORIES,
-  createReviewContext,
   critiqueDto,
-  DayField,
-  dayOrNull,
   FetchPendingSchema,
   fetchUntil,
   gatesOf,
-  gradeState,
-  int,
   LEG_ID,
-  LESSON_ID,
-  LessonBodySchema,
-  LessonPatchSchema,
-  layerA,
-  legDto,
   legError,
-  lessonDto,
-  lessonError,
   MatchBodySchema,
-  NotesBodySchema,
   neighborDays,
   num,
   OutcomeBodySchema,
@@ -91,25 +34,13 @@ import {
   PM_ID,
   PostmortemBodySchema,
   PostmortemPatchSchema,
-  parlayDto,
   parseTags,
-  plainScope,
   provider,
   RESULTS,
   type Reply,
   type ReviewContext,
-  type ReviewRoutesOptions,
-  resultName,
-  riskLevelOrNull,
-  ruleFromScope,
-  ruleOk,
-  runWhatIf,
   scrubFetch,
-  side,
-  TARGETS,
   text,
-  ValidateBodySchema,
-  WhatIfBodySchema,
 } from './review-shared.js';
 
 export function registerReviewLegsRoutes(app: FastifyInstance, ctx: ReviewContext) {
