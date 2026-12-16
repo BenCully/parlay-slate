@@ -214,8 +214,8 @@ describe('DisplaySettings bootstrap error', () => {
     // Preferences are browser-only: they render before (and without) bootstrap.
     expect(screen.getByRole('heading', { name: 'Settings' })).toBeTruthy();
     expect(screen.getByLabelText('Display times')).toBeTruthy();
-    expect(screen.getByRole('tablist', { name: 'Transparency' })).toBeTruthy();
-    expect(screen.getByRole('tablist', { name: 'Motion' })).toBeTruthy();
+    expect(screen.getByRole('radiogroup', { name: 'Transparency' })).toBeTruthy();
+    expect(screen.getByRole('radiogroup', { name: 'Motion' })).toBeTruthy();
 
     expect(await screen.findByRole('heading', { name: 'The API is disconnected.' })).toBeTruthy();
     expect(screen.getByText('Start it with npm run dev:web or npm run web.')).toBeTruthy();
@@ -231,7 +231,7 @@ describe('DisplaySettings bootstrap error', () => {
 
     expect(screen.getByRole('heading', { name: 'Settings' })).toBeTruthy();
     expect(screen.getByLabelText('Display times')).toBeTruthy();
-    expect(screen.getByRole('tablist', { name: 'Transparency' })).toBeTruthy();
+    expect(screen.getByRole('radiogroup', { name: 'Transparency' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Diagnostics' })).toBeTruthy();
     expect(screen.getByText('Loading diagnostics.')).toBeTruthy();
   });
@@ -315,13 +315,13 @@ describe('DisplaySettings display preferences', () => {
       screen.getByText('Reduced turns off animation. System currently resolves to Full motion on this device.'),
     ).toBeTruthy();
 
-    const transparency = within(screen.getByRole('tablist', { name: 'Transparency' }));
-    await user.click(transparency.getByRole('tab', { name: 'Reduced' }));
+    const transparency = within(screen.getByRole('radiogroup', { name: 'Transparency' }));
+    await user.click(transparency.getByRole('radio', { name: 'Reduced' }));
     expect(localStorage.getItem('parlay-transparency')).toBe('reduced');
     expect(document.documentElement.dataset.transparency).toBe('reduced');
 
-    const density = within(screen.getByRole('tablist', { name: 'Density' }));
-    await user.click(density.getByRole('tab', { name: 'Compact' }));
+    const density = within(screen.getByRole('radiogroup', { name: 'Density' }));
+    await user.click(density.getByRole('radio', { name: 'Compact' }));
     expect(localStorage.getItem('parlay-density')).toBe('compact');
     expect(document.documentElement.dataset.density).toBe('compact');
   });

@@ -120,9 +120,21 @@ export function ComparePage() {
     if (list.hasNextPage && !list.isFetchingNextPage) void list.fetchNextPage();
   }, [list.hasNextPage, list.isFetchingNextPage, list.fetchNextPage]);
   const allRuns = useMemo(() => list.data?.pages.flatMap((page) => page.runs) ?? [], [list.data]);
-  const [params] = useSearchParams();
-  const [left, setLeft] = useState(() => params.get('left') ?? '');
-  const [right, setRight] = useState(() => params.get('right') ?? '');
+  const [params, setParams] = useSearchParams();
+  // FLOW-01: Left and Right live in the URL (replace) so refresh/share/rail
+  // round-trips restore both sides.
+  const left = params.get('left') ?? '';
+  const right = params.get('right') ?? '';
+  const setSide = (key: 'left' | 'right', value: string) =>
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (value) next.set(key, value);
+        else next.delete(key);
+        return next;
+      },
+      { replace: true },
+    );
   const [runFilter, setRunFilter] = useState('');
   const [stateFilter, setStateFilter] = useState<ChipId>('all');
   const [shown, setShown] = useState(PAGE);
@@ -138,6 +150,20 @@ export function ComparePage() {
   useEffect(() => {
     setShown(PAGE);
   }, [left, right, stateFilter]);
+
+  // COMP-03: a preselected run that is not in the loaded catalog (corrupt or
+  // deleted) is cleared with an explanation instead of a silent dead query.
+  const [staleNote, setStaleNote] = useState(false);
+  useEffect(() => {
+    if (!list.data) return;
+    const known = new Set(allRuns.map((run) => run.id));
+    const staleLeft = left !== '' && !known.has(left);
+    const staleRight = right !== '' && !known.has(right);
+    if (!staleLeft && !staleRight) return;
+    if (staleLeft) setSide('left', '');
+    if (staleRight) setSide('right', '');
+    setStaleNote(true);
+  }, [list.data, allRuns, left, right]);
 
   useEffect(() => {
     if (regionRef.current && query.data) fadeRise(regionRef.current, resolved, 0, paused);
@@ -330,7 +356,14 @@ export function ComparePage() {
           onRetry={() => void list.fetchNextPage()}
         />
       ) : null}
-      {allRuns.length && (!left || !right || left === right) ? (
+      {staleNote ? (
+        <p className={shell.help}>
+          That run isn&apos;t in the list — it may be corrupt or deleted. Choose a left and right run.
+        </p>
+      ) : null}
+      {left && right && left === right ? (
+        <p className={shell.help}>Pick two different runs — Left and Right are the same.</p>
+      ) : allRuns.length && (!left || !right) ? (
         <p className={shell.help}>Choose a left run and a right run.</p>
       ) : null}
       <form className={styles.filters} onSubmit={(event) => event.preventDefault()}>
@@ -341,16 +374,20 @@ export function ComparePage() {
             data-glass="sunken"
             type="text"
             aria-label="Filter runs"
+            placeholder="Filter by model, day, or id — e.g. e2e0"
             value={runFilter}
             onChange={(event) => setRunFilter(event.target.value)}
           />
+          <span className="sr" role="status">
+            {filteredRuns.length} runs match
+          </span>
         </label>
         <label>
           Left
           <select
             data-glass="sunken"
             value={left}
-            onChange={(event) => setLeft(event.target.value)}
+            onChange={(event) => setSide('left', event.target.value)}
             aria-label="Left run"
           >
             <option value="">Choose</option>
@@ -362,7 +399,7 @@ export function ComparePage() {
           <select
             data-glass="sunken"
             value={right}
-            onChange={(event) => setRight(event.target.value)}
+            onChange={(event) => setSide('right', event.target.value)}
             aria-label="Right run"
           >
             <option value="">Choose</option>
@@ -387,32 +424,52 @@ export function ComparePage() {
           className={`${shell.scrollBody} ${styles.region} ${query.isFetching ? styles.dim : ''}`}
           aria-busy={query.isFetching}
         >
-          {query.data.inputMismatch.map((line) => (
-            <p key={line}>{line}</p>
-          ))}
-          <p className={styles.agreement}>{agreementText(query.data.agreement)}</p>
-          {rows.length > 0 ? (
+          {query.data.agreement.comparable === 0 ? (
+            <section aria-label="Runs are not directly comparable" className={styles.notComparable}>
+              <h2>These runs aren&apos;t directly comparable</h2>
+              {query.data.inputMismatch.length ? (
+                <ul>
+                  {query.data.inputMismatch.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              ) : null}
+              <p>No rows were comparable, so no agreement rate is shown.</p>
+            </section>
+          ) : (
+            <>
+              {query.data.inputMismatch.map((line) => (
+                <p key={line}>{line}</p>
+              ))}
+              <p className={styles.agreement}>{agreementText(query.data.agreement)}</p>
+            </>
+          )}
+          {rows.length > 0 && query.data.agreement.comparable > 0 ? (
             <>
               <div className={styles.segmentBar}>
-                {partition.map((segment) => (
-                  <div
-                    key={segment.id}
-                    className={`${styles.segment} ${segment.className}`}
-                    style={{ width: `${totalRows ? (segment.count / totalRows) * 100 : 0}%` }}
-                    title={`${segment.label}: ${segment.count}`}
-                  />
-                ))}
+                {partition
+                  .filter((segment) => segment.count > 0)
+                  .map((segment) => (
+                    <div
+                      key={segment.id}
+                      className={`${styles.segment} ${segment.className}`}
+                      style={{ width: `${totalRows ? (segment.count / totalRows) * 100 : 0}%` }}
+                      title={`${segment.label}: ${segment.count}`}
+                    />
+                  ))}
               </div>
               <ul className={styles.legend} aria-label="Agreement breakdown">
-                {partition.map((segment) => (
-                  <li key={segment.id}>
-                    <span className={`${styles.swatch} ${segment.className}`} aria-hidden="true" />
-                    <span>{segment.label}</span>
-                    <span>{segment.count}</span>
-                  </li>
-                ))}
+                {partition
+                  .filter((segment) => segment.count > 0)
+                  .map((segment) => (
+                    <li key={segment.id}>
+                      <span className={`${styles.swatch} ${segment.className}`} aria-hidden="true" />
+                      <span>{segment.label}</span>
+                      <span>{segment.count}</span>
+                    </li>
+                  ))}
               </ul>
-              {sportRollup.length > 1 ? (
+              {sportRollup.filter((entry) => entry.comparable > 0).length > 1 ? (
                 <table className={styles.sportTable}>
                   <thead>
                     <tr>
@@ -422,38 +479,42 @@ export function ComparePage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {sportRollup.map((entry) => (
-                      <tr key={entry.sport}>
-                        <td>{entry.sport}</td>
-                        <td>{entry.comparable}</td>
-                        <td>{entry.agreed}</td>
-                      </tr>
-                    ))}
+                    {sportRollup
+                      .filter((entry) => entry.comparable > 0)
+                      .map((entry) => (
+                        <tr key={entry.sport}>
+                          <td>{entry.sport}</td>
+                          <td>{entry.comparable}</td>
+                          <td>{entry.agreed}</td>
+                        </tr>
+                      ))}
                   </tbody>
                 </table>
               ) : null}
             </>
           ) : null}
-          {rows.length > 0 ? (
+          {rows.length > 0 && query.data.agreement.comparable > 0 ? (
             <ul className={styles.chips} aria-label="Compare row states">
-              {chips.map((chip) => {
-                const pressed = stateFilter === chip.id;
-                return (
-                  <li key={chip.id} className={styles.chip} data-glass="still">
-                    <button
-                      type="button"
-                      className={styles.chipButton}
-                      aria-pressed={pressed}
-                      onClick={() => {
-                        setStateFilter(pressed ? 'all' : chip.id);
-                        setShown(PAGE);
-                      }}
-                    >
-                      <Badge>{chip.label}</Badge> <span>{chip.count}</span>
-                    </button>
-                  </li>
-                );
-              })}
+              {chips
+                .filter((chip) => chip.id === 'all' || chip.count > 0)
+                .map((chip) => {
+                  const pressed = stateFilter === chip.id;
+                  return (
+                    <li key={chip.id} className={styles.chip} data-glass="still">
+                      <button
+                        type="button"
+                        className={styles.chipButton}
+                        aria-pressed={pressed}
+                        onClick={() => {
+                          setStateFilter(pressed ? 'all' : chip.id);
+                          setShown(PAGE);
+                        }}
+                      >
+                        <Badge>{chip.label}</Badge> <span>{chip.count}</span>
+                      </button>
+                    </li>
+                  );
+                })}
             </ul>
           ) : null}
           {showConfidenceCaption ? (
@@ -532,14 +593,17 @@ function CompareSide({ title, side, diff }: { title: string; side: CompareRow['l
   const text = side?.label ?? 'Missing';
   const split = splitTrailingNumber(side?.lineText);
   const confText = side?.confidence != null ? side.confidence.toFixed(2) : 'Not recorded';
+  const actionWord = side?.action ? side.action.charAt(0).toUpperCase() + side.action.slice(1) : null;
   return (
     <div className={styles.sideBlock}>
       <p className={styles.side}>{title}</p>
-      <p className={styles.line}>
+      <p className={styles.sideSelection}>
         {side?.label ? <CrestMark crests={crestsInLabel(side.label)} small /> : null}
         <span>{text}</span>
-        {side?.action ? (
-          <span>{diff.action ? <mark className={styles.diff}>{side.action}</mark> : side.action}</span>
+      </p>
+      <p className={styles.line}>
+        {actionWord ? (
+          <Badge>{diff.action ? <mark className={styles.diff}>{actionWord}</mark> : actionWord}</Badge>
         ) : null}
         {side?.priceText ? (
           <span>{diff.priceText ? <mark className={styles.diff}>{side.priceText}</mark> : side.priceText}</span>
@@ -560,13 +624,13 @@ function CompareSide({ title, side, diff }: { title: string; side: CompareRow['l
             )}
           </span>
         ) : null}
-        {showConfidence(side) ? (
-          <span>
-            <span className={styles.confidenceLabel}>Confidence</span>{' '}
-            {diff.confidence ? <mark className={styles.diff}>{confText}</mark> : <span>{confText}</span>}
-          </span>
-        ) : null}
       </p>
+      {showConfidence(side) ? (
+        <p className={styles.confidenceLine}>
+          <span className={styles.confidenceLabel}>Confidence</span>{' '}
+          {diff.confidence ? <mark className={styles.diff}>{confText}</mark> : <span>{confText}</span>}
+        </p>
+      ) : null}
     </div>
   );
 }

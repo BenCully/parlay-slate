@@ -32,3 +32,25 @@ describe('TabBar segment variant', () => {
     expect(onChange).toHaveBeenCalledWith('games');
   });
 });
+
+describe('TabBar radio semantics (A11Y-06 preference toggles)', () => {
+  it('renders radiogroup/radio with aria-checked instead of tabs', () => {
+    const { container } = render(
+      <TabBar
+        label="Transparency"
+        semantics="radio"
+        variant="segment"
+        value="system"
+        options={[
+          { value: 'system', label: 'System' },
+          { value: 'reduced', label: 'Reduced' },
+        ]}
+        onChange={() => undefined}
+      />,
+    );
+    expect(screen.getByRole('radiogroup', { name: 'Transparency' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'System' }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('radio', { name: 'Reduced' }).getAttribute('aria-checked')).toBe('false');
+    expect(container.querySelector('[role="tablist"]')).toBeNull();
+  });
+});

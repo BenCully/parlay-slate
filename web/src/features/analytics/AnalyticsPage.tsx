@@ -140,8 +140,33 @@ function AnalyticsEmpty({ onDone }: { onDone: () => void }) {
 export function AnalyticsPage() {
   const [params, setParams] = useSearchParams();
   const search = searchOf(params);
-  const [mode, setMode] = useState('cards');
-  const [dimension, setDimension] = useState<string>('market');
+  // FLOW-05: layout mode + breakdown dimension are URL-backed so refresh,
+  // share, and rail round-trips restore them.
+  const mode = params.get('mode') === 'table' ? 'table' : 'cards';
+  const setMode = (value: string) =>
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (value === 'table') next.set('mode', 'table');
+        else next.delete('mode');
+        return next;
+      },
+      { replace: true },
+    );
+  const dimensionParam = params.get('dimension') ?? 'market';
+  const dimension = (DIMENSIONS as readonly { value: string }[]).some((item) => item.value === dimensionParam)
+    ? dimensionParam
+    : 'market';
+  const setDimension = (value: string) =>
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (value === 'market') next.delete('dimension');
+        else next.set('dimension', value);
+        return next;
+      },
+      { replace: true },
+    );
   const filters = useQuery({
     queryKey: ['analytics', 'filters'],
     queryFn: () => analyticsFilters(),
@@ -316,6 +341,7 @@ export function AnalyticsPage() {
           <TabBar
             variant="segment"
             label="Layout"
+            semantics="radio"
             value={mode}
             options={[
               { value: 'cards', label: 'Cards' },
