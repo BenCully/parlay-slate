@@ -1,0 +1,295 @@
+{
+  "mainCommit": "cc48944",
+  "profileSport": "americanfootball_nfl",
+  "markets": [
+    "player_pass_yds"
+  ],
+  "eventId": "prop-golden",
+  "savedAt": "2026-12-13T12:00:00.000Z",
+  "kickoff": "2099-01-05T18:00:00Z",
+  "oddsBody": {
+    "id": "prop-golden",
+    "commence_time": "2099-01-05T18:00:00Z",
+    "home_team": "PropHome",
+    "away_team": "PropAway",
+    "bookmakers": [
+      {
+        "key": "fanduel",
+        "markets": [
+          {
+            "key": "player_pass_yds",
+            "outcomes": [
+              {
+                "name": "Over",
+                "description": "Pat Player",
+                "price": -110,
+                "point": 25.5
+              },
+              {
+                "name": "Under",
+                "description": "Pat Player",
+                "price": -110,
+                "point": 25.5
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "checks": [
+    {
+      "id": "prop-golden:player_pass_yds:patplayer:over",
+      "verdict": "supported",
+      "confidence": 0.85,
+      "status": "ready"
+    },
+    {
+      "id": "prop-golden:player_pass_yds:patplayer:under",
+      "verdict": "unsupported",
+      "confidence": 0.05,
+      "status": "ready"
+    }
+  ],
+  "expected": {
+    "title": "Props",
+    "groups": [
+      [
+        [
+          "PropHome",
+          "Mon Jan 5, 1:00 PM",
+          "Pat Player",
+          "Passing yards over 25.5 (-110)",
+          "Take 0.85",
+          "Take Player over 25.5 passing yards",
+          "Pat Player (QB) Passing yards over 25.5 (-110), at home vs the PropAway. Pat Player is not listed Out, Doubtful, Questionable, or on IR. Last 5 games. Verify supports the over passing yards at 0.85, which clears 0.80. Line is FanDuel."
+        ],
+        [
+          "PropHome",
+          "Mon Jan 5, 1:00 PM",
+          "",
+          "Extra",
+          "No line",
+          "Pass",
+          "No featured player had a usable extra for the PropHome."
+        ]
+      ],
+      [
+        [
+          "PropAway",
+          "Mon Jan 5, 1:00 PM",
+          "",
+          "Passing yards",
+          "No line",
+          "Pass",
+          "A passing yards line was posted, but no posted player matched the PropAway roster on ESPN."
+        ],
+        [
+          "PropAway",
+          "Mon Jan 5, 1:00 PM",
+          "",
+          "Extra",
+          "No line",
+          "Pass",
+          "No featured player had a usable extra for the PropAway."
+        ]
+      ]
+    ],
+    "note": "Props. 1 of 1 prop boards used saved Odds API prices. A run without that source reads the books.",
+    "availability": "ready",
+    "decisions": [
+      {
+        "id": "prop-golden:player_pass_yds:patplayer:over",
+        "eventId": "prop-golden",
+        "market": "prop",
+        "marketKey": "player_pass_yds",
+        "matchup": "PropHome vs PropAway",
+        "team": "PropHome",
+        "opponent": "PropAway",
+        "player": "Pat Player",
+        "side": "Over",
+        "point": 25.5,
+        "kickoff": "2099-01-05T18:00:00Z",
+        "book": "FanDuel",
+        "americanPrice": -110,
+        "implied": 0.5238095238095238,
+        "action": "take",
+        "actionLabel": "Take 0.85",
+        "slip": "Take Player over 25.5 passing yards",
+        "comment": "Pat Player (QB) Passing yards over 25.5 (-110), at home vs the PropAway. Pat Player is not listed Out, Doubtful, Questionable, or on IR. Last 5 games. Verify supports the over passing yards at 0.85, which clears 0.80. Line is FanDuel.",
+        "relevance": null,
+        "verdict": "supported",
+        "confidence": 0.85,
+        "eligibility": "Verify supports the over passing yards at 0.85, which clears 0.80.",
+        "warning": null,
+        "sport": "americanfootball_nfl",
+        "league": null,
+        "provider": "tail-jev",
+        "promptVersion": "2",
+        "gates": {
+          "rerankMin": null,
+          "topK": null,
+          "verifyMin": 0.8
+        },
+        "quoteAt": "2026-12-13T12:00:00.000Z",
+        "quoteState": "cached",
+        "providerModel": null,
+        "usage": null,
+        "executionMs": null,
+        "providerConfidence": null,
+        "probabilities": null,
+        "chosenProbability": 0.85,
+        "dropReason": null,
+        "quotedAlternatives": [],
+        "evidenceObservedAt": "2026-12-16T01:58:18.984Z",
+        "evidenceCutoff": "2099-01-05T18:00:00Z",
+        "evidenceHash": "1f7f18ea",
+        "inputHash": "89f90f00"
+      },
+      {
+        "id": "PropHome:Extra:missing",
+        "eventId": "prop-golden",
+        "market": "prop",
+        "marketKey": null,
+        "matchup": "PropHome",
+        "team": "PropHome",
+        "opponent": "",
+        "player": null,
+        "side": null,
+        "point": null,
+        "kickoff": "2099-01-05T18:00:00Z",
+        "book": null,
+        "americanPrice": null,
+        "implied": null,
+        "action": "no-line",
+        "actionLabel": "No line",
+        "slip": "Pass",
+        "comment": "No featured player had a usable extra for the PropHome.",
+        "relevance": null,
+        "verdict": null,
+        "confidence": null,
+        "eligibility": "No featured player had a usable extra for the PropHome.",
+        "warning": "No featured player had a usable extra for the PropHome.",
+        "sport": "americanfootball_nfl",
+        "league": null,
+        "provider": "tail-jev",
+        "promptVersion": "2",
+        "gates": {
+          "rerankMin": null,
+          "topK": null,
+          "verifyMin": 0.8
+        },
+        "quoteAt": "2026-12-13T12:00:00.000Z",
+        "quoteState": "cached",
+        "providerModel": null,
+        "usage": null,
+        "executionMs": null,
+        "providerConfidence": null,
+        "probabilities": null,
+        "chosenProbability": null,
+        "dropReason": null,
+        "quotedAlternatives": [],
+        "evidenceObservedAt": null,
+        "evidenceCutoff": "2099-01-05T18:00:00Z",
+        "evidenceHash": null,
+        "inputHash": "b0a7ff8d"
+      },
+      {
+        "id": "PropAway:Passing yards:missing",
+        "eventId": "prop-golden",
+        "market": "prop",
+        "marketKey": null,
+        "matchup": "PropAway",
+        "team": "PropAway",
+        "opponent": "",
+        "player": null,
+        "side": null,
+        "point": null,
+        "kickoff": "2099-01-05T18:00:00Z",
+        "book": null,
+        "americanPrice": null,
+        "implied": null,
+        "action": "no-line",
+        "actionLabel": "No line",
+        "slip": "Pass",
+        "comment": "A passing yards line was posted, but no posted player matched the PropAway roster on ESPN.",
+        "relevance": null,
+        "verdict": null,
+        "confidence": null,
+        "eligibility": "A passing yards line was posted, but no posted player matched the PropAway roster on ESPN.",
+        "warning": "A passing yards line was posted, but no posted player matched the PropAway roster on ESPN.",
+        "sport": "americanfootball_nfl",
+        "league": null,
+        "provider": "tail-jev",
+        "promptVersion": "2",
+        "gates": {
+          "rerankMin": null,
+          "topK": null,
+          "verifyMin": 0.8
+        },
+        "quoteAt": "2026-12-13T12:00:00.000Z",
+        "quoteState": "cached",
+        "providerModel": null,
+        "usage": null,
+        "executionMs": null,
+        "providerConfidence": null,
+        "probabilities": null,
+        "chosenProbability": null,
+        "dropReason": null,
+        "quotedAlternatives": [],
+        "evidenceObservedAt": null,
+        "evidenceCutoff": "2099-01-05T18:00:00Z",
+        "evidenceHash": null,
+        "inputHash": "b0a7ff8d"
+      },
+      {
+        "id": "PropAway:Extra:missing",
+        "eventId": "prop-golden",
+        "market": "prop",
+        "marketKey": null,
+        "matchup": "PropAway",
+        "team": "PropAway",
+        "opponent": "",
+        "player": null,
+        "side": null,
+        "point": null,
+        "kickoff": "2099-01-05T18:00:00Z",
+        "book": null,
+        "americanPrice": null,
+        "implied": null,
+        "action": "no-line",
+        "actionLabel": "No line",
+        "slip": "Pass",
+        "comment": "No featured player had a usable extra for the PropAway.",
+        "relevance": null,
+        "verdict": null,
+        "confidence": null,
+        "eligibility": "No featured player had a usable extra for the PropAway.",
+        "warning": "No featured player had a usable extra for the PropAway.",
+        "sport": "americanfootball_nfl",
+        "league": null,
+        "provider": "tail-jev",
+        "promptVersion": "2",
+        "gates": {
+          "rerankMin": null,
+          "topK": null,
+          "verifyMin": 0.8
+        },
+        "quoteAt": "2026-12-13T12:00:00.000Z",
+        "quoteState": "cached",
+        "providerModel": null,
+        "usage": null,
+        "executionMs": null,
+        "providerConfidence": null,
+        "probabilities": null,
+        "chosenProbability": null,
+        "dropReason": null,
+        "quotedAlternatives": [],
+        "evidenceObservedAt": null,
+        "evidenceCutoff": "2099-01-05T18:00:00Z",
+        "evidenceHash": null,
+        "inputHash": "b0a7ff8d"
+      }
+    ]
+  }
+}

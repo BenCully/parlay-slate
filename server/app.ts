@@ -10,6 +10,7 @@ import { type TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import Fastify, { type FastifyInstance, type FastifyReply } from 'fastify';
 import { resolveDataPaths, type DataPaths } from '../core/paths.js';
 import { normalizeModelName } from '../decisions/judge.js';
+import { assertRiskAllowed, defaultRisk, riskCeiling } from '../core/risk-env.js';
 import { listSavedOdds } from '../odds/cache.js';
 import { SPORTS } from '../sports/index.js';
 import {
@@ -229,6 +230,12 @@ function normalizeRequest(body: RunRequest) {
       if (!known.has(`${league.sport}/${league.league}`)) return { error: `Unknown league ${league.sport} / ${league.league}.` };
     }
   }
+  let risk: number;
+  try {
+    risk = assertRiskAllowed(body.risk ?? defaultRisk());
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : 'That risk level is not allowed on this server.' };
+  }
   return {
     request: {
       mode: body.mode,
@@ -239,6 +246,7 @@ function normalizeRequest(body: RunRequest) {
       scope: body.scope,
       includeProps: body.includeProps,
       fresh: body.mode === 'odds-replay' ? false : body.fresh,
+      risk,
     },
   };
 }
@@ -300,6 +308,9 @@ function jobSummary(job: JobRecord) {
 }
 
 export async function createApp(options: AppOptions = {}) {
+  // Validate the risk default and ceiling once at startup, before any request.
+  const startupRiskDefault = defaultRisk();
+  const startupRiskMax = riskCeiling();
   const paths: DataPaths = resolveDataPaths(options.dataRoot);
   process.env.PARLAY_DATA_ROOT = paths.root;
   if (!process.env.ODDS_CACHE_DIR) process.env.ODDS_CACHE_DIR = paths.oddsCache;
@@ -548,6 +559,8 @@ export async function createApp(options: AppOptions = {}) {
       accountEmail: session.email ?? null,
       submissionTtlMs: SUBMISSION_TTL_MS,
       clockSkewMs: CLOCK_SKEW_MS,
+      riskDefault: startupRiskDefault,
+      riskMax: startupRiskMax,
       curl,
       playwright,
       storage,

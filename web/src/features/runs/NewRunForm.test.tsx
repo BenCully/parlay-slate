@@ -52,16 +52,18 @@ const caps: CapabilitiesDto = {
   accountEmail: null,
   submissionTtlMs: 1000,
   clockSkewMs: 0,
+  riskDefault: 50,
+  riskMax: 100,
   curl: 'present',
   playwright: 'missing',
   storage: 'ready',
 };
 
-function renderPage() {
+function renderPage(path = '/runs/new?mode=odds-replay&oddsDay=2026-11-21&source=the-odds-api') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/runs/new?mode=odds-replay&oddsDay=2026-11-21&source=the-odds-api']}>{children}</MemoryRouter>
+      <MemoryRouter initialEntries={[path]}>{children}</MemoryRouter>
     </QueryClientProvider>
   );
   render(<NewRunPage />, { wrapper });
@@ -178,5 +180,41 @@ describe('NewRunPage', () => {
     await vi.waitFor(() => expect(invalidate).toHaveBeenCalled());
     expect(invalidate).toHaveBeenCalledWith(expect.objectContaining({ queryKey: ['bootstrap'] }));
     expect(api.startRun).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes the chosen risk level to the start request', async () => {
+    const user = userEvent.setup();
+    api.bootstrap.mockResolvedValue(caps);
+    api.startRun.mockResolvedValue({ runId: 'run_new0001', status: 'started', eventsUrl: '/events', slateUrl: '/slate' });
+    renderPage();
+    await screen.findByRole('heading', { name: 'New run' });
+    const risk = screen.getByLabelText('Risk') as HTMLInputElement;
+    expect(risk.value).toBe('50');
+    fireEvent.change(risk, { target: { value: '90' } });
+    await user.click(screen.getByRole('button', { name: 'Start analysis' }));
+    await vi.waitFor(() => expect(api.startRun).toHaveBeenCalled());
+    expect(api.startRun).toHaveBeenCalledWith(expect.objectContaining({ risk: 90 }), expect.any(String));
+  });
+
+  it('offers the same 25/50/75 risk presets as the TUI (N-6)', async () => {
+    const user = userEvent.setup();
+    api.bootstrap.mockResolvedValue(caps);
+    renderPage('/runs/new');
+    await screen.findByRole('heading', { name: 'New run' });
+    const risk = screen.getByLabelText('Risk') as HTMLInputElement;
+    await user.click(screen.getByRole('button', { name: 'Conservative 25' }));
+    expect(risk.value).toBe('25');
+    expect(screen.getByRole('button', { name: 'Conservative 25' }).getAttribute('aria-pressed')).toBe('true');
+    await user.click(screen.getByRole('button', { name: 'Balanced 50' }));
+    expect(risk.value).toBe('50');
+    await user.click(screen.getByRole('button', { name: 'Aggressive 75' }));
+    expect(risk.value).toBe('75');
+  });
+
+  it('does not pre-set risk from a URL link (L-11)', async () => {
+    api.bootstrap.mockResolvedValue(caps);
+    renderPage('/runs/new?risk=100');
+    await screen.findByRole('heading', { name: 'New run' });
+    expect((screen.getByLabelText('Risk') as HTMLInputElement).value).toBe('50');
   });
 });

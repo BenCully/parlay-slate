@@ -42,8 +42,15 @@ const TIER_LABEL: Record<string, string> = {
   none: 'No confidence',
 };
 
+const RISK_LABEL: Record<string, string> = {
+  conservative: 'Conservative (0\u201334)',
+  balanced: 'Balanced (35\u201364)',
+  aggressive: 'Aggressive (65\u2013100)',
+  'pre-risk': 'Pre-risk (no risk block)',
+};
+
 function allowedSearch(params: URLSearchParams) {
-  const next = sharedSearch(params, ['promptVersion', 'markets', 'scope', 'minSample', 'groupBy', 'zone']);
+  const next = sharedSearch(params, ['promptVersion', 'markets', 'scope', 'minSample', 'groupBy', 'zone', 'risk', 'mergePreRisk']);
   // The analytics API has no `sport` query key here (the sport is in the
   // path) and 400s on unknown keys, so keep only its allowlist here.
   next.delete('sport');
@@ -215,6 +222,21 @@ export function SportAnalyticsPage() {
           </table>
         </div>
       </section>
+      {data.riskTiers.length ? (
+        <section aria-labelledby="risk-title">
+          <h2 id="risk-title">Risk tiers</h2>
+          <div className={styles.scroll}>
+            <table className={styles.table}>
+              <thead><tr><th>Risk tier</th><th>Record</th><th>Hit</th><th>Units</th></tr></thead>
+              <tbody>
+                {data.riskTiers.map((row) => (
+                  <tr key={row.key}><td>{RISK_LABEL[row.key] ?? row.label}</td><td>{record(row)}</td><td>{pct(row.hit)}</td><td>{units(row.netUnits)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
       {tiers.length ? (
         <section aria-labelledby="tier-title">
           <h2 id="tier-title">By verify confidence</h2>

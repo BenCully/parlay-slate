@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { resetDecisionBreaker, selectDecisionModel, verify } from '../decisions/judge.js';
 import { factsText, judgeState, type LegFacts } from '../intelligence/evidence.js';
 import { judgeLeg, judgePair, judgementFrom, legQuestions, type JudgeAnswer, type JudgeClient } from '../intelligence/judge.js';
 import { explainLeg } from '../intelligence/reasoning.js';
@@ -111,4 +112,100 @@ test('a same-game pair can be marked conflicting', async () => {
     ask: async () => ({ answers: { pairRelation: { choice: 'conflicting_legs', probabilities: { conflicting_legs: 0.8, independent: 0.1, correlated_boost: 0.1 } } } }),
   });
   assert.equal(relation, 'conflicting_legs');
+});
+
+const verifyClaim = { claims: [{ id: 'c1', claim: 'Chiefs win.', evidence: 'Chiefs are 9-2.' }], minConfidence: 0.8 };
+
+function jevChoiceClient(confidence: number, probabilities: { supported: number; contradicted: number; unsupported: number }) {
+  return {
+    systemOne: async () => ({
+      model: 'jev-test',
+      usage: { input_tokens: 12, output_tokens: 4 },
+      answers: {
+        claim_0: {
+          type: 'choice',
+          choice: 'supported',
+          confidence,
+          probabilities,
+        },
+      },
+    }),
+  };
+}
+
+test('model=jev reviews a 0.70 chosen probability when the provider confidence is 0.95', async () => {
+  selectDecisionModel('jev');
+  resetDecisionBreaker();
+  try {
+    const result = await verify(verifyClaim, {
+      client: jevChoiceClient(0.95, { supported: 0.7, contradicted: 0.2, unsupported: 0.1 }),
+    });
+    const check = result.checks[0];
+    assert.equal(check?.verdict, 'supported');
+    assert.equal(check?.status, 'review');
+    assert.equal(check?.confidence, 0.7);
+    assert.equal(check?.providerConfidence, 0.95);
+  } finally {
+    resetDecisionBreaker();
+    selectDecisionModel('jev');
+  }
+});
+
+test('model=jev is ready at a 0.85 chosen probability when the provider confidence is 0.6', async () => {
+  selectDecisionModel('jev');
+  resetDecisionBreaker();
+  try {
+    const result = await verify(verifyClaim, {
+      client: jevChoiceClient(0.6, { supported: 0.85, contradicted: 0.1, unsupported: 0.05 }),
+    });
+    const check = result.checks[0];
+    assert.equal(check?.verdict, 'supported');
+    assert.equal(check?.status, 'ready');
+    assert.equal(check?.confidence, 0.85);
+    assert.equal(check?.providerConfidence, 0.6);
+  } finally {
+    resetDecisionBreaker();
+    selectDecisionModel('jev');
+  }
+});
+
+test('model=jev fails the whole group when the chosen probability is missing or not finite', async () => {
+  selectDecisionModel('jev');
+  resetDecisionBreaker();
+  try {
+    const missingClient = {
+      systemOne: async () => ({
+        model: 'jev-test',
+        usage: { input_tokens: 12, output_tokens: 4 },
+        answers: {
+          claim_0: {
+            type: 'choice',
+            choice: 'supported',
+            confidence: 0.9,
+            probabilities: { contradicted: 0.5, unsupported: 0.5 },
+          },
+        },
+      }),
+    };
+    await assert.rejects(verify(verifyClaim, { client: missingClient }), /probability|record|valid/i);
+    resetDecisionBreaker();
+    const nonFiniteClient = {
+      systemOne: async () => ({
+        model: 'jev-test',
+        usage: { input_tokens: 12, output_tokens: 4 },
+        answers: {
+          claim_0: {
+            type: 'choice',
+            choice: 'supported',
+            confidence: 0.9,
+            probabilities: { supported: Number.NaN, contradicted: 0.5, unsupported: 0.5 },
+          },
+        },
+      }),
+    };
+    await assert.rejects(verify(verifyClaim, { client: nonFiniteClient }), /finite|number|probability|valid/i);
+  } finally {
+    resetDecisionBreaker();
+    selectDecisionModel('jev');
+  }
 });

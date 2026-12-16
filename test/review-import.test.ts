@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -60,6 +60,25 @@ test('import is idempotent, keeps the newest duplicate, and grades the fixture',
     );
     assert.equal(duplicate?.saved_at, '2026-12-02T12:00:00Z');
     assert.equal(duplicate?.rationale, 'newer comment');
+    const preRisk = staged.db.get<{ risk_level: number | null; policy_version: string | null; gates_json: string }>(
+      'SELECT risk_level, policy_version, gates_json FROM runs WHERE run_id = ?',
+      [RUN],
+    );
+    assert.equal(preRisk?.risk_level, null);
+    assert.equal(preRisk?.policy_version, null);
+    const preRiskGates = JSON.parse(preRisk?.gates_json ?? '{}') as { risk: number | null; policyVersion: string | null; favoriteMin: number; verifyMin: number };
+    assert.equal(preRiskGates.risk, null);
+    assert.equal(preRiskGates.policyVersion, null);
+    assert.equal(preRiskGates.favoriteMin, 0.6);
+    assert.equal(preRiskGates.verifyMin, 0.8);
+    const preRiskLeg = staged.db.get<{ favorite_min: number; verify_min: number; derived_from: string | null; risk_level: number | null }>(
+      'SELECT favorite_min, verify_min, derived_from, risk_level FROM predicted_legs WHERE run_id = ? AND decision_id = ?',
+      [RUN, 'e-nfl:Kansas City Chiefs'],
+    );
+    assert.equal(preRiskLeg?.favorite_min, 0.6);
+    assert.equal(preRiskLeg?.verify_min, 0.8);
+    assert.equal(preRiskLeg?.derived_from, null);
+    assert.equal(preRiskLeg?.risk_level, null);
     const legacy = staged.db.get<{ provenance: string; grade_state: string; gradeable: number }>(
       `SELECT r.provenance, r.grade_state, COALESCE(SUM(l.gradeable), 0) AS gradeable
        FROM runs r LEFT JOIN predicted_legs l ON l.run_id = r.run_id
@@ -131,5 +150,213 @@ test('a changed file re-imports and keeps the leg outcome', async () => {
     assert.equal(outcome?.rationale, 'rewritten');
   } finally {
     staged.restore();
+  }
+});
+
+test('a risk-level slate records its level, policy version, and per-leg gates (H-3a)', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'parlay-review-risk-'));
+  const history = join(root, 'runs', 'history');
+  await mkdir(history, { recursive: true });
+  await mkdir(join(root, 'snapshots'), { recursive: true });
+  const run = `run_${'d'.repeat(32)}`;
+  await mkdir(join(history, run), { recursive: true });
+  await writeFile(join(history, run, 'slate.json'), JSON.stringify({
+    savedAt: '2026-12-13T18:00:00Z',
+    schemaVersion: 1,
+    runId: run,
+    status: 'succeeded',
+    model: 'jev',
+    oddsSource: 'books',
+    risk: {
+      level: 25,
+      policyVersion: '1',
+      gates: {
+        minImplied: 0.65,
+        rerankMin: 0.65,
+        rerankTopK: 7,
+        verifyMin: 0.85,
+        ticketSizes: [2, 3],
+        maxTickets: 7,
+        propMinSampleGames: 4,
+      },
+    },
+    title: 'NFL',
+    groups: [],
+    sports: [{
+      label: 'Football',
+      leagues: [{
+        label: 'NFL',
+        short: 'NFL',
+        games: {
+          title: 'NFL',
+          groups: [],
+          decisions: [{
+            id: 'risk-game:RiskHome',
+            eventId: 'risk-game',
+            market: 'moneyline',
+            matchup: 'RiskAway @ RiskHome',
+            team: 'RiskHome',
+            opponent: 'RiskAway',
+            player: null,
+            side: null,
+            point: null,
+            kickoff: '2026-12-13T18:00:00Z',
+            book: 'FanDuel',
+            americanPrice: -160,
+            implied: 0.6153846153846154,
+            action: 'take',
+            actionLabel: 'Take 0.86',
+            slip: 'Take RiskHome -160',
+            comment: 'Verify supports the win at 0.86, which clears 0.85.',
+            relevance: 0.9,
+            verdict: 'supported',
+            confidence: 0.86,
+            eligibility: 'Verify supports the win at 0.86, which clears 0.85.',
+            evidenceHash: 'riskhash',
+            warning: null,
+            gates: {
+              favoriteMin: 0.65,
+              rerankMin: 0.65,
+              topK: 7,
+              verifyMin: 0.85,
+              ticketSizes: [2, 3],
+              maxTickets: 7,
+              propMinSampleGames: 4,
+            },
+          }],
+        },
+        props: { title: 'Props', groups: [] },
+      }],
+    }],
+  }));
+  const previous = process.env.PARLAY_REVIEW_DB;
+  delete process.env.PARLAY_REVIEW_DB;
+  const paths = resolveDataPaths(root);
+  const db = openReview(paths);
+  assert.ok(db);
+  try {
+    const report = await importAll(paths, db);
+    assert.equal(report.imported, 1);
+    const runRow = db.get<{ risk_level: number; policy_version: string; gates_json: string }>(
+      'SELECT risk_level, policy_version, gates_json FROM runs WHERE run_id = ?',
+      [run],
+    );
+    assert.equal(runRow?.risk_level, 25);
+    assert.equal(runRow?.policy_version, '1');
+    const gates = JSON.parse(runRow?.gates_json ?? '{}') as { risk: number; policyVersion: string; favoriteMin: number; verifyMin: number; topK: number; ticketSizes: number[]; maxTickets: number; propMinSampleGames: number };
+    assert.equal(gates.risk, 25);
+    assert.equal(gates.policyVersion, '1');
+    assert.equal(gates.favoriteMin, 0.65);
+    assert.equal(gates.verifyMin, 0.85);
+    assert.equal(gates.topK, 7);
+    assert.deepEqual(gates.ticketSizes, [2, 3]);
+    assert.equal(gates.maxTickets, 7);
+    assert.equal(gates.propMinSampleGames, 4);
+    const leg = db.get<{ risk_level: number; policy_version: string; favorite_min: number; verify_min: number; derived_from: string | null }>(
+      'SELECT risk_level, policy_version, favorite_min, verify_min, derived_from FROM predicted_legs WHERE run_id = ? AND decision_id = ?',
+      [run, 'risk-game:RiskHome'],
+    );
+    assert.equal(leg?.risk_level, 25);
+    assert.equal(leg?.policy_version, '1');
+    assert.equal(leg?.favorite_min, 0.65);
+    assert.equal(leg?.verify_min, 0.85);
+    assert.equal(leg?.derived_from, null);
+  } finally {
+    closeReviewDb(paths.reviewDb);
+    if (previous === undefined) delete process.env.PARLAY_REVIEW_DB;
+    else process.env.PARLAY_REVIEW_DB = previous;
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('a derived spread flip is imported and graded as the flipped bet', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'parlay-review-flip-'));
+  const history = join(root, 'runs', 'history');
+  await mkdir(history, { recursive: true });
+  await mkdir(join(root, 'snapshots'), { recursive: true });
+  const run = `run_${'f'.repeat(32)}`;
+  await mkdir(join(history, run), { recursive: true });
+  await writeFile(join(history, run, 'slate.json'), JSON.stringify({
+    savedAt: '2026-12-13T18:00:00Z',
+    schemaVersion: 1,
+    runId: run,
+    model: 'jev',
+    oddsSource: 'books',
+    title: 'NFL',
+    groups: [],
+    sports: [{
+      label: 'Football',
+      leagues: [{
+        label: 'NFL',
+        short: 'NFL',
+        games: {
+          title: 'NFL',
+          groups: [],
+          decisions: [],
+          derivedDecisions: [{
+            id: 'flip-game:FlipHome:spread-flip',
+            eventId: 'flip-game',
+            market: 'spread',
+            matchup: 'FlipAway @ FlipHome',
+            team: 'FlipAway',
+            opponent: 'FlipHome',
+            player: null,
+            side: 'underdog',
+            point: 6.5,
+            kickoff: '2026-12-13T18:00:00Z',
+            book: 'FanDuel',
+            americanPrice: -110,
+            implied: 0.5238095238095238,
+            action: 'take',
+            actionLabel: 'Take 0.85',
+            slip: 'Take FlipAway +6.5',
+            comment: 'Verify says the brief cuts against the cover at 0.85.',
+            relevance: null,
+            verdict: 'contradicted',
+            confidence: 0.85,
+            eligibility: 'Verify says the brief cuts against the cover at 0.85.',
+            evidenceHash: null,
+            warning: null,
+            derivedFrom: 'spread-flip',
+            gates: {
+              favoriteMin: 0.6,
+              rerankMin: 0.6,
+              topK: 8,
+              verifyMin: 0.8,
+              ticketSizes: [2, 3],
+              maxTickets: 10,
+              propMinSampleGames: 3,
+            },
+          }],
+        },
+        props: { title: 'Props', groups: [] },
+      }],
+    }],
+  }));
+  const previous = process.env.PARLAY_REVIEW_DB;
+  delete process.env.PARLAY_REVIEW_DB;
+  const paths = resolveDataPaths(root);
+  const db = openReview(paths);
+  assert.ok(db);
+  try {
+    const report = await importAll(paths, db);
+    assert.equal(report.imported, 1);
+    const leg = db.get<{ team: string; line: number; action: string; selection: string; gradeable: number; derived_from: string; verify_min: number }>(
+      `SELECT team, line, action, selection, gradeable, derived_from, verify_min
+       FROM predicted_legs WHERE run_id = ? AND decision_id = ?`,
+      [run, 'flip-game:FlipHome:spread-flip'],
+    );
+    assert.equal(leg?.team, 'FlipAway');
+    assert.equal(leg?.line, 6.5);
+    assert.equal(leg?.action, 'take');
+    assert.equal(leg?.selection, 'FlipAway +6.5');
+    assert.equal(Number(leg?.gradeable), 1);
+    assert.equal(leg?.derived_from, 'spread-flip');
+    assert.equal(leg?.verify_min, 0.8);
+  } finally {
+    closeReviewDb(paths.reviewDb);
+    if (previous === undefined) delete process.env.PARLAY_REVIEW_DB;
+    else process.env.PARLAY_REVIEW_DB = previous;
+    await rm(root, { recursive: true, force: true });
   }
 });

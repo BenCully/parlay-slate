@@ -19,12 +19,33 @@ export type SavedQuoteAlt = {
   point: number | null;
 };
 
+/** Resolved gate values for a run's risk policy. */
+export type SavedGatePolicy = {
+  minImplied: number;
+  rerankMin: number;
+  rerankTopK: number;
+  verifyMin: number;
+  ticketSizes: number[];
+  maxTickets: number;
+  propMinSampleGames: number;
+};
+
+/** The run's level and resolved gates, recorded on the slate and manifest. */
+export type SavedRisk = {
+  level: number;
+  policyVersion: string;
+  gates: SavedGatePolicy;
+};
+
 /** The gate values a decision was judged against. Props skip rerank, so those two stay null there. */
 export type SavedGates = {
   favoriteMin?: number | null;
   rerankMin: number | null;
   topK: number | null;
   verifyMin: number;
+  ticketSizes?: number[] | null;
+  maxTickets?: number | null;
+  propMinSampleGames?: number | null;
 };
 
 /** Token usage the provider reported. Null when the provider did not report it. */
@@ -96,10 +117,12 @@ export type SavedDecision = {
   chosenProbability?: number | null;
   /** A separate confidence field the provider sent, when one was sent. Never read as a win probability. */
   providerConfidence?: number | null;
-  /** Why rerank left the row out: under the 0.60 gate, or outside the top 8. */
+  /** Why rerank left the row out: under the rerank gate, or outside the rerank top count. */
   dropReason?: 'gate' | 'cap' | null;
   /** The gate values in force when this row was judged. */
   gates?: SavedGates;
+  /** Where a derived decision came from, for example `spread-flip`. */
+  derivedFrom?: string | null;
   /** Hash of the decision inputs: provider, prompt version, claim, and evidence. */
   inputHash?: string | null;
   /** How long the provider call that produced this row took. */
@@ -177,6 +200,8 @@ export type SavedProps = {
 export type SavedBoard = SavedProps & {
   ticketGroups?: string[][][];
   tickets?: SavedTicket[];
+  /** Derived decisions such as spread flips, kept out of the row-aligned `decisions` array. */
+  derivedDecisions?: SavedDecision[];
   /** When these games prices were read. Absent on an older save. */
   oddsAt?: string;
   cached?: boolean;
@@ -206,6 +231,8 @@ export type SavedSlate = {
   status?: RunFileStatus;
   startedAt?: string;
   model?: string;
+  /** The run's risk level and resolved gates. Absent on a save from before levels existed. */
+  risk?: SavedRisk;
   /** Price source that filled this slate. Absent on an older save. An unknown id leaves the header blank. */
   oddsSource?: string;
   /** Eastern day whose saved odds were replayed. Absent on a live run. */

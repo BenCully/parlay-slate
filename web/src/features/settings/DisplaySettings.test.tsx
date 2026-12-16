@@ -44,6 +44,8 @@ const caps: CapabilitiesDto = {
   curl: 'present',
   playwright: 'missing',
   storage: 'ready',
+  riskDefault: 50,
+  riskMax: 100,
 };
 
 const capsWithDiagnostics = {

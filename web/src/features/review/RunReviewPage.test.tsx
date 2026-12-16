@@ -207,6 +207,20 @@ describe('Run notes', () => {
     expect(await screen.findByText('Not saved')).toBeTruthy();
   });
 
+  it('shows Pre-risk for a slate with no risk block and Risk for a numbered run', async () => {
+    const id = 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    reviewRun.mockResolvedValue(run(id, ''));
+    renderAt(`/review/runs/${id}`);
+    expect(await screen.findByText(/Pre-risk/)).toBeTruthy();
+    reviewRun.mockResolvedValue({
+      ...run(id, ''),
+      run: { ...run(id, '').run, gates: { risk: 25, policyVersion: '1', favoriteMin: 0.65, rerankMin: 0.65, topK: 7, verifyMin: 0.85 } },
+    });
+    cleanup();
+    renderAt(`/review/runs/${id}`);
+    expect(await screen.findByText(/Risk 25/)).toBeTruthy();
+  });
+
   it('saves from the Save note button once, and blur after save does not save again', async () => {
     const user = userEvent.setup();
     const id = 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -233,7 +247,7 @@ describe('Leg and parlay detail', () => {
     const id = 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
     reviewRun.mockResolvedValue(richRun(id, 'Keep this'));
     renderAt(`/review/runs/${id}`);
-    expect(await screen.findByText('Favorite ≥ 65% · Rerank ≥ 0.65, top 6 · Verify ≥ 0.85')).toBeTruthy();
+    expect(await screen.findByText('Favorite ≥ 65% · Rerank ≥ 0.65, top 6 · Verify ≥ 0.85 · Pre-risk')).toBeTruthy();
     expect(screen.getByText('Shadow = gradeable legs that were not takes (leans, passes, dropped), graded as if bet.')).toBeTruthy();
     expect(screen.getByText('Jayden Star')).toBeTruthy();
     expect(screen.getByText('Coastal Ravens')).toBeTruthy();

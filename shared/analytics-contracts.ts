@@ -65,6 +65,7 @@ export const AnalyticsFiltersSchema = Type.Object({
     label: Short,
     leagues: Type.Array(Short, { maxItems: 24 }),
   }, { additionalProperties: false }), { maxItems: 6 }),
+  riskTiers: Type.Array(Short, { maxItems: 5 }),
   graded: Type.Integer({ minimum: 0 }),
   pending: Type.Integer({ minimum: 0 }),
 }, { additionalProperties: false });
@@ -84,6 +85,8 @@ export const AnalyticsOverviewSchema = Type.Object({
     }, { additionalProperties: false }), { maxItems: 60 }),
     summary: Type.String({ maxLength: 160 }),
   }, { additionalProperties: false }), { maxItems: 6 }),
+  riskTiers: Type.Array(SliceSchema, { maxItems: 5 }),
+  flipTakes: SliceSchema,
   graded: Type.Integer({ minimum: 0 }),
 }, { additionalProperties: false });
 
@@ -115,6 +118,7 @@ export const AnalyticsSportSchema = Type.Object({
   models: Type.Array(SliceSchema, { maxItems: 8 }),
   promptVersions: Type.Array(SliceSchema, { maxItems: 20 }),
   modelPromptGrid: Type.Array(SliceSchema, { maxItems: 20 }),
+  riskTiers: Type.Array(SliceSchema, { maxItems: 5 }),
   parlays: Type.Array(ParlaySlice, { maxItems: 8 }),
   medianAmerican: nul(Type.Integer()),
   topTags: Type.Array(Type.Object({
@@ -156,6 +160,7 @@ export const AnalyticsBreakdownSchema = Type.Object({
 export const AnalyticsGateSchema = Type.Object({
   banner: Type.String({ maxLength: 120 }),
   actions: Type.Array(SliceSchema, { maxItems: 4 }),
+  flipTakes: SliceSchema,
   cutoffs: Type.Array(Type.Composite([SliceSchema, Type.Object({ cutoff: Type.Number() })]), { maxItems: 4 }),
 }, { additionalProperties: false });
 

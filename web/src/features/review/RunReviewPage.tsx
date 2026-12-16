@@ -29,6 +29,8 @@ function gatesLine(gates: ReviewRunDto['run']['gates'] | null | undefined) {
   if (gates?.favoriteMin != null) segments.push(`Favorite ≥ ${pctText(gates.favoriteMin)}`);
   if (gates?.rerankMin != null) segments.push(`Rerank ≥ ${gates.rerankMin.toFixed(2)}${gates.topK != null ? `, top ${gates.topK}` : ''}`);
   if (gates?.verifyMin != null) segments.push(`Verify ≥ ${gates.verifyMin.toFixed(2)}`);
+  if (gates?.risk != null) segments.push(`Risk ${gates.risk}`);
+  else if (gates != null) segments.push('Pre-risk');
   return segments.join(' · ');
 }
 

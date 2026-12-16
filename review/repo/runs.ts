@@ -19,6 +19,8 @@ export type RunRow = {
   prompt_versions: string | null;
   odds_source: string | null;
   gates_json: string | null;
+  risk_level: number | null;
+  policy_version: string | null;
   config_fingerprint: string;
   sports_json: string;
   leg_count: number;
@@ -35,10 +37,12 @@ export type RunRow = {
 const RUN_COLUMNS = [
   'run_id', 'source_path', 'source_kind', 'content_hash', 'schema_version', 'provenance', 'status',
   'started_at', 'saved_at', 'slate_day', 'odds_day', 'odds_at', 'mode', 'model', 'provider_models',
-  'prompt_versions', 'odds_source', 'gates_json', 'config_fingerprint', 'sports_json', 'leg_count',
-  'parlay_count', 'input_tokens', 'output_tokens', 'raw_snapshot', 'grade_state', 'graded_at',
-  'imported_at', 'updated_at',
+  'prompt_versions', 'odds_source', 'gates_json', 'risk_level', 'policy_version', 'config_fingerprint',
+  'sports_json', 'leg_count', 'parlay_count', 'input_tokens', 'output_tokens', 'raw_snapshot',
+  'grade_state', 'graded_at', 'imported_at', 'updated_at',
 ] as const;
+
+
 
 export function getRun(db: ReviewDb, runId: string) {
   return db.get<RunRow>('SELECT * FROM runs WHERE run_id = ?', [runId]);

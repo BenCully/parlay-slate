@@ -28,6 +28,7 @@ import { createFakeProvider } from '../review/outcomes/fake.js';
 import { buildPacket } from '../review/postmortem/packet.js';
 import { storeCritique, templateCritique } from '../review/postmortem/providers.js';
 import { TAG_LABEL } from '../review/repo/analytics.js';
+import { LEGACY_POLICY } from '../shared/risk.js';
 import {
   eventsOnDay,
   exportLegCsv,
@@ -196,6 +197,8 @@ export function registerReviewRoutes(
         oddsSource: row.odds_source == null ? null : text(row.odds_source, 40),
         gradeState: gradeState(row.grade_state),
         provenance: text(row.provenance, 40),
+        riskLevel: riskLevelOrNull(row.risk_level),
+        policyVersion: row.policy_version == null ? null : text(row.policy_version, 40),
         wins: int(row.wins),
         losses: int(row.losses),
         pushes: int(row.pushes),
@@ -405,8 +408,10 @@ export function registerReviewRoutes(
     }
     const tags = parseTags(loadLayerA(db, runId)?.tags_json);
     const legs = loadLegs(db, runId);
+    const gates = gatesOf(loadRun(db, runId)?.gates_json);
     const packet = buildPacket({
       model: loadRun(db, runId)?.model == null ? null : String(loadRun(db, runId)?.model),
+      gates: { rerankMin: gates.rerankMin, topK: gates.topK, verifyMin: gates.verifyMin, favoriteMin: gates.favoriteMin },
       tags,
       legs: legs.map((leg) => ({
         legId: String(leg.leg_id),
@@ -903,7 +908,17 @@ function parseTags(raw: string | undefined): DiagnosticTag[] {
 }
 
 function gatesOf(raw: unknown) {
-  let parsed: { favoriteMin?: number; rerankMin?: number; topK?: number; verifyMin?: number } = {};
+  let parsed: {
+    risk?: number | null;
+    policyVersion?: string | null;
+    favoriteMin?: number;
+    rerankMin?: number;
+    topK?: number;
+    verifyMin?: number;
+    ticketSizes?: number[];
+    maxTickets?: number;
+    propMinSampleGames?: number;
+  } = {};
   if (typeof raw === 'string') {
     try {
       parsed = JSON.parse(raw) as typeof parsed;
@@ -912,11 +927,22 @@ function gatesOf(raw: unknown) {
     }
   }
   return {
-    favoriteMin: parsed.favoriteMin ?? 0.6,
-    rerankMin: parsed.rerankMin ?? 0.6,
-    topK: parsed.topK ?? 8,
-    verifyMin: parsed.verifyMin ?? 0.8,
+    risk: typeof parsed.risk === 'number' && Number.isFinite(parsed.risk) ? parsed.risk : null,
+    policyVersion: typeof parsed.policyVersion === 'string' ? parsed.policyVersion : null,
+    favoriteMin: typeof parsed.favoriteMin === 'number' && Number.isFinite(parsed.favoriteMin) ? parsed.favoriteMin : LEGACY_POLICY.minImplied,
+    rerankMin: typeof parsed.rerankMin === 'number' && Number.isFinite(parsed.rerankMin) ? parsed.rerankMin : LEGACY_POLICY.rerankMin,
+    topK: typeof parsed.topK === 'number' && Number.isFinite(parsed.topK) ? parsed.topK : LEGACY_POLICY.rerankTopK,
+    verifyMin: typeof parsed.verifyMin === 'number' && Number.isFinite(parsed.verifyMin) ? parsed.verifyMin : LEGACY_POLICY.verifyMin,
+    ticketSizes: Array.isArray(parsed.ticketSizes) ? parsed.ticketSizes : LEGACY_POLICY.ticketSizes,
+    maxTickets: typeof parsed.maxTickets === 'number' && Number.isFinite(parsed.maxTickets) ? parsed.maxTickets : LEGACY_POLICY.maxTickets,
+    propMinSampleGames: typeof parsed.propMinSampleGames === 'number' && Number.isFinite(parsed.propMinSampleGames) ? parsed.propMinSampleGames : LEGACY_POLICY.propMinSampleGames,
   };
+}
+
+function riskLevelOrNull(value: unknown) {
+  if (value == null) return null;
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 0 && n <= 100 ? n : null;
 }
 
 function gradeState(value: unknown) {

@@ -158,6 +158,7 @@ export function ReviewPage() {
               <article key={run.runId} data-pane="" className={styles.catalogRow}>
                 <span>{run.slateDay ?? 'Saved run'} · {run.model ?? 'Model not recorded'}</span>
                 <span>{gradeLabel(run.gradeState)} <ResultPill result={recordTone(run.wins, run.losses)} /></span>
+                <span>Risk {run.riskLevel ?? 'Pre-risk'}</span>
                 <span>Picks {run.wins}-{run.losses}</span>
                 <span>Shadow {run.shadowWins}-{run.shadowLosses}</span>
                 {run.pending > 0 ? <span>{run.pending} pending</span> : null}

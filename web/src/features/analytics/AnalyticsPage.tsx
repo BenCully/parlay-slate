@@ -19,6 +19,12 @@ import styles from './analytics.module.css';
 
 const ACTION_ORDER = ['take', 'lean', 'pass', 'dropped'] as const;
 const ACTION_LABEL = { take: 'Take', lean: 'Lean', pass: 'Pass', dropped: 'Dropped' };
+const RISK_LABEL: Record<string, string> = {
+  conservative: 'Conservative (0\u201334)',
+  balanced: 'Balanced (35\u201364)',
+  aggressive: 'Aggressive (65\u2013100)',
+  'pre-risk': 'Pre-risk (no risk block)',
+};
 
 const DIMENSIONS = [
   { value: 'market', label: 'Market' },
@@ -56,10 +62,10 @@ function Sparkline({ values }: { values: number[] }) {
 }
 
 function searchOf(params: URLSearchParams) {
-  const next = sharedSearch(params, ['scope', 'groupBy', 'promptVersion']);
+  const next = sharedSearch(params, ['scope', 'groupBy', 'promptVersion', 'risk', 'mergePreRisk']);
   // The analytics API has no `sport` query key (sport is the overview's own
   // grouping) and 400s on unknown keys, so keep only its allowlist here.
-  // promptVersion is on the server allowlist (OVERVIEW_KEYS).
+  // promptVersion, risk, and mergePreRisk are on the server allowlist (OVERVIEW_KEYS).
   next.delete('sport');
   next.set('groupBy', 'league');
   return next.toString();
@@ -101,12 +107,18 @@ export function AnalyticsPage() {
   });
   const [live, setLive] = useState('');
 
-  function set(name: string, value: string) {
+  function update(values: Record<string, string>) {
     const next = new URLSearchParams(params);
-    if (value) next.set(name, value);
-    else next.delete(name);
+    for (const [name, value] of Object.entries(values)) {
+      if (value) next.set(name, value);
+      else next.delete(name);
+    }
     setParams(next, { replace: true });
     setLive('Filters updated.');
+  }
+
+  function set(name: string, value: string) {
+    update({ [name]: value });
   }
 
   if (overview.isPending) return <Skeleton variant="list" label="Loading analytics." />;
@@ -155,6 +167,23 @@ export function AnalyticsPage() {
             <option value="all">All actions, including passes</option>
           </select>
         </label>
+        <label className={styles.field}>Risk
+          <select aria-label="Risk tier" value={params.get('risk') ?? ''} onChange={(event) => {
+            const risk = event.target.value;
+            update(risk === 'balanced' ? { risk } : { risk, mergePreRisk: '' });
+          }}>
+            <option value="">All levels</option>
+            <option value="conservative">Conservative (0–34)</option>
+            <option value="balanced">Balanced (35–64)</option>
+            <option value="aggressive">Aggressive (65–100)</option>
+            <option value="pre-risk">Pre-risk (no risk block)</option>
+          </select>
+        </label>
+        {params.get('risk') === 'balanced' ? (
+          <label className={styles.field}>Merge pre-risk
+            <input aria-label="Merge pre-risk into Balanced" type="checkbox" checked={params.get('mergePreRisk') === '1'} onChange={(event) => update({ mergePreRisk: event.target.checked ? '1' : '' })} />
+          </label>
+        ) : null}
         <a className={styles.exportLink} href={analyticsExportUrl(search)} download>Export CSV</a>
       </div>
       {filters.data ? <p className={styles.help}>Graded {filters.data.graded} · Pending {filters.data.pending} (all time)</p> : null}
@@ -257,6 +286,11 @@ export function AnalyticsPage() {
                     </tr>
                   );
                 })}
+                <tr>
+                  <td>Flip (derived)</td>
+                  <td>{record(gate.data.flipTakes)}</td>
+                  <td>{units(gate.data.flipTakes.netUnits)}</td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -308,6 +342,33 @@ export function AnalyticsPage() {
             </table>
           </div>
         ) : null}
+      </section>
+      <section aria-labelledby="risk-title">
+        <h2 id="risk-title">Risk tiers</h2>
+        <p className={styles.help}>Pre-risk runs have no risk block and stay apart from Balanced unless you merge them.</p>
+        {data.riskTiers.length ? (
+          <div className={styles.scroll}>
+            <table className={styles.table}>
+              <caption>Risk tiers</caption>
+              <thead><tr><th>Risk tier</th><th>Record</th><th>Hit</th><th>Units</th></tr></thead>
+              <tbody>
+                {data.riskTiers.map((row) => (
+                  <tr key={row.key}>
+                    <td>{RISK_LABEL[row.key] ?? row.label}</td>
+                    <td>{record(row)}</td>
+                    <td>{pct(row.hit)}</td>
+                    <td>{units(row.netUnits)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : <p>No risk tiers in this range.</p>}
+      </section>
+      <section aria-labelledby="flips-title">
+        <h2 id="flips-title">Spread flips</h2>
+        <p className={styles.help}>Derived spread flips are shown separately and stay out of ordinary Take counts.</p>
+        <p>{record(data.flipTakes)} · {pct(data.flipTakes.hit)} · {units(data.flipTakes.netUnits)}</p>
       </section>
     </section>
   );

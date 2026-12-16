@@ -9,6 +9,7 @@
 import { randomBytes } from 'node:crypto';
 import { executeSlate, type RunOutcome } from '../core/run.js';
 import { resolveDataPaths } from '../core/paths.js';
+import { assertRiskAllowed, defaultRisk } from '../core/risk-env.js';
 import { readStartArgs, requireRunKeys, selectDecisionModel, normalizeModelName } from '../decisions/judge.js';
 import { showSlate } from '../ui/screen.js';
 import type { ScreenClose } from '../ui/term.js';
@@ -21,6 +22,8 @@ export type RunSlateOptions = {
   model?: string;
   odds?: string;
   fresh?: boolean;
+  /** The risk level chosen by this run request. Omitted runs use the default risk. */
+  risk?: number;
   /** Sets ODDS_SOURCE for this run only, then restores the previous value. */
   source?: string;
   /** Cancels the run from outside the signal handlers; tests use this. */
@@ -69,6 +72,8 @@ export async function runSlate(options: RunSlateOptions = {}): Promise<SlateRunR
     process.once('SIGINT', onSigint);
     process.once('SIGTERM', onSigint);
     listening = true;
+    const requestedRisk = options.risk ?? defaultRisk();
+    assertRiskAllowed(requestedRisk);
     const outcome = await executeSlate({
       mode: options.odds ? 'odds-replay' : options.day ? 'day' : 'current',
       ...(options.day ? { day: options.day } : {}),
@@ -78,6 +83,7 @@ export async function runSlate(options: RunSlateOptions = {}): Promise<SlateRunR
       scope: { type: 'all' },
       includeProps: true,
       fresh: Boolean(options.fresh),
+      risk: requestedRisk,
     }, {
       paths,
       runId: `run_${randomBytes(16).toString('hex')}`,
@@ -116,7 +122,7 @@ if (isDirectRun(import.meta.url)) {
     console.error(scrubError(error, 'Bad arguments.'));
     process.exit(1);
   }
-  runSlate({ day: args.day, model: args.model, odds: args.odds, fresh: args.fresh }).catch((error) => {
+  runSlate({ day: args.day, model: args.model, odds: args.odds, fresh: args.fresh, risk: args.risk }).catch((error) => {
     console.error(scrubError(error, 'The slate failed.'));
     process.exit(1);
   });

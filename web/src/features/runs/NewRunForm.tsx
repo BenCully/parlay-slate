@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { CapabilitiesDto, RunRequest } from '../../../../shared/contracts.js';
+import { RISK_PRESETS } from '../../../../shared/risk.js';
 import { easternDay } from '../../../../shared/time.js';
 import { Button, ButtonLink } from '../../components/Button';
 import { Skeleton } from '../../components/Skeleton';
@@ -123,6 +124,8 @@ export function NewRunPage() {
   const [includeProps, setIncludeProps] = useState(true);
   const [fresh, setFresh] = useState(false);
   const [scopeSet, setScopeSet] = useState<ReadonlySet<string>>(new Set());
+  // Risk is the user's choice only: the form starts at the server default and ignores any ?risk= link prefill.
+  const [risk, setRisk] = useState('');
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
   const urlDay = params.get('day');
@@ -133,6 +136,11 @@ export function NewRunPage() {
     if (mode === 'day' && day === '' && urlDay == null) setDay(easternDay());
     if (mode === 'odds-replay' && oddsDay === '' && urlOddsDay == null) setOddsDay(easternDay());
   }, [mode, day, oddsDay, urlDay, urlOddsDay]);
+
+  const caps = boot.data;
+  useEffect(() => {
+    if (caps && risk === '') setRisk(String(caps.riskDefault));
+  }, [caps, risk]);
   const mutation = useMutation({
     mutationFn: async (body: RunRequest) => startRun(body, currentSubmissionKey(JSON.stringify(body))),
     onSuccess: async (result) => {
@@ -153,9 +161,10 @@ export function NewRunPage() {
     },
   });
 
-  const caps = boot.data;
   const choices = caps ? visibleSources(caps, mode) : [];
   const sourceId = choices.some((item) => item.id === source) ? source : choices[0]?.id ?? 'books';
+  const riskNumber = Number(risk);
+  const riskValid = caps != null && risk.trim() !== '' && Number.isInteger(riskNumber) && riskNumber >= 0 && riskNumber <= caps.riskMax;
   const body = useMemo<RunRequest | null>(() => {
     if (!caps) return null;
     const common = {
@@ -163,11 +172,12 @@ export function NewRunPage() {
       source: sourceId as RunRequest['source'],
       scope: leagueScope(scopeSet, caps.sports),
       includeProps,
+      risk: riskValid ? riskNumber : caps.riskDefault,
     };
     if (mode === 'day') return { mode, day, ...common, fresh };
     if (mode === 'odds-replay') return { mode, oddsDay, ...common };
     return { mode: 'current', ...common, fresh };
-  }, [caps, mode, day, oddsDay, model, sourceId, includeProps, fresh, scopeSet]);
+  }, [caps, mode, day, oddsDay, model, sourceId, includeProps, fresh, scopeSet, riskValid, riskNumber]);
 
   if (boot.isPending) return <Skeleton variant="form" label="Loading the run form." />;
   if (!caps || !body) return <StateView kind="error" title="The API is disconnected." body="Start it with npm run dev:web or npm run web." action={<Button variant="ghost" onClick={() => void boot.refetch()}>Try again</Button>} />;
@@ -192,6 +202,7 @@ export function NewRunPage() {
     ['Model', selectedModel?.label ?? model],
     ['Source', sourceLabel],
     ['Scope', scopeLabel],
+    ['Risk', riskValid ? String(riskNumber) : 'Invalid'],
     ['Props', includeProps ? 'On' : 'Off'],
   ];
 
@@ -249,6 +260,21 @@ export function NewRunPage() {
             </select>
           </label>
           <ScopePicker sports={caps.sports} selected={scopeSet} onToggle={toggleLeague} />
+          <label className={shell.field}>Risk
+            <input data-glass="sunken" type="number" aria-label="Risk" min={0} max={caps.riskMax} step={1} value={risk} onChange={(event) => setRisk(event.target.value)} />
+          </label>
+          <div className={`${styles.presets} ${styles.span}`}>
+            {([
+              ['conservative', RISK_PRESETS.conservative, 'Conservative'],
+              ['balanced', RISK_PRESETS.balanced, 'Balanced'],
+              ['aggressive', RISK_PRESETS.aggressive, 'Aggressive'],
+            ] as const).map(([, value, label]) => (
+              <Button key={label} variant="ghost" aria-pressed={riskValid && riskNumber === value} disabled={value > caps.riskMax} onClick={() => setRisk(String(value))}>
+                {label} {value}
+              </Button>
+            ))}
+          </div>
+          {!riskValid ? <p className={`${shell.error} ${styles.span}`} role="alert">Risk must be a whole number from 0 to {caps.riskMax}.</p> : null}
           <label className={shell.check}>
             <input className={styles.checkInput} type="checkbox" checked={includeProps} onChange={(event) => setIncludeProps(event.target.checked)} />
             Include props
@@ -280,7 +306,7 @@ export function NewRunPage() {
         {mutation.isPending ? <p className={`${shell.help} ${styles.span}`} role="status">Starting the run.</p> : null}
         {error ? <p className={`${shell.error} ${styles.span}`} role="alert">{error}</p> : null}
         <div className={`${shell.actions} ${styles.span}`}>
-          <Button type="submit" disabled={mutation.isPending || Boolean(caps.activeRunId)} aria-busy={mutation.isPending}>
+          <Button type="submit" disabled={mutation.isPending || Boolean(caps.activeRunId) || !riskValid} aria-busy={mutation.isPending}>
             {mutation.isPending ? 'Starting analysis' : 'Start analysis'}
           </Button>
         </div>

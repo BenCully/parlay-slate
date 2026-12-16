@@ -53,12 +53,14 @@ export type Calibration = {
   mce: number | null;
 };
 
+// Fixed descriptive calibration buckets, not gates. They stay the same at every risk level.
 const BUCKETS = ['<0.50', '0.50-0.60', '0.60-0.70', '0.70-0.80', '0.80-0.90', '0.90-1.00'] as const;
 
 export function bucketOf(probability: number) {
   if (probability < 0.5) return '<0.50';
   if (probability < 0.6) return '0.50-0.60';
   if (probability < 0.7) return '0.60-0.70';
+  // Fixed descriptive calibration bucket, not a gate.
   if (probability < 0.8) return '0.70-0.80';
   if (probability < 0.9) return '0.80-0.90';
   return '0.90-1.00';
@@ -182,8 +184,10 @@ const DIMENSIONS: Record<string, string> = {
   quote_state: "COALESCE(l.quote_state, '')",
 };
 
+/** Fixed descriptive confidence tiers for analytics, not the run's verify gate. */
 export function confidenceTier(confidence: number | null | undefined) {
   if (confidence == null || !Number.isFinite(confidence)) return 'none' as const;
+  // Fixed descriptive confidence bucket, not a gate.
   if (confidence < 0.8) return 'lt80' as const;
   if (confidence < 0.85) return '80to85' as const;
   if (confidence < 0.9) return '85to90' as const;

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import test from 'node:test';
 import { createApp } from '../../server/app.js';
+import { resolveRiskPolicy } from '../../shared/risk.js';
 
 const SECRET = 'synthetic-typesafe-key-do-not-leak';
 
@@ -319,6 +320,79 @@ test('a submission key starts one fake run and a repeat does not start another',
   }
 });
 
+async function waitSaved(root: string, runId: string) {
+  const manifestPath = join(root, 'runs', 'history', runId, 'manifest.json');
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    try {
+      const text = await readFile(manifestPath, 'utf8');
+      const manifest = JSON.parse(text) as Record<string, unknown>;
+      if (manifest.status === 'succeeded') return manifest;
+    } catch {
+      // The worker has not written the manifest yet.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error(`Run ${runId} did not finish.`);
+}
+
+test('a run request carries its chosen risk, the server default, and rejects above the ceiling', async () => {
+  const server = await listen();
+  const previousDefault = process.env.PARLAY_RISK_DEFAULT;
+  const previousMax = process.env.PARLAY_RISK_MAX;
+  try {
+    const opened = await session(server.base);
+    const sendRun = (key: string, body: unknown) => fetch(`${server.base}/api/v1/runs`, {
+      method: 'POST',
+      headers: {
+        host: new URL(server.base).host,
+        origin: server.base,
+        'content-type': 'application/json',
+        'x-csrf-token': opened.token,
+        cookie: opened.cookie,
+        'idempotency-key': key,
+      },
+      body: JSON.stringify(body),
+    });
+    const base = { mode: 'current', model: 'jev', source: 'books', scope: { type: 'all' }, includeProps: false, fresh: false };
+    const explicit = await sendRun(`t${Date.now()}.riskExplicit01`, { ...base, risk: 90 });
+    assert.equal(explicit.status, 202);
+    const explicitRun = await explicit.json() as { runId: string };
+    const manifest = await waitSaved(server.root, explicitRun.runId);
+    const policy = resolveRiskPolicy(90);
+    assert.equal((manifest.options as { risk: number }).risk, 90);
+    const risk = manifest.risk as { level: number; gates: Record<string, unknown> };
+    assert.equal(risk.level, 90);
+    assert.equal(risk.gates.minImplied, policy.minImplied);
+    assert.equal(risk.gates.rerankTopK, policy.rerankTopK);
+    assert.equal(risk.gates.verifyMin, policy.verifyMin);
+    const saved = JSON.parse(await readFile(join(server.root, 'runs', 'history', explicitRun.runId, 'slate.json'), 'utf8')) as { risk: { level: number } };
+    assert.equal(saved.risk.level, 90);
+
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    process.env.PARLAY_RISK_DEFAULT = '70';
+    const defaulted = await sendRun(`t${Date.now()}.riskDefault02`, base);
+    assert.equal(defaulted.status, 202);
+    const defaultRun = await defaulted.json() as { runId: string };
+    const defaultManifest = await waitSaved(server.root, defaultRun.runId);
+    assert.equal((defaultManifest.options as { risk: number }).risk, 70);
+    assert.equal((defaultManifest.risk as { level: number }).level, 70);
+
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    process.env.PARLAY_RISK_MAX = '60';
+    const rejected = await sendRun(`t${Date.now()}.riskCeiling03`, { ...base, risk: 70 });
+    assert.equal(rejected.status, 400);
+    const error = await rejected.json() as { code: string; message: string };
+    assert.equal(error.code, 'INVALID_OPTIONS');
+    assert.match(error.message, /above the limit of 60/);
+  } finally {
+    if (previousDefault == null) delete process.env.PARLAY_RISK_DEFAULT;
+    else process.env.PARLAY_RISK_DEFAULT = previousDefault;
+    if (previousMax == null) delete process.env.PARLAY_RISK_MAX;
+    else process.env.PARLAY_RISK_MAX = previousMax;
+    await server.close();
+  }
+});
+
 test('runs list filters by source and a terminal job defers to the catalog summary', async () => {
   const server = await listen();
   type RunBody = {
@@ -496,6 +570,32 @@ test('runs list filters by source and a terminal job defers to the catalog summa
     assert.deepEqual(scoped.scope, ['Soccer/MLS', 'Baseball/MLB']);
   } finally {
     await server.close();
+  }
+});
+
+test('a malformed risk env fails at server startup with a clear message (L-12)', async () => {
+  const previousDefault = process.env.PARLAY_RISK_DEFAULT;
+  const previousMax = process.env.PARLAY_RISK_MAX;
+  const root = await mkdtemp(join(tmpdir(), 'parlay-risk-startup-'));
+  await mkdir(join(root, 'runs'), { recursive: true });
+  try {
+    process.env.PARLAY_RISK_MAX = 'nope';
+    await assert.rejects(
+      () => createApp({ dataRoot: root, engine: 'fake' }),
+      /PARLAY_RISK_MAX must be a whole number from 0 to 100/,
+    );
+    delete process.env.PARLAY_RISK_MAX;
+    process.env.PARLAY_RISK_DEFAULT = 'abc';
+    await assert.rejects(
+      () => createApp({ dataRoot: root, engine: 'fake' }),
+      /PARLAY_RISK_DEFAULT must be a whole number from 0 to 100/,
+    );
+  } finally {
+    if (previousDefault == null) delete process.env.PARLAY_RISK_DEFAULT;
+    else process.env.PARLAY_RISK_DEFAULT = previousDefault;
+    if (previousMax == null) delete process.env.PARLAY_RISK_MAX;
+    else process.env.PARLAY_RISK_MAX = previousMax;
+    await rm(root, { recursive: true, force: true });
   }
 });
 

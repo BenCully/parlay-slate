@@ -53,7 +53,7 @@ import {
 } from '../slate/board.js';
 import { decisionRecord } from '../slate/records.js';
 import { DECISION_PROMPT_VERSION } from '../decisions/judge.js';
-import { loadSavedSlate } from '../shared/legacy.js';
+import { loadSavedSlate, slateDto } from '../shared/legacy.js';
 import { compareSlates } from '../shared/compare-rows.js';
 import type { RowDto, SlateDto } from '../shared/contracts.js';
 import type { SavedBoard, SavedDecision } from '../shared/saved-slate.js';
@@ -323,6 +323,18 @@ test('start args accept model before or after the day', () => {
   // An empty named argument fails instead of silently becoming live (R09).
   assert.throws(() => readStartArgs(['odds=']), /odds= needs/);
   assert.throws(() => readStartArgs(['model=']), /model= needs/);
+});
+
+test('start args accept risk= and reject an invalid or above-ceiling level', () => {
+  assert.deepEqual(readStartArgs(['risk=90']), { day: undefined, model: 'jev', odds: undefined, fresh: false, risk: 90 });
+  assert.throws(() => readStartArgs(['risk=']), /risk= needs/);
+  assert.throws(() => readStartArgs(['risk=abc']), /whole number/);
+  assert.throws(() => readStartArgs(['risk=50.5']), /whole number/);
+  assert.throws(() => readStartArgs(['risk=101']), /whole number/);
+  withEnv({ PARLAY_RISK_MAX: '60' }, () => {
+    assert.equal(readStartArgs(['risk=60']).risk, 60);
+    assert.throws(() => readStartArgs(['risk=70']), /limit of 60/);
+  });
 });
 
 test('the actual start entry rejects a typo in non-TTY mode (R09)', async () => {
@@ -711,6 +723,43 @@ test('an invalid Autojev probability or a disagreeing choice is a contract failu
   }
 });
 
+test('a Tail-Jev claim missing its chosen probability fails only that claim', async () => {
+  const previousUrl = process.env.AUTOJEV_URL;
+  const previousKey = process.env.AUTOJEV_API_KEY;
+  const original = globalThis.fetch;
+  process.env.AUTOJEV_URL = 'http://100.64.0.8/v1';
+  process.env.AUTOJEV_API_KEY = 'test-key';
+  selectDecisionModel('tail-jev');
+  const answers = [
+    { choice: 'supported', probabilities: { contradicted: 0.5, unsupported: 0.5 } },
+    { choice: 'supported', probabilities: { supported: 0.91, contradicted: 0.04, unsupported: 0.05 } },
+  ];
+  let calls = 0;
+  globalThis.fetch = async () => Response.json({ answers: { answer: answers[calls++] } });
+  try {
+    resetDecisionBreaker();
+    const result = await verify({
+      claims: [
+        { id: 'a', claim: 'Chiefs win.', evidence: 'Chiefs are 8-2.' },
+        { id: 'b', claim: 'Bills win.', evidence: 'Bills are 7-3.' },
+      ],
+      minConfidence: 0.8,
+    });
+    assert.deepEqual(result.checks.map((check) => check.id), ['b']);
+    assert.equal(result.checks[0]?.confidence, 0.91);
+    assert.match(result.problem ?? '', /Autojev decide/);
+    assert.equal(result.stopped, undefined);
+  } finally {
+    globalThis.fetch = original;
+    resetDecisionBreaker();
+    selectDecisionModel('jev');
+    if (previousUrl == null) delete process.env.AUTOJEV_URL;
+    else process.env.AUTOJEV_URL = previousUrl;
+    if (previousKey == null) delete process.env.AUTOJEV_API_KEY;
+    else process.env.AUTOJEV_API_KEY = previousKey;
+  }
+});
+
 test('a provider error is scrubbed of the endpoint and key at the first boundary (R11)', async () => {
   const previousUrl = process.env.AUTOJEV_URL;
   const previousKey = process.env.AUTOJEV_API_KEY;
@@ -1002,6 +1051,7 @@ async function progressRun(body: unknown) {
       scope: { type: 'leagues', leagues: [{ sport: 'Baseball', league: 'MLB' }] },
       includeProps: false,
       fresh: false,
+      risk: 50,
     }, {
       paths: resolveDataPaths(root),
       runId: 'run_0123456789abcdef0123456789abcdef',
@@ -1298,6 +1348,73 @@ test('the terminal compare shows both total sides, scores the flip, and leaves e
   assert.ok(oneSided?.render);
   const oneSidedText = oneSided.render(140).join('\n');
   assert.match(oneSidedText, /0 🤝 agreed, 0 ❌ disagreed\./);
+});
+
+test('a flip in derivedDecisions keeps terminal compare keyed by event and web rows aligned (M-6)', () => {
+  const decision = (id: string, eventId: string, team: string, market: 'moneyline' | 'spread', action: 'take' | 'pass', slip: string, hash: string, derivedFrom?: string): SavedDecision => ({
+    id, eventId, market, matchup: 'Chiefs @ Bills', team, opponent: team === 'Chiefs' ? 'Bills' : 'Chiefs',
+    player: null, side: null, point: market === 'spread' ? -3.5 : null, kickoff: '2026-11-21T23:00:00Z',
+    book: 'fanduel', americanPrice: market === 'spread' ? -110 : -150, implied: market === 'spread' ? 0.524 : 0.6,
+    action, actionLabel: action === 'take' ? 'Take 0.85' : 'Pass 0.85', slip, comment: 'note',
+    relevance: null, verdict: market === 'spread' ? 'contradicted' : 'supported', confidence: 0.85,
+    eligibility: '', evidenceHash: hash, warning: null, ...(derivedFrom ? { derivedFrom } : {}),
+  });
+  const leftBoard: SavedBoard = {
+    title: 'NFL',
+    groups: [[
+      ['Chiefs', 'Sat Nov 21, 6:00 PM', '-150', '60.0%', 'Take 0.85', 'Take Chiefs -150', 'note'],
+      ['  Spread', 'Sat Nov 21, 6:00 PM', '-3.5', '-110', 'Pass 0.85', 'Take Bills +3.5', 'note'],
+    ]],
+    decisions: [
+      decision('ev1:Chiefs', 'ev1', 'Chiefs', 'moneyline', 'take', 'Take Chiefs -150', 'hash-1'),
+      decision('ev1:Chiefs:spread', 'ev1', 'Chiefs', 'spread', 'pass', 'Take Bills +3.5', 'hash-1'),
+    ],
+    derivedDecisions: [decision('ev1:Chiefs:spread-flip', 'ev1', 'Bills', 'spread', 'take', 'Take Bills +3.5', 'hash-1', 'spread-flip')],
+  };
+  const rightBoard: SavedBoard = {
+    title: 'NFL',
+    groups: [[['Chiefs', 'Sat Nov 21, 6:00 PM', '-150', '60.0%', 'Take 0.85', 'Take Chiefs -150', 'note']]],
+    decisions: [decision('ev2:Chiefs', 'ev2', 'Chiefs', 'moneyline', 'take', 'Take Chiefs -150', 'hash-1')],
+  };
+  const slate = (board: SavedBoard): SavedSlate => ({
+    savedAt: '2026-11-21T06:00:00Z',
+    model: 'jev',
+    title: 'NFL',
+    groups: [],
+    sports: [{ label: 'Football', games: board, props: { title: 'Props', groups: [] } }],
+  });
+  const page = comparisonPages(slate(leftBoard), slate(rightBoard))[0]?.children?.[0];
+  assert.ok(page?.render);
+  const text = page.render(160).join('\n');
+  // Keyed by event, the two different events stay one-missing; text-key alignment would join them as agreed.
+  assert.match(text, /0 🤝 agreed, 0 ❌ disagreed\./);
+  assert.equal(leftBoard.decisions?.length, leftBoard.groups.flat().length);
+  assert.equal(leftBoard.decisions?.some((row) => row.derivedFrom != null), false);
+  const dto = slateDto(slate(leftBoard), { runId: 'file_0123456789abcdef01234567', timeZone: 'America/New_York', now: Date.parse('2026-11-21T06:00:00Z') });
+  const rows = dto.sports[0]?.leagues[0]?.games.rows ?? [];
+  assert.equal(rows.length, 2);
+  assert.equal(rows.some((row) => row.id === 'ev1:Chiefs:spread-flip'), false);
+  assert.equal(rows[1]?.legacy, false);
+  if (!rows[1]?.legacy) assert.equal(rows[1]?.slip, 'Take Bills +3.5');
+});
+
+test('compare header shows both risk levels (L-15)', () => {
+  const saved = (level: number | null): SavedSlate => ({
+    savedAt: '2026-11-21T06:00:00Z',
+    model: 'jev',
+    title: 'NFL',
+    groups: [],
+    ...(level == null ? {} : { risk: { level, policyVersion: '1', gates: { minImplied: level === 75 ? 0.55 : 0.6, rerankMin: level === 75 ? 0.55 : 0.6, rerankTopK: level === 75 ? 10 : 8, verifyMin: level === 75 ? 0.75 : 0.8, ticketSizes: level === 75 ? [2, 3, 4] : [2, 3], maxTickets: level === 75 ? 15 : 10, propMinSampleGames: 3 } } }),
+    sports: [{ label: 'Football', games: { title: 'NFL', groups: [], decisions: [] }, props: { title: 'Props', groups: [] } }],
+  });
+  const page = comparisonPages(saved(75), saved(50))[0]?.children?.[0];
+  assert.ok(page?.render);
+  const text = page.render(160).join('\n');
+  assert.match(text, /risk 75/);
+  assert.match(text, /risk 50/);
+  const legacy = comparisonPages(saved(null), saved(null))[0]?.children?.[0];
+  assert.ok(legacy?.render);
+  assert.match(legacy.render(160).join('\n'), /pre-risk/);
 });
 
 test('a different evidence hash keeps a DTO compare row out of agreement (R14)', () => {
@@ -2265,6 +2382,28 @@ test('a Formula 1 driver keeps the hardest bet that clears 0.60', () => {
   assert.equal(byName.has('Lando Norris'), false);
   assert.equal(byName.get('Kimi Antonelli')?.phrase, 'to win the race');
   assert.equal(byName.get('Kimi Antonelli')?.price, -150);
+  assert.equal(byName.has('Yes'), false);
+});
+
+test('Formula 1 driver selection honors a lower favorite floor', () => {
+  const quotes = [
+    { marketType: 'PODIUM_FINISH', name: 'Max Verstappen', price: -360, selectionId: 'podium-max' },
+    { marketType: 'F1_ALT_DRIVER_TO_FINISH_TOP_2', name: 'Max Verstappen', price: -195, selectionId: 'top2-max' },
+    { marketType: 'OUTRIGHT_BETTING', name: 'Max Verstappen', price: 145, selectionId: 'win-max' },
+    { marketType: 'PODIUM_FINISH', name: 'George Russell', price: -195, selectionId: 'podium-george' },
+    { marketType: 'F1_ALT_DRIVER_TO_FINISH_TOP_2', name: 'George Russell', price: 140, selectionId: 'top2-george' },
+    { marketType: 'PODIUM_FINISH', name: 'Lando Norris', price: -140, selectionId: 'podium-lando' },
+    { marketType: 'OUTRIGHT_BETTING', name: 'Kimi Antonelli', price: -150, selectionId: 'win-kimi' },
+    { marketType: 'PODIUM_FINISH', name: 'Kimi Antonelli', price: -400, selectionId: 'podium-kimi' },
+    { marketType: 'SAFETY_CAR', name: 'Yes', price: -275, selectionId: 'safety' },
+  ];
+  const chosen = chooseDriverBets(quotes, 0.5);
+  const byName = new Map(chosen.map((bet) => [bet.name, bet]));
+  assert.equal(byName.get('Max Verstappen')?.phrase, 'to finish top 2');
+  assert.equal(byName.has('Lando Norris'), true);
+  assert.equal(byName.get('Lando Norris')?.phrase, 'to finish on the podium');
+  assert.equal(byName.get('George Russell')?.phrase, 'to finish on the podium');
+  assert.equal(byName.get('Kimi Antonelli')?.phrase, 'to win the race');
   assert.equal(byName.has('Yes'), false);
 });
 

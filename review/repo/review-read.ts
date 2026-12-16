@@ -34,7 +34,7 @@ export function listReviewRuns(db: ReviewDb, query: RunListQuery) {
   };
   return db.all<Record<string, SqlValue>>(
     `SELECT r.run_id, r.saved_at, r.slate_day, r.odds_day, r.model, r.odds_source, r.grade_state, r.provenance,
-            r.prompt_versions, r.gates_json, r.leg_count, r.parlay_count,
+            r.prompt_versions, r.gates_json, r.risk_level, r.policy_version, r.leg_count, r.parlay_count,
             COALESCE(s.wins, 0) AS wins, COALESCE(s.losses, 0) AS losses, COALESCE(s.pushes, 0) AS pushes,
             COALESCE(s.voids, 0) AS voids, COALESCE(s.pending, 0) AS pending, COALESCE(s.net_units, 0) AS net_units,
             COALESCE(s.shadow_wins, 0) AS shadow_wins, COALESCE(s.shadow_losses, 0) AS shadow_losses,

@@ -268,9 +268,13 @@ function agreeCounts(groups: string[][][], agreeIndex: number) {
   return { agreed, disagreed };
 }
 
+function riskText(saved: SavedSlate) {
+  return saved.risk ? `risk ${saved.risk.level}` : 'pre-risk';
+}
+
 function stamp(saved: SavedSlate, name: string) {
   const odds = saved.oddsDay ? `, odds saved ${saved.oddsDay}` : '';
-  return `${name} ${saved.savedAt}${odds}`;
+  return `${name} ${saved.savedAt}${odds} · ${riskText(saved)}`;
 }
 
 function notes(left: SavedBoard | undefined, right: SavedBoard | undefined, width: number) {

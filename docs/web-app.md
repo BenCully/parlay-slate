@@ -38,7 +38,7 @@ Parlay intelligence is the other free preview. Pasting a DraftKings, Hard Rock B
 
 A save from before this version is shown as stored text. `Take Chiefs -150` stays that sentence. The page does not invent an event id, a price, or a win probability from it. Counts that were not stored stay unknown.
 
-A slate with no ticket is a normal result. The 0.60 price gate and the 0.80 support gate are unchanged.
+A slate with no ticket is a normal result. The 0.60 price gate and the 0.80 support gate are the defaults at risk 50. The Risk field on New run is the only way to move them, and it never moves a gate to make a ticket.
 
 Review and Analytics read the local review database. Grading a finished game and fetching outcomes read ESPN only. That does not call a book, Jev, or Tail-Jev. The template critique is free. A Jev or Tail-Jev critique would spend a model call, but those providers are not configured: the buttons say "Uses tokens" and the API returns `PROVIDER_NOT_CONFIGURED` without a network call.
 
@@ -55,6 +55,8 @@ Modes:
 - Current slate uses each sport's normal window.
 - One Eastern day is midnight to the next midnight in America/New_York.
 - Saved odds replay reads prices saved on that Eastern day. The save day is not the kickoff day. Evidence may be current. This is not a frozen backtest.
+
+Risk is a whole-number field on New run from 0 to the server's `PARLAY_RISK_MAX` (default 100), starting at `PARLAY_RISK_DEFAULT` (default 50), with Conservative 25, Balanced 50, and Aggressive 75 chips beside it. The run request carries the chosen level; the engine turns it into gates through `shared/risk.ts` and records the level and gates on the slate and manifest. The browser form does not remember a risk value between visits, does not prefill risk from a `?risk=` link, and an omitted risk uses the server default. The server validates the default and ceiling once at startup. A level never changes the Jev questions or the evidence.
 
 The Odds API source is replay-only. Formula 1 prices stay on FanDuel. Include props is on by default. Clearing it skips prop requests. Read books again is the existing fresh read. A replay cannot refresh prices.
 
@@ -127,4 +129,4 @@ npm run build:web
 
 `npm test`, `test:api`, and `test:web` stay offline. `test:e2e` uses a fake engine so it does not call a book or a model. Playwright needs Chromium: `npx playwright install chromium`.
 
-The web UI does not change the decision gates, the markets, the book order, or the ticket rules. Those still live in the engine. A browser run uses the same engine as `npm run slate`.
+The web UI does not set the decision gates, the markets, the book order, or the ticket rules. The engine does. The one input the UI passes is the risk field value, which the engine turns into gates through `shared/risk.ts`. A browser run uses the same engine as `npm run slate`.

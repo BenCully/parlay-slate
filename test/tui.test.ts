@@ -13,6 +13,7 @@ import {
   defaultForm,
   formFromSettings,
   formIssues,
+  loadContext,
   persistsForm,
   settleForm,
   type FormContext,
@@ -36,6 +37,7 @@ function ctx(partial: Partial<FormContext> = {}): FormContext {
     lastRun: true,
     lastRunPath: 'runs/last-run.json',
     oddsLines: ['2026-11-15  FanDuel'],
+    riskMax: 100,
     ...partial,
   };
 }
@@ -51,9 +53,11 @@ test('slate args bypass the launcher and a default model does not', () => {
   assert.deepEqual(classifyStart(['--tui', '2026-11-15']), { mode: 'tui', splash: true, prefill: ['2026-11-15'] });
   assert.deepEqual(classifyStart(['--fresh']), { mode: 'slate', args: ['--fresh'] });
   assert.deepEqual(classifyStart(['2026-11-15', 'model=jev']), { mode: 'slate', args: ['2026-11-15', 'model=jev'] });
+  assert.deepEqual(classifyStart(['2026-11-15', 'risk=90']), { mode: 'slate', args: ['2026-11-15', 'risk=90'] });
   assert.deepEqual(classifyStart(['--slate', '--tui']), { mode: 'slate', args: [] });
   assert.deepEqual(classifyStart(['--tui', '--slate', 'model=jev']), { mode: 'slate', args: ['model=jev'] });
   assert.equal(isSlateArg('model=jev'), true);
+  assert.equal(isSlateArg('risk=90'), true);
   assert.equal(isSlateArg('jev'), false);
   assert.equal(classifyStart(['--']).mode, 'tui');
   assert.deepEqual(classifyStart(['test/fixtures/slate.json']), {
@@ -68,6 +72,7 @@ test('command preview uses npm run slate and the odds source prefix', () => {
   assert.equal(commandPreview(base, 'books'), 'npm run slate -- model=jev');
   assert.equal(commandPreview(form({ dateMode: 'day' }), 'books'), 'npm run slate -- 2026-11-15 model=jev');
   assert.equal(commandPreview(form({ model: 'tail-jev' }), 'books'), 'npm run slate -- model=tail-jev');
+  assert.equal(commandPreview(form({ risk: 90 }), 'books'), 'npm run slate -- model=jev risk=90');
   assert.equal(commandPreview(form({ fresh: true }), 'books'), 'npm run slate -- model=jev --fresh');
   assert.equal(
     commandPreview(form({ dateMode: 'day', fresh: true, model: 'tail-jev' }), 'fanduel'),
@@ -94,6 +99,30 @@ test('replay rejects fresh and a live Odds API start', () => {
   assert.match(replay.join('\n'), /fresh/);
   const live = formIssues(form({ oddsSource: 'the-odds-api' }), ctx());
   assert.match(live.join('\n'), /saved files/);
+});
+
+test('the Risk row and form check the chosen level', () => {
+  assert.equal(formIssues(form({ risk: 90 }), ctx()).some((line) => /Risk/.test(line)), false);
+  assert.match(formIssues(form({ risk: 70 }), ctx({ riskMax: 60 })).join('\n'), /Risk must be a whole number from 0 to 60/);
+  assert.match(formIssues(form({ risk: 50.5 }), ctx()).join('\n'), /whole number/);
+  const prefilled = applyPrefill(form(), ['risk=90']);
+  assert.equal(prefilled.error, undefined);
+  assert.equal(prefilled.form.risk, 90);
+  const bad = applyPrefill(form(), ['risk=101']);
+  assert.match(bad.error ?? '', /Risk|risk/i);
+  const badText = applyPrefill(form(), ['--tui', 'risk=abc']);
+  assert.match(badText.error ?? '', /risk=abc ignored/i);
+  assert.match(badText.error ?? '', /whole number/i);
+  const above = applyPrefill(form(), ['--tui', 'risk=150']);
+  assert.match(above.error ?? '', /risk=150 ignored/i);
+  let state = createUi(form());
+  assert.equal(state.risk, 50);
+  const clicked = reduceForm(state, { type: 'click', id: 'risk:75' }, ctx()).state;
+  assert.equal(clicked.risk, 75);
+  const up = reduceForm({ ...clicked, focus: 'risk' }, { type: 'key', key: '\x1b[C' }, ctx({ riskMax: 60 })).state;
+  assert.equal(up.risk, 60);
+  const down = reduceForm({ ...clicked, focus: 'risk' }, { type: 'key', key: '\x1b[D' }, ctx()).state;
+  assert.equal(down.risk, 70);
 });
 
 test('prefill keeps settings and normalizes autojev', () => {
@@ -167,8 +196,8 @@ test('options lines stay within 80, 100, and 120 columns', () => {
   const sample = ctx();
   const states: UiState[] = [
     createUi(form()),
-    createUi(form({ dateMode: 'day', fresh: true, model: 'tail-jev', oddsSource: 'draftkings' })),
-    createUi(form({ action: 'replay', oddsDay: '2026-11-15', oddsSource: 'fanduel' })),
+    createUi(form({ dateMode: 'day', fresh: true, model: 'tail-jev', oddsSource: 'draftkings', risk: 90 })),
+    createUi(form({ action: 'replay', oddsDay: '2026-11-15', oddsSource: 'fanduel', risk: 25 })),
     createUi(form({ action: 'view-snapshot', snapshot: '2026-11-15-jev' })),
     createUi(form({ action: 'compare', compareDay: '2026-11-15' })),
     createUi(form({ action: 'list-odds' })),
@@ -390,6 +419,17 @@ test('a saved Eastern day in the past returns to today', () => {
   const later = formFromSettings({ ...settings, day: '2026-11-22' }, '2026-11-20');
   assert.equal(later.day, '2026-11-22');
   assert.equal(later.dateMode, 'day');
+});
+
+test('a malformed risk env fails at launcher context start with a clear message (L-12)', async () => {
+  const previousMax = process.env.PARLAY_RISK_MAX;
+  process.env.PARLAY_RISK_MAX = 'nope';
+  try {
+    await assert.rejects(loadContext(), /PARLAY_RISK_MAX must be a whole number from 0 to 100/);
+  } finally {
+    if (previousMax == null) delete process.env.PARLAY_RISK_MAX;
+    else process.env.PARLAY_RISK_MAX = previousMax;
+  }
 });
 
 test('npm run tui without a terminal exits 1', async () => {

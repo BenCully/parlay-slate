@@ -14,6 +14,7 @@ async function perform(state: UiState): Promise<{ ok: boolean; interrupt: boolea
         model: state.model,
         fresh: state.action === 'start' && state.fresh,
         source: state.oddsSource,
+        risk: state.risk,
         ...(state.action === 'replay' ? { odds: state.oddsDay } : state.dateMode === 'day' ? { day: state.day } : {}),
       });
       if (result.close === 'interrupt') return { ok: false, interrupt: true, message: '' };

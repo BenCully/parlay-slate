@@ -1,0 +1,15 @@
+[
+  { "risk": 0, "minImplied": 0.7, "rerankMin": 0.7, "rerankTopK": 6, "verifyMin": 0.9, "ticketSizes": [2], "maxTickets": 4, "propMinSampleGames": 5 },
+  { "risk": 10, "minImplied": 0.68, "rerankMin": 0.68, "rerankTopK": 6, "verifyMin": 0.88, "ticketSizes": [2], "maxTickets": 5, "propMinSampleGames": 5 },
+  { "risk": 20, "minImplied": 0.66, "rerankMin": 0.66, "rerankTopK": 7, "verifyMin": 0.86, "ticketSizes": [2, 3], "maxTickets": 6, "propMinSampleGames": 4 },
+  { "risk": 25, "minImplied": 0.65, "rerankMin": 0.65, "rerankTopK": 7, "verifyMin": 0.85, "ticketSizes": [2, 3], "maxTickets": 7, "propMinSampleGames": 4 },
+  { "risk": 30, "minImplied": 0.64, "rerankMin": 0.64, "rerankTopK": 7, "verifyMin": 0.84, "ticketSizes": [2, 3], "maxTickets": 8, "propMinSampleGames": 4 },
+  { "risk": 40, "minImplied": 0.62, "rerankMin": 0.62, "rerankTopK": 8, "verifyMin": 0.82, "ticketSizes": [2, 3], "maxTickets": 9, "propMinSampleGames": 3 },
+  { "risk": 50, "minImplied": 0.6, "rerankMin": 0.6, "rerankTopK": 8, "verifyMin": 0.8, "ticketSizes": [2, 3], "maxTickets": 10, "propMinSampleGames": 3 },
+  { "risk": 60, "minImplied": 0.58, "rerankMin": 0.58, "rerankTopK": 9, "verifyMin": 0.78, "ticketSizes": [2, 3], "maxTickets": 12, "propMinSampleGames": 3 },
+  { "risk": 70, "minImplied": 0.56, "rerankMin": 0.56, "rerankTopK": 10, "verifyMin": 0.76, "ticketSizes": [2, 3, 4], "maxTickets": 14, "propMinSampleGames": 3 },
+  { "risk": 75, "minImplied": 0.55, "rerankMin": 0.55, "rerankTopK": 10, "verifyMin": 0.75, "ticketSizes": [2, 3, 4], "maxTickets": 15, "propMinSampleGames": 3 },
+  { "risk": 80, "minImplied": 0.54, "rerankMin": 0.54, "rerankTopK": 10, "verifyMin": 0.74, "ticketSizes": [2, 3, 4], "maxTickets": 16, "propMinSampleGames": 3 },
+  { "risk": 90, "minImplied": 0.52, "rerankMin": 0.52, "rerankTopK": 11, "verifyMin": 0.72, "ticketSizes": [2, 3, 4], "maxTickets": 18, "propMinSampleGames": 3 },
+  { "risk": 100, "minImplied": 0.5, "rerankMin": 0.5, "rerankTopK": 12, "verifyMin": 0.7, "ticketSizes": [2, 3, 4], "maxTickets": 20, "propMinSampleGames": 3 }
+]

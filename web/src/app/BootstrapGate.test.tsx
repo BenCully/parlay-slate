@@ -41,6 +41,8 @@ const caps: CapabilitiesDto = {
   curl: 'present',
   playwright: 'present',
   storage: 'ready',
+  riskDefault: 50,
+  riskMax: 100,
 };
 
 function renderApp(path = '/') {
