@@ -11,6 +11,7 @@ import { SportIcon } from '../../components/SportIcon';
 import shell from '../../styles/ui.module.css';
 import { sportId, type SportId } from '../sport-id';
 import { ResultsSwitch } from '../results/ResultsSwitch';
+import { sharedSearch } from '../results/search-params';
 import { pct, points, record, units, verdictText, wilson } from './analytics-format';
 import { SPORT_ACCENT } from './sport-accent';
 import styles from './analytics.module.css';
@@ -42,11 +43,10 @@ function Sparkline({ values }: { values: number[] }) {
 }
 
 function searchOf(params: URLSearchParams) {
-  const next = new URLSearchParams();
-  for (const key of ['from', 'to', 'model', 'scope', 'groupBy']) {
-    const value = params.get(key);
-    if (value) next.set(key, value);
-  }
+  const next = sharedSearch(params, ['scope', 'groupBy']);
+  // The analytics API has no `sport` query key (sport is the overview's own
+  // grouping) and 400s on unknown keys, so keep only its allowlist here.
+  next.delete('sport');
   return next.toString();
 }
 

@@ -1,5 +1,6 @@
 .page { display: grid; gap: var(--space-4); max-width: 100%; min-width: 0; }
 .help { margin: 0; color: var(--muted); }
+.muted { margin: 0; color: var(--muted); }
 .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
 .field { display: grid; gap: 4px; min-width: 0; color: var(--muted); font-size: 13px; }
 .field input, .field select, .note {
@@ -11,8 +12,17 @@
   color: var(--text);
   font: inherit;
 }
-.cards, .stack { display: grid; gap: 12px; min-width: 0; }
-.card, .leg {
+.field input[type='checkbox'] {
+  accent-color: var(--accent);
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.stack { display: grid; gap: 12px; min-width: 0; }
+.card {
   min-width: 0;
   overflow-wrap: anywhere;
   padding: 12px;
@@ -20,18 +30,48 @@
   border-radius: var(--radius-panel);
   background: var(--panel);
 }
+.catalogRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 10px 12px;
+}
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
 .pill { display: inline-flex; gap: 4px; align-items: center; min-height: 24px; }
 .win { color: var(--take); }
 .loss { color: var(--call); }
 .push, .void, .pending { color: var(--muted); }
-.table { display: none; width: 100%; border-collapse: collapse; }
-.table th, .table td { padding: 8px; text-align: left; vertical-align: top; }
+.tableWrap { max-width: 100%; min-width: 0; overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; }
+.table th, .table td { padding: 8px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.busting { background: var(--sunken); box-shadow: inset 3px 0 0 var(--call); }
+.sub { color: var(--muted); font-size: 13px; }
+.chips { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .kpi { display: flex; flex-wrap: wrap; gap: 12px; }
 .live { min-height: 1.4em; }
 .layout { display: grid; gap: 16px; }
 .lock { display: flex; gap: 8px; align-items: center; }
 .columns { display: grid; gap: 12px; }
+.whatif {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+}
+.whatifBanner {
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-control);
+  background: var(--sunken);
+  color: var(--text);
+}
 .pre {
   overflow: auto;
   max-width: 100%;
@@ -41,10 +81,39 @@
 }
 .error { color: var(--danger); }
 @media (min-width: 1024px) {
-  .table { display: table; }
-  .cards { display: none; }
   .layout { grid-template-columns: minmax(0, 1fr) 320px; align-items: start; }
   .columns { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 1023px) {
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  .table, .table tbody { display: block; }
+  .table tbody tr {
+    display: grid;
+    gap: 4px;
+    margin-bottom: 12px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-panel);
+    background: var(--panel);
+  }
+  .table tbody td { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }
+  .table tbody td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 650;
+  }
+  .table tbody td[data-label='Actions']::before { content: ''; }
 }
 @media (max-width: 799px) {
   .tap { min-height: 44px; min-width: 44px; }
@@ -53,5 +122,5 @@
   .layout { grid-template-columns: minmax(0, 1fr) 360px; }
 }
 @media (forced-colors: active) {
-  .card, .leg { border-color: CanvasText; }
+  .card, .catalogRow, .whatif, .table tbody tr { border-color: CanvasText; }
 }

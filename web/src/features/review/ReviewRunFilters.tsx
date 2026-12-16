@@ -1,5 +1,6 @@
 import { useSearchParams } from 'react-router-dom';
 import styles from './review.module.css';
+import { DIAGNOSTIC_TAGS } from './tag-labels';
 
 export function ReviewRunFilters() {
   const [params, setParams] = useSearchParams();
@@ -42,6 +43,12 @@ export function ReviewRunFilters() {
           <option value="basketball">Basketball</option>
           <option value="baseball">Baseball</option>
           <option value="f1">Formula 1</option>
+        </select>
+      </label>
+      <label className={styles.field}>Tag
+        <select aria-label="Tag" value={params.get('tag') ?? ''} onChange={(event) => set('tag', event.target.value)}>
+          <option value="">All tags</option>
+          {DIAGNOSTIC_TAGS.map((tag) => <option key={tag.id} value={tag.id}>{tag.label}</option>)}
         </select>
       </label>
     </div>

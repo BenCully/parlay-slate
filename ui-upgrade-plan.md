@@ -880,7 +880,7 @@ Tests: `web/e2e/{slate,layout,scroll,browse,run,intelligence,review,analytics}.s
 11. `ui: saved-odds grouping`. **Done 2026-12-16** in two commits (E4 replay filtering, then grouping). Chip game counts stay raw saved-body lengths (a soccer chip can exceed what a 1-day replay shows after E4).
 12. `ui: new-run mode cards + progress checklist`. **Done 2026-12-16.** Checklist fidelity needed engine tagging (per-league `league-saved` notes, sport-tagged checkpoints, `level` on progress events, summary `scope` roster) — all landed here. Cancel stays one-click with the charged-anyway honesty line (a two-step confirm would break the run e2e).
 13. `ui: intelligence legibility`. **Done 2026-12-16.** Paste fills without auto-submitting; edit drafts survive SPA navigation (module map, cleared on analyze/delete/resolve), not reload.
-14. `ui: review density + leg detail + dialog fix`.
+14. `ui: review density + leg detail + dialog fix`. **Done 2026-12-16**, with PATCH wiring (postmortem rating/notes, lesson status), the What-If explorer, shared Results param allowlists, and the global ice link color. CSV export link deferred (endpoint exists; not in §L text).
 15. `ui: analytics material + charts v2 + filters/breakdowns wiring`.
 16. `ui: settings fill + display prefs`.
 17. `ui: phone navigation` (per decision #1).

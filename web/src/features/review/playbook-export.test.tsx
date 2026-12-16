@@ -9,10 +9,11 @@ import { ReviewPage } from './ReviewPage';
 const reviewRuns = vi.hoisted(() => vi.fn());
 const reviewLessons = vi.hoisted(() => vi.fn());
 const reviewPlaybook = vi.hoisted(() => vi.fn());
+const patchReviewLesson = vi.hoisted(() => vi.fn());
 
 vi.mock('../../app/api', async () => {
   const actual = await vi.importActual<typeof import('../../app/api')>('../../app/api');
-  return { ...actual, reviewRuns, reviewLessons, reviewPlaybook };
+  return { ...actual, reviewRuns, reviewLessons, reviewPlaybook, patchReviewLesson };
 });
 
 afterEach(() => {
@@ -20,6 +21,7 @@ afterEach(() => {
   reviewRuns.mockReset();
   reviewLessons.mockReset();
   reviewPlaybook.mockReset();
+  patchReviewLesson.mockReset();
   vi.restoreAllMocks();
 });
 
@@ -63,5 +65,42 @@ describe('Playbook export', () => {
     expect(text).toContain('# Playbook');
     expect(text).toContain('### Skip dogs');
     expect(text).toContain('Watch the price.');
+  });
+
+  it('patches a lesson status from the playbook', async () => {
+    const user = userEvent.setup();
+    reviewRuns.mockResolvedValue({ runs: [] });
+    reviewLessons.mockResolvedValue({
+      lessons: [{
+        lessonId: 'les_aaaaaaaaaaaaaaaa',
+        title: 'Skip dogs',
+        body: 'Watch the price.',
+        status: 'open',
+        category: 'calibration',
+        targetArea: 'odds-filter',
+        appliedRef: null,
+        scope: {},
+        evidenceCount: 3,
+        validation: null,
+        origin: 'human',
+        runIds: [],
+        validatable: false,
+        validateReason: 'Needs a holdout.',
+      }],
+    });
+    reviewPlaybook.mockResolvedValue({ lessons: [] });
+    patchReviewLesson.mockResolvedValue({});
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/review']}>{children}</MemoryRouter>
+      </QueryClientProvider>
+    );
+    render(<ReviewPage />, { wrapper });
+    await user.click(screen.getByRole('tab', { name: 'Playbook' }));
+    await user.selectOptions(await screen.findByLabelText('Status'), 'rejected');
+    await user.click(screen.getByRole('button', { name: 'Save status' }));
+    expect(await screen.findByText('Lesson saved.')).toBeTruthy();
+    expect(patchReviewLesson).toHaveBeenCalledWith('les_aaaaaaaaaaaaaaaa', { status: 'rejected' });
   });
 });

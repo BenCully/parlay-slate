@@ -90,6 +90,10 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Bare links take the ice accent instead of the browser's default purple;
+   component links (ButtonLink, nav) keep their own class colors. */
+a { color: var(--ice); }
+
 body::before {
   content: "";
   position: fixed;

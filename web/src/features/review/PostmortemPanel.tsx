@@ -1,7 +1,10 @@
+import { useEffect, useState } from 'react';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import type { ReviewRunDto } from '../../../../shared/review-contracts.js';
 import styles from './review.module.css';
+
+export type PostmortemPatch = { humanNotes?: string; humanRating?: number };
 
 export function PostmortemPanel({
   layerA,
@@ -10,6 +13,8 @@ export function PostmortemPanel({
   message,
   onGenerate,
   onTrack,
+  onSaveReview,
+  saveBusy,
 }: {
   layerA: ReviewRunDto['layerA'];
   critiques: ReviewRunDto['critiques'];
@@ -17,8 +22,16 @@ export function PostmortemPanel({
   message: string;
   onGenerate: (provider: 'template' | 'jev' | 'tail-jev') => void;
   onTrack: (title: string, body: string, category: string) => void;
+  onSaveReview?: (id: string, patch: PostmortemPatch) => void;
+  saveBusy?: boolean;
 }) {
   const latest = critiques[0];
+  const [rating, setRating] = useState(latest?.humanRating ? String(latest.humanRating) : '');
+  const [notes, setNotes] = useState(latest?.humanNotes ?? '');
+  useEffect(() => {
+    setRating(latest?.humanRating ? String(latest.humanRating) : '');
+    setNotes(latest?.humanNotes ?? '');
+  }, [latest?.postmortemId, latest?.humanRating, latest?.humanNotes]);
   return (
     <section aria-labelledby="postmortem-title" className={styles.card}>
       <h2 id="postmortem-title">What the numbers say</h2>
@@ -35,9 +48,9 @@ export function PostmortemPanel({
       {!layerA?.tags.length ? <p>No diagnostic tags yet.</p> : null}
       <h3>How it could have been better</h3>
       <div className={styles.row}>
-        <Button className={styles.tap} disabled={busy} onClick={() => onGenerate('template')}>Generate critique</Button>
-        <Button variant="ghost" className={styles.tap} onClick={() => onGenerate('jev')}>Jev · Uses tokens</Button>
-        <Button variant="ghost" className={styles.tap} onClick={() => onGenerate('tail-jev')}>Tail-Jev · Uses tokens</Button>
+        <Button className={styles.tap} disabled={busy} aria-busy={busy} onClick={() => onGenerate('template')}>Generate critique</Button>
+        <Button variant="ghost" className={styles.tap} disabled={busy} aria-busy={busy} onClick={() => onGenerate('jev')}>Jev · Uses tokens</Button>
+        <Button variant="ghost" className={styles.tap} disabled={busy} aria-busy={busy} onClick={() => onGenerate('tail-jev')}>Tail-Jev · Uses tokens</Button>
       </div>
       {message && !message.startsWith('Settled') ? <p className={styles.live}>{message}</p> : null}
       {latest?.critique ? (
@@ -59,7 +72,31 @@ export function PostmortemPanel({
           </ul>
           {latest.critique.prompt_or_filter_diff_suggestion ? <pre className={styles.pre}>{latest.critique.prompt_or_filter_diff_suggestion}</pre> : null}
         </div>
-      ) : <p>Template is free. Jev and Tail-Jev critiques are not configured.</p>}
+      ) : <p>Template critique is free. Jev and Tail-Jev critiques use tokens.</p>}
+      {latest ? (
+        <div>
+          <label className={styles.field}>Rating
+            <select aria-label="Rating" value={rating} onChange={(event) => setRating(event.target.value)}>
+              <option value="">Rating</option>
+              {[1, 2, 3, 4, 5].map((value) => <option key={value} value={value}>{value}</option>)}
+            </select>
+          </label>
+          <label className={styles.field}>Review notes
+            <textarea className={styles.note} value={notes} onChange={(event) => setNotes(event.target.value)} />
+          </label>
+          <Button
+            variant="ghost"
+            disabled={saveBusy || !onSaveReview}
+            onClick={() => {
+              const patch: PostmortemPatch = { humanNotes: notes };
+              if (rating !== '') patch.humanRating = Number(rating);
+              onSaveReview?.(latest.postmortemId, patch);
+            }}
+          >
+            Save review
+          </Button>
+        </div>
+      ) : null}
     </section>
   );
 }

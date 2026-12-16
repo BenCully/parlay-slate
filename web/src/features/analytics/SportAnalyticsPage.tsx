@@ -9,6 +9,7 @@ import { SegmentedControl } from '../../components/SegmentedControl';
 import { Skeleton } from '../../components/Skeleton';
 import shell from '../../styles/ui.module.css';
 import { ResultsSwitch } from '../results/ResultsSwitch';
+import { sharedSearch } from '../results/search-params';
 import { pct, points, record, tierCell, units, verdictText } from './analytics-format';
 import styles from './analytics.module.css';
 
@@ -37,14 +38,11 @@ const TIER_LABEL: Record<string, string> = {
   none: 'No confidence',
 };
 
-const OVERVIEW_KEYS = ['from', 'to', 'model', 'promptVersion', 'markets', 'scope', 'minSample', 'groupBy', 'zone'];
-
 function allowedSearch(params: URLSearchParams) {
-  const next = new URLSearchParams();
-  for (const key of OVERVIEW_KEYS) {
-    const value = params.get(key);
-    if (value) next.set(key, value);
-  }
+  const next = sharedSearch(params, ['promptVersion', 'markets', 'scope', 'minSample', 'groupBy', 'zone']);
+  // The analytics API has no `sport` query key here (the sport is in the
+  // path) and 400s on unknown keys, so keep only its allowlist here.
+  next.delete('sport');
   return next.toString();
 }
 
