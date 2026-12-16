@@ -9,8 +9,6 @@ import { join, relative } from 'node:path';
 const ALLOW = new Map([
   ['props/board.ts', 'Phase 5'],
   ['odds/fanduel.ts', 'Phase 5'],
-  ['server/review-routes.ts', 'Phase 5'],
-  ['server/app.ts', 'Phase 5'],
   ['web/src/features/intelligence/ParlayIntelligenceView.tsx', 'Phase 5'],
 ]);
 
