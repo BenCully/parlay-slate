@@ -41,7 +41,7 @@ Read a sport card as a group, not as a single percentage. The big number is the 
 
 ROI is one unit flat on each Take. A win at plus money pays the plus price in units. A win at minus money pays 100 divided by the absolute price. A loss is minus one unit. Leans and passes are shadow results. They are not in the default ROI. Including them labels the units as shadow units.
 
-Calibration draws verify confidence in buckets against how often those picks won. The market line does the same with the price. Verify confidence is the model's confidence in the verdict. It is not a win probability, and it is not a stake. The 0.80 gate is unchanged. The gate lens is a simulation and says so.
+Calibration draws verify confidence in buckets against how often those picks won. The market line does the same with the price. Verify confidence is the model's confidence in the verdict. It is not a win probability, and it is not a stake. The gate lens is a simulation and says so; its cutoff lens follows each run's saved verify gate, and its banner names those gates instead of claiming a fixed 0.80 gate. Analytics can filter and split by risk tier: Conservative (0–34), Balanced (35–64), Aggressive (65–100), and Pre-risk for runs saved before levels existed. Pre-risk stays apart from Balanced unless the merge toggle is turned on, and it is off by default. Derived spread flips are shown separately and stay out of ordinary Take counts.
 
 ## Open the launcher
 
@@ -132,7 +132,7 @@ A second slate exits while the first is still running, including while its scree
 
 ## Risk level
 
-Each run has a risk level, a whole number from 0 to 100. The default is 50. Only the level the user chooses moves a gate. `risk=` on the command line, the Risk row in the TUI, or the Risk field on the web New run form is the request. A run without a level uses `PARLAY_RISK_DEFAULT` (default 50). `PARLAY_RISK_MAX` is the highest level this machine accepts (default 100); a malformed value fails instead of silently lowering the ceiling. Both variables are read only by `core/risk-env.ts`, and neither the TUI nor the web form remembers a risk choice from an earlier run.
+Each run has a risk level, a whole number from 0 to 100. The default is 50. Only the level the user chooses moves a gate. `risk=` on the command line, the Risk row in the TUI, or the Risk field on the web New run form is the request. A run without a level uses `PARLAY_RISK_DEFAULT` (default 50). `PARLAY_RISK_MAX` is the highest level this machine accepts (default 100); a malformed value fails at server or launcher startup instead of silently lowering the ceiling. Both variables are read only by `core/risk-env.ts`, and neither the TUI nor the web form remembers a risk choice from an earlier run. The web form also offers Conservative 25, Balanced 50, and Aggressive 75 chips beside the number field, and a `?risk=` link does not prefill the field.
 
 `shared/risk.ts` holds the gate numbers. It interpolates the anchors at levels 0, 50, and 100 and checks the fixed bounds: favorite and rerank floors 0.50 to 0.70, rerank top 6 to 12, verify gate 0.70 to 0.90, tickets of 2 to 4 legs (2 only below 20, 4 only from 70), 4 to 20 tickets, and a prop sample of 3 to 5 games. Every pick is still a market favorite.
 
@@ -144,7 +144,7 @@ Each run has a risk level, a whole number from 0 to 100. The default is 50. Only
 | 75 | 0.55 | 0.55 | 10 | 0.75 | 2-4 | 15 | 3 |
 | 100 | 0.50 | 0.50 | 12 | 0.70 | 2-4 | 20 | 3 |
 
-Every run records its level and resolved gates on the slate (`risk` block), in the manifest, and in each decision's `gates`. Review stores them and shows them on the run page. A slate with no `risk` block ran before levels existed, with the gates of level 50. A level changes gates only; it never changes the Jev questions, the evidence, or the meaning of `DECISION_PROMPT_VERSION`. Intelligence keeps its own fixed 0.80 take bar.
+Every run records its level and resolved gates on the slate (`risk` block), in the manifest, and in each decision's `gates`. Review stores the level, policy version, gates, and derived-from value, and shows them on the run page. A slate with no `risk` block ran before levels existed, with the gates of level 50; Review records it as risk `null` and shows `Pre-risk`, and Analytics keeps it in its own pre-risk tier. A level changes gates only; it never changes the Jev questions, the evidence, or the meaning of `DECISION_PROMPT_VERSION`. Version 3 changed only the Games verify request shape; props keep prompt version 2. Intelligence keeps its own fixed 0.80 take bar.
 
 ## The slate screen
 

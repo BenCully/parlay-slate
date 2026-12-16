@@ -56,7 +56,7 @@ Modes:
 - One Eastern day is midnight to the next midnight in America/New_York.
 - Saved odds replay reads prices saved on that Eastern day. The save day is not the kickoff day. Evidence may be current. This is not a frozen backtest.
 
-Risk is a whole-number field on New run from 0 to the server's `PARLAY_RISK_MAX` (default 100), starting at `PARLAY_RISK_DEFAULT` (default 50). The run request carries the chosen level; the engine turns it into gates through `shared/risk.ts` and records the level and gates on the slate and manifest. The browser form does not remember a risk value between visits, and an omitted risk uses the server default. A level never changes the Jev questions or the evidence.
+Risk is a whole-number field on New run from 0 to the server's `PARLAY_RISK_MAX` (default 100), starting at `PARLAY_RISK_DEFAULT` (default 50), with Conservative 25, Balanced 50, and Aggressive 75 chips beside it. The run request carries the chosen level; the engine turns it into gates through `shared/risk.ts` and records the level and gates on the slate and manifest. The browser form does not remember a risk value between visits, does not prefill risk from a `?risk=` link, and an omitted risk uses the server default. The server validates the default and ceiling once at startup. A level never changes the Jev questions or the evidence.
 
 The Odds API source is replay-only. Formula 1 prices stay on FanDuel. Include props is on by default. Clearing it skips prop requests. Read books again is the existing fresh read. A replay cannot refresh prices.
 
