@@ -24,6 +24,8 @@
    A test (Phase 2) will enforce it.
 5. **No PR merges and no PR comments.** Work on branch `agent-friendly-repo`, one commit per checkbox group, and push only that branch. Ben opens and merges the PR.
 6. **Phase 0 waits until PR #35 has merged.** If it is still open, stop after Phase 0's baseline and report. Both PRs rewrite `AGENTS.md` and `changelog.md`.
+7. **Worktree isolation (follow-up runs).** A follow-up agent works only in its own linked worktree, on its assigned non-`main` branch (see §11). It never edits the main checkout, never switches its worktree to `main`, and never runs `git stash`, `git worktree remove`, or `git branch -D` — those are shared across worktrees.
+   Each worktree has its own `.env`, `node_modules/`, `runs/` and ports: never copy the main checkout's `.env` or secrets in, run `npm ci` in the worktree, and pick free `PARLAY_E2E_PORT` / `PARLAY_E2E_API_PORT` values before `npm run demo` or e2e.
 
 ---
 
@@ -390,10 +392,15 @@ Hard rules. Never break these:
 - Risk-50 behavior must stay identical to main. Run the golden parity test after every commit that touches engine code.
 - Gates change only through the shared/risk.ts bounds. Never copy, move, or round a gate number.
 - Root AGENTS.md must keep this sentence exactly: "Do not start a paid run to check the look. Browse a saved run that has boards. The home slate can open on an empty NFL tab."
-- Do not merge, approve, review, or comment on any PR. Work on branch agent-friendly-repo, push only that branch, and let Ben open the PR.
+- Do not merge, approve, review, or comment on any PR. Work only in your assigned linked worktree, on your assigned non-main branch (default: agent-friendly-followups), push only that branch, and let Ben open the PR.
 - Never use "git commit --no-verify".
 
 How to work:
+0. Worktree check, before anything else: run "pwd", "git rev-parse --show-toplevel", "git branch --show-current" and "git worktree list".
+   You must be in the assigned worktree (not the main checkout) on the assigned non-main branch, not detached HEAD. If you are on main, in the main checkout, or unsure which worktree is yours, stop and report those four outputs instead of working.
+   Stay in that worktree for every command: never "git switch main", never "git stash" (the stash is shared by all worktrees), never "git worktree remove/add", and never edit files under the main checkout's path.
+   Your worktree has no ".env" and no "node_modules/" of its own until you run "npm ci" there; never copy ".env" or secrets from the main checkout.
+   Before "npm run demo" or e2e, pick free PARLAY_E2E_PORT / PARLAY_E2E_API_PORT values, since another worktree may hold 5173/8787.
 1. Read the whole plan, AGENTS.md, and changelog.md/CHANGELOG.md first. Check "git log origin/main" for PR #35. If it is not merged, do only Phase 0's baseline and report.
 2. Do the phases in order (0 to 6). Within a phase, make one commit per checkbox group. Tick the "- [ ]" boxes in the plan file in the same commit as the work.
 3. After every commit, run "npm run check" (before Phase 1 exists: "npm run typecheck && npm test && npm run test:api"). Before ending each phase, run the full suite ("npm run check:full", or all six scripts) and the golden parity test.
@@ -402,6 +409,7 @@ How to work:
 6. If a step would change behavior, gates, prompts, or how the UI looks, stop and add a note under "Open questions" in the plan instead.
 
 Report back after each phase:
+- worktree path and branch worked in (and confirmation that main checkout was not touched)
 - commits (SHA and subject)
 - boxes ticked
 - test counts and timings
