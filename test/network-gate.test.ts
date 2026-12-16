@@ -92,7 +92,7 @@ test('paid endpoints appear only in allow-listed, gated files', () => {
   // and the URL builders still hand their requests to oddsGet.
   const mustContain: Array<[string, string]> = [
     ['decisions/judge.ts', "assertNetworkAllowed('typesafe')"],
-    ['decisions/judge.ts', "assertNetworkAllowed('autojev')"],
+    ['decisions/autojev.ts', "assertNetworkAllowed('autojev')"],
     ['intelligence/judge.ts', "assertNetworkAllowed('typesafe')"],
     ['intelligence/judge.ts', "assertNetworkAllowed('autojev')"],
     ['odds/http.ts', "assertNetworkAllowed('odds')"],

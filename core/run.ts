@@ -1,5 +1,6 @@
 import { mkdir, readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { resetDecisionCacheRefresh, setDecisionRefresh } from '../decisions/cache.js';
 import { requireRunKeys, resetDecisionBreaker, selectDecisionModel } from '../decisions/judge.js';
 import { resetTelemetry, telemetryAggregate, telemetrySummaryText } from '../decisions/telemetry.js';
 import { resetEvidenceCaches } from '../espn/runtime.js';
@@ -267,6 +268,11 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
     // every run closed (R12).
     resetEvidenceCaches();
     resetDecisionBreaker();
+    // Decision-cache refresh is per-run too (R19): reset first, then set it
+    // from this run's request, so a CLI decisions=fresh cannot leak into a
+    // later web-worker run in the same process.
+    resetDecisionCacheRefresh();
+    setDecisionRefresh(Boolean(options.decisionsFresh));
     // Usage metering and stage timing are per-run too (R18).
     resetTelemetry();
     resetTiming({ model: chosen });
@@ -393,6 +399,7 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
     }
     resetRun();
     setOddsFresh(false);
+    resetDecisionCacheRefresh();
     setOddsReplay(null);
     if (sourceSet) {
       if (previousSource === undefined) deleteEnv('ODDS_SOURCE');

@@ -5,6 +5,7 @@ const ODDS_ARG = /^(?:--)?odds=/;
 const RISK_ARG = /^(?:--)?risk=/;
 const SPORTS_ARG = /^(?:--)?sports=/;
 const PROPS_ARG = /^(?:--)?props=/;
+const DECISIONS_ARG = /^(?:--)?decisions=/;
 const DAY_ARG = /^\d{4}-\d{2}-\d{2}$/;
 
 /** A user-supplied slate argument. A defaulted model is not one of these. */
@@ -15,6 +16,7 @@ export function isSlateArg(arg: string) {
   if (RISK_ARG.test(arg)) return true;
   if (SPORTS_ARG.test(arg)) return true;
   if (PROPS_ARG.test(arg)) return true;
+  if (DECISIONS_ARG.test(arg)) return true;
   return DAY_ARG.test(arg);
 }
 

@@ -8,6 +8,8 @@
 // configured a tariff.
 import type { SavedUsageSummary } from '../shared/saved-slate.js';
 
+export type DecisionUsage = { inputTokens: number | null; outputTokens: number | null };
+
 export type CacheState = 'miss' | 'hit' | 'bypass';
 
 export type ProviderRequestRecord = {
@@ -84,6 +86,37 @@ export function recordProviderRequest(input: RecordProviderRequestInput): Provid
 
 export function telemetryRecords(): ProviderRequestRecord[] {
   return records.map((record) => ({ ...record }));
+}
+
+/** Record one exact-cache hit (R19): traceable, successful, zero duration by
+ *  default, and never chargeable — the aggregate counts it as a hit only. */
+export function recordCacheHit(
+  input: Omit<RecordProviderRequestInput, 'success' | 'cacheState' | 'durationMs'> & { durationMs?: number },
+): ProviderRequestRecord {
+  return recordProviderRequest({ ...input, success: true, cacheState: 'hit', durationMs: input.durationMs ?? 0 });
+}
+
+/** Provider usage off a raw payload: snake_case or camelCase counts, with a
+ *  missing side left null (unknown is never zero-filled). */
+export function usageOf(raw: unknown): DecisionUsage | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const row = raw as Record<string, unknown>;
+  const input = row.input_tokens ?? row.inputTokens;
+  const output = row.output_tokens ?? row.outputTokens;
+  const inputTokens = typeof input === 'number' && Number.isFinite(input) ? input : null;
+  const outputTokens = typeof output === 'number' && Number.isFinite(output) ? output : null;
+  if (inputTokens == null && outputTokens == null) return null;
+  return { inputTokens, outputTokens };
+}
+
+export function addUsage(total: DecisionUsage | null, next: DecisionUsage | null | undefined): DecisionUsage | null {
+  if (!next) return total;
+  const sum = (a: number | null, b: number | null): number | null =>
+    a == null && b == null ? null : (a ?? 0) + (b ?? 0);
+  return {
+    inputTokens: sum(total?.inputTokens ?? null, next.inputTokens),
+    outputTokens: sum(total?.outputTokens ?? null, next.outputTokens),
+  };
 }
 
 type StageTotals = SavedUsageSummary['byStage'][string];

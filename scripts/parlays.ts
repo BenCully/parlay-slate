@@ -25,6 +25,9 @@ export type RunSlateOptions = {
   model?: string;
   odds?: string;
   fresh?: boolean;
+  /** Bypass and overwrite the exact decision cache (decisions=fresh, R19).
+   *  Separate from `fresh`, which refreshes prices only. Default false. */
+  decisionsFresh?: boolean;
   /** The risk level chosen by this run request. Omitted runs use the default risk. */
   risk?: number;
   /** Sport and league ids to run (`sports=`). Omitted runs every sport. */
@@ -98,6 +101,7 @@ export async function runSlate(options: RunSlateOptions = {}): Promise<SlateRunR
         scope,
         includeProps,
         fresh: Boolean(options.fresh),
+        ...(options.decisionsFresh ? { decisionsFresh: true } : {}),
         risk: requestedRisk,
       },
       {
@@ -145,6 +149,7 @@ if (isDirectRun(import.meta.url)) {
     odds: args.odds,
     fresh: args.fresh,
     risk: args.risk,
+    ...(args.decisionsFresh ? { decisionsFresh: true } : {}),
     ...(args.sports ? { sports: args.sports } : {}),
     ...(args.props != null ? { props: args.props } : {}),
   }).catch((error) => {
