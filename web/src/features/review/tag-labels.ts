@@ -1,3 +1,22 @@
+import { ApiError } from '../../app/api';
+
+/** Plain-language critique-not-configured sentences (REVIEW-11). */
+export const JEV_NOT_CONFIGURED = "Jev critique isn't set up on this server, so nothing was sent.";
+export const TAIL_JEV_NOT_CONFIGURED = "Tail-Jev critique isn't set up on this server, so nothing was sent.";
+
+/**
+ * Plain-language text for a failed critique request. A
+ * PROVIDER_NOT_CONFIGURED error never surfaces the raw server message
+ * (env-var names, missing-API notes).
+ */
+export function critiqueErrorText(error: unknown): string {
+  if (error instanceof ApiError && error.code === 'PROVIDER_NOT_CONFIGURED') {
+    return JEV_NOT_CONFIGURED;
+  }
+  if (error instanceof ApiError) return error.message;
+  return 'That critique could not be generated.';
+}
+
 // Mirrors DIAGNOSTIC_TAG_IDS in review/diagnostics.ts with the labels from
 // TAG_LABEL in review/repo/analytics.ts. The web bundle cannot import the
 // server-side review modules, so the id+label list is copied here. The

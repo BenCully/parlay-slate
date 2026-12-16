@@ -1,27 +1,15 @@
 import { useEffect, useState } from 'react';
 import type { ReviewRunDto } from '../../../../shared/review-contracts.js';
-import { ApiError } from '../../app/api';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import styles from './review.module.css';
-import { tagLabel, tagSeverityLabel, varianceLabelText } from './tag-labels';
-
-const JEV_NOT_CONFIGURED = "Jev critique isn't set up on this server, so nothing was sent.";
-const TAIL_JEV_NOT_CONFIGURED = "Tail-Jev critique isn't set up on this server, so nothing was sent.";
-
-/**
- * Plain-language text for a failed critique request. A
- * PROVIDER_NOT_CONFIGURED error never surfaces the raw server message
- * (env-var names, missing-API notes); the caller (the run review page)
- * can pass its mutation error through here instead of `error.message`.
- */
-export function critiqueErrorText(error: unknown): string {
-  if (error instanceof ApiError && error.code === 'PROVIDER_NOT_CONFIGURED') {
-    return JEV_NOT_CONFIGURED;
-  }
-  if (error instanceof ApiError) return error.message;
-  return 'That critique could not be generated.';
-}
+import {
+  JEV_NOT_CONFIGURED,
+  TAIL_JEV_NOT_CONFIGURED,
+  tagLabel,
+  tagSeverityLabel,
+  varianceLabelText,
+} from './tag-labels';
 
 /**
  * Panel-side guard for the `message` prop: if the page hands us the raw

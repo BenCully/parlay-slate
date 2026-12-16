@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { formatAmerican } from '../../../../shared/parlay-math.js';
 import type { ReviewRunDto } from '../../../../shared/review-contracts.js';
@@ -27,7 +27,13 @@ import { modelLabel } from '../analytics/analytics-format';
 import { actionClass, printedAction } from '../format';
 import { ResultsSwitch } from '../results/ResultsSwitch';
 import { OutcomeDialog } from './OutcomeDialog';
-import { critiqueErrorText, PostmortemPanel, type PostmortemPatch } from './PostmortemPanel';
+import type { PostmortemPatch } from './PostmortemPanel';
+import { critiqueErrorText } from './tag-labels';
+
+// PERF-02: the postmortem panel is its own chunk (the review gzip budget
+// anticipated this split); it loads after the leg table, not with it.
+const PostmortemPanel = lazy(() => import('./PostmortemPanel').then((mod) => ({ default: mod.PostmortemPanel })));
+
 import styles from './review.module.css';
 import { tagLabel } from './tag-labels';
 
@@ -633,16 +639,18 @@ export function RunReviewPage() {
           )}
         </div>
         <div className={styles.sideColumn}>
-          <PostmortemPanel
-            layerA={data.layerA}
-            critiques={data.critiques}
-            busy={critique.isPending}
-            message={panelMessage}
-            onGenerate={(provider) => critique.mutate(provider)}
-            onTrack={(title, body, category) => lesson.mutate({ title, body, category })}
-            onSaveReview={(id, patch) => reviewPatch.mutate({ id, patch })}
-            saveBusy={reviewPatch.isPending}
-          />
+          <Suspense fallback={<Skeleton variant="form" label="Loading the postmortem panel." />}>
+            <PostmortemPanel
+              layerA={data.layerA}
+              critiques={data.critiques}
+              busy={critique.isPending}
+              message={panelMessage}
+              onGenerate={(provider) => critique.mutate(provider)}
+              onTrack={(title, body, category) => lesson.mutate({ title, body, category })}
+              onSaveReview={(id, patch) => reviewPatch.mutate({ id, patch })}
+              saveBusy={reviewPatch.isPending}
+            />
+          </Suspense>
           <div className={styles.stack}>
             <Field label="Your notes" hint="Saves when you leave the box, or press Save note.">
               <textarea
