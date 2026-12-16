@@ -60,6 +60,36 @@ seeded slate on the alternate port), and `PARLAY_OFFLINE=1 npm run slate --
 2026-12-20` exits 1 with the offline message before any network call.
 Golden parity is green inside `npm test`.
 
+## 2026-12-15T21:59:20-06:00
+
+Phase 2 of the agent-friendly refactor: instruction architecture. Root
+`AGENTS.md` rewritten to 114 lines / 6,295 bytes / longest line 125 chars
+(was 158 lines / 34,704 bytes / 2,015 chars), keeping the preserved
+paid-run sentence verbatim and a compact `## Risk level` section.
+Area rules moved to nested files that do not repeat root rules:
+`web/AGENTS.md` (polish plan, budgets, screenshots), `odds/AGENTS.md`
+(book order, cache keys, credits, replay), `review/AGENTS.md` (SQLite,
+migrations, JSON source of truth, risk tiers), `server/AGENTS.md` (auth,
+worker env allow-list, fake engine), `decisions/AGENTS.md` (Jev/Tail-Jev
+contract, prompt versions, tailnet guard), plus `ui/AGENTS.md` for the
+terminal screen contract. `test/agents-guard.test.ts` enforces root
+<=150 lines / <=16 KiB, nested <=80 lines, every AGENTS.md line <=400
+chars, root+leaf chain <=24 KiB, and the preserved sentence.
+`docs/ARCHITECTURE.md` (117 lines) is the codemap: pipeline, per-directory
+ownership, the sports table, invariants, and boundaries.
+`docs/adr/` holds the MADR 4 template and ADRs 0001-0006 (Review/SQLite,
+risk bounds, chosen-probability gating, per-game verify v3, fake
+engine/offline gate, AGENTS.md-as-single-source). Procedures moved to
+Agent Skills in `.agents/skills/` (`add-sport`, `browse-ui-offline`,
+`risk-parity-check`, `changelog-entry`); each skill is symlinked into
+`.claude/skills/` and `.cursor/skills/`. Discovery verified against
+Claude Code docs (project `.claude/skills/`, symlinked folders OK,
+AGENTS.md read directly) and live in this harness (`.agents/skills/`
+picked up in-session); recorded in ADR 0006. No behavior change;
+risk-50 output unchanged. Verified: `npm run check` green (344 unit +
+26 API in ~30 s), `test:web` 287 pass, build + gzip budgets unchanged,
+e2e 16/16 on alternate ports.
+
 ## 2026-12-16T03:40:31Z
 
 Landed every outstanding Dependabot update in one change. Production: `fastify` 5.12.9 to 5.12.10. Development: `@types/react` to 19.3.4, `@microsoft/tui-test` to 0.1.2 (the exact pin is kept), and `vite` 6.4.6 to 8.4.4 together with `@vitejs/plugin-react` 4.7.0 to 6.3.1 — the two majors that were each closed in PRs #27 and #28 because either one alone breaks the other, so they move in the same install. `@types/node` goes from 24 to 26.6.12 (PR #25 was closed because 26 removes the top-level `JsonWebKey` export from `node:crypto`); `server/id-token.ts` and `test/api/id-token.test.ts` now use `webcrypto.JsonWebKey`, and typecheck passes. The deploy workflow pins `aws-actions/configure-aws-credentials` v6.3.3 (was v6.3.2); the other actions (`checkout` v7.0.1, `setup-node` v7.2.0, `labeler` v7.0.0, `gitleaks-action` v3.0.0) and the `node:26-bookworm` Docker image were already at their latest. `.nvmrc` stays on 24, so CI still runs Node 24 and `engines` stays `>=22.23.4`; the Docker runtime already runs Node 26. No gate, board, or slip behavior changes. Verified from a clean `npm ci`: `npm test` (340 pass), `npm run typecheck`, `npm run test:api` (26 pass), `npm run test:web` (287 pass), `npm run build:web`, and `npm run test:e2e` (16 pass) pass; gzip budgets main 132,810 B, analytics 7,661 B, review 9,667 B, compare 4,018 B; `npm audit` reports 0 vulnerabilities and `npm outdated` is empty.

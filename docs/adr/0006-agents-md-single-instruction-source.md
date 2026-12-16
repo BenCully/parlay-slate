@@ -1,0 +1,43 @@
+# 6. AGENTS.md as the single instruction source; skills in `.agents/skills`
+
+Date: 2026-12-15 · Status: accepted
+
+## Context and problem statement
+
+The root `AGENTS.md` grew to ~35 KB (over Codex's 32 KiB shared budget),
+so the rules agents most need were buried in prose and some were already
+being truncated. Each harness Ben uses (Codex, Claude Code, Cursor)
+reads AGENTS.md, but skill discovery paths differ.
+
+## Decision drivers
+
+- Root-to-leaf instruction chain must stay under 24 KiB (Codex budget).
+- Procedures are used occasionally; facts are needed every session.
+- One file to keep true; no per-harness copies to drift.
+
+## Decision outcome
+
+Chosen option: "A short root `AGENTS.md` (<=150 lines, <=16 KiB) plus
+nested per-area files, `docs/ARCHITECTURE.md` for the map, here for
+decisions, and `.agents/skills/` for procedures", because AGENTS.md is
+the one format all three harnesses read (nested nearest-wins).
+
+Skill discovery verified 2026-12-15 against vendor docs: Claude Code
+reads project skills from `.claude/skills/<name>/SKILL.md` and supports
+symlinked skill folders, and reads `AGENTS.md` directly (v2.1.277+);
+Codex uses the repo `.agents/skills/` convention, and OpenCode picked
+the skills up from `.agents/skills/` live in the session that created
+them. This repo therefore keeps skills in `.agents/skills/` and
+symlinks each skill into `.claude/skills/` and `.cursor/skills/`
+(Cursor path provided as a symlink; not re-verified live in Cursor for
+this change).
+
+### Consequences
+
+- Good: root rules load reliably everywhere; nested files load on demand
+  for the area being edited; `test/agents-guard.test.ts` enforces sizes,
+  line lengths, chain bytes, and the preserved paid-run sentence.
+- Bad: symlinks assume a POSIX checkout (macOS/Linux, which this repo
+  targets); a Windows clone without `core.symlinks` gets text stubs.
+- Follow-up: never add `CLAUDE.md`, `.cursor/rules`, or Copilot copies.
+  When a harness drops a path, remove its symlink in the same change.

@@ -205,35 +205,35 @@ Every phase:
 - Golden parity is green.
 
 ### Phase 2: Instruction architecture
-- [ ] Rewrite root `AGENTS.md` to at most 150 lines and at most 16 KiB, with no line over 400 characters. Sections, in order:
+- [x] Rewrite root `AGENTS.md` to at most 150 lines and at most 16 KiB, with no line over 400 characters. Sections, in order:
   1. What this is (3 lines)
   2. Hard rules (no paid runs, gates only via risk, no secrets, changelog), with the preserved sentence verbatim
   3. Commands: `check`, `check:full`, `demo`, `test -- --test-name-pattern`
   4. Where to look (link ARCHITECTURE.md, the ADRs and the skills)
   5. Changelog rule
   6. Done means: check green, parity green, changelog entry
-- [ ] Move area rules out of root into nested files. Don't repeat root rules in them:
+- [x] Move area rules out of root into nested files. Don't repeat root rules in them:
   - `web/AGENTS.md`: UI polish rules, screenshot rules, CSS modules, accessibility, bundle budgets; the current `AGENTS.md:99-106, 126-134` content except the preserved sentence, which stays in root
   - `odds/AGENTS.md`: book quirks, cache keys, credit costs, the "ask before adding markets" rule (currently around `AGENTS.md:53, 95`)
   - `review/AGENTS.md`: SQLite, migrations, JSON as the source of truth, Analytics rules
   - `server/AGENTS.md`: auth, worker env allowlist, fake engine
   - `decisions/AGENTS.md`: the Jev/Tail-Jev contract, prompt-version rules, the tailnet guard
-- [ ] Add a test that fails if root AGENTS.md exceeds 150 lines or 16 KiB, if any AGENTS.md line exceeds 400 characters, if the root + deepest nested chain exceeds 24 KiB, or if the preserved sentence is missing or altered.
-- [ ] Add `docs/ARCHITECTURE.md` (≤ 250 lines) in matklad's form [14]: bird's-eye view; a codemap per top-level directory (what it owns, entry points, key types); the run pipeline (odds → favorites → rerank → verify → tickets → save → Review import); invariants (JSON slates are the source of truth, gates only from `shared/risk.ts`, offline gate, worker env allowlist); and boundaries (web ↔ server API contracts in `shared/contracts.ts`).
-- [ ] Add `docs/adr/` with the MADR 4 template [13] and these ADRs, each "accepted" and dated from the changelog:
+- [x] Add a test that fails if root AGENTS.md exceeds 150 lines or 16 KiB, if any AGENTS.md line exceeds 400 characters, if the root + deepest nested chain exceeds 24 KiB, or if the preserved sentence is missing or altered.
+- [x] Add `docs/ARCHITECTURE.md` (≤ 250 lines) in matklad's form [14]: bird's-eye view; a codemap per top-level directory (what it owns, entry points, key types); the run pipeline (odds → favorites → rerank → verify → tickets → save → Review import); invariants (JSON slates are the source of truth, gates only from `shared/risk.ts`, offline gate, worker env allowlist); and boundaries (web ↔ server API contracts in `shared/contracts.ts`).
+- [x] Add `docs/adr/` with the MADR 4 template [13] and these ADRs, each "accepted" and dated from the changelog:
   - 0001 SQLite Review DB with JSON as the source of truth
   - 0002 Risk levels and fixed bounds
   - 0003 Jev gates on `probabilities[verdict]`
   - 0004 Per-game verify batching and prompt v3
   - 0005 Fake engine and offline gate for agents
   - 0006 AGENTS.md as the single instruction source
-- [ ] Add skills in `.agents/skills/` (Agent Skills format: `name` plus a `description` under 1024 characters [7]):
+- [x] Add skills in `.agents/skills/` (Agent Skills format: `name` plus a `description` under 1024 characters [7]):
   - `add-sport`, moved from `AGENTS.md:68-79`
   - `browse-ui-offline`: demo, saved runs, screenshots
   - `risk-parity-check`: run the goldens, compare risk 0/25/50/75/100
   - `changelog-entry`: CST heading, required facts
-- [ ] Verify where each harness Ben uses (Cursor, Claude Code, Codex) discovers project skills at implementation time, and symlink `.claude/skills` and `.cursor/skills` to `.agents/skills` only where needed. Record the result in ADR 0006.
-- [ ] CHANGELOG entry (CST).
+- [x] Verify where each harness Ben uses (Cursor, Claude Code, Codex) discovers project skills at implementation time, and symlink `.claude/skills` and `.cursor/skills` to `.agents/skills` only where needed. Record the result in ADR 0006.
+- [x] CHANGELOG entry (CST).
 
 **Acceptance:**
 - Root AGENTS.md is at most 150 lines and 16 KiB, and the guard test is green.
