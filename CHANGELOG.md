@@ -6,6 +6,62 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-16T00:21:21-06:00
+
+R26: `npm run doctor`, book-fixture capture tooling, operations docs.
+Doctor is offline by default and reports Node/engines, env presence
+only (never values), settings validity, data-directory writability,
+lock state, saved-slate schema (corrupt saves named), snapshot/odds
+pairs, and a preview-only retention size report; `--network` opts
+into one bounded probe, and hard failures exit non-zero. Capture
+(`npm run capture -- <book> <sport>`) is manual-only tooling with a
+pure sanitizer and changed-keys diff; it was not run live, and the
+new book fixtures are hand-authored from existing test stubs
+(including FanDuel soccer, which pins the R05 draw regression).
+README/manual now describe current Lean behavior, view vs `odds=`
+replay vs `--fresh`, source health, and empty-vs-failed slates;
+screenshot refresh is explicitly deferred. Risk-50 output unchanged;
+no gate or board code touched. Tests: 13 new in `test/doctor.test.ts`.
+
+## 2026-12-16T00:20:21-06:00
+
+R25: offline grading, calibration, closing-line value, model history,
+and ticket-sheet export. `npm run grade` grades structured saved
+decisions against ESPN results (fixture mode in tests; live mode was
+not run), reusing the Review graders, with explicit settlement
+policies per sport/market and distinct pending/unknown/void/
+cancelled/postponed states — a missing box score is unknown, never a
+loss. Results land in gitignored `grades/<day>-<model>.json`;
+reruns are idempotent and preserve corrections unless forced.
+`npm run calibration` reports descriptive Take/Lean/Pass and
+verdict-confidence cohorts (verdict confidence is not a win
+probability; the only Brier score is against market-implied prices),
+model disagreements on identical evidence, and closing-line moves
+from the newest pre-kickoff same-book record. `npm run export`
+renders Markdown/CSV from structured decisions without parsing slip
+text. No report can change a gate: nothing here imports the risk
+policy. Risk-50 output unchanged. Tests: 22 new across
+`test/r25-*.test.ts` on synthetic ESPN fixtures.
+
+## 2026-12-16T00:19:21-06:00
+
+R20: scoped runs with `sports=` and optional Props. `sports=nba,nhl`
+(league or parent ids, case-insensitive) and `props=off` parse in
+`readStartArgs` and reject unknown ids before keys, locks, or
+network; the default remains all sports with Props on, byte-identical
+for full runs. Scoped saves persist their scope, and snapshot saves
+merge skipped sports from the previous same-day/model snapshot with
+original `fromSavedAt`/`fromRunId` marks instead of re-dating them;
+the terminal screen badges retained tabs, and terminal compare
+stamps scoped saves. The launcher gains Sports checkboxes and an
+Include Props row (persisted in `runs/tui-settings.json`, never a
+risk choice) with the selection shown in the command preview. The
+intended scope prints before execution; the R18 request-estimate
+helper is test-pinned but not printed, because candidate counts only
+exist inside the board builder. Risk-50 output unchanged and golden
+parity green; no gate touched. Tests: 10 new in
+`test/r20-scope.test.ts`; full check 405 unit + 26 API.
+
 ## 2026-12-16T00:10:05-06:00
 
 R18: meter provider work and time run stages. A run-scoped telemetry

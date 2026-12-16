@@ -9,17 +9,17 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { inWindow } from './http.js';
-import { appendQuota, quotaEntry } from './quota.js';
+import { envIs, envRaw, envValue } from '../core/env.js';
+import type { SourceCoverage } from '../shared/saved-slate.js';
 import { easternDay } from '../slate/window.js';
-import { bookLabel } from './books.js';
 import { betmgmFetch, hardEmptyBetMgm } from './betmgm.js';
+import { bookLabel } from './books.js';
 import { caesarsFetch, hardEmptyCaesars } from './caesars.js';
 import { booksFetch, sportKeyOf } from './direct.js';
 import { draftkingsFetch, hardEmptyDraftKings } from './draftkings.js';
 import { fanduelFetch, hardEmptyFanDuel } from './fanduel/index.js';
-import type { SourceCoverage } from '../shared/saved-slate.js';
-import { envIs, envRaw, envValue } from '../core/env.js';
+import { inWindow } from './http.js';
+import { appendQuota, quotaEntry } from './quota.js';
 
 const DEFAULT_HOURS = 24 * 7;
 
@@ -395,7 +395,7 @@ function sameSavedRequest(saved: string, want: string) {
 
 /** One read of the cache directory per call. The API process never writes these
  *  files, so a memoized copy would hide days a worker saved after it started. */
-async function readCatalog(): Promise<CacheRecord[]> {
+export async function readCatalog(): Promise<CacheRecord[]> {
   return readAll();
 }
 

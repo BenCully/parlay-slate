@@ -1,0 +1,54 @@
+{
+  "events": [
+    {
+      "id": "r25soc1",
+      "date": "2026-12-20T15:00:00Z",
+      "competitions": [
+        {
+          "status": {
+            "type": { "name": "STATUS_FULL_TIME", "state": "post", "completed": true }
+          },
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "2",
+              "team": { "id": "359", "displayName": "Arsenal" },
+              "linescores": [{ "value": 2 }]
+            },
+            {
+              "homeAway": "away",
+              "score": "2",
+              "team": { "id": "631", "displayName": "Chelsea" },
+              "linescores": [{ "value": 2 }]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r25soc2",
+      "date": "2026-12-20T17:30:00Z",
+      "competitions": [
+        {
+          "status": {
+            "type": { "name": "STATUS_FULL_TIME", "state": "post", "completed": true }
+          },
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "3",
+              "team": { "id": "364", "displayName": "Liverpool" },
+              "linescores": [{ "value": 3 }]
+            },
+            {
+              "homeAway": "away",
+              "score": "1",
+              "team": { "id": "368", "displayName": "Everton" },
+              "linescores": [{ "value": 1 }]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

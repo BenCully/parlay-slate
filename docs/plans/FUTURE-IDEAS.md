@@ -8,7 +8,7 @@ Landed 2026-11-18. The check action pins were updated 2026-11-19. These are not 
 
 **An empty odds file does not hide a slate.** `readFamily` skips an empty body when another save for that sport and markets is still inside `ODDS_CACHE_HOURS` and still has games. The empty file is used when it is the only fresh one. A hit on the exact request hash still returns that file.
 
-**Top-level errors are scrubbed.** `main().catch` uses the same `apiKey=` scrub as a league or sport failure, and prints that message.
+**Top-level errors are scrubbed.** `scripts/scrub.ts` (`scrubText`/`scrubError`) redacts `apiKey=`, `x-bwin-accessid=`, and `client_secret=` query values, Bearer tokens, and the values of `TYPESAFE_API_KEY`, `AUTOJEV_URL`, `AUTOJEV_API_KEY`, `ODDS_API_KEY`, and `COGNITO_CLIENT_SECRET` before an error is printed or saved; `main().catch` uses the same scrub as a league or sport failure.
 
 **The book is on the row.** Moneyline, spread, total, and prop comments name the book that posted the price. FanDuel, DraftKings, BetMGM, and Caesars use those names. Any other book uses its title, then its key. A missing spread or total says that no book posted it.
 
@@ -20,7 +20,9 @@ Landed 2026-11-18. The check action pins were updated 2026-11-19. These are not 
 
 **ESPN pages are cached for the Eastern day.** Teams, schedules, rosters, and gamelogs are reused for 18 hours. Injuries are reused for 3 hours. A page from a previous Eastern day is a miss. Failures are not stored. The scoreboard is still fetched on every run. Files live in gitignored `espn-cache/`. Only `site.api.espn.com` and `site.web.api.espn.com` are stored.
 
-**CI runs the offline checks.** `.github/workflows/check.yml` runs `npm ci`, `npm test`, and `npm run typecheck` on a pull request and on a push to `main`. It does not call The Odds API, TypeSafe, or Autojev. The steps use `actions/checkout` v6 and `actions/setup-node` v6, so the action runtime is Node 24. The job still installs Node 22.
+**CI runs the offline checks.** `.github/workflows/check.yml` runs `npm ci`, the offline preload spot-check, `npm run check`, the web tests and build, the gzip budgets, and knip on a pull request and on a push to `main` (the e2e job runs separately). It does not call a book, TypeSafe, or Autojev. The steps use `actions/checkout` v7.0.1 and `actions/setup-node` v7.2.0 with `node-version-file: .nvmrc`, so the job installs Node 26, matching `engines` in `package.json`.
+
+> Reconciled 2026-12-16 (R26): the scrubber and CI descriptions in this Done list were updated to the current `scripts/scrub.ts` and workflow (`.nvmrc` = 26 via `node-version-file`). No item status changed; see the [reliability plan](PARLAY-SLATE-RELIABILITY-AND-DECISION-QUALITY-PLAN.md) R26 for the doctor, fixture, and docs work.
 
 **Odds credits are logged.** Each odds response appends one JSON line to gitignored `runs/quota.jsonl`. The line is Eastern time, the sport, the event id for a prop, `cached` or `live`, and credits remaining. It has no URL and no key. `QUOTA_LOG=0` turns it off.
 
@@ -37,7 +39,7 @@ Two behaviors are still the problem, and a database does not fix them by itself:
 - `readFamily` does not use the in-memory catalog. On a miss it reads every `.json` file in `odds-cache/`, then keeps the matching source, sport, and markets. `listSavedOdds` and an `odds=` replay use `readCatalog`, which parses the whole folder once per process and again after a write. Prop files still grow one per game. An index of `{hash, source, sport, markets, savedAt, games, easternDay}` removes the scan. A JSON index next to the folder is enough. The index has to carry `source`, or a FanDuel file can satisfy an Odds API lookup.
 - Decisions are not cached. `odds=` replays prices and still calls TypeSafe or Autojev. A tail-jev day is one HTTP call per claim (`decisions/judge.ts` decides each claim in order). The expensive repeat is the model, not the odds file.
 
-Do those two in the files that exist. Move to one local SQLite file after that, and only if you want history you can query: line movement, which book posted a price, and decision reuse across runs. The check workflow installs Node 22, so `DatabaseSync` has to import there before that job can use it. Node 24 on this machine already exposes `node:sqlite` (`DatabaseSync`). That file needs no new package and no server. One gitignored database can hold the odds index, decision rows, and a short ESPN cache. Do not put API keys or request URLs in it.
+Do those two in the files that exist. Move to one local SQLite file after that, and only if you want history you can query: line movement, which book posted a price, and decision reuse across runs. The check workflow installs Node from `.nvmrc` (26, matching `engines`), and Node 26 exposes `node:sqlite` (`DatabaseSync`) both there and on this machine, so the CI job can import it without a new package. That file needs no new package and no server. One gitignored database can hold the odds index, decision rows, and a short ESPN cache. Do not put API keys or request URLs in it.
 
 What to store when that file exists:
 
@@ -156,6 +158,8 @@ Suggested order: structured picks, then grading (1), closing line value (4), and
 
 **Watch out.** ESPN summary pages don't go through `espn/cache.ts`'s same-day rule. Store final results with no expiry, because a completed game doesn't change.
 
+**Status:** Done 2026-12-16 on `close-reliability-security` (R25): `npm run grade` over structured snapshot decisions reusing the Review graders, fixture-tested; live grade not run. Results in gitignored `grades/`.
+
 ### 2. Calibration report
 
 **Why.** If verify's 0.85s only hit 60% of the time, the 0.80 gate is wrong in a way no single day shows.
@@ -175,6 +179,8 @@ Suggested order: structured picks, then grading (1), closing line value (4), and
 
 **Watch out.** This is a report. Don't let it change a gate. A gate change still needs Ben, per `AGENTS.md`.
 
+**Status:** Done 2026-12-16 on `close-reliability-security` (R25): `npm run calibration` prints descriptive cohorts; verdict confidence is labeled a support-verdict confidence (not a win probability) and the only Brier score uses market-implied prices. Nothing imports the risk policy.
+
 ### 3. Jev and Tail-Jev over time
 
 **Why.** `npm run compare` shows one day side by side. It doesn't say which model is right more often, or where they disagree.
@@ -189,6 +195,8 @@ Suggested order: structured picks, then grading (1), closing line value (4), and
 3. Show those counts per sport and in total, plus the days covered.
 4. **Tests:** two fake graded days with a known overlap.
 
+**Status:** Done (text report) 2026-12-16 on `close-reliability-security` (R25): identical-evidence model-history pairing prints inside `npm run calibration`. The compare-screen History page is not built.
+
 ### 4. Closing line value
 
 **Why.** Beating the last price before kickoff is the usual sign that a pick has real value, and it needs no results.
@@ -201,6 +209,8 @@ Suggested order: structured picks, then grading (1), closing line value (4), and
 5. **Tests:** two cache records for one game, an hour apart, in a temp `ODDS_CACHE_DIR`.
 
 **Watch out.** A `partial` merged record may be missing the pick's book. Fall back to `no closing line`, not to another book.
+
+**Status:** Done 2026-12-16 on `close-reliability-security` (R25): closing-implied minus pick-implied from the newest pre-kickoff same-book cache record (`readCatalog` exported from `odds/cache.ts`); missing record or book reports `no closing line`.
 
 ### 5. Best price across books
 
@@ -243,6 +253,8 @@ Suggested order: structured picks, then grading (1), closing line value (4), and
 
 **Watch out.** Compare reads the whole snapshot. A merged sport from an older run is fine there, because it's still that model's decision.
 
+**Status:** Done 2026-12-16 on `close-reliability-security` (R20): `sports=` league/parent ids + `props=off`, snapshot merge with `fromSavedAt`/`fromRunId` marks, launcher Sports/Include-Props rows persisted in `tui-settings.json`.
+
 ### 8. Timing in the run log
 
 **Why.** Before any speed work, know where a run spends its time.
@@ -271,6 +283,8 @@ Suggested order: structured picks, then grading (1), closing line value (4), and
 
 **Watch out.** Read each sanitized file before committing it. A captured response is the most likely place for a token to end up in git, and gitleaks only catches known patterns.
 
+**Status:** Done (tooling) 2026-12-16 on `close-reliability-security` (R26): `npm run capture` + pure sanitizer + changed-keys diff and capture hooks are built and test-covered; fixtures committed are hand-authored from existing stubs. Live capture refresh remains a manual step.
+
 ### 10. `npm run doctor`
 
 **Why.** One command that says what's broken before a long run, instead of finding out sport by sport.
@@ -286,6 +300,8 @@ Suggested order: structured picks, then grading (1), closing line value (4), and
    - **TypeSafe:** key presence only. A real call costs money.
    - **Lock:** whether `runs/slate.lock` exists, and whether its pid is alive.
    - **Caches:** file count, size, and newest save for `odds-cache/`, `espn-cache/`, and `snapshots/`.
+
+**Status:** Done 2026-12-16 on `close-reliability-security` (R26): offline `npm run doctor` (`--json`, `--root`, opt-in `--network` ESPN probe) covering runtime, env presence, settings, lock, saved schema, pairs, and a preview-only size report. Autojev `/health` probing is not included.
 3. Add a "Doctor" action to the launcher that prints the same lines in a list view, like List saved odds.
 4. **Tests:** stub `fetch` for each check, assert a failure gives exit 1, and assert no key value ever appears in the output.
 
@@ -315,6 +331,8 @@ Suggested order: structured picks, then grading (1), closing line value (4), and
 4. Write to stdout, or to `runs/exports/<day>-<model>.<ext>` with `--out`.
 5. Add an "Export" action to the launcher next to View snapshot.
 6. **Tests:** a fake save with picks produces fixed Markdown and CSV.
+
+**Status:** Done (CLI) 2026-12-16 on `close-reliability-security` (R25): `npm run export -- <day> [model=] [format=md|csv]` from structured decisions, stdout or `--out`. The launcher Export action is not built.
 
 ### 13. A scheduled morning run
 
