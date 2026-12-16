@@ -92,7 +92,7 @@ export function RunProgressPanel({
     else groups.push({ sport, items: [{ key, league, state }] });
   }
 
-  const savedCount = orderedKeys.filter((key) => seen.get(key) === 'saved').length;
+  const savedCount = Math.min(orderedKeys.filter((key) => seen.get(key) === 'saved').length, total);
 
   return (
     <div className={shell.banner} data-pane="">
@@ -126,7 +126,6 @@ export function RunProgressPanel({
             >
               <div className={styles.progressBarFill} style={{ width: `${percent}%` }} />
             </div>
-            <span className={styles.progressPercent}>{percent}%</span>
           </div>
         ) : null}
         {groups.length ? (

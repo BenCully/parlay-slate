@@ -55,6 +55,6 @@ export function lowSampleText(n: number) {
 
 export function tierCell(row: { hit: number | null; n: number; delta: number | null; lowSample: boolean } | undefined): ReactNode {
   if (!row) return '\u2014';
-  if (row.lowSample) return createElement('span', { style: { color: 'var(--muted)' } }, `Low n (${row.n} picks)`);
+  if (row.lowSample) return createElement('span', { style: { color: 'var(--muted)' } }, `Low n (${row.n} ${row.n === 1 ? 'pick' : 'picks'})`);
   return `${pct(row.hit)} (${row.n}) ${signedPoints(row.delta)}`;
 }

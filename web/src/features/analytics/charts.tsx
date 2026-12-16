@@ -2,8 +2,9 @@ import { Fragment } from 'react';
 import { lowSampleText, pct } from './analytics-format';
 import styles from './analytics.module.css';
 
-/** Adjacent low-sample caveat for a hit ratio built on fewer than 15 decided picks. */
+/** Adjacent low-sample caveat for a hit ratio built on fewer than 15 decided picks. No ratio exists at n = 0, so no chip. */
 export function LowSampleChip({ n }: { n: number }) {
+  if (n <= 0) return null;
   return <span className={styles.lowChip}>{lowSampleText(n)}</span>;
 }
 

@@ -155,8 +155,8 @@ describe('RunProgressPanel', () => {
     expect(bar.getAttribute('aria-valuemin')).toBe('0');
     expect(bar.getAttribute('aria-valuemax')).toBe('4');
     expect(bar.getAttribute('aria-valuenow')).toBe('2');
-    // Percent appears in the header row and beside the bar.
-    expect(screen.getAllByText('50%')).toHaveLength(2);
+    // Percent appears once, in the leading header row.
+    expect(screen.getByText('50%')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Cancel run' }));
     expect(onCancel).toHaveBeenCalledOnce();
   });

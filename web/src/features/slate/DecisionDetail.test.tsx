@@ -320,7 +320,7 @@ describe('TicketPanel legs', () => {
     ].join('\n'));
   });
 
-  it('keeps legacy copy to summary and assumptions, with no invented legs', async () => {
+  it('keeps legacy copy to summary, assumptions, and comment, with no invented legs', async () => {
     const user = userEvent.setup();
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
@@ -341,7 +341,7 @@ describe('TicketPanel legs', () => {
     );
     expect(screen.getByRole('heading', { name: 'Stored summary' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Copy ticket' }));
-    expect(writeText).toHaveBeenCalledWith('Stored summary\nStored assumption.');
+    expect(writeText).toHaveBeenCalledWith('Stored summary\nStored assumption.\nStored comment.');
   });
 
   it('offers the Games takes jump from the empty state only when wired', async () => {

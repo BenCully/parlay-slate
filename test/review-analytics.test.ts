@@ -351,6 +351,31 @@ test('gate banner lists every recorded gate when more than three runs gates are 
   }
 });
 
+test('recorded gates dedupe repeated and non-hundredth legacy values to hundredths', () => {
+  const opened = db();
+  try {
+    const gates = (verifyMin: number) => JSON.stringify({ favoriteMin: 0.6, rerankMin: 0.6, topK: 8, verifyMin, ticketSizes: [2, 3], maxTickets: 10, propMinSampleGames: 3 });
+    const seeds: Array<[string, number]> = [
+      ['run_g0000000000000000000000000000001', 0.8],
+      ['run_g0000000000000000000000000000002', 0.8],
+      ['run_g0000000000000000000000000000003', 0.804],
+      ['run_g0000000000000000000000000000004', 0.85],
+    ];
+    for (const [runId, verifyMin] of seeds) {
+      run(opened.handle, runId, 'jev', { riskLevel: 50, policyVersion: '1', gatesJson: gates(verifyMin) });
+      leg(opened.handle, { id: `leg_${runId.slice(4)}a`, runId, action: 'take', confidence: 0.9, result: 'win', decision: `${runId}-take` });
+      refreshRun(opened.handle, runId);
+    }
+    const wide = { ...FILTER, actions: ['take', 'lean', 'pass', 'dropped'] };
+    assert.deepEqual(recordedGates(opened.handle, wide), [0.8, 0.85]);
+    const banner = gateBanner(opened.handle, wide);
+    assert.match(banner, /These runs recorded verify gates of 0\.80, 0\.85\. Each cutoff below re-scores/);
+    assert.equal(banner.includes('0.80, 0.80'), false);
+  } finally {
+    opened.restore();
+  }
+});
+
 test('spread flips stay out of ordinary Take counts and appear in their own slice', () => {
   const opened = db();
   try {

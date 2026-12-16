@@ -18,6 +18,8 @@ test('open a sport card and follow a failure tag into Review', async ({ page }) 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/analytics/football');
   await expect(page.getByRole('heading', { level: 1, name: 'Football' })).toBeVisible();
+  // Measure only after the calibration tables (the widest content) render.
+  await expect(page.getByText('Loading calibration.')).toHaveCount(0);
   const overflow390 = await page.evaluate(() => ({
     scroll: document.documentElement.scrollWidth,
     client: document.documentElement.clientWidth,
@@ -33,6 +35,7 @@ test('open a sport card and follow a failure tag into Review', async ({ page }) 
   expect(overflow.scroll).toBeLessThanOrEqual(overflow.client + 1);
   await page.goto('/analytics/football');
   await expect(page.getByRole('heading', { level: 1, name: 'Football' })).toBeVisible();
+  await expect(page.getByText('Loading calibration.')).toHaveCount(0);
   const overflow320 = await page.evaluate(() => ({
     scroll: document.documentElement.scrollWidth,
     client: document.documentElement.clientWidth,

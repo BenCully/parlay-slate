@@ -232,9 +232,10 @@ export function registerAnalyticsRoutes(
     if (parsed.sportId && !isSportId(parsed.sportId)) return reply.code(404).send(options.apiError('NOT_FOUND', 'Unknown sport.', request.id));
     if (!cached(reply as Reply, request, 'gate', parsed, db)) return;
     const wide = { ...parsed.filter, sportId: parsed.sportId, actions: ['take', 'lean', 'pass', 'dropped'] };
+    const gates = recordedGates(db, wide);
     return seal(AnalyticsGateSchema, {
-      banner: gateBanner(db, wide),
-      recordedGates: recordedGates(db, wide),
+      banner: gateBanner(db, wide, gates),
+      recordedGates: gates,
       actions: breakdownBy(db, wide, 'action').map(sliceDto),
       flipTakes: sliceDto(flipRecord(db, wide)),
       cutoffs: [0.75, 0.8, 0.85, 0.9].map((cutoff) => ({ ...sliceDto(cutoffRecord(db, wide, cutoff)), cutoff })),

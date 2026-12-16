@@ -50,7 +50,9 @@ const RISK_LABEL: Record<string, string> = {
 };
 
 function allowedSearch(params: URLSearchParams) {
-  const next = sharedSearch(params, ['promptVersion', 'markets', 'scope', 'minSample', 'groupBy', 'zone', 'risk', 'mergePreRisk']);
+  // No minSample: the low-sample chip copy names the default threshold (15),
+  // so this page always uses the server default instead of a URL override.
+  const next = sharedSearch(params, ['promptVersion', 'markets', 'scope', 'groupBy', 'zone', 'risk', 'mergePreRisk']);
   // The analytics API has no `sport` query key here (the sport is in the
   // path) and 400s on unknown keys, so keep only its allowlist here.
   next.delete('sport');
@@ -66,11 +68,13 @@ function modelPromptNote(rows: { ci: [number, number] | null }[]) {
   return null;
 }
 
-function gapLine(report: { model: { buckets: { key: string; n: number; gap: number | null }[] }; market: { buckets: { key: string; n: number; gap: number | null }[] } }) {
+function gapLine(report: { model: { buckets: { key: string; n: number; gap: number | null; lowSample: boolean }[] }; market: { buckets: { key: string; n: number; gap: number | null; lowSample: boolean }[] } }) {
+  // The server flags low-sample buckets against its own threshold; a gap is
+  // named only from buckets it did not flag.
   const rows = [
     ...report.model.buckets.map((bucket) => ({ side: 'model', ...bucket })),
     ...report.market.buckets.map((bucket) => ({ side: 'market', ...bucket })),
-  ].filter((bucket) => bucket.gap != null && bucket.n >= 15);
+  ].filter((bucket) => bucket.gap != null && !bucket.lowSample);
   const top = rows.reduce<(typeof rows)[number] | null>((best, row) => {
     if (!best || Math.abs(row.gap ?? 0) > Math.abs(best.gap ?? 0)) return row;
     return best;

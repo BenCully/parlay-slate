@@ -133,6 +133,9 @@ export function AnalyticsPage() {
   // While the unfiltered totals are loading, show neither empty state.
   const filteredEmpty = data.graded === 0 && data.totals.pending === 0;
   if (filteredEmpty && filters.isPending) return <Skeleton variant="list" label="Loading analytics." />;
+  if (filteredEmpty && filters.isError) {
+    return <StateView kind="error" title="Filter totals could not be loaded." action={<Button variant="ghost" onClick={() => { void filters.refetch(); void overview.refetch(); }}>Try again</Button>} />;
+  }
   if (filters.data && filters.data.graded === 0 && filters.data.pending === 0) {
     return <AnalyticsEmpty onDone={() => void overview.refetch()} />;
   }
@@ -194,13 +197,14 @@ export function AnalyticsPage() {
       </div>
       {filters.data ? <p className={styles.help}>Graded {filters.data.graded} · Pending {filters.data.pending} (all time)</p> : null}
       <p className={styles.live} aria-live="polite">{live || `All sports · ${record(data.totals)} · ${pct(data.totals.hit)} · ${verdictText(data.totals.verdict)} · ${units(data.totals.netUnits)}`}</p>
+      {data.totals.lowSample && data.totals.n > 0 ? <p><LowSampleChip n={data.totals.n} /></p> : null}
       {filteredEmpty ? (
         <StateView
           kind="empty"
           title="No graded picks match these filters."
           body={<p>Try a wider date range or clear a filter.</p>}
           action={<Button onClick={() => update({ from: '', to: '', model: '', promptVersion: '', scope: '', risk: '', mergePreRisk: '' })}>Clear filters</Button>}
-          secondaryAction={params.get('risk') === 'balanced' ? <Button variant="ghost" onClick={() => update({ mergePreRisk: '1' })}>Merge pre-risk runs</Button> : undefined}
+          secondaryAction={params.get('risk') === 'balanced' && params.get('mergePreRisk') !== '1' ? <Button variant="ghost" onClick={() => update({ mergePreRisk: '1' })}>Merge pre-risk runs</Button> : undefined}
         />
       ) : (
         <>
@@ -317,7 +321,7 @@ export function AnalyticsPage() {
               <thead><tr><th>Cutoff</th><th>Record</th><th>Hit</th><th>n</th><th>Units</th></tr></thead>
               <tbody>
                 {gate.data.cutoffs.map((row) => {
-                  const recorded = (gate.data?.recordedGates ?? []).some((value) => value.toFixed(2) === row.cutoff.toFixed(2));
+                  const recorded = (gate.data?.recordedGates ?? []).some((value) => Math.round(value * 100) === Math.round(row.cutoff * 100));
                   return (
                     <tr key={row.cutoff} className={recorded ? styles.gateCurrent : undefined}>
                       <td>{recorded ? `${row.cutoff.toFixed(2)} (recorded gate)` : row.cutoff.toFixed(2)}</td>
@@ -386,7 +390,7 @@ export function AnalyticsPage() {
       <section aria-labelledby="flips-title">
         <h2 id="flips-title">Spread flips</h2>
         <p className={styles.help}>Derived spread flips are shown separately and stay out of ordinary Take counts.</p>
-        <p>{record(data.flipTakes)} · {pct(data.flipTakes.hit)} · {units(data.flipTakes.netUnits)}</p>
+        <p>{record(data.flipTakes)} · {pct(data.flipTakes.hit)}{data.flipTakes.lowSample && data.flipTakes.n > 0 ? <> {' '}<LowSampleChip n={data.flipTakes.n} /></> : null} · {units(data.flipTakes.netUnits)}</p>
       </section>
         </>
       )}

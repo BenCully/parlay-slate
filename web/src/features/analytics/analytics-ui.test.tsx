@@ -452,6 +452,27 @@ describe('Analytics pages', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('Import failed loudly');
   });
 
+  it('chips the totals and flips hit ratios, shades nothing without recorded gates, and skips n = 0 chips', async () => {
+    const overview = emptyOverview();
+    overview.graded = 3;
+    overview.totals = slice({ key: 'all', label: 'All sports', w: 2, l: 1, hit: 0.66, n: 3, lowSample: true });
+    overview.flipTakes = slice({ key: 'spread-flip', label: 'Spread flip', w: 1, l: 1, hit: 0.5, n: 2, lowSample: true });
+    analyticsOverview.mockResolvedValue(overview);
+    analyticsGate.mockResolvedValue({
+      banner: 'Simulation only. No verify gates were recorded in these runs, so cutoffs below are illustrative only.',
+      recordedGates: [],
+      actions: [],
+      flipTakes: slice({ key: 'spread-flip', label: 'Spread flip', w: 1, l: 1, hit: 0.5, n: 2, lowSample: true }),
+      cutoffs: [{ ...slice({ key: '0.8', label: '0.8', n: 0, lowSample: true }), cutoff: 0.8 }],
+    });
+    renderAt('/analytics', <AnalyticsPage />);
+    expect(await screen.findByRole('cell', { name: '0.80' })).toBeTruthy();
+    expect(screen.queryByText('0.80 (recorded gate)')).toBeNull();
+    expect(screen.getByText(lowSampleText(3))).toBeTruthy();
+    expect(screen.getByText(lowSampleText(2))).toBeTruthy();
+    expect(screen.queryByText(/n = 0 decided/)).toBeNull();
+  });
+
   it('declines to name a calibration gap from low-sample buckets', async () => {
     analyticsSport.mockResolvedValue({
       sportId: 'football',
@@ -474,7 +495,9 @@ describe('Analytics pages', () => {
     analyticsTrend.mockResolvedValue({ points: [], downsampled: false });
     analyticsCalibration.mockResolvedValue({
       sportId: 'football',
-      model: { buckets: [{ key: '0.00-0.10', n: 3, meanP: 0.05, hitRate: 0, gap: -0.05, lowSample: true }], ece: null, mce: null },
+      // n = 20 with the server low-sample flag set: the refusal follows the
+      // flag, not a hardcoded 15 threshold in the page.
+      model: { buckets: [{ key: '0.00-0.10', n: 20, meanP: 0.05, hitRate: 0, gap: -0.05, lowSample: true }], ece: null, mce: null },
       market: { buckets: [{ key: '0.00-0.10', n: 2, meanP: 0.05, hitRate: 0, gap: -0.05, lowSample: true }], ece: null, mce: null },
     });
     renderAt('/analytics/football', <SportAnalyticsPage />);

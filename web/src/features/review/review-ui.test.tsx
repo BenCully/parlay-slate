@@ -125,6 +125,31 @@ describe('Review controls', () => {
     expect(screen.getByText('A note is required.')).toBeTruthy();
   });
 
+  it('moves from the focused radio with arrow keys when nothing is preselected', async () => {
+    const user = userEvent.setup();
+    HTMLDialogElement.prototype.showModal = function showModal() { this.open = true; };
+    HTMLDialogElement.prototype.close = function close() { this.open = false; };
+    render(
+      <MotionProvider>
+        <OutcomeDialog open team="Coastal Ravens" autoResult={null} onClose={() => undefined} onSave={() => undefined} />
+      </MotionProvider>,
+    );
+    const win = screen.getByRole('radio', { name: 'Win' }) as HTMLInputElement;
+    win.focus();
+    await user.keyboard('{ArrowRight}');
+    expect((screen.getByRole('radio', { name: 'Loss' }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole('button', { name: 'Save result' }) as HTMLButtonElement).disabled).toBe(false);
+    await user.keyboard('{ArrowRight}');
+    expect((screen.getByRole('radio', { name: 'Push' }) as HTMLInputElement).checked).toBe(true);
+    // Wrap past the last choice back to Win, and before the first to Void.
+    screen.getByRole('radio', { name: 'Void' }).focus();
+    await user.keyboard('{ArrowRight}');
+    expect(win.checked).toBe(true);
+    win.focus();
+    await user.keyboard('{ArrowLeft}');
+    expect((screen.getByRole('radio', { name: 'Void' }) as HTMLInputElement).checked).toBe(true);
+  });
+
   it('shows the leg summary subline and a save error alert', async () => {
     HTMLDialogElement.prototype.showModal = function showModal() { this.open = true; };
     HTMLDialogElement.prototype.close = function close() { this.open = false; };

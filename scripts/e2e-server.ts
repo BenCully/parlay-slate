@@ -196,13 +196,13 @@ const structuredSlate: SavedSlate = {
 // {savedAt, remaining, body, request, source} where request is
 // oddsRequestKey()'s sorted path?query (apiKey stripped, commas %2C), and
 // slate/board.ts always sends a commence window for an Eastern-day slate.
+// The filename is the real cache name for that request:
+// oddsCacheName(oddsRequestKey(request).hash, 'books').
 // savedAt 2026-11-22T17:45Z is Nov 22 in America/New_York.
 await mkdir(join(root, 'odds-cache'), { recursive: true });
-await writeFile(join(root, 'odds-cache', 'books-e2e0seed.json'), `${JSON.stringify({
+await writeFile(join(root, 'odds-cache', 'books-b33907fe1ec731da9617.json'), `${JSON.stringify({
   savedAt: '2026-11-22T17:45:00.000Z',
   remaining: null,
-  source: 'books',
-  request: '/v4/sports/americanfootball_nfl/odds?commenceTimeFrom=2026-11-22T05%3A00%3A00Z&commenceTimeTo=2026-11-23T05%3A00%3A00Z&markets=h2h%2Cspreads%2Ctotals&oddsFormat=american&regions=us',
   body: [
     {
       id: 'e2e-event-1',
@@ -239,6 +239,8 @@ await writeFile(join(root, 'odds-cache', 'books-e2e0seed.json'), `${JSON.stringi
       }],
     },
   ],
+  request: '/v4/sports/americanfootball_nfl/odds?commenceTimeFrom=2026-11-22T05%3A00%3A00Z&commenceTimeTo=2026-11-23T05%3A00%3A00Z&markets=h2h%2Cspreads%2Ctotals&oddsFormat=american&regions=us',
+  source: 'books',
 }, null, 2)}\n`);
 
 await mkdir(join(root, 'runs', 'history', STRUCTURED_ID), { recursive: true });

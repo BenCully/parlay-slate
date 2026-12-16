@@ -153,12 +153,14 @@ export function TicketPanel({
  * Share text for one ticket (SLATE-06): summary, one line per leg, the
  * combined chance from the posted prices, assumptions, then the comment.
  * Legacy tickets recorded no legs, so their copy stays summary +
- * assumptions — no legs are invented. The DTO leg carries priceText only
+ * assumptions + comment — no legs are invented. The DTO leg carries priceText only
  * (shared/contracts.ts TicketSchema); there is no numeric price to fall
  * back to, priceText already being the formatted American price.
  */
 function ticketCopyText(ticket: TicketDto): string {
-  if (ticket.legacy) return [ticket.summary, ...ticket.assumptions].join('\n');
+  if (ticket.legacy) {
+    return [ticket.summary, ...ticket.assumptions, ...(ticket.comment ? [ticket.comment] : [])].join('\n');
+  }
   const lines: string[] = [];
   if (ticket.summary) lines.push(ticket.summary);
   ticket.legs.forEach((leg, index) => {

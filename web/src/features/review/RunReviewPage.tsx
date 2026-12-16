@@ -10,6 +10,7 @@ import { StateView } from '../../components/StateView';
 import { TabBar } from '../../components/TabBar';
 import shell from '../../styles/ui.module.css';
 import { ResultsSwitch } from '../results/ResultsSwitch';
+import { actionClass, printedAction } from '../format';
 import { OutcomeDialog } from './OutcomeDialog';
 import { PostmortemPanel, type PostmortemPatch } from './PostmortemPanel';
 import { ResultPill } from './ResultPill';
@@ -57,15 +58,15 @@ const ACTION_BADGES: Record<string, { label: string; tone: 'take' | 'lean' | 'pa
 };
 
 function actionBadge(leg: Leg) {
-  return ACTION_BADGES[leg.action] ?? { label: leg.action, tone: 'neutral' as const };
+  // Legacy stored words (Ready, Review, ...) follow printedAction/actionClass.
+  return ACTION_BADGES[leg.action] ?? { label: printedAction(leg.action), tone: actionClass(leg.action) };
 }
 
 function legSummary(leg: Leg) {
-  const lead = leg.player ?? leg.team;
-  const head = leg.line != null ? `${lead} — ${leg.line}` : lead;
   const matchup = leg.opponent ? `${leg.team} vs ${leg.opponent}` : leg.team;
+  const head = leg.player ? `${leg.player}${leg.line != null ? ` — ${leg.line}` : ''}` : matchup;
   const price = leg.americanPrice == null ? '' : formatAmerican(leg.americanPrice);
-  return [head, leg.market, matchup, price].filter(Boolean).join(' · ');
+  return [head, leg.market, leg.player ? matchup : null, price].filter(Boolean).join(' · ');
 }
 
 function bustingTeam(parlay: Parlay, legs: Leg[]) {
@@ -86,6 +87,20 @@ export function RunReviewPage() {
   const [matchLegId, setMatchLegId] = useState<string | null>(null);
   const [matchEvents, setMatchEvents] = useState<{ espnEventId: string; label: string }[]>([]);
   const [matchChecked, setMatchChecked] = useState(false);
+  const [matchError, setMatchError] = useState<string | null>(null);
+  const matchRequest = useRef(0);
+  const currentRunId = useRef(runId);
+  currentRunId.current = runId;
+  const originRunId = useRef('');
+  const fromCurrentRun = () => originRunId.current === currentRunId.current;
+  function clearMatch() {
+    matchRequest.current += 1;
+    setMatchLegId(null);
+    setMatchEvents([]);
+    setMatchChecked(false);
+    setMatchError(null);
+    setPickedEvent('');
+  }
   const [saveError, setSaveError] = useState<string | null>(null);
   const [trigger, setTrigger] = useState<HTMLElement | null>(null);
   const [live, setLive] = useState('');
@@ -99,6 +114,8 @@ export function RunReviewPage() {
   const fetch = useMutation({
     mutationFn: () => fetchReviewOutcomes(runId),
     onSuccess: async (result) => {
+      if (!fromCurrentRun()) return;
+      clearMatch();
       setLive(`Settled ${result.settled} legs, ${result.stillPending} still pending, ${result.unmatched} need a manual match.`);
       await client.invalidateQueries({ queryKey: ['review'] });
       await client.invalidateQueries({ queryKey: ['analytics'] });
@@ -107,8 +124,10 @@ export function RunReviewPage() {
   const save = useMutation({
     mutationFn: (body: { legId: string; result: string; note: string }) => saveLegOutcome(body.legId, { result: body.result, note: body.note }),
     onSuccess: () => {
+      if (!fromCurrentRun()) return;
       setSaveError(null);
       setDialogLeg(null);
+      clearMatch();
     },
     onMutate: async (body) => {
       setSaveError(null);
@@ -124,6 +143,7 @@ export function RunReviewPage() {
     },
     onError: (error, _body, context) => {
       if (context?.previous) client.setQueryData(['review', 'run', runId], context.previous);
+      if (!fromCurrentRun()) return;
       const reason = error instanceof ApiError ? error.message.replace(/\.+$/, '').trim() : '';
       setSaveError(`Result not saved — ${reason || 'something went wrong'}. Try again.`);
       setLive('Result not saved.');
@@ -165,31 +185,37 @@ export function RunReviewPage() {
   const reset = useMutation({
     mutationFn: (legId: string) => resetLegOutcome(legId),
     onSuccess: async () => {
+      if (!fromCurrentRun()) return;
       setSaveError(null);
       setDialogLeg(null);
+      clearMatch();
       setLive('Reset to the automatic result.');
       await client.invalidateQueries({ queryKey: ['review', 'run', runId] });
     },
-    onError: () => setLive('Not saved'),
+    onError: (error) => {
+      if (!fromCurrentRun()) return;
+      const reason = error instanceof ApiError ? error.message.replace(/\.+$/, '').trim() : '';
+      setSaveError(`Automatic result not restored — ${reason || 'something went wrong'}. Try again.`);
+      setLive('Result not saved.');
+    },
   });
   const match = useMutation({
     mutationFn: (body: { legId: string; espnEventId: string }) => matchLeg(body.legId, body.espnEventId),
     onSuccess: async () => {
+      if (!fromCurrentRun()) return;
       setLive('Matched to the ESPN event.');
-      setMatchEvents([]);
-      setMatchChecked(false);
-      setMatchLegId(null);
+      clearMatch();
       await client.invalidateQueries({ queryKey: ['review', 'run', runId] });
     },
-    onError: () => setLive('Not saved'),
+    onError: () => {
+      if (fromCurrentRun()) setLive('Not saved');
+    },
   });
   useEffect(() => {
     setNote(null);
     setSavedNote(null);
     setDialogLeg(null);
-    setMatchLegId(null);
-    setMatchEvents([]);
-    setMatchChecked(false);
+    clearMatch();
     setSaveError(null);
     setPickedEvent('');
     setLive('');
@@ -229,7 +255,7 @@ export function RunReviewPage() {
       <h1 className={shell.pageTitle}>{data.run.slateDay ?? 'Run'} · {data.run.model ?? 'Saved'}</h1>
       {gates ? <p className={styles.help}>{gates}</p> : null}
       <div className={styles.row}>
-        <Button className={styles.tap} aria-busy={fetch.isPending} disabled={fetch.isPending} onClick={() => fetch.mutate()}>Fetch outcomes</Button>
+        <Button className={styles.tap} aria-busy={fetch.isPending} disabled={fetch.isPending} onClick={() => { originRunId.current = runId; fetch.mutate(); }}>Fetch outcomes</Button>
         <Link to={`/runs/${runId}`}>Open slate</Link>
       </div>
       <p className={styles.live} role="status">{live}</p>
@@ -274,7 +300,7 @@ export function RunReviewPage() {
                               {leg.player ? <div className={styles.sub}>{leg.team}</div> : null}
                               <div className={styles.sub}>
                                 <span className={styles.chips}>
-                                  <Badge tone={badge.tone}>{badge.label}</Badge>
+                                  {badge.label ? <Badge tone={badge.tone}>{badge.label}</Badge> : null}
                                   {busting ? <Badge tone="call">Busting leg</Badge> : null}
                                 </span>
                               </div>
@@ -298,13 +324,27 @@ export function RunReviewPage() {
                                     variant="ghost"
                                     className={styles.tap}
                                     onClick={() => {
+                                      // Token per click (and per run, via clearMatch):
+                                      // a slower earlier request must never overwrite
+                                      // the picker now anchored to another leg.
+                                      matchRequest.current += 1;
+                                      const token = matchRequest.current;
                                       setMatchLegId(leg.legId);
                                       setMatchEvents([]);
                                       setMatchChecked(false);
+                                      setMatchError(null);
                                       setPickedEvent('');
                                       void matchCandidates(leg.legId)
-                                        .then((body) => { setMatchEvents(body.events); setMatchChecked(true); })
-                                        .catch(() => { setMatchLegId(null); setMatchEvents([]); setMatchChecked(false); setLive('Not saved'); });
+                                        .then((body) => {
+                                          if (token !== matchRequest.current) return;
+                                          setMatchEvents(body.events);
+                                          setMatchChecked(true);
+                                        })
+                                        .catch(() => {
+                                          if (token !== matchRequest.current) return;
+                                          setMatchChecked(true);
+                                          setMatchError('Couldn\u2019t load cached ESPN events. Fetch outcomes first, or set the result manually.');
+                                        });
                                     }}
                                   >
                                     Match to ESPN event
@@ -313,14 +353,18 @@ export function RunReviewPage() {
                               </span>
                             </td>
                           </tr>
-                          {isMatchLeg ? (
+                          {isMatchLeg && !leg.espnEventId && leg.result === 'pending' ? (
                             <tr>
                               <td colSpan={9} data-label="ESPN event">
                                 <div className={styles.matchPicker}>
                                   <strong>{leg.player ?? leg.team}</strong>
-                                  {matchChecked && matchEvents.length === 0 ? (
-                                    <p className={styles.help}>No cached ESPN event matches this leg yet — fetch outcomes first, or set the result manually.</p>
-                                  ) : matchEvents.length ? (
+                                  {matchError ? (
+                                    <p role="alert" className={styles.error}>{matchError}</p>
+                                  ) : !matchChecked ? (
+                                    <p role="status" className={styles.help}>Checking cached ESPN events…</p>
+                                  ) : matchEvents.length === 0 ? (
+                                    <p role="status" className={styles.help}>No cached ESPN event matches this leg yet — fetch outcomes first, or set the result manually.</p>
+                                  ) : (
                                     <>
                                       <label className={styles.field}>ESPN event
                                         <select aria-label="ESPN event" value={pickedEvent} onChange={(event) => setPickedEvent(event.target.value)}>
@@ -328,9 +372,10 @@ export function RunReviewPage() {
                                           {matchEvents.map((event) => <option key={event.espnEventId} value={event.espnEventId}>{event.label}</option>)}
                                         </select>
                                       </label>
-                                      <Button variant="ghost" disabled={!pickedEvent} onClick={() => { if (pickedEvent) match.mutate({ legId: leg.legId, espnEventId: pickedEvent }); }}>Save match</Button>
+                                      <Button variant="ghost" disabled={!pickedEvent || !matchEvents.some((event) => event.espnEventId === pickedEvent)} onClick={() => { if (pickedEvent && matchEvents.some((event) => event.espnEventId === pickedEvent)) { originRunId.current = runId; match.mutate({ legId: leg.legId, espnEventId: pickedEvent }); } }}>Save match</Button>
                                     </>
-                                  ) : null}
+                                  )}
+                                  {matchError || (matchChecked && matchEvents.length === 0) ? <Button variant="ghost" onClick={clearMatch}>Dismiss</Button> : null}
                                 </div>
                               </td>
                             </tr>
@@ -387,8 +432,9 @@ export function RunReviewPage() {
         error={saveError}
         returnFocus={trigger}
         onClose={() => { setDialogLeg(null); setSaveError(null); }}
-        onSave={(result, text) => { if (dialogLeg) save.mutate({ legId: dialogLeg.legId, result, note: text }); }}
-        onReset={dialogLeg && dialogLeg.autoResult && ['win', 'loss', 'push', 'void'].includes(dialogLeg.autoResult) ? () => reset.mutate(dialogLeg.legId) : undefined}
+        busy={save.isPending || reset.isPending}
+        onSave={(result, text) => { if (dialogLeg) { originRunId.current = runId; save.mutate({ legId: dialogLeg.legId, result, note: text }); } }}
+        onReset={dialogLeg && dialogLeg.autoResult && ['win', 'loss', 'push', 'void'].includes(dialogLeg.autoResult) ? () => { originRunId.current = runId; reset.mutate(dialogLeg.legId); } : undefined}
       />
     </section>
   );
