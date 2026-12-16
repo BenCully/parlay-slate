@@ -277,11 +277,11 @@ describe('Run notes', () => {
     expect(await screen.findByText('Not saved')).toBeTruthy();
   });
 
-  it('shows Pre-risk for a slate with no risk block and Risk for a numbered run', async () => {
+  it('shows the not-recorded risk line for a slate with no risk block and Risk for a numbered run', async () => {
     const id = 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
     reviewRun.mockResolvedValue(run(id, ''));
     renderAt(`/review/runs/${id}`);
-    expect(await screen.findByText(/Pre-risk/)).toBeTruthy();
+    expect(await screen.findByText(/Risk level not recorded/)).toBeTruthy();
     reviewRun.mockResolvedValue({
       ...run(id, ''),
       run: {
@@ -327,10 +327,19 @@ describe('Leg and parlay detail', () => {
     const id = 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
     reviewRun.mockResolvedValue(richRun(id, 'Keep this'));
     renderAt(`/review/runs/${id}`);
-    expect(await screen.findByText('Favorite ≥ 65% · Rerank ≥ 0.65, top 6 · Verify ≥ 0.85 · Pre-risk')).toBeTruthy();
     expect(
-      screen.getByText('Shadow = gradeable legs that were not takes (leans, passes, dropped), graded as if bet.'),
+      await screen.findByText(
+        'Recorded gates: Favorite ≥ 65% · Rerank ≥ 65% (top 6) · Verify ≥ 85% · Risk level not recorded — older run, old defaults apply',
+      ),
     ).toBeTruthy();
+    expect(
+      screen.getByText('Shadow: leans, passes and dropped legs, graded as if bet — kept separate from taken bets.'),
+    ).toBeTruthy();
+    expect(screen.getByText('Grade state')).toBeTruthy();
+    expect(screen.getByText('Graded')).toBeTruthy();
+    expect(screen.getByText('Taken')).toBeTruthy();
+    expect(screen.getByText('1W–1L')).toBeTruthy();
+    expect(screen.getByText('1 need a match')).toBeTruthy();
     expect(screen.getByText('Jayden Star')).toBeTruthy();
     expect(screen.getByText('Coastal Ravens')).toBeTruthy();
     expect(screen.getByText('10.5')).toBeTruthy();
@@ -346,9 +355,10 @@ describe('Leg and parlay detail', () => {
     expect(row?.textContent).toContain('Take');
     expect(screen.getAllByRole('button', { name: 'Match to ESPN event' })).toHaveLength(1);
     await user.click(screen.getByRole('tab', { name: 'Parlays' }));
+    expect(screen.getByText('2-leg parlay · Football · NFL')).toBeTruthy();
     expect(screen.getByText(/\+250/)).toBeTruthy();
     expect(screen.getByText(/Near miss/)).toBeTruthy();
-    expect(screen.getByText('Legs 1W · 1L · 0P · 0V')).toBeTruthy();
+    expect(screen.getByText('Legs: 1 won · 1 lost · 0 pushed · 0 void')).toBeTruthy();
     expect(screen.getByText('Busting leg: Coastal Ravens')).toBeTruthy();
   });
 });
@@ -592,28 +602,29 @@ describe('Match to ESPN event and outcome dialog', () => {
 });
 
 describe('Postmortem actions', () => {
-  it('disables Jev while a critique is pending', async () => {
+  it('shows Jev and Tail-Jev as not configured and never calls them', async () => {
     const user = userEvent.setup();
     const id = 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
     reviewRun.mockResolvedValue(richRun(id, ''));
-    generateCritique.mockImplementationOnce(() => new Promise(() => undefined));
     renderAt(`/review/runs/${id}`);
-    await user.click(await screen.findByRole('button', { name: 'Jev · Uses tokens' }));
-    const jev = screen.getByRole('button', { name: 'Jev · Uses tokens' });
+    const jev = await screen.findByRole('button', { name: 'Jev · Not configured' });
+    const tail = screen.getByRole('button', { name: 'Tail-Jev · Not configured' });
     expect((jev as HTMLButtonElement).disabled).toBe(true);
-    expect(jev.getAttribute('aria-busy')).toBe('true');
+    expect((tail as HTMLButtonElement).disabled).toBe(true);
+    await user.click(jev);
+    await user.click(tail);
+    expect(generateCritique).not.toHaveBeenCalled();
   });
 
-  it('reports the provider that finished', async () => {
+  it('reports the template critique inside the panel', async () => {
     const user = userEvent.setup();
     const id = 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
     reviewRun.mockResolvedValue(richRun(id, ''));
     generateCritique.mockResolvedValue({});
     renderAt(`/review/runs/${id}`);
-    await user.click(await screen.findByRole('button', { name: 'Jev · Uses tokens' }));
-    expect(await screen.findByText('Jev critique is ready.')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Tail-Jev · Uses tokens' }));
-    expect(await screen.findByText('Tail-Jev critique is ready.')).toBeTruthy();
+    await user.click(await screen.findByRole('button', { name: 'Generate critique' }));
+    expect(await screen.findByText('Template critique is ready.')).toBeTruthy();
+    expect(generateCritique).toHaveBeenCalledWith(id, 'template');
   });
 
   it('patches the postmortem rating and notes', async () => {

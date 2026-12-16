@@ -1,9 +1,9 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
+import type { WhatIfDto } from '../../../../shared/review-contracts.js';
 import { ApiError, reviewWhatIf, type WhatIfBody } from '../../app/api';
 import { Button } from '../../components/Button';
 import styles from './review.module.css';
-import type { WhatIfDto } from '../../../../shared/review-contracts.js';
 
 type RuleType = WhatIfBody['rule']['type'];
 
@@ -24,13 +24,40 @@ function unitsText(value: number) {
   return `${value >= 0 ? '+' : ''}${value.toFixed(1)}u`;
 }
 
-function scoreRows(score: WhatIfDto['before']) {
+function deltaPct(before: number | null | undefined, after: number | null | undefined) {
+  if (before == null || after == null || !Number.isFinite(before) || !Number.isFinite(after)) return '—';
+  const delta = after - before;
+  return `${delta > 0 ? '+' : ''}${Math.round(delta * 100)}%`;
+}
+
+function deltaUnits(before: number, after: number) {
+  const delta = after - before;
+  return `${delta > 0 ? '+' : ''}${delta.toFixed(1)}u`;
+}
+
+function deltaBrier(before: number | null | undefined, after: number | null | undefined) {
+  if (before == null || after == null || !Number.isFinite(before) || !Number.isFinite(after)) return '—';
+  const delta = after - before;
+  return `${delta > 0 ? '+' : ''}${delta.toFixed(3)}`;
+}
+
+function deltaRecord(before: WhatIfDto['before'], after: WhatIfDto['before']) {
+  const signed = (value: number) => `${value > 0 ? '+' : ''}${value}`;
+  return `${signed(after.wins - before.wins)}W, ${signed(after.losses - before.losses)}L`;
+}
+
+function scoreRows(before: WhatIfDto['before'], after: WhatIfDto['before']) {
   return [
-    ['Hit rate', pct(score.hitRate)],
-    ['Net units', unitsText(score.netUnits)],
-    ['ROI', pct(score.roi)],
-    ['Brier', score.brierModel == null ? '—' : score.brierModel.toFixed(3)],
-    ['W-L', `${score.wins}-${score.losses}`],
+    ['Hit rate', pct(before.hitRate), pct(after.hitRate), deltaPct(before.hitRate, after.hitRate)],
+    ['Net units', unitsText(before.netUnits), unitsText(after.netUnits), deltaUnits(before.netUnits, after.netUnits)],
+    ['ROI', pct(before.roi), pct(after.roi), deltaPct(before.roi, after.roi)],
+    [
+      'Brier score (lower is better)',
+      before.brierModel == null ? '—' : before.brierModel.toFixed(3),
+      after.brierModel == null ? '—' : after.brierModel.toFixed(3),
+      deltaBrier(before.brierModel, after.brierModel),
+    ],
+    ['W-L', `${before.wins}-${before.losses}`, `${after.wins}-${after.losses}`, deltaRecord(before, after)],
   ] as const;
 }
 
@@ -89,6 +116,7 @@ export function WhatIfExplorer() {
   return (
     <section aria-labelledby="whatif-title" className={styles.whatif}>
       <h3 id="whatif-title">What if</h3>
+      <p className={styles.whatifBanner}>Simulation only — past legs are re-scored; recorded gates never change.</p>
       <div className={styles.bar}>
         <label className={styles.field}>
           Rule
@@ -104,12 +132,19 @@ export function WhatIfExplorer() {
           <>
             <label className={styles.field}>
               Sport
-              <input aria-label="Sport" type="text" value={sport} onChange={(event) => setSport(event.target.value)} />
+              <input
+                aria-label="Sport"
+                placeholder="e.g. Football"
+                type="text"
+                value={sport}
+                onChange={(event) => setSport(event.target.value)}
+              />
             </label>
             <label className={styles.field}>
               League
               <input
                 aria-label="League"
+                placeholder="e.g. NFL"
                 type="text"
                 value={league}
                 onChange={(event) => setLeague(event.target.value)}
@@ -119,15 +154,16 @@ export function WhatIfExplorer() {
               Market
               <input
                 aria-label="Market"
+                placeholder="e.g. moneyline"
                 type="text"
                 value={market}
                 onChange={(event) => setMarket(event.target.value)}
               />
             </label>
             <label className={styles.field}>
-              Implied min
+              Implied chance min (0–1)
               <input
-                aria-label="Implied min"
+                aria-label="Implied chance min (0–1)"
                 type="number"
                 min="0"
                 max="1"
@@ -137,9 +173,9 @@ export function WhatIfExplorer() {
               />
             </label>
             <label className={styles.field}>
-              Implied max
+              Implied chance max (0–1)
               <input
-                aria-label="Implied max"
+                aria-label="Implied chance max (0–1)"
                 type="number"
                 min="0"
                 max="1"
@@ -152,9 +188,9 @@ export function WhatIfExplorer() {
         ) : null}
         {ruleType === 'min-confidence' ? (
           <label className={styles.field}>
-            Minimum confidence
+            Minimum confidence (0–1)
             <input
-              aria-label="Minimum confidence"
+              aria-label="Minimum confidence (0–1)"
               type="number"
               min="0"
               max="1"
@@ -178,9 +214,9 @@ export function WhatIfExplorer() {
         ) : null}
         {ruleType === 'exclude-high-vig' ? (
           <label className={styles.field}>
-            Hold minimum
+            Minimum book hold (vig), e.g. 0.05
             <input
-              aria-label="Hold minimum"
+              aria-label="Minimum book hold (vig), e.g. 0.05"
               type="number"
               min="0"
               max="1"
@@ -192,9 +228,9 @@ export function WhatIfExplorer() {
         ) : null}
         {ruleType === 'require-fresh-price' ? (
           <label className={styles.field}>
-            Max quote age hours
+            Max quote age (hours)
             <input
-              aria-label="Max quote age hours"
+              aria-label="Max quote age (hours)"
               type="number"
               min="0"
               max="168"
@@ -232,21 +268,22 @@ export function WhatIfExplorer() {
       ) : null}
       {result ? (
         <div>
-          <p className={styles.whatifBanner}>Simulation only — past legs re-scored; gates unchanged.</p>
           <table className={styles.table}>
             <thead>
               <tr>
                 <th>Metric</th>
                 <th>Before</th>
                 <th>After</th>
+                <th>Δ</th>
               </tr>
             </thead>
             <tbody>
-              {scoreRows(result.before).map(([label, before], index) => (
+              {scoreRows(result.before, result.after).map(([label, before, after, delta]) => (
                 <tr key={label}>
                   <td data-label="Metric">{label}</td>
                   <td data-label="Before">{before}</td>
-                  <td data-label="After">{scoreRows(result.after)[index]?.[1]}</td>
+                  <td data-label="After">{after}</td>
+                  <td data-label="Δ">{delta}</td>
                 </tr>
               ))}
             </tbody>
@@ -261,8 +298,8 @@ export function WhatIfExplorer() {
               <h4>Holdout</h4>
               <p>
                 Holdout hit rate {pct(result.holdout.before.hitRate)} → {pct(result.holdout.after.hitRate)} ·{' '}
-                {result.holdout.helped ? 'holdout helped' : 'holdout did not help'} · {result.holdout.affected}{' '}
-                affected, {result.holdout.decided} decided
+                {result.holdout.helped ? 'held up on later games' : 'did not hold up on later games'} ·{' '}
+                {result.holdout.affected} changed, {result.holdout.decided} with a result
               </p>
             </div>
           ) : null}

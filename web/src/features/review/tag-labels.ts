@@ -24,3 +24,22 @@ export const DIAGNOSTIC_TAGS = [
 export function tagLabel(id: string): string {
   return DIAGNOSTIC_TAGS.find((tag) => tag.id === id)?.label ?? id;
 }
+
+/** Severity text for a diagnostic tag. `info` tags render no badge at all. */
+export function tagSeverityLabel(severity: string): string | null {
+  if (severity === 'info') return null;
+  if (severity === 'warn') return 'Warning';
+  if (severity === 'critical') return 'Critical';
+  return severity;
+}
+
+const VARIANCE_LABELS: Record<string, string> = {
+  mixed: 'Mixed',
+  'mostly-variance': 'Mostly luck',
+  'mostly-process': 'Mostly process',
+};
+
+/** Plain-language label for a critique's variance-vs-process value. */
+export function varianceLabelText(value: string): string {
+  return VARIANCE_LABELS[value] ?? value;
+}

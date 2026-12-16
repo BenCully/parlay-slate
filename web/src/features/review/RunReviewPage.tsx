@@ -18,14 +18,16 @@ import {
 } from '../../app/api';
 import { Badge, ResultBadge } from '../../components/Badge';
 import { Button, ButtonLink } from '../../components/Button';
+import { Field, fieldControlClass } from '../../components/Field';
 import { Skeleton } from '../../components/Skeleton';
 import { StateView } from '../../components/StateView';
 import { TabBar } from '../../components/TabBar';
 import shell from '../../styles/ui.module.css';
+import { modelLabel } from '../analytics/analytics-format';
 import { actionClass, printedAction } from '../format';
 import { ResultsSwitch } from '../results/ResultsSwitch';
 import { OutcomeDialog } from './OutcomeDialog';
-import { PostmortemPanel, type PostmortemPatch } from './PostmortemPanel';
+import { critiqueErrorText, PostmortemPanel, type PostmortemPatch } from './PostmortemPanel';
 import styles from './review.module.css';
 import { tagLabel } from './tag-labels';
 
@@ -36,15 +38,24 @@ function pctText(value: number) {
   return `${Math.round(value * 100)}%`;
 }
 
+function gradeLabel(state: string) {
+  if (state === 'graded') return 'Graded';
+  if (state === 'partial') return 'Partial';
+  if (state === 'not-gradeable') return 'Not gradeable (legacy)';
+  return 'Ungraded';
+}
+
 function gatesLine(gates: ReviewRunDto['run']['gates'] | null | undefined) {
-  const segments: string[] = [];
-  if (gates?.favoriteMin != null) segments.push(`Favorite ≥ ${pctText(gates.favoriteMin)}`);
-  if (gates?.rerankMin != null)
-    segments.push(`Rerank ≥ ${gates.rerankMin.toFixed(2)}${gates.topK != null ? `, top ${gates.topK}` : ''}`);
-  if (gates?.verifyMin != null) segments.push(`Verify ≥ ${gates.verifyMin.toFixed(2)}`);
-  if (gates?.risk != null) segments.push(`Risk ${gates.risk}`);
-  else if (gates != null) segments.push('Pre-risk');
-  return segments.join(' · ');
+  if (gates == null) return '';
+  const recorded: string[] = [];
+  if (gates.favoriteMin != null) recorded.push(`Favorite ≥ ${pctText(gates.favoriteMin)}`);
+  if (gates.rerankMin != null)
+    recorded.push(`Rerank ≥ ${pctText(gates.rerankMin)}${gates.topK != null ? ` (top ${gates.topK})` : ''}`);
+  if (gates.verifyMin != null) recorded.push(`Verify ≥ ${pctText(gates.verifyMin)}`);
+  const riskText =
+    gates.risk != null ? `Risk ${gates.risk}` : 'Risk level not recorded — older run, old defaults apply';
+  const head = recorded.length ? `Recorded gates: ${recorded.join(' · ')}` : 'Recorded gates';
+  return `${head} · ${riskText}`;
 }
 
 function fairText(leg: Leg) {
@@ -120,6 +131,9 @@ export function RunReviewPage() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [trigger, setTrigger] = useState<HTMLElement | null>(null);
   const [live, setLive] = useState('');
+  // Critique feedback renders inside the postmortem panel only (REVIEW-13);
+  // the page live region keeps every other action's status.
+  const [panelMessage, setPanelMessage] = useState('');
   const [note, setNote] = useState<string | null>(null);
   const [savedNote, setSavedNote] = useState<string | null>(null);
   const [pickedEvent, setPickedEvent] = useState('');
@@ -184,7 +198,7 @@ export function RunReviewPage() {
   const critique = useMutation({
     mutationFn: (provider: 'template' | 'jev' | 'tail-jev') => generateCritique(runId, provider),
     onSuccess: async (_data, provider) => {
-      setLive(
+      setPanelMessage(
         provider === 'template'
           ? 'Template critique is ready.'
           : provider === 'jev'
@@ -194,7 +208,7 @@ export function RunReviewPage() {
       await client.invalidateQueries({ queryKey: ['review', 'run', runId] });
     },
     onError: (error) => {
-      setLive(error instanceof ApiError ? error.message : 'That critique is not configured.');
+      setPanelMessage(critiqueErrorText(error));
     },
   });
   const reviewPatch = useMutation({
@@ -301,6 +315,7 @@ export function RunReviewPage() {
   const legs = data.legs.filter((leg) => showShadow || leg.action === 'take' || leg.action === 'lean');
   const bustingIds = new Set(data.parlays.flatMap((parlay) => (parlay.bustingLegId ? [parlay.bustingLegId] : [])));
   const gates = gatesLine(data.run.gates);
+  const needMatch = data.legs.filter((leg) => leg.result === 'pending' && !leg.espnEventId).length;
   const savedText = savedNote ?? data.notes;
   const currentNote = note ?? data.notes;
   function saveNoteText(next: string) {
@@ -317,7 +332,7 @@ export function RunReviewPage() {
         <Link to="/review">All reviews</Link>
       </p>
       <h1 className={shell.pageTitle}>
-        {data.run.slateDay ?? 'Run'} · {data.run.model ?? 'Saved'}
+        {data.run.slateDay ?? 'Run'} · {modelLabel(data.run.model ?? 'Saved')}
       </h1>
       {gates ? <p className={styles.help}>{gates}</p> : null}
       <div className={styles.row}>
@@ -338,23 +353,46 @@ export function RunReviewPage() {
         {live}
       </p>
       <div className={styles.kpi}>
-        <p>
-          Picks {data.run.wins}-{data.run.losses} · Shadow {data.run.shadowWins}-{data.run.shadowLosses}
-        </p>
-        <p>
-          {data.run.pushes} push · {data.run.voids} void · {data.run.pending} pending
-        </p>
-        <p>
-          Units {data.run.netUnits >= 0 ? '+' : ''}
-          {data.run.netUnits.toFixed(1)}u
-        </p>
-        <p>
-          Parlays {data.run.parlayWins}-{data.run.parlayLosses}
-        </p>
+        <div className={styles.kpiStat}>
+          <span className={styles.kpiLabel}>Grade state</span>{' '}
+          <span className={styles.kpiValue}>{gradeLabel(data.run.gradeState)}</span>
+        </div>
+        <div className={styles.kpiStat}>
+          <span className={styles.kpiLabel}>Taken</span>{' '}
+          <span className={styles.kpiValue}>
+            {data.run.wins}W–{data.run.losses}L
+          </span>
+          <div className={styles.sub}>
+            {data.run.pushes} push · {data.run.voids} void
+          </div>
+        </div>
+        <div className={styles.kpiStat}>
+          <span className={styles.kpiLabel}>Shadow</span>{' '}
+          <span className={styles.kpiValue}>
+            {data.run.shadowWins}W–{data.run.shadowLosses}L
+          </span>
+          <div className={styles.sub}>
+            Shadow: leans, passes and dropped legs, graded as if bet — kept separate from taken bets.
+          </div>
+        </div>
+        <div className={styles.kpiStat}>
+          <span className={styles.kpiLabel}>Units</span>{' '}
+          <span className={styles.kpiValue}>
+            {data.run.netUnits >= 0 ? '+' : ''}
+            {data.run.netUnits.toFixed(1)} units
+          </span>
+        </div>
+        <div className={styles.kpiStat}>
+          <span className={styles.kpiLabel}>Parlays</span>{' '}
+          <span className={styles.kpiValue}>
+            {data.run.parlayWins}W–{data.run.parlayLosses}L
+          </span>
+        </div>
+        <div className={styles.kpiStat}>
+          <span className={styles.kpiLabel}>Pending</span> <span className={styles.kpiValue}>{data.run.pending}</span>
+          {needMatch > 0 ? <div className={styles.sub}>{needMatch} need a match</div> : null}
+        </div>
       </div>
-      <p className={styles.help}>
-        Shadow = gradeable legs that were not takes (leans, passes, dropped), graded as if bet.
-      </p>
       <div className={styles.layout}>
         <div>
           <TabBar
@@ -369,9 +407,9 @@ export function RunReviewPage() {
           />
           {panel === 'legs' ? (
             <>
-              <label className={styles.field}>
+              <label className={`${styles.field} ${styles.shadowToggle}`}>
                 <input type="checkbox" checked={showShadow} onChange={(event) => setShowShadow(event.target.checked)} />{' '}
-                Show passes and dropped
+                Show passes and dropped legs
               </label>
               <div className={styles.tableWrap}>
                 <table className={styles.table}>
@@ -385,7 +423,9 @@ export function RunReviewPage() {
                       <th scope="col">Result</th>
                       <th scope="col">Actual</th>
                       <th scope="col">Tags</th>
-                      <th scope="col"></th>
+                      <th scope="col">
+                        <span className={styles.srOnly}>Actions</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -550,10 +590,14 @@ export function RunReviewPage() {
               {data.parlays.map((parlay) => {
                 const price = formatAmerican(parlay.settledAmerican ?? parlay.combinedAmerican);
                 const busting = bustingTeam(parlay, data.legs);
+                const pending = parlay.result === 'pending' || parlay.legsPending > 0;
                 return (
                   <article key={parlay.parlayId} className={styles.card} data-pane="">
                     <div className={styles.row}>
-                      <h3>Parlay</h3>
+                      <h3>
+                        {parlay.legCount}-leg parlay · {parlay.sport}
+                        {parlay.league ? ` · ${parlay.league}` : ''}
+                      </h3>
                       <ResultBadge result={parlay.result} />
                     </div>
                     <ul>
@@ -563,13 +607,19 @@ export function RunReviewPage() {
                         </li>
                       ))}
                     </ul>
+                    {pending ? (
+                      <p>{price ? `Combined price ${price} · not settled yet` : 'Not settled yet'}</p>
+                    ) : (
+                      <p>
+                        {price ? `${price} · ` : ''}
+                        {parlay.netUnits >= 0 ? '+' : ''}
+                        {parlay.netUnits.toFixed(1)} units{parlay.nearMiss ? ' · Near miss' : ''}
+                      </p>
+                    )}
                     <p>
-                      {price ? `${price} · ` : ''}
-                      {parlay.netUnits >= 0 ? '+' : ''}
-                      {parlay.netUnits.toFixed(1)}u {parlay.nearMiss ? '· Near miss' : ''}
-                    </p>
-                    <p>
-                      Legs {parlay.legsWon}W · {parlay.legsLost}L · {parlay.legsPushed}P · {parlay.legsVoid}V
+                      Legs: {parlay.legsWon} won · {parlay.legsLost} lost · {parlay.legsPushed} pushed ·{' '}
+                      {parlay.legsVoid} void
+                      {parlay.legsPending > 0 ? ` · ${parlay.legsPending} pending` : ''}
                     </p>
                     {busting ? <p>Busting leg: {busting}</p> : null}
                   </article>
@@ -578,36 +628,40 @@ export function RunReviewPage() {
             </div>
           )}
         </div>
-        <PostmortemPanel
-          layerA={data.layerA}
-          critiques={data.critiques}
-          busy={critique.isPending}
-          message=""
-          onGenerate={(provider) => critique.mutate(provider)}
-          onTrack={(title, body, category) => lesson.mutate({ title, body, category })}
-          onSaveReview={(id, patch) => reviewPatch.mutate({ id, patch })}
-          saveBusy={reviewPatch.isPending}
-        />
+        <div className={styles.sideColumn}>
+          <PostmortemPanel
+            layerA={data.layerA}
+            critiques={data.critiques}
+            busy={critique.isPending}
+            message={panelMessage}
+            onGenerate={(provider) => critique.mutate(provider)}
+            onTrack={(title, body, category) => lesson.mutate({ title, body, category })}
+            onSaveReview={(id, patch) => reviewPatch.mutate({ id, patch })}
+            saveBusy={reviewPatch.isPending}
+          />
+          <div className={styles.stack}>
+            <Field label="Your notes" hint="Saves when you leave the box, or press Save note.">
+              <textarea
+                className={fieldControlClass}
+                rows={4}
+                value={currentNote}
+                onChange={(event) => setNote(event.target.value)}
+                onBlur={(event) => saveNoteText(event.currentTarget.value)}
+              />
+            </Field>
+            <div className={styles.row}>
+              <Button
+                variant="ghost"
+                disabled={notes.isPending || currentNote === savedText}
+                onClick={() => saveNoteText(currentNote)}
+              >
+                Save note
+              </Button>
+              {notes.isSuccess || notes.isError ? <p role="status">{notes.isSuccess ? 'Saved' : 'Not saved'}</p> : null}
+            </div>
+          </div>
+        </div>
       </div>
-      <label className={styles.field}>
-        Your notes
-        <textarea
-          className={styles.note}
-          value={currentNote}
-          onChange={(event) => setNote(event.target.value)}
-          onBlur={(event) => saveNoteText(event.currentTarget.value)}
-        />
-      </label>
-      <div className={styles.row}>
-        <Button
-          variant="ghost"
-          disabled={notes.isPending || currentNote === savedText}
-          onClick={() => saveNoteText(currentNote)}
-        >
-          Save note
-        </Button>
-      </div>
-      {notes.isSuccess || notes.isError ? <p role="status">{notes.isSuccess ? 'Saved' : 'Not saved'}</p> : null}
       <OutcomeDialog
         key={dialogLeg?.legId ?? 'closed'}
         open={dialogLeg != null}

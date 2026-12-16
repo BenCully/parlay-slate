@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Value } from '@sinclair/typebox/value';
-import { PostmortemCritiqueSchema, type PostmortemCritique } from '../../shared/review-contracts.js';
+import { type PostmortemCritique, PostmortemCritiqueSchema } from '../../shared/review-contracts.js';
 import type { ReviewDb } from '../db.js';
 import { stampIso } from '../time.js';
 import type { CritiquePacket } from './packet.js';
@@ -46,7 +46,7 @@ export function templateCritique(packet: CritiquePacket): PostmortemCritique {
     )
     .slice(0, 8);
   return {
-    summary: (tags.length ? `Layer A flagged ${tags.length} pattern(s).` : 'No diagnostic tags.').slice(0, 600),
+    summary: (tags.length ? `${tags.length} pattern(s) flagged in this run.` : 'No diagnostic tags.').slice(0, 600),
     key_misses: misses,
     what_worked: [],
     concrete_adjustments: tags.slice(0, 5).map((tag) => ({

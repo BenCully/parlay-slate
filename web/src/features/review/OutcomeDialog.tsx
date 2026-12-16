@@ -82,6 +82,7 @@ export function OutcomeDialog({
       title={<h2 id={titleId}>Set result for {team}</h2>}
       meta={summary ? <p className={styles.help}>{summary}</p> : undefined}
       onClose={onClose}
+      initialFocusSelector='input[name="result"]'
     >
       <div ref={groupRef} role="radiogroup" aria-label="Result" onKeyDown={onKey}>
         {CHOICES.map((choice) => (
