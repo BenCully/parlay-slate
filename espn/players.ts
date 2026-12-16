@@ -102,7 +102,7 @@ export function createPlayers(options: {
   async function loadRosters(teamNames: string[]) {
     const lists = await Promise.all(teamNames.map((team) => rosterFor(team)));
     const byTeam = new Map<string, PlayerRef[]>();
-    teamNames.forEach((team, index) => byTeam.set(team, lists[index]));
+    teamNames.forEach((team, index) => byTeam.set(team, lists[index] ?? []));
 
     const match = (team: string, playerName: string): PlayerRef | null => {
       const players = byTeam.get(team) ?? [];
@@ -112,10 +112,10 @@ export function createPlayers(options: {
       const last = nameKey(playerName.split(' ').at(-1) ?? '');
       if (!last) return null;
       const byLast = players.filter((player) => nameKey(player.name.split(' ').at(-1) ?? '') === last);
-      return byLast.length === 1 ? byLast[0] : null;
+      return byLast.length === 1 ? (byLast[0] ?? null) : null;
     };
 
-    return { match, failed: teamNames.filter((team, index) => lists[index].length === 0) };
+    return { match, failed: teamNames.filter((team, index) => (lists[index] ?? []).length === 0) };
   }
 
   function statNumber(raw: string | undefined): number | null {

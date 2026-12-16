@@ -39,8 +39,10 @@ function parseIpv6(address: string): number[] | null {
     const colon = body.lastIndexOf(':');
     const dotted = body.slice(colon + 1).split('.').map(Number);
     if (dotted.length !== 4 || dotted.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return null;
-    const hi = ((dotted[0] << 8) | dotted[1]).toString(16);
-    const lo = ((dotted[2] << 8) | dotted[3]).toString(16);
+    const [d0, d1, d2, d3] = dotted;
+    if (d0 === undefined || d1 === undefined || d2 === undefined || d3 === undefined) return null;
+    const hi = ((d0 << 8) | d1).toString(16);
+    const lo = ((d2 << 8) | d3).toString(16);
     body = `${body.slice(0, colon + 1)}${hi}:${lo}`;
   }
   const halves = body.split('::');

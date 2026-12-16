@@ -245,13 +245,13 @@ test('a signed-in email is the override history actor', async () => {
   try {
     const login = await fetch(`${base}/auth/login`, { headers: { host }, redirect: 'manual' });
     const cookies = login.headers.getSetCookie?.() ?? [];
-    const jar = cookies.map((line) => line.split(';')[0]).filter(Boolean).join('; ');
+    const jar = cookies.map((line) => line.split(';')[0] ?? '').filter(Boolean).join('; ');
     const nonce = /ps_oauth_nonce=([^;]+)/.exec(jar)?.[1] ?? '';
     const state = /ps_oauth_state=([^;]+)/.exec(jar)?.[1] ?? '';
     assert.ok(nonce);
     const callback = await fetch(`${base}/auth/callback?code=abc&state=${state}`, { headers: { host, cookie: jar }, redirect: 'manual' });
     assert.equal(callback.status, 302);
-    const session = (callback.headers.getSetCookie?.() ?? []).map((line) => line.split(';')[0]).find((line) => line.startsWith('__Host-ps_session='));
+    const session = (callback.headers.getSetCookie?.() ?? []).map((line) => line.split(';')[0] ?? '').find((line) => line.startsWith('__Host-ps_session='));
     assert.ok(session);
     const boot = await fetch(`${base}/api/v1/bootstrap`, { headers: { host, cookie: session } });
     const opened = await boot.json() as { csrfToken: string };

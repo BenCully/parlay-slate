@@ -946,11 +946,14 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
   const combos: Leg[][] = [];
   const pick = (start: number, cur: Leg[], size: number) => {
     if (cur.length === size) return combos.push([...cur]);
-    for (let i = start; i < keep.length; i++)
+    for (let i = start; i < keep.length; i++) {
+      const leg = keep[i];
+      if (!leg) continue;
       // One leg per canonical event, not per display phrase (R07): alias
       // spellings of one game dedupe, and Formula 1 keeps its same-race
       // permission because each driver selection carries its own key.
-      if (!cur.some((leg) => leg.eventKey === keep[i].eventKey)) pick(i + 1, [...cur, keep[i]], size);
+      if (!cur.some((item) => item.eventKey === leg.eventKey)) pick(i + 1, [...cur, leg], size);
+    }
   };
   for (const size of policy.ticketSizes) pick(0, [], size);
 

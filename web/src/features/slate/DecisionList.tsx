@@ -312,14 +312,15 @@ function Hit({ text, query }: { text: string; query: string }) {
 
 function SelectionText({ text, stored, query }: { text: string; stored: boolean; query: string }) {
   const at = text.split(/\s@\s/);
+  const [left, right] = at.length === 2 ? at : [];
   return (
     <span className={styles.selectionText}>
       {stored ? <Badge>Stored</Badge> : null}
-      {at.length === 2 ? (
+      {left !== undefined && right !== undefined ? (
         <span className={styles.match}>
-          <span><Hit text={at[0]} query={query} /></span>
+          <span><Hit text={left} query={query} /></span>
           <span className={styles.at}>@</span>
-          <span><Hit text={at[1]} query={query} /></span>
+          <span><Hit text={right} query={query} /></span>
         </span>
       ) : <span className={styles.wrap}><Hit text={text} query={query} /></span>}
     </span>

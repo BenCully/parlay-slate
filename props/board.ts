@@ -258,7 +258,7 @@ export function pickExtra<T extends { implied: number; market: string; player: s
   const best = options.slice().sort((a, b) => b.implied - a.implied || a.player.localeCompare(b.player))[0];
   const pool = likely.length ? likely.slice(0, 4) : best ? [best] : [];
   if (!pool.length) return null;
-  return pool[mix(team) % pool.length];
+  return pool[mix(team) % pool.length] ?? null;
 }
 
 export function pickLayeredExtra<T extends { implied: number; market: string; player: string }>(

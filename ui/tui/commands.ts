@@ -210,8 +210,9 @@ export function applyPrefill(form: SlateForm, argv: string[]): { form: SlateForm
       continue;
     }
     const saved = /^(?:--)?odds=(.*)$/.exec(arg);
-    if (saved && isCalendarDay((saved[1] ?? '').trim())) {
-      next.oddsDay = saved[1].trim();
+    const oddsText = (saved?.[1] ?? '').trim();
+    if (saved && isCalendarDay(oddsText)) {
+      next.oddsDay = oddsText;
       next.action = 'replay';
       next.fresh = false;
       sawOdds = true;

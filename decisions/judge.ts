@@ -132,19 +132,19 @@ export function readStartArgs(argv: string[]) {
     }
     const named = /^(?:--)?model=(.*)$/.exec(arg);
     if (named) {
-      model = named[1].trim();
+      model = (named[1] ?? '').trim();
       if (!model) throw new Error('model= needs a model name, jev or tail-jev.');
       continue;
     }
     const saved = /^(?:--)?odds=(.*)$/.exec(arg);
     if (saved) {
-      odds = saved[1].trim();
+      odds = (saved[1] ?? '').trim();
       if (!odds) throw new Error('odds= needs a YYYY-MM-DD day, the Eastern day the prices were saved.');
       continue;
     }
     const riskArg = /^(?:--)?risk=(.*)$/.exec(arg);
     if (riskArg) {
-      const text = riskArg[1].trim();
+      const text = (riskArg[1] ?? '').trim();
       if (!text) throw new Error('risk= needs a whole number from 0 to 100.');
       const value = Number(text);
       if (!Number.isFinite(value) || !Number.isInteger(value)) throw new Error('risk= must be a whole number from 0 to 100.');

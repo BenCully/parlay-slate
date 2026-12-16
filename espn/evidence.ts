@@ -432,6 +432,7 @@ function buildClient(base: string, style: EvidenceStyle) {
   function shortInjury(list: Injury[]) {
     if (!list.length) return 'no significant injuries listed';
     const injury = list[0];
+    if (!injury) return 'no significant injuries listed';
     const who = injury.pos ? `${injury.player} (${injury.pos})` : injury.player;
     const status = injury.status === 'Injured Reserve' ? 'IR' : injury.status.toLowerCase();
     const type = injury.detail.split('.')[0]?.trim() ?? '';

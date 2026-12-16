@@ -23,7 +23,9 @@ export function balancedSpreads(rows: PricedSide[]): LineQuote[] {
         { label: left.name, price: left.price, point: left.point },
         { label: right.name, price: right.price, point: right.point },
       ];
-      if (pair[0].point < pair[1].point) pair.reverse();
+      const first = pair[0];
+      const second = pair[1];
+      if (first && second && first.point < second.point) pair.reverse();
       pairs.push(pair);
       break;
     }

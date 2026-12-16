@@ -253,7 +253,10 @@ export function resolveTeamName(name: string, index: Map<string, EspnTeam[]>, ma
       if (!candidateKey.includes(key) && !key.includes(candidateKey)) continue;
       for (const team of list) hits.set(teamId(team), team);
     }
-    if (hits.size === 1) return String([...hits.values()][0].displayName);
+    if (hits.size === 1) {
+      const only = [...hits.values()][0];
+      if (only) return String(only.displayName);
+    }
   }
   return name;
 }
@@ -473,15 +476,18 @@ export function classifyProp(marketType: string): PropClass | null {
   if (ou) return { key: ou, kind: 'ou' };
   if (marketType === 'ANYTIME_ASSIST') return { key: 'player_assists', kind: 'milestone', point: 0.5 };
   const onTarget = /^PLAYER_TO_HAVE_(\d+)_OR_MORE_SHOTS_ON_TARGET$/.exec(marketType);
-  if (onTarget) return { key: 'player_shots_on_target', kind: 'milestone', point: Number(onTarget[1]) - 0.5 };
+  if (onTarget?.[1]) return { key: 'player_shots_on_target', kind: 'milestone', point: Number(onTarget[1]) - 0.5 };
   const shots = /^PLAYER_TO_HAVE_(\d+)_OR_MORE_SHOTS$/.exec(marketType);
-  if (shots) return { key: 'player_shots', kind: 'milestone', point: Number(shots[1]) - 0.5 };
+  if (shots?.[1]) return { key: 'player_shots', kind: 'milestone', point: Number(shots[1]) - 0.5 };
   const nba = /^PLAYER_[A-Z]_TOTAL_(POINTS|REBOUNDS|ASSISTS|MADE_3_POINT_FIELD_GOALS|BLOCKS|STEALS)$/.exec(marketType);
-  if (nba?.[1] && STAT_KEYS[nba[1]]) return { key: STAT_KEYS[nba[1]], kind: 'ou' };
+  const nbaStat = nba?.[1] ? STAT_KEYS[nba[1]] : undefined;
+  if (nbaStat) return { key: nbaStat, kind: 'ou' };
   const nfl = /^PLAYER_X_(PASSING_YARDS|RECEIVING_YARDS|RUSHING_YARDS|RECEPTIONS|PASSING_TOUCHDOWNS|PASS_COMPLETIONS|RUSH_ATTEMPTS)_(LOW|MEDIUM|HIGH)$/.exec(marketType);
-  if (nfl?.[1] && STAT_KEYS[nfl[1]]) return { key: STAT_KEYS[nfl[1]], kind: 'ou' };
+  const nflStat = nfl?.[1] ? STAT_KEYS[nfl[1]] : undefined;
+  if (nflStat) return { key: nflStat, kind: 'ou' };
   const college = /^PLAYER_(LOW|MEDIUM|HIGH)_(PASSING_YARDS|RUSHING_YARDS|RECEIVING_YARDS|RECEPTIONS|PASSING_TOUCHDOWNS|PASS_COMPLETIONS|RUSH_ATTEMPTS)_CFB$/.exec(marketType);
-  if (college?.[2] && STAT_KEYS[college[2]]) return { key: STAT_KEYS[college[2]], kind: 'ou' };
+  const collegeStat = college?.[2] ? STAT_KEYS[college[2]] : undefined;
+  if (collegeStat) return { key: collegeStat, kind: 'ou' };
   return null;
 }
 

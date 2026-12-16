@@ -41,7 +41,7 @@ function exampleNames(file: string): Set<string> {
   const names = new Set<string>();
   for (const line of text.split('\n')) {
     const match = /^\s*#?\s*([A-Z][A-Z0-9_]*)=/.exec(line);
-    if (match) names.add(match[1]);
+    if (match?.[1]) names.add(match[1]);
   }
   return names;
 }

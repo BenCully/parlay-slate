@@ -66,8 +66,8 @@ export function pageTitle(pathname: string): string {
   if (pathname === '/parlay-intelligence' || /^\/parlay-intelligence\/[^/]+$/.test(pathname)) return 'Parlay intelligence';
   if (pathname === '/runs') return 'Runs';
   if (pathname === '/runs/new') return 'New run';
-  const run = /^\/runs\/([^/]+)$/.exec(pathname);
-  if (run) return `Run ${run[1].slice(-6)}`;
+  const runId = /^\/runs\/([^/]+)$/.exec(pathname)?.[1];
+  if (runId) return `Run ${runId.slice(-6)}`;
   if (pathname === '/compare') return 'Compare';
   if (pathname === '/saved-odds') return 'Saved odds';
   if (pathname === '/settings') return 'Settings';

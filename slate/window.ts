@@ -10,6 +10,7 @@ export function oddsStamp(iso: string) {
 
 export function addDays(day: string, days: number) {
   const [year, month, date] = day.split('-').map(Number);
+  if (year === undefined || month === undefined || date === undefined) return day;
   const next = new Date(Date.UTC(year, month - 1, date + days));
   return next.toISOString().slice(0, 10);
 }
@@ -46,6 +47,7 @@ export function todayEastern() {
 export function isCalendarDay(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const [year, month, date] = value.split('-').map(Number);
+  if (year === undefined || month === undefined || date === undefined) return false;
   if (month < 1 || month > 12 || date < 1) return false;
   const round = new Date(Date.UTC(year, month - 1, date));
   if (Number.isNaN(round.getTime())) return false;
@@ -66,7 +68,8 @@ function startOfEasternDay(day: string) {
   });
   const wallTime = (ms: number) => {
     const parts = Object.fromEntries(fmt.formatToParts(new Date(ms)).map((part) => [part.type, part.value]));
-    return Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute, +parts.second);
+    const num = (value: string | undefined) => (value === undefined ? NaN : Number(value));
+    return Date.UTC(num(parts.year), num(parts.month) - 1, num(parts.day), num(parts.hour), num(parts.minute), num(parts.second));
   };
   let guess = utcMidnight;
   for (let i = 0; i < 3; i++) guess -= wallTime(guess) - utcMidnight;

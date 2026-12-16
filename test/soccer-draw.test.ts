@@ -87,7 +87,9 @@ test('FanDuel keeps the soccer draw in the canonical market and the board still 
 
     const parsed = parseOddsBody(slate);
     assert.ok(Array.isArray(parsed));
-    const market = postedMarket(parsed[0].bookmakers, 'h2h', { threeWay: true });
+    const first = parsed[0];
+    assert.ok(first);
+    const market = postedMarket(first.bookmakers, 'h2h', { threeWay: true });
     assert.equal(market?.book, 'FanDuel');
     assert.equal(market?.outcomes.length, 3);
 

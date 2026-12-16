@@ -273,7 +273,7 @@ function leagueSharesOf(games: PaceGameRow[]): [number, number, number, number] 
   for (const game of games) {
     if (!game.homeQuarters || !game.awayQuarters) continue;
     for (let quarter = 0; quarter < 4; quarter += 1) {
-      sums[quarter] += game.homeQuarters[quarter]! + game.awayQuarters[quarter]!;
+      sums[quarter] = (sums[quarter] ?? 0) + (game.homeQuarters[quarter] ?? 0) + (game.awayQuarters[quarter] ?? 0);
     }
     counted += 1;
   }

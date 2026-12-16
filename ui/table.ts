@@ -77,13 +77,14 @@ function pad(text: string, width: number, align: Align) {
 }
 
 function fitWidths(preferred: number[], budget: number, mins: number[]) {
-  const widths = preferred.map((width, index) => Math.max(mins[index], width));
+  const widths = preferred.map((width, index) => Math.max(mins[index] ?? 0, width));
   let overflow = widths.reduce((sum, width) => sum + width, 0) - budget;
   for (let pass = 0; pass < 2 && overflow > 0; pass++) {
     const floor = pass === 0 ? mins : widths.map(() => 1);
     for (let index = widths.length - 1; index >= 0 && overflow > 0; index--) {
-      const cut = Math.min(Math.max(0, widths[index] - floor[index]), overflow);
-      widths[index] -= cut;
+      const currentWidth = widths[index] ?? 0;
+      const cut = Math.min(Math.max(0, currentWidth - (floor[index] ?? 1)), overflow);
+      widths[index] = currentWidth - cut;
       overflow -= cut;
     }
   }
@@ -112,7 +113,7 @@ export function renderTable(headers: string[], groups: string[][][], aligns: Ali
 
   const widths = columnWidths(headers, rows, width);
   const lineWidth = widths.reduce((sum, size) => sum + size, 0) + chrome;
-  const headerFits = widths.every((size, index) => index === widths.length - 1 || size >= cellWidth(headers[index]));
+  const headerFits = widths.every((size, index) => index === widths.length - 1 || size >= cellWidth(headers[index] ?? ''));
   const commentFits = (widths.at(-1) ?? 0) >= 12;
   if (lineWidth > width || !headerFits || !commentFits) return renderStacked(headers, groups, width);
 
@@ -120,11 +121,11 @@ export function renderTable(headers: string[], groups: string[][][], aligns: Ali
     left + widths.map((size) => '─'.repeat(size + 2)).join(mid) + right;
 
   const paint = (cells: string[]) => {
-    const wrapped = cells.map((cell, index) => wrapText(cell, widths[index]));
+    const wrapped = cells.map((cell, index) => wrapText(cell, widths[index] ?? 0));
     const height = Math.max(...wrapped.map((lines) => lines.length));
     const out: string[] = [];
     for (let line = 0; line < height; line++) {
-      const parts = wrapped.map((lines, index) => pad(lines[line] ?? '', widths[index], aligns[index]));
+      const parts = wrapped.map((lines, index) => pad(lines[line] ?? '', widths[index] ?? 0, aligns[index] ?? 'left'));
       out.push(`│ ${parts.join(' │ ')} │`);
     }
     return out;
@@ -496,7 +497,8 @@ export function presentScreen(input: ScreenPage[] | ((width: number) => string[]
         return;
       }
       if ((key === ',' || key === '.') && current.length >= 3) {
-        cycle(current[1].depth, key === '.' ? 1 : -1);
+        const leagueRow = current[1];
+        if (leagueRow) cycle(leagueRow.depth, key === '.' ? 1 : -1);
         return;
       }
       if (key === '\x1b[A' || key === 'k') scroll -= 1;

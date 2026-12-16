@@ -29,13 +29,15 @@ test('analytics queries stay inside the seeded budget', () => {
         const n = runIndex * 100 + legIndex;
         const legId = `leg_${n.toString(16).padStart(24, '0')}`;
         const sport = n % 6;
+        const sportName = SPORTS[sport] ?? 'football';
+        const sportLabel = LABELS[sport] ?? sportName;
         const day = `2026-${String((n % 9) + 1).padStart(2, '0')}-${String((n % 27) + 1).padStart(2, '0')}`;
         db.run(
           `INSERT INTO predicted_legs (
             leg_id, run_id, decision_id, board_kind, sport, event_id, kickoff, matchup, team, opponent,
             market, selection, action, confidence_tier, slip, rationale, eligibility, gradeable
           ) VALUES (?, ?, ?, 'games', ?, 'e', ?, 'm', 'Home', 'Away', 'moneyline', 'Home', 'take', 'ge90', 'Take', '', '', 1)`,
-          [legId, runId, legId, LABELS[sport], `${day}T18:00:00Z`],
+          [legId, runId, legId, sportLabel, `${day}T18:00:00Z`],
         );
         db.run(
           `INSERT INTO analytics_leg_facts (
@@ -43,7 +45,7 @@ test('analytics queries stay inside the seeded budget', () => {
             implied_prob, market_prob, market_prob_kind, model_prob, confidence, confidence_tier, odds_bucket,
             model, kickoff, kickoff_day
           ) VALUES (?, ?, ?, ?, 'NFL', 'moneyline', 'take', ?, ?, ?, 0.62, 0.6, 'fair', 0.7, 0.9, 'ge90', 'fav', 'jev', ?, ?)`,
-          [legId, runId, SPORTS[sport], LABELS[sport], n % 2 ? 'win' : 'loss', n % 2 ? 1 : 0, n % 2 ? 0.5 : -1, `${day}T18:00:00Z`, day],
+          [legId, runId, sportName, sportLabel, n % 2 ? 'win' : 'loss', n % 2 ? 1 : 0, n % 2 ? 0.5 : -1, `${day}T18:00:00Z`, day],
         );
       }
     }
