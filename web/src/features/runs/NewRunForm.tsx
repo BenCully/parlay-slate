@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { CapabilitiesDto, RunRequest } from '../../../../shared/contracts.js';
+import { RISK_PRESETS } from '../../../../shared/risk.js';
 import { easternDay } from '../../../../shared/time.js';
 import { Button, ButtonLink } from '../../components/Button';
 import { Skeleton } from '../../components/Skeleton';
@@ -49,12 +50,12 @@ export function NewRunPage() {
   const [includeProps, setIncludeProps] = useState(true);
   const [fresh, setFresh] = useState(false);
   const [scope, setScope] = useState('all');
-  const [risk, setRisk] = useState(params.get('risk') ?? '');
+  // Risk is the user's choice only: the form starts at the server default and ignores any ?risk= link prefill.
+  const [risk, setRisk] = useState('');
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
   const urlDay = params.get('day');
   const urlOddsDay = params.get('oddsDay');
-  const urlRisk = params.get('risk');
 
   // An empty day field defaults to today's Eastern day. A link that passed a day keeps its own value.
   useEffect(() => {
@@ -63,10 +64,9 @@ export function NewRunPage() {
   }, [mode, day, oddsDay, urlDay, urlOddsDay]);
 
   const caps = boot.data;
-  // The server's default risk is the form's starting risk unless the URL named one.
   useEffect(() => {
-    if (caps && risk === '' && urlRisk == null) setRisk(String(caps.riskDefault));
-  }, [caps, risk, urlRisk]);
+    if (caps && risk === '') setRisk(String(caps.riskDefault));
+  }, [caps, risk]);
   const mutation = useMutation({
     mutationFn: async (body: RunRequest) => startRun(body, currentSubmissionKey(JSON.stringify(body))),
     onSuccess: async (result) => {
@@ -165,6 +165,17 @@ export function NewRunPage() {
         <label className={shell.field}>Risk
           <input data-glass="sunken" type="number" aria-label="Risk" min={0} max={caps.riskMax} step={1} value={risk} onChange={(event) => setRisk(event.target.value)} />
         </label>
+        <div className={`${styles.presets} ${styles.span}`}>
+          {([
+            ['conservative', RISK_PRESETS.conservative, 'Conservative'],
+            ['balanced', RISK_PRESETS.balanced, 'Balanced'],
+            ['aggressive', RISK_PRESETS.aggressive, 'Aggressive'],
+          ] as const).map(([, value, label]) => (
+            <Button key={label} variant="ghost" aria-pressed={riskValid && riskNumber === value} disabled={value > caps.riskMax} onClick={() => setRisk(String(value))}>
+              {label} {value}
+            </Button>
+          ))}
+        </div>
         {!riskValid ? <p className={`${shell.error} ${styles.span}`} role="alert">Risk must be a whole number from 0 to {caps.riskMax}.</p> : null}
         <label className={shell.check}>
           <input type="checkbox" checked={includeProps} onChange={(event) => setIncludeProps(event.target.checked)} />

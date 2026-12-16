@@ -249,6 +249,9 @@ function jobSummary(job: JobRecord) {
 }
 
 export async function createApp(options: AppOptions = {}) {
+  // Validate the risk default and ceiling once at startup, before any request.
+  const startupRiskDefault = defaultRisk();
+  const startupRiskMax = riskCeiling();
   const paths: DataPaths = resolveDataPaths(options.dataRoot);
   process.env.PARLAY_DATA_ROOT = paths.root;
   if (!process.env.ODDS_CACHE_DIR) process.env.ODDS_CACHE_DIR = paths.oddsCache;
@@ -490,8 +493,8 @@ export async function createApp(options: AppOptions = {}) {
       accountEmail: session.email ?? null,
       submissionTtlMs: SUBMISSION_TTL_MS,
       clockSkewMs: CLOCK_SKEW_MS,
-      riskDefault: defaultRisk(),
-      riskMax: riskCeiling(),
+      riskDefault: startupRiskDefault,
+      riskMax: startupRiskMax,
       curl,
       playwright,
       storage,

@@ -13,6 +13,7 @@ import {
   defaultForm,
   formFromSettings,
   formIssues,
+  loadContext,
   persistsForm,
   settleForm,
   type FormContext,
@@ -109,6 +110,11 @@ test('the Risk row and form check the chosen level', () => {
   assert.equal(prefilled.form.risk, 90);
   const bad = applyPrefill(form(), ['risk=101']);
   assert.match(bad.error ?? '', /Risk|risk/i);
+  const badText = applyPrefill(form(), ['--tui', 'risk=abc']);
+  assert.match(badText.error ?? '', /risk=abc ignored/i);
+  assert.match(badText.error ?? '', /whole number/i);
+  const above = applyPrefill(form(), ['--tui', 'risk=150']);
+  assert.match(above.error ?? '', /risk=150 ignored/i);
   let state = createUi(form());
   assert.equal(state.risk, 50);
   const clicked = reduceForm(state, { type: 'click', id: 'risk:75' }, ctx()).state;
@@ -413,6 +419,17 @@ test('a saved Eastern day in the past returns to today', () => {
   const later = formFromSettings({ ...settings, day: '2026-11-22' }, '2026-11-20');
   assert.equal(later.day, '2026-11-22');
   assert.equal(later.dateMode, 'day');
+});
+
+test('a malformed risk env fails at launcher context start with a clear message (L-12)', async () => {
+  const previousMax = process.env.PARLAY_RISK_MAX;
+  process.env.PARLAY_RISK_MAX = 'nope';
+  try {
+    await assert.rejects(loadContext(), /PARLAY_RISK_MAX must be a whole number from 0 to 100/);
+  } finally {
+    if (previousMax == null) delete process.env.PARLAY_RISK_MAX;
+    else process.env.PARLAY_RISK_MAX = previousMax;
+  }
 });
 
 test('npm run tui without a terminal exits 1', async () => {

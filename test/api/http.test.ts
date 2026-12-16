@@ -346,3 +346,29 @@ test('a run request carries its chosen risk, the server default, and rejects abo
     await server.close();
   }
 });
+
+test('a malformed risk env fails at server startup with a clear message (L-12)', async () => {
+  const previousDefault = process.env.PARLAY_RISK_DEFAULT;
+  const previousMax = process.env.PARLAY_RISK_MAX;
+  const root = await mkdtemp(join(tmpdir(), 'parlay-risk-startup-'));
+  await mkdir(join(root, 'runs'), { recursive: true });
+  try {
+    process.env.PARLAY_RISK_MAX = 'nope';
+    await assert.rejects(
+      () => createApp({ dataRoot: root, engine: 'fake' }),
+      /PARLAY_RISK_MAX must be a whole number from 0 to 100/,
+    );
+    delete process.env.PARLAY_RISK_MAX;
+    process.env.PARLAY_RISK_DEFAULT = 'abc';
+    await assert.rejects(
+      () => createApp({ dataRoot: root, engine: 'fake' }),
+      /PARLAY_RISK_DEFAULT must be a whole number from 0 to 100/,
+    );
+  } finally {
+    if (previousDefault == null) delete process.env.PARLAY_RISK_DEFAULT;
+    else process.env.PARLAY_RISK_DEFAULT = previousDefault;
+    if (previousMax == null) delete process.env.PARLAY_RISK_MAX;
+    else process.env.PARLAY_RISK_MAX = previousMax;
+    await rm(root, { recursive: true, force: true });
+  }
+});

@@ -48,7 +48,7 @@ import {
 } from '../slate/board.js';
 import { decisionRecord } from '../slate/records.js';
 import { DECISION_PROMPT_VERSION } from '../decisions/judge.js';
-import { loadSavedSlate } from '../shared/legacy.js';
+import { loadSavedSlate, slateDto } from '../shared/legacy.js';
 import { compareSlates } from '../shared/compare-rows.js';
 import type { RowDto, SlateDto } from '../shared/contracts.js';
 import type { SavedBoard, SavedDecision } from '../shared/saved-slate.js';
@@ -1042,6 +1042,73 @@ test('the terminal compare shows both total sides, scores the flip, and leaves e
   assert.ok(oneSided?.render);
   const oneSidedText = oneSided.render(140).join('\n');
   assert.match(oneSidedText, /0 🤝 agreed, 0 ❌ disagreed\./);
+});
+
+test('a flip in derivedDecisions keeps terminal compare keyed by event and web rows aligned (M-6)', () => {
+  const decision = (id: string, eventId: string, team: string, market: 'moneyline' | 'spread', action: 'take' | 'pass', slip: string, hash: string, derivedFrom?: string): SavedDecision => ({
+    id, eventId, market, matchup: 'Chiefs @ Bills', team, opponent: team === 'Chiefs' ? 'Bills' : 'Chiefs',
+    player: null, side: null, point: market === 'spread' ? -3.5 : null, kickoff: '2026-11-21T23:00:00Z',
+    book: 'fanduel', americanPrice: market === 'spread' ? -110 : -150, implied: market === 'spread' ? 0.524 : 0.6,
+    action, actionLabel: action === 'take' ? 'Take 0.85' : 'Pass 0.85', slip, comment: 'note',
+    relevance: null, verdict: market === 'spread' ? 'contradicted' : 'supported', confidence: 0.85,
+    eligibility: '', evidenceHash: hash, warning: null, ...(derivedFrom ? { derivedFrom } : {}),
+  });
+  const leftBoard: SavedBoard = {
+    title: 'NFL',
+    groups: [[
+      ['Chiefs', 'Sat Nov 21, 6:00 PM', '-150', '60.0%', 'Take 0.85', 'Take Chiefs -150', 'note'],
+      ['  Spread', 'Sat Nov 21, 6:00 PM', '-3.5', '-110', 'Pass 0.85', 'Take Bills +3.5', 'note'],
+    ]],
+    decisions: [
+      decision('ev1:Chiefs', 'ev1', 'Chiefs', 'moneyline', 'take', 'Take Chiefs -150', 'hash-1'),
+      decision('ev1:Chiefs:spread', 'ev1', 'Chiefs', 'spread', 'pass', 'Take Bills +3.5', 'hash-1'),
+    ],
+    derivedDecisions: [decision('ev1:Chiefs:spread-flip', 'ev1', 'Bills', 'spread', 'take', 'Take Bills +3.5', 'hash-1', 'spread-flip')],
+  };
+  const rightBoard: SavedBoard = {
+    title: 'NFL',
+    groups: [[['Chiefs', 'Sat Nov 21, 6:00 PM', '-150', '60.0%', 'Take 0.85', 'Take Chiefs -150', 'note']]],
+    decisions: [decision('ev2:Chiefs', 'ev2', 'Chiefs', 'moneyline', 'take', 'Take Chiefs -150', 'hash-1')],
+  };
+  const slate = (board: SavedBoard): SavedSlate => ({
+    savedAt: '2026-11-21T06:00:00Z',
+    model: 'jev',
+    title: 'NFL',
+    groups: [],
+    sports: [{ label: 'Football', games: board, props: { title: 'Props', groups: [] } }],
+  });
+  const page = comparisonPages(slate(leftBoard), slate(rightBoard))[0]?.children?.[0];
+  assert.ok(page?.render);
+  const text = page.render(160).join('\n');
+  // Keyed by event, the two different events stay one-missing; text-key alignment would join them as agreed.
+  assert.match(text, /0 🤝 agreed, 0 ❌ disagreed\./);
+  assert.equal(leftBoard.decisions?.length, leftBoard.groups.flat().length);
+  assert.equal(leftBoard.decisions?.some((row) => row.derivedFrom != null), false);
+  const dto = slateDto(slate(leftBoard), { runId: 'file_0123456789abcdef01234567', timeZone: 'America/New_York', now: Date.parse('2026-11-21T06:00:00Z') });
+  const rows = dto.sports[0]?.leagues[0]?.games.rows ?? [];
+  assert.equal(rows.length, 2);
+  assert.equal(rows.some((row) => row.id === 'ev1:Chiefs:spread-flip'), false);
+  assert.equal(rows[1]?.legacy, false);
+  if (!rows[1]?.legacy) assert.equal(rows[1]?.slip, 'Take Bills +3.5');
+});
+
+test('compare header shows both risk levels (L-15)', () => {
+  const saved = (level: number | null): SavedSlate => ({
+    savedAt: '2026-11-21T06:00:00Z',
+    model: 'jev',
+    title: 'NFL',
+    groups: [],
+    ...(level == null ? {} : { risk: { level, policyVersion: '1', gates: { minImplied: level === 75 ? 0.55 : 0.6, rerankMin: level === 75 ? 0.55 : 0.6, rerankTopK: level === 75 ? 10 : 8, verifyMin: level === 75 ? 0.75 : 0.8, ticketSizes: level === 75 ? [2, 3, 4] : [2, 3], maxTickets: level === 75 ? 15 : 10, propMinSampleGames: 3 } } }),
+    sports: [{ label: 'Football', games: { title: 'NFL', groups: [], decisions: [] }, props: { title: 'Props', groups: [] } }],
+  });
+  const page = comparisonPages(saved(75), saved(50))[0]?.children?.[0];
+  assert.ok(page?.render);
+  const text = page.render(160).join('\n');
+  assert.match(text, /risk 75/);
+  assert.match(text, /risk 50/);
+  const legacy = comparisonPages(saved(null), saved(null))[0]?.children?.[0];
+  assert.ok(legacy?.render);
+  assert.match(legacy.render(160).join('\n'), /pre-risk/);
 });
 
 test('a different evidence hash keeps a DTO compare row out of agreement (R14)', () => {

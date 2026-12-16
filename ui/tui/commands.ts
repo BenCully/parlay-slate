@@ -186,7 +186,13 @@ export function applyPrefill(form: SlateForm, argv: string[]): { form: SlateForm
   try {
     readStartArgs(argv.filter((arg) => arg !== '--no-splash' && arg !== '--tui' && arg !== '--slate'));
   } catch (error) {
-    return { form, error: error instanceof Error ? error.message : 'Could not read those options.' };
+    const message = error instanceof Error ? error.message : 'Could not read those options.';
+    const riskArg = argv.find((arg) => /^(?:--)?risk=/.test(arg));
+    if (riskArg && /risk/i.test(message)) {
+      const raw = riskArg.replace(/^(?:--)?risk=/, '').trim();
+      return { form, error: `risk=${raw || '(empty)'} ignored: ${message}` };
+    }
+    return { form, error: message };
   }
   const next = { ...form };
   let sawOdds = false;
@@ -212,8 +218,13 @@ export function applyPrefill(form: SlateForm, argv: string[]): { form: SlateForm
     }
     const riskArg = /^(?:--)?risk=(.*)$/.exec(arg);
     if (riskArg) {
-      const value = Number((riskArg[1] ?? '').trim());
-      if (Number.isInteger(value) && value >= 0 && value <= riskCeiling()) next.risk = value;
+      const raw = (riskArg[1] ?? '').trim();
+      const value = Number(raw);
+      const max = riskCeiling();
+      if (!raw || !Number.isInteger(value) || value < 0 || value > max) {
+        return { form, error: `risk=${raw || '(empty)'} ignored: whole number 0 to ${max}.` };
+      }
+      next.risk = value;
       continue;
     }
     if (isCalendarDay(arg)) {
@@ -295,6 +306,8 @@ export async function listSnapshotNames() {
 }
 
 export async function loadContext(): Promise<FormContext> {
+  // Validate the risk ceiling once at launcher start with the RiskBoundsError message.
+  const riskMax = riskCeiling();
   const days = await listSavedOdds();
   const snapshots = await listSnapshotNames();
   const lastRunPath = slateFile();
@@ -318,6 +331,6 @@ export async function loadContext(): Promise<FormContext> {
     lastRun,
     lastRunPath,
     oddsLines: formatOddsLines(days),
-    riskMax: riskCeiling(),
+    riskMax,
   };
 }
