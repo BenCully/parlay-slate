@@ -292,8 +292,9 @@ export async function analyzeRecord(
     // leg counts even when the middle leg agrees with both.
     for (let left = 0; left < list.length; left += 1) {
       for (let right = left + 1; right < list.length; right += 1) {
-        const first = list[left]!;
-        const second = list[right]!;
+        const first = list[left];
+        const second = list[right];
+        if (!first || !second) continue;
         relations.set(pairKey(first.legId, second.legId), await pair(first.selectionLabel, second.selectionLabel, client));
       }
     }
@@ -326,11 +327,12 @@ function slipCostSentence(sharedParlayAmerican: number | null, legs: AnalyzedLeg
   const costLegs: SlipCostLeg[] = [];
   for (const leg of included) {
     const note = paceNotes.get(leg.legId);
-    if (!note || note.kind !== 'moneyline') return null;
+    const american = leg.effectiveAmericanPrice;
+    if (!note || note.kind !== 'moneyline' || american == null) return null;
     costLegs.push({
       edge: note.edge,
       confidence: note.game.confidence,
-      american: leg.effectiveAmericanPrice!,
+      american,
       fairWinProb: leg.fairWinProb,
     });
   }

@@ -94,7 +94,7 @@ function boardKeys(board: SavedBoard | undefined): BoardKeys | null {
   let index = 0;
   for (const group of groups) {
     const first = index;
-    const keys = group.map((row) => {
+    const keys = group.map((_row) => {
       const decision = decisions[index++];
       return decision ? decisionKeyOf(decision) : null;
     });

@@ -38,6 +38,10 @@ in `ui/AGENTS.md`; architecture in `docs/ARCHITECTURE.md`.
 
 - Gzip budgets live in `scripts/ci/gzip-budget.mjs` (main, analytics,
   review, compare chunks) and run inside `npm run check:full`.
+- Biome lint runs in `npm run check`. Web a11y/effect-dep/index-key rules
+  are downgraded to warn for `web/**` in `biome.json` overrides (findings
+  stay visible; semantics belong to the polish plan above). Test files
+  may use non-null assertions and stub factories.
 - `npm run test:web` (Vitest + Testing Library), `npm run test:e2e`
   (Playwright against the demo/fake server), `npm run build:web`.
 - Accessibility: dialogs trap focus and return it; errors use

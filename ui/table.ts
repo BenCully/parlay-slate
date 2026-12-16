@@ -311,6 +311,7 @@ function paintHeader(labels: string[], active: number, width: number, close: boo
 }
 
 function visibleText(line: string) {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping ANSI color codes is the point.
   return line.replace(/\x1b\[[0-9;]*m/g, '');
 }
 
@@ -352,7 +353,6 @@ export function presentScreen(input: ScreenPage[] | ((width: number) => string[]
     let sport = 0;
     let league = 0;
     let leaf = 0;
-    let dragging = false;
     let totalLines = 0;
     let viewHeight = 1;
     let bodyTop = 1;
@@ -381,7 +381,6 @@ export function presentScreen(input: ScreenPage[] | ((width: number) => string[]
       else if (nested && depth === 1) league = index;
       else leaf = index;
       scroll = 0;
-      dragging = false;
       refresh();
     };
 
@@ -444,7 +443,6 @@ export function presentScreen(input: ScreenPage[] | ((width: number) => string[]
       const left = (pb & 67) === 0;
       if (!left) return;
       if (release) {
-        dragging = false;
         return;
       }
       if (!motion && y >= 1 && y <= headerCount) {
@@ -460,7 +458,6 @@ export function presentScreen(input: ScreenPage[] | ((width: number) => string[]
       }
       const statusRow = bodyTop + viewHeight;
       if (x === screenWidth && y >= bodyTop && y < statusRow) {
-        dragging = !motion;
         jumpTo(y - bodyTop + 1);
         refresh();
       }

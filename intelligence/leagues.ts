@@ -81,5 +81,6 @@ export function identifyLeague(input: { sport?: string | null; league?: string |
     const sportHit = !sportHint || row.sport === sportHint;
     return leagueHit && sportHit;
   });
-  return matches.length === 1 ? matches[0]! : null;
+  if (matches.length !== 1) return null;
+  return matches[0] ?? null;
 }

@@ -1,3 +1,4 @@
+import type { Dirent } from 'node:fs';
 import { lstat, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { DataPaths } from '../core/paths.js';
@@ -7,7 +8,7 @@ export const DATA_BUDGET_BYTES = 1024 * 1024 * 1024;
 
 export async function directoryBytes(dir: string, stopAt: number): Promise<number> {
   let total = 0;
-  let entries;
+  let entries: Dirent[];
   try {
     entries = await readdir(dir, { withFileTypes: true });
   } catch {

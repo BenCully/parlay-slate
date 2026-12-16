@@ -4,7 +4,7 @@
 // two seconds so a writer can finish the file, then taken over. Release deletes
 // the file only when the ownership token matches.
 import { execFile } from 'node:child_process';
-import { mkdir, open, readFile, rm, stat } from 'node:fs/promises';
+import { mkdir, open, readFile, rm, stat, type FileHandle } from 'node:fs/promises';
 import { readFileSync, rmSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { join, resolve } from 'node:path';
@@ -85,7 +85,7 @@ async function fileAge(path: string) {
 }
 
 async function take(path: string, reclaimed: boolean, token: string, label: string | null): Promise<void> {
-  let handle;
+  let handle: FileHandle;
   try {
     handle = await open(path, 'wx');
   } catch (error) {

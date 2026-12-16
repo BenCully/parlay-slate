@@ -262,7 +262,7 @@ Every phase:
 - CI runs on Node 26.
 
 ### Phase 4: Deterministic guardrails
-- [ ] Add Biome v2 (`biome.json`) with recommended lint rules, scoped to `**/*.{ts,tsx}`.
+- [x] Add Biome v2 (`biome.json`) with recommended lint rules, scoped to `**/*.{ts,tsx}`.
   - Add `lint` = `biome lint .` and append `lint` to `check`.
   - Fix or explicitly suppress the existing findings, one suppression comment per line with a reason.
 - [ ] Turn on the Biome formatter in **one** separate commit (`biome format --write .`) and record its SHA in `.git-blame-ignore-revs`. No other edits in that commit.

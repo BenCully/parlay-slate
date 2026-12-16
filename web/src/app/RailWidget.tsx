@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { nextOrbTint, orbTintHex, orbTintName } from './rail-orb';
 import { displayTimeZone } from '../features/format';
-import { formatRailClock, railClockName } from './rail-clock';
+import { formatRailClock } from './rail-clock';
 import styles from '../styles/ui.module.css';
 
 /** Three stacked tabs, including the 4px gaps between them. */
@@ -24,7 +24,6 @@ export function RailWidget() {
 
   const zone = displayTimeZone();
   const clock = formatRailClock(now, zone);
-  const clockName = railClockName(zone, now);
   const tintName = orbTintName(tint);
 
   return (
@@ -38,7 +37,7 @@ export function RailWidget() {
         aria-label={`${tintName === 'glass' ? 'Glass orb' : `${tintName} glass orb`}. Touch to change its color.`}
         onClick={() => setTint((index) => nextOrbTint(index))}
       />
-      <time className={styles.railClock} dateTime={now.toISOString()} aria-label={`Current time, ${clockName}`}>{clock}</time>
+      <time className={styles.railClock} dateTime={now.toISOString()}>{clock}</time>
     </div>
   );
 }

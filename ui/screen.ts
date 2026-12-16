@@ -1,7 +1,7 @@
 import { oddsSourceLabel } from '../odds/cache.js';
 import { easternDay } from '../slate/window.js';
 import { SPORTS } from '../sports/index.js';
-import { rowsHaveDate, sportsOf, type SavedBoard, type SavedSlate, type SavedSport } from '../shared/saved-slate.js';
+import { rowsHaveDate, sportsOf, type SavedBoard, type SavedSlate } from '../shared/saved-slate.js';
 import { headerText, presentScreen, renderTable, wrapParagraph, type ScreenPage } from './table.js';
 
 export type { SavedBoard, SavedLeague, SavedProps, SavedSlate, SavedSport } from '../shared/saved-slate.js';

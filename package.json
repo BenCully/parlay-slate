@@ -22,7 +22,8 @@
     "test:api": "node --import ./test/setup/offline.mjs --import tsx --test --test-concurrency=1 test/api/*.test.ts",
     "test:web": "vitest run --config web/vitest.config.ts",
     "test:e2e": "playwright test --config web/playwright.config.ts",
-    "check": "PARLAY_OFFLINE=1 npm run typecheck && PARLAY_OFFLINE=1 npm test && PARLAY_OFFLINE=1 npm run test:api",
+    "check": "PARLAY_OFFLINE=1 npm run typecheck && PARLAY_OFFLINE=1 npm test && PARLAY_OFFLINE=1 npm run test:api && npm run lint",
+    "lint": "biome lint .",
     "check:full": "PARLAY_OFFLINE=1 npm run check && PARLAY_OFFLINE=1 npm run test:web && PARLAY_OFFLINE=1 npm run build:web && node scripts/ci/gzip-budget.mjs && PARLAY_OFFLINE=1 npm run test:e2e",
     "demo": "PARLAY_OFFLINE=1 node --disable-warning=ExperimentalWarning --import tsx scripts/demo.ts"
   },
@@ -40,6 +41,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@biomejs/biome": "^2.6.11",
     "@microsoft/tui-test": "0.1.2",
     "@playwright/test": "^1.66.0",
     "@testing-library/jest-dom": "^8.0.0",
@@ -50,6 +52,8 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "jsdom": "^31.3.0",
+    "knip": "^6.56.0",
+    "lefthook": "^2.3.3",
     "playwright": "^1.65.1",
     "tsx": "^4.23.16",
     "typescript": "^7.0.2",

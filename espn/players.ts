@@ -102,7 +102,7 @@ export function createPlayers(options: {
   async function loadRosters(teamNames: string[]) {
     const lists = await Promise.all(teamNames.map((team) => rosterFor(team)));
     const byTeam = new Map<string, PlayerRef[]>();
-    teamNames.forEach((team, index) => byTeam.set(team, lists[index] ?? []));
+    teamNames.forEach((team, index) => { byTeam.set(team, lists[index] ?? []); });
 
     const match = (team: string, playerName: string): PlayerRef | null => {
       const players = byTeam.get(team) ?? [];

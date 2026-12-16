@@ -30,6 +30,7 @@ export type AltHandlers = {
 
 export type InputEvent = { key: string; mouse?: MouseEvent };
 
+// biome-ignore lint/suspicious/noControlCharactersInRegex: SGR mouse reports start with ESC; matching it is the parser's job.
 const SGR = /^\x1b\[<(\d+);(\d+);(\d+)(?:;\d+)*([Mm])/;
 const SGR_TAIL = /^<(\d+);(\d+);(\d+)(?:;\d+)*([Mm])/;
 
@@ -60,13 +61,13 @@ export function takeEvents(input: Buffer): { pending: Buffer; events: InputEvent
       continue;
     }
     if (pending[0] !== 0x1b) {
-      events.push({ key: String.fromCharCode(pending[0]!) });
+      events.push({ key: String.fromCharCode(pending[0] ?? 0) });
       pending = pending.subarray(1);
       continue;
     }
     // Alt+key is one event. No screen binds it, so it is ignored. A lone Esc waits for the timer.
     if (pending.length >= 2 && pending[1] !== 0x5b && pending[1] !== 0x4f) {
-      events.push({ key: `\x1b${String.fromCharCode(pending[1]!)}` });
+      events.push({ key: `\x1b${String.fromCharCode(pending[1] ?? 0)}` });
       pending = pending.subarray(2);
       continue;
     }
@@ -79,24 +80,27 @@ export function takeEvents(input: Buffer): { pending: Buffer; events: InputEvent
         pending = pending.subarray(Buffer.byteLength(match[0]));
         continue;
       }
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: split SGR report still starts with ESC.
       if (/^\x1b\[<\d*(;\d+)*$/.test(text) && pending.length < 64) break;
       pending = pending.subarray(1);
       continue;
     }
     if (pending[1] === 0x5b && pending[2] === 0x4d) {
       if (pending.length < 6) break;
-      const button = pending[3]! - 32;
-      events.push(mouseEvent(button, pending[4]! - 32, pending[5]! - 32, (button & 3) === 3 && (button & 64) === 0));
+      const button = (pending[3] ?? 0) - 32;
+      events.push(mouseEvent(button, (pending[4] ?? 0) - 32, (pending[5] ?? 0) - 32, (button & 3) === 3 && (button & 64) === 0));
       pending = pending.subarray(6);
       continue;
     }
     const text = pending.toString('utf8');
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: CSI sequences start with ESC.
     const match = /^\x1b\[[\d;]*[A-Za-z~]/.exec(text);
     if (match?.index === 0) {
       events.push({ key: match[0] });
       pending = pending.subarray(Buffer.byteLength(match[0]));
       continue;
     }
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: partial CSI sequences start with ESC.
     if (pending.length <= 16 && /^\x1b\[[\d;]*$/.test(text)) break;
     if (pending[1] !== 0x5b) {
       events.push({ key: '\x1b' });

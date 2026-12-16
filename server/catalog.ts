@@ -1,3 +1,4 @@
+import type { Stats } from 'node:fs';
 import { lstat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { betterEntry, contained, fileId, listSlateFiles, readContained, runIdOf } from '../core/catalog-files.js';
@@ -190,7 +191,7 @@ async function parseCatalogFile(root: string, relativePath: string): Promise<Cat
 }
 
 async function loadCatalogFile(paths: DataPaths, byPath: Map<string, CachedFile>, relativePath: string): Promise<CatalogEntry | null> {
-  let info;
+  let info: Stats;
   try {
     info = await lstat(join(paths.root, relativePath));
   } catch {

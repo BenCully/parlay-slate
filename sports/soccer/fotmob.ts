@@ -195,7 +195,7 @@ export function matchClub<T extends { name: string; shortName?: string; id?: str
   const keysOf = (row: T) => [clubKey(row.name), row.shortName ? clubKey(row.shortName) : ''].filter(Boolean);
   const unique = (hits: T[]) => {
     const map = new Map<string, T>();
-    hits.forEach((row, index) => map.set(text(row.id) || String(index), row));
+    hits.forEach((row, index) => { map.set(text(row.id) || String(index), row); });
     return [...map.values()];
   };
   const direct = unique(rows.filter((row) => keysOf(row).includes(key)));
@@ -344,7 +344,7 @@ export function createFotmob(leagueId: number) {
   });
 
   function loadLeague() {
-    return leaguePromise ??= (async () => {
+    leaguePromise ??= (async () => {
       try {
         const leagueUrl = fotmobUrl('/api/data/leagues', { id: String(leagueId) });
         const body = leagueUrl && Number.isInteger(leagueId) ? await fotmobGet(leagueUrl, `league ${leagueId}`) : null;
@@ -358,6 +358,7 @@ export function createFotmob(leagueId: number) {
         return null;
       }
     })();
+    return leaguePromise;
   }
 
   function loadMatch(id: string) {

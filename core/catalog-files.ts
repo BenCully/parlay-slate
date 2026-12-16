@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import type { Stats } from 'node:fs';
 import { lstat, readdir, readFile, realpath } from 'node:fs/promises';
 import { join, relative, resolve, sep } from 'node:path';
 import type { SavedSlate } from '../shared/saved-slate.js';
@@ -20,7 +21,7 @@ export async function contained(root: string, relativePath: string) {
   const abs = resolve(rootReal, relativePath);
   const rel = relative(rootReal, abs);
   if (rel.startsWith('..') || rel.startsWith(sep) || rel.includes(`..${sep}`)) return null;
-  let info;
+  let info: Stats;
   try {
     info = await lstat(abs);
   } catch {
@@ -82,7 +83,7 @@ async function jsonFiles(root: string, dir: string, nested = false) {
   for (const name of names) {
     if (name.startsWith('.')) continue;
     const abs = join(dir, name);
-    let info;
+    let info: Stats;
     try {
       info = await lstat(abs);
     } catch {

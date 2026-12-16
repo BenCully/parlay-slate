@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { execFile } from 'node:child_process';
+import type { Dirent } from 'node:fs';
 import { access, lstat, readFile, readdir } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 import { promisify } from 'node:util';
@@ -191,7 +192,7 @@ async function newestMtimeIso(dir: string): Promise<string | null> {
   // run, and the next bootstrap must see that immediately.
   const cached = newestMtimeCache.get(dir);
   if (cached && cached.value !== null && Date.now() - cached.at < 15_000) return cached.value;
-  let entries;
+  let entries: Dirent[];
   try {
     entries = await readdir(dir, { withFileTypes: true });
   } catch {

@@ -507,7 +507,7 @@ function FailedBookChips({ books }: { books: readonly string[] }) {
     <ul className={styles.failedBooks} aria-label="Books that didn't answer">
       {books.map((book) => (
         <li key={book}>
-          <span className={styles.bookChip} aria-label={`${book} didn't answer`}>{book}</span>
+          <span className={styles.bookChip}>{book}</span>
         </li>
       ))}
     </ul>

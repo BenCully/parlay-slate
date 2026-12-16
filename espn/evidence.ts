@@ -204,7 +204,7 @@ function buildClient(base: string, style: EvidenceStyle) {
   }
 
   function loadTeams() {
-    return (teamsPromise ??= (async () => {
+    teamsPromise ??= (async () => {
       let body: any;
       try {
         body = await espn(`/teams?limit=${style.teamLimit}`);
@@ -235,7 +235,8 @@ function buildClient(base: string, style: EvidenceStyle) {
         }
       }
       return map;
-    })());
+    })();
+    return teamsPromise;
   }
 
   function findTeam(teams: Map<string, EspnTeam>, name: string) {
@@ -287,7 +288,7 @@ function buildClient(base: string, style: EvidenceStyle) {
   }
 
   function loadInjuries() {
-    return (injuriesPromise ??= (async (): Promise<InjuryReport> => {
+    injuriesPromise ??= (async (): Promise<InjuryReport> => {
       let body: any;
       try {
         body = await espn('/injuries');
@@ -330,7 +331,8 @@ function buildClient(base: string, style: EvidenceStyle) {
         map.set(style.match === 'football' ? norm(label) : canon(label), list);
       }
       return { state: 'ok' as const, reason: null, map };
-    })());
+    })();
+    return injuriesPromise;
   }
 
   function points(score: any): number {
