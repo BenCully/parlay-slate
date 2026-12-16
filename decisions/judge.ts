@@ -31,7 +31,10 @@ const TAILNET_REJECTED = 'AUTOJEV_URL must be an http(s) tailnet address with no
 type TailnetLookup = (hostname: string) => Promise<ReadonlyArray<{ address: string }>>;
 
 /** Reject a public address, including IPv4-mapped and NAT64 forms. A Tailscale name that does not resolve yet is kept. The URL is not included in the error. */
-export async function assertTailnetBase(raw: string, resolve: TailnetLookup = (host) => dnsPromises.lookup(host, { all: true, verbatim: true })) {
+export async function assertTailnetBase(
+  raw: string,
+  resolve: TailnetLookup = (host) => dnsPromises.lookup(host, { all: true, verbatim: true }),
+) {
   let url: URL;
   try {
     url = new URL(raw);
@@ -147,7 +150,8 @@ export function readStartArgs(argv: string[]) {
       const text = (riskArg[1] ?? '').trim();
       if (!text) throw new Error('risk= needs a whole number from 0 to 100.');
       const value = Number(text);
-      if (!Number.isFinite(value) || !Number.isInteger(value)) throw new Error('risk= must be a whole number from 0 to 100.');
+      if (!Number.isFinite(value) || !Number.isInteger(value))
+        throw new Error('risk= must be a whole number from 0 to 100.');
       assertRiskAllowed(value);
       risk = value;
       continue;
@@ -194,9 +198,7 @@ export function requireRunKeys(model: DecisionModel) {
     if (!envValue('AUTOJEV_API_KEY')) missing.push('AUTOJEV_API_KEY');
   }
   if (!missing.length) return;
-  const names = missing.length === 1
-    ? missing[0]
-    : `${missing.slice(0, -1).join(', ')} and ${missing.at(-1)}`;
+  const names = missing.length === 1 ? missing[0] : `${missing.slice(0, -1).join(', ')} and ${missing.at(-1)}`;
   throw new Error(`Set ${names} in .env before npm start.`);
 }
 
@@ -239,7 +241,9 @@ export function decisionBreakerProblem() {
 
 class BreakerOpen extends Error {
   constructor() {
-    super('Provider unavailable: the decision provider stopped after 3 consecutive failures in this run, so the remaining rows are No call.');
+    super(
+      'Provider unavailable: the decision provider stopped after 3 consecutive failures in this run, so the remaining rows are No call.',
+    );
     this.name = 'BreakerOpen';
   }
 }
@@ -291,12 +295,15 @@ export async function rerank(input: {
     assertBreakerClosed();
     const started = Date.now();
     try {
-      const result = await jevRerank({
-        query: input.query,
-        items: input.items,
-        topK: Math.max(input.items.length, 1),
-        minRelevance: 0,
-      }, jevCall());
+      const result = await jevRerank(
+        {
+          query: input.query,
+          items: input.items,
+          topK: Math.max(input.items.length, 1),
+          minRelevance: 0,
+        },
+        jevCall(),
+      );
       noteDecisionSuccess();
       return {
         items: keepRanked(result.items, input.topK, input.minRelevance),
@@ -329,7 +336,12 @@ export async function rerank(input: {
       break;
     }
     const item = input.items[index]!;
-    if (input.items.length > 1) info(`Ranking ${index + 1} of ${input.items.length}...`, { stage: 'rerank', completed: index, total: input.items.length });
+    if (input.items.length > 1)
+      info(`Ranking ${index + 1} of ${input.items.length}...`, {
+        stage: 'rerank',
+        completed: index,
+        total: input.items.length,
+      });
     const started = Date.now();
     try {
       const result = await decide({
@@ -408,7 +420,7 @@ export async function verify(
           id: check.id,
           verdict: check.verdict,
           confidence,
-          status: confidence >= input.minConfidence ? 'ready' as const : 'review' as const,
+          status: confidence >= input.minConfidence ? ('ready' as const) : ('review' as const),
           probabilities: check.probabilities,
           providerModel: meta.providerModel,
           usage: meta.usage,
@@ -445,7 +457,12 @@ export async function verify(
       break;
     }
     const claim = input.claims[index]!;
-    if (input.claims.length > 1) info(`Checking ${index + 1} of ${input.claims.length}...`, { stage: 'verify', completed: index, total: input.claims.length });
+    if (input.claims.length > 1)
+      info(`Checking ${index + 1} of ${input.claims.length}...`, {
+        stage: 'verify',
+        completed: index,
+        total: input.claims.length,
+      });
     const started = Date.now();
     try {
       const result = await decide({
@@ -462,7 +479,7 @@ export async function verify(
         id: claim.id,
         verdict,
         confidence,
-        status: confidence >= input.minConfidence ? 'ready' as const : 'review' as const,
+        status: confidence >= input.minConfidence ? ('ready' as const) : ('review' as const),
         probabilities,
         providerModel: result.providerModel ?? null,
         usage: result.usage ?? null,
@@ -576,7 +593,8 @@ function errorMessage(payload: unknown) {
 
 function addUsage(total: DecisionUsage | null, next: DecisionUsage | null | undefined): DecisionUsage | null {
   if (!next) return total;
-  const sum = (a: number | null, b: number | null): number | null => (a == null && b == null ? null : (a ?? 0) + (b ?? 0));
+  const sum = (a: number | null, b: number | null): number | null =>
+    a == null && b == null ? null : (a ?? 0) + (b ?? 0);
   return {
     inputTokens: sum(total?.inputTokens ?? null, next.inputTokens),
     outputTokens: sum(total?.outputTokens ?? null, next.outputTokens),
@@ -601,9 +619,8 @@ function providerMeta(payload: unknown, answer: { confidence?: unknown }) {
   const body = payload as { model?: unknown } | null;
   const providerModel = typeof body?.model === 'string' && body.model.trim() ? body.model.trim() : null;
   const usage = usageOf((payload as { usage?: unknown } | null)?.usage);
-  const providerConfidence = typeof answer.confidence === 'number' && Number.isFinite(answer.confidence)
-    ? answer.confidence
-    : null;
+  const providerConfidence =
+    typeof answer.confidence === 'number' && Number.isFinite(answer.confidence) ? answer.confidence : null;
   return { providerModel, usage, providerConfidence };
 }
 
@@ -619,7 +636,12 @@ function readAnswer(payload: unknown) {
   if (!answers || typeof answers !== 'object') throw new Error('Autojev decide returned no answer.');
   const answer = (answers as { answer?: unknown }).answer;
   if (!answer || typeof answer !== 'object') throw new Error('Autojev decide returned no answer.');
-  return answer as { noul?: unknown; choice?: unknown; probabilities?: unknown; confidence?: unknown };
+  return answer as {
+    noul?: unknown;
+    choice?: unknown;
+    probabilities?: unknown;
+    confidence?: unknown;
+  };
 }
 
 function noulResult(answer: { noul?: unknown }): DecideResponse {
@@ -628,7 +650,11 @@ function noulResult(answer: { noul?: unknown }): DecideResponse {
   if (typeof yes !== 'number' || !Number.isFinite(yes) || yes < 0 || yes > 1) {
     throw new Error('Autojev noul response did not include a probability between 0 and 1.');
   }
-  return { options: ['true', 'false'], probabilities: [yes, 1 - yes], choice: yes >= 0.5 ? 'true' : 'false' };
+  return {
+    options: ['true', 'false'],
+    probabilities: [yes, 1 - yes],
+    choice: yes >= 0.5 ? 'true' : 'false',
+  };
 }
 
 /** Rounding slack for a provider that rounds each probability to a few places. */
@@ -673,7 +699,10 @@ function yesProbability(result: DecideResponse) {
 }
 
 function probabilityMap(result: DecideResponse) {
-  return Object.fromEntries(result.options.map((option, index) => [option, result.probabilities[index]!])) as Record<Verdict, number>;
+  return Object.fromEntries(result.options.map((option, index) => [option, result.probabilities[index]!])) as Record<
+    Verdict,
+    number
+  >;
 }
 
 function verdictOf(choice: string): Verdict {

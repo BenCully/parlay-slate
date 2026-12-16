@@ -15,8 +15,8 @@ export function rimAngle(dx: number, dy: number) {
 /** Point on the element border in the direction of the pointer. */
 export function edgePoint(width: number, height: number, dx: number, dy: number) {
   if (dx === 0 && dy === 0) return { x: width / 2, y: 0 };
-  const tx = dx === 0 ? Number.POSITIVE_INFINITY : (width / 2) / Math.abs(dx);
-  const ty = dy === 0 ? Number.POSITIVE_INFINITY : (height / 2) / Math.abs(dy);
+  const tx = dx === 0 ? Number.POSITIVE_INFINITY : width / 2 / Math.abs(dx);
+  const ty = dy === 0 ? Number.POSITIVE_INFINITY : height / 2 / Math.abs(dy);
   const scale = Math.min(tx, ty);
   return { x: width / 2 + dx * scale, y: height / 2 + dy * scale };
 }

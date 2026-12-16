@@ -9,7 +9,12 @@ const caps: CapabilitiesDto = {
   serverTime: '2026-12-02T00:00:00Z',
   models: [
     { id: 'jev', label: 'Jev', configured: true, missing: [] },
-    { id: 'tail-jev', label: 'Tail-Jev', configured: false, missing: ['AUTOJEV_URL', 'AUTOJEV_API_KEY'] },
+    {
+      id: 'tail-jev',
+      label: 'Tail-Jev',
+      configured: false,
+      missing: ['AUTOJEV_URL', 'AUTOJEV_API_KEY'],
+    },
   ],
   sources: [],
   sports: [],

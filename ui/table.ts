@@ -4,14 +4,14 @@ type Align = 'left' | 'right';
 
 // Terminal columns, not string length. ❌ is one code unit and two columns. 🤝 is two code units and two columns.
 function wide(code: number) {
-  if (code >= 0x1F300 && code <= 0x1FAFF) return true;
-  return code === 0x274C || code === 0x274E;
+  if (code >= 0x1f300 && code <= 0x1faff) return true;
+  return code === 0x274c || code === 0x274e;
 }
 
 function charWidth(char: string) {
   const code = char.codePointAt(0) ?? 0;
-  if (code === 0x200B || code === 0x200D || code === 0xFE0F || code === 0xFE0E) return 0;
-  if (code >= 0x0300 && code <= 0x036F) return 0;
+  if (code === 0x200b || code === 0x200d || code === 0xfe0f || code === 0xfe0e) return 0;
+  if (code >= 0x0300 && code <= 0x036f) return 0;
   return wide(code) ? 2 : 1;
 }
 
@@ -99,10 +99,16 @@ function columnWidths(headers: string[], rows: string[][], width: number) {
     return Math.max(cellWidth(header), ...cells.map((cell) => cellWidth(cell)), 1);
   });
   const caps = natural.map((size, index) => (index === natural.length - 1 ? size : Math.min(size, 22)));
-  const mins = headers.map((header, index) => Math.min(cellWidth(header), index === headers.length - 1 ? 8 : cellWidth(header)));
+  const mins = headers.map((header, index) =>
+    Math.min(cellWidth(header), index === headers.length - 1 ? 8 : cellWidth(header)),
+  );
   const fixed = fitWidths(caps.slice(0, -1), Math.max(budget - 12, 1), mins.slice(0, -1));
   const comment = budget - fixed.reduce((sum, size) => sum + size, 0);
-  return fitWidths([...fixed, Math.max(mins.at(-1) ?? 1, comment)], budget, mins.map(() => 1));
+  return fitWidths(
+    [...fixed, Math.max(mins.at(-1) ?? 1, comment)],
+    budget,
+    mins.map(() => 1),
+  );
 }
 
 export function renderTable(headers: string[], groups: string[][][], aligns: Align[], width: number): string[] {
@@ -113,7 +119,9 @@ export function renderTable(headers: string[], groups: string[][][], aligns: Ali
 
   const widths = columnWidths(headers, rows, width);
   const lineWidth = widths.reduce((sum, size) => sum + size, 0) + chrome;
-  const headerFits = widths.every((size, index) => index === widths.length - 1 || size >= cellWidth(headers[index] ?? ''));
+  const headerFits = widths.every(
+    (size, index) => index === widths.length - 1 || size >= cellWidth(headers[index] ?? ''),
+  );
   const commentFits = (widths.at(-1) ?? 0) >= 12;
   if (lineWidth > width || !headerFits || !commentFits) return renderStacked(headers, groups, width);
 
@@ -145,7 +153,10 @@ function renderStacked(headers: string[], groups: string[][][], width: number): 
   groups.forEach((group, groupIndex) => {
     for (const row of group) {
       lines.push(...wrapText(row[0] ?? '', width));
-      const meta = headers.slice(1, -1).map((header, index) => `${header} ${row[index + 1] ?? ''}`.trim()).join('   ');
+      const meta = headers
+        .slice(1, -1)
+        .map((header, index) => `${header} ${row[index + 1] ?? ''}`.trim())
+        .join('   ');
       if (meta) lines.push(...wrapText(meta, width));
       const comment = row.at(-1) ?? '';
       if (comment) lines.push(...wrapText(comment, width));
@@ -209,7 +220,10 @@ function leafPage(pages: ScreenPage[], indexes: number[]): ScreenPage | undefine
   return node;
 }
 
-function leaves(pages: ScreenPage[], prefix: string[] = []): { heading: string; render: (width: number) => string[] }[] {
+function leaves(
+  pages: ScreenPage[],
+  prefix: string[] = [],
+): { heading: string; render: (width: number) => string[] }[] {
   const out: { heading: string; render: (width: number) => string[] }[] = [];
   for (const page of pages) {
     const heading = [...prefix, page.label];
@@ -241,14 +255,18 @@ function cornerPieces(model?: string, oddsSource?: string, oddsDate?: string) {
   const name = (model ?? '').replace(/\s+/g, ' ').trim();
   const source = (oddsSource ?? '').replace(/\s+/g, ' ').trim();
   const date = (oddsDate ?? '').replace(/\s+/g, ' ').trim();
-  return [
-    name ? modelTitle(name) : '',
-    source ? `Odds Source: ${source}` : '',
-    date ? `Odds: ${date}` : '',
-  ].filter(Boolean);
+  return [name ? modelTitle(name) : '', source ? `Odds Source: ${source}` : '', date ? `Odds: ${date}` : ''].filter(
+    Boolean,
+  );
 }
 
-function corner(model: string | undefined, oddsSource: string | undefined, oddsDate: string | undefined, close: boolean, width: number) {
+function corner(
+  model: string | undefined,
+  oddsSource: string | undefined,
+  oddsDate: string | undefined,
+  close: boolean,
+  width: number,
+) {
   if (!close) return { label: '', button: '', span: 0 };
   const pieces = cornerPieces(model, oddsSource, oddsDate);
   const label = pieces.length ? cornerLabel(pieces, width) : '';
@@ -262,7 +280,13 @@ function rowFits(nodes: ScreenPage[], width: number, reserved: number) {
 }
 
 /** Drop the odds source, then the odds date, before hiding a sport. The model stays. */
-function chooseMarks(nodes: ScreenPage[], model: string | undefined, oddsSource: string | undefined, oddsDate: string | undefined, width: number) {
+function chooseMarks(
+  nodes: ScreenPage[],
+  model: string | undefined,
+  oddsSource: string | undefined,
+  oddsDate: string | undefined,
+  width: number,
+) {
   const options: [string | undefined, string | undefined][] = [
     [oddsSource, oddsDate],
     [undefined, oddsDate],
@@ -285,7 +309,15 @@ function fitLabels(nodes: ScreenPage[], width: number, reserved: number) {
   return nodes.map((node) => node.short || node.label);
 }
 
-function paintHeader(labels: string[], active: number, width: number, close: boolean, model?: string, oddsSource?: string, oddsDate?: string) {
+function paintHeader(
+  labels: string[],
+  active: number,
+  width: number,
+  close: boolean,
+  model?: string,
+  oddsSource?: string,
+  oddsDate?: string,
+) {
   const mark = corner(model, oddsSource, oddsDate, close, width);
   const room = Math.max(0, width - mark.span);
   const hits: { start: number; end: number }[] = [];
@@ -315,13 +347,28 @@ function visibleText(line: string) {
   return line.replace(/\x1b\[[0-9;]*m/g, '');
 }
 
-function headerLine(nodes: ScreenPage[], index: number, width: number, close: boolean, model?: string, oddsSource?: string, oddsDate?: string) {
+function headerLine(
+  nodes: ScreenPage[],
+  index: number,
+  width: number,
+  close: boolean,
+  model?: string,
+  oddsSource?: string,
+  oddsDate?: string,
+) {
   const marks = close ? chooseMarks(nodes, model, oddsSource, oddsDate, width) : { source: undefined, date: undefined };
   const reserved = corner(model, marks.source, marks.date, close, width).span;
   return paintHeader(fitLabels(nodes, width, reserved), index, width, close, model, marks.source, marks.date);
 }
 
-export function headerText(pages: ScreenPage[], width: number, indexes: number[] = [], model?: string, oddsSource?: string, oddsDate?: string) {
+export function headerText(
+  pages: ScreenPage[],
+  width: number,
+  indexes: number[] = [],
+  model?: string,
+  oddsSource?: string,
+  oddsDate?: string,
+) {
   const rows = tabRows(pages, indexes);
   const lines = rows.length
     ? rows.map((row, index) => headerLine(row.nodes, row.index, width, index === 0, model, oddsSource, oddsDate).line)
@@ -329,7 +376,10 @@ export function headerText(pages: ScreenPage[], width: number, indexes: number[]
   return lines.map(visibleText);
 }
 
-export function presentScreen(input: ScreenPage[] | ((width: number) => string[]), options?: { model?: string; oddsSource?: string; oddsDate?: string }): Promise<ScreenClose> {
+export function presentScreen(
+  input: ScreenPage[] | ((width: number) => string[]),
+  options?: { model?: string; oddsSource?: string; oddsDate?: string },
+): Promise<ScreenClose> {
   const model = options?.model;
   const oddsSource = options?.oddsSource;
   const oddsDate = options?.oddsDate;
@@ -407,7 +457,9 @@ export function presentScreen(input: ScreenPage[] | ((width: number) => string[]
       viewHeight = body;
       bodyTop = headerCount + 1;
       const page = leafPage(pages, cursor());
-      const lines = (page?.render?.(contentWidth) ?? ['']).flatMap((line) => (cellWidth(line) <= contentWidth ? [line] : wrapText(line, contentWidth)));
+      const lines = (page?.render?.(contentWidth) ?? ['']).flatMap((line) =>
+        cellWidth(line) <= contentWidth ? [line] : wrapText(line, contentWidth),
+      );
       totalLines = lines.length;
       const maxScroll = Math.max(0, lines.length - body);
       scroll = Math.max(0, Math.min(scroll, maxScroll));

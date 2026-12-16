@@ -58,18 +58,26 @@ function SourceSection({ group }: { group: SourceGroup }) {
           <article key={`${day.day}-${day.source}`} className={`${shell.rowCard} ${shell.compactCard}`} data-glass="">
             <h3 className={shell.sectionTitle}>{day.day}</h3>
             <ul className={styles.keys}>
-              {day.slates.length ? day.slates.map((slate) => (
-                <li
-                  key={slate.sport}
-                  className={slate.games === 0 ? `${styles.key} ${styles.keyEmpty}` : styles.key}
-                  title={slate.sport}
-                  tabIndex={0}
-                >{leagueLabel(slate.sport)} · {slate.games}</li>
-              )) : <li className={styles.key}>No slate files</li>}
+              {day.slates.length ? (
+                day.slates.map((slate) => (
+                  <li
+                    key={slate.sport}
+                    className={slate.games === 0 ? `${styles.key} ${styles.keyEmpty}` : styles.key}
+                    title={slate.sport}
+                    tabIndex={0}
+                  >
+                    {leagueLabel(slate.sport)} · {slate.games}
+                  </li>
+                ))
+              ) : (
+                <li className={styles.key}>No slate files</li>
+              )}
             </ul>
             <p className={shell.help}>{day.props} prop files.</p>
             <div className={styles.replay}>
-              <ButtonLink to={`/runs/new?mode=odds-replay&oddsDay=${day.day}&source=${day.source}`} variant="ghost">Replay</ButtonLink>
+              <ButtonLink to={`/runs/new?mode=odds-replay&oddsDay=${day.day}&source=${day.source}`} variant="ghost">
+                Replay
+              </ButtonLink>
             </div>
           </article>
         ))}
@@ -86,17 +94,37 @@ export function OddsPage() {
     refetchOnWindowFocus: false,
   });
   if (query.isPending) return <Skeleton variant="list" label="Loading saved odds. This does not call a book." />;
-  if (query.isError || !query.data) return <StateView kind="error" heading="p" title="Saved odds could not be read. This does not call a book." action={<Button variant="ghost" onClick={() => void query.refetch()}>Try again</Button>} />;
+  if (query.isError || !query.data)
+    return (
+      <StateView
+        kind="error"
+        heading="p"
+        title="Saved odds could not be read. This does not call a book."
+        action={
+          <Button variant="ghost" onClick={() => void query.refetch()}>
+            Try again
+          </Button>
+        }
+      />
+    );
   const groups = groupBySource(query.data.days);
   return (
     <section className={`${shell.scrollPage} ${shell.cardPage}`}>
       <h1 className={shell.pageTitle}>Saved odds</h1>
-      <p className={shell.help}>Opening a day fills the replay form and fetches nothing. Reading this page does not call a book.</p>
+      <p className={shell.help}>
+        Opening a day fills the replay form and fetches nothing. Reading this page does not call a book.
+      </p>
       <div className={shell.cardFrame}>
         {groups.map((group) => (
           <SourceSection key={group.source} group={group} />
         ))}
-        {!query.data.days.length ? <StateView kind="empty" heading="p" title="No saved odds yet. A slate run stores prices in the local cache." /> : null}
+        {!query.data.days.length ? (
+          <StateView
+            kind="empty"
+            heading="p"
+            title="No saved odds yet. A slate run stores prices in the local cache."
+          />
+        ) : null}
       </div>
     </section>
   );

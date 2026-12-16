@@ -32,19 +32,23 @@ function quoteFor(row: FairSide, rows: FairSide[]): FairQuote {
 }
 
 function sidePrices(row: FairSide, rows: FairSide[]) {
-  const siblings = rows.filter((other) => other.eventId === row.eventId && other.market === row.market && other.americanPrice != null);
+  const siblings = rows.filter(
+    (other) => other.eventId === row.eventId && other.market === row.market && other.americanPrice != null,
+  );
   if (row.market === 'moneyline') {
     const draw = siblings.find((other) => isDraw(other.team));
     const opponent = siblings.find((other) => other.id !== row.id && !isDraw(other.team));
     if (row.threeWay && draw?.americanPrice != null && opponent?.americanPrice != null && row.americanPrice != null) {
       return [row.americanPrice, opponent.americanPrice, draw.americanPrice];
     }
-    if (!row.threeWay && opponent?.americanPrice != null && row.americanPrice != null) return [row.americanPrice, opponent.americanPrice];
+    if (!row.threeWay && opponent?.americanPrice != null && row.americanPrice != null)
+      return [row.americanPrice, opponent.americanPrice];
     return row.americanPrice == null ? [] : [row.americanPrice];
   }
   if (row.market === 'spread') {
     const opponent = siblings.find((other) => other.id !== row.id);
-    if (opponent?.americanPrice != null && row.americanPrice != null) return [row.americanPrice, opponent.americanPrice];
+    if (opponent?.americanPrice != null && row.americanPrice != null)
+      return [row.americanPrice, opponent.americanPrice];
   }
   if (row.market === 'total' && row.side && row.book && row.americanPrice != null) {
     const otherSide = row.side === 'Over' ? 'Under' : row.side === 'Under' ? 'Over' : null;

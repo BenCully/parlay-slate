@@ -11,7 +11,19 @@ describe('rail orb tints', () => {
       index = nextOrbTint(index);
       seen.push(orbTintName(index));
     }
-    expect(seen).toEqual(['glass', 'magenta', 'red', 'orange', 'yellow', 'lime', 'green', 'cyan', 'blue', 'violet', 'glass']);
+    expect(seen).toEqual([
+      'glass',
+      'magenta',
+      'red',
+      'orange',
+      'yellow',
+      'lime',
+      'green',
+      'cyan',
+      'blue',
+      'violet',
+      'glass',
+    ]);
     expect(orbTintHex(1)).toBe('#ff2bd6');
   });
 });

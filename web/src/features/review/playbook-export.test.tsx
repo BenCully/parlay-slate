@@ -41,14 +41,16 @@ describe('Playbook export', () => {
     reviewRuns.mockResolvedValue({ runs: [] });
     reviewLessons.mockResolvedValue({ lessons: [] });
     reviewPlaybook.mockResolvedValue({
-      lessons: [{
-        title: 'Skip dogs',
-        body: 'Watch the price.',
-        status: 'open',
-        category: 'calibration',
-        targetArea: 'odds-filter',
-        appliedRef: null,
-      }],
+      lessons: [
+        {
+          title: 'Skip dogs',
+          body: 'Watch the price.',
+          status: 'open',
+          category: 'calibration',
+          targetArea: 'odds-filter',
+          appliedRef: null,
+        },
+      ],
     });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const wrapper = ({ children }: { children: ReactNode }) => (
@@ -71,22 +73,24 @@ describe('Playbook export', () => {
     const user = userEvent.setup();
     reviewRuns.mockResolvedValue({ runs: [] });
     reviewLessons.mockResolvedValue({
-      lessons: [{
-        lessonId: 'les_aaaaaaaaaaaaaaaa',
-        title: 'Skip dogs',
-        body: 'Watch the price.',
-        status: 'open',
-        category: 'calibration',
-        targetArea: 'odds-filter',
-        appliedRef: null,
-        scope: {},
-        evidenceCount: 3,
-        validation: null,
-        origin: 'human',
-        runIds: [],
-        validatable: false,
-        validateReason: 'Needs a holdout.',
-      }],
+      lessons: [
+        {
+          lessonId: 'les_aaaaaaaaaaaaaaaa',
+          title: 'Skip dogs',
+          body: 'Watch the price.',
+          status: 'open',
+          category: 'calibration',
+          targetArea: 'odds-filter',
+          appliedRef: null,
+          scope: {},
+          evidenceCount: 3,
+          validation: null,
+          origin: 'human',
+          runIds: [],
+          validatable: false,
+          validateReason: 'Needs a holdout.',
+        },
+      ],
     });
     reviewPlaybook.mockResolvedValue({ lessons: [] });
     patchReviewLesson.mockResolvedValue({});

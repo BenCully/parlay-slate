@@ -92,7 +92,15 @@ describe('RunProgressPanel', () => {
     rerender(
       <RunProgressPanel
         status="running"
-        progress={{ ...waiting, stage: 'rank', sport: 'Football', league: 'NFL', completed: 1, total: 4, message: 'Ranking' }}
+        progress={{
+          ...waiting,
+          stage: 'rank',
+          sport: 'Football',
+          league: 'NFL',
+          completed: 1,
+          total: 4,
+          message: 'Ranking',
+        }}
         disconnected={false}
         cancelPending={false}
         cancelError=""
@@ -114,7 +122,9 @@ describe('RunProgressPanel', () => {
     );
     const note = screen.getByText(/lost the event stream/);
     expect(note.textContent).not.toMatch(/stopped/i);
-    expect(screen.getByText('A model request that already started can still be charged. Completed boards stay.')).toBeTruthy();
+    expect(
+      screen.getByText('A model request that already started can still be charged. Completed boards stay.'),
+    ).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Cancel run' }));
     expect(onCancel).toHaveBeenCalledOnce();
   });
@@ -131,11 +141,13 @@ describe('RunProgressPanel', () => {
         cancelError=""
         onCancel={onCancel}
         roster={['Football/NFL', 'Football/NCAA', 'Soccer/Premier League', 'Soccer/La Liga']}
-        leagues={new Map([
-          ['Football/NFL', 'saved'],
-          ['Football/NCAA', 'building'],
-          ['Soccer/Premier League', 'failed'],
-        ])}
+        leagues={
+          new Map([
+            ['Football/NFL', 'saved'],
+            ['Football/NCAA', 'building'],
+            ['Soccer/Premier League', 'failed'],
+          ])
+        }
       />,
     );
     expect(screen.getByText('Test engine started.')).toBeTruthy();
@@ -193,7 +205,9 @@ describe('useRunEvents', () => {
       source?.emit('progress', progress({ sequence: 2, message: 'Still ranking' }));
     });
     expect(invalidate).toHaveBeenCalledTimes(1);
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['slate', 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'] });
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ['slate', 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'],
+    });
 
     act(() => {
       source?.emit('progress', progress({ sequence: 3, revision: 2, terminal: true, message: 'Done' }));

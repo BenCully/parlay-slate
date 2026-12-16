@@ -17,7 +17,11 @@ test('a loopback server with no Cognito stays open', () => {
 });
 
 test('a public bind lists the missing Cognito names and does not start', () => {
-  const result = assertExposure({ host: '0.0.0.0', publicHost: 'parlay.bencully.com', env: { COGNITO_CLIENT_ID: 'client' } });
+  const result = assertExposure({
+    host: '0.0.0.0',
+    publicHost: 'parlay.bencully.com',
+    env: { COGNITO_CLIENT_ID: 'client' },
+  });
   assert.equal(result.ok, false);
   if (!result.ok) {
     assert.match(result.message, /COGNITO_DOMAIN/);
@@ -29,20 +33,31 @@ test('a public bind lists the missing Cognito names and does not start', () => {
 });
 
 test('a partial Cognito setup is rejected on loopback', () => {
-  const result = assertExposure({ host: '127.0.0.1', publicHost: '', env: { COGNITO_DOMAIN: cognito.COGNITO_DOMAIN } });
+  const result = assertExposure({
+    host: '127.0.0.1',
+    publicHost: '',
+    env: { COGNITO_DOMAIN: cognito.COGNITO_DOMAIN },
+  });
   assert.equal(result.ok, false);
   if (!result.ok) assert.match(result.message, /COGNITO_CLIENT_ID/);
 });
 
 test('a complete public config is accepted and a foreign domain is not', () => {
-  const result = assertExposure({ host: '0.0.0.0', publicHost: 'parlay.bencully.com', env: cognito });
+  const result = assertExposure({
+    host: '0.0.0.0',
+    publicHost: 'parlay.bencully.com',
+    env: cognito,
+  });
   assert.equal(result.ok, true);
   if (result.ok) {
     assert.equal(result.accountEmail, 'ben@example.com');
     assert.deepEqual(result.accountEmails, ['ben@example.com']);
   }
   assert.match(cognitoDomainError('https://auth.example.test') ?? '', /amazoncognito.com/);
-  assert.match(cognitoDomainError('https://user:pass@parlay.auth.us-east-1.amazoncognito.com') ?? '', /amazoncognito.com/);
+  assert.match(
+    cognitoDomainError('https://user:pass@parlay.auth.us-east-1.amazoncognito.com') ?? '',
+    /amazoncognito.com/,
+  );
   assert.equal(cognitoDomainError('https://parlay.auth.us-east-1.amazoncognito.com'), null);
   const redirect = assertExposure({
     host: '0.0.0.0',
@@ -57,7 +72,10 @@ test('a comma-separated account list keeps each address once', () => {
   const result = assertExposure({
     host: '0.0.0.0',
     publicHost: 'parlay.bencully.com',
-    env: { ...cognito, PARLAY_ACCOUNT_EMAIL: ' Ben@Example.com, other@example.com, ben@example.com ' },
+    env: {
+      ...cognito,
+      PARLAY_ACCOUNT_EMAIL: ' Ben@Example.com, other@example.com, ben@example.com ',
+    },
   });
   assert.equal(result.ok, true);
   if (result.ok) {

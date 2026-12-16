@@ -71,9 +71,10 @@ async function start(message: Init) {
     onProgress: (note: RunNote) => send({ type: 'progress', note }),
   };
   try {
-    const outcome = message.engine === 'fake'
-      ? await runFake(message.request, context)
-      : await executeSlate(message.request, context);
+    const outcome =
+      message.engine === 'fake'
+        ? await runFake(message.request, context)
+        : await executeSlate(message.request, context);
     send({ type: 'finished', status: outcome.status, message: outcome.message });
   } catch (error) {
     send({ type: 'finished', status: 'failed', message: scrubError(error, 'The run failed.') });

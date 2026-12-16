@@ -190,7 +190,11 @@ export function dayLabel(day: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return day;
   const date = new Date(`${day}T12:00:00Z`);
   if (Number.isNaN(date.getTime())) return day;
-  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(date);
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  }).format(date);
 }
 
 export function shortPercent(rate: number) {
@@ -203,8 +207,15 @@ export function rowAction(row: RowDto) {
 
 export function rowDetail(row: RowDto) {
   if (row.legacy) return [row.dateText, row.marketText, row.lineText].filter(Boolean).join(' · ');
-  const line = row.market === 'spread' && row.point != null ? marketLine(row) : row.point == null ? row.side : `${row.side ?? ''} ${row.point}`.trim();
-  return [kickoffText(row), row.market === 'spread' ? null : row.market, line, row.priceText, row.book].filter(Boolean).join(' · ');
+  const line =
+    row.market === 'spread' && row.point != null
+      ? marketLine(row)
+      : row.point == null
+        ? row.side
+        : `${row.side ?? ''} ${row.point}`.trim();
+  return [kickoffText(row), row.market === 'spread' ? null : row.market, line, row.priceText, row.book]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 export function matchesQuery(row: RowDto, query: string) {

@@ -55,12 +55,32 @@ export function requestHash(request: ValidatedRunOptions) {
 }
 
 export function parseSubmissionKey(key: string, now = Date.now()) {
-  if (key.length > 80) return { ok: false as const, code: 'INVALID_OPTIONS', message: 'The idempotency key is too long.' };
+  if (key.length > 80)
+    return {
+      ok: false as const,
+      code: 'INVALID_OPTIONS',
+      message: 'The idempotency key is too long.',
+    };
   const match = /^t(\d{10,16})\.([A-Za-z0-9_-]{12,48})$/.exec(key);
-  if (!match) return { ok: false as const, code: 'INVALID_OPTIONS', message: 'The idempotency key is not valid.' };
+  if (!match)
+    return {
+      ok: false as const,
+      code: 'INVALID_OPTIONS',
+      message: 'The idempotency key is not valid.',
+    };
   const stamp = Number(match[1]);
-  if (!Number.isFinite(stamp)) return { ok: false as const, code: 'INVALID_OPTIONS', message: 'The idempotency key is not valid.' };
-  if (stamp > now + CLOCK_SKEW_MS) return { ok: false as const, code: 'INVALID_OPTIONS', message: 'The idempotency key is ahead of the server clock.' };
+  if (!Number.isFinite(stamp))
+    return {
+      ok: false as const,
+      code: 'INVALID_OPTIONS',
+      message: 'The idempotency key is not valid.',
+    };
+  if (stamp > now + CLOCK_SKEW_MS)
+    return {
+      ok: false as const,
+      code: 'INVALID_OPTIONS',
+      message: 'The idempotency key is ahead of the server clock.',
+    };
   const expired = now - stamp > SUBMISSION_TTL_MS + CLOCK_SKEW_MS;
   return { ok: true as const, expired };
 }
@@ -83,7 +103,10 @@ export class JobSupervisor {
   private readonly events = new Map<string, ProgressDto[]>();
   private writing: Promise<void> = Promise.resolve();
 
-  constructor(private readonly paths: DataPaths, private readonly engine: 'real' | 'fake') {}
+  constructor(
+    private readonly paths: DataPaths,
+    private readonly engine: 'real' | 'fake',
+  ) {}
 
   async reconcile() {
     await this.purgeIdempotency();
@@ -108,7 +131,8 @@ export class JobSupervisor {
       }
       job.status = 'interrupted';
       job.finishedAt = new Date().toISOString();
-      job.message = 'The server restarted before this run finished. Completed boards were kept. Start a new run to continue.';
+      job.message =
+        'The server restarted before this run finished. Completed boards were kept. Start a new run to continue.';
       await this.writeJob(job);
       // The screen trusts the history slate; leave it saying running and the
       // panel never clears. `finish` also appends the terminal event.
@@ -144,7 +168,10 @@ export class JobSupervisor {
     return { reset: false as const, events: known.filter((event) => event.sequence > after) };
   }
 
-  async admit(key: string, request: ValidatedRunOptions): Promise<
+  async admit(
+    key: string,
+    request: ValidatedRunOptions,
+  ): Promise<
     | { ok: true; job: JobRecord; created: boolean }
     | { ok: false; code: string; message: string; runId: string | null; status: number }
   > {
@@ -154,17 +181,42 @@ export class JobSupervisor {
     const existing = await this.readIdempotency(key);
     if (existing) {
       if (existing.hash !== hash) {
-        return { ok: false, code: 'IDEMPOTENCY_CONFLICT', message: 'That submission key was already used for a different request.', runId: existing.runId, status: 409 };
+        return {
+          ok: false,
+          code: 'IDEMPOTENCY_CONFLICT',
+          message: 'That submission key was already used for a different request.',
+          runId: existing.runId,
+          status: 409,
+        };
       }
       const job = await this.getJob(existing.runId);
-      if (!job) return { ok: false, code: 'RUN_NOT_FOUND', message: 'The earlier run for this submission is missing.', runId: existing.runId, status: 404 };
+      if (!job)
+        return {
+          ok: false,
+          code: 'RUN_NOT_FOUND',
+          message: 'The earlier run for this submission is missing.',
+          runId: existing.runId,
+          status: 404,
+        };
       return { ok: true, job, created: false };
     }
     if (parsed.expired) {
-      return { ok: false, code: 'IDEMPOTENCY_EXPIRED', message: 'That submission expired. Start the analysis again to get a new key.', runId: null, status: 409 };
+      return {
+        ok: false,
+        code: 'IDEMPOTENCY_EXPIRED',
+        message: 'That submission expired. Start the analysis again to get a new key.',
+        runId: null,
+        status: 409,
+      };
     }
     if (this.admitting || this.activeJob()) {
-      return { ok: false, code: 'RUN_BUSY', message: 'A slate is already running.', runId: this.activeJob()?.id ?? null, status: 409 };
+      return {
+        ok: false,
+        code: 'RUN_BUSY',
+        message: 'A slate is already running.',
+        runId: this.activeJob()?.id ?? null,
+        status: 409,
+      };
     }
     await this.purgeIdempotency();
     const used = await savedDataBytes(this.paths);
@@ -201,16 +253,23 @@ export class JobSupervisor {
       this.child = child;
       this.active = job;
       const pending = this.waitFor(child, 'ready', 'busy', 15_000);
-      child.send({ type: 'init', runId: job.id, dataRoot: this.paths.root, request, engine: this.engine });
+      child.send({
+        type: 'init',
+        runId: job.id,
+        dataRoot: this.paths.root,
+        request,
+        engine: this.engine,
+      });
       const ready = await pending;
       if (ready === 'busy' || ready === 'timeout' || ready === 'exit') {
         if (ready !== 'exit') child.kill('SIGTERM');
         this.child = null;
         this.active = null;
         const code = ready === 'busy' ? 'RUN_BUSY' : 'RUN_NOT_READY';
-        const message = ready === 'busy'
-          ? 'Another slate is already running.'
-          : 'The run did not become ready. Nothing was sent to a book or a model.';
+        const message =
+          ready === 'busy'
+            ? 'Another slate is already running.'
+            : 'The run did not become ready. Nothing was sent to a book or a model.';
         return { ok: false, code, message, runId: null, status: ready === 'busy' ? 409 : 503 };
       }
       job.pid = child.pid ?? null;
@@ -335,7 +394,8 @@ export class JobSupervisor {
       at: new Date().toISOString(),
       revision: job.revision,
       terminal: false,
-    };    await this.appendEvent(job.id, event);
+    };
+    await this.appendEvent(job.id, event);
     this.emit(event);
   }
 
@@ -433,7 +493,7 @@ export class JobSupervisor {
 
   private async appendEvent(runId: string, event: ProgressDto) {
     const run = this.writing.then(async () => {
-      const list = this.events.get(runId) ?? await this.readEvents(runId);
+      const list = this.events.get(runId) ?? (await this.readEvents(runId));
       list.push(event);
       const trimmed = list.length > EVENT_CAP ? list.slice(list.length - EVENT_CAP) : list;
       this.events.set(runId, trimmed);
@@ -473,7 +533,9 @@ export class JobSupervisor {
 
   private async readIdempotency(key: string): Promise<IdempotencyRecord | null> {
     try {
-      return JSON.parse(await readFile(join(this.paths.idempotency, `${this.keyName(key)}.json`), 'utf8')) as IdempotencyRecord;
+      return JSON.parse(
+        await readFile(join(this.paths.idempotency, `${this.keyName(key)}.json`), 'utf8'),
+      ) as IdempotencyRecord;
     } catch {
       return null;
     }

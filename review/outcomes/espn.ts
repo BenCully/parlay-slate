@@ -55,7 +55,7 @@ export async function espnGet(url: string, signal: AbortSignal) {
         continue;
       }
       if (!response.ok) throw new Error(`ESPN returned ${response.status}`);
-      return await response.json() as unknown;
+      return (await response.json()) as unknown;
     } catch (error) {
       last = scrubError(error, 'ESPN did not answer.');
       const timedOut = error instanceof Error && error.name === 'TimeoutError';
@@ -68,7 +68,12 @@ export async function espnGet(url: string, signal: AbortSignal) {
 }
 
 function statusMessage(message: string) {
-  return message.replace(/https?:\/\/\S+/gi, '').replace(/apiKey=\S+/gi, '').trim() || 'ESPN did not answer.';
+  return (
+    message
+      .replace(/https?:\/\/\S+/gi, '')
+      .replace(/apiKey=\S+/gi, '')
+      .trim() || 'ESPN did not answer.'
+  );
 }
 
 function delay(attempt: number) {
@@ -76,6 +81,10 @@ function delay(attempt: number) {
   return new Promise((resolve) => setTimeout(resolve, wait));
 }
 
-export async function boxScores(provider: OutcomeProvider, jobs: { oddsKey: string; espnEventId: string }[], signal: AbortSignal) {
+export async function boxScores(
+  provider: OutcomeProvider,
+  jobs: { oddsKey: string; espnEventId: string }[],
+  signal: AbortSignal,
+) {
   return mapPool(jobs, 3, (job) => provider.boxScore(job.oddsKey, job.espnEventId, signal));
 }

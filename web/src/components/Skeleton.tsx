@@ -1,6 +1,12 @@
 import styles from './skeleton.module.css';
 
-export function Skeleton({ label, variant = 'list' }: { label: string; variant?: 'slate' | 'list' | 'form' | 'compare' }) {
+export function Skeleton({
+  label,
+  variant = 'list',
+}: {
+  label: string;
+  variant?: 'slate' | 'list' | 'form' | 'compare';
+}) {
   if (variant === 'compare') {
     return (
       <div className={styles.compare} aria-busy="true">

@@ -52,7 +52,9 @@ export function WhatIfExplorer() {
   function buildBody(): WhatIfBody {
     let rule: WhatIfBody['rule'];
     if (ruleType === 'exclude-slice') {
-      const slice: Extract<WhatIfBody['rule'], { type: 'exclude-slice' }> = { type: 'exclude-slice' };
+      const slice: Extract<WhatIfBody['rule'], { type: 'exclude-slice' }> = {
+        type: 'exclude-slice',
+      };
       if (sport.trim()) slice.sport = sport.trim();
       if (league.trim()) slice.league = league.trim();
       if (market.trim()) slice.market = market.trim();
@@ -88,63 +90,141 @@ export function WhatIfExplorer() {
     <section aria-labelledby="whatif-title" className={styles.whatif}>
       <h3 id="whatif-title">What if</h3>
       <div className={styles.bar}>
-        <label className={styles.field}>Rule
+        <label className={styles.field}>
+          Rule
           <select aria-label="Rule" value={ruleType} onChange={(event) => setRuleType(event.target.value as RuleType)}>
-            {RULES.map((rule) => <option key={rule.value} value={rule.value}>{rule.label}</option>)}
+            {RULES.map((rule) => (
+              <option key={rule.value} value={rule.value}>
+                {rule.label}
+              </option>
+            ))}
           </select>
         </label>
         {ruleType === 'exclude-slice' ? (
           <>
-            <label className={styles.field}>Sport
+            <label className={styles.field}>
+              Sport
               <input aria-label="Sport" type="text" value={sport} onChange={(event) => setSport(event.target.value)} />
             </label>
-            <label className={styles.field}>League
-              <input aria-label="League" type="text" value={league} onChange={(event) => setLeague(event.target.value)} />
+            <label className={styles.field}>
+              League
+              <input
+                aria-label="League"
+                type="text"
+                value={league}
+                onChange={(event) => setLeague(event.target.value)}
+              />
             </label>
-            <label className={styles.field}>Market
-              <input aria-label="Market" type="text" value={market} onChange={(event) => setMarket(event.target.value)} />
+            <label className={styles.field}>
+              Market
+              <input
+                aria-label="Market"
+                type="text"
+                value={market}
+                onChange={(event) => setMarket(event.target.value)}
+              />
             </label>
-            <label className={styles.field}>Implied min
-              <input aria-label="Implied min" type="number" min="0" max="1" step="0.01" value={impliedMin} onChange={(event) => setImpliedMin(event.target.value)} />
+            <label className={styles.field}>
+              Implied min
+              <input
+                aria-label="Implied min"
+                type="number"
+                min="0"
+                max="1"
+                step="0.01"
+                value={impliedMin}
+                onChange={(event) => setImpliedMin(event.target.value)}
+              />
             </label>
-            <label className={styles.field}>Implied max
-              <input aria-label="Implied max" type="number" min="0" max="1" step="0.01" value={impliedMax} onChange={(event) => setImpliedMax(event.target.value)} />
+            <label className={styles.field}>
+              Implied max
+              <input
+                aria-label="Implied max"
+                type="number"
+                min="0"
+                max="1"
+                step="0.01"
+                value={impliedMax}
+                onChange={(event) => setImpliedMax(event.target.value)}
+              />
             </label>
           </>
         ) : null}
         {ruleType === 'min-confidence' ? (
-          <label className={styles.field}>Minimum confidence
-            <input aria-label="Minimum confidence" type="number" min="0" max="1" step="0.01" value={minConfidence} onChange={(event) => setMinConfidence(event.target.value)} />
+          <label className={styles.field}>
+            Minimum confidence
+            <input
+              aria-label="Minimum confidence"
+              type="number"
+              min="0"
+              max="1"
+              step="0.01"
+              value={minConfidence}
+              onChange={(event) => setMinConfidence(event.target.value)}
+            />
           </label>
         ) : null}
         {ruleType === 'max-legs' ? (
-          <label className={styles.field}>Maximum legs
+          <label className={styles.field}>
+            Maximum legs
             <select aria-label="Maximum legs" value={maxLegs} onChange={(event) => setMaxLegs(event.target.value)}>
-              {[1, 2, 3, 4, 5, 6].map((value) => <option key={value} value={value}>{value}</option>)}
+              {[1, 2, 3, 4, 5, 6].map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
             </select>
           </label>
         ) : null}
         {ruleType === 'exclude-high-vig' ? (
-          <label className={styles.field}>Hold minimum
-            <input aria-label="Hold minimum" type="number" min="0" max="1" step="0.01" value={holdMin} onChange={(event) => setHoldMin(event.target.value)} />
+          <label className={styles.field}>
+            Hold minimum
+            <input
+              aria-label="Hold minimum"
+              type="number"
+              min="0"
+              max="1"
+              step="0.01"
+              value={holdMin}
+              onChange={(event) => setHoldMin(event.target.value)}
+            />
           </label>
         ) : null}
         {ruleType === 'require-fresh-price' ? (
-          <label className={styles.field}>Max quote age hours
-            <input aria-label="Max quote age hours" type="number" min="0" max="168" step="1" value={maxAgeHours} onChange={(event) => setMaxAgeHours(event.target.value)} />
+          <label className={styles.field}>
+            Max quote age hours
+            <input
+              aria-label="Max quote age hours"
+              type="number"
+              min="0"
+              max="168"
+              step="1"
+              value={maxAgeHours}
+              onChange={(event) => setMaxAgeHours(event.target.value)}
+            />
           </label>
         ) : null}
-        <label className={styles.field}>From
+        <label className={styles.field}>
+          From
           <input aria-label="From" type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
         </label>
-        <label className={styles.field}>To
+        <label className={styles.field}>
+          To
           <input aria-label="To" type="date" value={to} onChange={(event) => setTo(event.target.value)} />
         </label>
-        <label className={styles.field}>Holdout date
-          <input aria-label="Holdout date" type="date" value={holdoutDate} onChange={(event) => setHoldoutDate(event.target.value)} />
+        <label className={styles.field}>
+          Holdout date
+          <input
+            aria-label="Holdout date"
+            type="date"
+            value={holdoutDate}
+            onChange={(event) => setHoldoutDate(event.target.value)}
+          />
         </label>
       </div>
-      <Button disabled={run.isPending} onClick={() => run.mutate()}>Run what-if</Button>
+      <Button disabled={run.isPending} onClick={() => run.mutate()}>
+        Run what-if
+      </Button>
       {run.isError ? (
         <p role="alert" className={styles.error}>
           {run.error instanceof ApiError ? run.error.message : 'That what-if could not be run.'}
@@ -155,7 +235,11 @@ export function WhatIfExplorer() {
           <p className={styles.whatifBanner}>Simulation only — past legs re-scored; gates unchanged.</p>
           <table className={styles.table}>
             <thead>
-              <tr><th>Metric</th><th>Before</th><th>After</th></tr>
+              <tr>
+                <th>Metric</th>
+                <th>Before</th>
+                <th>After</th>
+              </tr>
             </thead>
             <tbody>
               {scoreRows(result.before).map(([label, before], index) => (
@@ -168,13 +252,17 @@ export function WhatIfExplorer() {
             </tbody>
           </table>
           <p>{result.nAffected} affected</p>
-          <p>Parlays before {result.parlaysBefore.wins}-{result.parlaysBefore.losses} · after {result.parlaysAfter.wins}-{result.parlaysAfter.losses}</p>
+          <p>
+            Parlays before {result.parlaysBefore.wins}-{result.parlaysBefore.losses} · after {result.parlaysAfter.wins}-
+            {result.parlaysAfter.losses}
+          </p>
           {result.holdout ? (
             <div>
               <h4>Holdout</h4>
               <p>
                 Holdout hit rate {pct(result.holdout.before.hitRate)} → {pct(result.holdout.after.hitRate)} ·{' '}
-                {result.holdout.helped ? 'holdout helped' : 'holdout did not help'} · {result.holdout.affected} affected, {result.holdout.decided} decided
+                {result.holdout.helped ? 'holdout helped' : 'holdout did not help'} · {result.holdout.affected}{' '}
+                affected, {result.holdout.decided} decided
               </p>
             </div>
           ) : null}

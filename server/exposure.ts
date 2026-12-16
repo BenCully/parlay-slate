@@ -14,7 +14,10 @@ export type CognitoConfig = {
 };
 
 export function isLoopbackHost(host: string) {
-  const name = host.trim().toLowerCase().replace(/^\[|\]$/g, '');
+  const name = host
+    .trim()
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '');
   return name === '127.0.0.1' || name === '::1' || name === 'localhost';
 }
 
@@ -85,14 +88,24 @@ export function redirectUriError(raw: string, publicHost: string) {
   const parsed = httpsOrigin(raw);
   if ('error' in parsed) return `COGNITO_REDIRECT_URI must be https://${publicHost}/auth/callback.`;
   const host = parsed.url.hostname.toLowerCase();
-  if (host !== publicHost.toLowerCase() || parsed.url.pathname !== '/auth/callback' || parsed.url.search || parsed.url.hash) {
+  if (
+    host !== publicHost.toLowerCase() ||
+    parsed.url.pathname !== '/auth/callback' ||
+    parsed.url.search ||
+    parsed.url.hash
+  ) {
     return `COGNITO_REDIRECT_URI must be https://${publicHost}/auth/callback.`;
   }
   return null;
 }
 
 export type Exposure =
-  | { ok: true; cognito: CognitoConfig | null; accountEmail: string | null; accountEmails: string[] }
+  | {
+      ok: true;
+      cognito: CognitoConfig | null;
+      accountEmail: string | null;
+      accountEmails: string[];
+    }
   | { ok: false; message: string };
 
 /** Refuse a non-loopback bind, or any public host, until Cognito and the account email are complete. */

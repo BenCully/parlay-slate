@@ -100,7 +100,9 @@ function matchKey(event: OddsEvent) {
 }
 
 function hasPrices(event: OddsEvent) {
-  return (event.bookmakers ?? []).some((book) => (book.markets ?? []).some((market) => (market.outcomes ?? []).length > 0));
+  return (event.bookmakers ?? []).some((book) =>
+    (book.markets ?? []).some((market) => (market.outcomes ?? []).length > 0),
+  );
 }
 
 function booksInOrder(rows: { source: string; event: OddsEvent }[]) {
@@ -260,32 +262,52 @@ export function resetBookReads() {
 /** FanDuel, DraftKings, BetMGM, and Caesars for one Odds API URL. A thrown book is named and skipped. */
 export async function booksFetch(url: string): Promise<MergedRead> {
   const sportKey = sportKeyOf(url);
-  const settled = await Promise.all(READERS.map(async (reader) => {
-    try {
-      const body = await reader.run(url);
+  const settled = await Promise.all(
+    READERS.map(async (reader) => {
       try {
-        const events = eventsOf(body);
-        const hardEmpty = HARD_EMPTY[reader.id]?.(sportKey) ?? false;
-        return { source: BOOK_KEY[reader.id], label: reader.label, events, hardEmpty, error: '' };
-      } catch {
+        const body = await reader.run(url);
+        try {
+          const events = eventsOf(body);
+          const hardEmpty = HARD_EMPTY[reader.id]?.(sportKey) ?? false;
+          return { source: BOOK_KEY[reader.id], label: reader.label, events, hardEmpty, error: '' };
+        } catch {
+          return {
+            source: BOOK_KEY[reader.id],
+            label: reader.label,
+            events: [] as OddsEvent[],
+            hardEmpty: false,
+            error: `${reader.label} returned an unexpected payload.`,
+          };
+        }
+      } catch (error) {
+        const message = scrubText(error instanceof Error ? error.message : `${reader.label} did not answer.`);
         return {
           source: BOOK_KEY[reader.id],
           label: reader.label,
           events: [] as OddsEvent[],
           hardEmpty: false,
-          error: `${reader.label} returned an unexpected payload.`,
+          error: message,
         };
       }
-    } catch (error) {
-      const message = scrubText(error instanceof Error ? error.message : `${reader.label} did not answer.`);
-      return { source: BOOK_KEY[reader.id], label: reader.label, events: [] as OddsEvent[], hardEmpty: false, error: message };
-    }
-  }));
-  const omitted = settled.filter((row) => row.error).map((row) => `${row.label} did not post this league (${row.error}).`);
+    }),
+  );
+  const omitted = settled
+    .filter((row) => row.error)
+    .map((row) => `${row.label} did not post this league (${row.error}).`);
   const failed = settled.filter((row) => row.error).map((row) => row.label);
   const reads: BookRead[] = settled.map((row) => {
-    if (row.error) return { book: row.label, state: 'failed' as const, reason: `${row.label} did not post this league (${row.error}).` };
-    if (row.hardEmpty) return { book: row.label, state: 'unsupported' as const, reason: `${row.label} is not posting this league.` };
+    if (row.error)
+      return {
+        book: row.label,
+        state: 'failed' as const,
+        reason: `${row.label} did not post this league (${row.error}).`,
+      };
+    if (row.hardEmpty)
+      return {
+        book: row.label,
+        state: 'unsupported' as const,
+        reason: `${row.label} is not posting this league.`,
+      };
     if (!row.events.length) return { book: row.label, state: 'empty' as const, reason: null };
     return { book: row.label, state: 'answered' as const, reason: null };
   });

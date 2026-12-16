@@ -69,7 +69,14 @@ function startOfEasternDay(day: string) {
   const wallTime = (ms: number) => {
     const parts = Object.fromEntries(fmt.formatToParts(new Date(ms)).map((part) => [part.type, part.value]));
     const num = (value: string | undefined) => (value === undefined ? NaN : Number(value));
-    return Date.UTC(num(parts.year), num(parts.month) - 1, num(parts.day), num(parts.hour), num(parts.minute), num(parts.second));
+    return Date.UTC(
+      num(parts.year),
+      num(parts.month) - 1,
+      num(parts.day),
+      num(parts.hour),
+      num(parts.minute),
+      num(parts.second),
+    );
   };
   let guess = utcMidnight;
   for (let i = 0; i < 3; i++) guess -= wallTime(guess) - utcMidnight;
@@ -133,7 +140,10 @@ function scoreboardLabel(url: string) {
 
 /** A failed scoreboard returns no events. Callers already fall back to one Eastern day. */
 export async function scoreboardEvents(url: string, failure: (status: number) => string) {
-  const empty = { board: {} as { events?: { date?: string }[]; week?: { number?: number } }, stamps: [] as number[] };
+  const empty = {
+    board: {} as { events?: { date?: string }[]; week?: { number?: number } },
+    stamps: [] as number[],
+  };
   let res: Response;
   try {
     res = await fetch(url, { signal: linkedTimeout(10_000) });
@@ -141,7 +151,9 @@ export async function scoreboardEvents(url: string, failure: (status: number) =>
     rethrowIfStopped(error);
     const name = error instanceof Error ? error.name : '';
     const timedOut = name === 'TimeoutError' || name === 'AbortError';
-    console.error(timedOut ? `ESPN ${scoreboardLabel(url)} timed out.` : `ESPN ${scoreboardLabel(url)} did not answer.`);
+    console.error(
+      timedOut ? `ESPN ${scoreboardLabel(url)} timed out.` : `ESPN ${scoreboardLabel(url)} did not answer.`,
+    );
     return empty;
   }
   if (!res.ok) {
@@ -150,7 +162,7 @@ export async function scoreboardEvents(url: string, failure: (status: number) =>
   }
   let board: { events?: { date?: string }[]; week?: { number?: number } };
   try {
-    board = await res.json() as { events?: { date?: string }[]; week?: { number?: number } };
+    board = (await res.json()) as { events?: { date?: string }[]; week?: { number?: number } };
   } catch {
     console.error(`ESPN ${scoreboardLabel(url)} returned an unreadable body.`);
     return empty;

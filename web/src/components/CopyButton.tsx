@@ -7,9 +7,12 @@ export function CopyButton({ text, label = 'Copy ticket text' }: { text: string;
   const timer = useRef<number | null>(null);
   const empty = text.trim() === '' || text.trim() === 'Pass';
 
-  useEffect(() => () => {
-    if (timer.current != null) window.clearTimeout(timer.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (timer.current != null) window.clearTimeout(timer.current);
+    },
+    [],
+  );
 
   async function copy() {
     if (empty) return;
@@ -32,7 +35,9 @@ export function CopyButton({ text, label = 'Copy ticket text' }: { text: string;
       <Button variant="ghost" onClick={() => void copy()} disabled={empty}>
         {state === 'copied' ? 'Copied' : state === 'failed' ? 'Copy failed' : idle}
       </Button>
-      <span className={styles.live} aria-live="polite">{live}</span>
+      <span className={styles.live} aria-live="polite">
+        {live}
+      </span>
     </span>
   );
 }

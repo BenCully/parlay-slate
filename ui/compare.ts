@@ -1,7 +1,16 @@
 // Side-by-side decisions from two saved slates. No network calls.
 import { decisionKeyOf } from '../shared/legacy.js';
 import { presentScreen, renderTable, wrapParagraph, type ScreenPage } from './table.js';
-import { rowsHaveDate, savedOddsDate, savedOddsLabel, sportsOf, type SavedBoard, type SavedLeague, type SavedSlate, type SavedSport } from './screen.js';
+import {
+  rowsHaveDate,
+  savedOddsDate,
+  savedOddsLabel,
+  sportsOf,
+  type SavedBoard,
+  type SavedLeague,
+  type SavedSlate,
+  type SavedSport,
+} from './screen.js';
 
 const sportShort: Record<string, string> = {
   Football: 'FB',
@@ -54,7 +63,12 @@ function agreeCell(left: string[] | undefined, right: string[] | undefined, meta
  *  Under on the shared key, and that pair is a disagreement even when the two
  *  verdict labels read the same. Game totals name the side in the Team cell;
  *  prop rows name it in the line cell. */
-function sidesFlip(leftTeam: string, rightTeam: string, leftLine: string | undefined, rightLine: string | undefined): boolean {
+function sidesFlip(
+  leftTeam: string,
+  rightTeam: string,
+  leftLine: string | undefined,
+  rightLine: string | undefined,
+): boolean {
   const totalSide = (name: string) => {
     const trimmed = name.trim().toLowerCase();
     return trimmed === 'over' || trimmed === 'under' ? trimmed : null;
@@ -101,7 +115,7 @@ function boardKeys(board: SavedBoard | undefined): BoardKeys | null {
     rowKeys.push(keys);
     rowHashes.push(group.map((_, offset) => decisions[first + offset]?.evidenceHash ?? null));
     const event = decisions[first]?.eventId;
-    groupKeys.push(event ? `event:${event}` : (group[0]?.[0]?.trim() || 'row'));
+    groupKeys.push(event ? `event:${event}` : group[0]?.[0]?.trim() || 'row');
   }
   return { groupKeys, rowKeys, rowHashes };
 }
@@ -151,12 +165,19 @@ function keyedGroups(groups: string[][][], shared: BoardKeys | null) {
     counts.set(base, seen + 1);
     const key = seen ? `${base}#${seen}` : base;
     order.push(key);
-    out.set(key, { rows: group, rowKeys: shared?.rowKeys[index] ?? [], rowHashes: shared?.rowHashes[index] ?? [] });
+    out.set(key, {
+      rows: group,
+      rowKeys: shared?.rowKeys[index] ?? [],
+      rowHashes: shared?.rowHashes[index] ?? [],
+    });
   });
   return { order, out };
 }
 
-function keyedRows(entries: { rows: string[][]; rowKeys: (string | null)[]; rowHashes: (string | null)[] }, keyOf: (row: string[]) => string) {
+function keyedRows(
+  entries: { rows: string[][]; rowKeys: (string | null)[]; rowHashes: (string | null)[] },
+  keyOf: (row: string[]) => string,
+) {
   const counts = new Map<string, number>();
   const out = new Map<string, string[]>();
   const hashes = new Map<string, string | null>();
@@ -197,9 +218,13 @@ function alignGroups(
     return rowKeys.map((rowKeyName) => {
       const left = leftRows.out.get(rowKeyName);
       const right = rightRows.out.get(rowKeyName);
-      const meta: JoinMeta | undefined = left || right
-        ? { leftHash: leftRows.hashes.get(rowKeyName) ?? null, rightHash: rightRows.hashes.get(rowKeyName) ?? null }
-        : undefined;
+      const meta: JoinMeta | undefined =
+        left || right
+          ? {
+              leftHash: leftRows.hashes.get(rowKeyName) ?? null,
+              rightHash: rightRows.hashes.get(rowKeyName) ?? null,
+            }
+          : undefined;
       return join(left, right, meta);
     });
   });
@@ -286,22 +311,53 @@ function notes(left: SavedBoard | undefined, right: SavedBoard | undefined, widt
   return lines;
 }
 
-function renderGames(left: SavedBoard | undefined, right: SavedBoard | undefined, jev: SavedSlate, tail: SavedSlate, width: number) {
+function renderGames(
+  left: SavedBoard | undefined,
+  right: SavedBoard | undefined,
+  jev: SavedSlate,
+  tail: SavedSlate,
+  width: number,
+) {
   const dated = rowsHaveDate(left?.groups ?? []) || rowsHaveDate(right?.groups ?? []);
   const shared = sharedKeys(left, right);
-  const groups = alignGroups(left?.groups ?? [], right?.groups ?? [], shared.left, shared.right, gameRowKey, (a, b, meta) => gameJoin(a, b, dated, meta));
+  const groups = alignGroups(
+    left?.groups ?? [],
+    right?.groups ?? [],
+    shared.left,
+    shared.right,
+    gameRowKey,
+    (a, b, meta) => gameJoin(a, b, dated, meta),
+  );
   const ticketSides = ticketShared(left, right);
   // Each ticket group holds exactly one row, so the row key is constant: the
   // group's shared leg-event-id key does the matching (R14).
-  const tickets = alignGroups(left?.ticketGroups ?? [], right?.ticketGroups ?? [], ticketSides.left, ticketSides.right, () => 'ticket', ticketJoin);
+  const tickets = alignGroups(
+    left?.ticketGroups ?? [],
+    right?.ticketGroups ?? [],
+    ticketSides.left,
+    ticketSides.right,
+    () => 'ticket',
+    ticketJoin,
+  );
   const calls = agreeCounts(groups, dated ? 6 : 5);
   const lines = [
     ...wrapParagraph(left?.title || right?.title || 'Games', width),
     '',
-    ...wrapParagraph(`${stamp(jev, 'jev')} · ${stamp(tail, 'tail-jev')}. ${agreeSentence(calls.agreed, calls.disagreed)}`, width),
+    ...wrapParagraph(
+      `${stamp(jev, 'jev')} · ${stamp(tail, 'tail-jev')}. ${agreeSentence(calls.agreed, calls.disagreed)}`,
+      width,
+    ),
     '',
   ];
-  if (groups.length) lines.push(...renderTable(dated ? gameHeadersDated : gameHeaders, groups, [...(dated ? gameAlignsDated : gameAligns)], width));
+  if (groups.length)
+    lines.push(
+      ...renderTable(
+        dated ? gameHeadersDated : gameHeaders,
+        groups,
+        [...(dated ? gameAlignsDated : gameAligns)],
+        width,
+      ),
+    );
   lines.push(...notes(left, right, width));
   if (tickets.length) {
     lines.push('', ...renderTable(ticketHeaders, tickets, ['right', 'right', 'left', 'left', 'left'], width));
@@ -312,7 +368,14 @@ function renderGames(left: SavedBoard | undefined, right: SavedBoard | undefined
 function renderProps(left: SavedBoard | undefined, right: SavedBoard | undefined, width: number) {
   const dated = rowsHaveDate(left?.groups ?? []) || rowsHaveDate(right?.groups ?? []);
   const shared = sharedKeys(left, right);
-  const groups = alignGroups(left?.groups ?? [], right?.groups ?? [], shared.left, shared.right, propRowKey, (a, b, meta) => gameJoin(a, b, dated, meta));
+  const groups = alignGroups(
+    left?.groups ?? [],
+    right?.groups ?? [],
+    shared.left,
+    shared.right,
+    propRowKey,
+    (a, b, meta) => gameJoin(a, b, dated, meta),
+  );
   const calls = agreeCounts(groups, dated ? 6 : 5);
   const title = left?.title || right?.title || 'Player props';
   const lines = [
@@ -321,24 +384,45 @@ function renderProps(left: SavedBoard | undefined, right: SavedBoard | undefined
     ...wrapParagraph(agreeSentence(calls.agreed, calls.disagreed), width),
     '',
   ];
-  if (groups.length) lines.push(...renderTable(dated ? propHeadersDated : propHeaders, groups, [...(dated ? propAlignsDated : propAligns)], width));
+  if (groups.length)
+    lines.push(
+      ...renderTable(
+        dated ? propHeadersDated : propHeaders,
+        groups,
+        [...(dated ? propAlignsDated : propAligns)],
+        width,
+      ),
+    );
   lines.push(...notes(left, right, width));
   return lines;
 }
 
-function leaguePages(left: SavedLeague | undefined, right: SavedLeague | undefined, jev: SavedSlate, tail: SavedSlate): ScreenPage {
+function leaguePages(
+  left: SavedLeague | undefined,
+  right: SavedLeague | undefined,
+  jev: SavedSlate,
+  tail: SavedSlate,
+): ScreenPage {
   const label = left?.label ?? right?.label ?? 'League';
   return {
     label,
     short: left?.short ?? right?.short,
     children: [
-      { label: 'Games', render: (width) => renderGames(left?.games, right?.games, jev, tail, width) },
+      {
+        label: 'Games',
+        render: (width) => renderGames(left?.games, right?.games, jev, tail, width),
+      },
       { label: 'Props', render: (width) => renderProps(left?.props, right?.props, width) },
     ],
   };
 }
 
-function boardPages(left: SavedSport | undefined, right: SavedSport | undefined, jev: SavedSlate, tail: SavedSlate): ScreenPage[] {
+function boardPages(
+  left: SavedSport | undefined,
+  right: SavedSport | undefined,
+  jev: SavedSlate,
+  tail: SavedSlate,
+): ScreenPage[] {
   return [
     { label: 'Games', render: (width) => renderGames(left?.games, right?.games, jev, tail, width) },
     { label: 'Props', render: (width) => renderProps(left?.props, right?.props, width) },
@@ -356,9 +440,10 @@ function ordered<T extends { label: string }>(left: T[] | undefined, right: T[] 
 
 export function comparisonPages(jev: SavedSlate, tail: SavedSlate): ScreenPage[] {
   return ordered(sportsOf(jev), sportsOf(tail)).map(({ label, left, right }) => {
-    const leagues = left?.leagues?.length || right?.leagues?.length
-      ? ordered(left?.leagues, right?.leagues).map((pair) => leaguePages(pair.left, pair.right, jev, tail))
-      : boardPages(left, right, jev, tail);
+    const leagues =
+      left?.leagues?.length || right?.leagues?.length
+        ? ordered(left?.leagues, right?.leagues).map((pair) => leaguePages(pair.left, pair.right, jev, tail))
+        : boardPages(left, right, jev, tail);
     return { label, short: sportShort[label], children: leagues };
   });
 }

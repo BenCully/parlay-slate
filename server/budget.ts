@@ -30,7 +30,10 @@ export async function directoryBytes(dir: string, stopAt: number): Promise<numbe
   return total;
 }
 
-export async function savedDataBytes(paths: Pick<DataPaths, 'oddsCache' | 'espnCache' | 'runs'>, stopAt = DATA_BUDGET_BYTES) {
+export async function savedDataBytes(
+  paths: Pick<DataPaths, 'oddsCache' | 'espnCache' | 'runs'>,
+  stopAt = DATA_BUDGET_BYTES,
+) {
   let total = 0;
   for (const dir of [paths.oddsCache, paths.espnCache, join(paths.runs, 'parlay-intelligence')]) {
     total += await directoryBytes(dir, Math.max(0, stopAt - total));

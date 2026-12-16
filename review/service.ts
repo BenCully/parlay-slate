@@ -10,7 +10,18 @@ import { statFor, type PlayerStatLine } from './prop-stats.js';
 import { refreshRun } from './analytics/facts.js';
 import { regenerateLayerA } from './diagnostics.js';
 import { gradeableSummary } from './repo/legs.js';
-import { appendHistory, eventsForDay, getEvent, getOutcome, setLegEvent, setSummary, upsertAutoOutcome, upsertEvent, writeManualOutcome, type StoredEvent } from './repo/outcomes.js';
+import {
+  appendHistory,
+  eventsForDay,
+  getEvent,
+  getOutcome,
+  setLegEvent,
+  setSummary,
+  upsertAutoOutcome,
+  upsertEvent,
+  writeManualOutcome,
+  type StoredEvent,
+} from './repo/outcomes.js';
 import { setGradeState } from './repo/runs.js';
 import { settleTicket, type TicketOneLegRule } from './settle.js';
 import { stampIso } from './time.js';
@@ -18,7 +29,13 @@ import { envIs } from '../core/env.js';
 
 const HOUR = 60 * 60 * 1000;
 
-export type FetchResult = { checked: number; settled: number; stillPending: number; unmatched: number; errors: string[] };
+export type FetchResult = {
+  checked: number;
+  settled: number;
+  stillPending: number;
+  unmatched: number;
+  errors: string[];
+};
 
 type OpenLeg = {
   leg_id: string;
@@ -49,7 +66,13 @@ const ATTEMPT_CAP = 8;
 export async function fetchOutcomes(
   db: ReviewDb,
   provider: OutcomeProvider,
-  options: { runId?: string | null; since?: string | null; until?: string | null; manual?: boolean; signal?: AbortSignal } = {},
+  options: {
+    runId?: string | null;
+    since?: string | null;
+    until?: string | null;
+    manual?: boolean;
+    signal?: AbortSignal;
+  } = {},
 ): Promise<FetchResult> {
   const signal = options.signal ?? new AbortController().signal;
   const manual = options.manual === true;
@@ -109,12 +132,20 @@ export async function fetchOutcomes(
   return { checked: legs.length, settled, stillPending: pending, unmatched, errors };
 }
 
-async function gradeOpenLeg(db: ReviewDb, provider: OutcomeProvider, leg: OpenLeg, signal: AbortSignal): Promise<GradeName> {
+async function gradeOpenLeg(
+  db: ReviewDb,
+  provider: OutcomeProvider,
+  leg: OpenLeg,
+  signal: AbortSignal,
+): Promise<GradeName> {
   const event = await eventFor(db, leg);
   const existing = getOutcome(db, leg.leg_id);
   if (!event) {
     if (!existing) writePending(db, leg, null, null);
-    return existing?.result === 'win' || existing?.result === 'loss' || existing?.result === 'push' || existing?.result === 'void'
+    return existing?.result === 'win' ||
+      existing?.result === 'loss' ||
+      existing?.result === 'push' ||
+      existing?.result === 'void'
       ? existing.result
       : 'pending';
   }
@@ -137,7 +168,7 @@ async function gradeOpenLeg(db: ReviewDb, provider: OutcomeProvider, leg: OpenLe
     state: event.state as GradeInput['state'],
     completed: event.completed === 1,
     statusName: event.status_name,
-    periods: event.periods_json ? JSON.parse(event.periods_json) as GradeInput['periods'] : null,
+    periods: event.periods_json ? (JSON.parse(event.periods_json) as GradeInput['periods']) : null,
     teamIsHome: isHome,
     stat: prop?.value ?? null,
     played: prop ? prop.played : null,
@@ -195,7 +226,7 @@ async function eventFor(db: ReviewDb, leg: OpenLeg) {
     const cached = getEvent(db, leg.espn_event_id);
     if (cached) return cached;
   }
-  const pool = neighborDays(leg.kickoff).flatMap((day) => leg.odds_key ? eventsForDay(db, leg.odds_key, day) : []);
+  const pool = neighborDays(leg.kickoff).flatMap((day) => (leg.odds_key ? eventsForDay(db, leg.odds_key, day) : []));
   const hit = matchLeg(candidate(leg), pool.map(storedToResult));
   if (!hit.event) return null;
   setLegEvent(db, leg.leg_id, hit.event.espnEventId);
@@ -203,7 +234,13 @@ async function eventFor(db: ReviewDb, leg: OpenLeg) {
   return getEvent(db, hit.event.espnEventId) ?? null;
 }
 
-async function propStat(db: ReviewDb, provider: OutcomeProvider, leg: OpenLeg, event: StoredEvent, signal: AbortSignal) {
+async function propStat(
+  db: ReviewDb,
+  provider: OutcomeProvider,
+  leg: OpenLeg,
+  event: StoredEvent,
+  signal: AbortSignal,
+) {
   if (leg.market !== 'prop' || !leg.player) return null;
   let lines: PlayerStatLine[] = [];
   if (event.summary_json) lines = JSON.parse(event.summary_json) as PlayerStatLine[];
@@ -225,7 +262,13 @@ function driverOf(event: StoredEvent, team: string) {
   const raw = event.summary_json;
   if (!raw) return null;
   try {
-    const parsed = JSON.parse(raw) as { finishOrder?: { driver: string; position: number | null; status: 'finished' | 'dnf' | 'dsq' | 'dns' }[] };
+    const parsed = JSON.parse(raw) as {
+      finishOrder?: {
+        driver: string;
+        position: number | null;
+        status: 'finished' | 'dnf' | 'dsq' | 'dns';
+      }[];
+    };
     const row = parsed.finishOrder?.find((item) => item.driver.toLowerCase() === team.toLowerCase());
     return row ?? null;
   } catch {
@@ -276,7 +319,7 @@ function storedToResult(row: StoredEvent): EventResult {
     completed: row.completed === 1,
     home: { espnId: row.home_espn_id, name: row.home_name ?? '', score: row.home_score },
     away: { espnId: row.away_espn_id, name: row.away_name ?? '', score: row.away_score },
-    periods: row.periods_json ? JSON.parse(row.periods_json) as EventResult['periods'] : null,
+    periods: row.periods_json ? (JSON.parse(row.periods_json) as EventResult['periods']) : null,
     ...(finishOrder ? { finishOrder } : {}),
   };
 }
@@ -327,7 +370,13 @@ function neighborDays(kickoff: string) {
   });
 }
 
-function openLegs(db: ReviewDb, runId: string | null, since: string | null, until: string | null, respectAttempts: boolean) {
+function openLegs(
+  db: ReviewDb,
+  runId: string | null,
+  since: string | null,
+  until: string | null,
+  respectAttempts: boolean,
+) {
   return db.all<OpenLeg>(
     `SELECT l.leg_id, l.run_id, l.decision_id, l.sport, l.league, l.odds_key, l.event_id, l.espn_event_id,
             l.kickoff, l.team, l.opponent, l.team_espn_id, l.opponent_espn_id, l.market, l.market_key,
@@ -351,7 +400,11 @@ export function settleRun(db: ReviewDb, runId: string, rule: TicketOneLegRule = 
   );
   const now = stampIso();
   for (const parlay of parlays) {
-    const legs = db.all<{ leg_id: string | null; result: GradeName | null; american_price: number | null }>(
+    const legs = db.all<{
+      leg_id: string | null;
+      result: GradeName | null;
+      american_price: number | null;
+    }>(
       `SELECT pl.leg_id, o.result, pl.american_price
        FROM parlay_legs pl
        LEFT JOIN leg_outcomes o ON o.leg_id = pl.leg_id
@@ -359,11 +412,15 @@ export function settleRun(db: ReviewDb, runId: string, rule: TicketOneLegRule = 
        ORDER BY pl.position`,
       [parlay.parlay_id],
     );
-    const settled = settleTicket(legs.map((leg, index) => ({
-      id: leg.leg_id ?? `missing-${index}`,
-      result: leg.result ?? 'pending',
-      american: leg.american_price,
-    })), parlay.stake_units, rule);
+    const settled = settleTicket(
+      legs.map((leg, index) => ({
+        id: leg.leg_id ?? `missing-${index}`,
+        result: leg.result ?? 'pending',
+        american: leg.american_price,
+      })),
+      parlay.stake_units,
+      rule,
+    );
     db.run(
       `INSERT INTO parlay_outcomes (
         parlay_id, result, legs_won, legs_lost, legs_pushed, legs_void, legs_pending, effective_leg_count,
@@ -376,9 +433,20 @@ export function settleRun(db: ReviewDb, runId: string, rule: TicketOneLegRule = 
         settled_american = excluded.settled_american, net_units = excluded.net_units,
         near_miss = excluded.near_miss, busting_leg_id = excluded.busting_leg_id, updated_at = excluded.updated_at`,
       [
-        parlay.parlay_id, settled.result, settled.legsWon, settled.legsLost, settled.legsPushed, settled.legsVoid,
-        settled.legsPending, settled.effectiveLegCount, settled.settledDecimal, settled.settledAmerican,
-        settled.netUnits, settled.nearMiss ? 1 : 0, settled.bustingLegId, now,
+        parlay.parlay_id,
+        settled.result,
+        settled.legsWon,
+        settled.legsLost,
+        settled.legsPushed,
+        settled.legsVoid,
+        settled.legsPending,
+        settled.effectiveLegCount,
+        settled.settledDecimal,
+        settled.settledAmerican,
+        settled.netUnits,
+        settled.nearMiss ? 1 : 0,
+        settled.bustingLegId,
+        now,
       ],
     );
   }
@@ -388,21 +456,27 @@ export function refreshGrade(db: ReviewDb, runId: string) {
   const summary = gradeableSummary(db, runId);
   const gradeable = Number(summary?.gradeable ?? 0);
   const settled = Number(summary?.settled ?? 0);
-  const state = gradeable === 0 ? 'not-gradeable' : settled === 0 ? 'ungraded' : settled >= gradeable ? 'graded' : 'partial';
+  const state =
+    gradeable === 0 ? 'not-gradeable' : settled === 0 ? 'ungraded' : settled >= gradeable ? 'graded' : 'partial';
   setGradeState(db, runId, state, state === 'graded' ? stampIso() : null, stampIso());
 }
 
-export function overrideLeg(db: ReviewDb, input: {
-  legId: string;
-  result: 'win' | 'loss' | 'push' | 'void';
-  note: string;
-  actualValue?: number | null;
-  actualText?: string | null;
-  actor?: string | null;
-}) {
+export function overrideLeg(
+  db: ReviewDb,
+  input: {
+    legId: string;
+    result: 'win' | 'loss' | 'push' | 'void';
+    note: string;
+    actualValue?: number | null;
+    actualText?: string | null;
+    actor?: string | null;
+  },
+) {
   const note = input.note.trim();
   if (note.length < 1 || note.length > 400) throw new Error('A note is required.');
-  const leg = db.get<{ leg_id: string; run_id: string }>('SELECT leg_id, run_id FROM predicted_legs WHERE leg_id = ?', [input.legId]);
+  const leg = db.get<{ leg_id: string; run_id: string }>('SELECT leg_id, run_id FROM predicted_legs WHERE leg_id = ?', [
+    input.legId,
+  ]);
   if (!leg) throw new Error('LEG_NOT_FOUND');
   const existing = getOutcome(db, input.legId);
   const now = stampIso();
@@ -433,7 +507,9 @@ export function overrideLeg(db: ReviewDb, input: {
 }
 
 export function clearOverride(db: ReviewDb, legId: string, actor = 'local') {
-  const leg = db.get<{ leg_id: string; run_id: string }>('SELECT leg_id, run_id FROM predicted_legs WHERE leg_id = ?', [legId]);
+  const leg = db.get<{ leg_id: string; run_id: string }>('SELECT leg_id, run_id FROM predicted_legs WHERE leg_id = ?', [
+    legId,
+  ]);
   if (!leg) throw new Error('LEG_NOT_FOUND');
   const existing = getOutcome(db, legId);
   const now = stampIso();
@@ -474,7 +550,9 @@ export function clearOverride(db: ReviewDb, legId: string, actor = 'local') {
 }
 
 export function manualMatch(db: ReviewDb, legId: string, espnEventId: string, actor = 'local') {
-  const leg = db.get<{ leg_id: string; run_id: string }>('SELECT leg_id, run_id FROM predicted_legs WHERE leg_id = ?', [legId]);
+  const leg = db.get<{ leg_id: string; run_id: string }>('SELECT leg_id, run_id FROM predicted_legs WHERE leg_id = ?', [
+    legId,
+  ]);
   if (!leg) throw new Error('LEG_NOT_FOUND');
   const event = getEvent(db, espnEventId);
   if (!event) throw new Error('EVENT_NOT_FOUND');
@@ -516,10 +594,13 @@ export function kickoffDue(kickoff: string, now = Date.now()) {
 
 export function startOutcomeAutoFetch(options: { paths: DataPaths; activeRun?: () => boolean; intervalMs?: number }) {
   if (envIs('PARLAY_REVIEW_AUTOFETCH', '0')) return () => {};
-  const timer = setInterval(() => {
-    if (options.activeRun?.()) return;
-    void fetchDue(options.paths);
-  }, options.intervalMs ?? 30 * 60 * 1000);
+  const timer = setInterval(
+    () => {
+      if (options.activeRun?.()) return;
+      void fetchDue(options.paths);
+    },
+    options.intervalMs ?? 30 * 60 * 1000,
+  );
   timer.unref();
   return () => clearInterval(timer);
 }

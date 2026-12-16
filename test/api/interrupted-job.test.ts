@@ -23,7 +23,14 @@ test('a stale running job is interrupted and the history slate stops saying runn
   const job = {
     id: RUN_ID,
     status: 'running',
-    request: { day: '2026-12-01', model: 'jev', source: 'books', includeProps: true, fresh: false, scope: 'all' },
+    request: {
+      day: '2026-12-01',
+      model: 'jev',
+      source: 'books',
+      includeProps: true,
+      fresh: false,
+      scope: 'all',
+    },
     createdAt: '2026-12-01T15:00:00Z',
     startedAt: '2026-12-01T15:00:00Z',
     finishedAt: null,
@@ -56,18 +63,30 @@ test('a stale running job is interrupted and the history slate stops saying runn
     warnings: [],
   };
   await writeFile(join(root, 'runs', 'history', RUN_ID, 'slate.json'), JSON.stringify(slate));
-  await writeFile(join(root, 'runs', 'history', RUN_ID, 'manifest.json'), JSON.stringify({ runId: RUN_ID, status: 'running', startedAt: '2026-12-01T15:00:00Z' }));
+  await writeFile(
+    join(root, 'runs', 'history', RUN_ID, 'manifest.json'),
+    JSON.stringify({ runId: RUN_ID, status: 'running', startedAt: '2026-12-01T15:00:00Z' }),
+  );
   try {
     const app = await createApp({ dataRoot: root, engine: 'fake', heartbeatMs: 1000 });
-    const stored = JSON.parse(await readFile(join(root, 'runs', 'web', 'jobs', `${RUN_ID}.json`), 'utf8')) as { status: string };
+    const stored = JSON.parse(await readFile(join(root, 'runs', 'web', 'jobs', `${RUN_ID}.json`), 'utf8')) as {
+      status: string;
+    };
     assert.equal(stored.status, 'interrupted');
-    const saved = JSON.parse(await readFile(join(root, 'runs', 'history', RUN_ID, 'slate.json'), 'utf8')) as { status: string };
+    const saved = JSON.parse(await readFile(join(root, 'runs', 'history', RUN_ID, 'slate.json'), 'utf8')) as {
+      status: string;
+    };
     assert.equal(saved.status, 'interrupted');
-    const manifest = JSON.parse(await readFile(join(root, 'runs', 'history', RUN_ID, 'manifest.json'), 'utf8')) as { status: string };
+    const manifest = JSON.parse(await readFile(join(root, 'runs', 'history', RUN_ID, 'manifest.json'), 'utf8')) as {
+      status: string;
+    };
     assert.equal(manifest.status, 'interrupted');
     // The terminal event is appended asynchronously beside the shutdown path.
     await new Promise((resolve) => setTimeout(resolve, 100));
-    const events = JSON.parse(await readFile(join(root, 'runs', 'web', 'events', `${RUN_ID}.json`), 'utf8')) as { terminal: boolean; stage: string }[];
+    const events = JSON.parse(await readFile(join(root, 'runs', 'web', 'events', `${RUN_ID}.json`), 'utf8')) as {
+      terminal: boolean;
+      stage: string;
+    }[];
     assert.equal(events.at(-1)?.terminal, true);
     await app.close();
   } finally {

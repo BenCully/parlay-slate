@@ -24,14 +24,22 @@ function savedAtOf(body: string) {
 export function archiveStamp(iso: string) {
   const parsed = Date.parse(iso);
   const source = Number.isFinite(parsed) ? new Date(parsed) : new Date();
-  return source.toISOString().replace(/\.\d{3}Z$/, 'Z').replace(/:/g, '');
+  return source
+    .toISOString()
+    .replace(/\.\d{3}Z$/, 'Z')
+    .replace(/:/g, '');
 }
 
 /**
  * Write snapshots/<label>-<model>.json.
  * When that file already exists and the new body differs, the old body is kept under snapshots/archive/.
  */
-export async function saveDecisionSnapshot(dir: string, label: string, model: string, saved: unknown): Promise<{ path: string; archived?: string }> {
+export async function saveDecisionSnapshot(
+  dir: string,
+  label: string,
+  model: string,
+  saved: unknown,
+): Promise<{ path: string; archived?: string }> {
   const fileName = `${label}-${model}.json`;
   const body = `${JSON.stringify(saved, null, 2)}\n`;
   await mkdir(dir, { recursive: true });

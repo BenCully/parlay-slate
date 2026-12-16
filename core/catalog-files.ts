@@ -57,7 +57,10 @@ export function runIdOf(slate: SavedSlate, relativePath: string, content: string
   return fileId(relativePath, content);
 }
 
-export function betterEntry(candidate: { invalid?: boolean; savedAt: string | null }, current: { invalid?: boolean; savedAt: string | null }) {
+export function betterEntry(
+  candidate: { invalid?: boolean; savedAt: string | null },
+  current: { invalid?: boolean; savedAt: string | null },
+) {
   if (Boolean(candidate.invalid) !== Boolean(current.invalid)) return !candidate.invalid;
   return (candidate.savedAt ?? '') > (current.savedAt ?? '');
 }
@@ -66,8 +69,8 @@ export function betterEntry(candidate: { invalid?: boolean; savedAt: string | nu
 export async function listSlateFiles(root: string, history: string, snapshots: string) {
   const files = [
     'runs/last-run.json',
-    ...await jsonFiles(root, history, true).then((rows) => rows.filter((row) => row.endsWith('/slate.json'))),
-    ...await jsonFiles(root, snapshots, true),
+    ...(await jsonFiles(root, history, true).then((rows) => rows.filter((row) => row.endsWith('/slate.json')))),
+    ...(await jsonFiles(root, snapshots, true)),
   ];
   return files;
 }
@@ -91,7 +94,7 @@ async function jsonFiles(root: string, dir: string, nested = false) {
     }
     if (info.isSymbolicLink()) continue;
     if (info.isDirectory() && nested) {
-      found.push(...await jsonFiles(root, abs, false));
+      found.push(...(await jsonFiles(root, abs, false)));
       continue;
     }
     if (info.isFile() && name.endsWith('.json')) found.push(relative(root, abs));

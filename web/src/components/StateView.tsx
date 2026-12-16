@@ -23,12 +23,7 @@ export function StateView({
   const Title = heading === 'p' ? 'p' : heading;
   const hasCopy = body != null || children != null;
   return (
-    <section
-      className={styles.panel}
-      data-pane=""
-      data-state-kind={kind}
-      role={kind === 'error' ? 'alert' : undefined}
-    >
+    <section className={styles.panel} data-pane="" data-state-kind={kind} role={kind === 'error' ? 'alert' : undefined}>
       {icon ? <div className={styles.icon}>{icon}</div> : null}
       <Title className={heading === 'p' ? styles.quiet : styles.title}>{title}</Title>
       {hasCopy ? (

@@ -5,7 +5,8 @@ import { linkedTimeout, rethrowIfStopped } from '../core/progress.js';
 // A network failure before any response is retried once. A priced response is not retried.
 // Errors name the book and the status. They do not include the request URL.
 
-export const BROWSER = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+export const BROWSER =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 export const DIRECT_TIMEOUT_MS = 30_000;
 
 export class BookError extends Error {
@@ -27,7 +28,10 @@ export function americanPrice(raw: unknown): number | null {
   let value: number | null = null;
   if (typeof raw === 'number' && Number.isFinite(raw)) value = raw;
   if (typeof raw === 'string') {
-    const text = raw.trim().replace(/\u2212/g, '-').replace(/^\+/, '');
+    const text = raw
+      .trim()
+      .replace(/\u2212/g, '-')
+      .replace(/^\+/, '');
     if (text && text !== '-') {
       const parsed = Number(text);
       if (Number.isFinite(parsed)) value = parsed;
@@ -80,14 +84,19 @@ async function once(url: string, headers: Record<string, string>, book: string, 
   }
   if (!res.ok) throw new BookError(book, res.status, true);
   try {
-    return await res.json() as unknown;
+    return (await res.json()) as unknown;
   } catch {
     throw new BookError(book, res.status, true);
   }
 }
 
 /** JSON request. One retry when the network fails before a response. The error is the book and the status. */
-export async function fetchJson(url: string, headers: Record<string, string>, book: string, init?: JsonInit): Promise<unknown> {
+export async function fetchJson(
+  url: string,
+  headers: Record<string, string>,
+  book: string,
+  init?: JsonInit,
+): Promise<unknown> {
   try {
     return await once(url, headers, book, init);
   } catch (error) {

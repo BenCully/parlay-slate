@@ -7,7 +7,17 @@ import { basename, join } from 'node:path';
 import { test } from 'node:test';
 
 const root = new URL('..', import.meta.url).pathname;
-const SKIP = new Set(['node_modules', '.git', 'build', 'runs', 'snapshots', 'odds-cache', 'espn-cache', 'local-scratch', 'test-results']);
+const SKIP = new Set([
+  'node_modules',
+  '.git',
+  'build',
+  'runs',
+  'snapshots',
+  'odds-cache',
+  'espn-cache',
+  'local-scratch',
+  'test-results',
+]);
 const TEXT = /\.(md|ts|tsx|json|yml|yaml)$/;
 
 function walk(dir: string, out: string[] = []): string[] {

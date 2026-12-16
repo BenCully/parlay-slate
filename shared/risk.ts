@@ -82,7 +82,8 @@ export function assertPolicyWithinBounds(p: GatePolicy): GatePolicy {
   if (!within(p.verifyMin, b.verifyMin)) bad.push('verifyMin');
   if (!Number.isInteger(p.rerankTopK) || !within(p.rerankTopK, b.rerankTopK)) bad.push('rerankTopK');
   if (!Number.isInteger(p.maxTickets) || !within(p.maxTickets, b.maxTickets)) bad.push('maxTickets');
-  if (!Number.isInteger(p.propMinSampleGames) || !within(p.propMinSampleGames, b.propMinSampleGames)) bad.push('propMinSampleGames');
+  if (!Number.isInteger(p.propMinSampleGames) || !within(p.propMinSampleGames, b.propMinSampleGames))
+    bad.push('propMinSampleGames');
   const s = p.ticketSizes;
   const expected = ticketSizesFor(p.riskPct);
   if (!Array.isArray(s) || s.length !== expected.length || s.some((n, i) => n !== expected[i])) bad.push('ticketSizes');

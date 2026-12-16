@@ -19,13 +19,22 @@ const entry = (id: string): CatalogEntry => ({
 test('paging starts the next page after the cursor instead of past it', () => {
   const entries = ['run_aaaa0001', 'run_aaaa0002', 'run_aaaa0003', 'run_aaaa0004', 'run_aaaa0005'].map(entry);
   const first = pageRuns(entries, null, 2);
-  assert.deepEqual(first.runs?.map((run) => run.id), ['run_aaaa0001', 'run_aaaa0002']);
+  assert.deepEqual(
+    first.runs?.map((run) => run.id),
+    ['run_aaaa0001', 'run_aaaa0002'],
+  );
   assert.equal(first.nextCursor, 'run_aaaa0002');
   const second = pageRuns(entries, 'run_aaaa0002', 2);
-  assert.deepEqual(second.runs?.map((run) => run.id), ['run_aaaa0003', 'run_aaaa0004']);
+  assert.deepEqual(
+    second.runs?.map((run) => run.id),
+    ['run_aaaa0003', 'run_aaaa0004'],
+  );
   assert.equal(second.nextCursor, 'run_aaaa0004');
   const third = pageRuns(entries, 'run_aaaa0004', 2);
-  assert.deepEqual(third.runs?.map((run) => run.id), ['run_aaaa0005']);
+  assert.deepEqual(
+    third.runs?.map((run) => run.id),
+    ['run_aaaa0005'],
+  );
   assert.equal(third.nextCursor, null);
   const past = pageRuns(entries, 'run_aaaa0005', 2);
   assert.deepEqual(past.runs, []);
@@ -63,11 +72,10 @@ test('listCatalog repeats equal summaries in savedAt order', async () => {
   try {
     const paths = resolveDataPaths(root);
     const first = await listCatalog(paths);
-    assert.deepEqual(first.map((entry) => entry.savedAt), [
-      '2026-11-15T19:00:00.000Z',
-      '2026-11-15T18:00:00.000Z',
-      '2026-11-15T17:00:00.000Z',
-    ]);
+    assert.deepEqual(
+      first.map((entry) => entry.savedAt),
+      ['2026-11-15T19:00:00.000Z', '2026-11-15T18:00:00.000Z', '2026-11-15T17:00:00.000Z'],
+    );
     const second = await listCatalog(paths);
     assert.deepEqual(second, first);
     // Same object, not a re-parsed copy: the stat hit reused the entry.
@@ -131,7 +139,9 @@ test('listCatalog flags an invalid file on every call until it is fixed', async 
 
 test('listCatalog recomputes quoteAge on a cache hit instead of freezing it', async () => {
   const root = await catalogRoot({
-    'runs/last-run.json': slateJson('2026-11-15T18:00:00.000Z', { oddsAt: '2026-11-15T18:00:00.000Z' }),
+    'runs/last-run.json': slateJson('2026-11-15T18:00:00.000Z', {
+      oddsAt: '2026-11-15T18:00:00.000Z',
+    }),
   });
   const realNow = Date.now;
   try {
@@ -150,7 +160,12 @@ test('listCatalog recomputes quoteAge on a cache hit instead of freezing it', as
   }
 });
 
-function decision(id: string, market: string, action: string, usage?: { inputTokens: number | null; outputTokens: number | null } | null) {
+function decision(
+  id: string,
+  market: string,
+  action: string,
+  usage?: { inputTokens: number | null; outputTokens: number | null } | null,
+) {
   return {
     id,
     eventId: `evt-${id}`,
@@ -188,44 +203,52 @@ test('listCatalog aggregates per-decision usage and attaches slate counts', asyn
     oddsSource: 'books',
     title: 'Games',
     groups: [],
-    sports: [{
-      label: 'Football',
-      leagues: [{
-        label: 'NFL',
-        short: 'NFL',
-        games: {
-          title: 'Games',
-          groups: [],
-          decisions: [
-            decision('d1', 'moneyline', 'take', { inputTokens: 100, outputTokens: 40 }),
-            decision('d2', 'spread', 'lean', { inputTokens: 50, outputTokens: null }),
-            decision('d3', 'total', 'pass', { inputTokens: null, outputTokens: 25 }),
-            decision('d5', 'moneyline', 'dropped', null),
-            decision('d6', 'spread', 'no-call'),
-          ],
-          tickets: [{
-            id: 'ticket-1',
-            legs: [{
-              decisionId: 'd1',
-              eventId: 'evt-d1',
-              team: 'Chiefs',
-              book: 'FanDuel',
-              americanPrice: -150,
-              kickoff: '2026-11-15T18:00:00.000Z',
-            }],
-            marketProduct: 0.6,
-            decimalProduct: 1.67,
-            assumptions: [],
-            comment: null,
-          }],
-        },
-        props: {
-          title: 'Props',
-          groups: [],
-          decisions: [decision('d4', 'prop', 'no-call', { inputTokens: null, outputTokens: null })],
-        },
-      }],
-    }],
+    sports: [
+      {
+        label: 'Football',
+        leagues: [
+          {
+            label: 'NFL',
+            short: 'NFL',
+            games: {
+              title: 'Games',
+              groups: [],
+              decisions: [
+                decision('d1', 'moneyline', 'take', { inputTokens: 100, outputTokens: 40 }),
+                decision('d2', 'spread', 'lean', { inputTokens: 50, outputTokens: null }),
+                decision('d3', 'total', 'pass', { inputTokens: null, outputTokens: 25 }),
+                decision('d5', 'moneyline', 'dropped', null),
+                decision('d6', 'spread', 'no-call'),
+              ],
+              tickets: [
+                {
+                  id: 'ticket-1',
+                  legs: [
+                    {
+                      decisionId: 'd1',
+                      eventId: 'evt-d1',
+                      team: 'Chiefs',
+                      book: 'FanDuel',
+                      americanPrice: -150,
+                      kickoff: '2026-11-15T18:00:00.000Z',
+                    },
+                  ],
+                  marketProduct: 0.6,
+                  decimalProduct: 1.67,
+                  assumptions: [],
+                  comment: null,
+                },
+              ],
+            },
+            props: {
+              title: 'Props',
+              groups: [],
+              decisions: [decision('d4', 'prop', 'no-call', { inputTokens: null, outputTokens: null })],
+            },
+          },
+        ],
+      },
+    ],
   };
   const inputOnly = {
     schemaVersion: 1,
@@ -235,23 +258,27 @@ test('listCatalog aggregates per-decision usage and attaches slate counts', asyn
     oddsSource: 'books',
     title: 'Games',
     groups: [],
-    sports: [{
-      label: 'Football',
-      leagues: [{
-        label: 'NFL',
-        short: 'NFL',
-        games: {
-          title: 'Games',
-          groups: [],
-          decisions: [decision('i1', 'moneyline', 'take', { inputTokens: 10, outputTokens: null })],
-        },
-        props: {
-          title: 'Props',
-          groups: [],
-          decisions: [decision('i2', 'prop', 'no-call', { inputTokens: null, outputTokens: null })],
-        },
-      }],
-    }],
+    sports: [
+      {
+        label: 'Football',
+        leagues: [
+          {
+            label: 'NFL',
+            short: 'NFL',
+            games: {
+              title: 'Games',
+              groups: [],
+              decisions: [decision('i1', 'moneyline', 'take', { inputTokens: 10, outputTokens: null })],
+            },
+            props: {
+              title: 'Props',
+              groups: [],
+              decisions: [decision('i2', 'prop', 'no-call', { inputTokens: null, outputTokens: null })],
+            },
+          },
+        ],
+      },
+    ],
   };
   const root = await catalogRoot({
     'runs/last-run.json': JSON.stringify(structured),
@@ -270,7 +297,13 @@ test('listCatalog aggregates per-decision usage and attaches slate counts', asyn
     assert.equal(main.summary.inputTokens, 150);
     assert.equal(main.summary.outputTokens, 65);
     assert.deepEqual(main.summary.counts, {
-      favorites: 2, take: 1, lean: 1, pass: 2, noCall: 2, tickets: 1, legacy: false,
+      favorites: 2,
+      take: 1,
+      lean: 1,
+      pass: 2,
+      noCall: 2,
+      tickets: 1,
+      legacy: false,
     });
     assert.deepEqual(main.summary.counts, slateDto(structured as unknown as SavedSlate, { runId: main.id }).counts);
 
@@ -281,7 +314,10 @@ test('listCatalog aggregates per-decision usage and attaches slate counts', asyn
     assert.equal(onlyInput.summary.usageKnown, true);
     assert.equal(onlyInput.summary.inputTokens, 10);
     assert.equal(onlyInput.summary.outputTokens, null);
-    assert.deepEqual(onlyInput.summary.counts, slateDto(inputOnly as unknown as SavedSlate, { runId: onlyInput.id }).counts);
+    assert.deepEqual(
+      onlyInput.summary.counts,
+      slateDto(inputOnly as unknown as SavedSlate, { runId: onlyInput.id }).counts,
+    );
 
     const legacy = byPath('snapshots/legacy.json');
     assert.ok(legacy);
@@ -289,7 +325,13 @@ test('listCatalog aggregates per-decision usage and attaches slate counts', asyn
     assert.equal(legacy.summary.inputTokens, null);
     assert.equal(legacy.summary.outputTokens, null);
     assert.deepEqual(legacy.summary.counts, {
-      favorites: null, take: null, lean: null, pass: null, noCall: null, tickets: null, legacy: true,
+      favorites: null,
+      take: null,
+      lean: null,
+      pass: null,
+      noCall: null,
+      tickets: null,
+      legacy: true,
     });
 
     const bad = byPath('snapshots/bad.json');

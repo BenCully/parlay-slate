@@ -1,6 +1,32 @@
-import type { AnalyzeSlipRequest, CapabilitiesDto, CompareDto, ParlayAnalysisDto, ParlayListDto, ParlayRecordDto, ParlaySlipDto, RunRequest, RunSummaryDto, SavedOddsDto, SlateDto } from '../../../shared/contracts.js';
-import type { AnalyticsBreakdownDto, AnalyticsFiltersDto, AnalyticsOverviewDto, AnalyticsSportDto, AnalyticsTrendDto } from '../../../shared/analytics-contracts.js';
-import type { FetchOutcomesResultDto, LegOutcomeDto, LessonDto, PostmortemDto, ReviewRunDto, ReviewRunListDto, WhatIfDto } from '../../../shared/review-contracts.js';
+import type {
+  AnalyzeSlipRequest,
+  CapabilitiesDto,
+  CompareDto,
+  ParlayAnalysisDto,
+  ParlayListDto,
+  ParlayRecordDto,
+  ParlaySlipDto,
+  RunRequest,
+  RunSummaryDto,
+  SavedOddsDto,
+  SlateDto,
+} from '../../../shared/contracts.js';
+import type {
+  AnalyticsBreakdownDto,
+  AnalyticsFiltersDto,
+  AnalyticsOverviewDto,
+  AnalyticsSportDto,
+  AnalyticsTrendDto,
+} from '../../../shared/analytics-contracts.js';
+import type {
+  FetchOutcomesResultDto,
+  LegOutcomeDto,
+  LessonDto,
+  PostmortemDto,
+  ReviewRunDto,
+  ReviewRunListDto,
+  WhatIfDto,
+} from '../../../shared/review-contracts.js';
 
 export class ApiError extends Error {
   status: number;
@@ -38,7 +64,7 @@ export async function signOut() {
     body: '{}',
   });
   if (!response.ok) return;
-  const body = await response.json() as { location?: string };
+  const body = (await response.json()) as { location?: string };
   if (body.location) window.location.assign(body.location);
 }
 
@@ -57,15 +83,23 @@ export function rotateSubmissionKey() {
 
 async function parse(response: Response) {
   const text = await response.text();
-  const body = text ? JSON.parse(text) as { code?: string; message?: string; runId?: string | null } : {};
+  const body = text ? (JSON.parse(text) as { code?: string; message?: string; runId?: string | null }) : {};
   if (!response.ok) {
-    throw new ApiError(response.status, body.code ?? 'INTERNAL', body.message ?? 'The request failed.', body.runId ?? null);
+    throw new ApiError(
+      response.status,
+      body.code ?? 'INTERNAL',
+      body.message ?? 'The request failed.',
+      body.runId ?? null,
+    );
   }
   return body;
 }
 
 export async function apiGet<T>(path: string): Promise<T> {
-  const response = await fetch(path, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+  const response = await fetch(path, {
+    headers: { Accept: 'application/json' },
+    credentials: 'same-origin',
+  });
   return parse(response) as Promise<T>;
 }
 
@@ -221,11 +255,15 @@ export function resetLegOutcome(legId: string) {
 }
 
 export function generateCritique(runId: string, provider: 'template' | 'jev' | 'tail-jev') {
-  return apiPost<ReviewRunDto['critiques'][number]>(`/api/v1/review/runs/${runId}/postmortem`, { provider });
+  return apiPost<ReviewRunDto['critiques'][number]>(`/api/v1/review/runs/${runId}/postmortem`, {
+    provider,
+  });
 }
 
 export function saveRunNotes(runId: string, notes: string) {
-  return apiPut<{ notes: string; updatedAt: string }>(`/api/v1/review/runs/${runId}/notes`, { notes });
+  return apiPut<{ notes: string; updatedAt: string }>(`/api/v1/review/runs/${runId}/notes`, {
+    notes,
+  });
 }
 
 export function reviewLessons() {
@@ -236,7 +274,15 @@ export function reviewPlaybook() {
   return apiGet<{ lessons: LessonDto[] }>('/api/v1/review/playbook');
 }
 
-export function createReviewLesson(body: { title: string; body: string; category: string; targetArea: string; scope?: Record<string, string>; runId?: string; origin?: string }) {
+export function createReviewLesson(body: {
+  title: string;
+  body: string;
+  category: string;
+  targetArea: string;
+  scope?: Record<string, string>;
+  runId?: string;
+  origin?: string;
+}) {
   return apiPost<LessonDto>('/api/v1/review/lessons', body);
 }
 
@@ -253,8 +299,23 @@ export function patchPostmortem(id: string, body: { humanNotes?: string | null; 
   return apiPatch<PostmortemDto>(`/api/v1/review/postmortems/${id}`, patch);
 }
 
-export function patchReviewLesson(id: string, body: { status?: LessonDto['status']; appliedRef?: string; title?: string; body?: string; scope?: Record<string, unknown> }) {
-  const patch: { status?: LessonDto['status']; appliedRef?: string; title?: string; body?: string; scope?: Record<string, unknown> } = {};
+export function patchReviewLesson(
+  id: string,
+  body: {
+    status?: LessonDto['status'];
+    appliedRef?: string;
+    title?: string;
+    body?: string;
+    scope?: Record<string, unknown>;
+  },
+) {
+  const patch: {
+    status?: LessonDto['status'];
+    appliedRef?: string;
+    title?: string;
+    body?: string;
+    scope?: Record<string, unknown>;
+  } = {};
   if (body.status != null) patch.status = body.status;
   if (body.appliedRef) patch.appliedRef = body.appliedRef;
   if (body.title != null) patch.title = body.title;
@@ -265,7 +326,14 @@ export function patchReviewLesson(id: string, body: { status?: LessonDto['status
 
 export type WhatIfBody = {
   rule:
-    | { type: 'exclude-slice'; sport?: string; league?: string; market?: string; impliedMin?: number; impliedMax?: number }
+    | {
+        type: 'exclude-slice';
+        sport?: string;
+        league?: string;
+        market?: string;
+        impliedMin?: number;
+        impliedMax?: number;
+      }
     | { type: 'min-confidence'; min: number }
     | { type: 'max-legs'; max: number }
     | { type: 'exclude-high-vig'; holdMin: number }
@@ -306,11 +374,37 @@ export function analyticsExportUrl(search: string) {
 }
 
 export function analyticsCalibration(search: string) {
-  return apiGet<{ model: { buckets: { key: string; n: number; meanP: number; hitRate: number | null; gap: number | null; lowSample: boolean }[] }; market: { buckets: { key: string; n: number; meanP: number; hitRate: number | null; gap: number | null; lowSample: boolean }[] } }>(`/api/v1/analytics/calibration?${search}`);
+  return apiGet<{
+    model: {
+      buckets: {
+        key: string;
+        n: number;
+        meanP: number;
+        hitRate: number | null;
+        gap: number | null;
+        lowSample: boolean;
+      }[];
+    };
+    market: {
+      buckets: {
+        key: string;
+        n: number;
+        meanP: number;
+        hitRate: number | null;
+        gap: number | null;
+        lowSample: boolean;
+      }[];
+    };
+  }>(`/api/v1/analytics/calibration?${search}`);
 }
 
 export function analyticsGate(search: string) {
-  return apiGet<{ banner: string; actions: AnalyticsOverviewDto['sports']; flipTakes: AnalyticsOverviewDto['sports'][number]; cutoffs: (AnalyticsOverviewDto['sports'][number] & { cutoff: number })[] }>(`/api/v1/analytics/gate-lens?${search}`);
+  return apiGet<{
+    banner: string;
+    actions: AnalyticsOverviewDto['sports'];
+    flipTakes: AnalyticsOverviewDto['sports'][number];
+    cutoffs: (AnalyticsOverviewDto['sports'][number] & { cutoff: number })[];
+  }>(`/api/v1/analytics/gate-lens?${search}`);
 }
 
 export async function deleteParlaySlip(slipId: string) {

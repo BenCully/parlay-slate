@@ -8,7 +8,22 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { assertNetworkAllowed, OfflineError } from '../core/network.js';
 
-const SRC_DIRS = ['core', 'decisions', 'espn', 'intelligence', 'odds', 'props', 'review', 'scripts', 'server', 'shared', 'slate', 'sports', 'ui', 'web/src'];
+const SRC_DIRS = [
+  'core',
+  'decisions',
+  'espn',
+  'intelligence',
+  'odds',
+  'props',
+  'review',
+  'scripts',
+  'server',
+  'shared',
+  'slate',
+  'sports',
+  'ui',
+  'web/src',
+];
 const PATTERNS: Record<string, Record<string, string>> = {
   'api.typesafe': {},
   'the-odds-api.com': {
@@ -82,8 +97,8 @@ test('PARLAY_OFFLINE=1 blocks paid kinds with the documented message; ESPN needs
     for (const kind of ['typesafe', 'autojev', 'odds'] as const) {
       assert.throws(
         () => assertNetworkAllowed(kind),
-        (error: unknown) => error instanceof OfflineError
-          && error.message === 'Offline: paid calls are disabled (PARLAY_OFFLINE=1).',
+        (error: unknown) =>
+          error instanceof OfflineError && error.message === 'Offline: paid calls are disabled (PARLAY_OFFLINE=1).',
       );
     }
     assertNetworkAllowed('espn');

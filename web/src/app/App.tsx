@@ -7,12 +7,24 @@ import { SettingsPage } from '../features/settings/DisplaySettings';
 import { NoSlate, SlateRoute } from '../features/slate/SlateRoute';
 import { NotFoundPage } from './NotFoundPage';
 
-const ParlayIntelligencePage = lazy(() => import('../features/intelligence/ParlayIntelligenceView').then((mod) => ({ default: mod.ParlayIntelligencePage })));
+const ParlayIntelligencePage = lazy(() =>
+  import('../features/intelligence/ParlayIntelligenceView').then((mod) => ({
+    default: mod.ParlayIntelligencePage,
+  })),
+);
 const ComparePage = lazy(() => import('../features/compare/ComparePage').then((mod) => ({ default: mod.ComparePage })));
 const ReviewPage = lazy(() => import('../features/review/ReviewPage').then((mod) => ({ default: mod.ReviewPage })));
-const RunReviewPage = lazy(() => import('../features/review/RunReviewPage').then((mod) => ({ default: mod.RunReviewPage })));
-const AnalyticsPage = lazy(() => import('../features/analytics/AnalyticsPage').then((mod) => ({ default: mod.AnalyticsPage })));
-const SportAnalyticsPage = lazy(() => import('../features/analytics/SportAnalyticsPage').then((mod) => ({ default: mod.SportAnalyticsPage })));
+const RunReviewPage = lazy(() =>
+  import('../features/review/RunReviewPage').then((mod) => ({ default: mod.RunReviewPage })),
+);
+const AnalyticsPage = lazy(() =>
+  import('../features/analytics/AnalyticsPage').then((mod) => ({ default: mod.AnalyticsPage })),
+);
+const SportAnalyticsPage = lazy(() =>
+  import('../features/analytics/SportAnalyticsPage').then((mod) => ({
+    default: mod.SportAnalyticsPage,
+  })),
+);
 import { Button } from '../components/Button';
 import { Skeleton } from '../components/Skeleton';
 import { StateView } from '../components/StateView';
@@ -24,7 +36,19 @@ import { useParams } from 'react-router-dom';
 function HomePage() {
   const boot = useBootstrap();
   if (boot.isPending) return <Skeleton variant="slate" label="Loading the saved slate." />;
-  if (boot.isError || !boot.data) return <StateView kind="error" title="The API is disconnected." body="Start it with npm run dev:web or npm run web." action={<Button variant="ghost" onClick={() => void boot.refetch()}>Try again</Button>} />;
+  if (boot.isError || !boot.data)
+    return (
+      <StateView
+        kind="error"
+        title="The API is disconnected."
+        body="Start it with npm run dev:web or npm run web."
+        action={
+          <Button variant="ghost" onClick={() => void boot.refetch()}>
+            Try again
+          </Button>
+        }
+      />
+    );
   if (!boot.data.latestRunId) return <NoSlate caps={boot.data} />;
   return <SlateRoute runId={boot.data.latestRunId} serverTime={boot.data.serverTime} />;
 }
@@ -38,7 +62,19 @@ function RunPage() {
   const { runId = '' } = useParams();
   const boot = useBootstrap();
   if (boot.isPending) return <Skeleton variant="slate" label="Loading the saved slate." />;
-  if (boot.isError || !boot.data) return <StateView kind="error" title="The API is disconnected." body="Start it with npm run dev:web or npm run web." action={<Button variant="ghost" onClick={() => void boot.refetch()}>Try again</Button>} />;
+  if (boot.isError || !boot.data)
+    return (
+      <StateView
+        kind="error"
+        title="The API is disconnected."
+        body="Start it with npm run dev:web or npm run web."
+        action={
+          <Button variant="ghost" onClick={() => void boot.refetch()}>
+            Try again
+          </Button>
+        }
+      />
+    );
   return <SlateRoute runId={runId} serverTime={boot.data.serverTime} showAllRuns />;
 }
 
@@ -46,24 +82,73 @@ export function App() {
   return (
     <MotionProvider>
       <DisplayPrefsProvider>
-      <AppShell>
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/parlay-intelligence" element={<Suspense fallback={<Skeleton variant="list" label="Loading parlay intelligence." />}><ParlayIntelligencePage /></Suspense>} />
-          <Route path="/parlay-intelligence/:slipId" element={<Suspense fallback={<Skeleton variant="list" label="Loading parlay intelligence." />}><ParlayIntelligencePage /></Suspense>} />
-          <Route path="/runs" element={<RunsPage />} />
-          <Route path="/runs/new" element={<NewRunPage />} />
-          <Route path="/runs/:runId" element={<RunPage />} />
-          <Route path="/compare" element={<Suspense fallback={<Skeleton variant="compare" label="Loading compare." />}><ComparePage /></Suspense>} />
-          <Route path="/saved-odds" element={<OddsPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
-          <Route path="/review" element={<Suspense fallback={<Skeleton variant="list" label="Loading review." />}><ReviewPage /></Suspense>} />
-          <Route path="/review/runs/:runId" element={<Suspense fallback={<Skeleton variant="list" label="Loading the run review." />}><ReviewRunRoute /></Suspense>} />
-          <Route path="/analytics" element={<Suspense fallback={<Skeleton variant="list" label="Loading analytics." />}><AnalyticsPage /></Suspense>} />
-          <Route path="/analytics/:sportId" element={<Suspense fallback={<Skeleton variant="list" label="Loading sport analytics." />}><SportAnalyticsPage /></Suspense>} />
-          <Route path="*" element={<NotFoundPage />} />
-        </Routes>
-      </AppShell>
+        <AppShell>
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route
+              path="/parlay-intelligence"
+              element={
+                <Suspense fallback={<Skeleton variant="list" label="Loading parlay intelligence." />}>
+                  <ParlayIntelligencePage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/parlay-intelligence/:slipId"
+              element={
+                <Suspense fallback={<Skeleton variant="list" label="Loading parlay intelligence." />}>
+                  <ParlayIntelligencePage />
+                </Suspense>
+              }
+            />
+            <Route path="/runs" element={<RunsPage />} />
+            <Route path="/runs/new" element={<NewRunPage />} />
+            <Route path="/runs/:runId" element={<RunPage />} />
+            <Route
+              path="/compare"
+              element={
+                <Suspense fallback={<Skeleton variant="compare" label="Loading compare." />}>
+                  <ComparePage />
+                </Suspense>
+              }
+            />
+            <Route path="/saved-odds" element={<OddsPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+            <Route
+              path="/review"
+              element={
+                <Suspense fallback={<Skeleton variant="list" label="Loading review." />}>
+                  <ReviewPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/review/runs/:runId"
+              element={
+                <Suspense fallback={<Skeleton variant="list" label="Loading the run review." />}>
+                  <ReviewRunRoute />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/analytics"
+              element={
+                <Suspense fallback={<Skeleton variant="list" label="Loading analytics." />}>
+                  <AnalyticsPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/analytics/:sportId"
+              element={
+                <Suspense fallback={<Skeleton variant="list" label="Loading sport analytics." />}>
+                  <SportAnalyticsPage />
+                </Suspense>
+              }
+            />
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </AppShell>
       </DisplayPrefsProvider>
     </MotionProvider>
   );

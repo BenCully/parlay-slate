@@ -1,6 +1,12 @@
 import styles from './review.module.css';
 
-const LABEL: Record<string, string> = { win: 'Win', loss: 'Loss', push: 'Push', void: 'Void', pending: 'Pending' };
+const LABEL: Record<string, string> = {
+  win: 'Win',
+  loss: 'Loss',
+  push: 'Push',
+  void: 'Void',
+  pending: 'Pending',
+};
 const MARK: Record<string, string> = { win: '✓', loss: '✕', push: '=', void: '∅', pending: '…' };
 
 export function recordTone(wins: number, losses: number) {

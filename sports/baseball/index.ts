@@ -50,7 +50,12 @@ const profile: PropProfile = {
     { market: 'pitcher_strikeouts', label: 'Strikeouts', phrase: 'strikeouts', stat: 'strikeouts' },
   ],
   extra: [
-    { market: 'batter_total_bases', label: 'Total bases', phrase: 'total bases', stat: 'totalBases' },
+    {
+      market: 'batter_total_bases',
+      label: 'Total bases',
+      phrase: 'total bases',
+      stat: 'totalBases',
+    },
     { market: 'batter_stolen_bases', label: 'Steals', phrase: 'stolen bases', stat: 'stolenBases' },
   ],
   title: 'Player props for every team still to play. The last row on each team is a likely extra stat.',

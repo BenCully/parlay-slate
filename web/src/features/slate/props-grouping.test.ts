@@ -92,11 +92,7 @@ describe('groupPropRows', () => {
     expect(groups[0]!.header).toBe(true);
     expect(groups[0]!.headerLabel).toBe('Alpha vs Beta');
     // Alpha's priced row clusters before its missing row; Beta follows.
-    expect(groups[0]!.rows.map((row) => row.id)).toEqual([
-      'p1',
-      'Alpha:Rebounds:missing',
-      'Beta:Points:missing',
-    ]);
+    expect(groups[0]!.rows.map((row) => row.id)).toEqual(['p1', 'Alpha:Rebounds:missing', 'Beta:Points:missing']);
     expect(groups[0]!.headerRow!.id).toBe('p1');
   });
 
@@ -152,19 +148,12 @@ describe('groupPropRows', () => {
       propRow({ id: 'b1', eventId: '', team: 'Beta', player: 'Bob', opponent: 'Alpha' }),
       propRow({ id: 'a2', eventId: '', player: 'Ava' }),
     ]);
-    expect(groups.map((group) => group.key)).toEqual([
-      '2026-12-01T17:30:00Z|Alpha',
-      '2026-12-01T17:30:00Z|Beta',
-    ]);
+    expect(groups.map((group) => group.key)).toEqual(['2026-12-01T17:30:00Z|Alpha', '2026-12-01T17:30:00Z|Beta']);
     expect(groups[0]!.rows.map((row) => row.id)).toEqual(['a1', 'a2']);
   });
 
   it('keeps legacy rows as headerless singletons in place', () => {
-    const groups = groupPropRows([
-      propRow({ id: 'p1' }),
-      legacyRow(),
-      propRow({ id: 'p2', player: 'Ava' }),
-    ]);
+    const groups = groupPropRows([propRow({ id: 'p1' }), legacyRow(), propRow({ id: 'p2', player: 'Ava' })]);
     expect(groups).toHaveLength(2);
     expect(groups[0]!.rows.map((row) => row.id)).toEqual(['p1', 'p2']);
     expect(groups[1]).toMatchObject({ key: 'legacy:legacy-1', header: false, headerRow: null });
@@ -256,9 +245,25 @@ describe('partitionPropGroups', () => {
     const groups = groupPropRows([
       // Game A: placeholder Alpha block first, priced Beta block (implied .9) second.
       missingRow({ id: 'Alpha:Points:missing', team: 'Alpha', eventId: 'evt-a' }),
-      propRow({ id: 'a-priced', eventId: 'evt-a', team: 'Beta', player: 'Bob', opponent: 'Alpha', matchup: 'Beta vs Alpha', implied: 0.9 }),
+      propRow({
+        id: 'a-priced',
+        eventId: 'evt-a',
+        team: 'Beta',
+        player: 'Bob',
+        opponent: 'Alpha',
+        matchup: 'Beta vs Alpha',
+        implied: 0.9,
+      }),
       // Game B: priced .6.
-      propRow({ id: 'b-priced', eventId: 'evt-b', team: 'Gamma', player: 'Gus', opponent: 'Delta', matchup: 'Gamma vs Delta', implied: 0.6 }),
+      propRow({
+        id: 'b-priced',
+        eventId: 'evt-b',
+        team: 'Gamma',
+        player: 'Gus',
+        opponent: 'Delta',
+        matchup: 'Gamma vs Delta',
+        implied: 0.6,
+      }),
     ]);
     const partitioned = partitionPropGroups(groups);
     expect(partitioned.groups.map((group) => group.key)).toEqual(['evt-a', 'evt-b']);

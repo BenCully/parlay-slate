@@ -143,7 +143,8 @@ export function normalCdf(x: number): number {
   if (!Number.isFinite(x)) return x > 0 ? 1 : x < 0 ? 0 : 0.5;
   const negative = x < 0;
   const t = 1 / (1 + 0.2316419 * Math.abs(x));
-  const poly = 0.319381530 * t - 0.356563782 * t ** 2 + 1.781477937 * t ** 3 - 1.821255978 * t ** 4 + 1.330274429 * t ** 5;
+  const poly =
+    0.31938153 * t - 0.356563782 * t ** 2 + 1.781477937 * t ** 3 - 1.821255978 * t ** 4 + 1.330274429 * t ** 5;
   const density = Math.exp(-(Math.abs(x) ** 2) / 2) / Math.sqrt(2 * Math.PI);
   const upper = 1 - density * poly;
   return negative ? 1 - upper : upper;
@@ -203,10 +204,12 @@ export function shrinkRate(history: PaceSeasonValues[], current: number[] | null
   const n_hist = games.reduce((sum, count) => sum + count, 0);
   if (n_hist <= SHRINK_SEASONS) return { path: 'thin-history', estimate: null, confidence: null, z: null };
   // Pooled within-season variance: each game against its own season mean, over N - k.
-  const s2 = history.reduce((sum, season) => {
-    const m = mean(season.values);
-    return sum + season.values.reduce((acc, value) => acc + (value - m) ** 2, 0);
-  }, 0) / (n_hist - SHRINK_SEASONS);
+  const s2 =
+    history.reduce((sum, season) => {
+      const m = mean(season.values);
+      return sum + season.values.reduce((acc, value) => acc + (value - m) ** 2, 0);
+    }, 0) /
+    (n_hist - SHRINK_SEASONS);
   // Sample variance of the k season means over k - 1, floored at s2 / 17.
   const b2 = Math.max(
     means.reduce((sum, m) => sum + (m - mean(means)) ** 2, 0) / (SHRINK_SEASONS - 1),
@@ -225,15 +228,25 @@ export function shrinkRate(history: PaceSeasonValues[], current: number[] | null
   const w = Number.isFinite(n0) ? n / (n + n0) : 0;
   const shrunk = w * m + (1 - w) * m_hist;
   const denom = Math.sqrt(s2 / n + b2);
-  const z = denom > 0 ? (m - m_hist) / denom : (m === m_hist ? 0 : Infinity);
+  const z = denom > 0 ? (m - m_hist) / denom : m === m_hist ? 0 : Infinity;
   const sample = n / (n + SAMPLE_GAMES);
   const agreement = Math.exp(-0.5 * z * z);
   if (Math.abs(z) < Z_SHIFT) {
-    return { path: 'stable', estimate: shrunk, confidence: Math.round(100 * sample * agreement), z };
+    return {
+      path: 'stable',
+      estimate: shrunk,
+      confidence: Math.round(100 * sample * agreement),
+      z,
+    };
   }
   if (n < UNSTABLE_MAX_GAMES) {
     // Do not chase a short hot streak: the estimate stays shrunk.
-    return { path: 'unstable', estimate: shrunk, confidence: Math.round(100 * sample * agreement), z };
+    return {
+      path: 'unstable',
+      estimate: shrunk,
+      confidence: Math.round(100 * sample * agreement),
+      z,
+    };
   }
   return { path: 'shifted', estimate: m, confidence: Math.round(100 * sample), z };
 }
@@ -243,7 +256,9 @@ export function shrinkRate(history: PaceSeasonValues[], current: number[] | null
 function gamesOf(table: PaceTable, abbr: string | null, seasons: number[], before: number) {
   if (abbr == null) return [];
   const key = abbr.toUpperCase();
-  return table.games.filter((game) => (game.home === key || game.away === key) && seasons.includes(game.season) && game.date < before);
+  return table.games.filter(
+    (game) => (game.home === key || game.away === key) && seasons.includes(game.season) && game.date < before,
+  );
 }
 
 function rateValues(games: PaceGameRow[], abbr: string, mode: 'scored' | 'allowed') {
@@ -284,7 +299,11 @@ function leagueSharesOf(games: PaceGameRow[]): [number, number, number, number] 
 
 /** A team's regulation share of each quarter, shrunk toward the league. Current
  *  season when it has 4 games, otherwise current plus history. */
-function teamSharesOf(games: PaceGameRow[], abbr: string, league: [number, number, number, number] | null): [number, number, number, number] | null {
+function teamSharesOf(
+  games: PaceGameRow[],
+  abbr: string,
+  league: [number, number, number, number] | null,
+): [number, number, number, number] | null {
   if (!league) return null;
   const key = abbr.toUpperCase();
   let counts = [0, 0, 0, 0];
@@ -298,7 +317,9 @@ function teamSharesOf(games: PaceGameRow[], abbr: string, league: [number, numbe
   }
   const regulation = counts.reduce((sum, value) => sum + value, 0);
   if (n === 0 || regulation <= 0) return null;
-  const shrunk = counts.map((count, index) => (n * (count / regulation) + SHRINK_GAMES * league[index]!) / (n + SHRINK_GAMES));
+  const shrunk = counts.map(
+    (count, index) => (n * (count / regulation) + SHRINK_GAMES * league[index]!) / (n + SHRINK_GAMES),
+  );
   const total = shrunk.reduce((sum, value) => sum + value, 0);
   if (total <= 0) return null;
   return shrunk.map((value) => value / total) as [number, number, number, number];
@@ -308,7 +329,14 @@ function teamSharesOf(games: PaceGameRow[], abbr: string, league: [number, numbe
 
 /** The matchup, before the home edge. The square root is required: multiplying
  *  the two indexes treats a 20% offense and a 20% defense as a 44% game. */
-export function matchupPoints(mu: number, offHome: number, defAway: number, offAway: number, defHome: number, homeEdge: number | null): { home: number; away: number } {
+export function matchupPoints(
+  mu: number,
+  offHome: number,
+  defAway: number,
+  offAway: number,
+  defHome: number,
+  homeEdge: number | null,
+): { home: number; away: number } {
   const edge = homeEdge ?? 0;
   return {
     home: mu * Math.sqrt(offHome * defAway) + edge / 2,
@@ -359,7 +387,7 @@ export function buildPaceGame(table: PaceTable | null, input: PaceGameInput): Pa
   // one: a thin-history side carries no number, and another team's percent
   // must not stand in for it.
   const confidences = rates.map((rate) => rate.confidence);
-  const confidence = confidences.every((value) => value != null) ? Math.min(...confidences as number[]) : null;
+  const confidence = confidences.every((value) => value != null) ? Math.min(...(confidences as number[])) : null;
 
   const holdout = fitSigmas(table, seasonYear, fitSeasons, kickoff);
   const sigmaTotal = holdout?.sigmaTotal ?? null;
@@ -402,7 +430,12 @@ export function buildPaceGame(table: PaceTable | null, input: PaceGameInput): Pa
  * history seasons, and mu and the home edge come from those three seasons too.
  * Fewer than 64 held-out games returns null: no guessed standard deviation.
  */
-function fitSigmas(table: PaceTable, seasonYear: number, fitSeasons: number[], kickoff: number): { sigmaTotal: number; sigmaMargin: number; games: number } | null {
+function fitSigmas(
+  table: PaceTable,
+  seasonYear: number,
+  fitSeasons: number[],
+  kickoff: number,
+): { sigmaTotal: number; sigmaMargin: number; games: number } | null {
   const holdoutSeason = seasonYear - 1;
   const holdoutGames = table.games.filter((game) => game.season === holdoutSeason && game.date < kickoff);
   if (holdoutGames.length < HOLDOUT_MIN_GAMES) return null;
@@ -416,7 +449,9 @@ function fitSigmas(table: PaceTable, seasonYear: number, fitSeasons: number[], k
       if (rates.has(abbr)) continue;
       const history = seasonValues(gamesOf(table, abbr, fitSeasons, kickoff), abbr, 'scored');
       const scored = mean(history.flatMap((season) => season.values));
-      const allowedMean = mean(seasonValues(gamesOf(table, abbr, fitSeasons, kickoff), abbr, 'allowed').flatMap((season) => season.values));
+      const allowedMean = mean(
+        seasonValues(gamesOf(table, abbr, fitSeasons, kickoff), abbr, 'allowed').flatMap((season) => season.values),
+      );
       if (!Number.isFinite(scored) || !Number.isFinite(allowedMean)) continue;
       rates.set(abbr, { off: clampIndex(scored / mu3), def: clampIndex(allowedMean / mu3) });
     }
@@ -523,7 +558,8 @@ export function paceTotalCall(table: PaceTable | null, input: PaceTotalInput): P
   const otherPrice = input.side === 'Over' ? input.underPrice : input.overPrice;
   // Both market prices go in: fairFromSides skips the selected price when it
   // numerically equals a side, so a -110/-110 total needs its own price listed.
-  const fairProb = ownPrice != null && otherPrice != null ? fairFromSides(ownPrice, [ownPrice, otherPrice]).fairWinProb : null;
+  const fairProb =
+    ownPrice != null && otherPrice != null ? fairFromSides(ownPrice, [ownPrice, otherPrice]).fairWinProb : null;
   const overpriced = fairProb != null && modelProb != null && fairProb - modelProb >= PACE_EDGE;
 
   return {
@@ -565,7 +601,10 @@ export function paceMoneylineCall(table: PaceTable | null, input: PaceMoneylineI
     const homeProb = normalCdf(game.marginMean / game.sigmaMargin);
     modelProb = input.side === 'home' ? homeProb : 1 - homeProb;
   }
-  const fairProb = input.otherAmerican != null ? fairFromSides(input.american, [input.american, input.otherAmerican]).fairWinProb : null;
+  const fairProb =
+    input.otherAmerican != null
+      ? fairFromSides(input.american, [input.american, input.otherAmerican]).fairWinProb
+      : null;
   const edge = modelProb != null && fairProb != null ? modelProb - fairProb : null;
   let verdict: PaceMoneylineCall['verdict'] = null;
   if (thin == null && edge != null) {
@@ -586,7 +625,12 @@ export function paceMoneylineCall(table: PaceTable | null, input: PaceMoneylineI
  * residual sigma of points scored after that break is preferred when that
  * break has at least 64 games.
  */
-function conditionOnState(table: PaceTable | null, game: PaceGame, state: PaceGameState | null | undefined, kickoff: string): { totalMean: number; sigma: number } | null {
+function conditionOnState(
+  table: PaceTable | null,
+  game: PaceGame,
+  state: PaceGameState | null | undefined,
+  kickoff: string,
+): { totalMean: number; sigma: number } | null {
   if (!state || game.totalMean == null || game.sigmaTotal == null || !game.shares) return null;
   if (!game.home.shares || !game.away.shares) return null;
   const { quarter, secondsLeft, homePoints, awayPoints } = state;
@@ -594,7 +638,8 @@ function conditionOnState(table: PaceTable | null, game: PaceGame, state: PaceGa
   if (!finite(secondsLeft) || secondsLeft < 0 || secondsLeft > QUARTER_SECONDS) return null;
   if (!finite(homePoints) || !finite(awayPoints) || homePoints < 0 || awayPoints < 0) return null;
   const fraction = secondsLeft / QUARTER_SECONDS;
-  const remainingShare = game.shares[quarter - 1]! * fraction + game.shares.slice(quarter).reduce((sum, value) => sum + value, 0);
+  const remainingShare =
+    game.shares[quarter - 1]! * fraction + game.shares.slice(quarter).reduce((sum, value) => sum + value, 0);
   if (remainingShare <= 0) return null;
 
   const remainingMean = (shares: [number, number, number, number], projected: number) =>
@@ -618,8 +663,14 @@ function conditionOnState(table: PaceTable | null, game: PaceGame, state: PaceGa
  * quarter break, when that break has at least 64 held-out games. A mid-quarter
  * clock has no measured analog and keeps the share-scaled sigma.
  */
-function measuredRemainingSigma(table: PaceTable | null, game: PaceGame, quarter: number, fraction: number, kickoff: string): number | null {
-  if (!table || fraction !== 0 && fraction !== 1) return null;
+function measuredRemainingSigma(
+  table: PaceTable | null,
+  game: PaceGame,
+  quarter: number,
+  fraction: number,
+  kickoff: string,
+): number | null {
+  if (!table || (fraction !== 0 && fraction !== 1)) return null;
   // Clock conventions match conditionOnState: secondsLeft 0 means the current
   // quarter is complete and banked, a full clock means it has not started. The
   // remaining points start at index quarter for a break, quarter - 1 otherwise.
@@ -637,9 +688,11 @@ function measuredRemainingSigma(table: PaceTable | null, game: PaceGame, quarter
     const home = ratesForTeam(table, row.home, fitSeasons, kickoffMs, game.mu);
     const away = ratesForTeam(table, row.away, fitSeasons, kickoffMs, game.mu);
     if (!home || !away) continue;
-    const predictedTotal = game.mu * (Math.sqrt(home.off * away.def) + Math.sqrt(away.off * home.def)) + (game.homeEdge ?? 0);
-    const actualRemaining = row.homeQuarters.slice(firstRemaining).reduce((sum, value) => sum + value, 0)
-      + row.awayQuarters.slice(firstRemaining).reduce((sum, value) => sum + value, 0);
+    const predictedTotal =
+      game.mu * (Math.sqrt(home.off * away.def) + Math.sqrt(away.off * home.def)) + (game.homeEdge ?? 0);
+    const actualRemaining =
+      row.homeQuarters.slice(firstRemaining).reduce((sum, value) => sum + value, 0) +
+      row.awayQuarters.slice(firstRemaining).reduce((sum, value) => sum + value, 0);
     residuals.push(actualRemaining - predictedTotal * remainingShare);
   }
   if (residuals.length < HOLDOUT_MIN_GAMES) return null;
@@ -647,7 +700,13 @@ function measuredRemainingSigma(table: PaceTable | null, game: PaceGame, quarter
   return sigma != null && sigma > 0 ? sigma : null;
 }
 
-function ratesForTeam(table: PaceTable, abbr: string, fitSeasons: number[], kickoffMs: number, mu: number): { off: number; def: number } | null {
+function ratesForTeam(
+  table: PaceTable,
+  abbr: string,
+  fitSeasons: number[],
+  kickoffMs: number,
+  mu: number,
+): { off: number; def: number } | null {
   const games = gamesOf(table, abbr, fitSeasons, kickoffMs);
   if (!games.length) return null;
   const scored = mean(games.map((row) => (row.home === abbr ? row.homePoints : row.awayPoints)));
@@ -689,7 +748,10 @@ export type SlipCostLeg = PaceCostLeg & {
  * `posted + 0.01` reaches it, and it sits below the raw singles product only
  * when that product exceeds it by more than 0.01.
  */
-export function slipPaceCost(legs: SlipCostLeg[], postedDecimal: number): 'expensive' | 'singles-better' | 'optimal' | 'close' | null {
+export function slipPaceCost(
+  legs: SlipCostLeg[],
+  postedDecimal: number,
+): 'expensive' | 'singles-better' | 'optimal' | 'close' | null {
   if (!legs.length || !finite(postedDecimal) || postedDecimal <= 1) return null;
   if (legs.some((leg) => leg.edge != null && leg.edge <= -PACE_EDGE)) return 'expensive';
   const rawProduct = legs.reduce((product, leg) => product * (toDecimal(leg.american) ?? 1), 1);

@@ -80,21 +80,24 @@ export async function runSlate(options: RunSlateOptions = {}): Promise<SlateRunR
     listening = true;
     const requestedRisk = options.risk ?? defaultRisk();
     assertRiskAllowed(requestedRisk);
-    const outcome = await executeSlate({
-      mode: options.odds ? 'odds-replay' : options.day ? 'day' : 'current',
-      ...(options.day ? { day: options.day } : {}),
-      ...(options.odds ? { oddsDay: options.odds } : {}),
-      model,
-      source: options.source ?? (envValue('ODDS_SOURCE') || 'books'),
-      scope: { type: 'all' },
-      includeProps: true,
-      fresh: Boolean(options.fresh),
-      risk: requestedRisk,
-    }, {
-      paths,
-      runId: `run_${randomBytes(16).toString('hex')}`,
-      signal: controller.signal,
-    });
+    const outcome = await executeSlate(
+      {
+        mode: options.odds ? 'odds-replay' : options.day ? 'day' : 'current',
+        ...(options.day ? { day: options.day } : {}),
+        ...(options.odds ? { oddsDay: options.odds } : {}),
+        model,
+        source: options.source ?? (envValue('ODDS_SOURCE') || 'books'),
+        scope: { type: 'all' },
+        includeProps: true,
+        fresh: Boolean(options.fresh),
+        risk: requestedRisk,
+      },
+      {
+        paths,
+        runId: `run_${randomBytes(16).toString('hex')}`,
+        signal: controller.signal,
+      },
+    );
     if (outcome.status === 'succeeded' && outcome.slate) {
       process.off('SIGINT', onSigint);
       process.off('SIGTERM', onSigint);
@@ -128,7 +131,13 @@ if (isDirectRun(import.meta.url)) {
     console.error(scrubError(error, 'Bad arguments.'));
     process.exit(1);
   }
-  runSlate({ day: args.day, model: args.model, odds: args.odds, fresh: args.fresh, risk: args.risk }).catch((error) => {
+  runSlate({
+    day: args.day,
+    model: args.model,
+    odds: args.odds,
+    fresh: args.fresh,
+    risk: args.risk,
+  }).catch((error) => {
     console.error(scrubError(error, 'The slate failed.'));
     process.exit(1);
   });

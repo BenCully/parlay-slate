@@ -42,7 +42,14 @@ export type BetMgmFixture = {
   region?: { name?: { value?: string } | string };
 };
 
-type SportRef = { sportId: string; competitionId?: string; name?: string; region?: string; soccer?: boolean; empty?: boolean };
+type SportRef = {
+  sportId: string;
+  competitionId?: string;
+  name?: string;
+  region?: string;
+  soccer?: boolean;
+  empty?: boolean;
+};
 
 const SPORTS: Record<string, SportRef> = {
   americanfootball_nfl: { sportId: '11', competitionId: '103489' },
@@ -55,7 +62,12 @@ const SPORTS: Record<string, SportRef> = {
   icehockey_wncaah: { sportId: '12', empty: true },
   baseball_mlb: { sportId: '23', name: 'MLB' },
   soccer_epl: { sportId: '4', name: 'Premier League', region: 'England', soccer: true },
-  soccer_uefa_champs_league: { sportId: '4', name: 'UEFA Champions League', region: 'Europe', soccer: true },
+  soccer_uefa_champs_league: {
+    sportId: '4',
+    name: 'UEFA Champions League',
+    region: 'Europe',
+    soccer: true,
+  },
   soccer_spain_la_liga: { sportId: '4', name: 'LaLiga', region: 'Spain', soccer: true },
   soccer_italy_serie_a: { sportId: '4', name: 'Serie A', region: 'Italy', soccer: true },
   soccer_germany_bundesliga: { sportId: '4', name: 'Bundesliga', region: 'Germany', soccer: true },
@@ -135,11 +147,13 @@ function configHeaders() {
 }
 
 function cdsHostAllowed(url: URL) {
-  return url.protocol === 'https:'
-    && !url.username
-    && !url.password
-    && url.hostname === 'www.il.betmgm.com'
-    && (url.pathname === '/cds-api' || url.pathname.startsWith('/cds-api/'));
+  return (
+    url.protocol === 'https:' &&
+    !url.username &&
+    !url.password &&
+    url.hostname === 'www.il.betmgm.com' &&
+    (url.pathname === '/cds-api' || url.pathname.startsWith('/cds-api/'))
+  );
 }
 
 function curlConfig(url: string) {
@@ -155,21 +169,26 @@ function curlConfig(url: string) {
 
 function runCurl(args: string[], input: string): Promise<string> {
   return new Promise((resolve, reject) => {
-    const child = execFile('curl', args, {
-      maxBuffer: 8 * 1024 * 1024,
-      timeout: 35_000,
-      env: {
-        PATH: envRaw('PATH') ?? '',
-        LANG: envRaw('LANG') ?? 'C.UTF-8',
-        ...(envRaw('SSL_CERT_FILE') ? { SSL_CERT_FILE: envRaw('SSL_CERT_FILE') } : {}),
+    const child = execFile(
+      'curl',
+      args,
+      {
+        maxBuffer: 8 * 1024 * 1024,
+        timeout: 35_000,
+        env: {
+          PATH: envRaw('PATH') ?? '',
+          LANG: envRaw('LANG') ?? 'C.UTF-8',
+          ...(envRaw('SSL_CERT_FILE') ? { SSL_CERT_FILE: envRaw('SSL_CERT_FILE') } : {}),
+        },
       },
-    }, (error, stdout) => {
-      if (settled) return;
-      settled = true;
-      signal?.removeEventListener('abort', onAbort);
-      if (error) reject(error);
-      else resolve(stdout);
-    });
+      (error, stdout) => {
+        if (settled) return;
+        settled = true;
+        signal?.removeEventListener('abort', onAbort);
+        if (error) reject(error);
+        else resolve(stdout);
+      },
+    );
     let settled = false;
     const signal = runSignal();
     const onAbort = () => {
@@ -190,13 +209,23 @@ function runCurl(args: string[], input: string): Promise<string> {
 async function curlJson(url: string): Promise<unknown> {
   let stdout = '';
   try {
-    stdout = await runCurl([
-      '--http1.1', '-sS', '-w', '\n%{http_code}',
-      '-H', `User-Agent: ${BROWSER}`,
-      '-H', 'Accept: application/json',
-      '--max-time', '30',
-      '-K', '-',
-    ], curlConfig(url));
+    stdout = await runCurl(
+      [
+        '--http1.1',
+        '-sS',
+        '-w',
+        '\n%{http_code}',
+        '-H',
+        `User-Agent: ${BROWSER}`,
+        '-H',
+        'Accept: application/json',
+        '--max-time',
+        '30',
+        '-K',
+        '-',
+      ],
+      curlConfig(url),
+    );
   } catch (error) {
     rethrowIfStopped(error);
     if (error instanceof BookError) throw error;
@@ -224,7 +253,7 @@ async function curlRetry(url: string) {
 
 async function clientConfig(force = false) {
   if (session && !force) return session;
-  const body = await fetchJson(CONFIG, configHeaders(), 'BetMGM') as {
+  const body = (await fetchJson(CONFIG, configHeaders(), 'BetMGM')) as {
     msConnection?: { publicAccessId?: string; cdsApiUrl?: string };
   };
   const access = body.msConnection?.publicAccessId;
@@ -375,16 +404,19 @@ function periodOk(period: string, soccer: boolean) {
 }
 
 /** Grid and fixture-view markets for one book of fixtures. */
-export function normalizeBetMgm(fixtures: BetMgmFixture[], options: {
-  from: string;
-  to: string;
-  resolve: (name: string) => string;
-  soccer: boolean;
-  mode: 'slate' | 'props';
-  wanted?: Set<string>;
-  /** When set, fixtures outside that competition are dropped. */
-  sportKey?: string;
-}) {
+export function normalizeBetMgm(
+  fixtures: BetMgmFixture[],
+  options: {
+    from: string;
+    to: string;
+    resolve: (name: string) => string;
+    soccer: boolean;
+    mode: 'slate' | 'props';
+    wanted?: Set<string>;
+    /** When set, fixtures outside that competition are dropped. */
+    sportKey?: string;
+  },
+) {
   const sport = options.sportKey ? SPORTS[options.sportKey] : undefined;
   const slate = [];
   for (const fixture of fixtures) {
@@ -395,9 +427,10 @@ export function normalizeBetMgm(fixtures: BetMgmFixture[], options: {
     if (fixture.isOpenForBetting === false) continue;
     if (options.mode === 'slate' && !inWindow(fixture.startDate, options.from, options.to)) continue;
     const named = teams(fixture, options.resolve);
-    const markets = options.mode === 'props'
-      ? propMarkets(fixture, options.soccer, options.wanted)
-      : gameMarkets(fixture, named.home, named.away, options.resolve, options.soccer);
+    const markets =
+      options.mode === 'props'
+        ? propMarkets(fixture, options.soccer, options.wanted)
+        : gameMarkets(fixture, named.home, named.away, options.resolve, options.soccer);
     if (!markets.some((market) => market.outcomes.length)) continue;
     const home = named.home || (options.mode === 'props' ? 'Home' : '');
     const away = named.away || (options.mode === 'props' ? 'Away' : '');
@@ -431,7 +464,10 @@ function pushNamedLine(
       const name = optionName(option);
       const point = spreadPoint(name);
       if (price == null || point == null) continue;
-      const team = name.replace(/\s+\(([+-]?\d+(?:\.\d+)?)\)\s*$/, '').replace(/\s+[+-]\d+(?:\.\d+)?\s*$/, '').trim();
+      const team = name
+        .replace(/\s+\(([+-]?\d+(?:\.\d+)?)\)\s*$/, '')
+        .replace(/\s+[+-]\d+(?:\.\d+)?\s*$/, '')
+        .trim();
       if (!team) continue;
       pair.push({ label: resolve(team), price, point });
     }
@@ -452,7 +488,13 @@ function pushNamedLine(
   }
 }
 
-function gameMarkets(fixture: BetMgmFixture, home: string, away: string, resolve: (name: string) => string, soccer: boolean): Market[] {
+function gameMarkets(
+  fixture: BetMgmFixture,
+  home: string,
+  away: string,
+  resolve: (name: string) => string,
+  soccer: boolean,
+): Market[] {
   const h2h: Outcome[] = [];
   const spreads: LineQuote[][] = [];
   const totals: LineQuote[][] = [];
@@ -496,7 +538,10 @@ function gameMarkets(fixture: BetMgmFixture, home: string, away: string, resolve
         const name = optionName(option);
         const point = spreadPoint(name);
         if (price == null || point == null) continue;
-        const team = name.replace(/\s+\(([+-]?\d+(?:\.\d+)?)\)\s*$/, '').replace(/\s+[+-]\d+(?:\.\d+)?\s*$/, '').trim();
+        const team = name
+          .replace(/\s+\(([+-]?\d+(?:\.\d+)?)\)\s*$/, '')
+          .replace(/\s+[+-]\d+(?:\.\d+)?\s*$/, '')
+          .trim();
         if (!team) continue;
         pair.push({ label: resolve(team), price, point });
       }
@@ -511,9 +556,10 @@ function gameMarkets(fixture: BetMgmFixture, home: string, away: string, resolve
         const side = /^(over|under)\b/i.exec(name)?.[1];
         if (!side) continue;
         const price = americanPrice(option.price?.americanOdds);
-        const point = info.DecimalValue != null && info.DecimalValue !== '' && Number.isFinite(Number(info.DecimalValue))
-          ? Number(info.DecimalValue)
-          : Number(/^(?:Over|Under)\s+([+-]?\d+(?:\.\d+)?)/i.exec(name)?.[1]);
+        const point =
+          info.DecimalValue != null && info.DecimalValue !== '' && Number.isFinite(Number(info.DecimalValue))
+            ? Number(info.DecimalValue)
+            : Number(/^(?:Over|Under)\s+([+-]?\d+(?:\.\d+)?)/i.exec(name)?.[1]);
         if (price == null || !Number.isFinite(point)) continue;
         pair.push({ label: side.toLowerCase() === 'over' ? 'Over' : 'Under', price, point });
       }
@@ -522,8 +568,14 @@ function gameMarkets(fixture: BetMgmFixture, home: string, away: string, resolve
   }
   return [
     { key: 'h2h', outcomes: h2h },
-    { key: 'spreads', outcomes: pickBalanced(spreads).map((quote) => outcome(quote.label, quote.price, quote.point)) },
-    { key: 'totals', outcomes: pickBalanced(totals).map((quote) => outcome(quote.label, quote.price, quote.point)) },
+    {
+      key: 'spreads',
+      outcomes: pickBalanced(spreads).map((quote) => outcome(quote.label, quote.price, quote.point)),
+    },
+    {
+      key: 'totals',
+      outcomes: pickBalanced(totals).map((quote) => outcome(quote.label, quote.price, quote.point)),
+    },
   ];
 }
 
@@ -622,7 +674,13 @@ async function slate(sportKey: string, from: string, to: string) {
     });
   }
   const resolve = await teamResolver(sportKey);
-  return normalizeBetMgm(fixtures, { from, to, resolve, soccer: Boolean(sport.soccer), mode: 'slate' });
+  return normalizeBetMgm(fixtures, {
+    from,
+    to,
+    resolve,
+    soccer: Boolean(sport.soccer),
+    mode: 'slate',
+  });
 }
 
 async function props(sportKey: string, eventId: string, wanted: Set<string>) {
@@ -666,5 +724,9 @@ export async function betmgmFetch(url: string): Promise<unknown> {
     const wanted = new Set((parsed.searchParams.get('markets') ?? '').split(',').filter(Boolean));
     return props(sportKey, segment, wanted);
   }
-  return slate(sportKey, parsed.searchParams.get('commenceTimeFrom') ?? '', parsed.searchParams.get('commenceTimeTo') ?? '');
+  return slate(
+    sportKey,
+    parsed.searchParams.get('commenceTimeFrom') ?? '',
+    parsed.searchParams.get('commenceTimeTo') ?? '',
+  );
 }

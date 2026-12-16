@@ -4,7 +4,17 @@ import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LegacyRowDto, SlateDto } from '../../../shared/contracts.js';
 import { MotionProvider } from '../motion/preferences';
-import { displayActionLabel, kickoffText, marketKeyOf, marketLine, matchesAction, matchesQuery, propMarketName, savedClock, ticketKickoff } from './format';
+import {
+  displayActionLabel,
+  kickoffText,
+  marketKeyOf,
+  marketLine,
+  matchesAction,
+  matchesQuery,
+  propMarketName,
+  savedClock,
+  ticketKickoff,
+} from './format';
 import { DecisionList } from './slate/DecisionList';
 import { SlateView } from './SlateView';
 
@@ -61,19 +71,48 @@ function slate(): SlateDto {
     provenance: 'structured',
     warnings: ['The configured source is all books. Which books answered was not recorded on this save.'],
     counts: { favorites: 44, take: 44, lean: 0, pass: 480, noCall: 0, tickets: 0, legacy: false },
-    sports: [{
-      label: 'Football',
-      leagues: [{
-        label: 'NFL',
-        short: 'NFL',
-        games: { title: 'NFL', note: null, kind: 'games', rows: games, tickets: [], quoteAt: null, quoteAge: '1 hr old', cached: true, sourceHealth: 'recorded', booksAnswered: null },
-        props: { title: 'Props', note: null, kind: 'props', rows: props, tickets: [], quoteAt: null, quoteAge: null, cached: null, sourceHealth: 'recorded', booksAnswered: null },
-      }],
-    }],
+    sports: [
+      {
+        label: 'Football',
+        leagues: [
+          {
+            label: 'NFL',
+            short: 'NFL',
+            games: {
+              title: 'NFL',
+              note: null,
+              kind: 'games',
+              rows: games,
+              tickets: [],
+              quoteAt: null,
+              quoteAge: '1 hr old',
+              cached: true,
+              sourceHealth: 'recorded',
+              booksAnswered: null,
+            },
+            props: {
+              title: 'Props',
+              note: null,
+              kind: 'props',
+              rows: props,
+              tickets: [],
+              quoteAt: null,
+              quoteAge: null,
+              cached: null,
+              sourceHealth: 'recorded',
+              booksAnswered: null,
+            },
+          },
+        ],
+      },
+    ],
   };
 }
 
-function decision(index: number, action: 'take' | 'pass'): Extract<SlateDto['sports'][number]['leagues'][number]['games']['rows'][number], { legacy: false }> {
+function decision(
+  index: number,
+  action: 'take' | 'pass',
+): Extract<SlateDto['sports'][number]['leagues'][number]['games']['rows'][number], { legacy: false }> {
   return {
     legacy: false as const,
     id: `game-${index}`,
@@ -121,19 +160,48 @@ function smallSlate(): SlateDto {
     provenance: 'structured',
     warnings: [],
     counts: { favorites: 3, take: 3, lean: 0, pass: 6, noCall: 0, tickets: 0, legacy: false },
-    sports: [{
-      label: 'Football',
-      leagues: [{
-        label: 'NFL',
-        short: 'NFL',
-        games: { title: 'NFL', note: null, kind: 'games', rows: games, tickets: [], quoteAt: null, quoteAge: '1 hr old', cached: true, sourceHealth: 'recorded', booksAnswered: null },
-        props: { title: 'Props', note: null, kind: 'props', rows: [], tickets: [], quoteAt: null, quoteAge: null, cached: null, sourceHealth: 'recorded', booksAnswered: null },
-      }],
-    }],
+    sports: [
+      {
+        label: 'Football',
+        leagues: [
+          {
+            label: 'NFL',
+            short: 'NFL',
+            games: {
+              title: 'NFL',
+              note: null,
+              kind: 'games',
+              rows: games,
+              tickets: [],
+              quoteAt: null,
+              quoteAge: '1 hr old',
+              cached: true,
+              sourceHealth: 'recorded',
+              booksAnswered: null,
+            },
+            props: {
+              title: 'Props',
+              note: null,
+              kind: 'props',
+              rows: [],
+              tickets: [],
+              quoteAt: null,
+              quoteAge: null,
+              cached: null,
+              sourceHealth: 'recorded',
+              booksAnswered: null,
+            },
+          },
+        ],
+      },
+    ],
   };
 }
 
-type StructuredFixture = Extract<SlateDto['sports'][number]['leagues'][number]['games']['rows'][number], { legacy: false }>;
+type StructuredFixture = Extract<
+  SlateDto['sports'][number]['leagues'][number]['games']['rows'][number],
+  { legacy: false }
+>;
 
 function propFixture(over: Partial<StructuredFixture>): StructuredFixture {
   return {
@@ -187,9 +255,24 @@ function propsSlate(): SlateDto {
       marketKey: 'player_points',
     }),
     missingFixture({ id: 'Alpha:Rebounds:missing' }),
-    missingFixture({ id: 'Gamma:Points:missing', eventId: 'evt-missing', team: 'Gamma', matchup: 'Gamma' }),
-    missingFixture({ id: 'Gamma:Assists:missing', eventId: 'evt-missing', team: 'Gamma', matchup: 'Gamma' }),
-    missingFixture({ id: 'Delta:Points:missing', eventId: 'evt-missing', team: 'Delta', matchup: 'Delta' }),
+    missingFixture({
+      id: 'Gamma:Points:missing',
+      eventId: 'evt-missing',
+      team: 'Gamma',
+      matchup: 'Gamma',
+    }),
+    missingFixture({
+      id: 'Gamma:Assists:missing',
+      eventId: 'evt-missing',
+      team: 'Gamma',
+      matchup: 'Gamma',
+    }),
+    missingFixture({
+      id: 'Delta:Points:missing',
+      eventId: 'evt-missing',
+      team: 'Delta',
+      matchup: 'Delta',
+    }),
   ];
   full.sports[0]!.leagues[0]!.props.rows = rows;
   full.counts = { ...full.counts, pass: 2, noCall: 4 };
@@ -257,7 +340,10 @@ describe('display time', () => {
 
 describe('slate filters', () => {
   it('matches actions the way the run-wide counts group them', () => {
-    const base = slate().sports[0]!.leagues[0]!.games.rows[0]! as Extract<SlateDto['sports'][number]['leagues'][number]['games']['rows'][number], { legacy: false }>;
+    const base = slate().sports[0]!.leagues[0]!.games.rows[0]! as Extract<
+      SlateDto['sports'][number]['leagues'][number]['games']['rows'][number],
+      { legacy: false }
+    >;
     expect(matchesAction({ ...base, action: 'take' }, 'take')).toBe(true);
     expect(matchesAction({ ...base, action: 'lean' }, 'lean')).toBe(true);
     expect(matchesAction({ ...base, action: 'pass' }, 'pass')).toBe(true);
@@ -323,25 +409,40 @@ describe('slate filters', () => {
     expect(displayActionLabel({ ...row, action: 'lean', actionLabel: 'Review 0.72' })).toBe('Lean 0.72');
     expect(displayActionLabel({ ...row, action: 'pass', actionLabel: 'Pass 0.40' })).toBe('Pass 0.40');
     expect(displayActionLabel({ ...row, action: 'dropped', actionLabel: 'Dropped 0.59' })).toBe('Pass 0.59');
-    expect(displayActionLabel({ ...row, action: 'dropped', actionLabel: 'Dropped 0.59' }, { detail: true })).toBe('Pass · dropped at rerank 0.59');
+    expect(displayActionLabel({ ...row, action: 'dropped', actionLabel: 'Dropped 0.59' }, { detail: true })).toBe(
+      'Pass · dropped at rerank 0.59',
+    );
     expect(displayActionLabel({ ...row, action: 'no-call', actionLabel: 'No call' })).toBe('No call');
-    expect(displayActionLabel({ ...row, action: 'no-line', actionLabel: 'No line' }, { detail: true })).toBe('No call · no line');
-    expect(displayActionLabel({
-      legacy: true,
-      id: 'old',
-      columns: [],
-      cells: [],
-      team: 'Bills',
-      player: null,
-      dateText: null,
-      lineText: null,
-      marketText: null,
-      decisionText: 'Ready 0.91',
-      slipText: '',
-      commentText: '',
-    })).toBe('Take 0.91');
+    expect(displayActionLabel({ ...row, action: 'no-line', actionLabel: 'No line' }, { detail: true })).toBe(
+      'No call · no line',
+    );
+    expect(
+      displayActionLabel({
+        legacy: true,
+        id: 'old',
+        columns: [],
+        cells: [],
+        team: 'Bills',
+        player: null,
+        dateText: null,
+        lineText: null,
+        marketText: null,
+        decisionText: 'Ready 0.91',
+        slipText: '',
+        commentText: '',
+      }),
+    ).toBe('Take 0.91');
     expect(matchesQuery(row, 'Take')).toBe(true);
-    expect(marketLine({ ...row, market: 'spread', player: null, side: 'favorite', point: -6.5, team: 'Seahawks' })).toBe('Seahawks -6.5');
+    expect(
+      marketLine({
+        ...row,
+        market: 'spread',
+        player: null,
+        side: 'favorite',
+        point: -6.5,
+        team: 'Seahawks',
+      }),
+    ).toBe('Seahawks -6.5');
     expect(marketLine({ ...row, market: 'total', side: 'Over', point: 51.5 })).toBe('total Over 51.5');
   });
 
@@ -352,19 +453,21 @@ describe('slate filters', () => {
     let queries = 0;
     render(
       <MotionProvider>
-      <SlateView
-        slate={slate()}
-        sport="Football"
-        league="NFL"
-        view="props"
-        query=""
-        action=""
-        onSport={() => {}}
-        onLeague={() => {}}
-        onView={() => {}}
-        onQuery={() => { queries += 1; }}
-        onAction={() => {}}
-      />
+        <SlateView
+          slate={slate()}
+          sport="Football"
+          league="NFL"
+          view="props"
+          query=""
+          action=""
+          onSport={() => {}}
+          onLeague={() => {}}
+          onView={() => {}}
+          onQuery={() => {
+            queries += 1;
+          }}
+          onAction={() => {}}
+        />
       </MotionProvider>,
     );
     expect(screen.getByText('480 shown')).toBeTruthy();
@@ -470,7 +573,9 @@ describe('slate filters', () => {
         />
       </MotionProvider>,
     );
-    expect(screen.getByText('Books posted no priced props for NFL in this run — 3 placeholder rows hidden')).toBeTruthy();
+    expect(
+      screen.getByText('Books posted no priced props for NFL in this run — 3 placeholder rows hidden'),
+    ).toBeTruthy();
     expect(screen.getByText('0 shown · 3 placeholders hidden')).toBeTruthy();
     expect(document.querySelectorAll('[data-decision-row]')).toHaveLength(0);
     await user.click(screen.getByRole('button', { name: 'Show 3 placeholders' }));
@@ -510,9 +615,8 @@ describe('slate filters', () => {
   it('walks the board with j, k, Home, and End without opening the dialog', async () => {
     render(<Harness />);
     await screen.findByText('9 shown');
-    const press = (key: string) => (document.activeElement ?? document.body).dispatchEvent(
-      new KeyboardEvent('keydown', { key, bubbles: true }),
-    );
+    const press = (key: string) =>
+      (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
     const rows = screen.getAllByRole('button', { name: /\s(Pass|Take)/ });
     press('j');
     await Promise.resolve();
@@ -573,8 +677,20 @@ describe('prop market name', () => {
   it('reads the prop name from a priced row id', () => {
     const row = priced();
     expect(propMarketName(row)).toBe('rebounds');
-    expect(propMarketName({ ...row, id: 'fd=1,dk=2,czr=6f998bdb-2312-49cb-a709-53233590d3ff:player_points:alextuch:over' })).toBe('points');
-    expect(propMarketName({ ...row, id: 'evt:player_goal_scorer_anytime:name:yes', side: 'Yes', point: null })).toBe('anytime goal');
+    expect(
+      propMarketName({
+        ...row,
+        id: 'fd=1,dk=2,czr=6f998bdb-2312-49cb-a709-53233590d3ff:player_points:alextuch:over',
+      }),
+    ).toBe('points');
+    expect(
+      propMarketName({
+        ...row,
+        id: 'evt:player_goal_scorer_anytime:name:yes',
+        side: 'Yes',
+        point: null,
+      }),
+    ).toBe('anytime goal');
     expect(propMarketName({ ...row, id: 'Spurs:Threes:missing', player: null, side: null, point: null })).toBeNull();
     expect(propMarketName({ ...row, market: 'moneyline', player: null })).toBeNull();
   });
@@ -584,8 +700,19 @@ describe('prop market name', () => {
     expect(marketKeyOf(row)).toBe('player_rebounds');
     expect(marketKeyOf({ ...row, id: 'no-market-here', marketKey: 'player_rebounds' })).toBe('player_rebounds');
     expect(propMarketName({ ...row, id: 'no-market-here', marketKey: 'player_rebounds' })).toBe('rebounds');
-    expect(propMarketName({ ...row, id: 'no-market-here', marketKey: 'player_goal_scorer_anytime' })).toBe('anytime goal');
-    expect(marketKeyOf({ ...row, id: 'Spurs:Threes:missing', player: null, side: null, point: null, marketKey: 'player_threes' })).toBeNull();
+    expect(propMarketName({ ...row, id: 'no-market-here', marketKey: 'player_goal_scorer_anytime' })).toBe(
+      'anytime goal',
+    );
+    expect(
+      marketKeyOf({
+        ...row,
+        id: 'Spurs:Threes:missing',
+        player: null,
+        side: null,
+        point: null,
+        marketKey: 'player_threes',
+      }),
+    ).toBeNull();
   });
 
   it('shows the prop name beside the line', () => {

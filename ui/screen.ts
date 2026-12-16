@@ -4,7 +4,13 @@ import { SPORTS } from '../sports/index.js';
 import { rowsHaveDate, sportsOf, type SavedBoard, type SavedSlate } from '../shared/saved-slate.js';
 import { headerText, presentScreen, renderTable, wrapParagraph, type ScreenPage } from './table.js';
 
-export type { SavedBoard, SavedLeague, SavedProps, SavedSlate, SavedSport } from '../shared/saved-slate.js';
+export type {
+  SavedBoard,
+  SavedLeague,
+  SavedProps,
+  SavedSlate,
+  SavedSport,
+} from '../shared/saved-slate.js';
 export { rowsHaveDate, sportsOf } from '../shared/saved-slate.js';
 
 const slateAligns = ['left', 'right', 'right', 'left', 'left', 'left'] as const;
@@ -16,42 +22,52 @@ export function renderBoard(board: SavedBoard, width: number) {
   const lines = [...wrapParagraph(board.title, width), ''];
   if (board.groups.length) {
     const dated = rowsHaveDate(board.groups);
-    lines.push(...renderTable(
-      dated
-        ? ['Team', 'Date', 'Price', 'Market', 'Decision', 'Slip', 'Comment']
-        : ['Team', 'Price', 'Market', 'Decision', 'Slip', 'Comment'],
-      board.groups,
-      [...(dated ? slateAlignsDated : slateAligns)],
-      width,
-    ));
+    lines.push(
+      ...renderTable(
+        dated
+          ? ['Team', 'Date', 'Price', 'Market', 'Decision', 'Slip', 'Comment']
+          : ['Team', 'Price', 'Market', 'Decision', 'Slip', 'Comment'],
+        board.groups,
+        [...(dated ? slateAlignsDated : slateAligns)],
+        width,
+      ),
+    );
   }
   if (board.note) lines.push('', ...wrapParagraph(board.note, width));
   if (board.ticketGroups?.length) {
-    lines.push('', ...renderTable(
-      ['Hit', 'Payout', 'Ticket', 'Comment'],
-      board.ticketGroups,
-      ['right', 'right', 'left', 'left'],
-      width,
-    ));
+    lines.push(
+      '',
+      ...renderTable(
+        ['Hit', 'Payout', 'Ticket', 'Comment'],
+        board.ticketGroups,
+        ['right', 'right', 'left', 'left'],
+        width,
+      ),
+    );
   }
   return lines;
 }
 
 export function renderProps(props: SavedBoard | undefined, width: number) {
   if (!props) {
-    return wrapParagraph('No props in this save. Run npm start to load anytime touchdowns, yardage, and one other likely stat for each team.', width);
+    return wrapParagraph(
+      'No props in this save. Run npm start to load anytime touchdowns, yardage, and one other likely stat for each team.',
+      width,
+    );
   }
   const lines = [...wrapParagraph(props.title, width), ''];
   if (props.groups.length) {
     const dated = rowsHaveDate(props.groups);
-    lines.push(...renderTable(
-      dated
-        ? ['Team', 'Date', 'Player', 'Line', 'Decision', 'Slip', 'Comment']
-        : ['Team', 'Player', 'Line', 'Decision', 'Slip', 'Comment'],
-      props.groups,
-      [...(dated ? propAlignsDated : propAligns)],
-      width,
-    ));
+    lines.push(
+      ...renderTable(
+        dated
+          ? ['Team', 'Date', 'Player', 'Line', 'Decision', 'Slip', 'Comment']
+          : ['Team', 'Player', 'Line', 'Decision', 'Slip', 'Comment'],
+        props.groups,
+        [...(dated ? propAlignsDated : propAligns)],
+        width,
+      ),
+    );
   }
   if (props.note) lines.push('', ...wrapParagraph(props.note, width));
   return lines;
@@ -189,5 +205,12 @@ export function showSlate(saved: SavedSlate) {
 }
 
 export function slateHeaders(saved: SavedSlate, width: number, indexes: number[] = []) {
-  return headerText(slatePages(saved), width, indexes, saved.model, savedOddsLabel(saved.oddsSource), savedOddsDate(saved));
+  return headerText(
+    slatePages(saved),
+    width,
+    indexes,
+    saved.model,
+    savedOddsLabel(saved.oddsSource),
+    savedOddsDate(saved),
+  );
 }

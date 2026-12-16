@@ -15,9 +15,7 @@ export type MatchCandidate = {
   marketKey?: string | null;
 };
 
-export type MatchHit =
-  | { method: 'espn-id' | 'name-alias'; event: EventResult }
-  | { method: null; event: null };
+export type MatchHit = { method: 'espn-id' | 'name-alias'; event: EventResult } | { method: null; event: null };
 
 export function sameTeam(left: string, right: string) {
   const keys = (name: string) => {
@@ -49,9 +47,12 @@ export function matchLeg(leg: MatchCandidate, events: EventResult[]): MatchHit {
     if (hits.length === 1) return { method: 'espn-id', event: hits[0]! };
     if (hits.length > 1) return { method: null, event: null };
   }
-  const named = events.filter((event) => withinDays(leg.kickoff, event.startAt, 1)
-    && Math.abs(Date.parse(event.startAt) - Date.parse(leg.kickoff)) <= SIX_HOURS
-    && samePair(leg, event));
+  const named = events.filter(
+    (event) =>
+      withinDays(leg.kickoff, event.startAt, 1) &&
+      Math.abs(Date.parse(event.startAt) - Date.parse(leg.kickoff)) <= SIX_HOURS &&
+      samePair(leg, event),
+  );
   if (named.length === 1) return { method: 'name-alias', event: named[0]! };
   return { method: null, event: null };
 }
@@ -66,8 +67,10 @@ function samePair(leg: MatchCandidate, event: EventResult) {
   const home = event.home.name;
   const away = event.away.name;
   if (!home || !away) return false;
-  return (sameTeam(leg.team, home) && sameTeam(leg.opponent, away))
-    || (sameTeam(leg.team, away) && sameTeam(leg.opponent, home));
+  return (
+    (sameTeam(leg.team, home) && sameTeam(leg.opponent, away)) ||
+    (sameTeam(leg.team, away) && sameTeam(leg.opponent, home))
+  );
 }
 
 function withinDays(left: string, right: string, days: number) {

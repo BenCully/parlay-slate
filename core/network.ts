@@ -8,9 +8,11 @@ export type NetworkKind = 'typesafe' | 'autojev' | 'odds' | 'espn';
 
 export class OfflineError extends Error {
   constructor(kind: NetworkKind) {
-    super(kind === 'espn'
-      ? 'Offline: ESPN reads are disabled (PARLAY_OFFLINE_ESPN=1).'
-      : 'Offline: paid calls are disabled (PARLAY_OFFLINE=1).');
+    super(
+      kind === 'espn'
+        ? 'Offline: ESPN reads are disabled (PARLAY_OFFLINE_ESPN=1).'
+        : 'Offline: paid calls are disabled (PARLAY_OFFLINE=1).',
+    );
     this.name = 'OfflineError';
   }
 }

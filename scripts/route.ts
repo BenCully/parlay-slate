@@ -14,9 +14,7 @@ export function isSlateArg(arg: string) {
   return DAY_ARG.test(arg);
 }
 
-export type StartRoute =
-  | { mode: 'tui'; splash: boolean; prefill: string[] }
-  | { mode: 'slate'; args: string[] };
+export type StartRoute = { mode: 'tui'; splash: boolean; prefill: string[] } | { mode: 'slate'; args: string[] };
 
 /**
  * Bare arguments open the launcher. Slate arguments bypass it.

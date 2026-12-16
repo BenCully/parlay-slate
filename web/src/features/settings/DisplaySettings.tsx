@@ -9,7 +9,14 @@ import { Skeleton } from '../../components/Skeleton';
 import { StateView } from '../../components/StateView';
 import shell from '../../styles/ui.module.css';
 import { useBootstrap } from '../../app/AppShell';
-import { clearTimeSetting, readTimeSetting, savedClock, viewerTimeZone, writeTimeSetting, type TimeSetting } from '../format';
+import {
+  clearTimeSetting,
+  readTimeSetting,
+  savedClock,
+  viewerTimeZone,
+  writeTimeSetting,
+  type TimeSetting,
+} from '../format';
 import { useDisplayPrefs, type Density, type TransparencySetting } from './display-prefs';
 import styles from './settings.module.css';
 
@@ -26,8 +33,12 @@ function MotionPreview({ resolved, paused }: { resolved: ResolvedMotion; paused:
 
   return (
     <div className={styles.previewRow}>
-      <div ref={previewRef} data-glass="" className={styles.motionPreview}><span className="sr">Motion preview</span></div>
-      <Button variant="ghost" onClick={() => setReplays((count) => count + 1)}>Replay motion preview</Button>
+      <div ref={previewRef} data-glass="" className={styles.motionPreview}>
+        <span className="sr">Motion preview</span>
+      </div>
+      <Button variant="ghost" onClick={() => setReplays((count) => count + 1)}>
+        Replay motion preview
+      </Button>
     </div>
   );
 }
@@ -50,14 +61,30 @@ export function SettingsPage() {
   }, []);
 
   if (boot.isPending) return <Skeleton variant="form" label="Loading status." />;
-  if (boot.isError || !boot.data) return <StateView kind="error" title="The API is disconnected." body="Start it with npm run dev:web or npm run web." action={<Button variant="ghost" onClick={() => void boot.refetch()}>Try again</Button>} />;
+  if (boot.isError || !boot.data)
+    return (
+      <StateView
+        kind="error"
+        title="The API is disconnected."
+        body="Start it with npm run dev:web or npm run web."
+        action={
+          <Button variant="ghost" onClick={() => void boot.refetch()}>
+            Try again
+          </Button>
+        }
+      />
+    );
 
   const caps = boot.data;
   const diagnostics = caps.diagnostics;
   const clockZone = zone === 'local' ? viewerTimeZone() : 'America/New_York';
   const storageValue = diagnostics?.dataRootName ? `${caps.storage} · ${diagnostics.dataRootName}` : caps.storage;
-  const oddsNewest = diagnostics?.oddsCacheNewestAt ? savedClock(diagnostics.oddsCacheNewestAt, clockZone) : 'No cached prices yet';
-  const espnNewest = diagnostics?.espnCacheNewestAt ? savedClock(diagnostics.espnCacheNewestAt, clockZone) : 'No cached data yet';
+  const oddsNewest = diagnostics?.oddsCacheNewestAt
+    ? savedClock(diagnostics.oddsCacheNewestAt, clockZone)
+    : 'No cached prices yet';
+  const espnNewest = diagnostics?.espnCacheNewestAt
+    ? savedClock(diagnostics.espnCacheNewestAt, clockZone)
+    : 'No cached data yet';
   const reviewReady = caps.actions.includes('review');
 
   const resetDisplayPreferences = () => {
@@ -72,21 +99,32 @@ export function SettingsPage() {
   return (
     <section>
       <h1 className={shell.pageTitle}>Settings</h1>
-      <p className={`${shell.help} ${styles.intro}`}>This page does not call a book or a model, and it does not edit server credentials or the terminal settings file.</p>
+      <p className={`${shell.help} ${styles.intro}`}>
+        This page does not call a book or a model, and it does not edit server credentials or the terminal settings
+        file.
+      </p>
       <div className={styles.groups}>
         <section className={styles.group} data-pane="">
           <h2>Display</h2>
-          <label className={shell.field}>Display times
-            <select data-glass="sunken" value={zone} aria-label="Display times" onChange={(event) => {
-              const value = event.target.value as TimeSetting;
-              setZone(value);
-              writeTimeSetting(value);
-            }}>
+          <label className={shell.field}>
+            Display times
+            <select
+              data-glass="sunken"
+              value={zone}
+              aria-label="Display times"
+              onChange={(event) => {
+                const value = event.target.value as TimeSetting;
+                setZone(value);
+                writeTimeSetting(value);
+              }}
+            >
               <option value="et">Eastern time, the slate day</option>
               <option value="local">Local time, display only</option>
             </select>
           </label>
-          <p className={styles.timePreview}>Current time: <time dateTime={now.toISOString()}>{formatRailClock(now, clockZone)}</time></p>
+          <p className={styles.timePreview}>
+            Current time: <time dateTime={now.toISOString()}>{formatRailClock(now, clockZone)}</time>
+          </p>
           <div className={styles.control}>
             <p className={styles.controlLabel}>Transparency</p>
             <SegmentedControl
@@ -112,9 +150,14 @@ export function SettingsPage() {
               onChange={(value) => display.setDensity(value as Density)}
             />
           </div>
-          <p className={shell.help}>Browser only. Transparency, density, and display times stay in this browser. They do not change the server, a run, or the terminal settings.</p>
+          <p className={shell.help}>
+            Browser only. Transparency, density, and display times stay in this browser. They do not change the server,
+            a run, or the terminal settings.
+          </p>
           <div>
-            <Button variant="ghost" onClick={resetDisplayPreferences}>Reset display preferences</Button>
+            <Button variant="ghost" onClick={resetDisplayPreferences}>
+              Reset display preferences
+            </Button>
           </div>
         </section>
         <section className={styles.group} data-pane="">
@@ -130,8 +173,13 @@ export function SettingsPage() {
             onChange={(value) => motion.setSetting(value as MotionSetting)}
           />
           <div className={styles.pauseRow}>
-            <Button variant="ghost" aria-pressed={motion.paused} onClick={motion.togglePaused}>{motion.paused ? 'Paused' : 'Pause'}</Button>
-            <p className={shell.help}>Pause stops the moving highlights for this visit. It does not stop a run. Press it again to turn them back on.</p>
+            <Button variant="ghost" aria-pressed={motion.paused} onClick={motion.togglePaused}>
+              {motion.paused ? 'Paused' : 'Pause'}
+            </Button>
+            <p className={shell.help}>
+              Pause stops the moving highlights for this visit. It does not stop a run. Press it again to turn them back
+              on.
+            </p>
           </div>
           <MotionPreview resolved={motion.resolved} paused={motion.paused} />
         </section>
@@ -163,7 +211,11 @@ export function SettingsPage() {
               <dt>Models</dt>
               <dd>
                 <ul className={styles.modelList}>
-                  {caps.models.map((model) => <li key={model.id}>{model.label}: {model.configured ? 'configured' : `missing ${model.missing.join(', ')}`}</li>)}
+                  {caps.models.map((model) => (
+                    <li key={model.id}>
+                      {model.label}: {model.configured ? 'configured' : `missing ${model.missing.join(', ')}`}
+                    </li>
+                  ))}
                 </ul>
               </dd>
             </dl>

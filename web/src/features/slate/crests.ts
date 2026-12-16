@@ -113,7 +113,11 @@ export function safeLogo(href: string | null | undefined) {
 }
 
 export function initialsOf(name: string) {
-  const words = name.replace(/[^A-Za-z0-9]+/g, ' ').trim().split(/\s+/).filter(Boolean);
+  const words = name
+    .replace(/[^A-Za-z0-9]+/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
   if (!words.length) return '?';
   if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
   return `${words[0]![0] ?? ''}${words[1]![0] ?? ''}`.toUpperCase();
@@ -121,7 +125,12 @@ export function initialsOf(name: string) {
 
 export type Crest = { name: string; src: string | null; initials: string };
 
-export function resolveCrest(name: string, league: string | null, mark?: TeamMark | null, options?: { formula?: boolean }): Crest {
+export function resolveCrest(
+  name: string,
+  league: string | null,
+  mark?: TeamMark | null,
+  options?: { formula?: boolean },
+): Crest {
   const initials = initialsOf(name);
   const stored = safeLogo(mark?.logo);
   if (stored) return { name, src: stored, initials };
@@ -135,7 +144,10 @@ export function resolveCrest(name: string, league: string | null, mark?: TeamMar
 }
 
 export function crestsInLabel(label: string): Crest[] {
-  const parts = label.split(/\s*(?:@|vs|·)\s*/).map((part) => part.trim()).filter(Boolean);
+  const parts = label
+    .split(/\s*(?:@|vs|·)\s*/)
+    .map((part) => part.trim())
+    .filter(Boolean);
   const found: Crest[] = [];
   for (const part of parts) {
     const crest = resolveCrest(part, null, null);

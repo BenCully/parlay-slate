@@ -206,8 +206,18 @@ describe('cancelMotion', () => {
   it('cancels current animations and ignores an element with no getAnimations', () => {
     const el = document.createElement('div');
     const animations: FakeAnimation[] = [
-      { cancelled: false, cancel() { this.cancelled = true; } },
-      { cancelled: false, cancel() { this.cancelled = true; } },
+      {
+        cancelled: false,
+        cancel() {
+          this.cancelled = true;
+        },
+      },
+      {
+        cancelled: false,
+        cancel() {
+          this.cancelled = true;
+        },
+      },
     ];
     Object.defineProperty(el, 'getAnimations', { configurable: true, value: () => animations });
     cancelMotion(el);

@@ -94,9 +94,14 @@ export function sortGroups(groups: readonly SlateGroup[], sort: GroupSort = 'kic
       if (a.key == null && b.key == null) return a.index - b.index;
       if (a.key == null) return 1;
       if (b.key == null) return -1;
-      const cmp = typeof a.key === 'string' || typeof b.key === 'string'
-        ? String(a.key) < String(b.key) ? -1 : String(a.key) > String(b.key) ? 1 : 0
-        : a.key - b.key;
+      const cmp =
+        typeof a.key === 'string' || typeof b.key === 'string'
+          ? String(a.key) < String(b.key)
+            ? -1
+            : String(a.key) > String(b.key)
+              ? 1
+              : 0
+          : a.key - b.key;
       if (cmp === 0) return a.index - b.index;
       return sort === 'kickoff' ? cmp : -cmp;
     })
@@ -105,14 +110,19 @@ export function sortGroups(groups: readonly SlateGroup[], sort: GroupSort = 'kic
 
 function groupSortKey(group: SlateGroup, sort: GroupSort): string | number | null {
   if (!group.header) return null;
-  const lead = group.rows.find((row): row is StructuredRow => !row.legacy && row.market === 'moneyline')
-    ?? group.rows.find((row): row is StructuredRow => !row.legacy);
+  const lead =
+    group.rows.find((row): row is StructuredRow => !row.legacy && row.market === 'moneyline') ??
+    group.rows.find((row): row is StructuredRow => !row.legacy);
   if (!lead) return null;
   switch (sort) {
-    case 'implied': return lead.implied;
-    case 'relevance': return lead.relevance;
-    case 'confidence': return lead.chosenProbability ?? lead.confidence;
+    case 'implied':
+      return lead.implied;
+    case 'relevance':
+      return lead.relevance;
+    case 'confidence':
+      return lead.chosenProbability ?? lead.confidence;
     case 'kickoff':
-    default: return lead.kickoff || null;
+    default:
+      return lead.kickoff || null;
   }
 }

@@ -4,7 +4,15 @@ import type { Dirent } from 'node:fs';
 import { access, lstat, readFile, readdir } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 import { promisify } from 'node:util';
-import { cognitoDomainError, cognitoFields, isLoopbackHost, isNodeTest, parseAccountEmails, redirectUriError, type CognitoConfig } from './exposure.js';
+import {
+  cognitoDomainError,
+  cognitoFields,
+  isLoopbackHost,
+  isNodeTest,
+  parseAccountEmails,
+  redirectUriError,
+  type CognitoConfig,
+} from './exposure.js';
 import cookie from '@fastify/cookie';
 import fastifyStatic from '@fastify/static';
 import { type TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
@@ -37,15 +45,39 @@ import { registerAnalyticsRoutes } from './analytics-routes.js';
 import { registerParlayRoutes } from './intelligence-routes.js';
 import { registerReviewRoutes } from './review-routes.js';
 import type { ReviewDb } from '../review/db.js';
-import { readSession, registerAuth, sameToken, sessionCookieName, SESSION_CAP, SESSION_MAX_AGE_MS, type AuthSession, type VerifyIdToken } from './auth.js';
+import {
+  readSession,
+  registerAuth,
+  sameToken,
+  sessionCookieName,
+  SESSION_CAP,
+  SESSION_MAX_AGE_MS,
+  type AuthSession,
+  type VerifyIdToken,
+} from './auth.js';
 import { seal } from './seal.js';
 import { envIs, envSnapshot, envValue, setEnv } from '../core/env.js';
 
 const execFileAsync = promisify(execFile);
 
 /** Paths the browser app renders. One segment, matching web/src/app/App.tsx. */
-const CLIENT_EXACT = new Set(['/', '/runs', '/runs/new', '/compare', '/saved-odds', '/settings', '/parlay-intelligence', '/review', '/analytics']);
-const CLIENT_ONE = [/^\/runs\/[^/]+$/, /^\/parlay-intelligence\/[^/]+$/, /^\/review\/runs\/[^/]+$/, /^\/analytics\/(football|soccer|hockey|basketball|baseball|f1)$/];
+const CLIENT_EXACT = new Set([
+  '/',
+  '/runs',
+  '/runs/new',
+  '/compare',
+  '/saved-odds',
+  '/settings',
+  '/parlay-intelligence',
+  '/review',
+  '/analytics',
+]);
+const CLIENT_ONE = [
+  /^\/runs\/[^/]+$/,
+  /^\/parlay-intelligence\/[^/]+$/,
+  /^\/review\/runs\/[^/]+$/,
+  /^\/analytics\/(football|soccer|hockey|basketball|baseball|f1)$/,
+];
 
 export function isClientRoute(path: string) {
   const clean = path.length > 1 ? path.replace(/\/+$/, '') : path;
@@ -97,7 +129,13 @@ function isTunnelHost(host: string) {
 function isTunnelOrigin(origin: string) {
   try {
     const url = new URL(origin);
-    return url.protocol === 'https:' && isTunnelHost(url.host) && url.username === '' && url.pathname === '/' && url.search === '';
+    return (
+      url.protocol === 'https:' &&
+      isTunnelHost(url.host) &&
+      url.username === '' &&
+      url.pathname === '/' &&
+      url.search === ''
+    );
   } catch {
     return false;
   }
@@ -106,21 +144,23 @@ function isTunnelOrigin(origin: string) {
 function configuredCognito(options: AppOptions, publicHost: string): CognitoConfig | null {
   if (options.cognito === null) return null;
   const fields = cognitoFields(envSnapshot());
-  const cognito = options.cognito === undefined
-    ? (fields.COGNITO_DOMAIN && fields.COGNITO_CLIENT_ID && fields.COGNITO_CLIENT_SECRET && fields.COGNITO_REDIRECT_URI
-      ? {
-          domain: fields.COGNITO_DOMAIN,
-          clientId: fields.COGNITO_CLIENT_ID,
-          clientSecret: fields.COGNITO_CLIENT_SECRET,
-          redirectUri: fields.COGNITO_REDIRECT_URI,
-        }
-      : null)
-    : options.cognito;
+  const cognito =
+    options.cognito === undefined
+      ? fields.COGNITO_DOMAIN && fields.COGNITO_CLIENT_ID && fields.COGNITO_CLIENT_SECRET && fields.COGNITO_REDIRECT_URI
+        ? {
+            domain: fields.COGNITO_DOMAIN,
+            clientId: fields.COGNITO_CLIENT_ID,
+            clientSecret: fields.COGNITO_CLIENT_SECRET,
+            redirectUri: fields.COGNITO_REDIRECT_URI,
+          }
+        : null
+      : options.cognito;
   if (!cognito) {
     const names = ['COGNITO_DOMAIN', 'COGNITO_CLIENT_ID', 'COGNITO_CLIENT_SECRET', 'COGNITO_REDIRECT_URI'] as const;
     const present = names.filter((name) => fields[name]);
     const missing = names.filter((name) => !fields[name]);
-    if (present.length && missing.length) throw new Error(`Refusing to start. Cognito is only partly set. Missing ${missing.join(', ')}.`);
+    if (present.length && missing.length)
+      throw new Error(`Refusing to start. Cognito is only partly set. Missing ${missing.join(', ')}.`);
     return null;
   }
   const domainError = cognitoDomainError(cognito.domain);
@@ -143,7 +183,13 @@ function selectEngine(options: AppOptions, publicHost: string): 'real' | 'fake' 
   return 'real';
 }
 
-function apiError(code: string, message: string, requestId: string, retryable = false, runId: string | null = null): ApiError {
+function apiError(
+  code: string,
+  message: string,
+  requestId: string,
+  retryable = false,
+  runId: string | null = null,
+): ApiError {
   return { code, message, requestId, retryable, runId };
 }
 
@@ -155,13 +201,19 @@ function modelChoices() {
   ].filter(Boolean);
   return [
     { id: 'jev' as const, label: 'Jev', configured: jevMissing.length === 0, missing: jevMissing },
-    { id: 'tail-jev' as const, label: 'Tail-Jev', configured: tailMissing.length === 0, missing: tailMissing },
+    {
+      id: 'tail-jev' as const,
+      label: 'Tail-Jev',
+      configured: tailMissing.length === 0,
+      missing: tailMissing,
+    },
   ];
 }
 
 function sportCatalog() {
   return SPORTS.map((sport) => {
-    const leagues = sport.kind === 'leagues' ? sport.leagues : [{ label: sport.label, short: undefined, source: sport.source }];
+    const leagues =
+      sport.kind === 'leagues' ? sport.leagues : [{ label: sport.label, short: undefined, source: sport.source }];
     return {
       label: sport.label,
       leagues: leagues.map((league) => ({
@@ -218,7 +270,15 @@ const newestMtimeCache = new Map<string, { at: number; value: string | null }>()
 function normalizeRequest(body: RunRequest) {
   const model = normalizeModelName(body.model);
   if (!model) return { error: 'Unknown model. Use Jev or Tail-Jev.' };
-  if (body.mode === 'odds-replay' && body.source !== 'the-odds-api' && body.source !== 'books' && body.source !== 'fanduel' && body.source !== 'draftkings' && body.source !== 'betmgm' && body.source !== 'caesars') {
+  if (
+    body.mode === 'odds-replay' &&
+    body.source !== 'the-odds-api' &&
+    body.source !== 'books' &&
+    body.source !== 'fanduel' &&
+    body.source !== 'draftkings' &&
+    body.source !== 'betmgm' &&
+    body.source !== 'caesars'
+  ) {
     return { error: 'Unknown odds source.' };
   }
   if (body.source === 'the-odds-api' && body.mode !== 'odds-replay') {
@@ -227,16 +287,21 @@ function normalizeRequest(body: RunRequest) {
   const day = body.mode === 'day' ? body.day : body.mode === 'odds-replay' ? body.oddsDay : undefined;
   if (day && !isCalendarDay(day)) return { error: 'That date is not a real calendar day.' };
   if (body.scope.type === 'leagues') {
-    const known = new Set(sportCatalog().flatMap((sport) => sport.leagues.map((league) => `${sport.label}/${league.label}`)));
+    const known = new Set(
+      sportCatalog().flatMap((sport) => sport.leagues.map((league) => `${sport.label}/${league.label}`)),
+    );
     for (const league of body.scope.leagues) {
-      if (!known.has(`${league.sport}/${league.league}`)) return { error: `Unknown league ${league.sport} / ${league.league}.` };
+      if (!known.has(`${league.sport}/${league.league}`))
+        return { error: `Unknown league ${league.sport} / ${league.league}.` };
     }
   }
   let risk: number;
   try {
     risk = assertRiskAllowed(body.risk ?? defaultRisk());
   } catch (error) {
-    return { error: error instanceof Error ? error.message : 'That risk level is not allowed on this server.' };
+    return {
+      error: error instanceof Error ? error.message : 'That risk level is not allowed on this server.',
+    };
   }
   return {
     request: {
@@ -256,7 +321,11 @@ function normalizeRequest(body: RunRequest) {
 /** Loopback names keep a non-Secure session cookie; isLoopbackHost in
  *  exposure.ts covers the host names, including `.localhost` suffixes here. */
 function publicHostIsLoopback(host: string) {
-  const name = host.trim().toLowerCase().replace(/:\d+$/, '').replace(/^\[|\]$/g, '');
+  const name = host
+    .trim()
+    .toLowerCase()
+    .replace(/:\d+$/, '')
+    .replace(/^\[|\]$/g, '');
   return name === 'localhost' || name === '127.0.0.1' || name === '::1' || name.endsWith('.localhost');
 }
 
@@ -287,7 +356,8 @@ function jobSummary(job: JobRecord) {
   return {
     id: job.id,
     alias: null,
-    immutable: true,    status: job.status,
+    immutable: true,
+    status: job.status,
     mode: job.request.mode,
     model: job.request.model,
     modelLabel: job.request.model === 'tail-jev' ? 'Tail-Jev' : 'Jev',
@@ -321,7 +391,9 @@ export async function createApp(options: AppOptions = {}) {
   const publicHost = (options.publicHost ?? envValue('PARLAY_PUBLIC_HOST') ?? '').replace(/:\d+$/, '');
   const cognito = configuredCognito(options, publicHost);
   if (publicHost && !cognito && !options.allowPublicHostWithoutAuth) {
-    throw new Error('Refusing to start. A public host requires Cognito authentication, but no Cognito config is set. Configure Cognito before serving on a public host.');
+    throw new Error(
+      'Refusing to start. A public host requires Cognito authentication, but no Cognito config is set. Configure Cognito before serving on a public host.',
+    );
   }
   const accountEmails = options.accountEmails
     ? parseAccountEmails(options.accountEmails.join(','))
@@ -410,14 +482,19 @@ export async function createApp(options: AppOptions = {}) {
 
   app.addHook('onRequest', async (request, reply) => {
     reply.header('X-Content-Type-Options', 'nosniff');
-    reply.header('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://a.espncdn.com data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
+    reply.header(
+      'Content-Security-Policy',
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://a.espncdn.com data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+    );
     reply.header('Referrer-Policy', 'no-referrer');
     reply.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
     if (secureCookie) reply.header('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
     const host = request.headers.host;
     const tunnel = tunnelOpen() && !!host && isTunnelHost(host);
     if (!host || (!allowedHost().has(host) && !tunnel)) {
-      return reply.code(400).send(apiError('BAD_HOST', 'This server only accepts its configured local host.', request.id));
+      return reply
+        .code(400)
+        .send(apiError('BAD_HOST', 'This server only accepts its configured local host.', request.id));
     }
     reply.header('Cache-Control', request.url.startsWith('/api/') ? 'no-store' : 'no-cache');
   });
@@ -432,7 +509,12 @@ export async function createApp(options: AppOptions = {}) {
   }
 
   app.setErrorHandler((error: unknown, request, reply) => {
-    const err = error as { validation?: unknown; statusCode?: number; name?: string; message?: string };
+    const err = error as {
+      validation?: unknown;
+      statusCode?: number;
+      name?: string;
+      message?: string;
+    };
     if (err.name === 'ContractError') console.error(err.message);
     const validation = Boolean(err.validation);
     const status = validation ? 400 : err.statusCode && err.statusCode >= 400 ? err.statusCode : 500;
@@ -484,11 +566,20 @@ export async function createApp(options: AppOptions = {}) {
     return true;
   }
 
-  function requireMutation(request: { headers: Record<string, string | string[] | undefined>; cookies: Record<string, string | undefined>; id: string }, reply: { code: Function; send: Function; setCookie: Function }) {
+  function requireMutation(
+    request: {
+      headers: Record<string, string | string[] | undefined>;
+      cookies: Record<string, string | undefined>;
+      id: string;
+    },
+    reply: { code: Function; send: Function; setCookie: Function },
+  ) {
     const origin = typeof request.headers.origin === 'string' ? request.headers.origin : '';
     const tunnelOrigin = tunnelOpen() && isTunnelOrigin(origin);
     if (!origin || (!allowedOrigin().has(origin) && !tunnelOrigin)) {
-      reply.code(403).send(apiError('BAD_ORIGIN', 'This action only accepts the local application origin.', request.id));
+      reply
+        .code(403)
+        .send(apiError('BAD_ORIGIN', 'This action only accepts the local application origin.', request.id));
       return null;
     }
     const type = typeof request.headers['content-type'] === 'string' ? request.headers['content-type'] : '';
@@ -503,11 +594,15 @@ export async function createApp(options: AppOptions = {}) {
     }
     const token = typeof request.headers['x-csrf-token'] === 'string' ? request.headers['x-csrf-token'] : '';
     if (!sameToken(token, session.csrf)) {
-      reply.code(403).send(apiError('CSRF', 'The session token did not match. Reload the page and try again.', request.id));
+      reply
+        .code(403)
+        .send(apiError('CSRF', 'The session token did not match. Reload the page and try again.', request.id));
       return null;
     }
     if (!noteHit(session.id, hits, 60_000, 30, 100)) {
-      reply.code(429).send(apiError('RATE_LIMITED', 'Too many run requests. Wait a minute and try again.', request.id, true));
+      reply
+        .code(429)
+        .send(apiError('RATE_LIMITED', 'Too many run requests. Wait a minute and try again.', request.id, true));
       return null;
     }
     return session;
@@ -523,12 +618,18 @@ export async function createApp(options: AppOptions = {}) {
     return entries.find((entry) => entry.id === id);
   }
 
-  app.get('/api/v1/health', async () => seal(HealthSchema, {
-    ok: storage === 'ready',
-    storage,
-    schemaVersion: 1,
-    curl,
-  }, 'health'));
+  app.get('/api/v1/health', async () =>
+    seal(
+      HealthSchema,
+      {
+        ok: storage === 'ready',
+        storage,
+        schemaVersion: 1,
+        curl,
+      },
+      'health',
+    ),
+  );
 
   app.get('/api/v1/bootstrap', async (request, reply) => {
     const session = sessionFor(request, reply);
@@ -539,43 +640,53 @@ export async function createApp(options: AppOptions = {}) {
       newestMtimeIso(paths.oddsCache),
       newestMtimeIso(paths.espnCache),
     ]);
-    return seal(CapabilitiesSchema, {
-      schemaVersion: 1,
-      serverTime: new Date().toISOString(),
-      models: modelChoices(),
-      sources: [
-        { id: 'books', label: 'All books', live: true },
-        { id: 'fanduel', label: 'FanDuel', live: true },
-        { id: 'draftkings', label: 'DraftKings', live: true },
-        { id: 'betmgm', label: 'BetMGM', live: true },
-        { id: 'caesars', label: 'Caesars', live: true },
-        { id: 'the-odds-api', label: 'The Odds API', live: false },
-      ],
-      sports: sportCatalog(),
-      actions: reviewReady
-        ? ['browse', 'start-run', 'cancel', 'compare', 'export', 'review', 'analytics']
-        : ['browse', 'start-run', 'cancel', 'compare', 'export'],
-      activeRunId: jobs.activeJob()?.id ?? null,
-      latestRunId: latest?.id ?? null,
-      csrfToken: session.csrf,
-      accountEmail: session.email ?? null,
-      submissionTtlMs: SUBMISSION_TTL_MS,
-      clockSkewMs: CLOCK_SKEW_MS,
-      riskDefault: startupRiskDefault,
-      riskMax: startupRiskMax,
-      curl,
-      playwright,
-      storage,
-      diagnostics: {
-        dataRootName: (basename(paths.root) || 'data').slice(0, 80),
-        oddsCacheNewestAt,
-        espnCacheNewestAt,
+    return seal(
+      CapabilitiesSchema,
+      {
+        schemaVersion: 1,
+        serverTime: new Date().toISOString(),
+        models: modelChoices(),
+        sources: [
+          { id: 'books', label: 'All books', live: true },
+          { id: 'fanduel', label: 'FanDuel', live: true },
+          { id: 'draftkings', label: 'DraftKings', live: true },
+          { id: 'betmgm', label: 'BetMGM', live: true },
+          { id: 'caesars', label: 'Caesars', live: true },
+          { id: 'the-odds-api', label: 'The Odds API', live: false },
+        ],
+        sports: sportCatalog(),
+        actions: reviewReady
+          ? ['browse', 'start-run', 'cancel', 'compare', 'export', 'review', 'analytics']
+          : ['browse', 'start-run', 'cancel', 'compare', 'export'],
+        activeRunId: jobs.activeJob()?.id ?? null,
+        latestRunId: latest?.id ?? null,
+        csrfToken: session.csrf,
+        accountEmail: session.email ?? null,
+        submissionTtlMs: SUBMISSION_TTL_MS,
+        clockSkewMs: CLOCK_SKEW_MS,
+        riskDefault: startupRiskDefault,
+        riskMax: startupRiskMax,
+        curl,
+        playwright,
+        storage,
+        diagnostics: {
+          dataRootName: (basename(paths.root) || 'data').slice(0, 80),
+          oddsCacheNewestAt,
+          espnCacheNewestAt,
+        },
       },
-    }, 'bootstrap');
+      'bootstrap',
+    );
   });
 
   app.get('/api/v1/runs', async (request, reply) => {
-    const query = request.query as { cursor?: string; limit?: string; model?: string; status?: string; source?: string };
+    const query = request.query as {
+      cursor?: string;
+      limit?: string;
+      model?: string;
+      status?: string;
+      source?: string;
+    };
     const limit = Number(query.limit ?? 20);
     if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
       return reply.code(400).send(apiError('INVALID_OPTIONS', 'Limit must be an integer from 1 to 50.', request.id));
@@ -591,7 +702,10 @@ export async function createApp(options: AppOptions = {}) {
       return true;
     });
     const page = pageRuns(filtered, query.cursor ?? null, limit);
-    if ('error' in page) return reply.code(400).send(apiError('INVALID_OPTIONS', page.error ?? 'That page cursor is not valid.', request.id));
+    if ('error' in page)
+      return reply
+        .code(400)
+        .send(apiError('INVALID_OPTIONS', page.error ?? 'That page cursor is not valid.', request.id));
     return seal(RunListSchema, page, 'runs');
   });
 
@@ -617,10 +731,14 @@ export async function createApp(options: AppOptions = {}) {
     const entry = await entryById(runId);
     if (!entry) {
       const job = await jobs.getJob(runId);
-      if (job) return reply.code(404).send(apiError('SLATE_NOT_READY', 'That run has not saved a board yet.', request.id, true));
+      if (job)
+        return reply
+          .code(404)
+          .send(apiError('SLATE_NOT_READY', 'That run has not saved a board yet.', request.id, true));
       return reply.code(404).send(apiError('RUN_NOT_FOUND', 'No saved run uses that id.', request.id));
     }
-    if (entry.invalid) return reply.code(422).send(apiError('SAVED_DATA_INVALID', 'This saved file could not be read.', request.id));
+    if (entry.invalid)
+      return reply.code(422).send(apiError('SAVED_DATA_INVALID', 'This saved file could not be read.', request.id));
     const slate = await slateFor(paths, entry, zone);
     if ('error' in slate) return reply.code(422).send(apiError('SAVED_DATA_INVALID', slate.error, request.id));
     return seal(SlateSchema, slate, 'slate');
@@ -629,7 +747,8 @@ export async function createApp(options: AppOptions = {}) {
   app.get('/api/v1/runs/:runId/export', async (request, reply) => {
     const { runId } = request.params as { runId: string };
     const entry = await entryById(runId);
-    if (!entry || entry.invalid) return reply.code(404).send(apiError('RUN_NOT_FOUND', 'No exportable run uses that id.', request.id));
+    if (!entry || entry.invalid)
+      return reply.code(404).send(apiError('RUN_NOT_FOUND', 'No exportable run uses that id.', request.id));
     const slate = await slateFor(paths, entry, 'et');
     if ('error' in slate) return reply.code(422).send(apiError('SAVED_DATA_INVALID', slate.error, request.id));
     reply.header('Content-Disposition', `attachment; filename="${runId}.json"`);
@@ -639,27 +758,49 @@ export async function createApp(options: AppOptions = {}) {
   app.post('/api/v1/runs', { schema: { body: RunRequestSchema } }, async (request, reply) => {
     if (!requireMutation(request, reply)) return;
     const key = typeof request.headers['idempotency-key'] === 'string' ? request.headers['idempotency-key'] : '';
-    if (!key) return reply.code(400).send(apiError('IDEMPOTENCY_REQUIRED', 'Start analysis includes a submission key.', request.id));
+    if (!key)
+      return reply
+        .code(400)
+        .send(apiError('IDEMPOTENCY_REQUIRED', 'Start analysis includes a submission key.', request.id));
     const normalized = normalizeRequest(request.body);
-    if ('error' in normalized) return reply.code(400).send(apiError('INVALID_OPTIONS', normalized.error ?? 'Invalid options.', request.id));
+    if ('error' in normalized)
+      return reply.code(400).send(apiError('INVALID_OPTIONS', normalized.error ?? 'Invalid options.', request.id));
     const choice = modelChoices().find((model) => model.id === normalized.request?.model);
     if (choice && !choice.configured) {
-      return reply.code(400).send(apiError('MODEL_NOT_CONFIGURED', `Set ${choice.missing.join(' and ')} in the server .env before this model can run.`, request.id));
+      return reply
+        .code(400)
+        .send(
+          apiError(
+            'MODEL_NOT_CONFIGURED',
+            `Set ${choice.missing.join(' and ')} in the server .env before this model can run.`,
+            request.id,
+          ),
+        );
     }
     const admitted = await jobs.admit(key, normalized.request!);
-    if (!admitted.ok) return reply.code(admitted.status).send(apiError(admitted.code, admitted.message, request.id, admitted.code === 'RUN_BUSY', admitted.runId));
-    return reply.code(admitted.created ? 202 : 200).send(seal(AcceptedRunSchema, {
-      runId: admitted.job.id,
-      status: admitted.job.status,
-      eventsUrl: `/api/v1/runs/${admitted.job.id}/events`,
-      slateUrl: `/api/v1/runs/${admitted.job.id}/slate`,
-    }, 'accepted'));
+    if (!admitted.ok)
+      return reply
+        .code(admitted.status)
+        .send(apiError(admitted.code, admitted.message, request.id, admitted.code === 'RUN_BUSY', admitted.runId));
+    return reply.code(admitted.created ? 202 : 200).send(
+      seal(
+        AcceptedRunSchema,
+        {
+          runId: admitted.job.id,
+          status: admitted.job.status,
+          eventsUrl: `/api/v1/runs/${admitted.job.id}/events`,
+          slateUrl: `/api/v1/runs/${admitted.job.id}/slate`,
+        },
+        'accepted',
+      ),
+    );
   });
 
   app.post('/api/v1/runs/:runId/cancel', async (request, reply) => {
     if (!requireMutation(request, reply)) return;
     const { runId } = request.params as { runId: string };
-    if (!/^run_[0-9a-f]{32}$/.test(runId)) return reply.code(404).send(apiError('RUN_NOT_FOUND', 'No saved run uses that id.', request.id));
+    if (!/^run_[0-9a-f]{32}$/.test(runId))
+      return reply.code(404).send(apiError('RUN_NOT_FOUND', 'No saved run uses that id.', request.id));
     const job = await jobs.cancel(runId);
     if (!job) return reply.code(404).send(apiError('RUN_NOT_FOUND', 'No saved run uses that id.', request.id));
     const terminal = ['succeeded', 'partial', 'failed', 'cancelled', 'interrupted'].includes(job.status);
@@ -668,13 +809,19 @@ export async function createApp(options: AppOptions = {}) {
 
   app.get('/api/v1/runs/:runId/events', async (request, reply) => {
     const { runId } = request.params as { runId: string };
-    if (!/^run_[0-9a-f]{32}$/.test(runId)) return reply.code(404).send(apiError('RUN_NOT_FOUND', 'No saved run uses that id.', request.id));
+    if (!/^run_[0-9a-f]{32}$/.test(runId))
+      return reply.code(404).send(apiError('RUN_NOT_FOUND', 'No saved run uses that id.', request.id));
     const query = request.query as { after?: string };
     const header = request.headers['last-event-id'];
     const raw = query.after ?? (typeof header === 'string' ? header : '0');
-    if (!/^\d+$/.test(raw)) return reply.code(400).send(apiError('INVALID_OPTIONS', 'The event cursor must be a sequence number.', request.id));
+    if (!/^\d+$/.test(raw))
+      return reply
+        .code(400)
+        .send(apiError('INVALID_OPTIONS', 'The event cursor must be a sequence number.', request.id));
     if ((streams.get(runId) ?? 0) >= 1) {
-      return reply.code(429).send(apiError('RATE_LIMITED', 'That run already has a live progress stream.', request.id, true));
+      return reply
+        .code(429)
+        .send(apiError('RATE_LIMITED', 'That run already has a live progress stream.', request.id, true));
     }
     streams.set(runId, (streams.get(runId) ?? 0) + 1);
     let released = false;
@@ -773,29 +920,38 @@ export async function createApp(options: AppOptions = {}) {
 
   app.get('/api/v1/saved-odds', async () => {
     const days = await listSavedOdds();
-    return seal(SavedOddsSchema, {
-      days: days.map((day) => ({
-        day: day.day,
-        source: day.source,
-        sourceLabel: SOURCE_LABELS[day.source] ?? day.source,
-        slates: day.slates.map((slate) => ({
-          sport: slate.sport,
-          games: slate.games,
-          from: slate.from || null,
-          to: slate.to || null,
+    return seal(
+      SavedOddsSchema,
+      {
+        days: days.map((day) => ({
+          day: day.day,
+          source: day.source,
+          sourceLabel: SOURCE_LABELS[day.source] ?? day.source,
+          slates: day.slates.map((slate) => ({
+            sport: slate.sport,
+            games: slate.games,
+            from: slate.from || null,
+            to: slate.to || null,
+          })),
+          props: day.props,
+          f1Note: 'Formula 1 prices stay on FanDuel, including when this day was saved from another source.',
         })),
-        props: day.props,
-        f1Note: 'Formula 1 prices stay on FanDuel, including when this day was saved from another source.',
-      })),
-    }, 'saved-odds');
+      },
+      'saved-odds',
+    );
   });
 
   app.get('/api/v1/compare', async (request, reply) => {
     const query = request.query as { left?: string; right?: string; zone?: string };
-    if (!query.left || !query.right) return reply.code(400).send(apiError('INVALID_OPTIONS', 'Compare needs left and right run ids.', request.id));
+    if (!query.left || !query.right)
+      return reply.code(400).send(apiError('INVALID_OPTIONS', 'Compare needs left and right run ids.', request.id));
     const [left, right] = await Promise.all([entryById(query.left), entryById(query.right)]);
-    if (!left || !right) return reply.code(404).send(apiError('RUN_NOT_FOUND', 'One of those saved runs was not found.', request.id));
-    if (left.invalid || right.invalid) return reply.code(422).send(apiError('SAVED_DATA_INVALID', 'One of those saved files could not be read.', request.id));
+    if (!left || !right)
+      return reply.code(404).send(apiError('RUN_NOT_FOUND', 'One of those saved runs was not found.', request.id));
+    if (left.invalid || right.invalid)
+      return reply
+        .code(422)
+        .send(apiError('SAVED_DATA_INVALID', 'One of those saved files could not be read.', request.id));
     const compared = await compareEntries(paths, left, right, query.zone === 'local' ? 'local' : 'et');
     if ('error' in compared) return reply.code(422).send(apiError('SAVED_DATA_INVALID', compared.error, request.id));
     return seal(CompareSchema, compared, 'compare');
@@ -829,10 +985,15 @@ export async function createApp(options: AppOptions = {}) {
       index: false,
     });
     // The asset plugin only serves /assets/. These two files live at the web root.
-    app.get('/favicon.svg', async (_request, reply) => sendPublicFile(reply, join(webRoot, 'favicon.svg'), 'image/svg+xml'));
-    app.get('/apple-touch-icon.png', async (_request, reply) => sendPublicFile(reply, join(webRoot, 'apple-touch-icon.png'), 'image/png'));
+    app.get('/favicon.svg', async (_request, reply) =>
+      sendPublicFile(reply, join(webRoot, 'favicon.svg'), 'image/svg+xml'),
+    );
+    app.get('/apple-touch-icon.png', async (_request, reply) =>
+      sendPublicFile(reply, join(webRoot, 'apple-touch-icon.png'), 'image/png'),
+    );
     app.setNotFoundHandler(async (request, reply) => {
-      if (request.url.startsWith('/api/')) return reply.code(404).send(apiError('NOT_FOUND', 'That resource was not found.', request.id));
+      if (request.url.startsWith('/api/'))
+        return reply.code(404).send(apiError('NOT_FOUND', 'That resource was not found.', request.id));
       const path = request.url.split('?')[0] ?? '/';
       if (extname(path)) return reply.code(404).type('text/plain').send('Not found');
       const html = await readFile(join(webRoot, 'index.html'));

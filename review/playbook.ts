@@ -6,9 +6,14 @@ import { openReview } from './import.js';
 export async function writePlaybook(paths: DataPaths, out: string | null) {
   const db = openReview(paths);
   if (!db) throw new Error('Review storage is unavailable.');
-  const lessons = db.all<{ title: string; status: string; category: string; target_area: string; body: string; applied_ref: string | null }>(
-    'SELECT title, status, category, target_area, body, applied_ref FROM improvement_lessons ORDER BY status, title',
-  );
+  const lessons = db.all<{
+    title: string;
+    status: string;
+    category: string;
+    target_area: string;
+    body: string;
+    applied_ref: string | null;
+  }>('SELECT title, status, category, target_area, body, applied_ref FROM improvement_lessons ORDER BY status, title');
   const groups = ['open', 'validated', 'applied', 'rejected'];
   const lines = ['# Playbook', ''];
   for (const status of groups) {
@@ -19,7 +24,13 @@ export async function writePlaybook(paths: DataPaths, out: string | null) {
       continue;
     }
     for (const lesson of rows) {
-      lines.push(`### ${lesson.title}`, '', lesson.body, '', `Category: ${lesson.category}. Target: ${lesson.target_area}.`);
+      lines.push(
+        `### ${lesson.title}`,
+        '',
+        lesson.body,
+        '',
+        `Category: ${lesson.category}. Target: ${lesson.target_area}.`,
+      );
       if (lesson.applied_ref) lines.push(`Applied: ${lesson.applied_ref}.`);
       lines.push('');
     }

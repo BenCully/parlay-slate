@@ -61,69 +61,144 @@ import { seal } from './seal.js';
 import { envIs } from '../core/env.js';
 import { DIAGNOSTIC_TAG_IDS, type DiagnosticTag } from '../review/diagnostics.js';
 
-type Reply = { code: (status: number) => { send: (body: unknown) => unknown }; header: (name: string, value: string) => unknown; send: (body: unknown) => unknown };
+type Reply = {
+  code: (status: number) => { send: (body: unknown) => unknown };
+  header: (name: string, value: string) => unknown;
+  send: (body: unknown) => unknown;
+};
 
 const LEG_ID = /^leg_[0-9a-f]{24}$/;
 const PM_ID = /^pm_[0-9a-f]{16}$/;
 const LESSON_ID = /^les_[0-9a-f]{16}$/;
-const CATEGORIES = new Set(['calibration', 'market-selection', 'price-filter', 'sport-specific', 'evidence-quality', 'prompt', 'gate-proposal', 'ticket-construction', 'data-pipeline', 'other']);
-const TARGETS = new Set(['verify-prompt', 'rerank-query', 'evidence-brief', 'odds-filter', 'ticket-builder', 'props-profile', 'gates', 'sport-config', 'none']);
+const CATEGORIES = new Set([
+  'calibration',
+  'market-selection',
+  'price-filter',
+  'sport-specific',
+  'evidence-quality',
+  'prompt',
+  'gate-proposal',
+  'ticket-construction',
+  'data-pipeline',
+  'other',
+]);
+const TARGETS = new Set([
+  'verify-prompt',
+  'rerank-query',
+  'evidence-brief',
+  'odds-filter',
+  'ticket-builder',
+  'props-profile',
+  'gates',
+  'sport-config',
+  'none',
+]);
 const RESULTS = new Set(['win', 'loss', 'push', 'void']);
 const DayField = Type.String({ pattern: '^\\d{4}-\\d{2}-\\d{2}$', maxLength: 10 });
-const FetchPendingSchema = Type.Object({ sinceDays: Type.Optional(Type.Integer({ minimum: 1, maximum: 14 })) }, { additionalProperties: false });
-const OutcomeBodySchema = Type.Object({
-  result: Type.Union([Type.Literal('win'), Type.Literal('loss'), Type.Literal('push'), Type.Literal('void')]),
-  note: Type.String({ minLength: 1, maxLength: 400 }),
-  actualValue: Type.Optional(Type.Union([Type.Number(), Type.Null()])),
-  actualText: Type.Optional(Type.Union([Type.String({ maxLength: 200 }), Type.Null()])),
-}, { additionalProperties: false });
-const MatchBodySchema = Type.Object({ espnEventId: Type.String({ pattern: '^\\d{1,20}$', maxLength: 20 }) }, { additionalProperties: false });
-const PostmortemBodySchema = Type.Object({
-  provider: Type.Union([Type.Literal('template'), Type.Literal('jev'), Type.Literal('tail-jev')]),
-}, { additionalProperties: false });
-const PostmortemPatchSchema = Type.Object({
-  humanNotes: Type.Optional(Type.Union([Type.String({ maxLength: 8000 }), Type.Null()])),
-  humanRating: Type.Optional(Type.Union([Type.Integer({ minimum: 1, maximum: 5 }), Type.Null()])),
-}, { additionalProperties: false });
+const FetchPendingSchema = Type.Object(
+  { sinceDays: Type.Optional(Type.Integer({ minimum: 1, maximum: 14 })) },
+  { additionalProperties: false },
+);
+const OutcomeBodySchema = Type.Object(
+  {
+    result: Type.Union([Type.Literal('win'), Type.Literal('loss'), Type.Literal('push'), Type.Literal('void')]),
+    note: Type.String({ minLength: 1, maxLength: 400 }),
+    actualValue: Type.Optional(Type.Union([Type.Number(), Type.Null()])),
+    actualText: Type.Optional(Type.Union([Type.String({ maxLength: 200 }), Type.Null()])),
+  },
+  { additionalProperties: false },
+);
+const MatchBodySchema = Type.Object(
+  { espnEventId: Type.String({ pattern: '^\\d{1,20}$', maxLength: 20 }) },
+  { additionalProperties: false },
+);
+const PostmortemBodySchema = Type.Object(
+  {
+    provider: Type.Union([Type.Literal('template'), Type.Literal('jev'), Type.Literal('tail-jev')]),
+  },
+  { additionalProperties: false },
+);
+const PostmortemPatchSchema = Type.Object(
+  {
+    humanNotes: Type.Optional(Type.Union([Type.String({ maxLength: 8000 }), Type.Null()])),
+    humanRating: Type.Optional(Type.Union([Type.Integer({ minimum: 1, maximum: 5 }), Type.Null()])),
+  },
+  { additionalProperties: false },
+);
 const NotesBodySchema = Type.Object({ notes: Type.String({ maxLength: 8000 }) }, { additionalProperties: false });
-const LessonBodySchema = Type.Object({
-  title: Type.String({ minLength: 1, maxLength: 160 }),
-  body: Type.String({ minLength: 1, maxLength: 4000 }),
-  category: Type.String({ minLength: 1, maxLength: 40 }),
-  targetArea: Type.String({ minLength: 1, maxLength: 40 }),
-  origin: Type.Optional(Type.Union([Type.Literal('human'), Type.Literal('deterministic'), Type.Literal('critique')])),
-  scope: Type.Optional(Type.Object({}, { additionalProperties: true })),
-  runId: Type.Optional(Type.String({ maxLength: 40 })),
-}, { additionalProperties: false });
-const LessonPatchSchema = Type.Object({
-  title: Type.Optional(Type.String({ minLength: 1, maxLength: 160 })),
-  body: Type.Optional(Type.String({ minLength: 1, maxLength: 4000 })),
-  scope: Type.Optional(Type.Object({}, { additionalProperties: true })),
-  status: Type.Optional(Type.Union([Type.Literal('open'), Type.Literal('validated'), Type.Literal('applied'), Type.Literal('rejected')])),
-  appliedRef: Type.Optional(Type.String({ minLength: 1, maxLength: 200 })),
-}, { additionalProperties: false });
-const WhatIfBodySchema = Type.Object({
-  rule: Type.Union([
-    Type.Object({
-      type: Type.Literal('exclude-slice'),
-      sport: Type.Optional(Type.String({ maxLength: 40 })),
-      league: Type.Optional(Type.String({ maxLength: 40 })),
-      market: Type.Optional(Type.String({ maxLength: 40 })),
-      impliedMin: Type.Optional(Type.Number({ minimum: 0, maximum: 1 })),
-      impliedMax: Type.Optional(Type.Number({ minimum: 0, maximum: 1 })),
-    }, { additionalProperties: false }),
-    Type.Object({ type: Type.Literal('min-confidence'), min: Type.Number({ minimum: 0, maximum: 1 }) }, { additionalProperties: false }),
-    Type.Object({ type: Type.Literal('max-legs'), max: Type.Integer({ minimum: 1, maximum: 6 }) }, { additionalProperties: false }),
-    Type.Object({ type: Type.Literal('exclude-high-vig'), holdMin: Type.Number({ minimum: 0, maximum: 1 }) }, { additionalProperties: false }),
-    Type.Object({ type: Type.Literal('require-fresh-price'), maxAgeHours: Type.Number({ minimum: 0, maximum: 168 }) }, { additionalProperties: false }),
-  ]),
-  from: Type.Optional(DayField),
-  to: Type.Optional(DayField),
-  holdoutDate: Type.Optional(DayField),
-}, { additionalProperties: false });
-const ValidateBodySchema = Type.Object({
-  holdoutDate: Type.Optional(DayField),
-}, { additionalProperties: false });
+const LessonBodySchema = Type.Object(
+  {
+    title: Type.String({ minLength: 1, maxLength: 160 }),
+    body: Type.String({ minLength: 1, maxLength: 4000 }),
+    category: Type.String({ minLength: 1, maxLength: 40 }),
+    targetArea: Type.String({ minLength: 1, maxLength: 40 }),
+    origin: Type.Optional(Type.Union([Type.Literal('human'), Type.Literal('deterministic'), Type.Literal('critique')])),
+    scope: Type.Optional(Type.Object({}, { additionalProperties: true })),
+    runId: Type.Optional(Type.String({ maxLength: 40 })),
+  },
+  { additionalProperties: false },
+);
+const LessonPatchSchema = Type.Object(
+  {
+    title: Type.Optional(Type.String({ minLength: 1, maxLength: 160 })),
+    body: Type.Optional(Type.String({ minLength: 1, maxLength: 4000 })),
+    scope: Type.Optional(Type.Object({}, { additionalProperties: true })),
+    status: Type.Optional(
+      Type.Union([Type.Literal('open'), Type.Literal('validated'), Type.Literal('applied'), Type.Literal('rejected')]),
+    ),
+    appliedRef: Type.Optional(Type.String({ minLength: 1, maxLength: 200 })),
+  },
+  { additionalProperties: false },
+);
+const WhatIfBodySchema = Type.Object(
+  {
+    rule: Type.Union([
+      Type.Object(
+        {
+          type: Type.Literal('exclude-slice'),
+          sport: Type.Optional(Type.String({ maxLength: 40 })),
+          league: Type.Optional(Type.String({ maxLength: 40 })),
+          market: Type.Optional(Type.String({ maxLength: 40 })),
+          impliedMin: Type.Optional(Type.Number({ minimum: 0, maximum: 1 })),
+          impliedMax: Type.Optional(Type.Number({ minimum: 0, maximum: 1 })),
+        },
+        { additionalProperties: false },
+      ),
+      Type.Object(
+        { type: Type.Literal('min-confidence'), min: Type.Number({ minimum: 0, maximum: 1 }) },
+        { additionalProperties: false },
+      ),
+      Type.Object(
+        { type: Type.Literal('max-legs'), max: Type.Integer({ minimum: 1, maximum: 6 }) },
+        { additionalProperties: false },
+      ),
+      Type.Object(
+        {
+          type: Type.Literal('exclude-high-vig'),
+          holdMin: Type.Number({ minimum: 0, maximum: 1 }),
+        },
+        { additionalProperties: false },
+      ),
+      Type.Object(
+        {
+          type: Type.Literal('require-fresh-price'),
+          maxAgeHours: Type.Number({ minimum: 0, maximum: 168 }),
+        },
+        { additionalProperties: false },
+      ),
+    ]),
+    from: Type.Optional(DayField),
+    to: Type.Optional(DayField),
+    holdoutDate: Type.Optional(DayField),
+  },
+  { additionalProperties: false },
+);
+const ValidateBodySchema = Type.Object(
+  {
+    holdoutDate: Type.Optional(DayField),
+  },
+  { additionalProperties: false },
+);
 
 export function registerReviewRoutes(
   app: FastifyInstance,
@@ -131,7 +206,13 @@ export function registerReviewRoutes(
     paths: DataPaths;
     db: ReviewDb | null;
     engine: 'real' | 'fake';
-    apiError: (code: string, message: string, requestId: string, retryable?: boolean, runId?: string | null) => ApiError;
+    apiError: (
+      code: string,
+      message: string,
+      requestId: string,
+      retryable?: boolean,
+      runId?: string | null,
+    ) => ApiError;
     requireMutation: (request: unknown, reply: unknown) => { id: string; email?: string } | null;
     claimAnalyze: (sessionId: string) => boolean;
     activeRunId: () => string | null;
@@ -163,7 +244,9 @@ export function registerReviewRoutes(
     const query = request.query as Record<string, string | undefined>;
     const limit = Number(query.limit ?? 20);
     if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
-      return reply.code(400).send(options.apiError('INVALID_OPTIONS', 'Limit must be an integer from 1 to 50.', request.id));
+      return reply
+        .code(400)
+        .send(options.apiError('INVALID_OPTIONS', 'Limit must be an integer from 1 to 50.', request.id));
     }
     if (query.cursor && !isRunId(query.cursor)) {
       return reply.code(400).send(options.apiError('INVALID_OPTIONS', 'That page cursor is not valid.', request.id));
@@ -175,7 +258,7 @@ export function registerReviewRoutes(
     if (grade && !['all', 'graded', 'partial', 'ungraded', 'not-gradeable'].includes(grade)) {
       return reply.code(400).send(options.apiError('INVALID_OPTIONS', 'Unknown grade filter.', request.id));
     }
-    if (query.tag && !DIAGNOSTIC_TAG_IDS.includes(query.tag as typeof DIAGNOSTIC_TAG_IDS[number])) {
+    if (query.tag && !DIAGNOSTIC_TAG_IDS.includes(query.tag as (typeof DIAGNOSTIC_TAG_IDS)[number])) {
       return reply.code(400).send(options.apiError('INVALID_OPTIONS', 'Unknown diagnostic tag.', request.id));
     }
     const rows = listReviewRuns(db, {
@@ -188,43 +271,52 @@ export function registerReviewRoutes(
       to: query.to ?? null,
       tag: query.tag ?? null,
     });
-    return seal(ReviewRunListSchema, {
-      runs: rows.map((row) => ({
-        runId: String(row.run_id),
-        savedAt: text(row.saved_at, 40),
-        slateDay: dayOrNull(row.slate_day),
-        oddsDay: dayOrNull(row.odds_day),
-        model: row.model == null ? null : text(row.model, 40),
-        oddsSource: row.odds_source == null ? null : text(row.odds_source, 40),
-        gradeState: gradeState(row.grade_state),
-        provenance: text(row.provenance, 40),
-        riskLevel: riskLevelOrNull(row.risk_level),
-        policyVersion: row.policy_version == null ? null : text(row.policy_version, 40),
-        wins: int(row.wins),
-        losses: int(row.losses),
-        pushes: int(row.pushes),
-        voids: int(row.voids),
-        pending: int(row.pending),
-        shadowWins: int(row.shadow_wins),
-        shadowLosses: int(row.shadow_losses),
-        unmatched: int(row.unmatched),
-        netUnits: num(row.net_units) ?? 0,
-        parlayWins: int(row.parlay_wins),
-        parlayLosses: int(row.parlay_losses),
-        tagCount: int(row.tag_count),
-        criticalTags: int(row.critical_tags),
-        sports: String(row.sports ?? '').split(',').map((sport) => sport.trim()).filter(Boolean).slice(0, 8),
-        topTags: topTags(db, String(row.run_id)).slice(0, 2),
-      })),
-      nextCursor: rows.length === limit ? String(rows[rows.length - 1]?.run_id ?? '') || null : null,
-    }, 'review-runs');
+    return seal(
+      ReviewRunListSchema,
+      {
+        runs: rows.map((row) => ({
+          runId: String(row.run_id),
+          savedAt: text(row.saved_at, 40),
+          slateDay: dayOrNull(row.slate_day),
+          oddsDay: dayOrNull(row.odds_day),
+          model: row.model == null ? null : text(row.model, 40),
+          oddsSource: row.odds_source == null ? null : text(row.odds_source, 40),
+          gradeState: gradeState(row.grade_state),
+          provenance: text(row.provenance, 40),
+          riskLevel: riskLevelOrNull(row.risk_level),
+          policyVersion: row.policy_version == null ? null : text(row.policy_version, 40),
+          wins: int(row.wins),
+          losses: int(row.losses),
+          pushes: int(row.pushes),
+          voids: int(row.voids),
+          pending: int(row.pending),
+          shadowWins: int(row.shadow_wins),
+          shadowLosses: int(row.shadow_losses),
+          unmatched: int(row.unmatched),
+          netUnits: num(row.net_units) ?? 0,
+          parlayWins: int(row.parlay_wins),
+          parlayLosses: int(row.parlay_losses),
+          tagCount: int(row.tag_count),
+          criticalTags: int(row.critical_tags),
+          sports: String(row.sports ?? '')
+            .split(',')
+            .map((sport) => sport.trim())
+            .filter(Boolean)
+            .slice(0, 8),
+          topTags: topTags(db, String(row.run_id)).slice(0, 2),
+        })),
+        nextCursor: rows.length === limit ? String(rows[rows.length - 1]?.run_id ?? '') || null : null,
+      },
+      'review-runs',
+    );
   });
 
   app.get('/api/v1/review/runs/:runId', async (request, reply) => {
     const db = dbOr503(reply as Reply, request.id);
     if (!db) return;
     const { runId } = request.params as { runId: string };
-    if (!isRunId(runId)) return reply.code(404).send(options.apiError('RUN_NOT_FOUND', 'No saved run uses that id.', request.id));
+    if (!isRunId(runId))
+      return reply.code(404).send(options.apiError('RUN_NOT_FOUND', 'No saved run uses that id.', request.id));
     const run = loadRun(db, runId);
     if (!run) return reply.code(404).send(options.apiError('RUN_NOT_FOUND', 'No saved run uses that id.', request.id));
     const score = db.get<Record<string, unknown>>(
@@ -233,35 +325,39 @@ export function registerReviewRoutes(
       [runId],
     );
     const listed = score ?? {};
-    return seal(ReviewRunSchema, {
-      run: {
-        runId,
-        savedAt: text(run.saved_at, 40),
-        slateDay: dayOrNull(run.slate_day),
-        oddsDay: dayOrNull(run.odds_day),
-        model: run.model == null ? null : text(run.model, 40),
-        oddsSource: run.odds_source == null ? null : text(run.odds_source, 40),
-        gradeState: gradeState(run.grade_state),
-        promptVersions: run.prompt_versions == null ? null : text(run.prompt_versions, 200),
-        wins: int(listed.wins),
-        losses: int(listed.losses),
-        pushes: int(listed.pushes),
-        voids: int(listed.voids),
-        pending: int(listed.pending),
-        shadowWins: int(listed.shadow_wins),
-        shadowLosses: int(listed.shadow_losses),
-        netUnits: num(listed.net_units) ?? 0,
-        parlayWins: int(listed.parlay_wins),
-        parlayLosses: int(listed.parlay_losses),
-        gates: gatesOf(run.gates_json),
+    return seal(
+      ReviewRunSchema,
+      {
+        run: {
+          runId,
+          savedAt: text(run.saved_at, 40),
+          slateDay: dayOrNull(run.slate_day),
+          oddsDay: dayOrNull(run.odds_day),
+          model: run.model == null ? null : text(run.model, 40),
+          oddsSource: run.odds_source == null ? null : text(run.odds_source, 40),
+          gradeState: gradeState(run.grade_state),
+          promptVersions: run.prompt_versions == null ? null : text(run.prompt_versions, 200),
+          wins: int(listed.wins),
+          losses: int(listed.losses),
+          pushes: int(listed.pushes),
+          voids: int(listed.voids),
+          pending: int(listed.pending),
+          shadowWins: int(listed.shadow_wins),
+          shadowLosses: int(listed.shadow_losses),
+          netUnits: num(listed.net_units) ?? 0,
+          parlayWins: int(listed.parlay_wins),
+          parlayLosses: int(listed.parlay_losses),
+          gates: gatesOf(run.gates_json),
+        },
+        legs: loadLegs(db, runId).map(legDto),
+        parlays: loadParlays(db, runId).map(parlayDto),
+        layerA: layerA(loadLayerA(db, runId)),
+        critiques: loadCritiques(db, runId).map((row) => critiqueDto(runId, row)),
+        notes: text(loadNotes(db, runId)?.notes ?? '', 8000),
+        notesUpdatedAt: loadNotes(db, runId)?.updated_at ?? null,
       },
-      legs: loadLegs(db, runId).map(legDto),
-      parlays: loadParlays(db, runId).map(parlayDto),
-      layerA: layerA(loadLayerA(db, runId)),
-      critiques: loadCritiques(db, runId).map((row) => critiqueDto(runId, row)),
-      notes: text(loadNotes(db, runId)?.notes ?? '', 8000),
-      notesUpdatedAt: loadNotes(db, runId)?.updated_at ?? null,
-    }, 'review-run');
+      'review-run',
+    );
   });
 
   app.get('/api/v1/review/runs/:runId/exists', async (request, reply) => {
@@ -274,25 +370,44 @@ export function registerReviewRoutes(
   app.get('/api/v1/review/run-ids', async (request, reply) => {
     const db = dbOr503(reply as Reply, request.id);
     if (!db) return;
-    return seal(ReviewRunIdsSchema, { runIds: listRunIds(db).filter((id) => isRunId(id)).slice(0, 5000) }, 'review-ids');
+    return seal(
+      ReviewRunIdsSchema,
+      {
+        runIds: listRunIds(db)
+          .filter((id) => isRunId(id))
+          .slice(0, 5000),
+      },
+      'review-ids',
+    );
   });
 
-  app.post('/api/v1/review/runs/:runId/fetch-outcomes', { schema: { body: Type.Object({}, { additionalProperties: false }) } }, async (request, reply) => {
-    const session = options.requireMutation(request, reply);
-    if (!session) return;
-    const db = dbOr503(reply as Reply, request.id);
-    if (!db) return;
-    const { runId } = request.params as { runId: string };
-    if (!isRunId(runId) || !runExists(db, runId)) return reply.code(404).send(options.apiError('RUN_NOT_FOUND', 'No saved run uses that id.', request.id));
-    if (options.activeRunId()) {
-      return reply.code(409).send(options.apiError('RUN_BUSY', 'A slate is already running.', request.id));
-    }
-    if (!allowFetch(session.id, runId)) {
-      return reply.code(429).send(options.apiError('RATE_LIMITED', 'Wait a minute before fetching this run again.', request.id, true));
-    }
-    const result = await fetchOutcomes(db, provider(options.engine), { runId, until: fetchUntil(), manual: true });
-    return seal(FetchOutcomesResultSchema, scrubFetch(result), 'fetch-outcomes');
-  });
+  app.post(
+    '/api/v1/review/runs/:runId/fetch-outcomes',
+    { schema: { body: Type.Object({}, { additionalProperties: false }) } },
+    async (request, reply) => {
+      const session = options.requireMutation(request, reply);
+      if (!session) return;
+      const db = dbOr503(reply as Reply, request.id);
+      if (!db) return;
+      const { runId } = request.params as { runId: string };
+      if (!isRunId(runId) || !runExists(db, runId))
+        return reply.code(404).send(options.apiError('RUN_NOT_FOUND', 'No saved run uses that id.', request.id));
+      if (options.activeRunId()) {
+        return reply.code(409).send(options.apiError('RUN_BUSY', 'A slate is already running.', request.id));
+      }
+      if (!allowFetch(session.id, runId)) {
+        return reply
+          .code(429)
+          .send(options.apiError('RATE_LIMITED', 'Wait a minute before fetching this run again.', request.id, true));
+      }
+      const result = await fetchOutcomes(db, provider(options.engine), {
+        runId,
+        until: fetchUntil(),
+        manual: true,
+      });
+      return seal(FetchOutcomesResultSchema, scrubFetch(result), 'fetch-outcomes');
+    },
+  );
 
   app.post('/api/v1/review/fetch-pending', { schema: { body: FetchPendingSchema } }, async (request, reply) => {
     const session = options.requireMutation(request, reply);
@@ -302,16 +417,26 @@ export function registerReviewRoutes(
     const body = request.body as { sinceDays?: number };
     const sinceDays = body.sinceDays ?? 7;
     if (!Number.isInteger(sinceDays) || sinceDays < 1 || sinceDays > 14) {
-      return reply.code(400).send(options.apiError('INVALID_OPTIONS', 'sinceDays must be an integer from 1 to 14.', request.id));
+      return reply
+        .code(400)
+        .send(options.apiError('INVALID_OPTIONS', 'sinceDays must be an integer from 1 to 14.', request.id));
     }
     if (options.activeRunId()) {
       return reply.code(409).send(options.apiError('RUN_BUSY', 'A slate is already running.', request.id));
     }
     if (!allowFetch(session.id, null)) {
-      return reply.code(429).send(options.apiError('RATE_LIMITED', 'Too many outcome fetches. Wait a minute and try again.', request.id, true));
+      return reply
+        .code(429)
+        .send(
+          options.apiError('RATE_LIMITED', 'Too many outcome fetches. Wait a minute and try again.', request.id, true),
+        );
     }
     const since = new Date(Date.now() - sinceDays * 24 * 60 * 60 * 1000).toISOString();
-    const result = await fetchOutcomes(db, provider(options.engine), { since, until: fetchUntil(), manual: true });
+    const result = await fetchOutcomes(db, provider(options.engine), {
+      since,
+      until: fetchUntil(),
+      manual: true,
+    });
     return seal(FetchOutcomesResultSchema, scrubFetch(result), 'fetch-pending');
   });
 
@@ -321,11 +446,21 @@ export function registerReviewRoutes(
     const db = dbOr503(reply as Reply, request.id);
     if (!db) return;
     const { legId } = request.params as { legId: string };
-    if (!LEG_ID.test(legId)) return reply.code(404).send(options.apiError('LEG_NOT_FOUND', 'That leg is not in the review index.', request.id));
-    const body = request.body as { result?: string; note?: string; actualValue?: number | null; actualText?: string | null };
+    if (!LEG_ID.test(legId))
+      return reply
+        .code(404)
+        .send(options.apiError('LEG_NOT_FOUND', 'That leg is not in the review index.', request.id));
+    const body = request.body as {
+      result?: string;
+      note?: string;
+      actualValue?: number | null;
+      actualText?: string | null;
+    };
     const note = typeof body.note === 'string' ? body.note.trim() : '';
     if (!body.result || !RESULTS.has(body.result) || note.length < 1 || note.length > 400) {
-      return reply.code(400).send(options.apiError('NOTE_REQUIRED', 'A note of 1 to 400 characters is required.', request.id));
+      return reply
+        .code(400)
+        .send(options.apiError('NOTE_REQUIRED', 'A note of 1 to 400 characters is required.', request.id));
     }
     try {
       overrideLeg(db, {
@@ -342,35 +477,57 @@ export function registerReviewRoutes(
     return seal(LegOutcomeSchema, outcomeDto(db, legId), 'leg-outcome');
   });
 
-  app.delete('/api/v1/review/legs/:legId/outcome', { schema: { body: Type.Object({}, { additionalProperties: false }) } }, async (request, reply) => {
-    const session = options.requireMutation(request, reply);
-    if (!session) return;
-    const db = dbOr503(reply as Reply, request.id);
-    if (!db) return;
-    const { legId } = request.params as { legId: string };
-    if (!LEG_ID.test(legId)) return reply.code(404).send(options.apiError('LEG_NOT_FOUND', 'That leg is not in the review index.', request.id));
-    try {
-      clearOverride(db, legId, session.email ?? 'local');
-    } catch (error) {
-      return legError(reply as Reply, request.id, error, options.apiError);
-    }
-    return seal(LegOutcomeSchema, outcomeDto(db, legId), 'leg-outcome');
-  });
+  app.delete(
+    '/api/v1/review/legs/:legId/outcome',
+    { schema: { body: Type.Object({}, { additionalProperties: false }) } },
+    async (request, reply) => {
+      const session = options.requireMutation(request, reply);
+      if (!session) return;
+      const db = dbOr503(reply as Reply, request.id);
+      if (!db) return;
+      const { legId } = request.params as { legId: string };
+      if (!LEG_ID.test(legId))
+        return reply
+          .code(404)
+          .send(options.apiError('LEG_NOT_FOUND', 'That leg is not in the review index.', request.id));
+      try {
+        clearOverride(db, legId, session.email ?? 'local');
+      } catch (error) {
+        return legError(reply as Reply, request.id, error, options.apiError);
+      }
+      return seal(LegOutcomeSchema, outcomeDto(db, legId), 'leg-outcome');
+    },
+  );
 
   app.get('/api/v1/review/legs/:legId/candidates', async (request, reply) => {
     const db = dbOr503(reply as Reply, request.id);
     if (!db) return;
     const { legId } = request.params as { legId: string };
-    if (!LEG_ID.test(legId)) return reply.code(404).send(options.apiError('LEG_NOT_FOUND', 'That leg is not in the review index.', request.id));
-    const leg = db.get<{ odds_key: string | null; kickoff: string }>('SELECT odds_key, kickoff FROM predicted_legs WHERE leg_id = ? AND removed_at IS NULL', [legId]);
-    if (!leg) return reply.code(404).send(options.apiError('LEG_NOT_FOUND', 'That leg is not in the review index.', request.id));
-    const events = leg.odds_key ? neighborDays(leg.kickoff).flatMap((day) => eventsOnDay(db, leg.odds_key ?? '', day)) : [];
-    return seal(MatchCandidatesSchema, {
-      events: events.slice(0, 40).map((event) => ({
-        espnEventId: event.espn_event_id,
-        label: `${event.away_name ?? 'Away'} at ${event.home_name ?? 'Home'}`.slice(0, 200),
-      })),
-    }, 'match-candidates');
+    if (!LEG_ID.test(legId))
+      return reply
+        .code(404)
+        .send(options.apiError('LEG_NOT_FOUND', 'That leg is not in the review index.', request.id));
+    const leg = db.get<{ odds_key: string | null; kickoff: string }>(
+      'SELECT odds_key, kickoff FROM predicted_legs WHERE leg_id = ? AND removed_at IS NULL',
+      [legId],
+    );
+    if (!leg)
+      return reply
+        .code(404)
+        .send(options.apiError('LEG_NOT_FOUND', 'That leg is not in the review index.', request.id));
+    const events = leg.odds_key
+      ? neighborDays(leg.kickoff).flatMap((day) => eventsOnDay(db, leg.odds_key ?? '', day))
+      : [];
+    return seal(
+      MatchCandidatesSchema,
+      {
+        events: events.slice(0, 40).map((event) => ({
+          espnEventId: event.espn_event_id,
+          label: `${event.away_name ?? 'Away'} at ${event.home_name ?? 'Home'}`.slice(0, 200),
+        })),
+      },
+      'match-candidates',
+    );
   });
 
   app.post('/api/v1/review/legs/:legId/match', { schema: { body: MatchBodySchema } }, async (request, reply) => {
@@ -380,74 +537,102 @@ export function registerReviewRoutes(
     if (!db) return;
     const { legId } = request.params as { legId: string };
     const body = request.body as { espnEventId?: string };
-    if (!LEG_ID.test(legId)) return reply.code(404).send(options.apiError('LEG_NOT_FOUND', 'That leg is not in the review index.', request.id));
+    if (!LEG_ID.test(legId))
+      return reply
+        .code(404)
+        .send(options.apiError('LEG_NOT_FOUND', 'That leg is not in the review index.', request.id));
     if (!body.espnEventId || !/^\d{1,20}$/.test(body.espnEventId)) {
-      return reply.code(400).send(options.apiError('INVALID_OPTIONS', 'espnEventId must be the ESPN event id.', request.id));
+      return reply
+        .code(400)
+        .send(options.apiError('INVALID_OPTIONS', 'espnEventId must be the ESPN event id.', request.id));
     }
     try {
       manualMatch(db, legId, body.espnEventId, session.email ?? 'local');
     } catch (error) {
       const message = error instanceof Error ? error.message : '';
-      if (message === 'EVENT_NOT_FOUND') return reply.code(404).send(options.apiError('NOT_FOUND', 'That ESPN event is not in the local cache.', request.id));
+      if (message === 'EVENT_NOT_FOUND')
+        return reply
+          .code(404)
+          .send(options.apiError('NOT_FOUND', 'That ESPN event is not in the local cache.', request.id));
       return legError(reply as Reply, request.id, error, options.apiError);
     }
     return seal(LegOutcomeSchema, outcomeDto(db, legId), 'leg-outcome');
   });
 
-  app.post('/api/v1/review/runs/:runId/postmortem', { schema: { body: PostmortemBodySchema } }, async (request, reply) => {
-    if (!options.requireMutation(request, reply)) return;
-    const db = dbOr503(reply as Reply, request.id);
-    if (!db) return;
-    const { runId } = request.params as { runId: string };
-    const body = request.body as { provider?: string };
-    if (!isRunId(runId) || !runExists(db, runId)) return reply.code(404).send(options.apiError('RUN_NOT_FOUND', 'No saved run uses that id.', request.id));
-    if (body.provider !== 'template') {
-      const message = body.provider === 'tail-jev'
-        ? 'Tail-Jev critique is not configured. AUTOJEV_URL and AUTOJEV_API_KEY do not enable it; Autojev does not return free JSON.'
-        : 'Jev critique is not configured. TYPESAFE_API_KEY does not enable it; jev-recipes has no structured JSON API.';
-      return reply.code(400).send(options.apiError('PROVIDER_NOT_CONFIGURED', message, request.id));
-    }
-    const tags = parseTags(loadLayerA(db, runId)?.tags_json);
-    const legs = loadLegs(db, runId);
-    const gates = gatesOf(loadRun(db, runId)?.gates_json);
-    const packet = buildPacket({
-      model: loadRun(db, runId)?.model == null ? null : String(loadRun(db, runId)?.model),
-      gates: { rerankMin: gates.rerankMin, topK: gates.topK, verifyMin: gates.verifyMin, favoriteMin: gates.favoriteMin },
-      tags,
-      legs: legs.map((leg) => ({
-        legId: String(leg.leg_id),
-        selection: text(leg.selection, 200),
-        action: text(leg.action, 40),
-        result: text(leg.result ?? 'pending', 20),
-        price: num(leg.american_price),
-        implied: num(leg.implied_prob),
-        fair: num(leg.fair_prob),
-        confidence: num(leg.confidence),
-        rationale: text(leg.rationale, 600),
-        warning: leg.warning == null ? null : text(leg.warning, 200),
-      })),
-    });
-    const known = new Set(legs.map((leg) => String(leg.leg_id)));
-    storeCritique(db, runId, 'template', templateCritique(packet), known);
-    const latest = loadCritiques(db, runId)[0];
-    if (!latest) return reply.code(500).send(options.apiError('INTERNAL', 'The critique was not stored.', request.id));
-    return seal(PostmortemDtoSchema, critiqueDto(runId, latest), 'postmortem');
-  });
+  app.post(
+    '/api/v1/review/runs/:runId/postmortem',
+    { schema: { body: PostmortemBodySchema } },
+    async (request, reply) => {
+      if (!options.requireMutation(request, reply)) return;
+      const db = dbOr503(reply as Reply, request.id);
+      if (!db) return;
+      const { runId } = request.params as { runId: string };
+      const body = request.body as { provider?: string };
+      if (!isRunId(runId) || !runExists(db, runId))
+        return reply.code(404).send(options.apiError('RUN_NOT_FOUND', 'No saved run uses that id.', request.id));
+      if (body.provider !== 'template') {
+        const message =
+          body.provider === 'tail-jev'
+            ? 'Tail-Jev critique is not configured. AUTOJEV_URL and AUTOJEV_API_KEY do not enable it; Autojev does not return free JSON.'
+            : 'Jev critique is not configured. TYPESAFE_API_KEY does not enable it; jev-recipes has no structured JSON API.';
+        return reply.code(400).send(options.apiError('PROVIDER_NOT_CONFIGURED', message, request.id));
+      }
+      const tags = parseTags(loadLayerA(db, runId)?.tags_json);
+      const legs = loadLegs(db, runId);
+      const gates = gatesOf(loadRun(db, runId)?.gates_json);
+      const packet = buildPacket({
+        model: loadRun(db, runId)?.model == null ? null : String(loadRun(db, runId)?.model),
+        gates: {
+          rerankMin: gates.rerankMin,
+          topK: gates.topK,
+          verifyMin: gates.verifyMin,
+          favoriteMin: gates.favoriteMin,
+        },
+        tags,
+        legs: legs.map((leg) => ({
+          legId: String(leg.leg_id),
+          selection: text(leg.selection, 200),
+          action: text(leg.action, 40),
+          result: text(leg.result ?? 'pending', 20),
+          price: num(leg.american_price),
+          implied: num(leg.implied_prob),
+          fair: num(leg.fair_prob),
+          confidence: num(leg.confidence),
+          rationale: text(leg.rationale, 600),
+          warning: leg.warning == null ? null : text(leg.warning, 200),
+        })),
+      });
+      const known = new Set(legs.map((leg) => String(leg.leg_id)));
+      storeCritique(db, runId, 'template', templateCritique(packet), known);
+      const latest = loadCritiques(db, runId)[0];
+      if (!latest)
+        return reply.code(500).send(options.apiError('INTERNAL', 'The critique was not stored.', request.id));
+      return seal(PostmortemDtoSchema, critiqueDto(runId, latest), 'postmortem');
+    },
+  );
 
   app.patch('/api/v1/review/postmortems/:id', { schema: { body: PostmortemPatchSchema } }, async (request, reply) => {
     if (!options.requireMutation(request, reply)) return;
     const db = dbOr503(reply as Reply, request.id);
     if (!db) return;
     const { id } = request.params as { id: string };
-    if (!PM_ID.test(id)) return reply.code(404).send(options.apiError('NOT_FOUND', 'That post-mortem was not found.', request.id));
+    if (!PM_ID.test(id))
+      return reply.code(404).send(options.apiError('NOT_FOUND', 'That post-mortem was not found.', request.id));
     const body = request.body as { humanNotes?: string | null; humanRating?: number | null };
     const row = db.get<{ run_id: string }>('SELECT run_id FROM run_postmortems WHERE postmortem_id = ?', [id]);
     if (!row) return reply.code(404).send(options.apiError('NOT_FOUND', 'That post-mortem was not found.', request.id));
     if (body.humanNotes != null && (typeof body.humanNotes !== 'string' || body.humanNotes.length > 8000)) {
-      return reply.code(400).send(options.apiError('INVALID_OPTIONS', 'Notes must be 8000 characters or fewer.', request.id));
+      return reply
+        .code(400)
+        .send(options.apiError('INVALID_OPTIONS', 'Notes must be 8000 characters or fewer.', request.id));
     }
-    if (body.humanRating != null && (!Number.isInteger(body.humanRating) || body.humanRating < 1 || body.humanRating > 5)) {
-      return reply.code(400).send(options.apiError('INVALID_OPTIONS', 'Rating must be an integer from 1 to 5.', request.id));
+    if (
+      body.humanRating != null &&
+      (!Number.isInteger(body.humanRating) || body.humanRating < 1 || body.humanRating > 5)
+    ) {
+      return reply
+        .code(400)
+        .send(options.apiError('INVALID_OPTIONS', 'Rating must be an integer from 1 to 5.', request.id));
     }
     db.run(
       `UPDATE run_postmortems
@@ -456,7 +641,8 @@ export function registerReviewRoutes(
       [body.humanNotes ?? null, body.humanRating ?? null, new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'), id],
     );
     const saved = loadCritiques(db, row.run_id).find((item) => item.postmortem_id === id);
-    if (!saved) return reply.code(404).send(options.apiError('NOT_FOUND', 'That post-mortem was not found.', request.id));
+    if (!saved)
+      return reply.code(404).send(options.apiError('NOT_FOUND', 'That post-mortem was not found.', request.id));
     return seal(PostmortemDtoSchema, critiqueDto(row.run_id, saved), 'postmortem');
   });
 
@@ -467,9 +653,12 @@ export function registerReviewRoutes(
     if (!db) return;
     const { runId } = request.params as { runId: string };
     const body = request.body as { notes?: string };
-    if (!isRunId(runId) || !runExists(db, runId)) return reply.code(404).send(options.apiError('RUN_NOT_FOUND', 'No saved run uses that id.', request.id));
+    if (!isRunId(runId) || !runExists(db, runId))
+      return reply.code(404).send(options.apiError('RUN_NOT_FOUND', 'No saved run uses that id.', request.id));
     if (typeof body.notes !== 'string' || body.notes.length > 8000) {
-      return reply.code(400).send(options.apiError('INVALID_OPTIONS', 'Notes must be 8000 characters or fewer.', request.id));
+      return reply
+        .code(400)
+        .send(options.apiError('INVALID_OPTIONS', 'Notes must be 8000 characters or fewer.', request.id));
     }
     return seal(NotesSchema, saveNotes(db, runId, body.notes, session.email ?? 'local'), 'notes');
   });
@@ -478,18 +667,35 @@ export function registerReviewRoutes(
     const db = dbOr503(reply as Reply, request.id);
     if (!db) return;
     const query = request.query as { status?: string; category?: string };
-    return seal(LessonListSchema, { lessons: listLessons(db, query.status ?? null, query.category ?? null).map((row) => lessonDto(db, row)) }, 'lessons');
+    return seal(
+      LessonListSchema,
+      {
+        lessons: listLessons(db, query.status ?? null, query.category ?? null).map((row) => lessonDto(db, row)),
+      },
+      'lessons',
+    );
   });
 
   app.post('/api/v1/review/lessons', { schema: { body: LessonBodySchema } }, async (request, reply) => {
     if (!options.requireMutation(request, reply)) return;
     const db = dbOr503(reply as Reply, request.id);
     if (!db) return;
-    const body = request.body as { title: string; body: string; category: string; targetArea: string; origin?: 'human' | 'deterministic' | 'critique'; scope?: unknown; runId?: string };
+    const body = request.body as {
+      title: string;
+      body: string;
+      category: string;
+      targetArea: string;
+      origin?: 'human' | 'deterministic' | 'critique';
+      scope?: unknown;
+      runId?: string;
+    };
     if (!CATEGORIES.has(body.category) || !TARGETS.has(body.targetArea)) {
-      return reply.code(400).send(options.apiError('INVALID_OPTIONS', 'A lesson needs a title, body, category, and target.', request.id));
+      return reply
+        .code(400)
+        .send(options.apiError('INVALID_OPTIONS', 'A lesson needs a title, body, category, and target.', request.id));
     }
-    if (body.runId && !isRunId(body.runId)) return reply.code(400).send(options.apiError('INVALID_OPTIONS', 'That run id is not valid.', request.id));
+    if (body.runId && !isRunId(body.runId))
+      return reply.code(400).send(options.apiError('INVALID_OPTIONS', 'That run id is not valid.', request.id));
     const id = createLesson(db, {
       title: body.title.slice(0, 160),
       body: body.body.slice(0, 4000),
@@ -510,8 +716,15 @@ export function registerReviewRoutes(
     const db = dbOr503(reply as Reply, request.id);
     if (!db) return;
     const { id } = request.params as { id: string };
-    if (!LESSON_ID.test(id) || !getLesson(db, id)) return reply.code(404).send(options.apiError('NOT_FOUND', 'That lesson was not found.', request.id));
-    const body = request.body as { status?: 'open' | 'validated' | 'applied' | 'rejected'; title?: string; body?: string; appliedRef?: string; scope?: unknown };
+    if (!LESSON_ID.test(id) || !getLesson(db, id))
+      return reply.code(404).send(options.apiError('NOT_FOUND', 'That lesson was not found.', request.id));
+    const body = request.body as {
+      status?: 'open' | 'validated' | 'applied' | 'rejected';
+      title?: string;
+      body?: string;
+      appliedRef?: string;
+      scope?: unknown;
+    };
     try {
       patchLesson(db, id, {
         title: typeof body.title === 'string' ? body.title.slice(0, 160) : undefined,
@@ -533,12 +746,24 @@ export function registerReviewRoutes(
     if (!options.requireMutation(request, reply)) return;
     const db = dbOr503(reply as Reply, request.id);
     if (!db) return;
-    const body = request.body as { rule: WhatIfRule; from?: string; to?: string; holdoutDate?: string };
-    if (!ruleOk(body.rule)) return reply.code(400).send(options.apiError('INVALID_OPTIONS', 'That what-if rule is not supported.', request.id));
+    const body = request.body as {
+      rule: WhatIfRule;
+      from?: string;
+      to?: string;
+      holdoutDate?: string;
+    };
+    if (!ruleOk(body.rule))
+      return reply
+        .code(400)
+        .send(options.apiError('INVALID_OPTIONS', 'That what-if rule is not supported.', request.id));
     if (body.holdoutDate != null && !HOLDOUT_DAY.test(body.holdoutDate)) {
       return reply.code(400).send(options.apiError('INVALID_OPTIONS', 'holdoutDate must be YYYY-MM-DD.', request.id));
     }
-    return seal(WhatIfDtoSchema, runWhatIf(db, body.rule, body.holdoutDate ?? null, body.from ?? null, body.to ?? null), 'what-if');
+    return seal(
+      WhatIfDtoSchema,
+      runWhatIf(db, body.rule, body.holdoutDate ?? null, body.from ?? null, body.to ?? null),
+      'what-if',
+    );
   });
 
   app.post('/api/v1/review/lessons/:id/validate', { schema: { body: ValidateBodySchema } }, async (request, reply) => {
@@ -562,24 +787,38 @@ export function registerReviewRoutes(
     const rule = ruleFromScope(scope);
     if (body.holdoutDate) {
       const days = whatIfLegs(db, null, null)
-        .filter((leg) => leg.result === 'win' || leg.result === 'loss' || leg.result === 'push' || leg.result === 'void')
+        .filter(
+          (leg) => leg.result === 'win' || leg.result === 'loss' || leg.result === 'push' || leg.result === 'void',
+        )
         .map((leg) => easternDay(leg.kickoff))
         .filter((day) => HOLDOUT_DAY.test(day))
         .sort();
       const first = days[0];
       const last = days[days.length - 1];
       if (!first || !last || !holdoutDateAllowed(body.holdoutDate, first, last)) {
-        return reply.code(400).send(options.apiError('INVALID_OPTIONS', 'holdoutDate must fall strictly between the first and last graded day.', request.id));
+        return reply
+          .code(400)
+          .send(
+            options.apiError(
+              'INVALID_OPTIONS',
+              'holdoutDate must fall strictly between the first and last graded day.',
+              request.id,
+            ),
+          );
       }
     }
     const result = runWhatIf(db, rule, body.holdoutDate ?? null, null, null);
     try {
-      setLessonStatus(db, id, 'validated', { validation: result, actor: session.email ?? 'local' });
+      setLessonStatus(db, id, 'validated', {
+        validation: result,
+        actor: session.email ?? 'local',
+      });
     } catch {
       const affected = result.holdout?.affected ?? 0;
-      const reason = affected < 20
-        ? `Only ${affected} holdout legs would change. At least 20 are required.`
-        : 'The holdout did not improve, so this lesson cannot be marked validated.';
+      const reason =
+        affected < 20
+          ? `Only ${affected} holdout legs would change. At least 20 are required.`
+          : 'The holdout did not improve, so this lesson cannot be marked validated.';
       return reply.code(400).send(options.apiError('LESSON_NOT_VALIDATABLE', reason, request.id));
     }
     const row = getLesson(db, id);
@@ -593,19 +832,26 @@ export function registerReviewRoutes(
     return seal(PlaybookSchema, { lessons: listLessons(db, null, null).map((row) => lessonDto(db, row)) }, 'playbook');
   });
 
-  app.post('/api/v1/review/import', { schema: { body: Type.Object({}, { additionalProperties: false }) } }, async (request, reply) => {
-    if (!options.requireMutation(request, reply)) return;
-    const db = dbOr503(reply as Reply, request.id);
-    if (!db) return;
-    const report = await importAll(options.paths, db);
-    return seal(ImportReportSchema, report, 'import');
-  });
+  app.post(
+    '/api/v1/review/import',
+    { schema: { body: Type.Object({}, { additionalProperties: false }) } },
+    async (request, reply) => {
+      if (!options.requireMutation(request, reply)) return;
+      const db = dbOr503(reply as Reply, request.id);
+      if (!db) return;
+      const report = await importAll(options.paths, db);
+      return seal(ImportReportSchema, report, 'import');
+    },
+  );
 
   app.get('/api/v1/review/export.csv', async (request, reply) => {
     const db = dbOr503(reply as Reply, request.id);
     if (!db) return;
     const body = exportLegCsv(db);
-    return reply.header('Content-Type', 'text/csv; charset=utf-8').header('Content-Disposition', 'attachment; filename="review.csv"').send(body);
+    return reply
+      .header('Content-Type', 'text/csv; charset=utf-8')
+      .header('Content-Disposition', 'attachment; filename="review.csv"')
+      .send(body);
   });
 }
 
@@ -614,13 +860,26 @@ function provider(engine: 'real' | 'fake') {
   return createEspnProvider();
 }
 
-function scrubFetch(result: { checked: number; settled: number; stillPending: number; unmatched: number; errors: string[] }) {
+function scrubFetch(result: {
+  checked: number;
+  settled: number;
+  stillPending: number;
+  unmatched: number;
+  errors: string[];
+}) {
   return {
     checked: result.checked,
     settled: result.settled,
     stillPending: result.stillPending,
     unmatched: result.unmatched,
-    errors: result.errors.map((error) => error.replace(/https?:\/\/\S+/gi, '').replace(/apiKey(?:=|%3D)\S*/gi, '').slice(0, 300)).slice(0, 20),
+    errors: result.errors
+      .map((error) =>
+        error
+          .replace(/https?:\/\/\S+/gi, '')
+          .replace(/apiKey(?:=|%3D)\S*/gi, '')
+          .slice(0, 300),
+      )
+      .slice(0, 20),
   };
 }
 
@@ -631,7 +890,7 @@ function outcomeDto(db: ReviewDb, legId: string) {
     result: resultName(row?.result),
     actualValue: num(row?.actual_value),
     actualText: row?.actual_text == null ? null : text(row.actual_text, 200),
-    source: row?.source === 'manual' ? 'manual' as const : 'auto_api' as const,
+    source: row?.source === 'manual' ? ('manual' as const) : ('auto_api' as const),
     autoResult: row?.auto_result == null ? null : resultName(row.auto_result),
     overrideNote: row?.override_note == null ? null : text(row.override_note, 400),
     updatedAt: text(row?.updated_at ?? new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'), 40),
@@ -678,8 +937,13 @@ function legDto(leg: Record<string, unknown>) {
     source: leg.source === 'manual' || leg.source === 'auto_api' ? leg.source : null,
     autoResult: leg.auto_result == null ? null : resultName(leg.auto_result),
     overrideNote: leg.override_note == null ? null : text(leg.override_note, 400),
-    tags: String(leg.tags ?? '').split(',').map((tag) => tag.trim()).filter(Boolean).slice(0, 16),
-    espnEventId: leg.espn_event_id == null || !/^\d{1,20}$/.test(String(leg.espn_event_id)) ? null : String(leg.espn_event_id),
+    tags: String(leg.tags ?? '')
+      .split(',')
+      .map((tag) => tag.trim())
+      .filter(Boolean)
+      .slice(0, 16),
+    espnEventId:
+      leg.espn_event_id == null || !/^\d{1,20}$/.test(String(leg.espn_event_id)) ? null : String(leg.espn_event_id),
   };
 }
 
@@ -718,14 +982,16 @@ function layerA(row: { postmortem_id: string; version: number; tags_json: string
     postmortemId: row.postmortem_id,
     version: row.version,
     createdAt: text(row.created_at, 40),
-    tags: parseTags(row.tags_json).slice(0, 20).map((tag) => ({
-      tag: tag.tag,
-      label: TAG_LABEL[tag.tag] ?? tag.tag,
-      severity: tag.severity,
-      evidence: tag.evidence.slice(0, 600),
-      legIds: tag.legIds.filter((id) => LEG_ID.test(id)).slice(0, 40),
-      suggestion: tag.suggestion.slice(0, 600),
-    })),
+    tags: parseTags(row.tags_json)
+      .slice(0, 20)
+      .map((tag) => ({
+        tag: tag.tag,
+        label: TAG_LABEL[tag.tag] ?? tag.tag,
+        severity: tag.severity,
+        evidence: tag.evidence.slice(0, 600),
+        legIds: tag.legIds.filter((id) => LEG_ID.test(id)).slice(0, 40),
+        suggestion: tag.suggestion.slice(0, 600),
+      })),
   };
 }
 
@@ -786,10 +1052,12 @@ function lessonDto(db: ReviewDb, row: Record<string, unknown>) {
     evidenceCount,
     validation,
     appliedRef: row.applied_ref == null ? null : text(row.applied_ref, 200),
-    origin: row.origin === 'deterministic' || row.origin === 'critique' ? row.origin : 'human' as const,
+    origin: row.origin === 'deterministic' || row.origin === 'critique' ? row.origin : ('human' as const),
     createdAt: text(row.created_at, 40),
     updatedAt: text(row.updated_at, 40),
-    runIds: lessonLinks(db, String(row.lesson_id)).filter((id) => isRunId(id)).slice(0, 20),
+    runIds: lessonLinks(db, String(row.lesson_id))
+      .filter((id) => isRunId(id))
+      .slice(0, 20),
     validatable,
     validateReason: validatable ? null : 'Needs a what-if on at least 20 legs and a holdout that still helps.',
   };
@@ -808,10 +1076,16 @@ function asWhatIf(raw: unknown): WhatIfDto | null {
   return value;
 }
 
-function runWhatIf(db: ReviewDb, rule: WhatIfRule, holdoutDate: string | null, from: string | null, to: string | null): WhatIfDto {
+function runWhatIf(
+  db: ReviewDb,
+  rule: WhatIfRule,
+  holdoutDate: string | null,
+  from: string | null,
+  to: string | null,
+): WhatIfDto {
   const legs = whatIfLegs(db, from, to).map((leg) => ({
     legId: leg.leg_id,
-    result: leg.result ?? 'pending' as const,
+    result: leg.result ?? ('pending' as const),
     action: leg.action,
     american: leg.american_price,
     fairProb: leg.fair_prob,
@@ -825,7 +1099,15 @@ function runWhatIf(db: ReviewDb, rule: WhatIfRule, holdoutDate: string | null, f
     holdPct: leg.hold_pct,
     day: easternDay(leg.kickoff) || null,
   }));
-  const grouped = new Map<string, { parlayId: string; legIds: string[]; result: 'win' | 'loss' | 'push' | 'void' | 'pending'; legCount: number }>();
+  const grouped = new Map<
+    string,
+    {
+      parlayId: string;
+      legIds: string[];
+      result: 'win' | 'loss' | 'push' | 'void' | 'pending';
+      legCount: number;
+    }
+  >();
   for (const row of whatIfParlays(db)) {
     const current = grouped.get(row.parlay_id) ?? {
       parlayId: row.parlay_id,
@@ -843,17 +1125,26 @@ function runWhatIf(db: ReviewDb, rule: WhatIfRule, holdoutDate: string | null, f
     nAffected: result.nAffected,
     parlaysBefore: result.parlaysBefore,
     parlaysAfter: result.parlaysAfter,
-    holdout: result.holdout ? {
-      before: side(result.holdout.before),
-      after: side(result.holdout.after),
-      helped: result.holdout.helped,
-      affected: result.holdout.affected,
-      decided: result.holdout.decided,
-    } : null,
+    holdout: result.holdout
+      ? {
+          before: side(result.holdout.before),
+          after: side(result.holdout.after),
+          helped: result.holdout.helped,
+          affected: result.holdout.affected,
+          decided: result.holdout.decided,
+        }
+      : null,
   };
 }
 
-function side(value: { hitRate: number | null; netUnits: number; roi: number | null; brierModel: number | null; wins: number; losses: number }) {
+function side(value: {
+  hitRate: number | null;
+  netUnits: number;
+  roi: number | null;
+  brierModel: number | null;
+  wins: number;
+  losses: number;
+}) {
   return {
     hitRate: value.hitRate,
     netUnits: value.netUnits,
@@ -880,11 +1171,15 @@ function ruleFromScope(scope: Record<string, unknown>): WhatIfRule {
 function ruleOk(rule: WhatIfRule) {
   if (rule.type === 'min-confidence') return typeof rule.min === 'number' && rule.min >= 0 && rule.min <= 1;
   if (rule.type === 'max-legs') return Number.isInteger(rule.max) && rule.max >= 1 && rule.max <= 6;
-  if (rule.type === 'exclude-high-vig') return typeof rule.holdMin === 'number' && rule.holdMin >= 0 && rule.holdMin <= 1;
-  if (rule.type === 'require-fresh-price') return typeof rule.maxAgeHours === 'number' && rule.maxAgeHours >= 0 && rule.maxAgeHours <= 168;
+  if (rule.type === 'exclude-high-vig')
+    return typeof rule.holdMin === 'number' && rule.holdMin >= 0 && rule.holdMin <= 1;
+  if (rule.type === 'require-fresh-price')
+    return typeof rule.maxAgeHours === 'number' && rule.maxAgeHours >= 0 && rule.maxAgeHours <= 168;
   if (rule.type === 'exclude-slice') {
-    return (rule.impliedMin == null || typeof rule.impliedMin === 'number')
-      && (rule.impliedMax == null || typeof rule.impliedMax === 'number');
+    return (
+      (rule.impliedMin == null || typeof rule.impliedMin === 'number') &&
+      (rule.impliedMax == null || typeof rule.impliedMax === 'number')
+    );
   }
   return false;
 }
@@ -893,7 +1188,8 @@ function plainScope(value: unknown) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
   const out: Record<string, string | number | boolean | null> = {};
   for (const [key, item] of Object.entries(value).slice(0, 12)) {
-    if (typeof item === 'string' || typeof item === 'number' || typeof item === 'boolean' || item == null) out[key.slice(0, 40)] = item;
+    if (typeof item === 'string' || typeof item === 'number' || typeof item === 'boolean' || item == null)
+      out[key.slice(0, 40)] = item;
   }
   return out;
 }
@@ -930,13 +1226,28 @@ function gatesOf(raw: unknown) {
   return {
     risk: typeof parsed.risk === 'number' && Number.isFinite(parsed.risk) ? parsed.risk : null,
     policyVersion: typeof parsed.policyVersion === 'string' ? parsed.policyVersion : null,
-    favoriteMin: typeof parsed.favoriteMin === 'number' && Number.isFinite(parsed.favoriteMin) ? parsed.favoriteMin : LEGACY_POLICY.minImplied,
-    rerankMin: typeof parsed.rerankMin === 'number' && Number.isFinite(parsed.rerankMin) ? parsed.rerankMin : LEGACY_POLICY.rerankMin,
+    favoriteMin:
+      typeof parsed.favoriteMin === 'number' && Number.isFinite(parsed.favoriteMin)
+        ? parsed.favoriteMin
+        : LEGACY_POLICY.minImplied,
+    rerankMin:
+      typeof parsed.rerankMin === 'number' && Number.isFinite(parsed.rerankMin)
+        ? parsed.rerankMin
+        : LEGACY_POLICY.rerankMin,
     topK: typeof parsed.topK === 'number' && Number.isFinite(parsed.topK) ? parsed.topK : LEGACY_POLICY.rerankTopK,
-    verifyMin: typeof parsed.verifyMin === 'number' && Number.isFinite(parsed.verifyMin) ? parsed.verifyMin : LEGACY_POLICY.verifyMin,
+    verifyMin:
+      typeof parsed.verifyMin === 'number' && Number.isFinite(parsed.verifyMin)
+        ? parsed.verifyMin
+        : LEGACY_POLICY.verifyMin,
     ticketSizes: Array.isArray(parsed.ticketSizes) ? parsed.ticketSizes : LEGACY_POLICY.ticketSizes,
-    maxTickets: typeof parsed.maxTickets === 'number' && Number.isFinite(parsed.maxTickets) ? parsed.maxTickets : LEGACY_POLICY.maxTickets,
-    propMinSampleGames: typeof parsed.propMinSampleGames === 'number' && Number.isFinite(parsed.propMinSampleGames) ? parsed.propMinSampleGames : LEGACY_POLICY.propMinSampleGames,
+    maxTickets:
+      typeof parsed.maxTickets === 'number' && Number.isFinite(parsed.maxTickets)
+        ? parsed.maxTickets
+        : LEGACY_POLICY.maxTickets,
+    propMinSampleGames:
+      typeof parsed.propMinSampleGames === 'number' && Number.isFinite(parsed.propMinSampleGames)
+        ? parsed.propMinSampleGames
+        : LEGACY_POLICY.propMinSampleGames,
   };
 }
 
@@ -948,7 +1259,8 @@ function riskLevelOrNull(value: unknown) {
 
 function gradeState(value: unknown) {
   const textValue = String(value ?? '');
-  if (textValue === 'graded' || textValue === 'partial' || textValue === 'not-gradeable' || textValue === 'ungraded') return textValue;
+  if (textValue === 'graded' || textValue === 'partial' || textValue === 'not-gradeable' || textValue === 'ungraded')
+    return textValue;
   return 'ungraded' as const;
 }
 
@@ -958,22 +1270,56 @@ function resultName(value: unknown): 'win' | 'loss' | 'push' | 'void' | 'pending
   return 'pending';
 }
 
-function legError(reply: Reply, requestId: string, error: unknown, apiError: (code: string, message: string, requestId: string) => ApiError) {
+function legError(
+  reply: Reply,
+  requestId: string,
+  error: unknown,
+  apiError: (code: string, message: string, requestId: string) => ApiError,
+) {
   const message = error instanceof Error ? error.message : '';
-  if (message === 'LEG_NOT_FOUND') return reply.code(404).send(apiError('LEG_NOT_FOUND', 'That leg is not in the review index.', requestId));
-  if (message === 'A note is required.' || message.includes('note')) return reply.code(400).send(apiError('NOTE_REQUIRED', 'A note of 1 to 400 characters is required.', requestId));
+  if (message === 'LEG_NOT_FOUND')
+    return reply.code(404).send(apiError('LEG_NOT_FOUND', 'That leg is not in the review index.', requestId));
+  if (message === 'A note is required.' || message.includes('note'))
+    return reply.code(400).send(apiError('NOTE_REQUIRED', 'A note of 1 to 400 characters is required.', requestId));
   return reply.code(400).send(apiError('INVALID_OPTIONS', 'That result could not be saved.', requestId));
 }
 
-function lessonError(reply: Reply, requestId: string, error: unknown, apiError: (code: string, message: string, requestId: string) => ApiError) {
+function lessonError(
+  reply: Reply,
+  requestId: string,
+  error: unknown,
+  apiError: (code: string, message: string, requestId: string) => ApiError,
+) {
   const message = error instanceof Error ? error.message : '';
-  if (message === 'LESSON_NOT_FOUND') return reply.code(404).send(apiError('NOT_FOUND', 'That lesson was not found.', requestId));
-  if (message === 'LESSON_BAD_TRANSITION') return reply.code(400).send(apiError('LESSON_BAD_TRANSITION', 'That lesson status change is not allowed.', requestId));
+  if (message === 'LESSON_NOT_FOUND')
+    return reply.code(404).send(apiError('NOT_FOUND', 'That lesson was not found.', requestId));
+  if (message === 'LESSON_BAD_TRANSITION')
+    return reply
+      .code(400)
+      .send(apiError('LESSON_BAD_TRANSITION', 'That lesson status change is not allowed.', requestId));
   if (message === 'LESSON_NOT_VALIDATABLE') {
-    return reply.code(400).send(apiError('LESSON_NOT_VALIDATABLE', 'Needs a what-if on at least 20 holdout legs and a holdout that still helps.', requestId));
+    return reply
+      .code(400)
+      .send(
+        apiError(
+          'LESSON_NOT_VALIDATABLE',
+          'Needs a what-if on at least 20 holdout legs and a holdout that still helps.',
+          requestId,
+        ),
+      );
   }
-  if (message.includes('applied_ref')) return reply.code(400).send(apiError('INVALID_OPTIONS', 'Marking a lesson applied needs a reference.', requestId));
-  if (message.includes('validation_json')) return reply.code(400).send(apiError('LESSON_NOT_VALIDATABLE', 'Needs a what-if on at least 20 holdout legs and a holdout that still helps.', requestId));
+  if (message.includes('applied_ref'))
+    return reply.code(400).send(apiError('INVALID_OPTIONS', 'Marking a lesson applied needs a reference.', requestId));
+  if (message.includes('validation_json'))
+    return reply
+      .code(400)
+      .send(
+        apiError(
+          'LESSON_NOT_VALIDATABLE',
+          'Needs a what-if on at least 20 holdout legs and a holdout that still helps.',
+          requestId,
+        ),
+      );
   return reply.code(400).send(apiError('INVALID_OPTIONS', 'That lesson could not be saved.', requestId));
 }
 

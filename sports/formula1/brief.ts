@@ -58,7 +58,12 @@ export function standingsSeason(body: unknown) {
 }
 
 export function driverLines(body: unknown): DriverLine[] {
-  const children = (body as { children?: { abbreviation?: string; name?: string; standings?: { entries?: unknown[] } }[] } | null)?.children ?? [];
+  const children =
+    (
+      body as {
+        children?: { abbreviation?: string; name?: string; standings?: { entries?: unknown[] } }[];
+      } | null
+    )?.children ?? [];
   const drivers = children.find((child) => child.abbreviation === 'Driver' || child.name === 'Driver Standings');
   return (drivers?.standings?.entries ?? []).map(driverLine).filter((line): line is DriverLine => line != null);
 }
@@ -99,7 +104,9 @@ export function describeDriver(
   // The season is the payload's own year; a provenance stamp shows when the
   // standings were read (R23).
   const championship = season ? `the ${season} championship` : 'the championship';
-  const provenance = readAt ? ` Standings read ${new Date(readAt).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hourCycle: 'h12' })} Eastern.` : '';
+  const provenance = readAt
+    ? ` Standings read ${new Date(readAt).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hourCycle: 'h12' })} Eastern.`
+    : '';
   return `${line.name} is ${place} in ${championship} with ${points}. ${recent}${provenance} ${raceContext}`;
 }
 
@@ -140,7 +147,11 @@ async function loadDrivers() {
 async function fetchDrivers(): Promise<StandingRead> {
   const cached = await readEspnCacheStamped(STANDINGS, 'day');
   if (cached !== undefined) {
-    return { lines: driverLines(cached.body), season: standingsSeason(cached.body), readAt: cached.savedAt };
+    return {
+      lines: driverLines(cached.body),
+      season: standingsSeason(cached.body),
+      readAt: cached.savedAt,
+    };
   }
   let res: Response;
   try {
@@ -148,9 +159,11 @@ async function fetchDrivers(): Promise<StandingRead> {
   } catch (error) {
     rethrowIfStopped(error);
     const name = error instanceof Error ? error.name : '';
-    console.error(name === 'TimeoutError' || name === 'AbortError'
-      ? 'ESPN Formula 1 standings timed out.'
-      : 'ESPN Formula 1 standings did not answer.');
+    console.error(
+      name === 'TimeoutError' || name === 'AbortError'
+        ? 'ESPN Formula 1 standings timed out.'
+        : 'ESPN Formula 1 standings did not answer.',
+    );
     return { lines: [], season: '', readAt: null };
   }
   if (!res.ok) {
@@ -159,7 +172,11 @@ async function fetchDrivers(): Promise<StandingRead> {
   }
   const body = await res.json();
   await writeEspnCache(STANDINGS, body);
-  return { lines: driverLines(body), season: standingsSeason(body), readAt: new Date().toISOString() };
+  return {
+    lines: driverLines(body),
+    season: standingsSeason(body),
+    readAt: new Date().toISOString(),
+  };
 }
 
 export async function getBrief(leg: EvidenceLeg): Promise<GameBrief> {
@@ -176,9 +193,7 @@ export async function getBrief(leg: EvidenceLeg): Promise<GameBrief> {
   // A replayed race cannot read championship standings as of that race day.
   const historical = Date.parse(leg.commence) <= Date.now();
   const labeled = historical ? `${text} Standings are current, not as of the race.` : text;
-  const record = line?.rank
-    ? `P${line.rank}${line.points ? `, ${line.points} points` : ''}`
-    : 'no championship line';
+  const record = line?.rank ? `P${line.rank}${line.points ? `, ${line.points} points` : ''}` : 'no championship line';
   return {
     text: labeled,
     pick: side(leg.team, record),

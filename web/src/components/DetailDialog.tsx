@@ -124,7 +124,15 @@ export function DetailDialog({
           {title}
           {meta ? <div className={styles.headMetaSlot}>{meta}</div> : null}
         </div>
-        <button ref={closeButtonRef} type="button" className={styles.close} data-glass="still" onClick={() => closeRef.current()}>Close</button>
+        <button
+          ref={closeButtonRef}
+          type="button"
+          className={styles.close}
+          data-glass="still"
+          onClick={() => closeRef.current()}
+        >
+          Close
+        </button>
       </div>
       <div className={styles.body}>{children}</div>
     </dialog>

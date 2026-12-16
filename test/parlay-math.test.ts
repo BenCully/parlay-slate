@@ -25,8 +25,23 @@ test('three soccer prices devig together', () => {
 
 test('the parlay product and the drop-one preview use the fair chances', () => {
   const quote = quoteSlip([
-    { legId: 'leg_aaa1', label: 'Chiefs -3.5', american: -110, fairWinProb: 0.5, rawImpliedProb: 0.524, included: true },
-    { legId: 'leg_aaa2', label: 'Bulls ML', american: 195, fairWinProb: null, rawImpliedProb: implied(195), included: true, gradeRank: 3 },
+    {
+      legId: 'leg_aaa1',
+      label: 'Chiefs -3.5',
+      american: -110,
+      fairWinProb: 0.5,
+      rawImpliedProb: 0.524,
+      included: true,
+    },
+    {
+      legId: 'leg_aaa2',
+      label: 'Bulls ML',
+      american: 195,
+      fairWinProb: null,
+      rawImpliedProb: implied(195),
+      included: true,
+      gradeRank: 3,
+    },
   ]);
   assert.equal(quote.activeLegCount, 2);
   assert.ok((quote.fairCombinedWinProb ?? 0) < 0.2);

@@ -92,9 +92,24 @@ describe('groupRows', () => {
   });
 
   it('groups Formula 1 drivers of one race together across event ids', () => {
-    const verstappen = srow({ id: 'f1', eventId: 'drv-1', team: 'Verstappen', opponent: 'Las Vegas Grand Prix' });
-    const norris = srow({ id: 'f2', eventId: 'drv-2', team: 'Norris', opponent: 'Las Vegas Grand Prix' });
-    const other = srow({ id: 'f3', eventId: 'drv-3', team: 'Leclerc', opponent: 'Qatar Grand Prix' });
+    const verstappen = srow({
+      id: 'f1',
+      eventId: 'drv-1',
+      team: 'Verstappen',
+      opponent: 'Las Vegas Grand Prix',
+    });
+    const norris = srow({
+      id: 'f2',
+      eventId: 'drv-2',
+      team: 'Norris',
+      opponent: 'Las Vegas Grand Prix',
+    });
+    const other = srow({
+      id: 'f3',
+      eventId: 'drv-3',
+      team: 'Leclerc',
+      opponent: 'Qatar Grand Prix',
+    });
     const groups = groupRows([verstappen, norris, other], 'Formula 1');
     expect(groups).toHaveLength(2);
     expect(groups[0]!.rows.map((row) => row.id)).toEqual(['f1', 'f2']);
@@ -115,7 +130,13 @@ describe('groupRows', () => {
   it('keeps first-appearance order across groups', () => {
     const b = srow({ id: 'r-b', eventId: 'e2', team: 'Liverpool' });
     const a = srow({ id: 'r-a', eventId: 'e1' });
-    const bSpread = srow({ id: 'r-b2', eventId: 'e2', market: 'spread', team: 'Liverpool', point: -1.5 });
+    const bSpread = srow({
+      id: 'r-b2',
+      eventId: 'e2',
+      market: 'spread',
+      team: 'Liverpool',
+      point: -1.5,
+    });
     const groups = groupRows([b, a, bSpread], 'Soccer');
     expect(groups.map((group) => group.key)).toEqual(['e2', 'e1']);
   });
@@ -133,7 +154,13 @@ describe('sortGroups', () => {
 
   it('sorts by implied descending on the moneyline row metric', () => {
     const lowMl = srow({ id: 'a-ml', eventId: 'e-a', implied: 0.55 });
-    const aSpread = srow({ id: 'a-sp', eventId: 'e-a', market: 'spread', implied: 0.95, point: -1.5 });
+    const aSpread = srow({
+      id: 'a-sp',
+      eventId: 'e-a',
+      market: 'spread',
+      implied: 0.95,
+      point: -1.5,
+    });
     const highMl = srow({ id: 'b-ml', eventId: 'e-b', implied: 0.7 });
     const groups = groupRows([lowMl, aSpread, highMl], 'Soccer');
     // The spread price does not carry the group; the moneyline 0.55 does.
@@ -141,35 +168,42 @@ describe('sortGroups', () => {
   });
 
   it('falls back to the first row when a group has no moneyline', () => {
-    const spreadOnly = groupRows([
-      srow({ id: 'a-sp', eventId: 'e-a', market: 'spread', implied: 0.9, point: -1.5 }),
-    ], 'Soccer');
+    const spreadOnly = groupRows(
+      [srow({ id: 'a-sp', eventId: 'e-a', market: 'spread', implied: 0.9, point: -1.5 })],
+      'Soccer',
+    );
     const moneyline = groupRows([srow({ id: 'b-ml', eventId: 'e-b', implied: 0.6 })], 'Soccer');
     expect(keys(sortGroups([...moneyline, ...spreadOnly], 'implied'))).toEqual(['e-a', 'e-b']);
   });
 
   it('puts null metrics last, in input order', () => {
-    const groups = groupRows([
-      srow({ id: 'n1', eventId: 'e-n1', relevance: null }),
-      srow({ id: 'v', eventId: 'e-v', relevance: 0.7 }),
-      srow({ id: 'n2', eventId: 'e-n2', relevance: null }),
-    ], 'Soccer');
+    const groups = groupRows(
+      [
+        srow({ id: 'n1', eventId: 'e-n1', relevance: null }),
+        srow({ id: 'v', eventId: 'e-v', relevance: 0.7 }),
+        srow({ id: 'n2', eventId: 'e-n2', relevance: null }),
+      ],
+      'Soccer',
+    );
     expect(keys(sortGroups(groups, 'relevance'))).toEqual(['e-v', 'e-n1', 'e-n2']);
   });
 
   it('sorts confidence by chosen probability over confidence', () => {
-    const groups = groupRows([
-      srow({ id: 'a', eventId: 'e-a', confidence: 0.8, chosenProbability: undefined }),
-      srow({ id: 'b', eventId: 'e-b', confidence: 0.5, chosenProbability: 0.95 }),
-    ], 'Soccer');
+    const groups = groupRows(
+      [
+        srow({ id: 'a', eventId: 'e-a', confidence: 0.8, chosenProbability: undefined }),
+        srow({ id: 'b', eventId: 'e-b', confidence: 0.5, chosenProbability: 0.95 }),
+      ],
+      'Soccer',
+    );
     expect(keys(sortGroups(groups, 'confidence'))).toEqual(['e-b', 'e-a']);
   });
 
   it('keeps legacy singletons last and in board order on a mixed board', () => {
-    const structured = groupRows([
-      srow({ id: 's2', eventId: 'e2', kickoff: '2026-12-02T17:30:00Z' }),
-      srow({ id: 's1', eventId: 'e1' }),
-    ], 'Soccer');
+    const structured = groupRows(
+      [srow({ id: 's2', eventId: 'e2', kickoff: '2026-12-02T17:30:00Z' }), srow({ id: 's1', eventId: 'e1' })],
+      'Soccer',
+    );
     const legacy = { key: 'legacy:legacy-1', header: false, headerRow: null, rows: [lrow()] };
     const mixed = [...structured, legacy as SlateGroup];
     expect(sortGroups(mixed, 'kickoff').map((group) => group.key)).toEqual(['e1', 'e2', 'legacy:legacy-1']);
@@ -177,11 +211,14 @@ describe('sortGroups', () => {
   });
 
   it('is stable when metrics tie', () => {
-    const groups = groupRows([
-      srow({ id: 'a', eventId: 'e-a', implied: 0.6 }),
-      srow({ id: 'b', eventId: 'e-b', implied: 0.6 }),
-      srow({ id: 'c', eventId: 'e-c', implied: 0.6 }),
-    ], 'Soccer');
+    const groups = groupRows(
+      [
+        srow({ id: 'a', eventId: 'e-a', implied: 0.6 }),
+        srow({ id: 'b', eventId: 'e-b', implied: 0.6 }),
+        srow({ id: 'c', eventId: 'e-c', implied: 0.6 }),
+      ],
+      'Soccer',
+    );
     expect(keys(sortGroups(groups, 'implied'))).toEqual(['e-a', 'e-b', 'e-c']);
   });
 });

@@ -13,7 +13,14 @@ export type Market = {
   outcomes: Outcome[];
 };
 
-export function bookEvent(id: string, commence: string, home: string, away: string, bookKey: string, markets: Market[]) {
+export function bookEvent(
+  id: string,
+  commence: string,
+  home: string,
+  away: string,
+  bookKey: string,
+  markets: Market[],
+) {
   const now = new Date().toISOString();
   const kept = markets.filter((market) => market.outcomes.length > 0);
   return {
@@ -21,11 +28,17 @@ export function bookEvent(id: string, commence: string, home: string, away: stri
     commence_time: oddsStamp(commence),
     home_team: home,
     away_team: away,
-    bookmakers: [{
-      key: bookKey,
-      last_update: now,
-      markets: kept.map((market) => ({ key: market.key, last_update: now, outcomes: market.outcomes })),
-    }],
+    bookmakers: [
+      {
+        key: bookKey,
+        last_update: now,
+        markets: kept.map((market) => ({
+          key: market.key,
+          last_update: now,
+          outcomes: market.outcomes,
+        })),
+      },
+    ],
   };
 }
 

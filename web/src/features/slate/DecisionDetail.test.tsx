@@ -52,9 +52,27 @@ function structured(over: Partial<StructuredFixture> = {}): StructuredFixture {
     quoteAt: '2026-12-01T16:45:00Z',
     quoteState: 'cached' as const,
     quotedAlternatives: [
-      { market: 'moneyline' as const, side: 'Arsenal', book: 'BetMGM', americanPrice: -160, point: null },
-      { market: 'moneyline' as const, side: 'Arsenal', book: 'FanDuel', americanPrice: -150, point: null },
-      { market: 'moneyline' as const, side: 'Arsenal', book: 'DraftKings', americanPrice: 120, point: null },
+      {
+        market: 'moneyline' as const,
+        side: 'Arsenal',
+        book: 'BetMGM',
+        americanPrice: -160,
+        point: null,
+      },
+      {
+        market: 'moneyline' as const,
+        side: 'Arsenal',
+        book: 'FanDuel',
+        americanPrice: -150,
+        point: null,
+      },
+      {
+        market: 'moneyline' as const,
+        side: 'Arsenal',
+        book: 'DraftKings',
+        americanPrice: 120,
+        point: null,
+      },
     ],
     ...over,
   };
@@ -121,7 +139,17 @@ describe('DecisionDetail head and facts', () => {
   });
 
   it('omits the relevance bar when relevance is null and drops gate text when gates are missing', () => {
-    renderStructured(structured({ market: 'prop' as const, player: 'Saka', side: 'Over', point: 1.5, relevance: null, gates: undefined, probabilities: undefined }));
+    renderStructured(
+      structured({
+        market: 'prop' as const,
+        player: 'Saka',
+        side: 'Over',
+        point: 1.5,
+        relevance: null,
+        gates: undefined,
+        probabilities: undefined,
+      }),
+    );
     const gates = screen.getByRole('region', { name: 'Gates' });
     expect(within(gates).queryByText('Relevance')).toBeNull();
     expect(gates.textContent).not.toContain('/');
@@ -158,15 +186,47 @@ describe('DecisionDetail provenance', () => {
   });
 
   it('highlights the best quoted alternative per side in DTO order', () => {
-    renderStructured(structured({
-      quotedAlternatives: [
-        { market: 'moneyline' as const, side: 'Arsenal', book: 'BetMGM', americanPrice: -160, point: null },
-        { market: 'moneyline' as const, side: 'Arsenal', book: 'FanDuel', americanPrice: -150, point: null },
-        { market: 'moneyline' as const, side: 'Arsenal', book: 'DraftKings', americanPrice: 120, point: null },
-        { market: 'moneyline' as const, side: 'Chelsea', book: 'BetMGM', americanPrice: 130, point: null },
-        { market: 'moneyline' as const, side: 'Chelsea', book: 'Caesars', americanPrice: 140, point: null },
-      ],
-    }));
+    renderStructured(
+      structured({
+        quotedAlternatives: [
+          {
+            market: 'moneyline' as const,
+            side: 'Arsenal',
+            book: 'BetMGM',
+            americanPrice: -160,
+            point: null,
+          },
+          {
+            market: 'moneyline' as const,
+            side: 'Arsenal',
+            book: 'FanDuel',
+            americanPrice: -150,
+            point: null,
+          },
+          {
+            market: 'moneyline' as const,
+            side: 'Arsenal',
+            book: 'DraftKings',
+            americanPrice: 120,
+            point: null,
+          },
+          {
+            market: 'moneyline' as const,
+            side: 'Chelsea',
+            book: 'BetMGM',
+            americanPrice: 130,
+            point: null,
+          },
+          {
+            market: 'moneyline' as const,
+            side: 'Chelsea',
+            book: 'Caesars',
+            americanPrice: 140,
+            point: null,
+          },
+        ],
+      }),
+    );
     const table = screen.getByRole('table');
     const rows = within(table).getAllByRole('row');
     // Header plus five alternatives, in the order the save recorded them.
@@ -184,18 +244,20 @@ describe('DecisionDetail provenance', () => {
   });
 
   it('skips the provenance section when the row carries none of it', () => {
-    renderStructured(structured({
-      probabilities: undefined,
-      provider: undefined,
-      providerModel: undefined,
-      promptVersion: undefined,
-      evidenceObservedAt: undefined,
-      evidenceCutoff: undefined,
-      evidenceHash: null,
-      quoteAt: undefined,
-      quoteState: undefined,
-      quotedAlternatives: undefined,
-    }));
+    renderStructured(
+      structured({
+        probabilities: undefined,
+        provider: undefined,
+        providerModel: undefined,
+        promptVersion: undefined,
+        evidenceObservedAt: undefined,
+        evidenceCutoff: undefined,
+        evidenceHash: null,
+        quoteAt: undefined,
+        quoteState: undefined,
+        quotedAlternatives: undefined,
+      }),
+    );
     expect(screen.queryByRole('region', { name: 'Provenance' })).toBeNull();
   });
 });
@@ -250,10 +312,26 @@ describe('TicketPanel legs', () => {
     render(
       <MotionProvider>
         <TicketPanel
-          tickets={[ticket([
-            { team: 'Arsenal', priceText: '-150', book: 'FanDuel', kickoff: null, eventId: 'e1', decisionId: 'r-leg-1', phrase: 'to win the match' },
-            { team: 'Chelsea', priceText: '+120', book: 'DraftKings', kickoff: null, eventId: 'e2' },
-          ])]}
+          tickets={[
+            ticket([
+              {
+                team: 'Arsenal',
+                priceText: '-150',
+                book: 'FanDuel',
+                kickoff: null,
+                eventId: 'e1',
+                decisionId: 'r-leg-1',
+                phrase: 'to win the match',
+              },
+              {
+                team: 'Chelsea',
+                priceText: '+120',
+                book: 'DraftKings',
+                kickoff: null,
+                eventId: 'e2',
+              },
+            ]),
+          ]}
           league="Premier League"
           sport="Soccer"
           onLegOpen={onLegOpen}

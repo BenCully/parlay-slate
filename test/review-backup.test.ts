@@ -61,14 +61,23 @@ function runReview(root: string, args: string[]) {
   return new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve, reject) => {
     const child = spawn('npm', ['run', 'review', '--', ...args], {
       cwd: process.cwd(),
-      env: { ...process.env, PARLAY_DATA_ROOT: root, PARLAY_REVIEW_DB: '', npm_config_loglevel: 'silent' },
+      env: {
+        ...process.env,
+        PARLAY_DATA_ROOT: root,
+        PARLAY_REVIEW_DB: '',
+        npm_config_loglevel: 'silent',
+      },
     });
     let stdout = '';
     let stderr = '';
     child.stdout.setEncoding('utf8');
     child.stderr.setEncoding('utf8');
-    child.stdout.on('data', (chunk) => { stdout += chunk; });
-    child.stderr.on('data', (chunk) => { stderr += chunk; });
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk;
+    });
     child.on('error', reject);
     child.on('close', (code) => resolve({ code, stdout, stderr }));
   });

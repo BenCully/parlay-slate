@@ -266,12 +266,14 @@ function asFootball(sport: SavedSport): SavedSport {
   if (sport.label !== 'NFL' || sport.leagues?.length) return sport;
   return {
     label: 'Football',
-    leagues: [{
-      label: 'NFL',
-      short: 'NFL',
-      games: sport.games ?? { title: 'NFL', groups: [], note: 'No games in this save.' },
-      props: sport.props ?? { title: 'Player props', groups: [] },
-    }],
+    leagues: [
+      {
+        label: 'NFL',
+        short: 'NFL',
+        games: sport.games ?? { title: 'NFL', groups: [], note: 'No games in this save.' },
+        props: sport.props ?? { title: 'Player props', groups: [] },
+      },
+    ],
   };
 }
 
@@ -280,12 +282,15 @@ function withNcaa(sport: SavedSport): SavedSport {
   if (sport.leagues.some((league) => league.label === 'NCAA')) return sport;
   return {
     ...sport,
-    leagues: [...sport.leagues, {
-      label: 'NCAA',
-      short: 'NCAA',
-      games: { title: 'NCAA', groups: [], note: ncaaMissing },
-      props: { title: 'Player props', groups: [], note: ncaaMissing },
-    }],
+    leagues: [
+      ...sport.leagues,
+      {
+        label: 'NCAA',
+        short: 'NCAA',
+        games: { title: 'NCAA', groups: [], note: ncaaMissing },
+        props: { title: 'Player props', groups: [], note: ncaaMissing },
+      },
+    ],
   };
 }
 

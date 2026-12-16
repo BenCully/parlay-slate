@@ -47,7 +47,9 @@ export function signedPoints(delta: number | null) {
   return `${sign}${pts.toFixed(1)}`;
 }
 
-export function tierCell(row: { hit: number | null; n: number; delta: number | null; lowSample: boolean } | undefined): ReactNode {
+export function tierCell(
+  row: { hit: number | null; n: number; delta: number | null; lowSample: boolean } | undefined,
+): ReactNode {
   if (!row) return '\u2014';
   if (row.lowSample) return createElement('span', { style: { color: 'var(--muted)' } }, `low n (${row.n})`);
   return `${pct(row.hit)} (${row.n}) ${signedPoints(row.delta)}`;

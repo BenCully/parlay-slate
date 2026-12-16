@@ -75,7 +75,12 @@ export function readHardRockPlace(body: unknown): HardRockPlace | null {
   if (!body || typeof body !== 'object') return null;
   const result = (body as { Result?: unknown }).Result;
   if (!result || typeof result !== 'object') return null;
-  const record = result as { cmsCode?: unknown; forLayoutSegmentCode?: unknown; channelCode?: unknown; regionCode?: unknown };
+  const record = result as {
+    cmsCode?: unknown;
+    forLayoutSegmentCode?: unknown;
+    channelCode?: unknown;
+    regionCode?: unknown;
+  };
   const segment = text(record.cmsCode) || text(record.forLayoutSegmentCode);
   const channel = text(record.channelCode);
   if (!segment || !channel) return null;
@@ -101,7 +106,14 @@ export function hardRockOfferVariables(ids: string[], place: HardRockPlace) {
 export function hardRockSelectionIds(value: string) {
   const match = /betslip\/([0-9,]{4,})/i.exec(value) ?? /betslip\/([0-9,]{4,})/i.exec(percentDecoded(value));
   if (!match?.[1]) return [];
-  return [...new Set(match[1].split(',').map((id) => id.trim()).filter((id) => /^\d{4,}$/.test(id)))];
+  return [
+    ...new Set(
+      match[1]
+        .split(',')
+        .map((id) => id.trim())
+        .filter((id) => /^\d{4,}$/.test(id)),
+    ),
+  ];
 }
 
 /** share.hardrock.bet carries deep_link_value with %3A and %2F instead of : and /. */
@@ -127,35 +139,47 @@ export function readHardRockSelections(body: unknown, ladder: LadderRow[] = []):
     const american = numberOrNull(row.moneyline);
     if (row.rootIndex != null && american != null) prices.set(row.rootIndex, american);
   }
-  return eventsOf(body).flatMap((event) => marketsOf(event).flatMap((market) => {
-    const selections = selectionsOf(market);
-    return selections.map((selection) => {
-      const american = numberOrNull(selection.american ?? selection.americanOdds) ?? (typeof selection.rootIdx === 'number' ? prices.get(selection.rootIdx) ?? null : null);
-      const opposites = selections.flatMap((other) => {
-        if (String(other.id ?? '') === String(selection.id ?? '')) return [];
-        const price = numberOrNull(other.american ?? other.americanOdds) ?? (typeof other.rootIdx === 'number' ? prices.get(other.rootIdx) ?? null : null);
-        return price == null ? [] : [{ name: String(other.name ?? ''), american: price }];
-      });
-      return {
-        id: String(selection.id ?? ''),
-        eventName: String(event.name ?? event.eventName ?? 'Unknown matchup'),
-        startTime: timeOf(event.eventTime ?? event.startTime),
-        sport: event.sport == null ? null : String(event.sport),
-        league: event.compName == null && event.league == null ? null : String(event.compName ?? event.league),
-        market: String(market.name ?? market.market ?? 'Market'),
-        name: String(selection.name ?? selection.selection ?? ''),
-        american,
-        opposites,
-      };
-    });
-  })).filter((row) => row.id && row.name);
+  return eventsOf(body)
+    .flatMap((event) =>
+      marketsOf(event).flatMap((market) => {
+        const selections = selectionsOf(market);
+        return selections.map((selection) => {
+          const american =
+            numberOrNull(selection.american ?? selection.americanOdds) ??
+            (typeof selection.rootIdx === 'number' ? (prices.get(selection.rootIdx) ?? null) : null);
+          const opposites = selections.flatMap((other) => {
+            if (String(other.id ?? '') === String(selection.id ?? '')) return [];
+            const price =
+              numberOrNull(other.american ?? other.americanOdds) ??
+              (typeof other.rootIdx === 'number' ? (prices.get(other.rootIdx) ?? null) : null);
+            return price == null ? [] : [{ name: String(other.name ?? ''), american: price }];
+          });
+          return {
+            id: String(selection.id ?? ''),
+            eventName: String(event.name ?? event.eventName ?? 'Unknown matchup'),
+            startTime: timeOf(event.eventTime ?? event.startTime),
+            sport: event.sport == null ? null : String(event.sport),
+            league: event.compName == null && event.league == null ? null : String(event.compName ?? event.league),
+            market: String(market.name ?? market.market ?? 'Market'),
+            name: String(selection.name ?? selection.selection ?? ''),
+            american,
+            opposites,
+          };
+        });
+      }),
+    )
+    .filter((row) => row.id && row.name);
 }
 
 function eventsOf(body: unknown): Record<string, unknown>[] {
   if (!body || typeof body !== 'object') return [];
   const record = body as {
     selections?: unknown;
-    data?: { selections?: unknown; betslip?: { selections?: unknown }; betSync?: { events?: { data?: unknown } } };
+    data?: {
+      selections?: unknown;
+      betslip?: { selections?: unknown };
+      betSync?: { events?: { data?: unknown } };
+    };
   };
   const graphql = record.data?.betSync?.events?.data;
   if (Array.isArray(graphql)) return graphql.filter(isRecord);
@@ -201,11 +225,20 @@ type CurlResult = { status: number; json: unknown | null };
 function curlText(url: string, body?: string): Promise<{ status: number; text: string }> {
   return new Promise((resolve, reject) => {
     const args = [
-      '--http1.1', '-sS', '--max-time', '30', '-w', '\n%{http_code}',
-      '-H', `User-Agent: ${BROWSER}`,
-      '-H', 'Accept: application/json',
-      '-H', `Origin: ${ORIGIN}`,
-      '-H', `Referer: ${ORIGIN}/`,
+      '--http1.1',
+      '-sS',
+      '--max-time',
+      '30',
+      '-w',
+      '\n%{http_code}',
+      '-H',
+      `User-Agent: ${BROWSER}`,
+      '-H',
+      'Accept: application/json',
+      '-H',
+      `Origin: ${ORIGIN}`,
+      '-H',
+      `Referer: ${ORIGIN}/`,
     ];
     if (body != null) args.push('-H', 'content-type: application/json', '--data-binary', '@-');
     args.push(url);
@@ -217,7 +250,10 @@ function curlText(url: string, body?: string): Promise<{ status: number; text: s
       else {
         const lines = stdout.trimEnd().split('\n');
         const status = Number(lines.at(-1));
-        resolve({ status: Number.isFinite(status) ? status : 0, text: lines.slice(0, -1).join('\n') });
+        resolve({
+          status: Number.isFinite(status) ? status : 0,
+          text: lines.slice(0, -1).join('\n'),
+        });
       }
     });
     let settled = false;
@@ -262,7 +298,9 @@ function offerAnswered(body: unknown) {
 let placeTask: Promise<HardRockPlace | null> | null = null;
 
 function viewerPlace() {
-  placeTask ??= curlJson(SEGMENT).then((result) => readHardRockPlace(result.json)).catch(() => null);
+  placeTask ??= curlJson(SEGMENT)
+    .then((result) => readHardRockPlace(result.json))
+    .catch(() => null);
   return placeTask;
 }
 
@@ -276,7 +314,9 @@ function placesToAsk(viewer: HardRockPlace | null) {
 
 async function rootLadder(): Promise<LadderRow[]> {
   const result = await curlJson(LADDER);
-  const body = result.json as { PriceAdjustmentDetailsResponse?: { rootLadder?: LadderRow[] } } | null;
+  const body = result.json as {
+    PriceAdjustmentDetailsResponse?: { rootLadder?: LadderRow[] };
+  } | null;
   return body?.PriceAdjustmentDetailsResponse?.rootLadder ?? [];
 }
 
@@ -294,26 +334,34 @@ export async function fetchHardRockSelections(ids: string[]): Promise<HardRockRe
     for (const place of places) {
       const missing = ids.filter((id) => !found.has(id));
       if (!missing.length) break;
-      const listed = await curlJson(GRAPHQL, JSON.stringify({
-        operationName: 'GetEvents',
-        query: LIST,
-        variables: hardRockOfferVariables(missing, place),
-      }));
+      const listed = await curlJson(
+        GRAPHQL,
+        JSON.stringify({
+          operationName: 'GetEvents',
+          query: LIST,
+          variables: hardRockOfferVariables(missing, place),
+        }),
+      );
       if (!offerAnswered(listed.json)) continue;
       answered = true;
-      const eventIds = eventsOf(listed.json).map((event) => String(event.id ?? '')).filter(Boolean);
+      const eventIds = eventsOf(listed.json)
+        .map((event) => String(event.id ?? ''))
+        .filter(Boolean);
       for (const eventId of eventIds) {
-        const detail = await curlJson(GRAPHQL, JSON.stringify({
-          operationName: 'GetEvents',
-          query: EVENTS,
-          variables: {
-            filters: [{ field: 'id', values: [eventId] }],
-            segment: place.segment,
-            region: place.region,
-            language: place.language,
-            channel: place.channel,
-          },
-        }));
+        const detail = await curlJson(
+          GRAPHQL,
+          JSON.stringify({
+            operationName: 'GetEvents',
+            query: EVENTS,
+            variables: {
+              filters: [{ field: 'id', values: [eventId] }],
+              segment: place.segment,
+              region: place.region,
+              language: place.language,
+              channel: place.channel,
+            },
+          }),
+        );
         if (!offerAnswered(detail.json)) continue;
         for (const row of readHardRockSelections(detail.json, ladder)) {
           if (wanted.has(row.id)) found.set(row.id, row);

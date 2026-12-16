@@ -86,7 +86,11 @@ describe('OddsPage', () => {
     // One F1 note per section, not one per card.
     expect(screen.getAllByText(F1_NOTE)).toHaveLength(2);
 
-    expect(screen.getByText('Opening a day fills the replay form and fetches nothing. Reading this page does not call a book.')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Opening a day fills the replay form and fetches nothing. Reading this page does not call a book.',
+      ),
+    ).toBeTruthy();
 
     // Zero-game league chip is dimmed; the title and count stay.
     const emptyChip = screen.getByTitle('motorsport_f1');

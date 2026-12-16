@@ -6,15 +6,8 @@ import { defaultRisk, riskCeiling } from '../../core/risk-env.js';
 import { listSavedOdds, oddsReplayCommand, oddsSourceLabel, type SavedOddsDay } from '../../odds/cache.js';
 import { isCalendarDay, todayEastern } from '../../slate/window.js';
 import { missingSlateLines, slateFile } from '../../scripts/view.js';
-import {
-  defaultOddsSource,
-  isOddsSource,
-  type OddsSourceId,
-  type TuiAction,
-  type TuiSettings,
-} from './settings.js';
+import { defaultOddsSource, isOddsSource, type OddsSourceId, type TuiAction, type TuiSettings } from './settings.js';
 import { envValue } from '../../core/env.js';
-
 
 export const SOURCE_LABELS: Record<OddsSourceId, string> = {
   books: 'All books',
@@ -102,7 +95,13 @@ export function settingsFromForm(form: SlateForm): TuiSettings {
 }
 
 export function savesSettings(action: TuiAction) {
-  return action === 'start' || action === 'replay' || action === 'view-last' || action === 'view-snapshot' || action === 'compare';
+  return (
+    action === 'start' ||
+    action === 'replay' ||
+    action === 'view-last' ||
+    action === 'view-snapshot' ||
+    action === 'compare'
+  );
 }
 
 /** A `.json` argument is a one-off slate file, same as `npm run view -- file.json`. */
@@ -134,8 +133,10 @@ export function keyStatus(model: 'jev' | 'tail-jev') {
 
 export function commandPreview(form: SlateForm, envSource: string) {
   if (form.action === 'view-last') return 'npm run view';
-  if (form.action === 'view-snapshot') return form.snapshot ? `npm run view -- ${form.snapshot}` : 'npm run view -- <snapshot>';
-  if (form.action === 'compare') return isCalendarDay(form.compareDay) ? `npm run compare -- ${form.compareDay}` : 'npm run compare -- YYYY-MM-DD';
+  if (form.action === 'view-snapshot')
+    return form.snapshot ? `npm run view -- ${form.snapshot}` : 'npm run view -- <snapshot>';
+  if (form.action === 'compare')
+    return isCalendarDay(form.compareDay) ? `npm run compare -- ${form.compareDay}` : 'npm run compare -- YYYY-MM-DD';
   if (form.action === 'list-odds') return 'npm run odds';
   if (form.action === 'clear-snapshots') return 'npm run clear-snapshots';
   const parts: string[] = [];
@@ -159,7 +160,8 @@ export function formIssues(form: SlateForm, ctx: FormContext) {
     }
   }
   if (form.action === 'start') {
-    if (form.oddsSource === 'the-odds-api') issues.push('The Odds API only opens saved files. Choose Replay saved odds.');
+    if (form.oddsSource === 'the-odds-api')
+      issues.push('The Odds API only opens saved files. Choose Replay saved odds.');
     if (form.dateMode === 'day' && !isCalendarDay(form.day)) issues.push('Date must be YYYY-MM-DD.');
   }
   if (form.action === 'replay') {
@@ -178,7 +180,9 @@ export function formIssues(form: SlateForm, ctx: FormContext) {
   }
   if (form.action === 'compare' && !ctx.compareDays.includes(form.compareDay)) {
     const day = isCalendarDay(form.compareDay) ? form.compareDay : 'YYYY-MM-DD';
-    issues.push(`Missing snapshots/${day}-jev.json or snapshots/${day}-tail-jev.json. Run npm run slate -- ${day} model=jev and npm run slate -- ${day} model=tail-jev.`);
+    issues.push(
+      `Missing snapshots/${day}-jev.json or snapshots/${day}-tail-jev.json. Run npm run slate -- ${day} model=jev and npm run slate -- ${day} model=tail-jev.`,
+    );
   }
   return issues;
 }
@@ -252,7 +256,8 @@ export function settleForm(form: SlateForm, ctx: FormContext): SlateForm {
   const next = { ...form };
   if (next.action !== 'start') next.fresh = false;
   if (next.action === 'replay') {
-    const match = ctx.oddsDays.find((day) => day.day === next.oddsDay && day.source === next.oddsSource) ?? ctx.oddsDays[0];
+    const match =
+      ctx.oddsDays.find((day) => day.day === next.oddsDay && day.source === next.oddsSource) ?? ctx.oddsDays[0];
     if (match && isOddsSource(match.source)) {
       next.oddsDay = match.day;
       next.oddsSource = match.source;
@@ -261,7 +266,8 @@ export function settleForm(form: SlateForm, ctx: FormContext): SlateForm {
   if (next.action === 'view-snapshot' && !ctx.snapshots.includes(next.snapshot) && !isViewFile(next.snapshot)) {
     next.snapshot = ctx.snapshots[0] ?? '';
   }
-  if (next.action === 'compare' && !ctx.compareDays.includes(next.compareDay)) next.compareDay = ctx.compareDays[0] ?? '';
+  if (next.action === 'compare' && !ctx.compareDays.includes(next.compareDay))
+    next.compareDay = ctx.compareDays[0] ?? '';
   return next;
 }
 
@@ -290,7 +296,10 @@ export function compareDaysOf(names: string[]) {
     if (name.endsWith('-tail-jev')) tail.add(name.slice(0, -'-tail-jev'.length));
     else if (name.endsWith('-jev')) jev.add(name.slice(0, -'-jev'.length));
   }
-  return [...jev].filter((day) => tail.has(day) && isCalendarDay(day)).sort().reverse();
+  return [...jev]
+    .filter((day) => tail.has(day) && isCalendarDay(day))
+    .sort()
+    .reverse();
 }
 
 const snapshotDir = fileURLToPath(new URL('../../snapshots/', import.meta.url));

@@ -39,7 +39,9 @@ const EMPTY: LegFacts = {
   brief: null,
 };
 
-export function claimFor(leg: Pick<ResolvedLegDto, 'market' | 'team' | 'player' | 'side' | 'point' | 'selectionLabel' | 'matchup'>) {
+export function claimFor(
+  leg: Pick<ResolvedLegDto, 'market' | 'team' | 'player' | 'side' | 'point' | 'selectionLabel' | 'matchup'>,
+) {
   const who = leg.player || leg.team || leg.side || leg.selectionLabel;
   if (leg.market === 'prop' && leg.player) {
     const side = leg.side ?? 'the posted side';
@@ -93,7 +95,10 @@ export async function evidenceForLeg(leg: ResolvedLegDto): Promise<{ claim: stri
     });
     // A leg with no kickoff is read against now, so say the brief is current
     // form rather than form at kickoff.
-    const text = leg.kickoff == null && brief.text ? `${brief.text} (Recent form as of today, not form at kickoff.)` : brief.text || null;
+    const text =
+      leg.kickoff == null && brief.text
+        ? `${brief.text} (Recent form as of today, not form at kickoff.)`
+        : brief.text || null;
     facts = {
       ...facts,
       record: brief.pick.record || null,
@@ -111,7 +116,12 @@ export async function evidenceForLeg(leg: ResolvedLegDto): Promise<{ claim: stri
       brief: text,
     };
   } catch {
-    facts = { ...facts, record: 'no recent games', injury: 'no significant injuries listed', brief: 'ESPN did not answer.' };
+    facts = {
+      ...facts,
+      record: 'no recent games',
+      injury: 'no significant injuries listed',
+      brief: 'ESPN did not answer.',
+    };
   }
   if (leg.player && leg.market === 'prop' && league.source.profile) {
     facts.playerLine = await playerLine(league.source.profile, team, leg);
@@ -119,7 +129,11 @@ export async function evidenceForLeg(leg: ResolvedLegDto): Promise<{ claim: stri
   return { claim, facts };
 }
 
-async function playerLine(profile: NonNullable<ReturnType<typeof identifyLeague>>['source']['profile'], team: string, leg: ResolvedLegDto) {
+async function playerLine(
+  profile: NonNullable<ReturnType<typeof identifyLeague>>['source']['profile'],
+  team: string,
+  leg: ResolvedLegDto,
+) {
   if (!profile || !leg.player) return null;
   const info = [...profile.core, ...profile.extra].find((market) => market.market === leg.statKey);
   if (!info) return null;

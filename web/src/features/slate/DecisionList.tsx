@@ -3,7 +3,15 @@ import type { RowDto } from '../../../../shared/contracts.js';
 import { Badge, type BadgeTone } from '../../components/Badge';
 import { MOTION, staggerIn } from '../../motion/animate';
 import { useMotion } from '../../motion/preferences';
-import { actionClass, displayActionLabel, isPlaceholderProp, kickoffText, marketLine, propMarketName, rowTitle } from '../format';
+import {
+  actionClass,
+  displayActionLabel,
+  isPlaceholderProp,
+  kickoffText,
+  marketLine,
+  propMarketName,
+  rowTitle,
+} from '../format';
 import { CrestMark } from './Crest';
 import { resolveCrest, useCrestVersion, type TeamMark } from './crests';
 import type { SlateGroup } from './grouping';
@@ -57,7 +65,12 @@ export function DecisionList({
   const gatesHead = grouped && groups.some((group) => group.header);
 
   return (
-    <section ref={ref} id={id} className={grouped ? `${styles.list} ${styles.listGrouped}` : styles.list} aria-label={label}>
+    <section
+      ref={ref}
+      id={id}
+      className={grouped ? `${styles.list} ${styles.listGrouped}` : styles.list}
+      aria-label={label}
+    >
       {shown ? (
         <div className={styles.head} data-pane="" data-sticky="" aria-hidden="true">
           <span>Selection</span>
@@ -75,7 +88,9 @@ export function DecisionList({
               const subhead = inProps ? group.subheadBefore?.[row.id] : undefined;
               if (subhead) {
                 body.push(
-                  <div key={`${group.key}-subhead-${row.id}`} className={styles.teamSubhead}>{subhead}</div>,
+                  <div key={`${group.key}-subhead-${row.id}`} className={styles.teamSubhead}>
+                    {subhead}
+                  </div>,
                 );
               }
               body.push(
@@ -171,16 +186,27 @@ const DecisionRow = memo(function DecisionRow({
           <span className={styles.selectionText}>
             {/* The separator sits inside the strong so the accessible name
                 keeps the "Player · Team" spacing across the muted span. */}
-            <strong><Hit text={row.team ? `${row.player ?? marketLine(row)} ·` : row.player ?? marketLine(row)} query={query} /></strong>
+            <strong>
+              <Hit
+                text={row.team ? `${row.player ?? marketLine(row)} ·` : (row.player ?? marketLine(row))}
+                query={query}
+              />
+            </strong>
             {row.team ? (
-              <span className={styles.selectionTeam}><Hit text={` ${row.team}`} query={query} /></span>
+              <span className={styles.selectionTeam}>
+                <Hit text={` ${row.team}`} query={query} />
+              </span>
             ) : null}
           </span>
         ) : groupedStructured ? (
           row.market === 'moneyline' ? (
-            <strong className={styles.selectionText}><Hit text={row.team} query={query} /></strong>
+            <strong className={styles.selectionText}>
+              <Hit text={row.team} query={query} />
+            </strong>
           ) : (
-            <span className={styles.selectionText}><Hit text={marketLine(row)} query={query} /></span>
+            <span className={styles.selectionText}>
+              <Hit text={marketLine(row)} query={query} />
+            </span>
           )
         ) : (
           <>
@@ -190,15 +216,23 @@ const DecisionRow = memo(function DecisionRow({
         )}
       </span>
       {groupedStructured ? (
-        <span className={styles.gates}><ThresholdMeters row={row} propsMode={propsMode} /></span>
+        <span className={styles.gates}>
+          <ThresholdMeters row={row} propsMode={propsMode} />
+        </span>
       ) : (
         <span className={styles.kick}>{kickoffText(row)}</span>
       )}
-      <span className={styles.market} id={groupedStructured ? `${row.id}-mkt` : undefined}><MarketCell row={row} /></span>
-      <span className={styles.price}>{row.legacy ? (row.lineText || 'Not recorded') : priceBook(row)}</span>
+      <span className={styles.market} id={groupedStructured ? `${row.id}-mkt` : undefined}>
+        <MarketCell row={row} />
+      </span>
+      <span className={styles.price}>{row.legacy ? row.lineText || 'Not recorded' : priceBook(row)}</span>
       <span className={styles.action} id={`${row.id}-act`}>
         <Badge tone={tone}>{displayActionLabel(row)}</Badge>
-        {groupedStructured ? <span className={styles.chev} aria-hidden="true">›</span> : null}
+        {groupedStructured ? (
+          <span className={styles.chev} aria-hidden="true">
+            ›
+          </span>
+        ) : null}
       </span>
     </button>
   );
@@ -226,7 +260,7 @@ function GroupHead({
   return (
     <div className={styles.groupHead}>
       {formula ? null : <CrestMark crests={crests ?? matchupCrests(row, league)} />}
-      <span className={styles.groupMatch}>{formula ? row.opponent : title ?? row.matchup}</span>
+      <span className={styles.groupMatch}>{formula ? row.opponent : (title ?? row.matchup)}</span>
       <span className={styles.groupKick}>{kickoffText(row)}</span>
     </div>
   );
@@ -262,7 +296,7 @@ function ThresholdMeters({ row, propsMode = false }: { row: StructuredRow; props
         key="implied"
         label="Implied"
         value={row.implied}
-        gate={row.market === 'moneyline' ? gates?.favoriteMin ?? null : null}
+        gate={row.market === 'moneyline' ? (gates?.favoriteMin ?? null) : null}
         format={percentText}
       />,
     );
@@ -282,13 +316,7 @@ function ThresholdMeters({ row, propsMode = false }: { row: StructuredRow; props
   const verify = row.chosenProbability ?? row.confidence;
   if (verify != null) {
     meters.push(
-      <Meter
-        key="verify"
-        label="Verify"
-        value={verify}
-        gate={gates?.verifyMin ?? null}
-        format={twoDecimalText}
-      />,
+      <Meter key="verify" label="Verify" value={verify} gate={gates?.verifyMin ?? null} format={twoDecimalText} />,
     );
   }
   if (!meters.length) return null;
@@ -318,11 +346,19 @@ function SelectionText({ text, stored, query }: { text: string; stored: boolean;
       {stored ? <Badge>Stored</Badge> : null}
       {left !== undefined && right !== undefined ? (
         <span className={styles.match}>
-          <span><Hit text={left} query={query} /></span>
+          <span>
+            <Hit text={left} query={query} />
+          </span>
           <span className={styles.at}>@</span>
-          <span><Hit text={right} query={query} /></span>
+          <span>
+            <Hit text={right} query={query} />
+          </span>
         </span>
-      ) : <span className={styles.wrap}><Hit text={text} query={query} /></span>}
+      ) : (
+        <span className={styles.wrap}>
+          <Hit text={text} query={query} />
+        </span>
+      )}
     </span>
   );
 }
@@ -331,7 +367,11 @@ function MarketCell({ row }: { row: RowDto }) {
   const text = marketLine(row);
   const name = row.legacy ? null : propMarketName(row);
   if (!name) return text;
-  return <>{text} <strong className={styles.propName}>{name}</strong></>;
+  return (
+    <>
+      {text} <strong className={styles.propName}>{name}</strong>
+    </>
+  );
 }
 
 function rowCrests(row: RowDto, league: string, sport: string) {
@@ -348,7 +388,10 @@ function matchupCrests(row: StructuredRow, league: string, sport?: string) {
 }
 
 function matchupNames(row: Extract<RowDto, { legacy: false }>) {
-  const parts = row.matchup.split(/\s@\s/).map((part) => part.trim()).filter(Boolean);
+  const parts = row.matchup
+    .split(/\s@\s/)
+    .map((part) => part.trim())
+    .filter(Boolean);
   if (parts.length === 2) return parts;
   return [row.team, row.opponent].filter(Boolean);
 }

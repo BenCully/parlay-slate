@@ -36,9 +36,13 @@ describe('rail height', () => {
     const state: { cb: Cb | null } = { cb: null };
     let disconnected = false;
     (globalThis as { ResizeObserver?: unknown }).ResizeObserver = class {
-      constructor(cb: Cb) { state.cb = cb; }
+      constructor(cb: Cb) {
+        state.cb = cb;
+      }
       observe() {}
-      disconnect() { disconnected = true; }
+      disconnect() {
+        disconnected = true;
+      }
     };
     const stop = observeRailHeight(rail);
     // jsdom reports zero, and a zero height leaves the variable unset.
@@ -56,7 +60,9 @@ describe('rail height', () => {
     installMatchMedia(true);
     const observers: Cb[] = [];
     (globalThis as { ResizeObserver?: unknown }).ResizeObserver = class {
-      constructor(cb: Cb) { observers.push(cb); }
+      constructor(cb: Cb) {
+        observers.push(cb);
+      }
       observe() {}
       disconnect() {}
     };

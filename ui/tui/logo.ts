@@ -22,7 +22,10 @@ export const SMALL = [
 
 export const ONE_LINE = ['Parlay Slate'];
 
-export function pickLogo(columns: number, rows: number): { kind: 'standard' | 'small' | 'line'; lines: string[]; animate: boolean } {
+export function pickLogo(
+  columns: number,
+  rows: number,
+): { kind: 'standard' | 'small' | 'line'; lines: string[]; animate: boolean } {
   if (columns >= STANDARD_WIDTH && rows >= 8) return { kind: 'standard', lines: STANDARD, animate: true };
   if (columns >= SMALL_WIDTH && rows >= 7) return { kind: 'small', lines: SMALL, animate: true };
   return { kind: 'line', lines: ONE_LINE, animate: false };

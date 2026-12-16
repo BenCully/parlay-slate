@@ -25,15 +25,25 @@ export type FanDuelShareMarket = {
 
 export function fanduelPairs(href: string) {
   const url = new URL(href);
-  return { shareCode: url.searchParams.get('shareCode'), pairs: pairsFromQuery(url, 'marketId', 'selectionId') };
+  return {
+    shareCode: url.searchParams.get('shareCode'),
+    pairs: pairsFromQuery(url, 'marketId', 'selectionId'),
+  };
 }
 
-export function legsFromFanDuelMarkets(pairs: { marketId: string; selectionId: string }[], markets: FanDuelShareMarket[]): DraftLeg[] {
+export function legsFromFanDuelMarkets(
+  pairs: { marketId: string; selectionId: string }[],
+  markets: FanDuelShareMarket[],
+): DraftLeg[] {
   return pairs.map((pair) => {
     const market = markets.find((item) => item.marketId === pair.marketId || item.externalMarketId === pair.marketId);
     const runner = market?.runners.find((item) => item.selectionId === pair.selectionId);
     if (!market || !runner) {
-      return emptyLeg(pair.marketId, pair.selectionId, 'FanDuel did not return that selection. Add the team, line, and price.');
+      return emptyLeg(
+        pair.marketId,
+        pair.selectionId,
+        'FanDuel did not return that selection. Add the team, line, and price.',
+      );
     }
     const sides = splitMatchup(market.eventName);
     const classified = classifySelection(market.marketName || market.marketType, runner.runnerName);
@@ -58,8 +68,10 @@ export function legsFromFanDuelMarkets(pairs: { marketId: string; selectionId: s
       point,
       sharedAmericanPrice: runner.american,
       liveAmericanPrice: runner.american,
-      sides: market.runners.flatMap((item) => item.american == null ? [] : [{ label: item.runnerName, american: item.american }]),
-      status: runner.american == null ? 'needs-edit' as const : 'resolved' as const,
+      sides: market.runners.flatMap((item) =>
+        item.american == null ? [] : [{ label: item.runnerName, american: item.american }],
+      ),
+      status: runner.american == null ? ('needs-edit' as const) : ('resolved' as const),
       note: runner.american == null ? 'FanDuel has no current price for this selection. Add the American price.' : null,
       book: 'FanDuel',
     };
@@ -93,7 +105,13 @@ function emptyLeg(marketId: string, selectionId: string, note: string): DraftLeg
   };
 }
 
-function selectionLabel(player: string | null, side: string | null, point: number | null, runner: string, market: string) {
+function selectionLabel(
+  player: string | null,
+  side: string | null,
+  point: number | null,
+  runner: string,
+  market: string,
+) {
   if (player && side && point != null) return `${player} ${side} ${point} ${market}`.replace(/\s+/g, ' ').trim();
   if (side && point != null && side !== runner) return `${side} ${point > 0 ? '+' : ''}${point}`.trim();
   return runner || market;
@@ -102,7 +120,8 @@ function selectionLabel(player: string | null, side: string | null, point: numbe
 export function readFanDuelMarkets(body: unknown): FanDuelShareMarket[] {
   if (!body || typeof body !== 'object') return [];
   const record = body as { markets?: unknown };
-  if (Array.isArray(record.markets)) return record.markets.map(readMarket).filter((market): market is FanDuelShareMarket => market != null);
+  if (Array.isArray(record.markets))
+    return record.markets.map(readMarket).filter((market): market is FanDuelShareMarket => market != null);
   if (Array.isArray(body)) return [];
   return [];
 }
@@ -121,16 +140,18 @@ function readMarket(value: unknown): FanDuelShareMarket | null {
     openDate: typeof row.openDate === 'string' ? row.openDate : null,
     externalMarketId: null,
     competition: row.competition == null ? null : String(row.competition),
-    runners: row.runners.map((runner) => {
-      const item = runner as Record<string, unknown>;
-      return {
-        selectionId: String(item.selectionId ?? ''),
-        runnerName: String(item.runnerName ?? ''),
-        american: americanFrom(item.american),
-        handicap: typeof item.handicap === 'number' ? item.handicap : null,
-        resultType: item.resultType == null ? null : String(item.resultType),
-      };
-    }).filter((runner) => runner.selectionId),
+    runners: row.runners
+      .map((runner) => {
+        const item = runner as Record<string, unknown>;
+        return {
+          selectionId: String(item.selectionId ?? ''),
+          runnerName: String(item.runnerName ?? ''),
+          american: americanFrom(item.american),
+          handicap: typeof item.handicap === 'number' ? item.handicap : null,
+          resultType: item.resultType == null ? null : String(item.resultType),
+        };
+      })
+      .filter((runner) => runner.selectionId),
   };
 }
 
@@ -148,7 +169,18 @@ function competitionName(competitions: Record<string, { name?: string }>, id: un
 
 export function mergeFanDuel(prices: unknown, facet: unknown): FanDuelShareMarket[] {
   const priceRows = Array.isArray(prices) ? prices : [];
-  const attachments = facet && typeof facet === 'object' ? (facet as { attachments?: { sportsBookMarkets?: Record<string, unknown>; events?: Record<string, unknown>; competitions?: Record<string, { name?: string }> } }).attachments : undefined;
+  const attachments =
+    facet && typeof facet === 'object'
+      ? (
+          facet as {
+            attachments?: {
+              sportsBookMarkets?: Record<string, unknown>;
+              events?: Record<string, unknown>;
+              competitions?: Record<string, { name?: string }>;
+            };
+          }
+        ).attachments
+      : undefined;
   const markets = attachments?.sportsBookMarkets ?? {};
   const events = attachments?.events ?? {};
   const competitions = attachments?.competitions ?? {};
@@ -159,9 +191,14 @@ export function mergeFanDuel(prices: unknown, facet: unknown): FanDuelShareMarke
   const merged: FanDuelShareMarket[] = [];
   for (const marketId of ids) {
     if (!marketId) continue;
-    const market = Object.values(markets).find((row) => String((row as { marketId?: unknown }).marketId ?? '') === marketId) as Record<string, unknown> | undefined;
-    const price = priceRows.find((row) => String((row as { marketId?: unknown }).marketId ?? '') === marketId) as { runnerDetails?: Record<string, unknown>[] } | undefined;
-    const event = market?.eventId != null ? events[String(market.eventId)] as Record<string, unknown> | undefined : undefined;
+    const market = Object.values(markets).find(
+      (row) => String((row as { marketId?: unknown }).marketId ?? '') === marketId,
+    ) as Record<string, unknown> | undefined;
+    const price = priceRows.find((row) => String((row as { marketId?: unknown }).marketId ?? '') === marketId) as
+      | { runnerDetails?: Record<string, unknown>[] }
+      | undefined;
+    const event =
+      market?.eventId != null ? (events[String(market.eventId)] as Record<string, unknown> | undefined) : undefined;
     const runners = new Map<string, FanDuelRunner>();
     for (const runner of (market?.runners as Record<string, unknown>[] | undefined) ?? []) {
       const selectionId = String(runner.selectionId ?? '');
@@ -171,13 +208,25 @@ export function mergeFanDuel(prices: unknown, facet: unknown): FanDuelShareMarke
         runnerName: String(runner.runnerName ?? ''),
         american: null,
         handicap: typeof runner.handicap === 'number' ? runner.handicap : null,
-        resultType: runner.result && typeof runner.result === 'object' ? String((runner.result as { type?: unknown }).type ?? '') : null,
+        resultType:
+          runner.result && typeof runner.result === 'object'
+            ? String((runner.result as { type?: unknown }).type ?? '')
+            : null,
       });
     }
     for (const detail of price?.runnerDetails ?? []) {
       const selectionId = String(detail.selectionId ?? '');
-      const odds = americanFrom((detail.winRunnerOdds as { americanDisplayOdds?: { americanOdds?: unknown } } | undefined)?.americanDisplayOdds?.americanOdds);
-      const current = runners.get(selectionId) ?? { selectionId, runnerName: selectionId, american: null, handicap: null, resultType: null };
+      const odds = americanFrom(
+        (detail.winRunnerOdds as { americanDisplayOdds?: { americanOdds?: unknown } } | undefined)?.americanDisplayOdds
+          ?.americanOdds,
+      );
+      const current = runners.get(selectionId) ?? {
+        selectionId,
+        runnerName: selectionId,
+        american: null,
+        handicap: null,
+        resultType: null,
+      };
       current.american = odds;
       if (typeof detail.handicap === 'number') current.handicap = detail.handicap;
       runners.set(selectionId, current);
@@ -209,7 +258,11 @@ export function readFanDuelShare(body: unknown): { marketId: string; selectionId
   });
 }
 
-export async function resolveFanDuel(href: string, fetchShare: ShareFetch, load = loadFanDuelMarkets): Promise<{ legs: DraftLeg[]; notice: string | null }> {
+export async function resolveFanDuel(
+  href: string,
+  fetchShare: ShareFetch,
+  load = loadFanDuelMarkets,
+): Promise<{ legs: DraftLeg[]; notice: string | null }> {
   let current = href;
   let parsed = fanduelPairs(current);
   let pairs = parsed.pairs;
@@ -229,7 +282,12 @@ export async function resolveFanDuel(href: string, fetchShare: ShareFetch, load 
       pairs = fanduelPairs(next).pairs;
       if (!pairs.length && decoded.length) pairs = decoded;
       if (!pairs.length && embedded.length) {
-        pairs = embedded.flatMap((market) => market.runners.map((runner) => ({ marketId: market.marketId, selectionId: runner.selectionId })));
+        pairs = embedded.flatMap((market) =>
+          market.runners.map((runner) => ({
+            marketId: market.marketId,
+            selectionId: runner.selectionId,
+          })),
+        );
       }
       if (embedded.length && pairs.length) return counted(legsFromFanDuelMarkets(pairs, embedded), pairs.length);
       current = next;
@@ -240,7 +298,17 @@ export async function resolveFanDuel(href: string, fetchShare: ShareFetch, load 
   if (!pairs.length) return { legs: [], notice: 'FanDuel did not expand that share code.' };
   try {
     const markets = await load([...new Set(pairs.map((pair) => pair.marketId))]);
-    if (!markets.length) return counted(pairs.map((pair) => emptyLeg(pair.marketId, pair.selectionId, 'FanDuel did not return that market. Add the team, line, and price.')), pairs.length);
+    if (!markets.length)
+      return counted(
+        pairs.map((pair) =>
+          emptyLeg(
+            pair.marketId,
+            pair.selectionId,
+            'FanDuel did not return that market. Add the team, line, and price.',
+          ),
+        ),
+        pairs.length,
+      );
     return counted(legsFromFanDuelMarkets(pairs, markets), pairs.length);
   } catch {
     return { legs: [], notice: 'The FanDuel link was seen and the slip was not read.' };

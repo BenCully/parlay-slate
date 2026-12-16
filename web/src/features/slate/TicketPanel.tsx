@@ -57,8 +57,15 @@ export function TicketPanel({
     return (
       <div className={styles.layout}>
         <StateView kind="empty" title="No tickets in this slate" heading="p">
-          <p>A ticket is a moneyline parlay sized by the run's ticket gates, one leg per game. An empty list is a normal result.</p>
-          {onShowTakes ? <Button variant="ghost" onClick={onShowTakes}>See Take decisions on Games</Button> : null}
+          <p>
+            A ticket is a moneyline parlay sized by the run's ticket gates, one leg per game. An empty list is a normal
+            result.
+          </p>
+          {onShowTakes ? (
+            <Button variant="ghost" onClick={onShowTakes}>
+              See Take decisions on Games
+            </Button>
+          ) : null}
         </StateView>
         {emblem}
       </div>
@@ -100,10 +107,19 @@ export function TicketPanel({
                   <>
                     <span className={styles.num}>Leg {index + 1}</span>
                     <span className={styles.teamLine}>
-                      <CrestMark crests={[resolveCrest(leg.team, sport === 'Formula 1' ? null : league, leg.teamMark ?? null, { formula: sport === 'Formula 1' })]} />
+                      <CrestMark
+                        crests={[
+                          resolveCrest(leg.team, sport === 'Formula 1' ? null : league, leg.teamMark ?? null, {
+                            formula: sport === 'Formula 1',
+                          }),
+                        ]}
+                      />
                       <span className={styles.team}>{phrase ? `${leg.team} ${phrase}` : leg.team}</span>
                     </span>
-                    <span>{[leg.priceText, leg.book, ticketKickoff(leg)].filter(Boolean).join(' · ') || 'Quote not recorded'}</span>
+                    <span>
+                      {[leg.priceText, leg.book, ticketKickoff(leg)].filter(Boolean).join(' · ') ||
+                        'Quote not recorded'}
+                    </span>
                   </>
                 );
                 return (
@@ -129,9 +145,19 @@ export function TicketPanel({
               })}
             </ol>
           )}
-          <p>{selected.marketProduct == null ? 'Market product was not recorded.' : `Market product ${(selected.marketProduct * 100).toFixed(1)}%. Not a calibrated hit probability.`}</p>
-          <p>{selected.decimalProduct == null ? 'Decimal product was not recorded.' : `Quoted decimal product ${selected.decimalProduct.toFixed(2)}x. Not a sportsbook parlay price.`}</p>
-          {selected.assumptions.map((line) => <p key={line}>{line}</p>)}
+          <p>
+            {selected.marketProduct == null
+              ? 'Market product was not recorded.'
+              : `Market product ${(selected.marketProduct * 100).toFixed(1)}%. Not a calibrated hit probability.`}
+          </p>
+          <p>
+            {selected.decimalProduct == null
+              ? 'Decimal product was not recorded.'
+              : `Quoted decimal product ${selected.decimalProduct.toFixed(2)}x. Not a sportsbook parlay price.`}
+          </p>
+          {selected.assumptions.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
           {selected.comment ? <p>{selected.comment}</p> : null}
           <CopyButton text={[selected.summary, ...selected.assumptions].join('\n')} />
         </article>

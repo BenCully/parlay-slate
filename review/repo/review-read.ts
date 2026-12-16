@@ -21,7 +21,7 @@ export type RunListQuery = {
 };
 
 export function listReviewRuns(db: ReviewDb, query: RunListQuery) {
-  const sport = query.sport ? labelForSport(query.sport) ?? query.sport : null;
+  const sport = query.sport ? (labelForSport(query.sport) ?? query.sport) : null;
   const params: Record<string, SqlValue> = {
     grade: query.grade && query.grade !== 'all' ? query.grade : null,
     sport,
@@ -136,7 +136,9 @@ export function loadCritiques(db: ReviewDb, runId: string) {
 }
 
 export function loadNotes(db: ReviewDb, runId: string) {
-  return db.get<{ notes: string; updated_at: string }>('SELECT notes, updated_at FROM run_notes WHERE run_id = ?', [runId]);
+  return db.get<{ notes: string; updated_at: string }>('SELECT notes, updated_at FROM run_notes WHERE run_id = ?', [
+    runId,
+  ]);
 }
 
 export function saveNotes(db: ReviewDb, runId: string, notes: string, actor = 'local') {
@@ -150,11 +152,19 @@ export function saveNotes(db: ReviewDb, runId: string, notes: string, actor = 'l
 }
 
 export function legRun(db: ReviewDb, legId: string) {
-  return db.get<{ leg_id: string; run_id: string }>('SELECT leg_id, run_id FROM predicted_legs WHERE leg_id = ?', [legId]);
+  return db.get<{ leg_id: string; run_id: string }>('SELECT leg_id, run_id FROM predicted_legs WHERE leg_id = ?', [
+    legId,
+  ]);
 }
 
 export function parlaysTouching(db: ReviewDb, legId: string) {
-  return db.all<{ parlay_id: string; result: string | null; net_units: number | null; settled_american: number | null; near_miss: number | null }>(
+  return db.all<{
+    parlay_id: string;
+    result: string | null;
+    net_units: number | null;
+    settled_american: number | null;
+    near_miss: number | null;
+  }>(
     `SELECT p.parlay_id, o.result, o.net_units, o.settled_american, o.near_miss
      FROM parlay_legs pl
      JOIN predicted_parlays p ON p.parlay_id = pl.parlay_id
@@ -165,7 +175,13 @@ export function parlaysTouching(db: ReviewDb, legId: string) {
 }
 
 export function eventsOnDay(db: ReviewDb, oddsKey: string, day: string) {
-  return db.all<{ espn_event_id: string; home_name: string | null; away_name: string | null; start_at: string; status_name: string }>(
+  return db.all<{
+    espn_event_id: string;
+    home_name: string | null;
+    away_name: string | null;
+    start_at: string;
+    status_name: string;
+  }>(
     `SELECT espn_event_id, home_name, away_name, start_at, status_name
      FROM espn_events WHERE odds_key = ? AND scoreboard_day = ?`,
     [oddsKey, day],
@@ -185,7 +201,9 @@ export function listLessons(db: ReviewDb, status: string | null, category: strin
 }
 
 export function lessonLinks(db: ReviewDb, lessonId: string) {
-  return db.all<{ run_id: string }>('SELECT run_id FROM lesson_links WHERE lesson_id = ?', [lessonId]).map((row) => row.run_id);
+  return db
+    .all<{ run_id: string }>('SELECT run_id FROM lesson_links WHERE lesson_id = ?', [lessonId])
+    .map((row) => row.run_id);
 }
 
 export function getLesson(db: ReviewDb, lessonId: string) {
@@ -219,7 +237,12 @@ export function whatIfLegs(db: ReviewDb, from: string | null, to: string | null)
 }
 
 export function whatIfParlays(db: ReviewDb) {
-  return db.all<{ parlay_id: string; result: string | null; leg_count: number; leg_id: string | null }>(
+  return db.all<{
+    parlay_id: string;
+    result: string | null;
+    leg_count: number;
+    leg_id: string | null;
+  }>(
     `SELECT p.parlay_id, o.result, p.leg_count, pl.leg_id
      FROM predicted_parlays p
      LEFT JOIN parlay_outcomes o ON o.parlay_id = p.parlay_id
@@ -238,7 +261,19 @@ export function exportLegCsv(db: ReviewDb) {
      ORDER BY l.kickoff
      LIMIT 20000`,
   );
-  const headers = ['leg_id', 'run_id', 'sport', 'league', 'market', 'action', 'result', 'american_price', 'implied_prob', 'team', 'kickoff'];
+  const headers = [
+    'leg_id',
+    'run_id',
+    'sport',
+    'league',
+    'market',
+    'action',
+    'result',
+    'american_price',
+    'implied_prob',
+    'team',
+    'kickoff',
+  ];
   const lines = [headers.join(',')];
   for (const row of rows) {
     lines.push(headers.map((header) => csvCell(row[header])).join(','));
@@ -247,24 +282,33 @@ export function exportLegCsv(db: ReviewDb) {
 }
 
 export function csvCell(value: unknown) {
-  let text = value == null ? '' : String(value).replace(/https?:\/\/\S+/gi, '').replace(/apiKey(?:=|%3D)\S*/gi, '');
+  let text =
+    value == null
+      ? ''
+      : String(value)
+          .replace(/https?:\/\/\S+/gi, '')
+          .replace(/apiKey(?:=|%3D)\S*/gi, '');
   if (/^[=+\-@]/.test(text)) text = `'${text}`;
   return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
 export function listRunIds(db: ReviewDb) {
-  return db.all<{ run_id: string }>('SELECT run_id FROM runs ORDER BY saved_at DESC LIMIT 5000').map((row) => row.run_id);
+  return db
+    .all<{ run_id: string }>('SELECT run_id FROM runs ORDER BY saved_at DESC LIMIT 5000')
+    .map((row) => row.run_id);
 }
 
 export function topTags(db: ReviewDb, runId: string) {
-  return db.all<{ tag: string }>(
-    `SELECT tag,
+  return db
+    .all<{ tag: string }>(
+      `SELECT tag,
             MIN(CASE severity WHEN 'critical' THEN 0 WHEN 'warn' THEN 1 ELSE 2 END) AS rank,
             COUNT(*) AS n
      FROM diagnostic_tag_legs WHERE run_id = ?
      GROUP BY tag
      ORDER BY rank, n DESC, tag
      LIMIT 2`,
-    [runId],
-  ).map((row) => row.tag);
+      [runId],
+    )
+    .map((row) => row.tag);
 }

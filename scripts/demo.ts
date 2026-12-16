@@ -16,13 +16,20 @@ const apiPort = envValue('PARLAY_E2E_API_PORT') || '8787';
 
 const root = join(tmpdir(), `parlay-e2e-${process.pid}`);
 await mkdir(join(root, 'runs'), { recursive: true });
-await writeFile(join(root, 'runs', 'last-run.json'), JSON.stringify({
-  savedAt: '2026-11-22T18:00:00.000Z',
-  model: 'jev',
-  oddsSource: 'books',
-  title: 'NFL',
-  groups: [[['Harbor FC', 'Sun Nov 22, 1:00 PM', '-150', '60.0%', 'Pass', 'Pass', 'Stored legacy row']]],
-}, null, 2));
+await writeFile(
+  join(root, 'runs', 'last-run.json'),
+  JSON.stringify(
+    {
+      savedAt: '2026-11-22T18:00:00.000Z',
+      model: 'jev',
+      oddsSource: 'books',
+      title: 'NFL',
+      groups: [[['Harbor FC', 'Sun Nov 22, 1:00 PM', '-150', '60.0%', 'Pass', 'Pass', 'Stored legacy row']]],
+    },
+    null,
+    2,
+  ),
+);
 
 // A second, structured save. Football (NFL and NCAA) and one soccer league, with a take,
 // a pass, a prop, and one ticket. web/e2e/slate.spec.ts and web/e2e/layout.spec.ts open it.
@@ -104,19 +111,40 @@ const structuredSlate: SavedSlate = {
                 eligibility: 'The market implied chance is 0.357, under the 0.60 gate.',
               }),
             ],
-            tickets: [{
-              id: 'e2e-ticket-1',
-              legs: [
-                { decisionId: 'e2e-nfl-take', eventId: 'e2e-event-1', team: 'Coastal Ravens', book: 'FanDuel', americanPrice: -150, kickoff: '2026-11-22T18:00:00Z' },
-                { decisionId: null, eventId: 'e2e-event-2', team: 'Harbor FC', book: 'FanDuel', americanPrice: -120, kickoff: '2026-11-22T21:30:00Z' },
-              ],
-              marketProduct: 0.45,
-              decimalProduct: 6.0,
-              assumptions: ['Structured e2e ticket. Prices are fixtures.'],
-              comment: 'One ticket for the structured spec.',
-            }],
+            tickets: [
+              {
+                id: 'e2e-ticket-1',
+                legs: [
+                  {
+                    decisionId: 'e2e-nfl-take',
+                    eventId: 'e2e-event-1',
+                    team: 'Coastal Ravens',
+                    book: 'FanDuel',
+                    americanPrice: -150,
+                    kickoff: '2026-11-22T18:00:00Z',
+                  },
+                  {
+                    decisionId: null,
+                    eventId: 'e2e-event-2',
+                    team: 'Harbor FC',
+                    book: 'FanDuel',
+                    americanPrice: -120,
+                    kickoff: '2026-11-22T21:30:00Z',
+                  },
+                ],
+                marketProduct: 0.45,
+                decimalProduct: 6.0,
+                assumptions: ['Structured e2e ticket. Prices are fixtures.'],
+                comment: 'One ticket for the structured spec.',
+              },
+            ],
           },
-          props: { title: 'Player props', groups: [], availability: 'empty', note: 'No NFL props in this fixture.' },
+          props: {
+            title: 'Player props',
+            groups: [],
+            availability: 'empty',
+            note: 'No NFL props in this fixture.',
+          },
         },
         {
           label: 'NCAA',
@@ -139,7 +167,12 @@ const structuredSlate: SavedSlate = {
               }),
             ],
           },
-          props: { title: 'Player props', groups: [], availability: 'empty', note: 'College props are a note on this slate.' },
+          props: {
+            title: 'Player props',
+            groups: [],
+            availability: 'empty',
+            note: 'College props are a note on this slate.',
+          },
         },
       ],
     },
@@ -201,14 +234,24 @@ const structuredSlate: SavedSlate = {
   ],
 };
 await mkdir(join(root, 'runs', 'history', STRUCTURED_ID), { recursive: true });
-await writeFile(join(root, 'runs', 'history', STRUCTURED_ID, 'slate.json'), `${JSON.stringify(structuredSlate, null, 2)}\n`);
-await writeFile(join(root, 'runs', 'history', STRUCTURED_ID, 'manifest.json'), `${JSON.stringify({
-  runId: STRUCTURED_ID,
-  status: 'succeeded',
-  options: { mode: 'current', model: 'jev', source: 'books' },
-  startedAt: structuredSlate.startedAt,
-  savedAt: structuredSlate.savedAt,
-}, null, 2)}\n`);
+await writeFile(
+  join(root, 'runs', 'history', STRUCTURED_ID, 'slate.json'),
+  `${JSON.stringify(structuredSlate, null, 2)}\n`,
+);
+await writeFile(
+  join(root, 'runs', 'history', STRUCTURED_ID, 'manifest.json'),
+  `${JSON.stringify(
+    {
+      runId: STRUCTURED_ID,
+      status: 'succeeded',
+      options: { mode: 'current', model: 'jev', source: 'books' },
+      startedAt: structuredSlate.startedAt,
+      savedAt: structuredSlate.savedAt,
+    },
+    null,
+    2,
+  )}\n`,
+);
 
 const reviewDb = join(root, 'runs', 'review', 'parlay-review.sqlite');
 setEnv('PARLAY_REVIEW_DB', reviewDb);
@@ -248,8 +291,24 @@ const env = {
   ESPN_CACHE_DIR: join(root, 'espn-cache'),
 };
 
-const api = spawn(process.execPath, ['--import', 'tsx', 'server/index.ts'], { env, stdio: 'inherit' });
-const vite = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--config', 'web/vite.config.ts', '--host', '127.0.0.1', '--port', vitePort, '--strictPort'], { env, stdio: 'inherit' });
+const api = spawn(process.execPath, ['--import', 'tsx', 'server/index.ts'], {
+  env,
+  stdio: 'inherit',
+});
+const vite = spawn(
+  process.execPath,
+  [
+    'node_modules/vite/bin/vite.js',
+    '--config',
+    'web/vite.config.ts',
+    '--host',
+    '127.0.0.1',
+    '--port',
+    vitePort,
+    '--strictPort',
+  ],
+  { env, stdio: 'inherit' },
+);
 
 function stop() {
   api.kill('SIGTERM');

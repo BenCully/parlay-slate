@@ -44,7 +44,12 @@ export function easternClock(when: Date) {
 }
 
 /** Sport key, plus the event id for a prop request. The request path is not copied into the line. */
-export function quotaEntry(request: string, source: QuotaSource, remaining: number | null, when = new Date()): QuotaEntry {
+export function quotaEntry(
+  request: string,
+  source: QuotaSource,
+  remaining: number | null,
+  when = new Date(),
+): QuotaEntry {
   const path = request.split('?')[0] ?? '';
   const sport = /\/sports\/([^/]+)/.exec(path)?.[1] ?? 'unknown';
   const event = /\/events\/([^/]+)/.exec(path)?.[1];
@@ -82,12 +87,14 @@ export async function appendQuota(entry: QuotaEntry) {
   const file = quotaLogFile();
   if (!file) return;
   const line = `${JSON.stringify(entry)}\n`;
-  const run = chain.then(async () => {
-    await mkdir(dirname(file), { recursive: true });
-    await appendFile(file, line);
-  }).catch(() => {
-    console.error('Quota log was not written.');
-  });
+  const run = chain
+    .then(async () => {
+      await mkdir(dirname(file), { recursive: true });
+      await appendFile(file, line);
+    })
+    .catch(() => {
+      console.error('Quota log was not written.');
+    });
   chain = run;
   await run;
 }

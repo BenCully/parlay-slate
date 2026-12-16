@@ -4,7 +4,7 @@ import type { DriverFinish, EventResult } from './provider.js';
 type Json = Record<string, unknown>;
 
 function record(value: unknown): Json | null {
-  return value && typeof value === 'object' && !Array.isArray(value) ? value as Json : null;
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Json) : null;
 }
 
 function text(value: unknown) {
@@ -22,7 +22,7 @@ export function parseScoreboard(body: unknown, oddsKey: string): EventResult[] {
   const events = Array.isArray(root?.events) ? root.events : [];
   return events.flatMap((item) => {
     const event = record(item);
-    const competition = record((Array.isArray(event?.competitions) ? event.competitions[0] : null));
+    const competition = record(Array.isArray(event?.competitions) ? event.competitions[0] : null);
     if (!event || !competition || !text(event.id)) return [];
     const status = record(record(competition.status)?.type);
     const state = text(status?.state);
@@ -34,18 +34,20 @@ export function parseScoreboard(body: unknown, oddsKey: string): EventResult[] {
     const away = sideOf(awayRow);
     const homeLines = linesOf(homeRow);
     const awayLines = linesOf(awayRow);
-    return [{
-      espnEventId: text(event.id),
-      oddsKey,
-      startAt: text(event.date) || text(competition.date),
-      state: state === 'in' || state === 'post' ? state : 'pre',
-      statusName: text(status?.name) || 'STATUS_SCHEDULED',
-      completed: status?.completed === true,
-      home,
-      away,
-      periods: homeLines.length || awayLines.length ? { home: homeLines, away: awayLines } : null,
-      ...(finishOrder.length ? { finishOrder } : {}),
-    }];
+    return [
+      {
+        espnEventId: text(event.id),
+        oddsKey,
+        startAt: text(event.date) || text(competition.date),
+        state: state === 'in' || state === 'post' ? state : 'pre',
+        statusName: text(status?.name) || 'STATUS_SCHEDULED',
+        completed: status?.completed === true,
+        home,
+        away,
+        periods: homeLines.length || awayLines.length ? { home: homeLines, away: awayLines } : null,
+        ...(finishOrder.length ? { finishOrder } : {}),
+      },
+    ];
   });
 }
 
@@ -74,9 +76,12 @@ function driverOf(value: unknown): DriverFinish[] {
   if (!row || !name) return [];
   const statusName = text(record(record(row.status)?.type)?.name).toUpperCase();
   const position = num(row.order);
-  const status = /DNS|DID_NOT_START/.test(statusName) ? 'dns'
-    : /DSQ|DISQUAL/.test(statusName) ? 'dsq'
-      : /DNF|DID_NOT_FINISH|RETIRED/.test(statusName) ? 'dnf'
+  const status = /DNS|DID_NOT_START/.test(statusName)
+    ? 'dns'
+    : /DSQ|DISQUAL/.test(statusName)
+      ? 'dsq'
+      : /DNF|DID_NOT_FINISH|RETIRED/.test(statusName)
+        ? 'dnf'
         : 'finished';
   return [{ driver: name, position: status === 'finished' ? position : position, status }];
 }
@@ -128,7 +133,9 @@ function addSoccer(players: Map<string, PlayerStatLine>, player: Json | null, te
   if (!name) return;
   const line = ensure(players, text(person?.id), name, teamId);
   if (player.active === false && player.starter === false) line.played = false;
-  const appearances = (Array.isArray(player.stats) ? player.stats : []).map(record).find((stat) => stat?.name === 'appearances');
+  const appearances = (Array.isArray(player.stats) ? player.stats : [])
+    .map(record)
+    .find((stat) => stat?.name === 'appearances');
   if (appearances && num(appearances.displayValue) === 0) line.played = false;
   for (const statValue of Array.isArray(player.stats) ? player.stats : []) {
     const stat = record(statValue);
@@ -142,7 +149,13 @@ function ensure(players: Map<string, PlayerStatLine>, id: string, name: string, 
   const key = id || name;
   const existing = players.get(key);
   if (existing) return existing;
-  const created: PlayerStatLine = { espnId: id || null, name, teamEspnId: teamId, played: true, stats: {} };
+  const created: PlayerStatLine = {
+    espnId: id || null,
+    name,
+    teamEspnId: teamId,
+    played: true,
+    stats: {},
+  };
   players.set(key, created);
   return created;
 }

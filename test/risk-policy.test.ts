@@ -111,7 +111,7 @@ test('G2 the anchor fingerprint matches the committed hash', () => {
   assert.equal(
     hash,
     stored,
-    'The risk anchors, bounds or ticket thresholds changed. Bump RISK_POLICY_VERSION, update the AGENTS.md Risk level section and test/fixtures/risk-table.json in the same change, and get the user\'s approval.',
+    "The risk anchors, bounds or ticket thresholds changed. Bump RISK_POLICY_VERSION, update the AGENTS.md Risk level section and test/fixtures/risk-table.json in the same change, and get the user's approval.",
   );
 });
 
@@ -155,7 +155,9 @@ test('buildBoard rejects a tampered policy before pricing', async () => {
       called = true;
       return { from: '', to: '', label: 'Never read' };
     },
-    getBrief: async () => { throw new Error('never called'); },
+    getBrief: async () => {
+      throw new Error('never called');
+    },
     profile: null,
     propsNote: 'No props.',
   };

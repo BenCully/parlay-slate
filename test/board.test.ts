@@ -58,16 +58,20 @@ test('the favorite gate, the top 8, and the tickets stay at the documented numbe
     commence_time: commence,
     home_team: home,
     away_team: away,
-    bookmakers: [{
-      key: 'fanduel',
-      markets: [{
-        key: 'h2h',
-        outcomes: [
-          { name: home, price },
-          { name: away, price: awayPrice },
+    bookmakers: [
+      {
+        key: 'fanduel',
+        markets: [
+          {
+            key: 'h2h',
+            outcomes: [
+              { name: home, price },
+              { name: away, price: awayPrice },
+            ],
+          },
         ],
-      }],
-    }],
+      },
+    ],
   });
   const games = [
     game('low', 'UnderDog', -122),
@@ -89,12 +93,15 @@ test('the favorite gate, the top 8, and the tickets stay at the documented numbe
     game('vig', 'VigHome', -160, 'VigAway', -155),
   ];
   const key = oddsRequestKey(url);
-  await writeFile(`${dir}/${key.hash}.json`, `${JSON.stringify({
-    savedAt: new Date().toISOString(),
-    remaining: null,
-    request: key.request,
-    body: games,
-  })}\n`);
+  await writeFile(
+    `${dir}/${key.hash}.json`,
+    `${JSON.stringify({
+      savedAt: new Date().toISOString(),
+      remaining: null,
+      request: key.request,
+      body: games,
+    })}\n`,
+  );
   globalThis.fetch = async (_input, init) => {
     const body = JSON.parse(String(init?.body ?? '{}')) as {
       state?: { item?: string; claim?: string };
@@ -113,7 +120,11 @@ test('the favorite gate, the top 8, and the tickets stay at the documented numbe
       answers: {
         answer: {
           choice: verdict,
-          probabilities: { supported, contradicted: 0.05, unsupported: ready || review ? (review ? 0.16 : 0.1) : 0.9 },
+          probabilities: {
+            supported,
+            contradicted: 0.05,
+            unsupported: ready || review ? (review ? 0.16 : 0.1) : 0.9,
+          },
         },
       },
     });
@@ -145,7 +156,10 @@ test('the favorite gate, the top 8, and the tickets stay at the documented numbe
   try {
     const board = await buildBoard(source, undefined);
     assert.equal(peak, 6);
-    const text = board.groups.flat().map((row) => row.join(' | ')).join('\n');
+    const text = board.groups
+      .flat()
+      .map((row) => row.join(' | '))
+      .join('\n');
     assert.equal(text.includes('UnderDog'), false);
     assert.match(text, /GateCity/);
     assert.match(text, /Dropped 0\.59/);
@@ -165,9 +179,18 @@ test('the favorite gate, the top 8, and the tickets stay at the documented numbe
     const slip = slips[0] ?? '';
     assert.match(slip, /ReadyAlpha/);
     assert.match(slip, /ReadyBravo/);
-    assert.equal(slips.some((row) => row.includes('ReviewClub')), false);
-    assert.equal(slips.some((row) => row.includes('PassOne')), false);
-    assert.equal(slips.some((row) => row.includes('VigHome') && row.includes('VigAway')), false);
+    assert.equal(
+      slips.some((row) => row.includes('ReviewClub')),
+      false,
+    );
+    assert.equal(
+      slips.some((row) => row.includes('PassOne')),
+      false,
+    );
+    assert.equal(
+      slips.some((row) => row.includes('VigHome') && row.includes('VigAway')),
+      false,
+    );
     for (const row of slips) {
       const legs = row.split(' + ');
       assert.equal(new Set(legs).size, legs.length);
@@ -215,20 +238,36 @@ test('a confident verdict against the pick reads Pass, never Ready, and stays ou
     commence_time: kickoff.toISOString().replace(/\.\d{3}Z$/, 'Z'),
     home_team: home,
     away_team: `${home} Opp`,
-    bookmakers: [{
-      key: 'fanduel',
-      markets: [{ key: 'h2h', outcomes: [{ name: home, price }, { name: `${home} Opp`, price: 200 }] }],
-    }],
+    bookmakers: [
+      {
+        key: 'fanduel',
+        markets: [
+          {
+            key: 'h2h',
+            outcomes: [
+              { name: home, price },
+              { name: `${home} Opp`, price: 200 },
+            ],
+          },
+        ],
+      },
+    ],
   });
   const key = oddsRequestKey(url);
-  await writeFile(`${dir}/${key.hash}.json`, `${JSON.stringify({
-    savedAt: new Date().toISOString(),
-    remaining: null,
-    request: key.request,
-    body: [game('a', 'TakeClub', -300), game('b', 'PassClub', -300)],
-  })}\n`);
+  await writeFile(
+    `${dir}/${key.hash}.json`,
+    `${JSON.stringify({
+      savedAt: new Date().toISOString(),
+      remaining: null,
+      request: key.request,
+      body: [game('a', 'TakeClub', -300), game('b', 'PassClub', -300)],
+    })}\n`,
+  );
   globalThis.fetch = async (_input, init) => {
-    const body = JSON.parse(String(init?.body ?? '{}')) as { state?: { item?: string; claim?: string }; questions?: { answer?: { type?: string } } };
+    const body = JSON.parse(String(init?.body ?? '{}')) as {
+      state?: { item?: string; claim?: string };
+      questions?: { answer?: { type?: string } };
+    };
     if (body.questions?.answer?.type === 'noul') {
       const yes = body.state?.item?.includes('TakeClub') ? 0.99 : 0.98;
       return Response.json({ answers: { answer: { noul: yes } } });
@@ -263,14 +302,20 @@ test('a confident verdict against the pick reads Pass, never Ready, and stays ou
       propsNote: 'No props in this test.',
     };
     const board = await buildBoard(source, undefined);
-    const text = board.groups.flat().map((row) => row.join(' | ')).join('\n');
+    const text = board.groups
+      .flat()
+      .map((row) => row.join(' | '))
+      .join('\n');
     assert.match(text, /TakeClub/);
     assert.match(text, /Take 0\.85/);
     assert.match(text, /Pass 0\.95/);
     assert.equal(text.includes('Ready 0.95'), false);
     assert.equal(text.includes('Take 0.95'), false);
     const tickets = board.ticketGroups ?? [];
-    assert.equal(tickets.some((group) => (group[0]?.[2] ?? '').includes('PassClub')), false);
+    assert.equal(
+      tickets.some((group) => (group[0]?.[2] ?? '').includes('PassClub')),
+      false,
+    );
   } finally {
     selectDecisionModel('jev');
     setOddsReplay(null);
@@ -311,28 +356,44 @@ test('a Formula 1 driver with one moneyline is a leg', async () => {
   setOddsFresh(false);
   selectDecisionModel('tail-jev');
   const key = oddsRequestKey(url);
-  await writeFile(`${dir}/${oddsCacheName(key.hash, 'fanduel')}`, `${JSON.stringify({
-    savedAt: new Date().toISOString(),
-    remaining: null,
-    request: key.request,
-    source: 'fanduel',
-    body: [{
-      id: 'race:max',
-      commence_time: oddsStamp(kickoff.toISOString()),
-      home_team: 'Max Verstappen',
-      away_team: 'Las Vegas',
-      bookmakers: [{
-        key: 'fanduel',
-        markets: [{
-          key: 'h2h',
-          outcomes: [{ name: 'Max Verstappen', price: -150, description: 'to win the race' }],
-        }],
-      }],
-    }],
-  })}\n`);
-  globalThis.fetch = async () => Response.json({
-    answers: { answer: { noul: 0.9, choice: 'supported', probabilities: { supported: 0.9, contradicted: 0.05, unsupported: 0.05 } } },
-  });
+  await writeFile(
+    `${dir}/${oddsCacheName(key.hash, 'fanduel')}`,
+    `${JSON.stringify({
+      savedAt: new Date().toISOString(),
+      remaining: null,
+      request: key.request,
+      source: 'fanduel',
+      body: [
+        {
+          id: 'race:max',
+          commence_time: oddsStamp(kickoff.toISOString()),
+          home_team: 'Max Verstappen',
+          away_team: 'Las Vegas',
+          bookmakers: [
+            {
+              key: 'fanduel',
+              markets: [
+                {
+                  key: 'h2h',
+                  outcomes: [{ name: 'Max Verstappen', price: -150, description: 'to win the race' }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    })}\n`,
+  );
+  globalThis.fetch = async () =>
+    Response.json({
+      answers: {
+        answer: {
+          noul: 0.9,
+          choice: 'supported',
+          probabilities: { supported: 0.9, contradicted: 0.05, unsupported: 0.05 },
+        },
+      },
+    });
   const source: BoardSource = {
     oddsKey,
     unit: 'points',
@@ -351,7 +412,10 @@ test('a Formula 1 driver with one moneyline is a leg', async () => {
   };
   try {
     const board = await buildBoard(source, undefined);
-    const text = board.groups.flat().map((row) => row.join(' | ')).join('\n');
+    const text = board.groups
+      .flat()
+      .map((row) => row.join(' | '))
+      .join('\n');
     assert.match(text, /Verstappen/);
     assert.equal(text.includes('No qualifying legs'), false);
     assert.equal(board.groups.length, 1);
@@ -400,30 +464,44 @@ test('Formula 1 ticket legs carry their phrase, and a same-race ticket carries t
     commence_time: oddsStamp(kickoff.toISOString()),
     home_team: driver,
     away_team: race,
-    bookmakers: [{
-      key: 'fanduel',
-      markets: [{
-        key: 'h2h',
-        outcomes: [{ name: driver, price, description: phrase }],
-      }],
-    }],
-  });
-  await writeFile(`${dir}/${oddsCacheName(key.hash, 'fanduel')}`, `${JSON.stringify({
-    savedAt: new Date().toISOString(),
-    remaining: null,
-    request: key.request,
-    source: 'fanduel',
-    body: [
-      // Two drivers from race1 share the race prefix before the colon; the
-      // third driver is the only leg from race2.
-      driverEvent('race1:sel-max', 'Max Verstappen', 'Las Vegas Grand Prix', -200, 'to win the race'),
-      driverEvent('race1:sel-norris', 'Lando Norris', 'Las Vegas Grand Prix', -180, 'to finish top 2'),
-      driverEvent('race2:sel-ham', 'Lewis Hamilton', 'Sao Paulo Grand Prix', -170, 'to finish on the podium'),
+    bookmakers: [
+      {
+        key: 'fanduel',
+        markets: [
+          {
+            key: 'h2h',
+            outcomes: [{ name: driver, price, description: phrase }],
+          },
+        ],
+      },
     ],
-  })}\n`);
-  globalThis.fetch = async () => Response.json({
-    answers: { answer: { noul: 0.9, choice: 'supported', probabilities: { supported: 0.9, contradicted: 0.05, unsupported: 0.05 } } },
   });
+  await writeFile(
+    `${dir}/${oddsCacheName(key.hash, 'fanduel')}`,
+    `${JSON.stringify({
+      savedAt: new Date().toISOString(),
+      remaining: null,
+      request: key.request,
+      source: 'fanduel',
+      body: [
+        // Two drivers from race1 share the race prefix before the colon; the
+        // third driver is the only leg from race2.
+        driverEvent('race1:sel-max', 'Max Verstappen', 'Las Vegas Grand Prix', -200, 'to win the race'),
+        driverEvent('race1:sel-norris', 'Lando Norris', 'Las Vegas Grand Prix', -180, 'to finish top 2'),
+        driverEvent('race2:sel-ham', 'Lewis Hamilton', 'Sao Paulo Grand Prix', -170, 'to finish on the podium'),
+      ],
+    })}\n`,
+  );
+  globalThis.fetch = async () =>
+    Response.json({
+      answers: {
+        answer: {
+          noul: 0.9,
+          choice: 'supported',
+          probabilities: { supported: 0.9, contradicted: 0.05, unsupported: 0.05 },
+        },
+      },
+    });
   const source: BoardSource = {
     oddsKey,
     unit: 'points',
@@ -457,13 +535,24 @@ test('Formula 1 ticket legs carry their phrase, and a same-race ticket carries t
       }
     }
     const sameRaceSentence = 'More than one leg is from the same race. Those legs are not independent.';
-    const sameRace = tickets.find((ticket) => ticket.legs.some((leg) => leg.team === 'Verstappen') && ticket.legs.some((leg) => leg.team === 'Norris'));
+    const sameRace = tickets.find(
+      (ticket) =>
+        ticket.legs.some((leg) => leg.team === 'Verstappen') && ticket.legs.some((leg) => leg.team === 'Norris'),
+    );
     assert.ok(sameRace);
     assert.equal(sameRace.assumptions.includes(sameRaceSentence), true);
-    const differentRaces = tickets.find((ticket) => ticket.legs.some((leg) => leg.team === 'Verstappen') && ticket.legs.some((leg) => leg.team === 'Hamilton') && !ticket.legs.some((leg) => leg.team === 'Norris'));
+    const differentRaces = tickets.find(
+      (ticket) =>
+        ticket.legs.some((leg) => leg.team === 'Verstappen') &&
+        ticket.legs.some((leg) => leg.team === 'Hamilton') &&
+        !ticket.legs.some((leg) => leg.team === 'Norris'),
+    );
     assert.ok(differentRaces);
     assert.equal(differentRaces.assumptions.includes(sameRaceSentence), false);
-    const ticketText = (board.ticketGroups ?? []).flat().map((row) => row.join(' | ')).join('\n');
+    const ticketText = (board.ticketGroups ?? [])
+      .flat()
+      .map((row) => row.join(' | '))
+      .join('\n');
     assert.match(ticketText, /Verstappen to win the race/);
     assert.match(ticketText, /Norris to finish top 2/);
   } finally {
@@ -518,17 +607,53 @@ test('a saved decision keeps its provenance, round-trips, and carries no secret 
       {
         key: 'draftkings',
         markets: [
-          { key: 'h2h', outcomes: [{ name: 'TakeClub', price: -280 }, { name: 'TakeClub Opp', price: 230 }] },
-          { key: 'spreads', outcomes: [{ name: 'TakeClub', price: -115, point: -6.5 }, { name: 'TakeClub Opp', price: -105, point: 6.5 }] },
-          { key: 'totals', outcomes: [{ name: 'Over', price: -105, point: 44.5 }, { name: 'Under', price: -115, point: 44.5 }] },
+          {
+            key: 'h2h',
+            outcomes: [
+              { name: 'TakeClub', price: -280 },
+              { name: 'TakeClub Opp', price: 230 },
+            ],
+          },
+          {
+            key: 'spreads',
+            outcomes: [
+              { name: 'TakeClub', price: -115, point: -6.5 },
+              { name: 'TakeClub Opp', price: -105, point: 6.5 },
+            ],
+          },
+          {
+            key: 'totals',
+            outcomes: [
+              { name: 'Over', price: -105, point: 44.5 },
+              { name: 'Under', price: -115, point: 44.5 },
+            ],
+          },
         ],
       },
       {
         key: 'fanduel',
         markets: [
-          { key: 'h2h', outcomes: [{ name: 'TakeClub', price: -300 }, { name: 'TakeClub Opp', price: 240 }] },
-          { key: 'spreads', outcomes: [{ name: 'TakeClub', price: -110, point: -6.5 }, { name: 'TakeClub Opp', price: -110, point: 6.5 }] },
-          { key: 'totals', outcomes: [{ name: 'Over', price: -110, point: 44 }, { name: 'Under', price: -110, point: 44 }] },
+          {
+            key: 'h2h',
+            outcomes: [
+              { name: 'TakeClub', price: -300 },
+              { name: 'TakeClub Opp', price: 240 },
+            ],
+          },
+          {
+            key: 'spreads',
+            outcomes: [
+              { name: 'TakeClub', price: -110, point: -6.5 },
+              { name: 'TakeClub Opp', price: -110, point: 6.5 },
+            ],
+          },
+          {
+            key: 'totals',
+            outcomes: [
+              { name: 'Over', price: -110, point: 44 },
+              { name: 'Under', price: -110, point: 44 },
+            ],
+          },
         ],
       },
     ],
@@ -538,18 +663,31 @@ test('a saved decision keeps its provenance, round-trips, and carries no secret 
     id: 'gate',
     home_team: 'GateCity',
     away_team: 'GateCity Opp',
-    bookmakers: [{
-      key: 'fanduel',
-      markets: [{ key: 'h2h', outcomes: [{ name: 'GateCity', price: -200 }, { name: 'GateCity Opp', price: 170 }] }],
-    }],
+    bookmakers: [
+      {
+        key: 'fanduel',
+        markets: [
+          {
+            key: 'h2h',
+            outcomes: [
+              { name: 'GateCity', price: -200 },
+              { name: 'GateCity Opp', price: 170 },
+            ],
+          },
+        ],
+      },
+    ],
   };
   const key = oddsRequestKey(url);
-  await writeFile(`${dir}/${key.hash}.json`, `${JSON.stringify({
-    savedAt,
-    remaining: null,
-    request: key.request,
-    body: [game, gateGame],
-  })}\n`);
+  await writeFile(
+    `${dir}/${key.hash}.json`,
+    `${JSON.stringify({
+      savedAt,
+      remaining: null,
+      request: key.request,
+      body: [game, gateGame],
+    })}\n`,
+  );
   globalThis.fetch = async (_input, init) => {
     const body = JSON.parse(String(init?.body ?? '{}')) as {
       state?: { item?: string; claim?: string };
@@ -626,7 +764,11 @@ test('a saved decision keeps its provenance, round-trips, and carries no secret 
     const money = byId.get('a:TakeClub');
     assert.ok(money);
     assert.equal(money.verdict, 'supported');
-    assert.deepEqual(money.probabilities, { supported: 0.85, contradicted: 0.05, unsupported: 0.1 });
+    assert.deepEqual(money.probabilities, {
+      supported: 0.85,
+      contradicted: 0.05,
+      unsupported: 0.1,
+    });
     assert.equal(money.chosenProbability, 0.85);
     assert.equal(money.providerConfidence, 0.5);
     assert.equal(money.providerModel, 'stub-model-1');
@@ -637,7 +779,13 @@ test('a saved decision keeps its provenance, round-trips, and carries no secret 
     // no spread price leaking into the moneyline rows.
     assert.deepEqual(money.quotedAlternatives, [
       { market: 'moneyline', side: 'TakeClub', book: 'FanDuel', americanPrice: -300, point: null },
-      { market: 'moneyline', side: 'TakeClub', book: 'DraftKings', americanPrice: -280, point: null },
+      {
+        market: 'moneyline',
+        side: 'TakeClub',
+        book: 'DraftKings',
+        americanPrice: -280,
+        point: null,
+      },
     ]);
     const spread = byId.get('a:TakeClub:spread');
     assert.ok(spread);
@@ -679,14 +827,18 @@ test('a saved decision keeps its provenance, round-trips, and carries no secret 
       oddsSource: 'the-odds-api',
       title: 'NFL test',
       groups: [],
-      sports: [{
-        label: 'Football',
-        leagues: [{
-          label: 'NFL',
-          games: { title: 'NFL test', groups: board.groups, decisions: board.decisions },
-          props: { title: 'Player props', groups: [] },
-        }],
-      }],
+      sports: [
+        {
+          label: 'Football',
+          leagues: [
+            {
+              label: 'NFL',
+              games: { title: 'NFL test', groups: board.groups, decisions: board.decisions },
+              props: { title: 'Player props', groups: [] },
+            },
+          ],
+        },
+      ],
     };
     const text = JSON.stringify(saved);
     const loaded = loadSavedSlate(JSON.parse(text));
@@ -750,22 +902,45 @@ test('a spread decision carries its own check probability, not the moneyline ver
     commence_time: commence,
     home_team: home,
     away_team: `${home} Opp`,
-    bookmakers: [{
-      key: 'fanduel',
-      markets: [
-        { key: 'h2h', outcomes: [{ name: home, price: -300 }, { name: `${home} Opp`, price: 240 }] },
-        { key: 'spreads', outcomes: [{ name: home, price: -110, point: -6.5 }, { name: `${home} Opp`, price: -110, point: 6.5 }] },
-        { key: 'totals', outcomes: [{ name: 'Over', price: -110, point: 44 }, { name: 'Under', price: -110, point: 44 }] },
-      ],
-    }],
+    bookmakers: [
+      {
+        key: 'fanduel',
+        markets: [
+          {
+            key: 'h2h',
+            outcomes: [
+              { name: home, price: -300 },
+              { name: `${home} Opp`, price: 240 },
+            ],
+          },
+          {
+            key: 'spreads',
+            outcomes: [
+              { name: home, price: -110, point: -6.5 },
+              { name: `${home} Opp`, price: -110, point: 6.5 },
+            ],
+          },
+          {
+            key: 'totals',
+            outcomes: [
+              { name: 'Over', price: -110, point: 44 },
+              { name: 'Under', price: -110, point: 44 },
+            ],
+          },
+        ],
+      },
+    ],
   });
   const key = oddsRequestKey(url);
-  await writeFile(`${dir}/${key.hash}.json`, `${JSON.stringify({
-    savedAt: new Date().toISOString(),
-    remaining: null,
-    request: key.request,
-    body: [makeGame('a', 'TakeClub'), makeGame('drop', 'DropClub')],
-  })}\n`);
+  await writeFile(
+    `${dir}/${key.hash}.json`,
+    `${JSON.stringify({
+      savedAt: new Date().toISOString(),
+      remaining: null,
+      request: key.request,
+      body: [makeGame('a', 'TakeClub'), makeGame('drop', 'DropClub')],
+    })}\n`,
+  );
   globalThis.fetch = async (_input, init) => {
     const body = JSON.parse(String(init?.body ?? '{}')) as {
       state?: { item?: string; claim?: string };
@@ -818,7 +993,11 @@ test('a spread decision carries its own check probability, not the moneyline ver
     assert.ok(money);
     assert.equal(money.verdict, 'supported');
     assert.equal(money.chosenProbability, 0.85);
-    assert.deepEqual(money.probabilities, { supported: 0.85, contradicted: 0.05, unsupported: 0.1 });
+    assert.deepEqual(money.probabilities, {
+      supported: 0.85,
+      contradicted: 0.05,
+      unsupported: 0.1,
+    });
     // The spread's own check is contradicted at 0.80: chosenProbability is
     // that check's contradicted probability, not the moneyline's 0.85/0.10.
     const spread = byId.get('a:TakeClub:spread');
@@ -836,7 +1015,11 @@ test('a spread decision carries its own check probability, not the moneyline ver
     const droppedSpread = byId.get('drop:DropClub:spread');
     assert.ok(droppedSpread);
     assert.equal(droppedSpread.verdict, 'contradicted');
-    assert.deepEqual(droppedSpread.probabilities, { supported: 0.1, contradicted: 0.8, unsupported: 0.1 });
+    assert.deepEqual(droppedSpread.probabilities, {
+      supported: 0.1,
+      contradicted: 0.8,
+      unsupported: 0.1,
+    });
     assert.equal(droppedSpread.chosenProbability, 0.8);
   } finally {
     selectDecisionModel('jev');
@@ -883,27 +1066,50 @@ test('a historical injury report unavailable warns on the moneyline row only (E9
     commence_time: commence,
     home_team: home,
     away_team: `${home} Opp`,
-    bookmakers: [{
-      key: 'fanduel',
-      markets: [
-        { key: 'h2h', outcomes: [{ name: home, price: -300 }, { name: `${home} Opp`, price: 240 }] },
-        { key: 'spreads', outcomes: [{ name: home, price: -110, point: -6.5 }, { name: `${home} Opp`, price: -110, point: 6.5 }] },
-        { key: 'totals', outcomes: [{ name: 'Over', price: -110, point: 44 }, { name: 'Under', price: -110, point: 44 }] },
-      ],
-    }],
+    bookmakers: [
+      {
+        key: 'fanduel',
+        markets: [
+          {
+            key: 'h2h',
+            outcomes: [
+              { name: home, price: -300 },
+              { name: `${home} Opp`, price: 240 },
+            ],
+          },
+          {
+            key: 'spreads',
+            outcomes: [
+              { name: home, price: -110, point: -6.5 },
+              { name: `${home} Opp`, price: -110, point: 6.5 },
+            ],
+          },
+          {
+            key: 'totals',
+            outcomes: [
+              { name: 'Over', price: -110, point: 44 },
+              { name: 'Under', price: -110, point: 44 },
+            ],
+          },
+        ],
+      },
+    ],
   });
   const key = oddsRequestKey(url);
-  await writeFile(`${dir}/${key.hash}.json`, `${JSON.stringify({
-    savedAt: new Date().toISOString(),
-    remaining: null,
-    request: key.request,
-    body: [
-      makeGame('hist', 'HistClub'),
-      makeGame('opphist', 'OppHistClub'),
-      makeGame('legacy', 'LegacyClub'),
-      makeGame('clean', 'CleanClub'),
-    ],
-  })}\n`);
+  await writeFile(
+    `${dir}/${key.hash}.json`,
+    `${JSON.stringify({
+      savedAt: new Date().toISOString(),
+      remaining: null,
+      request: key.request,
+      body: [
+        makeGame('hist', 'HistClub'),
+        makeGame('opphist', 'OppHistClub'),
+        makeGame('legacy', 'LegacyClub'),
+        makeGame('clean', 'CleanClub'),
+      ],
+    })}\n`,
+  );
   globalThis.fetch = async (_input, init) => {
     const body = JSON.parse(String(init?.body ?? '{}')) as {
       state?: { item?: string; claim?: string };
@@ -1011,23 +1217,36 @@ test('duplicate alias listings of one game never pair into one ticket (R07)', as
     commence_time: commence,
     home_team: favorite,
     away_team: underdog,
-    bookmakers: [{
-      key: 'fanduel',
-      markets: [{ key: 'h2h', outcomes: [{ name: favorite, price: -300 }, { name: underdog, price: 240 }] }],
-    }],
+    bookmakers: [
+      {
+        key: 'fanduel',
+        markets: [
+          {
+            key: 'h2h',
+            outcomes: [
+              { name: favorite, price: -300 },
+              { name: underdog, price: 240 },
+            ],
+          },
+        ],
+      },
+    ],
   });
   const key = oddsRequestKey(url);
-  await writeFile(`${dir}/${key.hash}.json`, `${JSON.stringify({
-    savedAt: new Date().toISOString(),
-    remaining: null,
-    request: key.request,
-    // One game spelled two ways: the same fixture listed twice.
-    body: [
-      game('a1', 'LA Clippers', 'Sacramento Kings'),
-      game('a2', 'Los Angeles Clippers', 'Sacramento Kings'),
-      game('b1', 'Phoenix Suns', 'Portland Trail Blazers'),
-    ],
-  })}\n`);
+  await writeFile(
+    `${dir}/${key.hash}.json`,
+    `${JSON.stringify({
+      savedAt: new Date().toISOString(),
+      remaining: null,
+      request: key.request,
+      // One game spelled two ways: the same fixture listed twice.
+      body: [
+        game('a1', 'LA Clippers', 'Sacramento Kings'),
+        game('a2', 'Los Angeles Clippers', 'Sacramento Kings'),
+        game('b1', 'Phoenix Suns', 'Portland Trail Blazers'),
+      ],
+    })}\n`,
+  );
   globalThis.fetch = async (_input, init) => {
     const body = JSON.parse(String(init?.body ?? '{}')) as {
       questions?: { answer?: { type?: string } };
@@ -1036,7 +1255,12 @@ test('duplicate alias listings of one game never pair into one ticket (R07)', as
       return Response.json({ answers: { answer: { noul: 0.99 } } });
     }
     return Response.json({
-      answers: { answer: { choice: 'supported', probabilities: { supported: 0.85, contradicted: 0.05, unsupported: 0.1 } } },
+      answers: {
+        answer: {
+          choice: 'supported',
+          probabilities: { supported: 0.85, contradicted: 0.05, unsupported: 0.1 },
+        },
+      },
     });
   };
   const source: BoardSource = {
@@ -1057,7 +1281,9 @@ test('duplicate alias listings of one game never pair into one ticket (R07)', as
   try {
     const board = await buildBoard(source, undefined);
     const decisions = board.decisions ?? [];
-    const clipperLegs = decisions.filter((decision) => decision.market === 'moneyline' && decision.team.includes('Clippers'));
+    const clipperLegs = decisions.filter(
+      (decision) => decision.market === 'moneyline' && decision.team.includes('Clippers'),
+    );
     assert.equal(clipperLegs.length, 2);
     assert.equal(new Set(clipperLegs.map((decision) => decision.eventId)).size, 2);
     const tickets = board.tickets ?? [];
@@ -1112,33 +1338,45 @@ test('mismatched total points are not a total, and matching ones still are (R08)
     commence_time: commence,
     home_team: favorite,
     away_team: underdog,
-    bookmakers: [{
-      key: 'fanduel',
-      markets: [
-        { key: 'h2h', outcomes: [{ name: favorite, price: -300 }, { name: underdog, price: 240 }] },
-        {
-          key: 'totals',
-          outcomes: underPoint == null
-            ? [{ name: 'Over', price: -110, point: overPoint }]
-            : [
-              { name: 'Over', price: -110, point: overPoint },
-              { name: 'Under', price: -115, point: underPoint },
+    bookmakers: [
+      {
+        key: 'fanduel',
+        markets: [
+          {
+            key: 'h2h',
+            outcomes: [
+              { name: favorite, price: -300 },
+              { name: underdog, price: 240 },
             ],
-        },
-      ],
-    }],
+          },
+          {
+            key: 'totals',
+            outcomes:
+              underPoint == null
+                ? [{ name: 'Over', price: -110, point: overPoint }]
+                : [
+                    { name: 'Over', price: -110, point: overPoint },
+                    { name: 'Under', price: -115, point: underPoint },
+                  ],
+          },
+        ],
+      },
+    ],
   });
   const key = oddsRequestKey(url);
-  await writeFile(`${dir}/${key.hash}.json`, `${JSON.stringify({
-    savedAt: new Date().toISOString(),
-    remaining: null,
-    request: key.request,
-    body: [
-      game('bad-total', 'Mismatch Club', 'Mismatch Opp', 44, 45),
-      game('good-total', 'Matched Club', 'Matched Opp', 44, 44),
-      game('half-total', 'Half Club', 'Half Opp', 41, null),
-    ],
-  })}\n`);
+  await writeFile(
+    `${dir}/${key.hash}.json`,
+    `${JSON.stringify({
+      savedAt: new Date().toISOString(),
+      remaining: null,
+      request: key.request,
+      body: [
+        game('bad-total', 'Mismatch Club', 'Mismatch Opp', 44, 45),
+        game('good-total', 'Matched Club', 'Matched Opp', 44, 44),
+        game('half-total', 'Half Club', 'Half Opp', 41, null),
+      ],
+    })}\n`,
+  );
   globalThis.fetch = async (_input, init) => {
     const body = JSON.parse(String(init?.body ?? '{}')) as {
       questions?: { answer?: { type?: string } };
@@ -1147,7 +1385,12 @@ test('mismatched total points are not a total, and matching ones still are (R08)
       return Response.json({ answers: { answer: { noul: 0.99 } } });
     }
     return Response.json({
-      answers: { answer: { choice: 'supported', probabilities: { supported: 0.85, contradicted: 0.05, unsupported: 0.1 } } },
+      answers: {
+        answer: {
+          choice: 'supported',
+          probabilities: { supported: 0.85, contradicted: 0.05, unsupported: 0.1 },
+        },
+      },
     });
   };
   const source: BoardSource = {
@@ -1174,7 +1417,9 @@ test('mismatched total points are not a total, and matching ones still are (R08)
     assert.equal(totals[0]?.book, 'FanDuel');
     // The mismatched and one-sided games keep a total row, but it is a
     // no-line row, never a quote from a broken pair.
-    const noLine = (board.decisions ?? []).filter((decision) => decision.market === 'total' && decision.action === 'no-line');
+    const noLine = (board.decisions ?? []).filter(
+      (decision) => decision.market === 'total' && decision.action === 'no-line',
+    );
     assert.equal(noLine.length, 2);
   } finally {
     selectDecisionModel('jev');
@@ -1200,7 +1445,10 @@ test('a cache note keeps the Eastern stamp and drops a frozen relative age', () 
   assert.equal(/\d+[mhd] ago/.test(fresh), false);
   assert.match(fresh, /Eastern\./);
   const stored = 'Game prices are from the odds cache, saved Sat, Dec 6, 11:49 AM Eastern (4d ago). Replay kept.';
-  assert.equal(stripFrozenAge(stored), 'Game prices are from the odds cache, saved Sat, Dec 6, 11:49 AM Eastern. Replay kept.');
+  assert.equal(
+    stripFrozenAge(stored),
+    'Game prices are from the odds cache, saved Sat, Dec 6, 11:49 AM Eastern. Replay kept.',
+  );
   assert.equal(stripFrozenAge('Kept (the top 8).'), 'Kept (the top 8).');
   const saved = {
     savedAt: '2026-12-10T16:00:00.000Z',
@@ -1208,16 +1456,23 @@ test('a cache note keeps the Eastern stamp and drops a frozen relative age', () 
     model: 'jev',
     title: 'NFL',
     groups: [],
-    sports: [{
-      label: 'Football',
-      leagues: [{
-        label: 'NFL',
-        games: { title: 'NFL', groups: [], note: stored, oddsAt: '2026-12-06T16:49:00.000Z' },
-        props: { title: 'Props', groups: [] },
-      }],
-    }],
+    sports: [
+      {
+        label: 'Football',
+        leagues: [
+          {
+            label: 'NFL',
+            games: { title: 'NFL', groups: [], note: stored, oddsAt: '2026-12-06T16:49:00.000Z' },
+            props: { title: 'Props', groups: [] },
+          },
+        ],
+      },
+    ],
   } as SavedSlate;
-  const dto = slateDto(saved, { runId: 'file_0123456789abcdef01234567', now: Date.parse('2026-12-10T16:00:00.000Z') });
+  const dto = slateDto(saved, {
+    runId: 'file_0123456789abcdef01234567',
+    now: Date.parse('2026-12-10T16:00:00.000Z'),
+  });
   const note = dto.sports[0]?.leagues[0]?.games.note ?? '';
   assert.equal(note.includes('ago'), false);
   assert.match(note, /11:49 AM Eastern/);
@@ -1243,27 +1498,51 @@ test('a near pick em keeps one favorite and an outright keeps every driver (T8)'
   setOddsReplay(null);
   setOddsFresh(false);
   selectDecisionModel('tail-jev');
-  globalThis.fetch = async () => Response.json({
-    answers: { answer: { noul: 0.9, choice: 'supported', probabilities: { supported: 0.9, contradicted: 0.05, unsupported: 0.05 } } },
-  });
+  globalThis.fetch = async () =>
+    Response.json({
+      answers: {
+        answer: {
+          noul: 0.9,
+          choice: 'supported',
+          probabilities: { supported: 0.9, contradicted: 0.05, unsupported: 0.05 },
+        },
+      },
+    });
   const write = async (oddsKey: string, body: unknown[], sourceName: 'the-odds-api' | 'fanduel') => {
     const url = `https://api.the-odds-api.com/v4/sports/${oddsKey}/odds?regions=us&markets=h2h,spreads,totals&oddsFormat=american&commenceTimeFrom=${from}&commenceTimeTo=${to}`;
     const key = oddsRequestKey(url);
     const file = sourceName === 'fanduel' ? `${dir}/${oddsCacheName(key.hash, 'fanduel')}` : `${dir}/${key.hash}.json`;
-    await writeFile(file, `${JSON.stringify({ savedAt: '2026-12-13T12:00:00.000Z', remaining: null, request: key.request, source: sourceName, body })}\n`);
+    await writeFile(
+      file,
+      `${JSON.stringify({ savedAt: '2026-12-13T12:00:00.000Z', remaining: null, request: key.request, source: sourceName, body })}\n`,
+    );
   };
   const h2h = (id: string, home: string, homePrice: number, away: string, awayPrice: number) => ({
     id,
     commence_time: commence,
     home_team: home,
     away_team: away,
-    bookmakers: [{ key: 'fanduel', markets: [{ key: 'h2h', outcomes: [{ name: home, price: homePrice }, { name: away, price: awayPrice }] }] }],
+    bookmakers: [
+      {
+        key: 'fanduel',
+        markets: [
+          {
+            key: 'h2h',
+            outcomes: [
+              { name: home, price: homePrice },
+              { name: away, price: awayPrice },
+            ],
+          },
+        ],
+      },
+    ],
   });
   try {
-    await write('americanfootball_nfl', [
-      h2h('near', 'NearHome', -120, 'NearAway', -115),
-      h2h('tie', 'TieHome', -110, 'TieAway', -110),
-    ], 'the-odds-api');
+    await write(
+      'americanfootball_nfl',
+      [h2h('near', 'NearHome', -120, 'NearAway', -115), h2h('tie', 'TieHome', -110, 'TieAway', -110)],
+      'the-odds-api',
+    );
     const nfl: BoardSource = {
       oddsKey: 'americanfootball_nfl',
       unit: 'points',
@@ -1271,7 +1550,11 @@ test('a near pick em keeps one favorite and an outright keeps every driver (T8)'
       threeWay: false,
       shortNames: false,
       window: async () => ({ from, to, label: 'NFL near' }),
-      getBrief: async (leg) => ({ text: 'rel=0.90', pick: side(leg.team), opponent: side(leg.opponent) }),
+      getBrief: async (leg) => ({
+        text: 'rel=0.90',
+        pick: side(leg.team),
+        opponent: side(leg.opponent),
+      }),
       profile: null,
       propsNote: 'No props.',
     };
@@ -1285,15 +1568,60 @@ test('a near pick em keeps one favorite and an outright keeps every driver (T8)'
     assert.equal(low.decisions?.[0]?.gates?.favoriteMin, lowPolicy.minImplied);
     assert.deepEqual(low.decisions?.[0]?.gates?.ticketSizes, lowPolicy.ticketSizes);
     assert.equal(low.decisions?.[0]?.gates?.maxTickets, lowPolicy.maxTickets);
-    const balanced = await buildBoard(nfl, undefined, { policy: resolveRiskPolicy(50), includeProps: false });
+    const balanced = await buildBoard(nfl, undefined, {
+      policy: resolveRiskPolicy(50),
+      includeProps: false,
+    });
     const balancedNames = balanced.groups.flat().map((row) => row[0]);
     assert.equal(balancedNames.includes('NearHome'), false);
     assert.equal(balancedNames.includes('TieHome'), false);
 
-    await write('motorsport_f1', [
-      { id: 'race:a', commence_time: commence, home_team: 'DriverA', away_team: 'Field', bookmakers: [{ key: 'fanduel', markets: [{ key: 'h2h', outcomes: [{ name: 'DriverA', price: -110, description: 'to win' }, { name: 'DriverA', price: -400, description: 'to finish on the podium' }] }] }] },
-      { id: 'race:b', commence_time: commence, home_team: 'DriverB', away_team: 'Field', bookmakers: [{ key: 'fanduel', markets: [{ key: 'h2h', outcomes: [{ name: 'DriverB', price: -115, description: 'to win' }, { name: 'DriverB', price: -500, description: 'to finish top 2' }] }] }] },
-    ], 'fanduel');
+    await write(
+      'motorsport_f1',
+      [
+        {
+          id: 'race:a',
+          commence_time: commence,
+          home_team: 'DriverA',
+          away_team: 'Field',
+          bookmakers: [
+            {
+              key: 'fanduel',
+              markets: [
+                {
+                  key: 'h2h',
+                  outcomes: [
+                    { name: 'DriverA', price: -110, description: 'to win' },
+                    { name: 'DriverA', price: -400, description: 'to finish on the podium' },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          id: 'race:b',
+          commence_time: commence,
+          home_team: 'DriverB',
+          away_team: 'Field',
+          bookmakers: [
+            {
+              key: 'fanduel',
+              markets: [
+                {
+                  key: 'h2h',
+                  outcomes: [
+                    { name: 'DriverB', price: -115, description: 'to win' },
+                    { name: 'DriverB', price: -500, description: 'to finish top 2' },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+      'fanduel',
+    );
     const f1: BoardSource = {
       oddsKey: 'motorsport_f1',
       unit: 'places',
@@ -1302,19 +1630,35 @@ test('a near pick em keeps one favorite and an outright keeps every driver (T8)'
       outright: true,
       shortNames: false,
       window: async () => ({ from, to, label: 'F1 near' }),
-      getBrief: async (leg) => ({ text: 'rel=0.90', pick: side(leg.team), opponent: side(leg.opponent) }),
+      getBrief: async (leg) => ({
+        text: 'rel=0.90',
+        pick: side(leg.team),
+        opponent: side(leg.opponent),
+      }),
       profile: null,
       propsNote: 'No props.',
     };
-    const drivers = await buildBoard(f1, undefined, { policy: resolveRiskPolicy(90), includeProps: false });
-    const driverText = drivers.groups.flat().map((row) => row.join(' | ')).join('\n');
+    const drivers = await buildBoard(f1, undefined, {
+      policy: resolveRiskPolicy(90),
+      includeProps: false,
+    });
+    const driverText = drivers.groups
+      .flat()
+      .map((row) => row.join(' | '))
+      .join('\n');
     assert.match(driverText, /DriverA/);
     assert.match(driverText, /DriverB/);
     assert.match(driverText, /DriverA to win/);
     assert.match(driverText, /DriverB to win/);
     assert.equal(driverText.includes('DriverA to finish on the podium'), false);
-    const drivers50 = await buildBoard(f1, undefined, { policy: resolveRiskPolicy(50), includeProps: false });
-    const driverText50 = drivers50.groups.flat().map((row) => row.join(' | ')).join('\n');
+    const drivers50 = await buildBoard(f1, undefined, {
+      policy: resolveRiskPolicy(50),
+      includeProps: false,
+    });
+    const driverText50 = drivers50.groups
+      .flat()
+      .map((row) => row.join(' | '))
+      .join('\n');
     assert.match(driverText50, /DriverA to finish on the podium/);
     assert.match(driverText50, /DriverB to finish top 2/);
     assert.equal(driverText50.includes('DriverA to win'), false);
@@ -1360,27 +1704,49 @@ test('a contradicted spread saves its flip as a derivedFrom decision', async () 
   setOddsFresh(false);
   selectDecisionModel('tail-jev');
   const key = oddsRequestKey(url);
-  await writeFile(`${dir}/${key.hash}.json`, `${JSON.stringify({
-    savedAt: '2026-12-13T12:00:00.000Z',
-    remaining: null,
-    request: key.request,
-    source: 'the-odds-api',
-    body: [{
-      id: 'flip-game',
-      commence_time: commence,
-      home_team: 'FlipHome',
-      away_team: 'FlipAway',
-      bookmakers: [{
-        key: 'fanduel',
-        markets: [
-          { key: 'h2h', outcomes: [{ name: 'FlipHome', price: -300 }, { name: 'FlipAway', price: 240 }] },
-          { key: 'spreads', outcomes: [{ name: 'FlipHome', price: -110, point: -6.5 }, { name: 'FlipAway', price: -110, point: 6.5 }] },
-        ],
-      }],
-    }],
-  })}\n`);
+  await writeFile(
+    `${dir}/${key.hash}.json`,
+    `${JSON.stringify({
+      savedAt: '2026-12-13T12:00:00.000Z',
+      remaining: null,
+      request: key.request,
+      source: 'the-odds-api',
+      body: [
+        {
+          id: 'flip-game',
+          commence_time: commence,
+          home_team: 'FlipHome',
+          away_team: 'FlipAway',
+          bookmakers: [
+            {
+              key: 'fanduel',
+              markets: [
+                {
+                  key: 'h2h',
+                  outcomes: [
+                    { name: 'FlipHome', price: -300 },
+                    { name: 'FlipAway', price: 240 },
+                  ],
+                },
+                {
+                  key: 'spreads',
+                  outcomes: [
+                    { name: 'FlipHome', price: -110, point: -6.5 },
+                    { name: 'FlipAway', price: -110, point: 6.5 },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    })}\n`,
+  );
   globalThis.fetch = async (_input, init) => {
-    const body = JSON.parse(String(init?.body ?? '{}')) as { state?: { item?: string; claim?: string }; questions?: { answer?: { type?: string } } };
+    const body = JSON.parse(String(init?.body ?? '{}')) as {
+      state?: { item?: string; claim?: string };
+      questions?: { answer?: { type?: string } };
+    };
     if (body.questions?.answer?.type === 'noul') {
       return Response.json({ answers: { answer: { noul: 0.99 } } });
     }
@@ -1404,7 +1770,11 @@ test('a contradicted spread saves its flip as a derivedFrom decision', async () 
     threeWay: false,
     shortNames: false,
     window: async () => ({ from, to, label: 'NFL flip' }),
-    getBrief: async (leg) => ({ text: 'rel=0.99', pick: side(leg.team), opponent: side(leg.opponent) }),
+    getBrief: async (leg) => ({
+      text: 'rel=0.99',
+      pick: side(leg.team),
+      opponent: side(leg.opponent),
+    }),
     profile: null,
     propsNote: 'No props.',
   };
@@ -1475,21 +1845,40 @@ test('one failed game group leaves the other game checks in place', async () => 
   selectDecisionModel('tail-jev');
   resetDecisionBreaker();
   const key = oddsRequestKey(url);
-  await writeFile(`${dir}/${key.hash}.json`, `${JSON.stringify({
-    savedAt: '2026-12-13T12:00:00.000Z',
-    remaining: null,
-    request: key.request,
-    source: 'the-odds-api',
-    body: ['GoodGame', 'BadGame'].map((team) => ({
-      id: team.toLowerCase(),
-      commence_time: commence,
-      home_team: team,
-      away_team: `${team} Opp`,
-      bookmakers: [{ key: 'fanduel', markets: [{ key: 'h2h', outcomes: [{ name: team, price: -300 }, { name: `${team} Opp`, price: 200 }] }] }],
-    })),
-  })}\n`);
+  await writeFile(
+    `${dir}/${key.hash}.json`,
+    `${JSON.stringify({
+      savedAt: '2026-12-13T12:00:00.000Z',
+      remaining: null,
+      request: key.request,
+      source: 'the-odds-api',
+      body: ['GoodGame', 'BadGame'].map((team) => ({
+        id: team.toLowerCase(),
+        commence_time: commence,
+        home_team: team,
+        away_team: `${team} Opp`,
+        bookmakers: [
+          {
+            key: 'fanduel',
+            markets: [
+              {
+                key: 'h2h',
+                outcomes: [
+                  { name: team, price: -300 },
+                  { name: `${team} Opp`, price: 200 },
+                ],
+              },
+            ],
+          },
+        ],
+      })),
+    })}\n`,
+  );
   globalThis.fetch = async (_input, init) => {
-    const body = JSON.parse(String(init?.body ?? '{}')) as { state?: { item?: string; claim?: string }; questions?: { answer?: { type?: string } } };
+    const body = JSON.parse(String(init?.body ?? '{}')) as {
+      state?: { item?: string; claim?: string };
+      questions?: { answer?: { type?: string } };
+    };
     if (body.questions?.answer?.type === 'noul') return Response.json({ answers: { answer: { noul: 0.99 } } });
     const claim = body.state?.claim ?? '';
     if (claim.includes('BadGame')) {
@@ -1497,7 +1886,14 @@ test('one failed game group leaves the other game checks in place', async () => 
       error.name = 'TimeoutError';
       throw error;
     }
-    return Response.json({ answers: { answer: { choice: 'supported', probabilities: { supported: 0.9, contradicted: 0.05, unsupported: 0.05 } } } });
+    return Response.json({
+      answers: {
+        answer: {
+          choice: 'supported',
+          probabilities: { supported: 0.9, contradicted: 0.05, unsupported: 0.05 },
+        },
+      },
+    });
   };
   const source: BoardSource = {
     oddsKey,
@@ -1506,7 +1902,11 @@ test('one failed game group leaves the other game checks in place', async () => 
     threeWay: false,
     shortNames: false,
     window: async () => ({ from, to, label: 'NFL groups' }),
-    getBrief: async (leg) => ({ text: 'rel=0.99', pick: side(leg.team), opponent: side(leg.opponent) }),
+    getBrief: async (leg) => ({
+      text: 'rel=0.99',
+      pick: side(leg.team),
+      opponent: side(leg.opponent),
+    }),
     profile: null,
     propsNote: 'No props.',
   };
@@ -1520,8 +1920,14 @@ test('one failed game group leaves the other game checks in place', async () => 
     assert.equal(bad?.verdict, null);
     assert.equal(bad?.confidence, null);
     assert.match(board.note ?? '', /timed out/);
-    assert.equal(board.groups.flat().some((row) => row[0] === 'GoodGame'), true);
-    assert.equal(board.groups.flat().some((row) => row[0] === 'BadGame'), true);
+    assert.equal(
+      board.groups.flat().some((row) => row[0] === 'GoodGame'),
+      true,
+    );
+    assert.equal(
+      board.groups.flat().some((row) => row[0] === 'BadGame'),
+      true,
+    );
   } finally {
     resetDecisionBreaker();
     selectDecisionModel('jev');

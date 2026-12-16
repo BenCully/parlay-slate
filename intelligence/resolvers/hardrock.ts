@@ -1,4 +1,9 @@
-import { fetchHardRockSelections, hardRockSelectionIds, readHardRockSelections, type HardRockSelection } from '../../odds/hardrock.js';
+import {
+  fetchHardRockSelections,
+  hardRockSelectionIds,
+  readHardRockSelections,
+  type HardRockSelection,
+} from '../../odds/hardrock.js';
 import { classifySelection, renderedLegs, splitMatchup, type DraftLeg } from './shape.js';
 import type { ShareFetch } from './transport.js';
 
@@ -10,7 +15,10 @@ export function legsFromHardRock(ids: string[], selections: HardRockSelection[])
     const classified = classifySelection(selection.market, selection.name);
     const prices = [
       ...(selection.american == null ? [] : [{ label: selection.name, american: selection.american }]),
-      ...selection.opposites.map((opposite) => ({ label: opposite.name, american: opposite.american })),
+      ...selection.opposites.map((opposite) => ({
+        label: opposite.name,
+        american: opposite.american,
+      })),
     ];
     return {
       selectionRef: id,
@@ -32,7 +40,7 @@ export function legsFromHardRock(ids: string[], selections: HardRockSelection[])
       sharedAmericanPrice: selection.american,
       liveAmericanPrice: selection.american,
       sides: prices,
-      status: selection.american == null ? 'expired' as const : 'resolved' as const,
+      status: selection.american == null ? ('expired' as const) : ('resolved' as const),
       note: selection.american == null ? 'Hard Rock Bet has no current price for this selection.' : null,
       book: 'Hard Rock Bet',
     };
@@ -66,7 +74,12 @@ function emptyLeg(id: string | null, note: string): DraftLeg {
   };
 }
 
-export async function resolveHardRock(href: string, deepLink: string | null, fetchShare: ShareFetch, capture?: (url: string) => Promise<unknown | null>): Promise<{ legs: DraftLeg[]; notice: string | null }> {
+export async function resolveHardRock(
+  href: string,
+  deepLink: string | null,
+  fetchShare: ShareFetch,
+  capture?: (url: string) => Promise<unknown | null>,
+): Promise<{ legs: DraftLeg[]; notice: string | null }> {
   let ids = hardRockSelectionIds(deepLink ?? href);
   if (!ids.length && !href.startsWith('hardrock:')) {
     try {
@@ -106,7 +119,8 @@ export async function resolveHardRock(href: string, deepLink: string | null, fet
       selections = [];
     }
   }
-  if (!selections.length && !answered) return { legs: [], notice: 'The Hard Rock link was seen and the slip was not read.' };
+  if (!selections.length && !answered)
+    return { legs: [], notice: 'The Hard Rock link was seen and the slip was not read.' };
   return counted(ids, selections);
 }
 
@@ -117,8 +131,9 @@ function counted(ids: string[], selections: HardRockSelection[]) {
   if (!ids.length) return { legs, notice: 'The Hard Rock link was seen and the slip was not read.' };
   if (resolved === ids.length) return { legs, notice: null };
   // Legs with no price stay on the slip so the editor can fill them in.
-  const notice = resolved === 0 && found > 0
-    ? `Hard Rock Bet returned ${found} of ${ids.length} selections with no current price.`
-    : `${resolved} of ${ids.length} selections came back from Hard Rock Bet.`;
+  const notice =
+    resolved === 0 && found > 0
+      ? `Hard Rock Bet returned ${found} of ${ids.length} selections with no current price.`
+      : `${resolved} of ${ids.length} selections came back from Hard Rock Bet.`;
   return { legs, notice };
 }

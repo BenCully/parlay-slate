@@ -19,14 +19,40 @@ test('saved odds lists a day that lands between two reads', async () => {
   setOddsReplay(null);
   setOddsFresh(false);
   const { writeFile } = await import('node:fs/promises');
-  const file = (name: string, savedAt: string, body: unknown) => writeFile(join(dir, name), JSON.stringify(record('https://api.the-odds-api.com/v4/sports/americanfootball_nfl/odds?regions=us&markets=h2h&commenceTimeFrom=20261201T000000Z', savedAt, body)));
+  const file = (name: string, savedAt: string, body: unknown) =>
+    writeFile(
+      join(dir, name),
+      JSON.stringify(
+        record(
+          'https://api.the-odds-api.com/v4/sports/americanfootball_nfl/odds?regions=us&markets=h2h&commenceTimeFrom=20261201T000000Z',
+          savedAt,
+          body,
+        ),
+      ),
+    );
   try {
-    const slate = [{ id: 'e1', commence_time: oddsStamp('2026-12-02T18:00:00Z'), home_team: 'Chiefs', away_team: 'Raiders', bookmakers: [] }];
+    const slate = [
+      {
+        id: 'e1',
+        commence_time: oddsStamp('2026-12-02T18:00:00Z'),
+        home_team: 'Chiefs',
+        away_team: 'Raiders',
+        bookmakers: [],
+      },
+    ];
     await file('first.json', '2026-12-01T15:00:00Z', slate);
     const before = await listSavedOdds();
     assert.equal(before.length, 1);
     // A second save lands in the directory, as the worker would write it.
-    const second = [{ id: 'e2', commence_time: oddsStamp('2026-12-03T18:00:00Z'), home_team: 'Bills', away_team: 'Patriots', bookmakers: [] }];
+    const second = [
+      {
+        id: 'e2',
+        commence_time: oddsStamp('2026-12-03T18:00:00Z'),
+        home_team: 'Bills',
+        away_team: 'Patriots',
+        bookmakers: [],
+      },
+    ];
     await file('second.json', '2026-12-02T15:00:00Z', second);
     const after = await listSavedOdds();
     assert.equal(after.length, 2);

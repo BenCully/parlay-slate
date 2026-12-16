@@ -1,6 +1,9 @@
 export type ShareResponse = { status: number; location: string | null; body: unknown };
 
-export type ShareFetch = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string }) => Promise<ShareResponse>;
+export type ShareFetch = (
+  url: string,
+  init?: { method?: string; headers?: Record<string, string>; body?: string },
+) => Promise<ShareResponse>;
 
 export function pairsFromQuery(url: URL, marketKey: string, selectionKey: string) {
   const markets = indexed(url, marketKey);

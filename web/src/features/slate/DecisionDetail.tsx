@@ -2,7 +2,16 @@ import type { CSSProperties, ReactNode } from 'react';
 import type { RowDto } from '../../../../shared/contracts.js';
 import { Badge, type BadgeTone } from '../../components/Badge';
 import { CopyButton } from '../../components/CopyButton';
-import { actionClass, displayActionLabel, displayTimeZone, kickoffText, marketLine, printedAction, rowTitle, savedClock } from '../format';
+import {
+  actionClass,
+  displayActionLabel,
+  displayTimeZone,
+  kickoffText,
+  marketLine,
+  printedAction,
+  rowTitle,
+  savedClock,
+} from '../format';
 import { CrestMark } from './Crest';
 import { resolveCrest, useCrestVersion } from './crests';
 import { Meter, clamp01, percentText, twoDecimalText } from './meters';
@@ -48,15 +57,7 @@ export function DecisionHeadMeta({ row }: { row: StructuredRow }) {
   );
 }
 
-export function DecisionDetail({
-  row,
-  league,
-  sport,
-}: {
-  row: RowDto;
-  league: string;
-  sport: string;
-}) {
+export function DecisionDetail({ row, league, sport }: { row: RowDto; league: string; sport: string }) {
   return (
     <div className={styles.detail}>
       {row.legacy ? <LegacyDetail row={row} /> : <StructuredDetail row={row} league={league} sport={sport} />}
@@ -68,7 +69,9 @@ function LegacyDetail({ row }: { row: Extract<RowDto, { legacy: true }> }) {
   const cells = row.columns.map((column, index) => ({ column, value: row.cells[index] ?? '' }));
   return (
     <>
-      <p><Badge>Stored</Badge> Stored legacy text. These cells were not turned into prices, confidence, or event ids.</p>
+      <p>
+        <Badge>Stored</Badge> Stored legacy text. These cells were not turned into prices, confidence, or event ids.
+      </p>
       <dl className={styles.facts}>
         {cells.map((cell) => (
           <div key={cell.column}>
@@ -88,9 +91,19 @@ function titleCrests(row: RowDto, league: string, sport: string) {
   const formula = sport === 'Formula 1';
   if (row.legacy) return [resolveCrest(row.team, formula ? null : league, null, { formula })];
   if (row.market === 'total') {
-    const parts = row.matchup.split(/\s@\s/).map((part) => part.trim()).filter(Boolean);
+    const parts = row.matchup
+      .split(/\s@\s/)
+      .map((part) => part.trim())
+      .filter(Boolean);
     const names = parts.length === 2 ? parts : [row.team, row.opponent].filter(Boolean);
-    return names.map((name) => resolveCrest(name, formula ? null : league, name === row.team ? row.teamMark ?? null : row.opponentMark ?? null, { formula }));
+    return names.map((name) =>
+      resolveCrest(
+        name,
+        formula ? null : league,
+        name === row.team ? (row.teamMark ?? null) : (row.opponentMark ?? null),
+        { formula },
+      ),
+    );
   }
   return [resolveCrest(row.team, formula ? null : league, row.teamMark ?? null, { formula })];
 }
@@ -108,21 +121,30 @@ function StructuredDetail({ row, league, sport }: { row: StructuredRow; league: 
         <div>
           <dt>Confidence in the verdict</dt>
           <dd>
-            {row.confidence == null ? 'Not recorded' : row.confidence.toFixed(2)}
-            . This is confidence in the verdict, not a win probability.
+            {row.confidence == null ? 'Not recorded' : row.confidence.toFixed(2)}. This is confidence in the verdict,
+            not a win probability.
           </dd>
         </div>
         <div>
           <dt>Market implied probability</dt>
           <dd>
-            {row.implied == null ? 'Not recorded' : `${(row.implied * 100).toFixed(1)}%`}
-            . Separate from verification confidence. Posted price, vig included.
+            {row.implied == null ? 'Not recorded' : `${(row.implied * 100).toFixed(1)}%`}. Separate from verification
+            confidence. Posted price, vig included.
           </dd>
         </div>
         <div>
           <dt>Opponent</dt>
           <dd className={styles.person}>
-            {row.opponent ? <CrestMark crests={[resolveCrest(row.opponent, sport === 'Formula 1' ? null : league, row.opponentMark ?? null, { formula: sport === 'Formula 1' })]} small /> : null}
+            {row.opponent ? (
+              <CrestMark
+                crests={[
+                  resolveCrest(row.opponent, sport === 'Formula 1' ? null : league, row.opponentMark ?? null, {
+                    formula: sport === 'Formula 1',
+                  }),
+                ]}
+                small
+              />
+            ) : null}
             <span className={styles.wrap}>{row.opponent || 'Not recorded'}</span>
           </dd>
         </div>
@@ -154,7 +176,11 @@ function StructuredDetail({ row, league, sport }: { row: StructuredRow; league: 
         </div>
       </dl>
       <Provenance row={row} />
-      {row.warning ? <p className={styles.warning} role="status">{row.warning}</p> : null}
+      {row.warning ? (
+        <p className={styles.warning} role="status">
+          {row.warning}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -174,7 +200,7 @@ function GateVisualizer({ row }: { row: StructuredRow }) {
         key="implied"
         label="Implied"
         value={row.implied}
-        gate={row.market === 'moneyline' ? gates?.favoriteMin ?? null : null}
+        gate={row.market === 'moneyline' ? (gates?.favoriteMin ?? null) : null}
         format={percentText}
       />,
     );
@@ -194,13 +220,7 @@ function GateVisualizer({ row }: { row: StructuredRow }) {
   const verify = row.chosenProbability ?? row.confidence;
   if (verify != null) {
     meters.push(
-      <Meter
-        key="verify"
-        label="Verify"
-        value={verify}
-        gate={gates?.verifyMin ?? null}
-        format={twoDecimalText}
-      />,
+      <Meter key="verify" label="Verify" value={verify} gate={gates?.verifyMin ?? null} format={twoDecimalText} />,
     );
   }
   if (!meters.length) return null;
@@ -220,22 +240,27 @@ const PROBABILITY_ROWS = [
 
 function Provenance({ row }: { row: StructuredRow }) {
   const zone = displayTimeZone();
-  const providerParts = [row.provider, row.providerModel, row.promptVersion].filter((part): part is string => Boolean(part));
+  const providerParts = [row.provider, row.providerModel, row.promptVersion].filter((part): part is string =>
+    Boolean(part),
+  );
   const providerConfidence = (row as ProviderConfidenceRow).providerConfidence ?? null;
   const probabilitySegments = PROBABILITY_ROWS.flatMap((entry) => {
     const value = row.probabilities?.[entry.key];
     return value == null ? [] : [{ ...entry, value }];
   });
-  const quoteParts = [row.quoteState, row.quoteAt ? savedClock(row.quoteAt, zone) : null].filter((part): part is string => Boolean(part));
+  const quoteParts = [row.quoteState, row.quoteAt ? savedClock(row.quoteAt, zone) : null].filter(
+    (part): part is string => Boolean(part),
+  );
   const alternatives = row.quotedAlternatives ?? [];
-  const hasProvenance = probabilitySegments.length > 0
-    || providerParts.length > 0
-    || providerConfidence != null
-    || Boolean(row.evidenceObservedAt)
-    || Boolean(row.evidenceCutoff)
-    || Boolean(row.evidenceHash)
-    || Boolean(row.quoteAt)
-    || alternatives.length > 0;
+  const hasProvenance =
+    probabilitySegments.length > 0 ||
+    providerParts.length > 0 ||
+    providerConfidence != null ||
+    Boolean(row.evidenceObservedAt) ||
+    Boolean(row.evidenceCutoff) ||
+    Boolean(row.evidenceHash) ||
+    Boolean(row.quoteAt) ||
+    alternatives.length > 0;
   if (!hasProvenance) return null;
   return (
     <section aria-label="Provenance" className={styles.detailSection}>
@@ -265,11 +290,17 @@ function Provenance({ row }: { row: StructuredRow }) {
       ) : null}
       {providerConfidence != null ? (
         <p className={styles.provLine}>
-          <span className={styles.provChip}>{`Provider confidence ${providerConfidence.toFixed(2)} — not the verify gate`}</span>
+          <span
+            className={styles.provChip}
+          >{`Provider confidence ${providerConfidence.toFixed(2)} — not the verify gate`}</span>
         </p>
       ) : null}
-      {row.evidenceObservedAt ? <p className={styles.provLine}>{`Brief as of ${savedClock(row.evidenceObservedAt, zone)}`}</p> : null}
-      {row.evidenceCutoff ? <p className={styles.provLine}>{`Evidence cutoff ${savedClock(row.evidenceCutoff, zone)}`}</p> : null}
+      {row.evidenceObservedAt ? (
+        <p className={styles.provLine}>{`Brief as of ${savedClock(row.evidenceObservedAt, zone)}`}</p>
+      ) : null}
+      {row.evidenceCutoff ? (
+        <p className={styles.provLine}>{`Evidence cutoff ${savedClock(row.evidenceCutoff, zone)}`}</p>
+      ) : null}
       {row.evidenceHash ? (
         <p className={`${styles.provLine} ${styles.hashLine}`}>
           <span className={styles.provLabel}>Evidence hash</span>
@@ -318,7 +349,9 @@ function AlternativesTable({ alternatives }: { alternatives: NonNullable<Structu
                   <>
                     <strong>{alt.book}</strong> <span className={styles.bestMark}>best</span>
                   </>
-                ) : alt.book}
+                ) : (
+                  alt.book
+                )}
               </td>
               <td>{best ? <strong>{americanText(alt.americanPrice)}</strong> : americanText(alt.americanPrice)}</td>
               <td>{alt.point ?? '—'}</td>

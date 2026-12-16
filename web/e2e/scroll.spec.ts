@@ -18,7 +18,13 @@ async function railAfterScroll(page: Page) {
 }
 
 test('the desktop sidebar stays on screen while the page scrolls', async ({ page }) => {
-  for (const [width, height] of [[1280, 500], [1280, 800], [800, 700], [1024, 700], [1440, 900]] as const) {
+  for (const [width, height] of [
+    [1280, 500],
+    [1280, 800],
+    [800, 700],
+    [1024, 700],
+    [1440, 900],
+  ] as const) {
     await page.setViewportSize({ width, height });
     const rail = await railAfterScroll(page);
     expect(rail.position, `${width}x${height}`).toBe('sticky');
@@ -40,7 +46,10 @@ test('the desktop sidebar stays on screen while the page scrolls', async ({ page
 });
 
 test('the phone bar stays sticky and does not use the desktop scroll padding', async ({ page }) => {
-  for (const [width, height] of [[390, 844], [760, 900]] as const) {
+  for (const [width, height] of [
+    [390, 844],
+    [760, 900],
+  ] as const) {
     await page.setViewportSize({ width, height });
     const rail = await railAfterScroll(page);
     expect(rail.position, `${width}x${height}`).toBe('sticky');
@@ -58,7 +67,9 @@ test('desktop focus does not jump for scroll padding', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 600 });
   await page.goto(RUN);
   await expect(page.getByRole('heading', { level: 1, name: /Slate/ })).toBeVisible();
-  const padding = await page.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop));
+  const padding = await page.evaluate(() =>
+    Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop),
+  );
   expect(padding).toBeLessThanOrEqual(16);
   await page.evaluate(() => window.scrollTo(0, 300));
   const moved = await page.evaluate(() => {

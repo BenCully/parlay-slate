@@ -56,7 +56,10 @@ export async function readEspnCache(url: string, kind: EspnCacheKind): Promise<u
 }
 
 /** The cached JSON with the day it was saved, for provenance in a brief (R23). */
-export async function readEspnCacheStamped(url: string, kind: EspnCacheKind): Promise<{ body: unknown; savedAt: string } | undefined> {
+export async function readEspnCacheStamped(
+  url: string,
+  kind: EspnCacheKind,
+): Promise<{ body: unknown; savedAt: string } | undefined> {
   if (!espnHost(url)) return undefined;
   let record: EspnRecord;
   try {

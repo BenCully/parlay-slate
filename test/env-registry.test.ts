@@ -9,7 +9,21 @@ import { test } from 'node:test';
 import { ENV_REGISTRY, type EnvDefinition } from '../core/env.js';
 
 const root = new URL('..', import.meta.url).pathname;
-const DIRS = ['core', 'decisions', 'espn', 'intelligence', 'odds', 'props', 'review', 'scripts', 'server', 'shared', 'slate', 'sports', 'ui'];
+const DIRS = [
+  'core',
+  'decisions',
+  'espn',
+  'intelligence',
+  'odds',
+  'props',
+  'review',
+  'scripts',
+  'server',
+  'shared',
+  'slate',
+  'sports',
+  'ui',
+];
 const ALLOWED = new Set(['core/env.ts', 'core/risk-env.ts']);
 
 function filesUnder(dir: string, out: string[] = []): string[] {
@@ -51,7 +65,10 @@ test('.env examples cover the registry and nothing else', () => {
   const registered = new Set<string>(ENV_REGISTRY.map((e) => e.name));
   for (const entry of ENV_REGISTRY) {
     if (entry.group === 'host' || entry.group === 'legacy') continue;
-    assert.ok(documented.has(entry.name), `${entry.name} (${entry.group}) is missing from .env.example/.env.settings.example`);
+    assert.ok(
+      documented.has(entry.name),
+      `${entry.name} (${entry.group}) is missing from .env.example/.env.settings.example`,
+    );
   }
   for (const name of documented) {
     assert.ok(registered.has(name), `${name} is in an example file but not in core/env.ts`);

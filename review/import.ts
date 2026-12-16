@@ -13,7 +13,17 @@ import { openReviewDb, withTx } from './db.js';
 import { fairQuotes, type FairSide } from './fair.js';
 import { legIdFor, parlayIdFor, sha256 } from './ids.js';
 import { migrate } from './migrations.js';
-import { deleteMissingLegs, deleteMissingParlays, gradeableSummary, replaceParlayLegs, upsertLeg, upsertParlay, type LegInsert, type ParlayInsert, type ParlayLegInsert } from './repo/legs.js';
+import {
+  deleteMissingLegs,
+  deleteMissingParlays,
+  gradeableSummary,
+  replaceParlayLegs,
+  upsertLeg,
+  upsertParlay,
+  type LegInsert,
+  type ParlayInsert,
+  type ParlayLegInsert,
+} from './repo/legs.js';
 import { getRun, getSource, setGradeState, touchSource, upsertRun, type RunRow } from './repo/runs.js';
 import { refreshRun } from './analytics/facts.js';
 import { stampIso } from './time.js';
@@ -48,7 +58,11 @@ function slateGates(slate: SavedSlate): RunGates {
     maxTickets: LEGACY_POLICY.maxTickets,
     propMinSampleGames: LEGACY_POLICY.propMinSampleGames,
   };
-  return { riskLevel: risk ? risk.level : null, policyVersion: risk ? risk.policyVersion : null, gates };
+  return {
+    riskLevel: risk ? risk.level : null,
+    policyVersion: risk ? risk.policyVersion : null,
+    gates,
+  };
 }
 
 function gatesPayload(slate: SavedSlate) {
@@ -134,14 +148,14 @@ function importOne(
   if (existingSource?.content_hash === hash) {
     if (!dryRun) {
       const existingRun = getRun(db, runId);
-      const stale = existingRun && (
-        existingRun.gates_json !== mapped.run.gates_json
-        || existingRun.risk_level !== mapped.run.risk_level
-        || existingRun.policy_version !== mapped.run.policy_version
-        || existingRun.provider_models !== mapped.run.provider_models
-        || existingRun.prompt_versions !== mapped.run.prompt_versions
-        || existingRun.config_fingerprint !== mapped.run.config_fingerprint
-      );
+      const stale =
+        existingRun &&
+        (existingRun.gates_json !== mapped.run.gates_json ||
+          existingRun.risk_level !== mapped.run.risk_level ||
+          existingRun.policy_version !== mapped.run.policy_version ||
+          existingRun.provider_models !== mapped.run.provider_models ||
+          existingRun.prompt_versions !== mapped.run.prompt_versions ||
+          existingRun.config_fingerprint !== mapped.run.config_fingerprint);
       if (stale) {
         withTx(db, () => {
           upsertRun(db, mapped.run);
@@ -158,34 +172,63 @@ function importOne(
     return { imported: 0, unchanged: 1, legacyOnly: 0, orphans: 0 };
   }
   if (dryRun) {
-    return { imported: 1, unchanged: 0, legacyOnly: mapped.run.provenance === 'legacy' ? 1 : 0, orphans: 0 };
+    return {
+      imported: 1,
+      unchanged: 0,
+      legacyOnly: mapped.run.provenance === 'legacy' ? 1 : 0,
+      orphans: 0,
+    };
   }
   let orphans = 0;
   withTx(db, () => {
     upsertRun(db, mapped.run);
     touchSource(db, runId, relativePath, hash, stampIso());
     for (const leg of mapped.legs) upsertLeg(db, leg);
-    const removed = deleteMissingLegs(db, runId, mapped.legs.map((leg) => leg.leg_id));
+    const removed = deleteMissingLegs(
+      db,
+      runId,
+      mapped.legs.map((leg) => leg.leg_id),
+    );
     orphans += removed.length;
     if (removed.length) console.error(`Review import dropped ${removed.length} leg(s) that left ${runId}.`);
     for (const parlay of mapped.parlays) {
       upsertParlay(db, parlay.row);
       replaceParlayLegs(db, parlay.row.parlay_id, parlay.legs);
     }
-    deleteMissingParlays(db, runId, mapped.parlays.map((parlay) => parlay.row.parlay_id));
+    deleteMissingParlays(
+      db,
+      runId,
+      mapped.parlays.map((parlay) => parlay.row.parlay_id),
+    );
     const summary = gradeableSummary(db, runId);
     const gradeable = Number(summary?.gradeable ?? 0);
     const settled = Number(summary?.settled ?? 0);
-    const gradeState = gradeable === 0 ? 'not-gradeable' : settled === 0 ? 'ungraded' : settled >= gradeable ? 'graded' : 'partial';
+    const gradeState =
+      gradeable === 0 ? 'not-gradeable' : settled === 0 ? 'ungraded' : settled >= gradeable ? 'graded' : 'partial';
     setGradeState(db, runId, gradeState, gradeState === 'graded' ? stampIso() : null, stampIso());
     refreshRun(db, runId);
   });
-  return { imported: 1, unchanged: 0, legacyOnly: mapped.run.provenance === 'legacy' ? 1 : 0, orphans };
+  return {
+    imported: 1,
+    unchanged: 0,
+    legacyOnly: mapped.run.provenance === 'legacy' ? 1 : 0,
+    orphans,
+  };
 }
 
-type Mapped = { run: RunRow; legs: LegInsert[]; parlays: { row: ParlayInsert; legs: ParlayLegInsert[] }[] };
+type Mapped = {
+  run: RunRow;
+  legs: LegInsert[];
+  parlays: { row: ParlayInsert; legs: ParlayLegInsert[] }[];
+};
 
-function mapSlate(runId: string, relativePath: string, hash: string, slate: SavedSlate, evidence: Map<string, string>): Mapped {
+function mapSlate(
+  runId: string,
+  relativePath: string,
+  hash: string,
+  slate: SavedSlate,
+  evidence: Map<string, string>,
+): Mapped {
   const sports = sportsOf(slate);
   const now = stampIso();
   const legs: LegInsert[] = [];
@@ -207,9 +250,12 @@ function mapSlate(runId: string, relativePath: string, hash: string, slate: Save
       else if (hasRows(board.games) || hasRows(board.props)) sawLegacy = true;
       const chunk = [...games, ...derived, ...props];
       const fair = fairQuotes(chunk.map((decision) => fairSide(decision, sport.label, board.league)));
-      for (const decision of games) legs.push(legFrom(runId, sport.label, board.league, 'games', decision, fair, evidence, gatesInfo));
-      for (const decision of derived) legs.push(legFrom(runId, sport.label, board.league, 'games', decision, fair, evidence, gatesInfo));
-      for (const decision of props) legs.push(legFrom(runId, sport.label, board.league, 'props', decision, fair, evidence, gatesInfo));
+      for (const decision of games)
+        legs.push(legFrom(runId, sport.label, board.league, 'games', decision, fair, evidence, gatesInfo));
+      for (const decision of derived)
+        legs.push(legFrom(runId, sport.label, board.league, 'games', decision, fair, evidence, gatesInfo));
+      for (const decision of props)
+        legs.push(legFrom(runId, sport.label, board.league, 'props', decision, fair, evidence, gatesInfo));
       for (const [index, ticket] of (board.games.tickets ?? []).entries()) {
         const built = parlayFrom(runId, sport.label, board.league, ticket, index, legs);
         if (built) parlays.push(built);
@@ -218,13 +264,22 @@ function mapSlate(runId: string, relativePath: string, hash: string, slate: Save
         if (decision.providerModel) models.add(decision.providerModel);
         if (decision.promptVersion) prompts.add(decision.promptVersion);
         const usage = decision.usage;
-        if (usage?.inputTokens != null) { inputTokens += usage.inputTokens; sawTokens = true; }
-        if (usage?.outputTokens != null) { outputTokens += usage.outputTokens; sawTokens = true; }
+        if (usage?.inputTokens != null) {
+          inputTokens += usage.inputTokens;
+          sawTokens = true;
+        }
+        if (usage?.outputTokens != null) {
+          outputTokens += usage.outputTokens;
+          sawTokens = true;
+        }
       }
     }
   }
   const provenance = sawDecision && sawLegacy ? 'mixed' : sawDecision ? 'structured' : 'legacy';
-  const kickoffs = legs.map((leg) => easternDay(leg.kickoff)).filter(Boolean).sort();
+  const kickoffs = legs
+    .map((leg) => easternDay(leg.kickoff))
+    .filter(Boolean)
+    .sort();
   const promptList = [...prompts].sort();
   const gates = gatesPayload(slate);
   const run: RunRow = {
@@ -265,7 +320,11 @@ function mapSlate(runId: string, relativePath: string, hash: string, slate: Save
 
 function boardsOf(sport: SavedSport) {
   if (sport.leagues?.length) {
-    return sport.leagues.map((league) => ({ league: league.label, games: league.games, props: league.props }));
+    return sport.leagues.map((league) => ({
+      league: league.label,
+      games: league.games,
+      props: league.props,
+    }));
   }
   if (sport.games && sport.props) return [{ league: sport.label, games: sport.games, props: sport.props }];
   return [];
@@ -312,7 +371,7 @@ function legFrom(
   const model = modelOf(decision);
   const action = ACTIONS.has(decision.action) ? decision.action : 'pass';
   const verdict = decision.verdict && VERDICTS.has(decision.verdict) ? decision.verdict : null;
-  const evidenceText = action === 'take' || action === 'lean' ? evidence.get(decision.id) ?? null : null;
+  const evidenceText = action === 'take' || action === 'lean' ? (evidence.get(decision.id) ?? null) : null;
   return {
     leg_id: legIdFor(runId, decision.id, boardKind),
     run_id: runId,
@@ -374,7 +433,14 @@ function legFrom(
   };
 }
 
-function parlayFrom(runId: string, sport: string, league: string, ticket: SavedTicket, index: number, legs: LegInsert[]) {
+function parlayFrom(
+  runId: string,
+  sport: string,
+  league: string,
+  ticket: SavedTicket,
+  index: number,
+  legs: LegInsert[],
+) {
   const count = ticket.legs.length;
   if (count < 1 || count > 6) return null;
   const parlayId = parlayIdFor(runId, league, ticket.id);
@@ -395,7 +461,9 @@ function parlayFrom(runId: string, sport: string, league: string, ticket: SavedT
   const books = new Set(ticket.legs.map((leg) => leg.book).filter(Boolean));
   const events = new Set(ticket.legs.map((leg) => leg.eventId).filter(Boolean));
   const fairs = memberLegs.map((leg) => (leg.leg_id ? legs.find((row) => row.leg_id === leg.leg_id)?.fair_prob : null));
-  const fairProduct = fairs.every((fair) => fair != null) ? fairs.reduce<number>((product, fair) => product * (fair as number), 1) : null;
+  const fairProduct = fairs.every((fair) => fair != null)
+    ? fairs.reduce<number>((product, fair) => product * (fair as number), 1)
+    : null;
   const shared = events.size > 0 && events.size < ticket.legs.length;
   const row: ParlayInsert = {
     parlay_id: parlayId,
@@ -427,7 +495,12 @@ function marketKeyOf(decision: SavedDecision, sport: string) {
     return parts.length >= 4 ? parts.at(-3) || null : null;
   }
   if (sport === 'Formula 1') {
-    return f1MarketKey(decision.side) ?? f1MarketKey(decision.actionLabel) ?? f1MarketKey(decision.comment) ?? f1MarketKey(decision.slip);
+    return (
+      f1MarketKey(decision.side) ??
+      f1MarketKey(decision.actionLabel) ??
+      f1MarketKey(decision.comment) ??
+      f1MarketKey(decision.slip)
+    );
   }
   return null;
 }
@@ -439,7 +512,10 @@ function gradeableOf(decision: SavedDecision, sport: string, marketKey: string |
   return { gradeable: 1, reason: null };
 }
 
-function modelOf(decision: SavedDecision): { prob: number | null; basis: 'verify-confidence-proxy' | 'none' } {
+function modelOf(decision: SavedDecision): {
+  prob: number | null;
+  basis: 'verify-confidence-proxy' | 'none';
+} {
   if ((decision.action === 'take' || decision.action === 'lean') && decision.verdict === 'supported') {
     const prob = decision.chosenProbability ?? decision.confidence;
     if (prob != null && Number.isFinite(prob)) return { prob, basis: 'verify-confidence-proxy' };
@@ -459,14 +535,19 @@ function tierOf(confidence: number | null | undefined) {
 
 function selectionOf(decision: SavedDecision) {
   if (decision.market === 'prop') {
-    return [decision.player, decision.side, decision.point != null ? String(decision.point) : ''].filter(Boolean).join(' ') || decision.team;
+    return (
+      [decision.player, decision.side, decision.point != null ? String(decision.point) : '']
+        .filter(Boolean)
+        .join(' ') || decision.team
+    );
   }
   if (decision.market === 'total') return `${decision.side ?? 'Total'} ${decision.point ?? ''}`.trim();
   if (decision.market === 'spread') {
     const line = decision.point == null ? '' : decision.point > 0 ? ` +${decision.point}` : ` ${decision.point}`;
     return `${decision.team}${line}`.trim();
   }
-  if (decision.side && decision.side !== 'home' && decision.side !== 'away') return `${decision.team} ${decision.side}`.trim();
+  if (decision.side && decision.side !== 'home' && decision.side !== 'away')
+    return `${decision.team} ${decision.side}`.trim();
   return decision.team;
 }
 
@@ -514,7 +595,10 @@ async function readEvidence(root: string, relativePath: string) {
     try {
       const parsed = JSON.parse(line) as { decisionId?: string; evidence?: string };
       if (!parsed.decisionId || !parsed.evidence) continue;
-      const clean = parsed.evidence.replace(/https?:\/\/\S+/gi, '').replace(/apiKey/gi, '').trim();
+      const clean = parsed.evidence
+        .replace(/https?:\/\/\S+/gi, '')
+        .replace(/apiKey/gi, '')
+        .trim();
       if (clean) out.set(parsed.decisionId, clean);
     } catch {
       // A bad side-file line is skipped. The slate still imports.

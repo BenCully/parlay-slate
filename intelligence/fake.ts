@@ -17,10 +17,19 @@ import { newSlipId } from './store.js';
 import { targetFromPaste } from './url-guard.js';
 
 function fixture(name: string) {
-  return JSON.parse(readFileSync(new URL(`../test/fixtures/shares/${name}`, import.meta.url), 'utf8')) as Record<string, unknown>;
+  return JSON.parse(readFileSync(new URL(`../test/fixtures/shares/${name}`, import.meta.url), 'utf8')) as Record<
+    string,
+    unknown
+  >;
 }
 
-function slipFrom(book: ParlaySlipDto['book'], href: string, drafts: DraftLeg[], notice: string | null, parlay: number | null): ParlaySlipDto {
+function slipFrom(
+  book: ParlaySlipDto['book'],
+  href: string,
+  drafts: DraftLeg[],
+  notice: string | null,
+  parlay: number | null,
+): ParlaySlipDto {
   const legs = drafts.map((leg) => finishLeg(leg));
   return {
     slipId: newSlipId(),
@@ -42,20 +51,32 @@ export function fakeResolve(text: string): ParlaySlipDto {
     const saved = fixture('hardrock-graphql.json');
     // The ids come from the pasted link, as the DraftKings fake does.
     const ids = hardRockSelectionIds(target.deepLink ?? target.href);
-    const selections = readHardRockSelections(saved.graphql, saved.ladder as { rootIndex: number; moneyline: string }[]);
+    const selections = readHardRockSelections(
+      saved.graphql,
+      saved.ladder as { rootIndex: number; moneyline: string }[],
+    );
     return slipFrom('hardrock', target.href, legsFromHardRock(ids, selections), null, null);
   }
   if (target.book === 'draftkings') {
     const outcomes = new URL(target.href).searchParams.get('outcomes');
-    if (!outcomes) return slipFrom('draftkings', target.href, [], 'The DraftKings link was seen and the slip was not read.', null);
+    if (!outcomes)
+      return slipFrom('draftkings', target.href, [], 'The DraftKings link was seen and the slip was not read.', null);
     const saved = fixture('draftkings-outcomes.json');
     const picks = picksFromDraftKings(saved.sportscontent as never, outcomes.split(','), 'NBA');
-    return slipFrom('draftkings', target.href, legsFromDraftKings({ legs: picks.map((pick) => ({ ...pick, player: null })) }), null, null);
+    return slipFrom(
+      'draftkings',
+      target.href,
+      legsFromDraftKings({ legs: picks.map((pick) => ({ ...pick, player: null })) }),
+      null,
+      null,
+    );
   }
   if (target.book === 'fanduel') {
     const saved = fixture('fanduel-prices.json');
     const markets = mergeFanDuel(saved.prices, saved.facet);
-    const pairs = markets.flatMap((market) => market.runners.slice(0, 1).map((runner) => ({ marketId: market.marketId, selectionId: runner.selectionId })));
+    const pairs = markets.flatMap((market) =>
+      market.runners.slice(0, 1).map((runner) => ({ marketId: market.marketId, selectionId: runner.selectionId })),
+    );
     return slipFrom('fanduel', target.href, legsFromFanDuelMarkets(pairs, markets), null, null);
   }
   if (target.book === 'betmgm') {
@@ -74,7 +95,6 @@ function bookName(book: ParlaySlipDto['book']) {
   if (book === 'hardrock') return 'Hard Rock Bet';
   return 'Manual';
 }
-
 
 export async function fakeAnalyze(slip: ParlaySlipDto, model: 'jev' | 'tail-jev'): Promise<ParlayAnalysisDto> {
   const relations = new Map<string, 'correlated_boost' | 'independent' | 'conflicting_legs' | 'unchecked'>();
@@ -168,7 +188,12 @@ function judgementFor(leg: ResolvedLegDto): LegJudgement {
   return verdict('unsupported', 0.55, 'pass', 'neutral');
 }
 
-function verdict(name: 'supported' | 'contradicted' | 'unsupported', confidence: number, grade: LegJudgement['grade'], factor: LegJudgement['formFactor']): LegJudgement {
+function verdict(
+  name: 'supported' | 'contradicted' | 'unsupported',
+  confidence: number,
+  grade: LegJudgement['grade'],
+  factor: LegJudgement['formFactor'],
+): LegJudgement {
   const probabilities = { supported: 0.2, contradicted: 0.2, unsupported: 0.6, [name]: confidence };
   return {
     grade,
@@ -194,5 +219,3 @@ function fakePair(a: ResolvedLegDto, b: ResolvedLegDto): 'conflicting_legs' | 'i
   }
   return 'independent';
 }
-
-

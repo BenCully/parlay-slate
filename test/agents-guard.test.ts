@@ -9,8 +9,19 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 const root = new URL('..', import.meta.url).pathname;
-const PRESERVED = 'Do not start a paid run to check the look. Browse a saved run that has boards. The home slate can open on an empty NFL tab.';
-const SKIP = new Set(['node_modules', '.git', 'build', 'runs', 'snapshots', 'odds-cache', 'espn-cache', 'local-scratch', 'test-results']);
+const PRESERVED =
+  'Do not start a paid run to check the look. Browse a saved run that has boards. The home slate can open on an empty NFL tab.';
+const SKIP = new Set([
+  'node_modules',
+  '.git',
+  'build',
+  'runs',
+  'snapshots',
+  'odds-cache',
+  'espn-cache',
+  'local-scratch',
+  'test-results',
+]);
 
 function lineCount(text: string): number {
   if (!text) return 0;

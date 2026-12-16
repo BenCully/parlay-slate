@@ -106,7 +106,9 @@ async function espnJson(path: string): Promise<unknown> {
 }
 
 async function teamAbbreviations(): Promise<string[]> {
-  const body = await espnJson(`/teams?limit=${TEAM_LIMIT}`) as { sports?: { leagues?: { teams?: { team?: { abbreviation?: unknown } }[] }[] }[] };
+  const body = (await espnJson(`/teams?limit=${TEAM_LIMIT}`)) as {
+    sports?: { leagues?: { teams?: { team?: { abbreviation?: unknown } }[] }[] }[];
+  };
   const rows = body.sports?.[0]?.leagues?.[0]?.teams ?? [];
   const abbrs = rows
     .map((row) => String(row.team?.abbreviation ?? '').toUpperCase())
@@ -162,7 +164,9 @@ async function teamRows(abbrs: string[], season: number): Promise<{ merged: Pace
     } catch (error) {
       rethrowIfStopped(error);
       complete = false;
-      console.error(`The ${abbr} ${season} schedule was skipped: ${error instanceof Error ? error.message : 'read failed.'}`);
+      console.error(
+        `The ${abbr} ${season} schedule was skipped: ${error instanceof Error ? error.message : 'read failed.'}`,
+      );
       return [] as PaceGameRow[];
     }
   });
@@ -221,9 +225,12 @@ export function parseScheduleRows(season: number, body: unknown): ParsedSchedule
   const events = (body as { events?: unknown[] })?.events;
   if (!Array.isArray(events)) return { rows, pending };
   for (const event of events as ScheduleEvent[]) {
-    const seasonType = typeof event.seasonType === 'number'
-      ? event.seasonType
-      : typeof event.seasonType?.type === 'number' ? event.seasonType.type : null;
+    const seasonType =
+      typeof event.seasonType === 'number'
+        ? event.seasonType
+        : typeof event.seasonType?.type === 'number'
+          ? event.seasonType.type
+          : null;
     if (seasonType !== REGULAR_SEASON_TYPE) continue;
     const competition = event.competitions?.[0];
     if (!competition?.status?.type?.completed) continue;
@@ -244,7 +251,16 @@ export function parseScheduleRows(season: number, body: unknown): ParsedSchedule
       pending.push({ date, home: homeAbbr, away: awayAbbr, homePoints, awayPoints });
       continue;
     }
-    rows.push({ season, date, home: homeAbbr, away: awayAbbr, homePoints, awayPoints, homeQuarters, awayQuarters });
+    rows.push({
+      season,
+      date,
+      home: homeAbbr,
+      away: awayAbbr,
+      homePoints,
+      awayPoints,
+      homeQuarters,
+      awayQuarters,
+    });
   }
   return { rows, pending };
 }
@@ -314,7 +330,16 @@ async function seasonRows(abbr: string, season: number): Promise<{ rows: PaceGam
       dropped += 1;
       continue;
     }
-    rows.push({ season, date: game.date, home: game.home, away: game.away, homePoints: game.homePoints, awayPoints: game.awayPoints, homeQuarters, awayQuarters });
+    rows.push({
+      season,
+      date: game.date,
+      home: game.home,
+      away: game.away,
+      homePoints: game.homePoints,
+      awayPoints: game.awayPoints,
+      homeQuarters,
+      awayQuarters,
+    });
   }
   return { rows, complete: !scoreboardMissed && dropped === 0 };
 }
@@ -363,7 +388,11 @@ function seasonTypeOf(holder: unknown): number | null {
  * overtime, a missing clock, or a missing score returns no state at all while
  * `inProgress` still says the game has started.
  */
-export async function nflScoreboardGame(homeAbbr: string, awayAbbr: string, kickoff: string): Promise<NflScoreboardGame | null> {
+export async function nflScoreboardGame(
+  homeAbbr: string,
+  awayAbbr: string,
+  kickoff: string,
+): Promise<NflScoreboardGame | null> {
   try {
     const body = await espnJson(`/scoreboard?dates=${easternStamp(kickoff)}`);
     return readScoreboardGame(homeAbbr, awayAbbr, body);
@@ -383,7 +412,16 @@ export function readScoreboardGame(homeAbbr: string, awayAbbr: string, body: unk
     const awaySide = sides.find((side) => String(side.team?.abbreviation ?? '').toUpperCase() === away);
     if (!homeSide || !awaySide) continue;
     const seasonType = seasonTypeOf(event) ?? seasonTypeOf(body);
-    const status = (event as { status?: { type?: { state?: unknown }; state?: unknown; period?: unknown; displayClock?: unknown } }).status;
+    const status = (
+      event as {
+        status?: {
+          type?: { state?: unknown };
+          state?: unknown;
+          period?: unknown;
+          displayClock?: unknown;
+        };
+      }
+    ).status;
     const inProgress = readStateLabel(status) === 'in';
     const state = inProgress ? readGameState(homeSide, awaySide, status) : null;
     return { seasonType, inProgress, state };
@@ -398,7 +436,11 @@ function readStateLabel(status: { type?: { state?: unknown }; state?: unknown } 
   return typeof label === 'string' ? label : '';
 }
 
-function readGameState(homeSide: ScheduleCompetitor, awaySide: ScheduleCompetitor, status: { period?: unknown; displayClock?: unknown } | undefined): PaceGameState | null {
+function readGameState(
+  homeSide: ScheduleCompetitor,
+  awaySide: ScheduleCompetitor,
+  status: { period?: unknown; displayClock?: unknown } | undefined,
+): PaceGameState | null {
   if (!status) return null;
   const quarter = typeof status.period === 'number' ? status.period : Number(status.period);
   if (!Number.isInteger(quarter) || quarter < 1 || quarter > 4) return null;

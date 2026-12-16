@@ -45,7 +45,17 @@ test('analytics queries stay inside the seeded budget', () => {
             implied_prob, market_prob, market_prob_kind, model_prob, confidence, confidence_tier, odds_bucket,
             model, kickoff, kickoff_day
           ) VALUES (?, ?, ?, ?, 'NFL', 'moneyline', 'take', ?, ?, ?, 0.62, 0.6, 'fair', 0.7, 0.9, 'ge90', 'fav', 'jev', ?, ?)`,
-          [legId, runId, sportName, sportLabel, n % 2 ? 'win' : 'loss', n % 2 ? 1 : 0, n % 2 ? 0.5 : -1, `${day}T18:00:00Z`, day],
+          [
+            legId,
+            runId,
+            sportName,
+            sportLabel,
+            n % 2 ? 'win' : 'loss',
+            n % 2 ? 1 : 0,
+            n % 2 ? 0.5 : -1,
+            `${day}T18:00:00Z`,
+            day,
+          ],
         );
       }
     }
@@ -70,7 +80,9 @@ test('analytics queries stay inside the seeded budget', () => {
     assert.ok(q3 <= 100, `Q3 ${q3}ms`);
     assert.ok(q4 <= 160, `Q4 ${q4}ms`);
     assert.ok(q5 <= 40, `Q5 ${q5}ms`);
-    const plan = explainSport(db, filter, 'football').map((row) => row.detail).join('\n');
+    const plan = explainSport(db, filter, 'football')
+      .map((row) => row.detail)
+      .join('\n');
     assert.match(plan, /alf_sport_day|alf_slice/);
     assert.doesNotMatch(plan, /SCAN analytics_leg_facts(?! USING INDEX)/);
   } finally {

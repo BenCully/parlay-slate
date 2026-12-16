@@ -17,7 +17,11 @@ type Mode = 'current' | 'day' | 'odds-replay';
 const MODE_OPTIONS: Array<{ value: Mode; title: string; hint: string }> = [
   { value: 'current', title: 'Current slate', hint: "Uses each sport's normal window." },
   { value: 'day', title: 'One Eastern day', hint: 'One Eastern day, midnight to midnight.' },
-  { value: 'odds-replay', title: 'Saved odds replay', hint: 'Reads saved prices; evidence is current — not a backtest.' },
+  {
+    value: 'odds-replay',
+    title: 'Saved odds replay',
+    hint: 'Reads saved prices; evidence is current — not a backtest.',
+  },
 ];
 
 function initialMode(value: string | null): Mode {
@@ -41,9 +45,11 @@ function leagueKey(sport: string, league: string) {
  */
 function leagueScope(selected: ReadonlySet<string>, sports: CapabilitiesDto['sports']): RunRequest['scope'] {
   if (selected.size === 0) return { type: 'all' };
-  const leagues = sports.flatMap((sport) => sport.leagues
-    .filter((league) => selected.has(leagueKey(sport.label, league.label)))
-    .map((league) => ({ sport: sport.label, league: league.label })));
+  const leagues = sports.flatMap((sport) =>
+    sport.leagues
+      .filter((league) => selected.has(leagueKey(sport.label, league.label)))
+      .map((league) => ({ sport: sport.label, league: league.label })),
+  );
   return leagues.length ? { type: 'leagues', leagues } : { type: 'all' };
 }
 
@@ -65,9 +71,10 @@ function ScopePicker({
   const groups = sports
     .map((sport) => ({
       sport,
-      leagues: sport.leagues.filter((league) => !needle
-        || sport.label.toLowerCase().includes(needle)
-        || league.label.toLowerCase().includes(needle)),
+      leagues: sport.leagues.filter(
+        (league) =>
+          !needle || sport.label.toLowerCase().includes(needle) || league.label.toLowerCase().includes(needle),
+      ),
     }))
     .filter((group) => group.leagues.length > 0);
 
@@ -106,7 +113,9 @@ function ScopePicker({
         ))}
         {groups.length === 0 ? <p className={shell.help}>No leagues match that search.</p> : null}
       </div>
-      <p className={shell.help}>{selected.size === 0 ? 'All sports' : `${selected.size} ${selected.size === 1 ? 'league' : 'leagues'} selected`}</p>
+      <p className={shell.help}>
+        {selected.size === 0 ? 'All sports' : `${selected.size} ${selected.size === 1 ? 'league' : 'leagues'} selected`}
+      </p>
     </div>
   );
 }
@@ -162,9 +171,10 @@ export function NewRunPage() {
   });
 
   const choices = caps ? visibleSources(caps, mode) : [];
-  const sourceId = choices.some((item) => item.id === source) ? source : choices[0]?.id ?? 'books';
+  const sourceId = choices.some((item) => item.id === source) ? source : (choices[0]?.id ?? 'books');
   const riskNumber = Number(risk);
-  const riskValid = caps != null && risk.trim() !== '' && Number.isInteger(riskNumber) && riskNumber >= 0 && riskNumber <= caps.riskMax;
+  const riskValid =
+    caps != null && risk.trim() !== '' && Number.isInteger(riskNumber) && riskNumber >= 0 && riskNumber <= caps.riskMax;
   const body = useMemo<RunRequest | null>(() => {
     if (!caps) return null;
     const common = {
@@ -180,11 +190,24 @@ export function NewRunPage() {
   }, [caps, mode, day, oddsDay, model, sourceId, includeProps, fresh, scopeSet, riskValid, riskNumber]);
 
   if (boot.isPending) return <Skeleton variant="form" label="Loading the run form." />;
-  if (!caps || !body) return <StateView kind="error" title="The API is disconnected." body="Start it with npm run dev:web or npm run web." action={<Button variant="ghost" onClick={() => void boot.refetch()}>Try again</Button>} />;
+  if (!caps || !body)
+    return (
+      <StateView
+        kind="error"
+        title="The API is disconnected."
+        body="Start it with npm run dev:web or npm run web."
+        action={
+          <Button variant="ghost" onClick={() => void boot.refetch()}>
+            Try again
+          </Button>
+        }
+      />
+    );
 
   const selectedModel = caps.models.find((item) => item.id === model);
   const sourceLabel = caps.sources.find((item) => item.id === sourceId)?.label ?? sourceId;
-  const scopeLabel = scopeSet.size === 0 ? 'All sports' : `${scopeSet.size} ${scopeSet.size === 1 ? 'league' : 'leagues'} selected`;
+  const scopeLabel =
+    scopeSet.size === 0 ? 'All sports' : `${scopeSet.size} ${scopeSet.size === 1 ? 'league' : 'leagues'} selected`;
   const tokenLine = model === 'tail-jev' ? 'May use Tail-Jev tokens.' : 'May use Jev tokens.';
   const activeId = caps.activeRunId ?? busyId;
 
@@ -209,15 +232,27 @@ export function NewRunPage() {
   return (
     <section>
       <h1 className={shell.pageTitle}>New run</h1>
-      <p className={shell.help}>Opening or editing this form does not spend a model call. Start analysis can use model tokens. The scope is shown before you submit.</p>
-      {activeId ? <p><ButtonLink to={`/runs/${activeId}`} variant="ghost">Attach to the active run</ButtonLink></p> : null}
-      <form className={styles.form} onSubmit={(event) => {
-        event.preventDefault();
-        if (mutation.isPending || caps.activeRunId) return;
-        setError('');
-        setBusyId(null);
-        mutation.mutate(body);
-      }}>
+      <p className={shell.help}>
+        Opening or editing this form does not spend a model call. Start analysis can use model tokens. The scope is
+        shown before you submit.
+      </p>
+      {activeId ? (
+        <p>
+          <ButtonLink to={`/runs/${activeId}`} variant="ghost">
+            Attach to the active run
+          </ButtonLink>
+        </p>
+      ) : null}
+      <form
+        className={styles.form}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (mutation.isPending || caps.activeRunId) return;
+          setError('');
+          setBusyId(null);
+          mutation.mutate(body);
+        }}
+      >
         <div className={styles.mainFields}>
           <div className={`${shell.field} ${styles.span}`}>
             <span>Mode</span>
@@ -238,52 +273,123 @@ export function NewRunPage() {
             </div>
           </div>
           {mode === 'day' ? (
-            <label className={shell.field}>Eastern day
-              <input data-glass="sunken" required type="date" aria-label="Eastern day" value={day} onChange={(event) => setDay(event.target.value)} />
+            <label className={shell.field}>
+              Eastern day
+              <input
+                data-glass="sunken"
+                required
+                type="date"
+                aria-label="Eastern day"
+                value={day}
+                onChange={(event) => setDay(event.target.value)}
+              />
             </label>
           ) : null}
           {mode === 'odds-replay' ? (
-            <label className={shell.field}>Odds save day
-              <input data-glass="sunken" required type="date" aria-label="Odds save day" value={oddsDay} onChange={(event) => setOddsDay(event.target.value)} />
+            <label className={shell.field}>
+              Odds save day
+              <input
+                data-glass="sunken"
+                required
+                type="date"
+                aria-label="Odds save day"
+                value={oddsDay}
+                onChange={(event) => setOddsDay(event.target.value)}
+              />
             </label>
           ) : null}
-          <label className={shell.field}>Model
-            <select data-glass="sunken" aria-label="Model" value={model} onChange={(event) => setModel(event.target.value as 'jev' | 'tail-jev')}>
+          <label className={shell.field}>
+            Model
+            <select
+              data-glass="sunken"
+              aria-label="Model"
+              value={model}
+              onChange={(event) => setModel(event.target.value as 'jev' | 'tail-jev')}
+            >
               {caps.models.map((item) => (
-                <option key={item.id} value={item.id}>{item.label}{item.configured ? '' : ` (missing ${item.missing.join(', ')})`}</option>
+                <option key={item.id} value={item.id}>
+                  {item.label}
+                  {item.configured ? '' : ` (missing ${item.missing.join(', ')})`}
+                </option>
               ))}
             </select>
           </label>
-          <label className={shell.field}>Source
-            <select data-glass="sunken" aria-label="Source" value={sourceId} onChange={(event) => setSource(event.target.value)}>
-              {choices.map((item) => <option key={item.id} value={item.id}>{item.label}{item.live ? '' : ' (replay only)'}</option>)}
+          <label className={shell.field}>
+            Source
+            <select
+              data-glass="sunken"
+              aria-label="Source"
+              value={sourceId}
+              onChange={(event) => setSource(event.target.value)}
+            >
+              {choices.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label}
+                  {item.live ? '' : ' (replay only)'}
+                </option>
+              ))}
             </select>
           </label>
           <ScopePicker sports={caps.sports} selected={scopeSet} onToggle={toggleLeague} />
-          <label className={shell.field}>Risk
-            <input data-glass="sunken" type="number" aria-label="Risk" min={0} max={caps.riskMax} step={1} value={risk} onChange={(event) => setRisk(event.target.value)} />
+          <label className={shell.field}>
+            Risk
+            <input
+              data-glass="sunken"
+              type="number"
+              aria-label="Risk"
+              min={0}
+              max={caps.riskMax}
+              step={1}
+              value={risk}
+              onChange={(event) => setRisk(event.target.value)}
+            />
           </label>
           <div className={`${styles.presets} ${styles.span}`}>
-            {([
-              ['conservative', RISK_PRESETS.conservative, 'Conservative'],
-              ['balanced', RISK_PRESETS.balanced, 'Balanced'],
-              ['aggressive', RISK_PRESETS.aggressive, 'Aggressive'],
-            ] as const).map(([, value, label]) => (
-              <Button key={label} variant="ghost" aria-pressed={riskValid && riskNumber === value} disabled={value > caps.riskMax} onClick={() => setRisk(String(value))}>
+            {(
+              [
+                ['conservative', RISK_PRESETS.conservative, 'Conservative'],
+                ['balanced', RISK_PRESETS.balanced, 'Balanced'],
+                ['aggressive', RISK_PRESETS.aggressive, 'Aggressive'],
+              ] as const
+            ).map(([, value, label]) => (
+              <Button
+                key={label}
+                variant="ghost"
+                aria-pressed={riskValid && riskNumber === value}
+                disabled={value > caps.riskMax}
+                onClick={() => setRisk(String(value))}
+              >
                 {label} {value}
               </Button>
             ))}
           </div>
-          {!riskValid ? <p className={`${shell.error} ${styles.span}`} role="alert">Risk must be a whole number from 0 to {caps.riskMax}.</p> : null}
+          {!riskValid ? (
+            <p className={`${shell.error} ${styles.span}`} role="alert">
+              Risk must be a whole number from 0 to {caps.riskMax}.
+            </p>
+          ) : null}
           <label className={shell.check}>
-            <input className={styles.checkInput} type="checkbox" checked={includeProps} onChange={(event) => setIncludeProps(event.target.checked)} />
+            <input
+              className={styles.checkInput}
+              type="checkbox"
+              checked={includeProps}
+              onChange={(event) => setIncludeProps(event.target.checked)}
+            />
             Include props
           </label>
           {mode === 'odds-replay' ? (
-            <p className={`${shell.help} ${styles.span}`}>Prices are the saved odds. Evidence may be current. This is not a frozen backtest. Formula 1 still reads FanDuel.</p>
+            <p className={`${shell.help} ${styles.span}`}>
+              Prices are the saved odds. Evidence may be current. This is not a frozen backtest. Formula 1 still reads
+              FanDuel.
+            </p>
           ) : (
             <label className={shell.check}>
-              <input className={styles.checkInput} type="checkbox" checked={fresh} onChange={(event) => setFresh(event.target.checked)} />
+              <input
+                className={styles.checkInput}
+                type="checkbox"
+                checked={fresh}
+                onChange={(event) => setFresh(event.target.checked)}
+              />
               Read books again
             </label>
           )}
@@ -300,13 +406,27 @@ export function NewRunPage() {
           </dl>
           <p className={shell.help}>{tokenLine}</p>
           {selectedModel && !selectedModel.configured ? (
-            <p className={styles.summaryLine}>Missing server configuration: {selectedModel.missing.join(', ')}. Values stay in .env.</p>
+            <p className={styles.summaryLine}>
+              Missing server configuration: {selectedModel.missing.join(', ')}. Values stay in .env.
+            </p>
           ) : null}
         </aside>
-        {mutation.isPending ? <p className={`${shell.help} ${styles.span}`} role="status">Starting the run.</p> : null}
-        {error ? <p className={`${shell.error} ${styles.span}`} role="alert">{error}</p> : null}
+        {mutation.isPending ? (
+          <p className={`${shell.help} ${styles.span}`} role="status">
+            Starting the run.
+          </p>
+        ) : null}
+        {error ? (
+          <p className={`${shell.error} ${styles.span}`} role="alert">
+            {error}
+          </p>
+        ) : null}
         <div className={`${shell.actions} ${styles.span}`}>
-          <Button type="submit" disabled={mutation.isPending || Boolean(caps.activeRunId) || !riskValid} aria-busy={mutation.isPending}>
+          <Button
+            type="submit"
+            disabled={mutation.isPending || Boolean(caps.activeRunId) || !riskValid}
+            aria-busy={mutation.isPending}
+          >
             {mutation.isPending ? 'Starting analysis' : 'Start analysis'}
           </Button>
         </div>

@@ -18,11 +18,16 @@ export type CatalogEntry = {
 };
 
 function leaguesOf(slate: SavedSlate) {
-  return sportsOf(slate).flatMap((sport) => sport.leagues ?? [{
-    label: sport.label,
-    games: sport.games ?? { title: sport.label, groups: [] },
-    props: sport.props ?? { title: 'Props', groups: [] },
-  }]);
+  return sportsOf(slate).flatMap(
+    (sport) =>
+      sport.leagues ?? [
+        {
+          label: sport.label,
+          games: sport.games ?? { title: sport.label, groups: [] },
+          props: sport.props ?? { title: 'Props', groups: [] },
+        },
+      ],
+  );
 }
 
 function usageFor(slate: SavedSlate) {
@@ -72,7 +77,7 @@ function mirrorCounts(slate: SavedSlate): SlateDto['counts'] {
   let noCall = 0;
   let tickets = 0;
   for (const league of leaguesOf(slate)) {
-    tickets += league.games.tickets?.length ? league.games.tickets.length : league.games.ticketGroups?.length ?? 0;
+    tickets += league.games.tickets?.length ? league.games.tickets.length : (league.games.ticketGroups?.length ?? 0);
     for (const board of [league.games, league.props]) {
       const decisions = board.decisions ?? [];
       if (!decisions.length) {
@@ -89,10 +94,18 @@ function mirrorCounts(slate: SavedSlate): SlateDto['counts'] {
       }
     }
   }
-  const isStructured = (structured > 0 && legacyRows === 0)
-    || (structured === 0 && legacyRows === 0 && slate.schemaVersion === 1);
+  const isStructured =
+    (structured > 0 && legacyRows === 0) || (structured === 0 && legacyRows === 0 && slate.schemaVersion === 1);
   if (!isStructured) {
-    return { favorites: null, take: null, lean: null, pass: null, noCall: null, tickets: null, legacy: true };
+    return {
+      favorites: null,
+      take: null,
+      lean: null,
+      pass: null,
+      noCall: null,
+      tickets: null,
+      legacy: true,
+    };
   }
   return { favorites, take, lean, pass, noCall, tickets, legacy: false };
 }
@@ -108,16 +121,18 @@ function countsFor(slate: SavedSlate, id: string): SlateDto['counts'] {
 function scopeOf(slate: SavedSlate | null) {
   if (!slate) return undefined;
   const keys = sportsOf(slate).flatMap((sport) =>
-    (sport.leagues ?? [{ label: sport.label }]).map((league) => `${sport.label}/${league.label}`));
+    (sport.leagues ?? [{ label: sport.label }]).map((league) => `${sport.label}/${league.label}`),
+  );
   return keys.length ? keys.slice(0, 24) : undefined;
 }
 
 function summaryFor(id: string, relativePath: string, slate: SavedSlate | null, invalid: boolean): RunSummaryDto {
-  const alias = relativePath.startsWith('snapshots/') && !relativePath.includes('/archive/')
-    ? relativePath.slice('snapshots/'.length).replace(/\.json$/, '')
-    : relativePath === 'runs/last-run.json'
-      ? 'last'
-      : null;
+  const alias =
+    relativePath.startsWith('snapshots/') && !relativePath.includes('/archive/')
+      ? relativePath.slice('snapshots/'.length).replace(/\.json$/, '')
+      : relativePath === 'runs/last-run.json'
+        ? 'last'
+        : null;
   const immutable = alias == null || relativePath.includes('/archive/') || relativePath.startsWith('runs/history/');
   const usage = slate ? usageFor(slate) : null;
   const counts = slate ? countsFor(slate, id) : null;
@@ -126,7 +141,7 @@ function summaryFor(id: string, relativePath: string, slate: SavedSlate | null, 
     id,
     alias,
     immutable: immutable || alias === null,
-    status: invalid ? 'failed' : slate?.status ?? 'stored',
+    status: invalid ? 'failed' : (slate?.status ?? 'stored'),
     mode: slate?.oddsDay ? 'odds-replay' : null,
     model: slate?.model ?? null,
     modelLabel: modelLabel(slate?.model),
@@ -166,7 +181,13 @@ function cacheFor(root: string) {
 }
 
 function invalidEntry(id: string, relativePath: string): CatalogEntry {
-  return { id, relativePath, savedAt: null, invalid: true, summary: summaryFor(id, relativePath, null, true) };
+  return {
+    id,
+    relativePath,
+    savedAt: null,
+    invalid: true,
+    summary: summaryFor(id, relativePath, null, true),
+  };
 }
 
 async function parseCatalogFile(root: string, relativePath: string): Promise<CatalogEntry | null> {
@@ -190,7 +211,11 @@ async function parseCatalogFile(root: string, relativePath: string): Promise<Cat
   };
 }
 
-async function loadCatalogFile(paths: DataPaths, byPath: Map<string, CachedFile>, relativePath: string): Promise<CatalogEntry | null> {
+async function loadCatalogFile(
+  paths: DataPaths,
+  byPath: Map<string, CachedFile>,
+  relativePath: string,
+): Promise<CatalogEntry | null> {
   let info: Stats;
   try {
     info = await lstat(join(paths.root, relativePath));
@@ -219,7 +244,11 @@ export async function listCatalog(paths: DataPaths): Promise<CatalogEntry[]> {
   // so a cold scan of a long history does not fan out without limit.
   const loaded: (CatalogEntry | null)[] = [];
   for (let at = 0; at < files.length; at += 32) {
-    loaded.push(...await Promise.all(files.slice(at, at + 32).map((relativePath) => loadCatalogFile(paths, byPath, relativePath))));
+    loaded.push(
+      ...(await Promise.all(
+        files.slice(at, at + 32).map((relativePath) => loadCatalogFile(paths, byPath, relativePath)),
+      )),
+    );
   }
   const current = new Set(files);
   for (const relativePath of [...byPath.keys()]) {
@@ -253,7 +282,11 @@ export async function readEntry(paths: DataPaths, entry: CatalogEntry) {
   }
 }
 
-export async function slateFor(paths: DataPaths, entry: CatalogEntry, timeZone: string | undefined): Promise<SlateDto | { error: string }> {
+export async function slateFor(
+  paths: DataPaths,
+  entry: CatalogEntry,
+  timeZone: string | undefined,
+): Promise<SlateDto | { error: string }> {
   const loaded = await readEntry(paths, entry);
   if (!loaded) return { error: 'That saved file is no longer available.' };
   if (!loaded.ok) return { error: loaded.message };
@@ -271,7 +304,10 @@ export function pageRuns(entries: CatalogEntry[], cursor: string | null, limit: 
   // The cursor is the last id on this page, so the next page starts right after it.
   // The first excluded id was the cursor itself once, which dropped one run per page.
   const next = slice[slice.length - 1];
-  return { runs: slice.map((entry) => entry.summary), nextCursor: entries.length > start + slice.length ? next?.id ?? null : null };
+  return {
+    runs: slice.map((entry) => entry.summary),
+    nextCursor: entries.length > start + slice.length ? (next?.id ?? null) : null,
+  };
 }
 
 export async function compareEntries(
@@ -280,10 +316,7 @@ export async function compareEntries(
   right: CatalogEntry,
   timeZone: string | undefined,
 ): Promise<CompareDto | { error: string }> {
-  const [a, b] = await Promise.all([
-    slateFor(paths, left, timeZone),
-    slateFor(paths, right, timeZone),
-  ]);
+  const [a, b] = await Promise.all([slateFor(paths, left, timeZone), slateFor(paths, right, timeZone)]);
   if ('error' in a) return a;
   if ('error' in b) return b;
   return compareSlates(a, b, {

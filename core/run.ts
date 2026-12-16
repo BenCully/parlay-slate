@@ -46,15 +46,30 @@ function sportWanted(scope: RunScope, sport: Sport) {
   return sport.leagues.some((league) => wanted(scope, sport.label, league.label));
 }
 
-async function runLeague(league: LeagueDef, slateDay: string | undefined, includeProps: boolean, sport: string, policy: GatePolicy): Promise<{ league: SavedLeague; built: boolean }> {
+async function runLeague(
+  league: LeagueDef,
+  slateDay: string | undefined,
+  includeProps: boolean,
+  sport: string,
+  policy: GatePolicy,
+): Promise<{ league: SavedLeague; built: boolean }> {
   throwIfStopped();
   info(league.label, { stage: 'league', sport, league: league.label });
   try {
-    const board = await buildBoard(league.source, slateDay, { includeProps, league: league.label, policy });
+    const board = await buildBoard(league.source, slateDay, {
+      includeProps,
+      league: league.label,
+      policy,
+    });
     info(`${league.label} saved.`, { stage: 'league-saved', sport, league: league.label });
     return {
       built: true,
-      league: { label: league.label, short: league.short, games: gamesOf(board), props: board.props },
+      league: {
+        label: league.label,
+        short: league.short,
+        games: gamesOf(board),
+        props: board.props,
+      },
     };
   } catch (error) {
     if (isCancelled(error)) throw error;
@@ -74,7 +89,9 @@ async function runLeague(league: LeagueDef, slateDay: string | undefined, includ
 
 function latestOddsAt(sports: SavedSport[]) {
   let latest = '';
-  const boards = sports.flatMap((sport) => sport.leagues?.map((league) => league.games) ?? (sport.games ? [sport.games] : []));
+  const boards = sports.flatMap(
+    (sport) => sport.leagues?.map((league) => league.games) ?? (sport.games ? [sport.games] : []),
+  );
   for (const board of boards) {
     const stamp = board.oddsAt;
     if (!stamp || !Number.isFinite(Date.parse(stamp))) continue;
@@ -92,7 +109,15 @@ function openedBoard(sports: SavedSport[]) {
   return undefined;
 }
 
-function currentSlate(sports: SavedSport[], options: ValidatedRunOptions, runId: string, startedAt: string, status: SavedSlate['status'], source: string, policy: GatePolicy): SavedSlate {
+function currentSlate(
+  sports: SavedSport[],
+  options: ValidatedRunOptions,
+  runId: string,
+  startedAt: string,
+  status: SavedSlate['status'],
+  source: string,
+  policy: GatePolicy,
+): SavedSlate {
   const first = openedBoard(sports);
   const oddsAt = latestOddsAt(sports);
   return {
@@ -178,7 +203,10 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
     // A cancelled run's partial save is not a checkpoint covering everything
     // built so far; give it its own stage so progress consumers do not mark
     // in-flight leagues saved.
-    info('Checkpoint saved.', { stage: status === 'cancelled' ? 'cancelled' : 'checkpoint', ...(sport ? { sport } : {}) });
+    info('Checkpoint saved.', {
+      stage: status === 'cancelled' ? 'cancelled' : 'checkpoint',
+      ...(sport ? { sport } : {}),
+    });
   };
   try {
     source = oddsSource();
@@ -191,7 +219,12 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
     resetEvidenceCaches();
     resetDecisionBreaker();
     // The replay freezes prices only; evidence is still read now (R03).
-    info(options.oddsDay ? `Decisions: ${chosen}. Odds-only replay of prices saved on ${options.oddsDay}; evidence is read now, not as of that day.` : `Decisions: ${chosen}.`, { stage: 'starting' });
+    info(
+      options.oddsDay
+        ? `Decisions: ${chosen}. Odds-only replay of prices saved on ${options.oddsDay}; evidence is read now, not as of that day.`
+        : `Decisions: ${chosen}.`,
+      { stage: 'starting' },
+    );
     const label = options.oddsDay ?? options.day ?? todayEastern();
     for (const sport of SPORTS) {
       throwIfStopped();
@@ -200,16 +233,28 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
         if (!wanted(options.scope, sport.label, sport.label)) continue;
         try {
           info(sport.label, { stage: 'league', sport: sport.label, league: sport.label });
-          const board = await buildBoard(sport.source, options.oddsDay ?? options.day, { includeProps: options.includeProps, league: sport.label, policy });
+          const board = await buildBoard(sport.source, options.oddsDay ?? options.day, {
+            includeProps: options.includeProps,
+            league: sport.label,
+            policy,
+          });
           built = true;
-          info(`${sport.label} saved.`, { stage: 'league-saved', sport: sport.label, league: sport.label });
+          info(`${sport.label} saved.`, {
+            stage: 'league-saved',
+            sport: sport.label,
+            league: sport.label,
+          });
           sports.push({ label: sport.label, games: gamesOf(board), props: board.props });
         } catch (error) {
           if (isCancelled(error)) throw error;
           failed = true;
           const safe = scrubError(error, 'This sport failed.');
           problems.push(safe);
-          problem(`${sport.label}: ${safe}`, { stage: 'league', sport: sport.label, league: sport.label });
+          problem(`${sport.label}: ${safe}`, {
+            stage: 'league',
+            sport: sport.label,
+            league: sport.label,
+          });
           sports.push({
             label: sport.label,
             games: { title: sport.label, groups: [], note: safe, availability: 'failed' },
@@ -222,7 +267,13 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
       const leagues: SavedLeague[] = [];
       for (const league of sport.leagues) {
         if (!wanted(options.scope, sport.label, league.label)) continue;
-        const result = await runLeague(league, options.oddsDay ?? options.day, options.includeProps, sport.label, policy);
+        const result = await runLeague(
+          league,
+          options.oddsDay ?? options.day,
+          options.includeProps,
+          sport.label,
+          policy,
+        );
         built = built || result.built;
         if (!result.built) {
           failed = true;
@@ -253,7 +304,12 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
     const message = 'The run was cancelled. Completed boards were kept.';
     if (built) await remember('cancelled');
     info(message, { stage: 'cancelled' });
-    return { status: 'cancelled', slate: built ? currentSlate(sports, options, context.runId, startedAt, 'cancelled', source, policy) : null, message, problems };
+    return {
+      status: 'cancelled',
+      slate: built ? currentSlate(sports, options, context.runId, startedAt, 'cancelled', source, policy) : null,
+      message,
+      problems,
+    };
   } finally {
     const evidence = takeEvidenceCapture();
     try {

@@ -59,8 +59,24 @@ function side(overrides: Partial<Side> = {}): Side {
 
 function emptyCompare(left: string, right: string): CompareDto {
   return {
-    left: { id: left, label: 'Left', model: 'jev', oddsDay: '2026-12-01', provenance: 'structured', sport: null, league: null },
-    right: { id: right, label: 'Right', model: 'jev', oddsDay: '2026-12-06', provenance: 'structured', sport: null, league: null },
+    left: {
+      id: left,
+      label: 'Left',
+      model: 'jev',
+      oddsDay: '2026-12-01',
+      provenance: 'structured',
+      sport: null,
+      league: null,
+    },
+    right: {
+      id: right,
+      label: 'Right',
+      model: 'jev',
+      oddsDay: '2026-12-06',
+      provenance: 'structured',
+      sport: null,
+      league: null,
+    },
     inputMismatch: ['The saved sports differ.'],
     agreement: { comparable: 0, agreed: 0, rate: null, reason: 'Nothing overlaps.' },
     rows: [],
@@ -76,16 +92,40 @@ function rowsCompare(left: string, right: string): CompareDto {
       state: 'comparable',
       agreed: true,
       note: 'Row note agreed.',
-      left: side({ label: 'AgreedTeam United', action: 'take', priceText: '-110', lineText: 'Over 2.5', confidence: 0.91 }),
-      right: side({ label: 'AgreedTeam United', action: 'take', priceText: '-110', lineText: 'Over 2.5', confidence: 0.91 }),
+      left: side({
+        label: 'AgreedTeam United',
+        action: 'take',
+        priceText: '-110',
+        lineText: 'Over 2.5',
+        confidence: 0.91,
+      }),
+      right: side({
+        label: 'AgreedTeam United',
+        action: 'take',
+        priceText: '-110',
+        lineText: 'Over 2.5',
+        confidence: 0.91,
+      }),
     },
     {
       key: 'incomparable-row',
       state: 'incomparable',
       agreed: false,
       note: 'Row note incomparable.',
-      left: side({ label: 'IncomparableTeam United', action: null, priceText: null, lineText: 'Stored text left', confidence: null }),
-      right: side({ label: 'IncomparableTeam United', action: null, priceText: null, lineText: 'Stored text right', confidence: null }),
+      left: side({
+        label: 'IncomparableTeam United',
+        action: null,
+        priceText: null,
+        lineText: 'Stored text left',
+        confidence: null,
+      }),
+      right: side({
+        label: 'IncomparableTeam United',
+        action: null,
+        priceText: null,
+        lineText: 'Stored text right',
+        confidence: null,
+      }),
     },
     {
       key: 'ambiguous-row',
@@ -100,7 +140,13 @@ function rowsCompare(left: string, right: string): CompareDto {
       state: 'one-missing',
       agreed: false,
       note: 'Row note one missing.',
-      left: side({ label: 'MissingTeam United', action: 'lean', priceText: '-105', lineText: 'Over 3.5', confidence: 0.66 }),
+      left: side({
+        label: 'MissingTeam United',
+        action: 'lean',
+        priceText: '-105',
+        lineText: 'Over 3.5',
+        confidence: 0.66,
+      }),
       right: null,
     },
     {
@@ -108,29 +154,75 @@ function rowsCompare(left: string, right: string): CompareDto {
       state: 'comparable',
       agreed: false,
       note: 'Row note disagreed.',
-      left: side({ label: 'DisagreeTeam United', action: 'take', lineText: 'Spread 3.5', confidence: 0.82 }),
-      right: side({ label: 'DisagreeTeam United', action: 'lean', lineText: 'Spread 3.5', confidence: 0.77 }),
+      left: side({
+        label: 'DisagreeTeam United',
+        action: 'take',
+        lineText: 'Spread 3.5',
+        confidence: 0.82,
+      }),
+      right: side({
+        label: 'DisagreeTeam United',
+        action: 'lean',
+        lineText: 'Spread 3.5',
+        confidence: 0.77,
+      }),
     },
     {
       key: 'different-line-row',
       state: 'different-line',
       agreed: false,
       note: 'Row note different line.',
-      left: side({ label: 'LineTeam United', priceText: '-111', lineText: 'Total 44.5', confidence: 0.84 }),
-      right: side({ label: 'LineTeam United', priceText: '-122', lineText: 'Total 45.5', confidence: 0.84 }),
+      left: side({
+        label: 'LineTeam United',
+        priceText: '-111',
+        lineText: 'Total 44.5',
+        confidence: 0.84,
+      }),
+      right: side({
+        label: 'LineTeam United',
+        priceText: '-122',
+        lineText: 'Total 45.5',
+        confidence: 0.84,
+      }),
     },
     {
       key: 'different-evidence-row',
       state: 'different-evidence',
       agreed: false,
       note: 'Row note different evidence.',
-      left: side({ label: 'EvidenceTeam United', priceText: '-115', lineText: 'Moneyline', confidence: null }),
-      right: side({ label: 'EvidenceTeam United', priceText: '-115', lineText: 'Moneyline', confidence: 0.88 }),
+      left: side({
+        label: 'EvidenceTeam United',
+        priceText: '-115',
+        lineText: 'Moneyline',
+        confidence: null,
+      }),
+      right: side({
+        label: 'EvidenceTeam United',
+        priceText: '-115',
+        lineText: 'Moneyline',
+        confidence: 0.88,
+      }),
     },
   ];
   return {
-    left: { id: left, label: 'Left', model: 'jev', oddsDay: '2026-12-01', provenance: 'structured', sport: null, league: null },
-    right: { id: right, label: 'Right', model: 'jev', oddsDay: '2026-12-01', provenance: 'structured', sport: null, league: null },
+    left: {
+      id: left,
+      label: 'Left',
+      model: 'jev',
+      oddsDay: '2026-12-01',
+      provenance: 'structured',
+      sport: null,
+      league: null,
+    },
+    right: {
+      id: right,
+      label: 'Right',
+      model: 'jev',
+      oddsDay: '2026-12-01',
+      provenance: 'structured',
+      sport: null,
+      league: null,
+    },
     inputMismatch: [],
     agreement: { comparable: 2, agreed: 1, rate: 0.5, reason: null },
     rows: rows as unknown as CompareDto['rows'],
@@ -320,8 +412,16 @@ describe('ComparePage', () => {
     api.runs.mockResolvedValue({
       runs: [
         summary(left),
-        summary(right, { modelLabel: 'Tail-Jev', savedAt: '2026-12-02T12:00:00Z', oddsDay: '2026-12-02' }),
-        summary(saved, { modelLabel: null, savedAt: '2026-12-03T12:00:00Z', oddsDay: '2026-12-03' }),
+        summary(right, {
+          modelLabel: 'Tail-Jev',
+          savedAt: '2026-12-02T12:00:00Z',
+          oddsDay: '2026-12-02',
+        }),
+        summary(saved, {
+          modelLabel: null,
+          savedAt: '2026-12-03T12:00:00Z',
+          oddsDay: '2026-12-03',
+        }),
       ],
       nextCursor: null,
     });
@@ -375,13 +475,23 @@ describe('diffSideTokens', () => {
   });
 
   it('flags action and price as whole tokens', () => {
-    const diff = diffSideTokens(side({ action: 'take', priceText: '-110' }), side({ action: 'lean', priceText: '-125' }));
+    const diff = diffSideTokens(
+      side({ action: 'take', priceText: '-110' }),
+      side({ action: 'lean', priceText: '-125' }),
+    );
     expect(diff.action).toBe(true);
     expect(diff.priceText).toBe(true);
   });
 
   it('skips the diff when a side is missing', () => {
     const diff = diffSideTokens(side({ action: 'take' }), null);
-    expect(diff).toEqual({ action: false, priceText: false, confidence: false, lineText: false, linePrefix: false, lineNumber: false });
+    expect(diff).toEqual({
+      action: false,
+      priceText: false,
+      confidence: false,
+      lineText: false,
+      linePrefix: false,
+      lineNumber: false,
+    });
   });
 });

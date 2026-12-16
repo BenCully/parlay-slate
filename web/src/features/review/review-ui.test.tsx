@@ -43,14 +43,16 @@ function critiqueFixture(): ReviewRunDto['critiques'][number] {
       summary: 'One idea.',
       key_misses: [],
       what_worked: [],
-      concrete_adjustments: [{
-        title: 'Move the verify gate',
-        detail: 'Do not.',
-        target_area: 'gates',
-        scope: {},
-        expected_effect: 'None from here.',
-        testable_rule: null,
-      }],
+      concrete_adjustments: [
+        {
+          title: 'Move the verify gate',
+          detail: 'Do not.',
+          target_area: 'gates',
+          scope: {},
+          expected_effect: 'None from here.',
+          testable_rule: null,
+        },
+      ],
       prompt_or_filter_diff_suggestion: null,
       variance_vs_process: 'mixed',
       confidence_note: 'Not a win probability.',
@@ -67,15 +69,26 @@ describe('Review controls', () => {
 
   it('requires a note, moves the radios, and returns focus', async () => {
     const user = userEvent.setup();
-    HTMLDialogElement.prototype.showModal = function showModal() { this.open = true; };
-    HTMLDialogElement.prototype.close = function close() { this.open = false; };
+    HTMLDialogElement.prototype.showModal = function showModal() {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function close() {
+      this.open = false;
+    };
     const trigger = document.createElement('button');
     trigger.textContent = 'Set result';
     document.body.append(trigger);
     trigger.focus();
     const view = render(
       <MotionProvider>
-        <OutcomeDialog open team="Coastal Ravens" autoResult="loss" returnFocus={trigger} onClose={() => undefined} onSave={() => undefined} />
+        <OutcomeDialog
+          open
+          team="Coastal Ravens"
+          autoResult="loss"
+          returnFocus={trigger}
+          onClose={() => undefined}
+          onSave={() => undefined}
+        />
       </MotionProvider>,
     );
     expect(screen.getByRole('radio', { name: 'Loss' })).toBeTruthy();
@@ -86,7 +99,14 @@ describe('Review controls', () => {
     expect((screen.getByRole('radio', { name: 'Push' }) as HTMLInputElement).checked).toBe(true);
     view.rerender(
       <MotionProvider>
-        <OutcomeDialog open={false} team="Coastal Ravens" autoResult="loss" returnFocus={trigger} onClose={() => undefined} onSave={() => undefined} />
+        <OutcomeDialog
+          open={false}
+          team="Coastal Ravens"
+          autoResult="loss"
+          returnFocus={trigger}
+          onClose={() => undefined}
+          onSave={() => undefined}
+        />
       </MotionProvider>,
     );
     expect(document.activeElement).toBe(trigger);
@@ -94,11 +114,21 @@ describe('Review controls', () => {
   });
 
   it('points the dialog aria-labelledby at the rendered title', () => {
-    HTMLDialogElement.prototype.showModal = function showModal() { this.open = true; };
-    HTMLDialogElement.prototype.close = function close() { this.open = false; };
+    HTMLDialogElement.prototype.showModal = function showModal() {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function close() {
+      this.open = false;
+    };
     render(
       <MotionProvider>
-        <OutcomeDialog open team="Coastal Ravens" autoResult="loss" onClose={() => undefined} onSave={() => undefined} />
+        <OutcomeDialog
+          open
+          team="Coastal Ravens"
+          autoResult="loss"
+          onClose={() => undefined}
+          onSave={() => undefined}
+        />
       </MotionProvider>,
     );
     const dialog = screen.getByRole('dialog');
@@ -109,28 +139,32 @@ describe('Review controls', () => {
 
   it('locks gate suggestions', () => {
     render(
-      <MotionProvider><PostmortemPanel
-        layerA={null}
-        critiques={[critiqueFixture()]}
-        busy={false}
-        message=""
-        onGenerate={() => undefined}
-        onTrack={() => undefined}
-      /></MotionProvider>,
+      <MotionProvider>
+        <PostmortemPanel
+          layerA={null}
+          critiques={[critiqueFixture()]}
+          busy={false}
+          message=""
+          onGenerate={() => undefined}
+          onTrack={() => undefined}
+        />
+      </MotionProvider>,
     );
     expect(screen.getByText(/Gate changes need Ben and are never applied from here/)).toBeTruthy();
   });
 
   it('disables Jev and Tail-Jev while a critique is running', () => {
     render(
-      <MotionProvider><PostmortemPanel
-        layerA={null}
-        critiques={[]}
-        busy
-        message=""
-        onGenerate={() => undefined}
-        onTrack={() => undefined}
-      /></MotionProvider>,
+      <MotionProvider>
+        <PostmortemPanel
+          layerA={null}
+          critiques={[]}
+          busy
+          message=""
+          onGenerate={() => undefined}
+          onTrack={() => undefined}
+        />
+      </MotionProvider>,
     );
     const jev = screen.getByRole('button', { name: 'Jev · Uses tokens' });
     const tail = screen.getByRole('button', { name: 'Tail-Jev · Uses tokens' });
@@ -145,39 +179,76 @@ describe('Review controls', () => {
     const user = userEvent.setup();
     const onSaveReview = vi.fn();
     render(
-      <MotionProvider><PostmortemPanel
-        layerA={null}
-        critiques={[critiqueFixture()]}
-        busy={false}
-        message=""
-        onGenerate={() => undefined}
-        onTrack={() => undefined}
-        onSaveReview={onSaveReview}
-      /></MotionProvider>,
+      <MotionProvider>
+        <PostmortemPanel
+          layerA={null}
+          critiques={[critiqueFixture()]}
+          busy={false}
+          message=""
+          onGenerate={() => undefined}
+          onTrack={() => undefined}
+          onSaveReview={onSaveReview}
+        />
+      </MotionProvider>,
     );
     await user.selectOptions(screen.getByLabelText('Rating'), '4');
     await user.type(screen.getByLabelText('Review notes'), 'Checked the numbers.');
     await user.click(screen.getByRole('button', { name: 'Save review' }));
-    expect(onSaveReview).toHaveBeenCalledWith('pm_aaaaaaaaaaaaaaaa', { humanNotes: 'Checked the numbers.', humanRating: 4 });
+    expect(onSaveReview).toHaveBeenCalledWith('pm_aaaaaaaaaaaaaaaa', {
+      humanNotes: 'Checked the numbers.',
+      humanRating: 4,
+    });
   });
 
   it('disables Mark validated until the what-if passes', () => {
-    render(<LessonCard lesson={{ title: 'Skip heavy favorites', body: 'Watch the price.', status: 'open', category: 'calibration', validatable: false, validateReason: 'Needs a what-if on at least 20 legs and a holdout that still helps.' }} />);
+    render(
+      <LessonCard
+        lesson={{
+          title: 'Skip heavy favorites',
+          body: 'Watch the price.',
+          status: 'open',
+          category: 'calibration',
+          validatable: false,
+          validateReason: 'Needs a what-if on at least 20 legs and a holdout that still helps.',
+        }}
+      />,
+    );
     expect((screen.getByRole('button', { name: 'Mark validated' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText(/at least 20 legs/)).toBeTruthy();
   });
 
   it('disables Mark validated without a holdout date and shows the hint', () => {
-    render(<LessonCard lesson={{ title: 'Skip heavy favorites', body: 'Watch the price.', status: 'open', category: 'calibration', validatable: true, validateReason: null, lessonId: 'les_aaaaaaaaaaaaaaaa' }} />);
+    render(
+      <LessonCard
+        lesson={{
+          title: 'Skip heavy favorites',
+          body: 'Watch the price.',
+          status: 'open',
+          category: 'calibration',
+          validatable: true,
+          validateReason: null,
+          lessonId: 'les_aaaaaaaaaaaaaaaa',
+        }}
+      />,
+    );
     const button = screen.getByRole('button', { name: 'Mark validated' });
     expect((button as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText('Enter a holdout date to validate.')).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Holdout date for Skip heavy favorites'), { target: { value: '2026-01-15' } });
+    fireEvent.change(screen.getByLabelText('Holdout date for Skip heavy favorites'), {
+      target: { value: '2026-01-15' },
+    });
     expect((button as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('renders lesson scope, evidence, validation, and run links', () => {
-    const score = (hitRate: number) => ({ hitRate, netUnits: 1, roi: 0.1, brierModel: 0.25, wins: 5, losses: 5 });
+    const score = (hitRate: number) => ({
+      hitRate,
+      netUnits: 1,
+      roi: 0.1,
+      brierModel: 0.25,
+      wins: 5,
+      losses: 5,
+    });
     render(
       <MemoryRouter>
         <LessonCard
@@ -197,7 +268,13 @@ describe('Review controls', () => {
               nAffected: 20,
               parlaysBefore: { wins: 0, losses: 0 },
               parlaysAfter: { wins: 0, losses: 0 },
-              holdout: { before: score(0.4), after: score(0.55), helped: true, affected: 25, decided: 12 },
+              holdout: {
+                before: score(0.4),
+                after: score(0.55),
+                helped: true,
+                affected: 25,
+                decided: 12,
+              },
             },
             appliedRef: 'commit abc',
             origin: 'human',
@@ -212,7 +289,9 @@ describe('Review controls', () => {
     expect(screen.getByText(/holdout helped · 25 affected, 12 decided/)).toBeTruthy();
     expect(screen.getByText('Applied: commit abc')).toBeTruthy();
     expect(screen.getByText('Origin: human')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }).getAttribute('href')).toBe('/review/runs/run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+    expect(screen.getByRole('link', { name: 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }).getAttribute('href')).toBe(
+      '/review/runs/run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    );
   });
 
   it('patches a lesson status and carries the applied reference', async () => {
@@ -221,7 +300,15 @@ describe('Review controls', () => {
     render(
       <MemoryRouter>
         <LessonCard
-          lesson={{ title: 'Skip heavy favorites', body: 'Watch the price.', status: 'open', category: 'calibration', validatable: false, validateReason: null, lessonId: 'les_aaaaaaaaaaaaaaaa' }}
+          lesson={{
+            title: 'Skip heavy favorites',
+            body: 'Watch the price.',
+            status: 'open',
+            category: 'calibration',
+            validatable: false,
+            validateReason: null,
+            lessonId: 'les_aaaaaaaaaaaaaaaa',
+          }}
           onPatch={onPatch}
         />
       </MemoryRouter>,
@@ -229,7 +316,10 @@ describe('Review controls', () => {
     await user.selectOptions(screen.getByLabelText('Status'), 'applied');
     await user.type(screen.getByLabelText('Applied reference'), 'PR 12');
     await user.click(screen.getByRole('button', { name: 'Save status' }));
-    expect(onPatch).toHaveBeenCalledWith('les_aaaaaaaaaaaaaaaa', { status: 'applied', appliedRef: 'PR 12' });
+    expect(onPatch).toHaveBeenCalledWith('les_aaaaaaaaaaaaaaaa', {
+      status: 'applied',
+      appliedRef: 'PR 12',
+    });
   });
 
   it('writes from, to, model, and sport into the URL', async () => {
@@ -241,7 +331,15 @@ describe('Review controls', () => {
     render(
       <MemoryRouter initialEntries={['/review?view=runs']}>
         <Routes>
-          <Route path="/review" element={<><ReviewRunFilters /><Probe /></>} />
+          <Route
+            path="/review"
+            element={
+              <>
+                <ReviewRunFilters />
+                <Probe />
+              </>
+            }
+          />
         </Routes>
       </MemoryRouter>,
     );
@@ -260,7 +358,15 @@ describe('Review controls', () => {
     render(
       <MemoryRouter initialEntries={['/review?view=runs']}>
         <Routes>
-          <Route path="/review" element={<><ReviewRunFilters /><Probe /></>} />
+          <Route
+            path="/review"
+            element={
+              <>
+                <ReviewRunFilters />
+                <Probe />
+              </>
+            }
+          />
         </Routes>
       </MemoryRouter>,
     );
@@ -270,8 +376,12 @@ describe('Review controls', () => {
 });
 
 function renderWhatIf() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
   return render(<WhatIfExplorer />, { wrapper });
 }
 
@@ -294,14 +404,27 @@ describe('WhatIfExplorer', () => {
 
   it('runs the rule and renders before and after', async () => {
     const user = userEvent.setup();
-    const score = (hitRate: number, wins: number, losses: number) => ({ hitRate, netUnits: 1, roi: 0.1, brierModel: 0.25, wins, losses });
+    const score = (hitRate: number, wins: number, losses: number) => ({
+      hitRate,
+      netUnits: 1,
+      roi: 0.1,
+      brierModel: 0.25,
+      wins,
+      losses,
+    });
     reviewWhatIf.mockResolvedValue({
       before: score(0.5, 10, 10),
       after: score(0.55, 11, 9),
       nAffected: 3,
       parlaysBefore: { wins: 1, losses: 2 },
       parlaysAfter: { wins: 2, losses: 1 },
-      holdout: { before: score(0.4, 4, 6), after: score(0.6, 6, 4), helped: true, affected: 25, decided: 12 },
+      holdout: {
+        before: score(0.4, 4, 6),
+        after: score(0.6, 6, 4),
+        helped: true,
+        affected: 25,
+        decided: 12,
+      },
     });
     renderWhatIf();
     await user.click(screen.getByRole('button', { name: 'Run what-if' }));

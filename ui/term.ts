@@ -88,7 +88,9 @@ export function takeEvents(input: Buffer): { pending: Buffer; events: InputEvent
     if (pending[1] === 0x5b && pending[2] === 0x4d) {
       if (pending.length < 6) break;
       const button = (pending[3] ?? 0) - 32;
-      events.push(mouseEvent(button, (pending[4] ?? 0) - 32, (pending[5] ?? 0) - 32, (button & 3) === 3 && (button & 64) === 0));
+      events.push(
+        mouseEvent(button, (pending[4] ?? 0) - 32, (pending[5] ?? 0) - 32, (button & 3) === 3 && (button & 64) === 0),
+      );
       pending = pending.subarray(6);
       continue;
     }

@@ -35,11 +35,23 @@ export function noMotion(env: NodeJS.ProcessEnv = envSnapshot()) {
   return value != null && value !== '' && value !== '0';
 }
 
-export function planSplash(input: { noSplash: boolean; noAnim: boolean; noColor: boolean; columns: number; rows: number }) {
+export function planSplash(input: {
+  noSplash: boolean;
+  noAnim: boolean;
+  noColor: boolean;
+  columns: number;
+  rows: number;
+}) {
   if (input.noSplash) return { kind: 'skip' as const };
   const logo = pickLogo(input.columns, input.rows);
   if (input.noAnim || !logo.animate) return { kind: 'static' as const, ms: SPLASH_MS, lines: logo.lines };
-  return { kind: 'wipe' as const, revealMs: REVEAL_MS, holdMs: HOLD_MS, lines: logo.lines, bold: !input.noColor };
+  return {
+    kind: 'wipe' as const,
+    revealMs: REVEAL_MS,
+    holdMs: HOLD_MS,
+    lines: logo.lines,
+    bold: !input.noColor,
+  };
 }
 
 export function createSplashPlayer(input: { lines: string[]; animate: boolean; bold: boolean }) {
@@ -56,7 +68,10 @@ export function createSplashPlayer(input: { lines: string[]; animate: boolean; b
       if (elapsed >= SPLASH_MS) return { done: true, lines: input.lines, hint: 'press any key' };
       if (!input.animate || elapsed >= REVEAL_MS) return { done: false, lines: input.lines, hint: 'press any key' };
       const width = input.lines[0]?.length ?? 0;
-      return { done: false, lines: sliceLogo(input.lines, visibleColumns(elapsed / REVEAL_MS, width), input.bold) };
+      return {
+        done: false,
+        lines: sliceLogo(input.lines, visibleColumns(elapsed / REVEAL_MS, width), input.bold),
+      };
     },
   };
 }
@@ -71,9 +86,10 @@ function paintFrame(elapsed: number, noAnim: boolean, noColor: boolean) {
   const logo = pickLogo(columns, rows);
   const animate = logo.animate && !noAnim;
   const hint = !animate || elapsed >= REVEAL_MS;
-  const lines = animate && elapsed < REVEAL_MS
-    ? sliceLogo(logo.lines, visibleColumns(elapsed / REVEAL_MS, logo.lines[0]?.length ?? 0), !noColor)
-    : logo.lines;
+  const lines =
+    animate && elapsed < REVEAL_MS
+      ? sliceLogo(logo.lines, visibleColumns(elapsed / REVEAL_MS, logo.lines[0]?.length ?? 0), !noColor)
+      : logo.lines;
   const origin = splashOrigin(columns, rows, Math.max(...logo.lines.map((line) => line.length)), lines.length);
   let out = '';
   for (const [index, line] of lines.entries()) out += `\x1b[${origin.top + index};${origin.left}H${line}`;
@@ -91,42 +107,45 @@ export function playSplash(): Promise<'done' | 'interrupt'> {
   const noAnim = noMotion();
   const noColor = envRaw('NO_COLOR') !== undefined;
   let interrupted = false;
-  return withAltScreen((session) => {
-    const started = performance.now();
-    let timer: NodeJS.Timeout | undefined;
-    const finish = () => {
-      if (timer) clearTimeout(timer);
-      timer = undefined;
-      session.restore({ leaveAlt: false });
-    };
-    const tick = () => {
-      if (session.closed) return;
-      const elapsed = performance.now() - started;
-      if (elapsed >= SPLASH_MS) {
-        finish();
-        return;
-      }
-      paintFrame(elapsed, noAnim, noColor);
-      timer = setTimeout(tick, FRAME_MS);
-    };
-    timer = setTimeout(tick, FRAME_MS);
-    return {
-      draw() {
-        if (!session.closed) paintFrame(performance.now() - started, noAnim, noColor);
-      },
-      onKey(key) {
-        if (splashKeyAction(key) === 'interrupt') {
-          interrupted = true;
-          if (timer) clearTimeout(timer);
-          timer = undefined;
-          session.restore();
+  return withAltScreen(
+    (session) => {
+      const started = performance.now();
+      let timer: NodeJS.Timeout | undefined;
+      const finish = () => {
+        if (timer) clearTimeout(timer);
+        timer = undefined;
+        session.restore({ leaveAlt: false });
+      };
+      const tick = () => {
+        if (session.closed) return;
+        const elapsed = performance.now() - started;
+        if (elapsed >= SPLASH_MS) {
+          finish();
           return;
         }
-        finish();
-      },
-      onMouse(mouse) {
-        if (leftClick(mouse)) finish();
-      },
-    };
-  }, { color: !noColor }).then(() => (interrupted ? 'interrupt' : 'done'));
+        paintFrame(elapsed, noAnim, noColor);
+        timer = setTimeout(tick, FRAME_MS);
+      };
+      timer = setTimeout(tick, FRAME_MS);
+      return {
+        draw() {
+          if (!session.closed) paintFrame(performance.now() - started, noAnim, noColor);
+        },
+        onKey(key) {
+          if (splashKeyAction(key) === 'interrupt') {
+            interrupted = true;
+            if (timer) clearTimeout(timer);
+            timer = undefined;
+            session.restore();
+            return;
+          }
+          finish();
+        },
+        onMouse(mouse) {
+          if (leftClick(mouse)) finish();
+        },
+      };
+    },
+    { color: !noColor },
+  ).then(() => (interrupted ? 'interrupt' : 'done'));
 }

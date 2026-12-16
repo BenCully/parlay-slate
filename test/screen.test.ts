@@ -23,7 +23,12 @@ function childEnv(): Record<string, string> {
   return env;
 }
 
-function terminalOptions(program: string[], cols: number, rows: number, env: Record<string, string> = {}): CreateTerminalOptions {
+function terminalOptions(
+  program: string[],
+  cols: number,
+  rows: number,
+  env: Record<string, string> = {},
+): CreateTerminalOptions {
   return {
     backend,
     cols,
@@ -190,17 +195,17 @@ test('ctrl-c during the splash exits', limit, async () => {
     "child.on('exit', (code) => { writeFileSync(process.env.PARLAY_EXIT_FILE ?? '', String(code)); process.exit(0); });",
   ].join('\n');
   try {
-    await withTerminal(terminalOptions(
-      [process.execPath, '--input-type=module', '-e', wrapper],
-      100,
-      30,
-      { PARLAY_EXIT_FILE: exitFile },
-    ), async (terminal) => {
-      await terminal.getByText('press any key').expect();
-      assert.equal((await terminal.text()).includes('Start slate'), false);
-      await terminal.write('\x03');
-      await terminal.waitExit();
-    });
+    await withTerminal(
+      terminalOptions([process.execPath, '--input-type=module', '-e', wrapper], 100, 30, {
+        PARLAY_EXIT_FILE: exitFile,
+      }),
+      async (terminal) => {
+        await terminal.getByText('press any key').expect();
+        assert.equal((await terminal.text()).includes('Start slate'), false);
+        await terminal.write('\x03');
+        await terminal.waitExit();
+      },
+    );
     assert.equal(await readFile(exitFile, 'utf8'), '130');
   } finally {
     await rm(exitFile, { force: true });

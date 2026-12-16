@@ -59,7 +59,7 @@ async function fetchJwks(issuer: string): Promise<CognitoJwk[]> {
     signal: AbortSignal.timeout(5_000),
   });
   if (!response.ok) return [];
-  const body = await response.json() as { keys?: CognitoJwk[] };
+  const body = (await response.json()) as { keys?: CognitoJwk[] };
   const keys = Array.isArray(body.keys) ? body.keys : [];
   keysCache.set(issuer, { keys, at: Date.now() });
   return keys;

@@ -20,7 +20,7 @@ async function filesUnder(dir: string): Promise<string[]> {
   for (const entry of entries) {
     if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue;
     const path = join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...await filesUnder(path));
+    if (entry.isDirectory()) out.push(...(await filesUnder(path)));
     else if (/\.(ts|tsx)$/.test(entry.name) && !entry.name.includes('.test.')) out.push(path);
   }
   return out;
@@ -46,7 +46,11 @@ test('G4 risk environment variables are read only by core/risk-env.ts', async ()
     for (const file of await filesUnder(join(root, dir))) {
       if (file.endsWith('/risk-env.ts')) continue;
       const text = await readFile(file, 'utf8');
-      assert.equal(text.includes('PARLAY_RISK_DEFAULT') || text.includes('PARLAY_RISK_MAX'), false, relative(root, file));
+      assert.equal(
+        text.includes('PARLAY_RISK_DEFAULT') || text.includes('PARLAY_RISK_MAX'),
+        false,
+        relative(root, file),
+      );
     }
   }
 });
@@ -56,8 +60,22 @@ test('G3 gate constants are not hard-coded outside shared/risk.ts', async () => 
     .split('\n')
     .map((line) => line.trim())
     .filter((line) => line && !line.startsWith('#'));
-  const dirs = ['slate', 'props', 'decisions', 'core', 'scripts', 'server', 'ui', 'web/src', 'review', 'odds', 'intelligence', 'shared'];
-  const pattern = /minConfidence:\s*0\.8\b|const (MIN_IMPLIED|VERIFY_MIN|RERANK_MIN|RERANK_TOP_K|PROP_MIN_SAMPLE_GAMES)\b|\b(minImplied|rerankMin|verifyMin|favoriteMin|propMinSampleGames)\s*:\s*0\.(?:5|6|7|8|9)\b|< 0\.8\b|>= 0\.6\b|topK:\s*8\b/;
+  const dirs = [
+    'slate',
+    'props',
+    'decisions',
+    'core',
+    'scripts',
+    'server',
+    'ui',
+    'web/src',
+    'review',
+    'odds',
+    'intelligence',
+    'shared',
+  ];
+  const pattern =
+    /minConfidence:\s*0\.8\b|const (MIN_IMPLIED|VERIFY_MIN|RERANK_MIN|RERANK_TOP_K|PROP_MIN_SAMPLE_GAMES)\b|\b(minImplied|rerankMin|verifyMin|favoriteMin|propMinSampleGames)\s*:\s*0\.(?:5|6|7|8|9)\b|< 0\.8\b|>= 0\.6\b|topK:\s*8\b/;
   const hits: string[] = [];
   for (const dir of dirs) {
     for (const file of await filesUnder(join(root, dir))) {
@@ -66,7 +84,9 @@ test('G3 gate constants are not hard-coded outside shared/risk.ts', async () => 
       lines.forEach((line, index) => {
         if (!pattern.test(line)) return;
         const rel = relative(root, file);
-        const allowed = allow.some((row) => row.startsWith(`${rel}:`) && line.includes(row.slice(rel.length + 1).trim()));
+        const allowed = allow.some(
+          (row) => row.startsWith(`${rel}:`) && line.includes(row.slice(rel.length + 1).trim()),
+        );
         if (!allowed) hits.push(`${rel}:${index + 1}: ${line.trim()}`);
       });
     }
@@ -78,12 +98,20 @@ test('G7 intelligence stays on the legacy 0.80 take bar', () => {
   assert.equal(LEGACY_POLICY.verifyMin, 0.8);
   const take = judgementFrom({
     answers: {
-      verdict: { type: 'choice', choice: 'supported', probabilities: { supported: 0.8, contradicted: 0.1, unsupported: 0.1 } },
+      verdict: {
+        type: 'choice',
+        choice: 'supported',
+        probabilities: { supported: 0.8, contradicted: 0.1, unsupported: 0.1 },
+      },
     },
   } as never);
   const lean = judgementFrom({
     answers: {
-      verdict: { type: 'choice', choice: 'supported', probabilities: { supported: 0.799, contradicted: 0.101, unsupported: 0.1 } },
+      verdict: {
+        type: 'choice',
+        choice: 'supported',
+        probabilities: { supported: 0.799, contradicted: 0.101, unsupported: 0.1 },
+      },
     },
   } as never);
   assert.equal(take.grade, 'take');
@@ -95,15 +123,18 @@ test('G5 recorded gates match the policy', async () => {
   const paths = resolveDataPaths(dir);
   const runId = `run_${'a'.repeat(32)}`;
   try {
-    await runFake({
-      mode: 'current',
-      model: 'jev',
-      source: 'books',
-      scope: { type: 'all' },
-      includeProps: true,
-      fresh: false,
-      risk: 90,
-    }, { paths, runId, signal: new AbortController().signal });
+    await runFake(
+      {
+        mode: 'current',
+        model: 'jev',
+        source: 'books',
+        scope: { type: 'all' },
+        includeProps: true,
+        fresh: false,
+        risk: 90,
+      },
+      { paths, runId, signal: new AbortController().signal },
+    );
     const policy = resolveRiskPolicy(90);
     const saved = JSON.parse(await readFile(paths.lastRun, 'utf8')) as {
       risk: { level: number; policyVersion: string; gates: Record<string, unknown> };
@@ -173,45 +204,83 @@ test('G5 executeSlate records riskBlockOf on the slate, manifest, and decision g
   resetDecisionBreaker();
   try {
     const key = oddsRequestKey(url);
-    await writeFile(join(dir, `${key.hash}.json`), `${JSON.stringify({
-      savedAt: new Date().toISOString(),
-      remaining: null,
-      request: key.request,
-      source: 'the-odds-api',
-      body: [{
-        id: 'exec-game',
-        commence_time: commence,
-        home_team: 'ExecuteHome',
-        away_team: 'ExecuteAway',
-        bookmakers: [{
-          key: 'fanduel',
-          markets: [
-            { key: 'h2h', outcomes: [{ name: 'ExecuteHome', price: -300 }, { name: 'ExecuteAway', price: 240 }] },
-            { key: 'spreads', outcomes: [{ name: 'ExecuteHome', price: -110, point: -6.5 }, { name: 'ExecuteAway', price: -110, point: 6.5 }] },
-            { key: 'totals', outcomes: [{ name: 'Over', price: -110, point: 44.5 }, { name: 'Under', price: -115, point: 44.5 }] },
-          ],
-        }],
-      }],
-    })}\n`);
+    await writeFile(
+      join(dir, `${key.hash}.json`),
+      `${JSON.stringify({
+        savedAt: new Date().toISOString(),
+        remaining: null,
+        request: key.request,
+        source: 'the-odds-api',
+        body: [
+          {
+            id: 'exec-game',
+            commence_time: commence,
+            home_team: 'ExecuteHome',
+            away_team: 'ExecuteAway',
+            bookmakers: [
+              {
+                key: 'fanduel',
+                markets: [
+                  {
+                    key: 'h2h',
+                    outcomes: [
+                      { name: 'ExecuteHome', price: -300 },
+                      { name: 'ExecuteAway', price: 240 },
+                    ],
+                  },
+                  {
+                    key: 'spreads',
+                    outcomes: [
+                      { name: 'ExecuteHome', price: -110, point: -6.5 },
+                      { name: 'ExecuteAway', price: -110, point: 6.5 },
+                    ],
+                  },
+                  {
+                    key: 'totals',
+                    outcomes: [
+                      { name: 'Over', price: -110, point: 44.5 },
+                      { name: 'Under', price: -115, point: 44.5 },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      })}\n`,
+    );
     globalThis.fetch = async (input, init) => {
       const urlText = String(input);
-      const body = JSON.parse(String(init?.body ?? '{}')) as { state?: { item?: string; claim?: string }; questions?: { answer?: { type?: string } } };
+      const body = JSON.parse(String(init?.body ?? '{}')) as {
+        state?: { item?: string; claim?: string };
+        questions?: { answer?: { type?: string } };
+      };
       if (urlText.includes('stub') && body.questions?.answer?.type) {
         if (body.questions.answer.type === 'noul') return Response.json({ answers: { answer: { noul: 0.99 } } });
-        return Response.json({ answers: { answer: { choice: 'supported', probabilities: { supported: 0.85, contradicted: 0.1, unsupported: 0.05 } } } });
+        return Response.json({
+          answers: {
+            answer: {
+              choice: 'supported',
+              probabilities: { supported: 0.85, contradicted: 0.1, unsupported: 0.05 },
+            },
+          },
+        });
       }
       return new Response('', { status: 404 });
     };
-    const outcome = await executeSlate({
-      mode: 'day',
-      day,
-      model: 'tail-jev',
-      source: 'the-odds-api',
-      scope: { type: 'leagues', leagues: [{ sport: 'Football', league: 'NFL' }] },
-      includeProps: false,
-      fresh: false,
-      risk: 90,
-    }, { paths, runId, signal: new AbortController().signal });
+    const outcome = await executeSlate(
+      {
+        mode: 'day',
+        day,
+        model: 'tail-jev',
+        source: 'the-odds-api',
+        scope: { type: 'leagues', leagues: [{ sport: 'Football', league: 'NFL' }] },
+        includeProps: false,
+        fresh: false,
+        risk: 90,
+      },
+      { paths, runId, signal: new AbortController().signal },
+    );
     assert.equal(outcome.status, 'succeeded');
     const policy = resolveRiskPolicy(90);
     const block = riskBlockOf(policy);
@@ -243,12 +312,18 @@ test('G5 executeSlate records riskBlockOf on the slate, manifest, and decision g
     setOddsReplay(null);
     setOddsFresh(false);
     globalThis.fetch = previous.fetch;
-    if (previous.dir == null) delete process.env.ODDS_CACHE_DIR; else process.env.ODDS_CACHE_DIR = previous.dir;
-    if (previous.cache == null) delete process.env.ODDS_CACHE; else process.env.ODDS_CACHE = previous.cache;
-    if (previous.source == null) delete process.env.ODDS_SOURCE; else process.env.ODDS_SOURCE = previous.source;
-    if (previous.url == null) delete process.env.AUTOJEV_URL; else process.env.AUTOJEV_URL = previous.url;
-    if (previous.key == null) delete process.env.AUTOJEV_API_KEY; else process.env.AUTOJEV_API_KEY = previous.key;
-    if (previous.review == null) delete process.env.PARLAY_REVIEW_DB; else process.env.PARLAY_REVIEW_DB = previous.review;
+    if (previous.dir == null) delete process.env.ODDS_CACHE_DIR;
+    else process.env.ODDS_CACHE_DIR = previous.dir;
+    if (previous.cache == null) delete process.env.ODDS_CACHE;
+    else process.env.ODDS_CACHE = previous.cache;
+    if (previous.source == null) delete process.env.ODDS_SOURCE;
+    else process.env.ODDS_SOURCE = previous.source;
+    if (previous.url == null) delete process.env.AUTOJEV_URL;
+    else process.env.AUTOJEV_URL = previous.url;
+    if (previous.key == null) delete process.env.AUTOJEV_API_KEY;
+    else process.env.AUTOJEV_API_KEY = previous.key;
+    if (previous.review == null) delete process.env.PARLAY_REVIEW_DB;
+    else process.env.PARLAY_REVIEW_DB = previous.review;
     await rm(dir, { recursive: true, force: true });
   }
 });

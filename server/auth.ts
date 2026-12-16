@@ -64,7 +64,12 @@ export function registerAuth(
   },
 ) {
   const cookieName = sessionCookieName(options.secure);
-  const cookieBase = { httpOnly: true, sameSite: 'lax' as const, secure: options.secure, path: '/' };
+  const cookieBase = {
+    httpOnly: true,
+    sameSite: 'lax' as const,
+    secure: options.secure,
+    path: '/',
+  };
   const verify = options.verifyIdToken ?? verifyCognitoIdToken;
 
   function issue(reply: CookieReply, email: string) {
@@ -127,9 +132,10 @@ export function registerAuth(
     } catch {
       return reply.code(401).type('text/plain').send('Sign-in was rejected.');
     }
-    if (token.status >= 300 && token.status < 400) return reply.code(401).type('text/plain').send('Sign-in was rejected.');
+    if (token.status >= 300 && token.status < 400)
+      return reply.code(401).type('text/plain').send('Sign-in was rejected.');
     if (!token.ok) return reply.code(401).type('text/plain').send('Sign-in was rejected.');
-    const json = await token.json() as { id_token?: string };
+    const json = (await token.json()) as { id_token?: string };
     const claims = json.id_token
       ? await verify(json.id_token, { clientId: cognito.clientId, nonce, domain: cognito.domain })
       : null;
@@ -160,7 +166,12 @@ export function registerAuth(
       return reply.code(403).type('text/plain').send('Sign-out was rejected.');
     }
     sessions.delete(id);
-    reply.clearCookie(cookieName, { path: '/', httpOnly: true, sameSite: 'lax', secure: options.secure });
+    reply.clearCookie(cookieName, {
+      path: '/',
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: options.secure,
+    });
     const url = new URL(`${cognito.domain}/logout`);
     url.searchParams.set('client_id', cognito.clientId);
     url.searchParams.set('logout_uri', new URL('/', cognito.redirectUri).toString());
@@ -187,7 +198,11 @@ export function registerAuth(
   });
 }
 
-export function readSession(request: { cookies: Record<string, string | undefined> }, sessions: Map<string, AuthSession>, secure: boolean) {
+export function readSession(
+  request: { cookies: Record<string, string | undefined> },
+  sessions: Map<string, AuthSession>,
+  secure: boolean,
+) {
   const id = request.cookies[sessionCookieName(secure)];
   const session = id ? sessions.get(id) : undefined;
   if (!id || !sessionLive(session) || !session) {
@@ -196,4 +211,3 @@ export function readSession(request: { cookies: Record<string, string | undefine
   }
   return { id, ...session };
 }
-

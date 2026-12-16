@@ -18,7 +18,10 @@ export function formatRailClock(date: Date, timeZone: string) {
 /** Accessible zone name, such as `Eastern` from `Eastern Time`. */
 export function railClockName(timeZone: string, date = new Date()) {
   try {
-    const parts = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'longGeneric' }).formatToParts(date);
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      timeZoneName: 'longGeneric',
+    }).formatToParts(date);
     const name = part(parts, 'timeZoneName');
     return name.replace(/ Time$/i, '') || timeZone;
   } catch {

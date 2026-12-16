@@ -4,7 +4,8 @@ import { decisionKey, legacyKey } from './legacy.js';
 export type Indexed = { row: RowDto; sport: string; league: string };
 export type JoinedSide = Indexed | null;
 
-export type JoinState = 'comparable' | 'different-line' | 'different-evidence' | 'one-missing' | 'ambiguous' | 'incomparable';
+export type JoinState =
+  'comparable' | 'different-line' | 'different-evidence' | 'one-missing' | 'ambiguous' | 'incomparable';
 
 export type JoinedRow = {
   key: string;
@@ -72,7 +73,12 @@ export function joinRows(leftRows: Indexed[], rightRows: Indexed[]): JoinedRow[]
   const b = indexOf(rightRows);
   const rows: JoinedRow[] = [];
 
-  const take = (key: string, leftRows: Indexed[] | undefined, rightRows: Indexed[] | undefined, kind: 'structured' | 'legacy') => {
+  const take = (
+    key: string,
+    leftRows: Indexed[] | undefined,
+    rightRows: Indexed[] | undefined,
+    kind: 'structured' | 'legacy',
+  ) => {
     const leftAmbiguous = (leftRows?.length ?? 0) > 1;
     const rightAmbiguous = (rightRows?.length ?? 0) > 1;
     if (leftAmbiguous || rightAmbiguous) {
@@ -114,7 +120,11 @@ export function joinRows(leftRows: Indexed[], rightRows: Indexed[]): JoinedRow[]
       return;
     }
     const lacksEvidence = !leftRow.row.evidenceHash || !rightRow.row.evidenceHash;
-    if (leftRow.row.evidenceHash && rightRow.row.evidenceHash && leftRow.row.evidenceHash !== rightRow.row.evidenceHash) {
+    if (
+      leftRow.row.evidenceHash &&
+      rightRow.row.evidenceHash &&
+      leftRow.row.evidenceHash !== rightRow.row.evidenceHash
+    ) {
       rows.push({
         key,
         state: 'different-evidence',
@@ -224,7 +234,8 @@ export function compareSlates(left: SlateDto, right: SlateDto, labels: { left: s
   const inputMismatch = mismatch(left, right);
   let reason: string | null = null;
   let rate: number | null = null;
-  if (!comparable && differing) reason = `No rows were comparable: ${differing} row${differing === 1 ? '' : 's'} read different evidence, so agreement is not shown.`;
+  if (!comparable && differing)
+    reason = `No rows were comparable: ${differing} row${differing === 1 ? '' : 's'} read different evidence, so agreement is not shown.`;
   else if (!comparable) reason = 'No rows were comparable, so agreement is not shown.';
   else rate = agreed / comparable;
 
@@ -235,7 +246,14 @@ export function compareSlates(left: SlateDto, right: SlateDto, labels: { left: s
       key: row.key,
       state: row.state,
       note: row.note,
-      agreed: row.state === 'comparable' && !row.sideFlip && leftRow != null && rightRow != null && !leftRow.legacy && !rightRow.legacy && leftRow.action === rightRow.action,
+      agreed:
+        row.state === 'comparable' &&
+        !row.sideFlip &&
+        leftRow != null &&
+        rightRow != null &&
+        !leftRow.legacy &&
+        !rightRow.legacy &&
+        leftRow.action === rightRow.action,
       left: row.left ? sideOf(row.left.row, row.left.sport, row.left.league) : null,
       right: row.right ? sideOf(row.right.row, row.right.sport, row.right.league) : null,
     };

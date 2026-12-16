@@ -19,7 +19,9 @@ export function betMgmTriplets(href: string): BetMgmTriplet[] {
 export function legsFromBetMgm(triplets: BetMgmTriplet[], fixtures: BetMgmFixture[]): DraftLeg[] {
   return triplets.map((triplet) => {
     const fixture = fixtures.find((item) => String(item.id ?? '') === triplet.fixtureId);
-    const market = (fixture?.optionMarkets ?? []).find((item) => optionId(item) === triplet.marketId || marketKey(item) === triplet.marketId);
+    const market = (fixture?.optionMarkets ?? []).find(
+      (item) => optionId(item) === triplet.marketId || marketKey(item) === triplet.marketId,
+    );
     const option = (market?.options ?? []).find((item) => optionKey(item) === triplet.optionId);
     if (!fixture || !market || !option) {
       return emptyLeg(triplet, 'BetMGM did not return that selection. Add the team, line, and price.');
@@ -112,7 +114,11 @@ function emptyLeg(triplet: BetMgmTriplet, note: string): DraftLeg {
   };
 }
 
-export async function resolveBetMgm(href: string, fetchShare: ShareFetch, load: (id: string) => Promise<BetMgmFixture | null> = betMgmFixtureById): Promise<{ legs: DraftLeg[]; notice: string | null }> {
+export async function resolveBetMgm(
+  href: string,
+  fetchShare: ShareFetch,
+  load: (id: string) => Promise<BetMgmFixture | null> = betMgmFixtureById,
+): Promise<{ legs: DraftLeg[]; notice: string | null }> {
   let current = href;
   let triplets = betMgmTriplets(current);
   if (!triplets.length) {

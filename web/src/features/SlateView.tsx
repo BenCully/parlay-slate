@@ -11,7 +11,15 @@ import shell from '../styles/ui.module.css';
 import { TabBar } from '../components/TabBar';
 import { sportId } from './sport-id';
 import { SPORT_ACCENT } from './sport-accent';
-import { displayTimeZone, kickoffText, marketKeyOf, matchesAction, matchesQuery, propMarketName, savedClock } from './format';
+import {
+  displayTimeZone,
+  kickoffText,
+  marketKeyOf,
+  matchesAction,
+  matchesQuery,
+  propMarketName,
+  savedClock,
+} from './format';
 import { DecisionDetail, DecisionHeadMeta, DecisionTitle } from './slate/DecisionDetail';
 import { DecisionList } from './slate/DecisionList';
 import { loadLeague } from './slate/crests';
@@ -107,12 +115,8 @@ export function SlateView({
   const filtered = filterActive;
   const rows = useMemo(() => {
     const queried = boardRows.filter((row) => matchesQuery(row, query) && matchesAction(row, action));
-    const gamesRows = marketFacet
-      ? queried.filter((row) => !row.legacy && row.market === marketFacet)
-      : queried;
-    return propMarketFacet
-      ? gamesRows.filter((row) => marketKeyOf(row) === propMarketFacet)
-      : gamesRows;
+    const gamesRows = marketFacet ? queried.filter((row) => !row.legacy && row.market === marketFacet) : queried;
+    return propMarketFacet ? gamesRows.filter((row) => marketKeyOf(row) === propMarketFacet) : gamesRows;
   }, [boardRows, query, action, marketFacet, propMarketFacet]);
   // Placeholder collapse (props only): zero-priced team blocks hide when the
   // board is mostly placeholders. Any filter lifts it; sort does not. The
@@ -125,7 +129,9 @@ export function SlateView({
   );
   const propTotal = propStats ? propStats.priced + propStats.missing : 0;
   const collapseTrigger = Boolean(
-    propStats && propStats.missing > 0 && (propStats.priced === 0 || (propTotal > 0 && propStats.missing / propTotal >= 0.5)),
+    propStats &&
+      propStats.missing > 0 &&
+      (propStats.priced === 0 || (propTotal > 0 && propStats.missing / propTotal >= 0.5)),
   );
   // Partition before sorting so a partly hidden game's sort key comes from
   // its priced block, not from a placeholder first block (null metric).
@@ -141,7 +147,8 @@ export function SlateView({
   const collapseActive = collapseTrigger && !filterActive && !placeholdersOpen && hiddenPlaceholderRows > 0;
   const groups = useMemo(() => {
     if (onGames) return sortGroups(groupRows(rows, sport || selectedSport?.label || ''), sortKey);
-    if (onProps) return sortGroups(collapseActive && partitionedProps ? partitionedProps.groups : (groupedProps ?? []), sortKey);
+    if (onProps)
+      return sortGroups(collapseActive && partitionedProps ? partitionedProps.groups : (groupedProps ?? []), sortKey);
     return undefined;
   }, [onGames, onProps, rows, sortKey, sport, selectedSport?.label, collapseActive, partitionedProps, groupedProps]);
   const visibleCount = groups ? groups.reduce((count, group) => count + group.rows.length, 0) : rows.length;
@@ -169,8 +176,8 @@ export function SlateView({
   // updates the open dialog and a row that left the board closes it.
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Tickets have no board of their own: a leg opens its games row.
-  const lookupRows = view === 'tickets' ? selectedLeague?.games.rows ?? [] : boardRows;
-  const selected = selectedId == null ? null : lookupRows.find((row) => row.id === selectedId) ?? null;
+  const lookupRows = view === 'tickets' ? (selectedLeague?.games.rows ?? []) : boardRows;
+  const selected = selectedId == null ? null : (lookupRows.find((row) => row.id === selectedId) ?? null);
   // A new board starts with placeholders collapsed again.
   useEffect(() => {
     setPlaceholdersOpen(false);
@@ -221,7 +228,8 @@ export function SlateView({
       const next = (() => {
         if (event.key === 'Home') return nodes[0];
         if (event.key === 'End') return nodes[nodes.length - 1];
-        if (event.key === 'j' || event.key === 'ArrowDown') return nodes[fromRow < 0 ? 0 : Math.min(fromRow + 1, nodes.length - 1)];
+        if (event.key === 'j' || event.key === 'ArrowDown')
+          return nodes[fromRow < 0 ? 0 : Math.min(fromRow + 1, nodes.length - 1)];
         return nodes[fromRow < 0 ? nodes.length - 1 : Math.max(fromRow - 1, 0)];
       })();
       if (!next) return;
@@ -258,176 +266,248 @@ export function SlateView({
   return (
     <div className={styles.board} ref={boardRef}>
       <div className={styles.mast}>
-      <header className={styles.summary}>
-        <div className={styles.titleBlock}>
-          <h1 key={sport || 'slate'} className={`${styles.title} ${shell.pageLine}`}>
-            <span className={styles.kicker}>Slate</span>
-            <span className={styles.sportName}>{sport || 'Saved'}{selectedLeague ? ` · ${selectedLeague.label}` : ''}</span>
-          </h1>
-          <p className={styles.phoneMeta}>
-            {phoneMeta.map((part, index) => (
-              <span key={`${index}-${part}`} className={styles.phoneBit}>{index > 0 ? `· ${part}` : part}</span>
-            ))}
+        <header className={styles.summary}>
+          <div className={styles.titleBlock}>
+            <h1 key={sport || 'slate'} className={`${styles.title} ${shell.pageLine}`}>
+              <span className={styles.kicker}>Slate</span>
+              <span className={styles.sportName}>
+                {sport || 'Saved'}
+                {selectedLeague ? ` · ${selectedLeague.label}` : ''}
+              </span>
+            </h1>
+            <p className={styles.phoneMeta}>
+              {phoneMeta.map((part, index) => (
+                <span key={`${index}-${part}`} className={styles.phoneBit}>
+                  {index > 0 ? `· ${part}` : part}
+                </span>
+              ))}
+            </p>
+          </div>
+          <div className={styles.summaryAside}>
+            <CountStrip slate={slate} action={action} onAction={onAction} />
+            {actions ? <div className={styles.tools}>{actions}</div> : null}
+          </div>
+          <dl className={styles.meta} data-pane="">
+            <div>
+              <dt>Odds source</dt>
+              <dd>{slate.oddsSourceLabel ?? 'Not recorded'}</dd>
+            </div>
+            <div>
+              <dt>Odds day</dt>
+              <dd>{slate.oddsDay ? `${slate.oddsDay} Eastern` : 'Not recorded'}</dd>
+            </div>
+            <div>
+              <dt>Run saved</dt>
+              <dd>{slate.savedAt ? savedClock(slate.savedAt, displayTimeZone()) : 'Not recorded'}</dd>
+            </div>
+            <div>
+              <dt>Status</dt>
+              <dd>{slate.status}</dd>
+            </div>
+            <div>
+              <dt>Odds captured</dt>
+              <dd>{selectedLeague?.games.quoteAge ?? 'Not recorded'}</dd>
+            </div>
+          </dl>
+        </header>
+        <SourceStrip slate={slate} board={sourceBoard} />
+        {CRITICAL_STATUS.has(slate.status) ? (
+          <p className={styles.status} role="status">
+            This run is {slate.status}. Completed boards stay visible. It was not marked complete.
           </p>
-        </div>
-        <div className={styles.summaryAside}>
-          <CountStrip slate={slate} action={action} onAction={onAction} />
-          {actions ? <div className={styles.tools}>{actions}</div> : null}
-        </div>
-        <dl className={styles.meta} data-pane="">
-          <div>
-            <dt>Odds source</dt>
-            <dd>{slate.oddsSourceLabel ?? 'Not recorded'}</dd>
-          </div>
-          <div>
-            <dt>Odds day</dt>
-            <dd>{slate.oddsDay ? `${slate.oddsDay} Eastern` : 'Not recorded'}</dd>
-          </div>
-          <div>
-            <dt>Run saved</dt>
-            <dd>{slate.savedAt ? savedClock(slate.savedAt, displayTimeZone()) : 'Not recorded'}</dd>
-          </div>
-          <div>
-            <dt>Status</dt>
-            <dd>{slate.status}</dd>
-          </div>
-          <div>
-            <dt>Odds captured</dt>
-            <dd>{selectedLeague?.games.quoteAge ?? 'Not recorded'}</dd>
-          </div>
-        </dl>
-      </header>
-      <SourceStrip slate={slate} board={sourceBoard} />
-      {CRITICAL_STATUS.has(slate.status) ? (
-        <p className={styles.status} role="status">This run is {slate.status}. Completed boards stay visible. It was not marked complete.</p>
-      ) : null}
+        ) : null}
       </div>
       <div className={styles.contextBar} data-pane="" data-sticky="" aria-label="Run context">
         {contextBits.map((bit, index) => (
           <Fragment key={`${index}-${bit}`}>
-            {index > 0 ? <span className={styles.contextSep} aria-hidden="true">·</span> : null}
+            {index > 0 ? (
+              <span className={styles.contextSep} aria-hidden="true">
+                ·
+              </span>
+            ) : null}
             <span className={styles.contextBit}>{bit}</span>
           </Fragment>
         ))}
       </div>
       <div className={styles.mast}>
-      <div className={styles.notice}><DataNotice warnings={notices.all} critical={notices.critical} /></div>
-      <nav className={styles.chooser} aria-label="Board">
-        <div className={styles.sportBand}>
-          <TabBar
-            label="Sports"
-            variant="sport"
-            value={sport || selectedSport?.label || ''}
-            options={sportChoices(slate.sports).map((label) => ({ value: label, label, accent: SPORT_ACCENT[sportId(label)] }))}
-            onChange={onSport}
-            renderLabel={(option) => {
-              const id = sportId(option.label);
-              return (
-                <>
-                  <SportIcon sport={id} style={{ color: SPORT_ACCENT[id] }} />
-                  <span>{option.label}</span>
-                </>
-              );
-            }}
-          />
+        <div className={styles.notice}>
+          <DataNotice warnings={notices.all} critical={notices.critical} />
         </div>
-        {selectedSport ? (
-          <div className={styles.boardBand} key={selectedSport.label}>
-            {selectedSport.leagues.length > 1 ? (
-              <TabBar
-                label="Leagues"
-                variant="league"
-                value={selectedLeague?.label ?? ''}
-                options={selectedSport.leagues.map((item) => ({ value: item.label, label: item.label, accent: SPORT_ACCENT[sportId(selectedSport.label)] }))}
-                onChange={onLeague}
-              />
-            ) : selectedLeague ? <p className={styles.leagueLabel}>{selectedLeague.label}</p> : null}
-            <SegmentedControl
-              label="View"
-              value={view === 'props' || view === 'tickets' ? view : 'games'}
-              options={[
-                { value: 'games', label: 'Games' },
-                { value: 'props', label: 'Props' },
-                { value: 'tickets', label: 'Tickets' },
-              ]}
-              onChange={onView}
+        <nav className={styles.chooser} aria-label="Board">
+          <div className={styles.sportBand}>
+            <TabBar
+              label="Sports"
+              variant="sport"
+              value={sport || selectedSport?.label || ''}
+              options={sportChoices(slate.sports).map((label) => ({
+                value: label,
+                label,
+                accent: SPORT_ACCENT[sportId(label)],
+              }))}
+              onChange={onSport}
+              renderLabel={(option) => {
+                const id = sportId(option.label);
+                return (
+                  <>
+                    <SportIcon sport={id} style={{ color: SPORT_ACCENT[id] }} />
+                    <span>{option.label}</span>
+                  </>
+                );
+              }}
             />
           </div>
+          {selectedSport ? (
+            <div className={styles.boardBand} key={selectedSport.label}>
+              {selectedSport.leagues.length > 1 ? (
+                <TabBar
+                  label="Leagues"
+                  variant="league"
+                  value={selectedLeague?.label ?? ''}
+                  options={selectedSport.leagues.map((item) => ({
+                    value: item.label,
+                    label: item.label,
+                    accent: SPORT_ACCENT[sportId(selectedSport.label)],
+                  }))}
+                  onChange={onLeague}
+                />
+              ) : selectedLeague ? (
+                <p className={styles.leagueLabel}>{selectedLeague.label}</p>
+              ) : null}
+              <SegmentedControl
+                label="View"
+                value={view === 'props' || view === 'tickets' ? view : 'games'}
+                options={[
+                  { value: 'games', label: 'Games' },
+                  { value: 'props', label: 'Props' },
+                  { value: 'tickets', label: 'Tickets' },
+                ]}
+                onChange={onView}
+              />
+            </div>
+          ) : null}
+        </nav>
+        {selectedSport ? (
+          <form className={styles.filters} role="search" onSubmit={(event) => event.preventDefault()}>
+            <label htmlFor={searchId}>
+              Search
+              <input
+                id={searchId}
+                ref={searchRef}
+                data-glass="sunken"
+                value={query}
+                onChange={(event) => onQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Escape') return;
+                  if (!query && !action) return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  onQuery('');
+                  onAction('');
+                  event.currentTarget.blur();
+                }}
+                placeholder="Team or player"
+              />
+            </label>
+            {view === 'tickets' ? null : (
+              <label>
+                Action
+                <select
+                  data-glass="sunken"
+                  value={action}
+                  onChange={(event) => onAction(event.target.value)}
+                  aria-label="Action"
+                >
+                  <option value="">Any action</option>
+                  <option value="take">Take</option>
+                  <option value="lean">Lean</option>
+                  <option value="pass">Pass</option>
+                  <option value="no-call">No call</option>
+                </select>
+              </label>
+            )}
+            {view === 'tickets' ? null : (
+              <label>
+                Sort
+                <select
+                  data-glass="sunken"
+                  value={sortKey}
+                  onChange={(event) => onSort?.(event.target.value)}
+                  aria-label="Sort"
+                >
+                  <option value="kickoff">Kickoff</option>
+                  <option value="implied">Implied</option>
+                  <option value="relevance">Relevance</option>
+                  <option value="confidence">Confidence</option>
+                </select>
+              </label>
+            )}
+            {onGames ? (
+              <label>
+                Market
+                <select
+                  data-glass="sunken"
+                  value={marketFacet}
+                  onChange={(event) => onMarket?.(event.target.value)}
+                  aria-label="Market"
+                >
+                  <option value="">All markets</option>
+                  <option value="moneyline">Moneyline</option>
+                  <option value="spread">Spread</option>
+                  <option value="total">Total</option>
+                </select>
+              </label>
+            ) : null}
+            {onProps ? (
+              <label>
+                Market
+                <select
+                  data-glass="sunken"
+                  value={propMarketFacet}
+                  onChange={(event) => onPropMarket?.(event.target.value)}
+                  aria-label="Market"
+                >
+                  <option value="">All markets</option>
+                  {propMarketOptions.map((option) => (
+                    <option key={option.key} value={option.key}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            {query || action || marketFacet || propMarketFacet ? (
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  onQuery('');
+                  onAction('');
+                  onMarket?.('');
+                  onPropMarket?.('');
+                }}
+              >
+                Reset filters
+              </Button>
+            ) : null}
+            <span className={styles.shown} aria-live="polite">
+              {view === 'tickets'
+                ? `${matchedTickets.length} ${matchedTickets.length === 1 ? 'ticket' : 'tickets'}`
+                : filtered
+                  ? `${rows.length} of ${boardRows.length} shown`
+                  : collapseActive
+                    ? `${visibleCount} shown · ${hiddenPlaceholderRows} placeholders hidden`
+                    : `${rows.length} shown`}
+            </span>
+          </form>
         ) : null}
-      </nav>
-      {selectedSport ? <form className={styles.filters} role="search" onSubmit={(event) => event.preventDefault()}>
-        <label htmlFor={searchId}>Search
-          <input
-            id={searchId}
-            ref={searchRef}
-            data-glass="sunken"
-            value={query}
-            onChange={(event) => onQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key !== 'Escape') return;
-              if (!query && !action) return;
-              event.preventDefault();
-              event.stopPropagation();
-              onQuery('');
-              onAction('');
-              event.currentTarget.blur();
-            }}
-            placeholder="Team or player"
+        {board &&
+        (board.note || board.booksFailed?.length || (board.kind === 'props' && board.availability === 'failed')) ? (
+          <BoardNote
+            note={board.note}
+            booksFailed={board.booksFailed}
+            availability={board.availability}
+            kind={board.kind}
           />
-        </label>
-        {view === 'tickets' ? null : (
-          <label>Action
-            <select data-glass="sunken" value={action} onChange={(event) => onAction(event.target.value)} aria-label="Action">
-              <option value="">Any action</option>
-              <option value="take">Take</option>
-              <option value="lean">Lean</option>
-              <option value="pass">Pass</option>
-              <option value="no-call">No call</option>
-            </select>
-          </label>
-        )}
-        {view === 'tickets' ? null : (
-          <label>Sort
-            <select data-glass="sunken" value={sortKey} onChange={(event) => onSort?.(event.target.value)} aria-label="Sort">
-              <option value="kickoff">Kickoff</option>
-              <option value="implied">Implied</option>
-              <option value="relevance">Relevance</option>
-              <option value="confidence">Confidence</option>
-            </select>
-          </label>
-        )}
-        {onGames ? (
-          <label>Market
-            <select data-glass="sunken" value={marketFacet} onChange={(event) => onMarket?.(event.target.value)} aria-label="Market">
-              <option value="">All markets</option>
-              <option value="moneyline">Moneyline</option>
-              <option value="spread">Spread</option>
-              <option value="total">Total</option>
-            </select>
-          </label>
         ) : null}
-        {onProps ? (
-          <label>Market
-            <select data-glass="sunken" value={propMarketFacet} onChange={(event) => onPropMarket?.(event.target.value)} aria-label="Market">
-              <option value="">All markets</option>
-              {propMarketOptions.map((option) => (
-                <option key={option.key} value={option.key}>{option.label}</option>
-              ))}
-            </select>
-          </label>
-        ) : null}
-        {query || action || marketFacet || propMarketFacet ? <Button variant="ghost" onClick={() => { onQuery(''); onAction(''); onMarket?.(''); onPropMarket?.(''); }}>Reset filters</Button> : null}
-        <span className={styles.shown} aria-live="polite">
-          {view === 'tickets'
-            ? `${matchedTickets.length} ${matchedTickets.length === 1 ? 'ticket' : 'tickets'}`
-            : filtered ? `${rows.length} of ${boardRows.length} shown`
-              : collapseActive ? `${visibleCount} shown · ${hiddenPlaceholderRows} placeholders hidden`
-                : `${rows.length} shown`}
-        </span>
-      </form> : null}
-      {board && (board.note || board.booksFailed?.length || (board.kind === 'props' && board.availability === 'failed'))
-        ? <BoardNote note={board.note} booksFailed={board.booksFailed} availability={board.availability} kind={board.kind} />
-        : null}
       </div>
       <div className={styles.scroll} ref={scrollRef}>
         {!selectedSport ? (
@@ -454,9 +534,11 @@ export function SlateView({
           <>
             {!rows.length ? (
               <StateView kind="empty" title={filtered ? 'Nothing matches' : 'Nothing is listed'} heading="p">
-                <p>{filtered
-                  ? 'Nothing in this view matches the filter. A slate with no tickets can still be a normal result.'
-                  : `${selectedLeague?.label ?? selectedSport.label} has nothing on ${view === 'props' ? 'Props' : 'Games'}.`}</p>
+                <p>
+                  {filtered
+                    ? 'Nothing in this view matches the filter. A slate with no tickets can still be a normal result.'
+                    : `${selectedLeague?.label ?? selectedSport.label} has nothing on ${view === 'props' ? 'Props' : 'Games'}.`}
+                </p>
               </StateView>
             ) : null}
             {showPlaceholderHead ? (
@@ -487,12 +569,18 @@ export function SlateView({
             />
           </>
         ) : null}
-        {serverTime ? <p className={styles.server}>Server time at load: {savedClock(serverTime, displayTimeZone())}</p> : null}
+        {serverTime ? (
+          <p className={styles.server}>Server time at load: {savedClock(serverTime, displayTimeZone())}</p>
+        ) : null}
       </div>
       <DetailDialog
         open={selected != null}
         titleId={titleId}
-        title={selected ? <DecisionTitle row={selected} titleId={titleId} league={selectedLeague?.label ?? ''} sport={sport} /> : null}
+        title={
+          selected ? (
+            <DecisionTitle row={selected} titleId={titleId} league={selectedLeague?.label ?? ''} sport={sport} />
+          ) : null
+        }
         meta={selected && !selected.legacy ? <DecisionHeadMeta row={selected} /> : null}
         onClose={closeDetail}
       >
@@ -521,21 +609,32 @@ function SourceStrip({ slate, board }: { slate: SlateDto; board: BoardDto | unde
   const failed = board.booksFailed ?? [];
   const empty = board.booksEmpty ?? [];
   const unsupported = board.booksUnsupported ?? [];
-  const prefix = answered.length === 1 && board.sourceUsed === 'fanduel' && slate.oddsSource !== 'fanduel'
-    ? 'FanDuel only · '
-    : '';
+  const prefix =
+    answered.length === 1 && board.sourceUsed === 'fanduel' && slate.oddsSource !== 'fanduel' ? 'FanDuel only · ' : '';
   const answeredText = answered.length ? `${answered.join(', ')} answered` : 'No book answered';
   return (
     <div className={styles.sourceStrip}>
-      <span>{prefix}{answeredText}</span>
+      <span>
+        {prefix}
+        {answeredText}
+      </span>
       {failed.length ? <FailedBookChips books={failed} /> : null}
-      {empty.map((book) => <span key={`empty-${book}`} className={styles.sourceSeg}>{`${book}: empty`}</span>)}
-      {unsupported.map((book) => <span key={`unsupported-${book}`} className={styles.sourceSeg}>{`${book}: no market`}</span>)}
+      {empty.map((book) => (
+        <span key={`empty-${book}`} className={styles.sourceSeg}>{`${book}: empty`}</span>
+      ))}
+      {unsupported.map((book) => (
+        <span key={`unsupported-${book}`} className={styles.sourceSeg}>{`${book}: no market`}</span>
+      ))}
     </div>
   );
 }
 
-function BoardNote({ note, booksFailed, availability, kind }: {
+function BoardNote({
+  note,
+  booksFailed,
+  availability,
+  kind,
+}: {
   note: string | null;
   booksFailed?: readonly string[] | null;
   availability?: BoardDto['availability'];
@@ -571,7 +670,15 @@ function BoardNote({ note, booksFailed, availability, kind }: {
   );
 }
 
-function CountStrip({ slate, action, onAction }: { slate: SlateDto; action: string; onAction: (value: string) => void }) {
+function CountStrip({
+  slate,
+  action,
+  onAction,
+}: {
+  slate: SlateDto;
+  action: string;
+  onAction: (value: string) => void;
+}) {
   if (slate.counts.legacy) return <p className={styles.unknown}>Run-wide counts: Not recorded</p>;
   const items = [
     ['Take', slate.counts.take, 'take'],
@@ -579,8 +686,18 @@ function CountStrip({ slate, action, onAction }: { slate: SlateDto; action: stri
     ['Pass', slate.counts.pass, 'pass'],
     ['No call', slate.counts.noCall, 'no-call'],
   ] as const;
-  const badgeTone: Record<(typeof items)[number][2], BadgeTone> = { take: 'take', lean: 'lean', pass: 'pass', 'no-call': 'call' };
-  const actionLabels: Record<string, string> = { take: 'Take', lean: 'Lean', pass: 'Pass', 'no-call': 'No call' };
+  const badgeTone: Record<(typeof items)[number][2], BadgeTone> = {
+    take: 'take',
+    lean: 'lean',
+    pass: 'pass',
+    'no-call': 'call',
+  };
+  const actionLabels: Record<string, string> = {
+    take: 'Take',
+    lean: 'Lean',
+    pass: 'Pass',
+    'no-call': 'No call',
+  };
   return (
     <>
       <ul className={styles.counts} aria-label="Run-wide counts">

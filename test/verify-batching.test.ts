@@ -12,7 +12,16 @@ import { easternDay, easternRange, oddsStamp } from '../slate/window.js';
 import type { BoardSource } from '../sports/types.js';
 
 function side(name: string): SideBrief {
-  return { name, short: name, record: '1-0', rest: 'off a bye', injury: 'no significant injuries listed', margin: null, scored: null, allowed: null };
+  return {
+    name,
+    short: name,
+    record: '1-0',
+    rest: 'off a bye',
+    injury: 'no significant injuries listed',
+    margin: null,
+    scored: null,
+    allowed: null,
+  };
 }
 
 function game(id: string, home: string, homePrice: number, away = `${home} Opp`, awayPrice = 150) {
@@ -21,10 +30,20 @@ function game(id: string, home: string, homePrice: number, away = `${home} Opp`,
     commence_time: oddsStamp(kickoff.toISOString()),
     home_team: home,
     away_team: away,
-    bookmakers: [{
-      key: 'fanduel',
-      markets: [{ key: 'h2h', outcomes: [{ name: home, price: homePrice }, { name: away, price: awayPrice }] }],
-    }],
+    bookmakers: [
+      {
+        key: 'fanduel',
+        markets: [
+          {
+            key: 'h2h',
+            outcomes: [
+              { name: home, price: homePrice },
+              { name: away, price: awayPrice },
+            ],
+          },
+        ],
+      },
+    ],
   };
 }
 
@@ -58,12 +77,18 @@ function saveEnv(): SavedEnv {
 
 function restoreEnv(saved: SavedEnv) {
   globalThis.fetch = saved.fetch;
-  if (saved.dir == null) delete process.env.ODDS_CACHE_DIR; else process.env.ODDS_CACHE_DIR = saved.dir;
-  if (saved.cache == null) delete process.env.ODDS_CACHE; else process.env.ODDS_CACHE = saved.cache;
-  if (saved.source == null) delete process.env.ODDS_SOURCE; else process.env.ODDS_SOURCE = saved.source;
-  if (saved.url == null) delete process.env.AUTOJEV_URL; else process.env.AUTOJEV_URL = saved.url;
-  if (saved.autokeys == null) delete process.env.AUTOJEV_API_KEY; else process.env.AUTOJEV_API_KEY = saved.autokeys;
-  if (saved.typesafe == null) delete process.env.TYPESAFE_API_KEY; else process.env.TYPESAFE_API_KEY = saved.typesafe;
+  if (saved.dir == null) delete process.env.ODDS_CACHE_DIR;
+  else process.env.ODDS_CACHE_DIR = saved.dir;
+  if (saved.cache == null) delete process.env.ODDS_CACHE;
+  else process.env.ODDS_CACHE = saved.cache;
+  if (saved.source == null) delete process.env.ODDS_SOURCE;
+  else process.env.ODDS_SOURCE = saved.source;
+  if (saved.url == null) delete process.env.AUTOJEV_URL;
+  else process.env.AUTOJEV_URL = saved.url;
+  if (saved.autokeys == null) delete process.env.AUTOJEV_API_KEY;
+  else process.env.AUTOJEV_API_KEY = saved.autokeys;
+  if (saved.typesafe == null) delete process.env.TYPESAFE_API_KEY;
+  else process.env.TYPESAFE_API_KEY = saved.typesafe;
 }
 
 function source(options: { risk?: number; policy?: ReturnType<typeof resolveRiskPolicy> } = {}) {
@@ -74,7 +99,11 @@ function source(options: { risk?: number; policy?: ReturnType<typeof resolveRisk
     threeWay: false,
     shortNames: false,
     window: async () => ({ from, to, label: 'NFL batching' }),
-    getBrief: async (leg) => ({ text: 'rel=0.99', pick: side(leg.team), opponent: side(leg.opponent) }),
+    getBrief: async (leg) => ({
+      text: 'rel=0.99',
+      pick: side(leg.team),
+      opponent: side(leg.opponent),
+    }),
     profile: null,
     propsNote: 'No props.',
   };
@@ -82,13 +111,16 @@ function source(options: { risk?: number; policy?: ReturnType<typeof resolveRisk
 }
 
 async function cacheGames(dir: string, body: unknown[]) {
-  await writeFile(`${dir}/${key.hash}.json`, `${JSON.stringify({
-    savedAt: new Date().toISOString(),
-    remaining: null,
-    request: key.request,
-    source: 'the-odds-api',
-    body,
-  })}\n`);
+  await writeFile(
+    `${dir}/${key.hash}.json`,
+    `${JSON.stringify({
+      savedAt: new Date().toISOString(),
+      remaining: null,
+      request: key.request,
+      source: 'the-odds-api',
+      body,
+    })}\n`,
+  );
 }
 
 test('verify peak concurrency is 2 for Jev and 1 for Tail-Jev', async () => {
@@ -116,13 +148,23 @@ test('verify peak concurrency is 2 for Jev and 1 for Tail-Jev', async () => {
     let active = 0;
     let peak = 0;
     globalThis.fetch = async (_input, init) => {
-      const body = JSON.parse(String(init?.body ?? '{}')) as { state?: { item?: string; claim?: string }; questions?: { answer?: { type?: string } } };
+      const body = JSON.parse(String(init?.body ?? '{}')) as {
+        state?: { item?: string; claim?: string };
+        questions?: { answer?: { type?: string } };
+      };
       if (body.questions?.answer?.type === 'noul') return Response.json({ answers: { answer: { noul: 0.99 } } });
       active += 1;
       peak = Math.max(peak, active);
       await new Promise((resolve) => setTimeout(resolve, 20));
       active -= 1;
-      return Response.json({ answers: { answer: { choice: 'supported', probabilities: { supported: 0.85, contradicted: 0.1, unsupported: 0.05 } } } });
+      return Response.json({
+        answers: {
+          answer: {
+            choice: 'supported',
+            probabilities: { supported: 0.85, contradicted: 0.1, unsupported: 0.05 },
+          },
+        },
+      });
     };
     const tail = await buildBoard(source(), undefined, { includeProps: false });
     assert.equal(tail.decisions?.length, 12);
@@ -135,7 +177,9 @@ test('verify peak concurrency is 2 for Jev and 1 for Tail-Jev', async () => {
     active = 0;
     peak = 0;
     globalThis.fetch = async (_input, init) => {
-      const body = JSON.parse(String(init?.body ?? '{}')) as { questions?: Record<string, unknown> };
+      const body = JSON.parse(String(init?.body ?? '{}')) as {
+        questions?: Record<string, unknown>;
+      };
       const keys = Object.keys(body.questions ?? {});
       if (keys[0]?.startsWith('item_')) {
         return Response.json({
@@ -151,10 +195,17 @@ test('verify peak concurrency is 2 for Jev and 1 for Tail-Jev', async () => {
       return Response.json({
         model: 'jev-test',
         usage: { input_tokens: 1, output_tokens: 1 },
-        answers: Object.fromEntries(keys.map((name) => [name, {
-          type: 'choice', choice: 'supported', confidence: 0.85,
-          probabilities: { supported: 0.85, contradicted: 0.1, unsupported: 0.05 },
-        }])),
+        answers: Object.fromEntries(
+          keys.map((name) => [
+            name,
+            {
+              type: 'choice',
+              choice: 'supported',
+              confidence: 0.85,
+              probabilities: { supported: 0.85, contradicted: 0.1, unsupported: 0.05 },
+            },
+          ]),
+        ),
       });
     };
     const jev = await buildBoard(source(), undefined, { includeProps: false });
@@ -194,7 +245,10 @@ test('breaker trip stops new dispatches and keeps the already failed rows as No 
     let choiceCalls = 0;
     const attempted: string[] = [];
     globalThis.fetch = async (_input, init) => {
-      const body = JSON.parse(String(init?.body ?? '{}')) as { state?: { item?: string; claim?: string }; questions?: { answer?: { type?: string } } };
+      const body = JSON.parse(String(init?.body ?? '{}')) as {
+        state?: { item?: string; claim?: string };
+        questions?: { answer?: { type?: string } };
+      };
       if (body.questions?.answer?.type === 'noul') return Response.json({ answers: { answer: { noul: 0.99 } } });
       choiceCalls += 1;
       attempted.push(body.state?.claim ?? '');
@@ -205,8 +259,14 @@ test('breaker trip stops new dispatches and keeps the already failed rows as No 
     const board = await buildBoard(source(), undefined, { includeProps: false });
     assert.equal(choiceCalls, 3);
     assert.equal(attempted.length, 3);
-    assert.equal(attempted.some((claim) => claim.includes('BreakerD')), false);
-    assert.equal(board.decisions?.every((decision) => decision.market === 'moneyline' ? decision.action === 'no-call' : true), true);
+    assert.equal(
+      attempted.some((claim) => claim.includes('BreakerD')),
+      false,
+    );
+    assert.equal(
+      board.decisions?.every((decision) => (decision.market === 'moneyline' ? decision.action === 'no-call' : true)),
+      true,
+    );
     assert.match(board.note ?? '', /Provider unavailable/);
     assert.match(board.note ?? '', /stopped after 3 consecutive failures/);
   } finally {
@@ -234,32 +294,32 @@ test('cancel mid-batch rejects with RunCancelled and does not dispatch the next 
   const controller = new AbortController();
   configureRun({ signal: controller.signal });
   try {
-    await cacheGames(dir, [
-      game('k1', 'CancelA', -200),
-      game('k2', 'CancelB', -200),
-      game('k3', 'CancelC', -200),
-    ]);
+    await cacheGames(dir, [game('k1', 'CancelA', -200), game('k2', 'CancelB', -200), game('k3', 'CancelC', -200)]);
     let choiceCalls = 0;
     let verifyStarted = false;
-    globalThis.fetch = (_input, init) => new Promise((resolve, reject) => {
-      const body = JSON.parse(String(init?.body ?? '{}')) as { state?: { item?: string; claim?: string }; questions?: { answer?: { type?: string } } };
-      if (body.questions?.answer?.type === 'noul') {
-        resolve(Response.json({ answers: { answer: { noul: 0.99 } } }));
-        return;
-      }
-      choiceCalls += 1;
-      verifyStarted = true;
-      const abort = () => {
-        const error = new Error('The operation was aborted.');
-        error.name = 'AbortError';
-        reject(error);
-      };
-      if (init?.signal?.aborted) {
-        abort();
-        return;
-      }
-      init?.signal?.addEventListener('abort', abort, { once: true });
-    });
+    globalThis.fetch = (_input, init) =>
+      new Promise((resolve, reject) => {
+        const body = JSON.parse(String(init?.body ?? '{}')) as {
+          state?: { item?: string; claim?: string };
+          questions?: { answer?: { type?: string } };
+        };
+        if (body.questions?.answer?.type === 'noul') {
+          resolve(Response.json({ answers: { answer: { noul: 0.99 } } }));
+          return;
+        }
+        choiceCalls += 1;
+        verifyStarted = true;
+        const abort = () => {
+          const error = new Error('The operation was aborted.');
+          error.name = 'AbortError';
+          reject(error);
+        };
+        if (init?.signal?.aborted) {
+          abort();
+          return;
+        }
+        init?.signal?.addEventListener('abort', abort, { once: true });
+      });
     const pending = buildBoard(source(), undefined, { includeProps: false });
     for (let tick = 0; tick < 50 && !verifyStarted; tick += 1) await new Promise((resolve) => setTimeout(resolve, 10));
     assert.equal(verifyStarted, true);
@@ -291,7 +351,9 @@ test('a raw zod parse failure reads as a short board-note sentence (L-8)', async
   try {
     await cacheGames(dir, [game('z1', 'ZodClub', -200)]);
     globalThis.fetch = async (_input, init) => {
-      const body = JSON.parse(String(init?.body ?? '{}')) as { questions?: Record<string, unknown> };
+      const body = JSON.parse(String(init?.body ?? '{}')) as {
+        questions?: Record<string, unknown>;
+      };
       const keys = Object.keys(body.questions ?? {});
       if (keys[0]?.startsWith('item_')) {
         return Response.json({
@@ -303,10 +365,17 @@ test('a raw zod parse failure reads as a short board-note sentence (L-8)', async
       return Response.json({
         model: 'jev-test',
         usage: { input_tokens: 1, output_tokens: 1 },
-        answers: Object.fromEntries(keys.map((name) => [name, {
-          type: 'choice', choice: 'supported', confidence: 0.85,
-          probabilities: { supported: 'bad', contradicted: 0.1, unsupported: 0.05 },
-        }])),
+        answers: Object.fromEntries(
+          keys.map((name) => [
+            name,
+            {
+              type: 'choice',
+              choice: 'supported',
+              confidence: 0.85,
+              probabilities: { supported: 'bad', contradicted: 0.1, unsupported: 0.05 },
+            },
+          ]),
+        ),
       });
     };
     const board = await buildBoard(source(), undefined, { includeProps: false });
@@ -339,15 +408,31 @@ test('guard note and no-op at floors >= 0.55 (L-1, M-5)', async () => {
       game('collide', 'CollideHome', -160, 'CollideAway', -155),
       game('single', 'OneHome', -200, 'OneAway', 150),
     ]);
-    globalThis.fetch = async () => Response.json({
-      answers: { answer: { choice: 'supported', probabilities: { supported: 0.85, contradicted: 0.1, unsupported: 0.05 } } },
-    });
+    globalThis.fetch = async () =>
+      Response.json({
+        answers: {
+          answer: {
+            choice: 'supported',
+            probabilities: { supported: 0.85, contradicted: 0.1, unsupported: 0.05 },
+          },
+        },
+      });
     const notes: string[] = [];
-    configureRun({ sink: (note) => { if (note.message) notes.push(note.message); } });
+    configureRun({
+      sink: (note) => {
+        if (note.message) notes.push(note.message);
+      },
+    });
     for (const risk of [75, 50, 25, 0]) {
       notes.length = 0;
-      const board = await buildBoard(source(), undefined, { includeProps: false, policy: resolveRiskPolicy(risk) });
-      const text = board.groups.flat().map((row) => row[0]).join(' ');
+      const board = await buildBoard(source(), undefined, {
+        includeProps: false,
+        policy: resolveRiskPolicy(risk),
+      });
+      const text = board.groups
+        .flat()
+        .map((row) => row[0])
+        .join(' ');
       if (risk === 75 || risk === 50) {
         assert.equal(text.includes('CollideHome'), true);
         assert.equal(text.includes('CollideAway'), false);
@@ -362,7 +447,10 @@ test('guard note and no-op at floors >= 0.55 (L-1, M-5)', async () => {
         if (risk === 25) assert.equal(text.includes('OneHome'), true);
         else assert.equal(text.includes('OneHome'), false);
         assert.equal((board.note ?? '').includes('near-even'), false);
-        assert.equal(notes.some((line) => line.includes('near-even')), false);
+        assert.equal(
+          notes.some((line) => line.includes('near-even')),
+          false,
+        );
       }
     }
   } finally {

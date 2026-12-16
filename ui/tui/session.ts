@@ -57,7 +57,9 @@ export function showOptions(state: UiState, ctx: FormContext): Promise<OptionsRe
       paintScreen([header, rule, ...body, rule, shownHint]);
     };
     const refresh = schedulePaint(session, draw);
-    const apply = (key: { type: 'key'; key: string } | { type: 'click'; id: string } | { type: 'wheel'; delta: number }) => {
+    const apply = (
+      key: { type: 'key'; key: string } | { type: 'click'; id: string } | { type: 'wheel'; delta: number },
+    ) => {
       const next = reduceForm(current, key, ctx);
       current = next.state;
       if (next.effect.type === 'quit') {
@@ -69,21 +71,33 @@ export function showOptions(state: UiState, ctx: FormContext): Promise<OptionsRe
         return;
       }
       if (next.effect.type === 'clear') {
-        void import('../../scripts/clear-snapshots.js').then(async ({ clearSnapshots }) => {
-          const lines = await clearSnapshots();
-          const { loadContext } = await import('./commands.js');
-          const fresh = await loadContext();
-          ctx.oddsDays = fresh.oddsDays;
-          ctx.snapshots = fresh.snapshots;
-          ctx.compareDays = fresh.compareDays;
-          ctx.oddsLines = fresh.oddsLines;
-          ctx.lastRun = fresh.lastRun;
-          current = { ...current, confirm: false, confirmTyped: '', message: lines.at(-1) ?? 'Cleared snapshots.', scroll: 0 };
-          refresh();
-        }).catch((error: unknown) => {
-          current = { ...current, confirm: false, message: error instanceof Error ? error.message : 'Could not clear snapshots.' };
-          refresh();
-        });
+        void import('../../scripts/clear-snapshots.js')
+          .then(async ({ clearSnapshots }) => {
+            const lines = await clearSnapshots();
+            const { loadContext } = await import('./commands.js');
+            const fresh = await loadContext();
+            ctx.oddsDays = fresh.oddsDays;
+            ctx.snapshots = fresh.snapshots;
+            ctx.compareDays = fresh.compareDays;
+            ctx.oddsLines = fresh.oddsLines;
+            ctx.lastRun = fresh.lastRun;
+            current = {
+              ...current,
+              confirm: false,
+              confirmTyped: '',
+              message: lines.at(-1) ?? 'Cleared snapshots.',
+              scroll: 0,
+            };
+            refresh();
+          })
+          .catch((error: unknown) => {
+            current = {
+              ...current,
+              confirm: false,
+              message: error instanceof Error ? error.message : 'Could not clear snapshots.',
+            };
+            refresh();
+          });
         return;
       }
       refresh();
@@ -113,7 +127,9 @@ export function showOptions(state: UiState, ctx: FormContext): Promise<OptionsRe
         const bodyRows = Math.max(1, rows - 4);
         const layout = layoutScreen(current, ctx, bodyWidth);
         const line = current.scroll + mouse.y - 3;
-        const hit = layout.hits.find((item) => item.line === line && mouse.x - 1 >= item.start && mouse.x - 1 < item.end);
+        const hit = layout.hits.find(
+          (item) => item.line === line && mouse.x - 1 >= item.start && mouse.x - 1 < item.end,
+        );
         if (hit && mouse.y >= 3 && mouse.y < 3 + bodyRows) apply({ type: 'click', id: hit.id });
       },
     };

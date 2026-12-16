@@ -102,7 +102,9 @@ export function createPlayers(options: {
   async function loadRosters(teamNames: string[]) {
     const lists = await Promise.all(teamNames.map((team) => rosterFor(team)));
     const byTeam = new Map<string, PlayerRef[]>();
-    teamNames.forEach((team, index) => { byTeam.set(team, lists[index] ?? []); });
+    teamNames.forEach((team, index) => {
+      byTeam.set(team, lists[index] ?? []);
+    });
 
     const match = (team: string, playerName: string): PlayerRef | null => {
       const players = byTeam.get(team) ?? [];
@@ -135,7 +137,9 @@ export function createPlayers(options: {
       const body = await readJson(`${options.gamelogBase}/${id}/gamelog`);
       if (!body) return null;
       const names = (body.names ?? []).map((name: unknown) => String(name));
-      const seasons = (body.seasonTypes ?? []).filter((season: any) => /regular season/i.test(String(season.displayName ?? '')));
+      const seasons = (body.seasonTypes ?? []).filter((season: any) =>
+        /regular season/i.test(String(season.displayName ?? '')),
+      );
       const season = seasons[0] ?? body.seasonTypes?.[0];
       // The season label comes from the payload, not a hardcoded year (R23).
       const label = String(season?.displayName ?? '').trim() || options.seasonLabel;
@@ -160,7 +164,11 @@ export function createPlayers(options: {
           }
           const info = meta[id] ?? {};
           const stats = (event.stats ?? []).map((stat: unknown) => String(stat));
-          seen.set(id, { date: Date.parse(info.gameDate) || 0, stats, full: stats.length === names.length });
+          seen.set(id, {
+            date: Date.parse(info.gameDate) || 0,
+            stats,
+            full: stats.length === names.length,
+          });
         }
       }
       const rows = [...seen.values()].map((row) => ({ date: row.date, stats: row.stats }));
@@ -237,17 +245,19 @@ export function createPlayers(options: {
     return (side, point) => {
       const shown = values.slice(-5);
       const average = shown.reduce((sum, value) => sum + value, 0) / shown.length;
-      const hits = side === 'yes'
-        ? shown.filter((value) => value >= 1).length
-        : side === 'over'
-          ? shown.filter((value) => point != null && value > point).length
-          : shown.filter((value) => point != null && value < point).length;
+      const hits =
+        side === 'yes'
+          ? shown.filter((value) => value >= 1).length
+          : side === 'over'
+            ? shown.filter((value) => point != null && value > point).length
+            : shown.filter((value) => point != null && value < point).length;
       const hitWord = stat === 'cards' ? 'with a card' : 'with a score';
-      const comparison = side === 'yes'
-        ? `${hits} of ${shown.length} ${hitWord}`
-        : point == null
-          ? `${shown.length} games`
-          : `${hits} of ${shown.length} ${side} ${point}`;
+      const comparison =
+        side === 'yes'
+          ? `${hits} of ${shown.length} ${hitWord}`
+          : point == null
+            ? `${shown.length} games`
+            : `${hits} of ${shown.length} ${side} ${point}`;
       return {
         text: `Last ${shown.length} ${log.season} games, oldest first: ${shown.map(formatStat).join(', ')} ${phrase} (average ${average.toFixed(1)}, ${comparison}).`,
         games: shown.length,

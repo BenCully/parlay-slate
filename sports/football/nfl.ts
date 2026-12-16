@@ -33,10 +33,11 @@ export const nflLeague: LeagueDef = {
     query: 'Which NFL team is very likely to win this game?',
     threeWay: false,
     shortNames: false,
-    window: (day) => upcomingWindow(SCOREBOARD, 'NFL', day, (status) => `ESPN scoreboard returned ${status}`, {
-      datedEmpty: true,
-      label: (board) => (board.week?.number ? `NFL week ${board.week.number}` : 'NFL current week'),
-    }),
+    window: (day) =>
+      upcomingWindow(SCOREBOARD, 'NFL', day, (status) => `ESPN scoreboard returned ${status}`, {
+        datedEmpty: true,
+        label: (board) => (board.week?.number ? `NFL week ${board.week.number}` : 'NFL current week'),
+      }),
     getBrief,
     pace: (seasonYear) => loadNflPaceTable(seasonYear),
     profile,

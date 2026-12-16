@@ -5,7 +5,17 @@ import { refreshParlayFacts, refreshRun, rebuildAll } from '../review/analytics/
 import { closeReviewHandle, openReviewDb } from '../review/db.js';
 import { migrate } from '../review/migrations.js';
 import { confidenceTier, downsampleLttb, oddsBucket, wilsonInterval } from '../review/metrics.js';
-import { breakdownBy, cutoffRecord, filterCatalog, flipRecord, gateBanner, headline, parlayMatrix, sportMatrix, trend } from '../review/repo/analytics.js';
+import {
+  breakdownBy,
+  cutoffRecord,
+  filterCatalog,
+  flipRecord,
+  gateBanner,
+  headline,
+  parlayMatrix,
+  sportMatrix,
+  trend,
+} from '../review/repo/analytics.js';
 import type { ReviewDb } from '../review/db.js';
 
 const FILTER = {
@@ -35,11 +45,16 @@ function db() {
   };
 }
 
-function run(handle: ReviewDb, id: string, model = 'jev', options: {
-  riskLevel?: number | null;
-  policyVersion?: string | null;
-  gatesJson?: string | null;
-} = {}) {
+function run(
+  handle: ReviewDb,
+  id: string,
+  model = 'jev',
+  options: {
+    riskLevel?: number | null;
+    policyVersion?: string | null;
+    gatesJson?: string | null;
+  } = {},
+) {
   handle.run(
     `INSERT INTO runs (
       run_id, source_path, source_kind, content_hash, provenance, status, saved_at, slate_day,
@@ -49,25 +64,28 @@ function run(handle: ReviewDb, id: string, model = 'jev', options: {
   );
 }
 
-function leg(handle: ReviewDb, input: {
-  id: string;
-  runId: string;
-  sport?: string;
-  league?: string;
-  market?: string;
-  action?: string;
-  confidence?: number | null;
-  implied?: number | null;
-  fair?: number | null;
-  modelProb?: number | null;
-  american?: number | null;
-  result?: string | null;
-  kickoff?: string;
-  decision?: string;
-  derivedFrom?: string | null;
-  favoriteMin?: number | null;
-  verifyMin?: number | null;
-}) {
+function leg(
+  handle: ReviewDb,
+  input: {
+    id: string;
+    runId: string;
+    sport?: string;
+    league?: string;
+    market?: string;
+    action?: string;
+    confidence?: number | null;
+    implied?: number | null;
+    fair?: number | null;
+    modelProb?: number | null;
+    american?: number | null;
+    result?: string | null;
+    kickoff?: string;
+    decision?: string;
+    derivedFrom?: string | null;
+    favoriteMin?: number | null;
+    verifyMin?: number | null;
+  },
+) {
   handle.run(
     `INSERT INTO predicted_legs (
       leg_id, run_id, decision_id, board_kind, sport, league, event_id, kickoff, matchup, team, opponent,
@@ -75,10 +93,22 @@ function leg(handle: ReviewDb, input: {
       american_price, implied_prob, fair_prob, model_prob, confidence, derived_from, favorite_min, verify_min
     ) VALUES (?, ?, ?, 'games', ?, ?, 'e', ?, 'm', 'Home', 'Away', ?, 'Home', ?, 'ge90', 'Take', '', '', 1, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
-      input.id, input.runId, input.decision ?? input.id, input.sport ?? 'Football', input.league ?? 'NFL',
-      input.kickoff ?? '2026-06-01T18:00:00Z', input.market ?? 'moneyline', input.action ?? 'take',
-      input.american ?? -110, input.implied ?? 0.6, input.fair ?? null, input.modelProb ?? null, input.confidence ?? 0.9,
-      input.derivedFrom ?? null, input.favoriteMin ?? null, input.verifyMin ?? null,
+      input.id,
+      input.runId,
+      input.decision ?? input.id,
+      input.sport ?? 'Football',
+      input.league ?? 'NFL',
+      input.kickoff ?? '2026-06-01T18:00:00Z',
+      input.market ?? 'moneyline',
+      input.action ?? 'take',
+      input.american ?? -110,
+      input.implied ?? 0.6,
+      input.fair ?? null,
+      input.modelProb ?? null,
+      input.confidence ?? 0.9,
+      input.derivedFrom ?? null,
+      input.favoriteMin ?? null,
+      input.verifyMin ?? null,
     ],
   );
   if (input.result) {
@@ -164,8 +194,20 @@ test('single-league tickets stay out of the cross-sport bucket', () => {
   const opened = db();
   try {
     run(opened.handle, 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
-    leg(opened.handle, { id: 'leg_bbbbbbbbbbbbbbbbbbbbbbbb', runId: 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', result: 'win', decision: 'a' });
-    leg(opened.handle, { id: 'leg_ccccccccccccccdddddddddd', runId: 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', sport: 'Hockey', league: 'NHL', result: 'loss', decision: 'b' });
+    leg(opened.handle, {
+      id: 'leg_bbbbbbbbbbbbbbbbbbbbbbbb',
+      runId: 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      result: 'win',
+      decision: 'a',
+    });
+    leg(opened.handle, {
+      id: 'leg_ccccccccccccccdddddddddd',
+      runId: 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      sport: 'Hockey',
+      league: 'NHL',
+      result: 'loss',
+      decision: 'b',
+    });
     opened.handle.run(
       `INSERT INTO predicted_parlays (
         parlay_id, run_id, sport, league, ticket_id, rank, leg_count, market_product, decimal_product, combined_american, strategy_tag, comment, assumptions_json
@@ -181,7 +223,9 @@ test('single-league tickets stay out of the cross-sport bucket', () => {
         parlay_id, run_id, sport, league, ticket_id, rank, leg_count, market_product, decimal_product, combined_american, strategy_tag, comment, assumptions_json
       ) VALUES ('par_bbbbbbbbbbbbbbbbbbbbbbbb', 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'Football', 'NFL', 't2', 2, 1, 0.6, 1.5, -200, 'top', '', '[]')`,
     );
-    opened.handle.run(`INSERT INTO parlay_legs (parlay_id, position, leg_id, team) VALUES ('par_bbbbbbbbbbbbbbbbbbbbbbbb', 1, 'leg_bbbbbbbbbbbbbbbbbbbbbbbb', 'Home')`);
+    opened.handle.run(
+      `INSERT INTO parlay_legs (parlay_id, position, leg_id, team) VALUES ('par_bbbbbbbbbbbbbbbbbbbbbbbb', 1, 'leg_bbbbbbbbbbbbbbbbbbbbbbbb', 'Home')`,
+    );
     refreshParlayFacts(opened.handle, ['par_aaaaaaaaaaaaaaaaaaaaaaaa', 'par_bbbbbbbbbbbbbbbbbbbbbbbb']);
     const rows = parlayMatrix(opened.handle, FILTER);
     assert.equal(rows.find((row) => row.scope === 'cross')?.empty, false);
@@ -224,7 +268,12 @@ test('the rolling window counts twenty graded legs and ignores a push', () => {
     assert.equal(full.find((point) => point.idx === 20)?.warming, false);
     assert.equal(series.total, 25);
     const many = Array.from({ length: 300 }, (_, index) => ({ x: index, y: index % 5 }));
-    const sampled = downsampleLttb(many, 240, (point) => point.x, (point) => point.y);
+    const sampled = downsampleLttb(
+      many,
+      240,
+      (point) => point.x,
+      (point) => point.y,
+    );
     assert.equal(sampled.length, 240);
     assert.equal(sampled[0]?.x, 0);
     assert.equal(sampled.at(-1)?.x, 299);
@@ -239,15 +288,58 @@ test('the rolling window counts twenty graded legs and ignores a push', () => {
 test('risk tiers keep pre-risk apart from Balanced unless merged, and split counts by tier', () => {
   const opened = db();
   try {
-    const gates = (verifyMin: number) => JSON.stringify({ favoriteMin: 0.6, rerankMin: 0.6, topK: 8, verifyMin, ticketSizes: [2, 3], maxTickets: 10, propMinSampleGames: 3 });
-    const runs: Array<{ id: string; risk: number | null; policy: string | null; verify: number; win: boolean }> = [
-      { id: 'run_c0000000000000000000000000000001', risk: 25, policy: '1', verify: 0.85, win: true },
-      { id: 'run_c0000000000000000000000000000002', risk: 50, policy: '1', verify: 0.8, win: false },
-      { id: 'run_c0000000000000000000000000000003', risk: 75, policy: '1', verify: 0.75, win: true },
-      { id: 'run_c0000000000000000000000000000004', risk: null, policy: null, verify: 0.8, win: false },
+    const gates = (verifyMin: number) =>
+      JSON.stringify({
+        favoriteMin: 0.6,
+        rerankMin: 0.6,
+        topK: 8,
+        verifyMin,
+        ticketSizes: [2, 3],
+        maxTickets: 10,
+        propMinSampleGames: 3,
+      });
+    const runs: Array<{
+      id: string;
+      risk: number | null;
+      policy: string | null;
+      verify: number;
+      win: boolean;
+    }> = [
+      {
+        id: 'run_c0000000000000000000000000000001',
+        risk: 25,
+        policy: '1',
+        verify: 0.85,
+        win: true,
+      },
+      {
+        id: 'run_c0000000000000000000000000000002',
+        risk: 50,
+        policy: '1',
+        verify: 0.8,
+        win: false,
+      },
+      {
+        id: 'run_c0000000000000000000000000000003',
+        risk: 75,
+        policy: '1',
+        verify: 0.75,
+        win: true,
+      },
+      {
+        id: 'run_c0000000000000000000000000000004',
+        risk: null,
+        policy: null,
+        verify: 0.8,
+        win: false,
+      },
     ];
     runs.forEach((item, index) => {
-      run(opened.handle, item.id, 'jev', { riskLevel: item.risk, policyVersion: item.policy, gatesJson: gates(item.verify) });
+      run(opened.handle, item.id, 'jev', {
+        riskLevel: item.risk,
+        policyVersion: item.policy,
+        gatesJson: gates(item.verify),
+      });
       leg(opened.handle, {
         id: `leg_${index.toString(16).padStart(24, 'c')}`,
         runId: item.id,
@@ -278,9 +370,15 @@ test('risk tiers keep pre-risk apart from Balanced unless merged, and split coun
     assert.equal(aggressive.w, 1);
     assert.equal(aggressive.l, 0);
     const tiers = breakdownBy(opened.handle, base, 'risk_tier');
-    assert.deepEqual(new Map(tiers.map((row) => [row.key, row.n])), new Map([
-      ['conservative', 1], ['balanced', 1], ['aggressive', 1], ['pre-risk', 1],
-    ]));
+    assert.deepEqual(
+      new Map(tiers.map((row) => [row.key, row.n])),
+      new Map([
+        ['conservative', 1],
+        ['balanced', 1],
+        ['aggressive', 1],
+        ['pre-risk', 1],
+      ]),
+    );
     const catalog = filterCatalog(opened.handle);
     assert.deepEqual(catalog.riskTiers, ['pre-risk', 'conservative', 'balanced', 'aggressive']);
   } finally {
@@ -291,15 +389,52 @@ test('risk tiers keep pre-risk apart from Balanced unless merged, and split coun
 test('cutoff lens reads each run saved verify gate, and banner follows the data', () => {
   const opened = db();
   try {
-    const gates = (verifyMin: number) => JSON.stringify({ favoriteMin: 0.6, rerankMin: 0.6, topK: 8, verifyMin, ticketSizes: [2, 3], maxTickets: 10, propMinSampleGames: 3 });
+    const gates = (verifyMin: number) =>
+      JSON.stringify({
+        favoriteMin: 0.6,
+        rerankMin: 0.6,
+        topK: 8,
+        verifyMin,
+        ticketSizes: [2, 3],
+        maxTickets: 10,
+        propMinSampleGames: 3,
+      });
     const r25 = 'run_d0000000000000000000000000000001';
     const r50 = 'run_d0000000000000000000000000000002';
     run(opened.handle, r25, 'jev', { riskLevel: 25, policyVersion: '1', gatesJson: gates(0.85) });
     run(opened.handle, r50, 'jev', { riskLevel: 50, policyVersion: '1', gatesJson: gates(0.8) });
-    leg(opened.handle, { id: 'leg_d100000000000000000000000', runId: r25, action: 'take', confidence: 0.86, result: 'win', decision: 'r25-take' });
-    leg(opened.handle, { id: 'leg_d200000000000000000000000', runId: r25, action: 'lean', confidence: 0.82, result: 'loss', decision: 'r25-lean' });
-    leg(opened.handle, { id: 'leg_d300000000000000000000000', runId: r50, action: 'take', confidence: 0.85, result: 'win', decision: 'r50-take' });
-    leg(opened.handle, { id: 'leg_d400000000000000000000000', runId: r50, action: 'lean', confidence: 0.75, result: 'loss', decision: 'r50-lean' });
+    leg(opened.handle, {
+      id: 'leg_d100000000000000000000000',
+      runId: r25,
+      action: 'take',
+      confidence: 0.86,
+      result: 'win',
+      decision: 'r25-take',
+    });
+    leg(opened.handle, {
+      id: 'leg_d200000000000000000000000',
+      runId: r25,
+      action: 'lean',
+      confidence: 0.82,
+      result: 'loss',
+      decision: 'r25-lean',
+    });
+    leg(opened.handle, {
+      id: 'leg_d300000000000000000000000',
+      runId: r50,
+      action: 'take',
+      confidence: 0.85,
+      result: 'win',
+      decision: 'r50-take',
+    });
+    leg(opened.handle, {
+      id: 'leg_d400000000000000000000000',
+      runId: r50,
+      action: 'lean',
+      confidence: 0.75,
+      result: 'loss',
+      decision: 'r50-lean',
+    });
     refreshRun(opened.handle, r25);
     refreshRun(opened.handle, r50);
     const wide = { ...FILTER, actions: ['take', 'lean', 'pass', 'dropped'] };
@@ -321,7 +456,10 @@ test('cutoff lens reads each run saved verify gate, and banner follows the data'
     assert.match(banner, /Verify gates 0\.80, 0\.85 across these runs/);
     assert.equal(banner.includes('0.80 gate is unchanged'), false);
     assert.match(gateBanner(opened.handle, { ...wide, risk: 'balanced' }), /Verify gate 0\.80 across these runs\./);
-    assert.equal(gateBanner(opened.handle, { ...wide, from: '2030-01-01', to: '2030-12-31' }), 'Simulation only. No verify gates recorded in these runs.');
+    assert.equal(
+      gateBanner(opened.handle, { ...wide, from: '2030-01-01', to: '2030-12-31' }),
+      'Simulation only. No verify gates recorded in these runs.',
+    );
   } finally {
     opened.restore();
   }
@@ -331,9 +469,36 @@ test('spread flips stay out of ordinary Take counts and appear in their own slic
   const opened = db();
   try {
     const runId = 'run_e0000000000000000000000000000001';
-    run(opened.handle, runId, 'jev', { riskLevel: 50, policyVersion: '1', gatesJson: JSON.stringify({ favoriteMin: 0.6, rerankMin: 0.6, topK: 8, verifyMin: 0.8, ticketSizes: [2, 3], maxTickets: 10, propMinSampleGames: 3 }) });
-    leg(opened.handle, { id: 'leg_e100000000000000000000000', runId, action: 'take', confidence: 0.85, result: 'win', decision: 'ordinary-take' });
-    leg(opened.handle, { id: 'leg_e200000000000000000000000', runId, action: 'take', confidence: 0.85, result: 'win', decision: 'flip-take', derivedFrom: 'spread-flip' });
+    run(opened.handle, runId, 'jev', {
+      riskLevel: 50,
+      policyVersion: '1',
+      gatesJson: JSON.stringify({
+        favoriteMin: 0.6,
+        rerankMin: 0.6,
+        topK: 8,
+        verifyMin: 0.8,
+        ticketSizes: [2, 3],
+        maxTickets: 10,
+        propMinSampleGames: 3,
+      }),
+    });
+    leg(opened.handle, {
+      id: 'leg_e100000000000000000000000',
+      runId,
+      action: 'take',
+      confidence: 0.85,
+      result: 'win',
+      decision: 'ordinary-take',
+    });
+    leg(opened.handle, {
+      id: 'leg_e200000000000000000000000',
+      runId,
+      action: 'take',
+      confidence: 0.85,
+      result: 'win',
+      decision: 'flip-take',
+      derivedFrom: 'spread-flip',
+    });
     refreshRun(opened.handle, runId);
     const ordinary = headline(opened.handle, FILTER);
     assert.equal(ordinary.w, 1);

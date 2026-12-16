@@ -35,12 +35,54 @@ export type FanDuelSport = {
 };
 
 const SPORTS: Record<string, FanDuelSport> = {
-  americanfootball_nfl: { page: 'CUSTOM', customPageId: 'nfl', eventTypeId: 6423, competitionId: 12282733, teams: 'football/nfl', match: 'football' },
-  americanfootball_ncaaf: { page: 'CUSTOM', customPageId: 'ncaaf', eventTypeId: 6423, competitionId: 12529073, teams: 'football/college-football', match: 'football' },
-  basketball_nba: { page: 'CUSTOM', customPageId: 'nba', eventTypeId: 7522, competitionId: 10547864, teams: 'basketball/nba', match: 'football' },
-  basketball_ncaab: { page: 'CUSTOM', customPageId: 'ncaab', eventTypeId: 7522, competitionId: 10861937, teams: 'basketball/mens-college-basketball', match: 'football' },
-  basketball_wncaab: { page: 'CUSTOM', customPageId: 'ncaaw', eventTypeId: 7522, competitionId: 11844241, teams: 'basketball/womens-college-basketball', match: 'football' },
-  icehockey_nhl: { page: 'CUSTOM', customPageId: 'nhl', eventTypeId: 7524, competitionId: 12550521, teams: 'hockey/nhl', match: 'football' },
+  americanfootball_nfl: {
+    page: 'CUSTOM',
+    customPageId: 'nfl',
+    eventTypeId: 6423,
+    competitionId: 12282733,
+    teams: 'football/nfl',
+    match: 'football',
+  },
+  americanfootball_ncaaf: {
+    page: 'CUSTOM',
+    customPageId: 'ncaaf',
+    eventTypeId: 6423,
+    competitionId: 12529073,
+    teams: 'football/college-football',
+    match: 'football',
+  },
+  basketball_nba: {
+    page: 'CUSTOM',
+    customPageId: 'nba',
+    eventTypeId: 7522,
+    competitionId: 10547864,
+    teams: 'basketball/nba',
+    match: 'football',
+  },
+  basketball_ncaab: {
+    page: 'CUSTOM',
+    customPageId: 'ncaab',
+    eventTypeId: 7522,
+    competitionId: 10861937,
+    teams: 'basketball/mens-college-basketball',
+    match: 'football',
+  },
+  basketball_wncaab: {
+    page: 'CUSTOM',
+    customPageId: 'ncaaw',
+    eventTypeId: 7522,
+    competitionId: 11844241,
+    teams: 'basketball/womens-college-basketball',
+    match: 'football',
+  },
+  icehockey_nhl: {
+    page: 'CUSTOM',
+    customPageId: 'nhl',
+    eventTypeId: 7524,
+    competitionId: 12550521,
+    teams: 'hockey/nhl',
+    match: 'football',
+  },
   // The hockey board has no NCAA game competition. The championship outright is not a slate.
   icehockey_ncaah: {
     page: 'SPORT',
@@ -48,44 +90,114 @@ const SPORTS: Record<string, FanDuelSport> = {
     teams: 'hockey/mens-college-hockey',
     match: 'football',
     empty: true,
-    aliases: { augustana: 'augustana (sd) vikings', 'augustana south dakota': 'augustana sd vikings' },
+    aliases: {
+      augustana: 'augustana (sd) vikings',
+      'augustana south dakota': 'augustana sd vikings',
+    },
   },
-  icehockey_wncaah: { page: 'SPORT', eventTypeId: 7524, teams: 'hockey/womens-college-hockey', match: 'football', empty: true },
-  baseball_mlb: { page: 'CUSTOM', customPageId: 'mlb', eventTypeId: 7511, teams: 'baseball/mlb', match: 'football' },
-  soccer_epl: { page: 'SPORT', eventTypeId: 1, competitionId: 10932509, teams: 'soccer/eng.1', match: 'club' },
-  soccer_uefa_champs_league: { page: 'SPORT', eventTypeId: 1, competitionId: 228, teams: 'soccer/uefa.champions', match: 'club' },
-  soccer_spain_la_liga: { page: 'SPORT', eventTypeId: 1, competitionId: 117, teams: 'soccer/esp.1', match: 'club' },
-  soccer_italy_serie_a: { page: 'SPORT', eventTypeId: 1, competitionId: 81, teams: 'soccer/ita.1', match: 'club' },
-  soccer_germany_bundesliga: { page: 'SPORT', eventTypeId: 1, competitionId: 59, teams: 'soccer/ger.1', match: 'club' },
-  soccer_france_ligue_one: { page: 'SPORT', eventTypeId: 1, competitionId: 55, teams: 'soccer/fra.1', match: 'club' },
-  soccer_usa_mls: { page: 'SPORT', eventTypeId: 1, competitionId: 141, teams: 'soccer/usa.1', match: 'club' },
+  icehockey_wncaah: {
+    page: 'SPORT',
+    eventTypeId: 7524,
+    teams: 'hockey/womens-college-hockey',
+    match: 'football',
+    empty: true,
+  },
+  baseball_mlb: {
+    page: 'CUSTOM',
+    customPageId: 'mlb',
+    eventTypeId: 7511,
+    teams: 'baseball/mlb',
+    match: 'football',
+  },
+  soccer_epl: {
+    page: 'SPORT',
+    eventTypeId: 1,
+    competitionId: 10932509,
+    teams: 'soccer/eng.1',
+    match: 'club',
+  },
+  soccer_uefa_champs_league: {
+    page: 'SPORT',
+    eventTypeId: 1,
+    competitionId: 228,
+    teams: 'soccer/uefa.champions',
+    match: 'club',
+  },
+  soccer_spain_la_liga: {
+    page: 'SPORT',
+    eventTypeId: 1,
+    competitionId: 117,
+    teams: 'soccer/esp.1',
+    match: 'club',
+  },
+  soccer_italy_serie_a: {
+    page: 'SPORT',
+    eventTypeId: 1,
+    competitionId: 81,
+    teams: 'soccer/ita.1',
+    match: 'club',
+  },
+  soccer_germany_bundesliga: {
+    page: 'SPORT',
+    eventTypeId: 1,
+    competitionId: 59,
+    teams: 'soccer/ger.1',
+    match: 'club',
+  },
+  soccer_france_ligue_one: {
+    page: 'SPORT',
+    eventTypeId: 1,
+    competitionId: 55,
+    teams: 'soccer/fra.1',
+    match: 'club',
+  },
+  soccer_usa_mls: {
+    page: 'SPORT',
+    eventTypeId: 1,
+    competitionId: 141,
+    teams: 'soccer/usa.1',
+    match: 'club',
+  },
   // Motor Sport event type 8. Competition 12433415 is Formula 1, not NASCAR on the same page.
-  motorsport_f1: { page: 'SPORT', eventTypeId: 8, competitionId: 12433415, teams: 'racing/f1', match: 'football', outright: true },
+  motorsport_f1: {
+    page: 'SPORT',
+    eventTypeId: 8,
+    competitionId: 12433415,
+    teams: 'racing/f1',
+    match: 'football',
+    outright: true,
+  },
 };
 
 /** FanDuel names that ESPN spells differently. Football keys keep spaces. Club keys are clubKey. */
 const TEAM_ALIASES: Record<string, string> = {
   'sam houston state': 'sam houston bearkats',
   'appalachian state': 'app state mountaineers',
-  'connecticut': 'uconn huskies',
-  'hawaii': "hawai'i rainbow warriors",
+  connecticut: 'uconn huskies',
+  hawaii: "hawai'i rainbow warriors",
   'miami florida': 'miami hurricanes',
   'paris st g': 'paris saint-germain',
   'man city': 'manchester city',
   'man utd': 'manchester united',
   'man united': 'manchester united',
   'nottm forest': 'nottingham forest',
-  'spurs': 'tottenham hotspur',
-  'wolves': 'wolverhampton wanderers',
-  'psg': 'paris saint-germain',
+  spurs: 'tottenham hotspur',
+  wolves: 'wolverhampton wanderers',
+  psg: 'paris saint-germain',
 };
 
 function headers() {
   return { 'x-sportsbook-region': REGION, 'x-app-version': '1.0', 'User-Agent': 'Mozilla/5.0' };
 }
 
-async function getJson(url: string, init?: { method?: string; headers?: Record<string, string>; body?: string }): Promise<unknown> {
-  return fetchJson(url, { ...headers(), ...init?.headers }, 'FanDuel', { method: init?.method, body: init?.body });
+async function getJson(
+  url: string,
+  init?: { method?: string; headers?: Record<string, string>; body?: string },
+): Promise<unknown> {
+  return fetchJson(url, { ...headers(), ...init?.headers }, 'FanDuel', {
+    method: init?.method,
+    body: init?.body,
+  });
 }
 
 function layoutUrl(sport: FanDuelSport) {
@@ -128,9 +240,11 @@ async function espnTeams(sport: FanDuelSport) {
   } catch (error) {
     rethrowIfStopped(error);
     const name = error instanceof Error ? error.name : '';
-    console.error(name === 'TimeoutError' || name === 'AbortError'
-      ? `ESPN teams timed out for ${sport.teams}. FanDuel names will be used as posted.`
-      : `ESPN teams did not answer for ${sport.teams}. FanDuel names will be used as posted.`);
+    console.error(
+      name === 'TimeoutError' || name === 'AbortError'
+        ? `ESPN teams timed out for ${sport.teams}. FanDuel names will be used as posted.`
+        : `ESPN teams did not answer for ${sport.teams}. FanDuel names will be used as posted.`,
+    );
     return [];
   }
   if (!res.ok) {
@@ -199,7 +313,12 @@ function pickIndexed(list: EspnTeam[], key: string, match: 'football' | 'club') 
  * ESPN display name for a posted team, or the posted name when nothing matches.
  * A short form such as "IND Colts" tries the nickname and the abbreviation after the full name misses.
  */
-export function resolvePostedName(name: string, index: Map<string, EspnTeam[]>, match: 'football' | 'club', aliases?: Record<string, string>) {
+export function resolvePostedName(
+  name: string,
+  index: Map<string, EspnTeam[]>,
+  match: 'football' | 'club',
+  aliases?: Record<string, string>,
+) {
   const attempt = (value: string) => {
     const hit = resolveTeamName(value, index, match, aliases);
     return hit === value ? null : hit;
@@ -236,7 +355,12 @@ export async function teamResolver(sportKey: string): Promise<(name: string) => 
 }
 
 /** ESPN display name for a FanDuel team, or the FanDuel name when nothing matches. */
-export function resolveTeamName(name: string, index: Map<string, EspnTeam[]>, match: 'football' | 'club', aliases?: Record<string, string>) {
+export function resolveTeamName(
+  name: string,
+  index: Map<string, EspnTeam[]>,
+  match: 'football' | 'club',
+  aliases?: Record<string, string>,
+) {
   const key = match === 'football' ? matchKey(name) : clubKey(name);
   const direct = pickIndexed(index.get(key) ?? [], key, match);
   if (direct) return String(direct.displayName);
@@ -326,7 +450,10 @@ function recordsOf<T extends object>(value: unknown): Record<string, T> {
 }
 
 /** Events and markets off a page or facet body. A body that is not an object fails the book. */
-function attachmentsOf(body: unknown): { events: Record<string, FdEvent>; markets: Record<string, FdMarket> } {
+function attachmentsOf(body: unknown): {
+  events: Record<string, FdEvent>;
+  markets: Record<string, FdMarket>;
+} {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     throw new Error('FanDuel returned an unreadable attachment body.');
   }
@@ -336,7 +463,7 @@ function attachmentsOf(body: unknown): { events: Record<string, FdEvent>; market
   }
   const row = (att ?? {}) as { events?: unknown; markets?: unknown };
   return { events: recordsOf<FdEvent>(row.events), markets: recordsOf<FdMarket>(row.markets) };
-};
+}
 
 export function marketOutcomes(
   market: { runners?: FdRunner[] },
@@ -432,9 +559,7 @@ async function facetSearch(filter: Record<string, unknown>, facets: unknown[]): 
 }
 
 export type PropClass =
-  | { key: string; kind: 'yes' }
-  | { key: string; kind: 'ou' }
-  | { key: string; kind: 'milestone'; point: number };
+  { key: string; kind: 'yes' } | { key: string; kind: 'ou' } | { key: string; kind: 'milestone'; point: number };
 
 const YES_PROPS: Record<string, string> = {
   ANY_TIME_TOUCHDOWN_SCORER: 'player_anytime_td',
@@ -482,10 +607,16 @@ export function classifyProp(marketType: string): PropClass | null {
   const nba = /^PLAYER_[A-Z]_TOTAL_(POINTS|REBOUNDS|ASSISTS|MADE_3_POINT_FIELD_GOALS|BLOCKS|STEALS)$/.exec(marketType);
   const nbaStat = nba?.[1] ? STAT_KEYS[nba[1]] : undefined;
   if (nbaStat) return { key: nbaStat, kind: 'ou' };
-  const nfl = /^PLAYER_X_(PASSING_YARDS|RECEIVING_YARDS|RUSHING_YARDS|RECEPTIONS|PASSING_TOUCHDOWNS|PASS_COMPLETIONS|RUSH_ATTEMPTS)_(LOW|MEDIUM|HIGH)$/.exec(marketType);
+  const nfl =
+    /^PLAYER_X_(PASSING_YARDS|RECEIVING_YARDS|RUSHING_YARDS|RECEPTIONS|PASSING_TOUCHDOWNS|PASS_COMPLETIONS|RUSH_ATTEMPTS)_(LOW|MEDIUM|HIGH)$/.exec(
+      marketType,
+    );
   const nflStat = nfl?.[1] ? STAT_KEYS[nfl[1]] : undefined;
   if (nflStat) return { key: nflStat, kind: 'ou' };
-  const college = /^PLAYER_(LOW|MEDIUM|HIGH)_(PASSING_YARDS|RUSHING_YARDS|RECEIVING_YARDS|RECEPTIONS|PASSING_TOUCHDOWNS|PASS_COMPLETIONS|RUSH_ATTEMPTS)_CFB$/.exec(marketType);
+  const college =
+    /^PLAYER_(LOW|MEDIUM|HIGH)_(PASSING_YARDS|RUSHING_YARDS|RECEIVING_YARDS|RECEPTIONS|PASSING_TOUCHDOWNS|PASS_COMPLETIONS|RUSH_ATTEMPTS)_CFB$/.exec(
+      marketType,
+    );
   const collegeStat = college?.[2] ? STAT_KEYS[college[2]] : undefined;
   if (collegeStat) return { key: collegeStat, kind: 'ou' };
   return null;
@@ -499,7 +630,12 @@ export type PropRunner = {
   runnerStatus?: string | null;
 };
 
-export type PropOutcome = { name: string; description: string; price: number; point: number | null };
+export type PropOutcome = {
+  name: string;
+  description: string;
+  price: number;
+  point: number | null;
+};
 
 function ouSide(runner: PropRunner): 'Over' | 'Under' | null {
   const type = runner.resultType?.toUpperCase();
@@ -510,7 +646,10 @@ function ouSide(runner: PropRunner): 'Over' | 'Under' | null {
 }
 
 function playerFromOu(name: string) {
-  return name.trim().replace(/(?:\s+-\s+|\s+)(Over|Under)$/i, '').trim();
+  return name
+    .trim()
+    .replace(/(?:\s+-\s+|\s+)(Over|Under)$/i, '')
+    .trim();
 }
 
 function linePoint(handicap: number | null | undefined) {
@@ -545,7 +684,9 @@ export function propOutcomes(classified: PropClass, runners: PropRunner[]): Prop
   return rows;
 }
 
-const SOCCER_TOTAL_CODES = ['05', '15', '25', '35', '45', '55', '65', '75', '85', '95'].map((line) => `OVER_UNDER_${line}`);
+const SOCCER_TOTAL_CODES = ['05', '15', '25', '35', '45', '55', '65', '75', '85', '95'].map(
+  (line) => `OVER_UNDER_${line}`,
+);
 const SOCCER_SPREAD_CODES = ['HOME', 'AWAY'].flatMap((side) =>
   ['0.5', '1.5', '2.5', '3.5', '4.5', '5.5'].map((line) => `${side}_TEAM_-${line}_GOALS`),
 );
@@ -553,7 +694,10 @@ const SOCCER_SPREAD_CODES = ['HOME', 'AWAY'].flatMap((side) =>
 function parseSoccerRunner(name: string): { label: string; point: number } | null {
   const total = /^(Over|Under)\s+(\d+(?:\.\d+)?)\b/i.exec(name.trim());
   if (total) {
-    return { label: total[1]!.toLowerCase() === 'over' ? 'Over' : 'Under', point: Number(total[2]) };
+    return {
+      label: total[1]!.toLowerCase() === 'over' ? 'Over' : 'Under',
+      point: Number(total[2]),
+    };
   }
   const spread = /^(.*?)\s+([+-]\d+(?:\.\d+)?)\s+Goals$/i.exec(name.trim());
   if (!spread) return null;
@@ -605,11 +749,14 @@ async function loadSoccerLines(eventIds: string[]) {
   if (!eventIds.length) return map;
   let body: unknown;
   try {
-    body = await facetSearch({
-      eventIds: eventIds.map(Number),
-      marketTypeCodes: [...SOCCER_TOTAL_CODES, ...SOCCER_SPREAD_CODES],
-      attachments: ['MARKET'],
-    }, [{ type: 'MARKET' }]);
+    body = await facetSearch(
+      {
+        eventIds: eventIds.map(Number),
+        marketTypeCodes: [...SOCCER_TOTAL_CODES, ...SOCCER_SPREAD_CODES],
+        attachments: ['MARKET'],
+      },
+      [{ type: 'MARKET' }],
+    );
   } catch {
     return map;
   }
@@ -706,8 +853,10 @@ function runnerQuotes(market: FdMarket, price: FdPrice | undefined): DriverQuote
     };
     const status = detail.runnerStatus ?? runner.runnerStatus;
     if (status && status !== 'ACTIVE') continue;
-    const odds = americanPrice(detail.winRunnerOdds?.americanDisplayOdds?.americanOdds
-      ?? runner.winRunnerOdds?.americanDisplayOdds?.americanOdds);
+    const odds = americanPrice(
+      detail.winRunnerOdds?.americanDisplayOdds?.americanOdds ??
+        runner.winRunnerOdds?.americanDisplayOdds?.americanOdds,
+    );
     if (odds == null) continue;
     const name = String(runner.runnerName ?? '').trim();
     if (!name) continue;
@@ -762,15 +911,19 @@ async function outrightSlate(sportKey: string, sport: FanDuelSport, from: string
         home_team: bet.name,
         away_team: raceName,
         commence_time: oddsStamp(race.openDate),
-        bookmakers: [{
-          key: 'fanduel',
-          last_update: now,
-          markets: [{
-            key: 'h2h',
+        bookmakers: [
+          {
+            key: 'fanduel',
             last_update: now,
-            outcomes: [{ name: bet.name, price: bet.price, description: bet.phrase }],
-          }],
-        }],
+            markets: [
+              {
+                key: 'h2h',
+                last_update: now,
+                outcomes: [{ name: bet.name, price: bet.price, description: bet.phrase }],
+              },
+            ],
+          },
+        ],
       });
     }
   }
@@ -809,9 +962,10 @@ export async function fanduelSlate(sportKey: string, from: string, to: string): 
   }
   if (!games.length) return [];
 
-  const soccerLines = sport.match === 'club'
-    ? await loadSoccerLines(games.map((game) => String(game.event.eventId)))
-    : new Map<string, { spreads: FdMarket[]; totals: FdMarket[] }>();
+  const soccerLines =
+    sport.match === 'club'
+      ? await loadSoccerLines(games.map((game) => String(game.event.eventId)))
+      : new Map<string, { spreads: FdMarket[]; totals: FdMarket[] }>();
   for (const bucket of soccerLines.values()) {
     for (const market of [...bucket.spreads, ...bucket.totals]) wanted.add(String(market.marketId));
   }
@@ -838,15 +992,19 @@ export async function fanduelSlate(sportKey: string, from: string, to: string): 
     const h2h = raw.map((outcome) => ({ name: outcome.name, price: outcome.price }));
     const extra = soccerLines.get(String(event.eventId));
     const spreadQuotes = game.spreads
-      ? marketOutcomes(game.spreads, prices.get(String(game.spreads.marketId)), resolve)
-          .map(outcomeRow)
-      : pickBalanced((extra?.spreads ?? []).map((market) => soccerQuotes(market, prices.get(String(market.marketId)))))
-          .map((quote) => ({ name: resolve(quote.label), price: quote.price, point: quote.point }));
+      ? marketOutcomes(game.spreads, prices.get(String(game.spreads.marketId)), resolve).map(outcomeRow)
+      : pickBalanced(
+          (extra?.spreads ?? []).map((market) => soccerQuotes(market, prices.get(String(market.marketId)))),
+        ).map((quote) => ({
+          name: resolve(quote.label),
+          price: quote.price,
+          point: quote.point,
+        }));
     const totals = game.totals
-      ? marketOutcomes(game.totals, prices.get(String(game.totals.marketId)))
-          .map(outcomeRow)
-      : pickBalanced((extra?.totals ?? []).map((market) => soccerQuotes(market, prices.get(String(market.marketId)))))
-          .map((quote) => ({ name: quote.label, price: quote.price, point: quote.point }));
+      ? marketOutcomes(game.totals, prices.get(String(game.totals.marketId))).map(outcomeRow)
+      : pickBalanced(
+          (extra?.totals ?? []).map((market) => soccerQuotes(market, prices.get(String(market.marketId)))),
+        ).map((quote) => ({ name: quote.label, price: quote.price, point: quote.point }));
     return {
       id: String(event.eventId),
       sport_key: sportKey,
@@ -854,15 +1012,17 @@ export async function fanduelSlate(sportKey: string, from: string, to: string): 
       home_team: home,
       away_team: away,
       commence_time: oddsStamp(openDate),
-      bookmakers: [{
-        key: 'fanduel',
-        last_update: new Date().toISOString(),
-        markets: [
-          { key: 'h2h', last_update: new Date().toISOString(), outcomes: h2h },
-          { key: 'spreads', last_update: new Date().toISOString(), outcomes: spreadQuotes },
-          { key: 'totals', last_update: new Date().toISOString(), outcomes: totals },
-        ],
-      }],
+      bookmakers: [
+        {
+          key: 'fanduel',
+          last_update: new Date().toISOString(),
+          markets: [
+            { key: 'h2h', last_update: new Date().toISOString(), outcomes: h2h },
+            { key: 'spreads', last_update: new Date().toISOString(), outcomes: spreadQuotes },
+            { key: 'totals', last_update: new Date().toISOString(), outcomes: totals },
+          ],
+        },
+      ],
     };
   });
 }
@@ -876,7 +1036,11 @@ export function sidesFromName(name: string) {
 }
 
 /** Home and away from the moneyline. A missing side is taken from the event name and resolved. */
-export function eventSides(eventName: string, outcomes: { name: string; kind?: string }[], resolve: (name: string) => string) {
+export function eventSides(
+  eventName: string,
+  outcomes: { name: string; kind?: string }[],
+  resolve: (name: string) => string,
+) {
   const fallback = sidesFromName(eventName);
   const named = (side: string, kind: string) => {
     const posted = outcomes.find((outcome) => outcome.kind === kind)?.name;
@@ -889,7 +1053,8 @@ export function eventSides(eventName: string, outcomes: { name: string; kind?: s
 
 function emptyEvent(eventId: string, event: FdEvent | null) {
   const name = String(event?.name ?? '');
-  if (!name.includes(' @ ') && !name.includes(' v ')) return placeholderEvent(String(eventId), 'fanduel', event?.openDate);
+  if (!name.includes(' @ ') && !name.includes(' v '))
+    return placeholderEvent(String(eventId), 'fanduel', event?.openDate);
   return eventShell(eventId, event, []);
 }
 
@@ -908,10 +1073,9 @@ function eventShell(eventId: string, event: FdEvent | null, markets: FdPropsMark
 }
 
 async function loadEvent(eventId: string): Promise<FdEvent | null> {
-  const found = await facetSearch(
-    { eventIds: [Number(eventId)], maxResults: 0, attachments: ['EVENT'] },
-    [{ type: 'EVENT' }],
-  );
+  const found = await facetSearch({ eventIds: [Number(eventId)], maxResults: 0, attachments: ['EVENT'] }, [
+    { type: 'EVENT' },
+  ]);
   const { events } = attachmentsOf(found);
   return events[eventId] ?? events[Number(eventId)] ?? Object.values(events)[0] ?? null;
 }
@@ -920,10 +1084,7 @@ async function loadEvent(eventId: string): Promise<FdEvent | null> {
 export async function fanduelProps(eventId: string, wanted: Set<string>) {
   const event = await loadEvent(eventId);
   if (!wanted.size) return emptyEvent(eventId, event);
-  const listed = await facetSearch(
-    { eventIds: [Number(eventId)], maxResults: 0 },
-    [{ type: 'MARKET_TYPE' }],
-  );
+  const listed = await facetSearch({ eventIds: [Number(eventId)], maxResults: 0 }, [{ type: 'MARKET_TYPE' }]);
   const types: string[] = [];
   const facets = (listed as { facets?: unknown }).facets;
   if (Array.isArray(facets)) {
@@ -942,13 +1103,11 @@ export async function fanduelProps(eventId: string, wanted: Set<string>) {
   });
   if (!selected.length) return emptyEvent(eventId, event);
 
-  const found = await facetSearch(
-    { eventIds: [Number(eventId)], marketTypeCodes: selected, attachments: ['MARKET'] },
-    [{ type: 'MARKET' }],
-  );
+  const found = await facetSearch({ eventIds: [Number(eventId)], marketTypeCodes: selected, attachments: ['MARKET'] }, [
+    { type: 'MARKET' },
+  ]);
   const { markets } = attachmentsOf(found);
-  const eventMarkets = Object.values(markets)
-    .filter((market) => String(market.eventId) === String(eventId));
+  const eventMarkets = Object.values(markets).filter((market) => String(market.eventId) === String(eventId));
   const open = eventMarkets.filter((market) => market.marketStatus == null || market.marketStatus === 'OPEN');
   const prices = await fetchPrices(open.map((market) => String(market.marketId)));
   const grouped = new Map<string, PropOutcome[]>();
@@ -975,7 +1134,11 @@ export async function fanduelProps(eventId: string, wanted: Set<string>) {
     grouped.set(classified.key, list);
   }
   const now = new Date().toISOString();
-  return eventShell(eventId, event, [...grouped.entries()].map(([key, outcomes]) => ({ key, last_update: now, outcomes })));
+  return eventShell(
+    eventId,
+    event,
+    [...grouped.entries()].map(([key, outcomes]) => ({ key, last_update: now, outcomes })),
+  );
 }
 
 const SHARE = 'https://api.sportsbook.fanduel.com/share-bet/decode-short-url/';
@@ -998,7 +1161,13 @@ export async function fanduelDecodeShare(code: string): Promise<{ marketId: stri
 /** Sportsbook market ids to price. A share code's id is the external id on the facet market. */
 export function fanduelPriceMarketIds(facet: unknown, requested: string[]): string[] {
   const found = new Set<string>();
-  const record = facet && typeof facet === 'object' ? facet as { results?: unknown; attachments?: { sportsBookMarkets?: Record<string, { marketId?: unknown }> } } : null;
+  const record =
+    facet && typeof facet === 'object'
+      ? (facet as {
+          results?: unknown;
+          attachments?: { sportsBookMarkets?: Record<string, { marketId?: unknown }> };
+        })
+      : null;
   for (const market of Object.values(record?.attachments?.sportsBookMarkets ?? {})) {
     const id = String(market?.marketId ?? '');
     if (id) found.add(id);
@@ -1014,10 +1183,9 @@ export function fanduelPriceMarketIds(facet: unknown, requested: string[]): stri
 export async function fanduelShareQuote(marketIds: string[]): Promise<{ prices: unknown; facet: unknown }> {
   const unique = [...new Set(marketIds.filter(Boolean))];
   if (!unique.length) return { prices: [], facet: null };
-  const facet = await facetSearch(
-    { marketIds: unique, attachments: ['MARKET', 'EVENT', 'COMPETITION'] },
-    [{ type: 'MARKET' }],
-  ).catch(() => null);
+  const facet = await facetSearch({ marketIds: unique, attachments: ['MARKET', 'EVENT', 'COMPETITION'] }, [
+    { type: 'MARKET' },
+  ]).catch(() => null);
   const prices = await fetchPrices(fanduelPriceMarketIds(facet, unique));
   return { prices: [...prices.values()], facet };
 }

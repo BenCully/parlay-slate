@@ -1,6 +1,12 @@
 import { requireRunKeys } from '../decisions/judge.js';
 import { scrubText } from '../scripts/scrub.js';
-import type { AnalyzeSlipRequest, AnalyzedLegDto, ParlayAnalysisDto, ParlaySlipDto, ResolvedLegDto } from '../shared/contracts.js';
+import type {
+  AnalyzeSlipRequest,
+  AnalyzedLegDto,
+  ParlayAnalysisDto,
+  ParlaySlipDto,
+  ResolvedLegDto,
+} from '../shared/contracts.js';
 import { fairFromSides, toDecimal } from '../shared/parlay-math.js';
 import { aliasTarget, matchKey } from '../shared/names.js';
 import { BOOK_LABEL, type SlipBook } from '../shared/share-link.js';
@@ -16,7 +22,15 @@ import { resolveBook, type ResolverDeps } from './resolvers/index.js';
 import { finishLeg } from './resolvers/shape.js';
 import { newLegId, newSlipId } from './store.js';
 import { targetFromPaste } from './url-guard.js';
-import { paceMoneylineCall, paceTotalCall, seasonYearOf, slipPaceCost, type PaceMoneylineCall, type PaceTotalCall, type SlipCostLeg } from '../sports/football/pace.js';
+import {
+  paceMoneylineCall,
+  paceTotalCall,
+  seasonYearOf,
+  slipPaceCost,
+  type PaceMoneylineCall,
+  type PaceTotalCall,
+  type SlipCostLeg,
+} from '../sports/football/pace.js';
 import { paceSlipCostSentence } from '../sports/football/pace-copy.js';
 
 export class SlipInputError extends Error {
@@ -42,7 +56,9 @@ function paceNameKey(name: string) {
 
 /** Home or away only when the selection matches that side. Anything else stays
  *  unset so the note is not written for the other team. */
-export function moneylinePaceSide(leg: Pick<ResolvedLegDto, 'team' | 'side' | 'homeTeam' | 'awayTeam'>): 'home' | 'away' | null {
+export function moneylinePaceSide(
+  leg: Pick<ResolvedLegDto, 'team' | 'side' | 'homeTeam' | 'awayTeam'>,
+): 'home' | 'away' | null {
   const selection = (leg.team ?? leg.side)?.trim();
   if (!selection) return null;
   const key = paceNameKey(selection);
@@ -107,11 +123,16 @@ const realPaceLoader: PaceNoteLoader = async (leg) => {
 };
 
 function otherPriceOf(leg: ResolvedLegDto): number | null {
-  const other = (leg.sides ?? []).find((side) => side.label !== leg.selectionLabel && Number.isFinite(side.american) && side.american !== 0);
+  const other = (leg.sides ?? []).find(
+    (side) => side.label !== leg.selectionLabel && Number.isFinite(side.american) && side.american !== 0,
+  );
   return other?.american ?? null;
 }
 
-export async function resolveText(text: string, options: { oddsDir?: string; deps?: ResolverDeps } = {}): Promise<ParlaySlipDto> {
+export async function resolveText(
+  text: string,
+  options: { oddsDir?: string; deps?: ResolverDeps } = {},
+): Promise<ParlaySlipDto> {
   const target = targetFromPaste(text);
   const draft = await resolveBook(target.book, target.href, target.deepLink, options.deps);
   const events = options.oddsDir ? await loadSavedEvents(options.oddsDir) : [];
@@ -151,7 +172,13 @@ export function applyEdits(legs: ResolvedLegDto[], edits: AnalyzeSlipRequest['le
       player: edit.player === undefined ? repriced.player : edit.player,
       homeTeam: edit.homeTeam === undefined ? repriced.homeTeam : edit.homeTeam,
       awayTeam: edit.awayTeam === undefined ? repriced.awayTeam : edit.awayTeam,
-      matchup: edit.matchup ?? matchupOf(edit.awayTeam === undefined ? repriced.awayTeam : edit.awayTeam, edit.homeTeam === undefined ? repriced.homeTeam : edit.homeTeam, repriced.matchup),
+      matchup:
+        edit.matchup ??
+        matchupOf(
+          edit.awayTeam === undefined ? repriced.awayTeam : edit.awayTeam,
+          edit.homeTeam === undefined ? repriced.homeTeam : edit.homeTeam,
+          repriced.matchup,
+        ),
       market: edit.market ?? repriced.market,
       side: edit.side === undefined ? repriced.side : edit.side,
       point: edit.point === undefined ? repriced.point : edit.point,
@@ -207,13 +234,17 @@ function reprice(leg: ResolvedLegDto, price: number | null): ResolvedLegDto {
   const all = (leg.sides ?? []).filter((side) => Number.isFinite(side.american) && side.american !== 0);
   const withoutOwn = all.filter((side) => side.label !== leg.selectionLabel);
   let skipped = false;
-  const others = (withoutOwn.length < all.length ? withoutOwn : all.filter((side) => {
-    if (!skipped && ownOld != null && side.american === ownOld) {
-      skipped = true;
-      return false;
-    }
-    return true;
-  })).map((side) => side.american);
+  const others = (
+    withoutOwn.length < all.length
+      ? withoutOwn
+      : all.filter((side) => {
+          if (!skipped && ownOld != null && side.american === ownOld) {
+            skipped = true;
+            return false;
+          }
+          return true;
+        })
+  ).map((side) => side.american);
   const fair = fairFromSides(price, others);
   return {
     ...leg,
@@ -222,11 +253,12 @@ function reprice(leg: ResolvedLegDto, price: number | null): ResolvedLegDto {
     rawImpliedProb: fair.rawImpliedProb,
     fairWinProb: fair.fairWinProb,
     probMethod: fair.probMethod,
-    note: price == null
-      ? leg.note
-      : fair.fairWinProb != null
-        ? 'Price edited on this slip. Fair chance uses both posted sides.'
-        : 'Price edited on this slip. One-sided market (includes book hold).',
+    note:
+      price == null
+        ? leg.note
+        : fair.fairWinProb != null
+          ? 'Price edited on this slip. Fair chance uses both posted sides.'
+          : 'Price edited on this slip. One-sided market (includes book hold).',
   };
 }
 
@@ -295,7 +327,10 @@ export async function analyzeRecord(
         const first = list[left];
         const second = list[right];
         if (!first || !second) continue;
-        relations.set(pairKey(first.legId, second.legId), await pair(first.selectionLabel, second.selectionLabel, client));
+        relations.set(
+          pairKey(first.legId, second.legId),
+          await pair(first.selectionLabel, second.selectionLabel, client),
+        );
       }
     }
   }
@@ -305,7 +340,13 @@ export async function analyzeRecord(
     modelLabel: model === 'tail-jev' ? 'Tail-Jev' : 'Jev',
     analyzedAt: new Date().toISOString(),
     legs: analyzed,
-    summary: explainSlip(analyzed, slip.sharedParlayAmerican, relations, true, slipCostSentence(slip.sharedParlayAmerican, analyzed, paceNotes)),
+    summary: explainSlip(
+      analyzed,
+      slip.sharedParlayAmerican,
+      relations,
+      true,
+      slipCostSentence(slip.sharedParlayAmerican, analyzed, paceNotes),
+    ),
     inputTokens: tokensKnown ? inputTokens : null,
     outputTokens: tokensKnown ? outputTokens : null,
     notice: slip.notice,
@@ -317,7 +358,11 @@ export async function analyzeRecord(
  * moneyline with a pace result. A mixed slip omits the sentence entirely, and
  * a slip without a real parlay price has nothing to compare.
  */
-function slipCostSentence(sharedParlayAmerican: number | null, legs: AnalyzedLegDto[], paceNotes: Map<string, PaceNote>): string | null {
+function slipCostSentence(
+  sharedParlayAmerican: number | null,
+  legs: AnalyzedLegDto[],
+  paceNotes: Map<string, PaceNote>,
+): string | null {
   if (sharedParlayAmerican == null) return null;
   const postedDecimal = toDecimal(sharedParlayAmerican);
   if (postedDecimal == null) return null;

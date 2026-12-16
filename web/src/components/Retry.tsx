@@ -7,7 +7,11 @@ export function Retry({ label, onRetry }: { label: string; onRetry: () => void }
       kind="error"
       heading="p"
       title={label}
-      action={<Button variant="ghost" onClick={onRetry}>Try again</Button>}
+      action={
+        <Button variant="ghost" onClick={onRetry}>
+          Try again
+        </Button>
+      }
     />
   );
 }

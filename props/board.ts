@@ -4,7 +4,18 @@
 import { info } from '../core/progress.js';
 import { bookLabel, BOOKS } from '../odds/books.js';
 import { nameKey, type InjuryReading } from '../espn/evidence.js';
-import { buildCoverage, isDirectOddsSource, oddsGet, oddsReplayDay, oddsRequestSource, oddsSource, oddsSourceLabel, type BookRead, type OddsBook, type OddsOutcome } from '../odds/cache.js';
+import {
+  buildCoverage,
+  isDirectOddsSource,
+  oddsGet,
+  oddsReplayDay,
+  oddsRequestSource,
+  oddsSource,
+  oddsSourceLabel,
+  type BookRead,
+  type OddsBook,
+  type OddsOutcome,
+} from '../odds/cache.js';
 import { scrubText } from '../scripts/scrub.js';
 import { mapPool } from '../slate/pool.js';
 import { formatConfidence } from '../slate/board.js';
@@ -91,7 +102,8 @@ function injurySentence(playerName: string, team: string, reading: InjuryReading
 
 /** Short warning label for a saved decision whose injury lookup failed. */
 export function injuryWarningOf(reading: InjuryReading) {
-  if (reading.state === 'unavailable') return `Injury report unavailable${reading.reason ? ` (${reading.reason})` : ''}`;
+  if (reading.state === 'unavailable')
+    return `Injury report unavailable${reading.reason ? ` (${reading.reason})` : ''}`;
   if (reading.state === 'unmatched') return 'Injury report unavailable (no team match)';
   return null;
 }
@@ -192,11 +204,20 @@ function postedLines(outcomes: OddsOutcome[], book: string): Posted[] {
   const groups = new Map<string, Posted>();
   for (const outcome of outcomes) {
     const rawName = String(outcome.name ?? '');
-    const playerName = String(outcome.description || (!['Over', 'Under', 'Yes', 'No'].includes(rawName) ? rawName : '')).trim();
+    const playerName = String(
+      outcome.description || (!['Over', 'Under', 'Yes', 'No'].includes(rawName) ? rawName : ''),
+    ).trim();
     if (!playerName) continue;
     const point = outcome.point == null ? null : Number(outcome.point);
     const key = `${nameKey(playerName)}|${point ?? 'yes'}`;
-    const row = groups.get(key) ?? { playerName, point, overPrice: null, underPrice: null, yesPrice: null, book };
+    const row = groups.get(key) ?? {
+      playerName,
+      point,
+      overPrice: null,
+      underPrice: null,
+      yesPrice: null,
+      book,
+    };
     const price = Number(outcome.price);
     if (!Number.isFinite(price)) continue;
     if (rawName === 'Over') row.overPrice = price;
@@ -225,7 +246,12 @@ function postedLines(outcomes: OddsOutcome[], book: string): Posted[] {
 /** The first book in BOOKS order whose posted lines match a player on this
  *  team, falling back through the other books (R06). A book that posted the
  *  market but matched nobody is skipped for a book that did. */
-function teamMarketLines(books: OddsBook[], market: string, team: string, match: (team: string, player: string) => PlayerRef | null): TeamMarket {
+function teamMarketLines(
+  books: OddsBook[],
+  market: string,
+  team: string,
+  match: (team: string, player: string) => PlayerRef | null,
+): TeamMarket {
   const ordered: OddsBook[] = [];
   for (const key of BOOKS) {
     const book = books.find((item) => item.key === key);
@@ -249,7 +275,10 @@ function mix(text: string) {
   return hash >>> 0;
 }
 
-export function pickExtra<T extends { implied: number; market: string; player: string }>(team: string, options: T[]): T | null {
+export function pickExtra<T extends { implied: number; market: string; player: string }>(
+  team: string,
+  options: T[],
+): T | null {
   if (!options.length) return null;
   // Fixed prop pick floor stays 0.60. Props are not ticket legs, so this is not a risk knob.
   const likely = options
@@ -300,14 +329,20 @@ export type PropProfile = {
   teamShort?: (name: string) => Promise<string | null>;
   /** ESPN id, abbreviation, and logo href. Opening a saved slate does not call this. */
   teamMark?: (name: string) => Promise<SavedTeamMark | null>;
-  realExtra: (option: { market: string; side: 'Over' | 'Under' | 'Yes'; posted: { point: number | null }; ref: PlayerRef }) => boolean;
+  realExtra: (option: {
+    market: string;
+    side: 'Over' | 'Under' | 'Yes';
+    posted: { point: number | null };
+    ref: PlayerRef;
+  }) => boolean;
   featureExtra: (option: { market: string; ref: PlayerRef }, featured: Set<string>) => boolean;
   /** Soccer may leave the featured block. Other sports stay on a featured player, or the kicker. */
   extraFallback?: boolean;
 };
 
 async function fetchEvent(eventId: string, profile: PropProfile, cacheOnly: boolean) {
-  const url = `https://api.the-odds-api.com/v4/sports/${profile.sport}/events/${eventId}/odds` +
+  const url =
+    `https://api.the-odds-api.com/v4/sports/${profile.sport}/events/${eventId}/odds` +
     `?regions=us&oddsFormat=american&markets=${profile.markets.join(',')}`;
   const result = await oddsGet(url, undefined, { cacheOnly });
   if (result.skipped) return { skipped: true as const };
@@ -340,7 +375,8 @@ function gateSentence(check: PropCheck | undefined, thing: string, policy: GateP
   if (!check) return 'Verify did not return a decision.';
   const confidence = formatConfidence(check.confidence, policy);
   const gate = formatGate(policy.verifyMin);
-  if (check.verdict === 'supported' && check.status === 'ready') return `Verify supports the ${thing} at ${confidence}, which clears ${gate}.`;
+  if (check.verdict === 'supported' && check.status === 'ready')
+    return `Verify supports the ${thing} at ${confidence}, which clears ${gate}.`;
   if (check.verdict === 'supported') return `Verify leans toward the ${thing} at ${confidence}, short of ${gate}.`;
   if (check.verdict === 'contradicted') return `Verify says the log cuts against the ${thing} at ${confidence}.`;
   return `Verify says the log does not establish the ${thing} at ${confidence}.`;
@@ -351,11 +387,19 @@ function lineText(label: string, side: SideName, point: number | null, price: nu
   return `${label} ${side.toLowerCase()} ${points(point)} (${priceText(price)})`;
 }
 
-function slipText(player: string, info: MarketInfo, side: SideName, point: number | null, price: number, check: PropCheck | undefined) {
+function slipText(
+  player: string,
+  info: MarketInfo,
+  side: SideName,
+  point: number | null,
+  price: number,
+  check: PropCheck | undefined,
+) {
   if (check?.verdict !== 'supported') return 'Pass';
   const verb = check.status === 'ready' ? 'Take' : 'Lean';
   const who = nick(player);
-  if (info.yes && (point == null || side === 'Yes')) return info.yes.slip(who, priceText(price)).replace(/^Take /, `${verb} `);
+  if (info.yes && (point == null || side === 'Yes'))
+    return info.yes.slip(who, priceText(price)).replace(/^Take /, `${verb} `);
   return `${verb} ${who} ${side.toLowerCase()} ${points(point ?? 0)} ${info.label.toLowerCase()}`;
 }
 
@@ -376,13 +420,24 @@ export async function loadPropBoard(games: SlateGame[], profile: PropProfile, po
       remaining,
       claimOf: new Map<string, string>(),
       async finish(_checks: Array<PropCheck & { id: string }>, problem?: string) {
-        return finishBoard([], new Map(), problem ? [problem, 'No upcoming games to price.'] : ['No upcoming games to price.'], profile, new Map(), new Map(), undefined, policy);
+        return finishBoard(
+          [],
+          new Map(),
+          problem ? [problem, 'No upcoming games to price.'] : ['No upcoming games to price.'],
+          profile,
+          new Map(),
+          new Map(),
+          undefined,
+          policy,
+        );
       },
     };
   }
 
   const what = profile.logLabel ? `${profile.logLabel} player props` : 'player props';
-  info(`Pulling ${what} for ${games.length} game${games.length === 1 ? '' : 's'}...`, { stage: 'props' });
+  info(`Pulling ${what} for ${games.length} game${games.length === 1 ? '' : 's'}...`, {
+    stage: 'props',
+  });
   const reads: BookRead[] = [];
   let used: string | null = null;
   const events = await mapPool(games, 3, async (game) => {
@@ -390,7 +445,13 @@ export async function loadPropBoard(games: SlateGame[], profile: PropProfile, po
       const result = await fetchEvent(game.eventId, profile, false);
       if (result.skipped) {
         skipped += 1;
-        return { game, books: [] as OddsBook[], error: '', skipped: true, quote: { at: null, state: 'live' as const } };
+        return {
+          game,
+          books: [] as OddsBook[],
+          error: '',
+          skipped: true,
+          quote: { at: null, state: 'live' as const },
+        };
       }
       if (result.cached) cachedGames += 1;
       else if (result.remaining != null) remaining = result.remaining;
@@ -402,11 +463,20 @@ export async function loadPropBoard(games: SlateGame[], profile: PropProfile, po
         books: result.body.bookmakers,
         error: '',
         skipped: false,
-        quote: { at: result.savedAt || null, state: (result.cached ? 'cached' : 'live') as 'cached' | 'live' },
+        quote: {
+          at: result.savedAt || null,
+          state: (result.cached ? 'cached' : 'live') as 'cached' | 'live',
+        },
       };
     } catch (error) {
       const message = scrubText(error instanceof Error ? error.message : 'props request failed');
-      return { game, books: [] as OddsBook[], error: message, skipped: false, quote: { at: null, state: 'live' as const } };
+      return {
+        game,
+        books: [] as OddsBook[],
+        error: message,
+        skipped: false,
+        quote: { at: null, state: 'live' as const },
+      };
     }
   });
 
@@ -437,18 +507,60 @@ export async function loadPropBoard(games: SlateGame[], profile: PropProfile, po
       return [];
     }
     const teams = [
-      { name: event.game.away, home: false, implied: event.game.awayImplied, opponent: event.game.home },
-      { name: event.game.home, home: true, implied: event.game.homeImplied, opponent: event.game.away },
+      {
+        name: event.game.away,
+        home: false,
+        implied: event.game.awayImplied,
+        opponent: event.game.home,
+      },
+      {
+        name: event.game.home,
+        home: true,
+        implied: event.game.homeImplied,
+        opponent: event.game.away,
+      },
     ].sort((a, b) => b.implied - a.implied);
-    return teams.map((team) => ({ game: event.game, team, books: event.books, quote: event.quote, rosterFailed: failedRosters.has(team.name) }));
+    return teams.map((team) => ({
+      game: event.game,
+      team,
+      books: event.books,
+      quote: event.quote,
+      rosterFailed: failedRosters.has(team.name),
+    }));
   });
   const built = await mapPool(jobs, 6, async (job) => {
-    const markets = new Map(profile.markets.map((market) => {
-      return [market, teamMarketLines(job.books, market, job.team.name, rosters.match)] as const;
-    }));
-    const core = await Promise.all(profile.core.map((info) => coreRow(job.game, job.team, info, markets.get(info.market) ?? { lines: [], posted: false }, rosters.match, profile, label, job.quote, job.rosterFailed)));
-    const featured = new Set(core.flatMap((row) => row.kind === 'missing' ? [] : [nameKey(row.player.name)]));
-    const extra = await extraRow(job.game, job.team, markets, rosters.match, featured, profile, label, job.quote, job.rosterFailed);
+    const markets = new Map(
+      profile.markets.map((market) => {
+        return [market, teamMarketLines(job.books, market, job.team.name, rosters.match)] as const;
+      }),
+    );
+    const core = await Promise.all(
+      profile.core.map((info) =>
+        coreRow(
+          job.game,
+          job.team,
+          info,
+          markets.get(info.market) ?? { lines: [], posted: false },
+          rosters.match,
+          profile,
+          label,
+          job.quote,
+          job.rosterFailed,
+        ),
+      ),
+    );
+    const featured = new Set(core.flatMap((row) => (row.kind === 'missing' ? [] : [nameKey(row.player.name)])));
+    const extra = await extraRow(
+      job.game,
+      job.team,
+      markets,
+      rosters.match,
+      featured,
+      profile,
+      label,
+      job.quote,
+      job.rosterFailed,
+    );
     return [...core, extra];
   });
 
@@ -457,16 +569,20 @@ export async function loadPropBoard(games: SlateGame[], profile: PropProfile, po
   if (cachedGames) {
     const replay = oddsReplayDay();
     const requests = `prop request${games.length === 1 ? '' : 's'}`;
-    info(replay
-      ? `Odds cache hit for ${cachedGames} of ${games.length} ${requests} saved on ${replay}. Nothing was fetched.`
-      : `Odds cache hit for ${cachedGames} of ${games.length} ${requests}.`);
+    info(
+      replay
+        ? `Odds cache hit for ${cachedGames} of ${games.length} ${requests} saved on ${replay}. Nothing was fetched.`
+        : `Odds cache hit for ${cachedGames} of ${games.length} ${requests}.`,
+    );
     const source = oddsSource();
     const label = oddsSourceLabel(source);
-    notes.push(replay
-      ? `${cachedGames} of ${games.length} prop boards used odds saved on ${replay}.`
-      : isDirectOddsSource(source)
-        ? `${cachedGames} of ${games.length} prop boards used cached ${label} prices. npm start -- --fresh reads ${label} again.`
-        : `${cachedGames} of ${games.length} prop boards used saved Odds API prices. A run without that source reads the books.`);
+    notes.push(
+      replay
+        ? `${cachedGames} of ${games.length} prop boards used odds saved on ${replay}.`
+        : isDirectOddsSource(source)
+          ? `${cachedGames} of ${games.length} prop boards used cached ${label} prices. npm start -- --fresh reads ${label} again.`
+          : `${cachedGames} of ${games.length} prop boards used saved Odds API prices. A run without that source reads the books.`,
+    );
   }
   return {
     claims,
@@ -475,21 +591,40 @@ export async function loadPropBoard(games: SlateGame[], profile: PropProfile, po
     async finish(checks: Array<PropCheck & { id: string }>, problem?: string) {
       const verdicts = new Map(checks.map((check) => [check.id, check]));
       // One quote time per tab: the latest read across the games (R15).
-      const at = events.map((event) => event.quote.at)
-        .reduce((latest, at) => (at != null && (latest == null || Date.parse(at) > Date.parse(latest)) ? at : latest), null as string | null)
-        ?? new Date().toISOString();
+      const at =
+        events
+          .map((event) => event.quote.at)
+          .reduce(
+            (latest, at) => (at != null && (latest == null || Date.parse(at) > Date.parse(latest)) ? at : latest),
+            null as string | null,
+          ) ?? new Date().toISOString();
       const coverage = reads.length
         ? buildCoverage({ configured: oddsSource(), used: used ?? oddsSource(), reads, at })
         : undefined;
       const quoted = events.filter((event) => !event.skipped && !event.error);
-      const maxAt = quoted.map((event) => event.quote.at)
-        .reduce((latest, at) => (at != null && (latest == null || Date.parse(at) > Date.parse(latest)) ? at : latest), null as string | null);
+      const maxAt = quoted
+        .map((event) => event.quote.at)
+        .reduce(
+          (latest, at) => (at != null && (latest == null || Date.parse(at) > Date.parse(latest)) ? at : latest),
+          null as string | null,
+        );
       // No quoted event means no read happened: leave oddsAt/cached absent
       // (unknown) instead of asserting a live read that never occurred.
-      const quote = quoted.length > 0
-        ? { oddsAt: maxAt, cached: quoted.every((event) => event.quote.state === 'cached') }
-        : undefined;
-      return finishBoard(built, verdicts, problem ? [problem, ...notes] : notes, profile, shorts, claimOf, coverage, policy, quote);
+      const quote =
+        quoted.length > 0
+          ? { oddsAt: maxAt, cached: quoted.every((event) => event.quote.state === 'cached') }
+          : undefined;
+      return finishBoard(
+        built,
+        verdicts,
+        problem ? [problem, ...notes] : notes,
+        profile,
+        shorts,
+        claimOf,
+        coverage,
+        policy,
+        quote,
+      );
     },
   };
 }
@@ -497,15 +632,36 @@ export async function loadPropBoard(games: SlateGame[], profile: PropProfile, po
 function claimsFor(row: Built): Claim[] {
   if (row.kind === 'missing') return [];
   if (row.kind === 'single') {
-    return [{ id: row.id, claim: claimText(row.player.name, row.info, row.side, row.point, row.opponent, row.commence), evidence: row.brief.evidence }];
+    return [
+      {
+        id: row.id,
+        claim: claimText(row.player.name, row.info, row.side, row.point, row.opponent, row.commence),
+        evidence: row.brief.evidence,
+      },
+    ];
   }
   return [
-    { id: row.overId, claim: claimText(row.player.name, row.info, 'Over', row.point, row.opponent, row.commence), evidence: row.overBrief.evidence },
-    { id: row.underId, claim: claimText(row.player.name, row.info, 'Under', row.point, row.opponent, row.commence), evidence: row.underBrief.evidence },
+    {
+      id: row.overId,
+      claim: claimText(row.player.name, row.info, 'Over', row.point, row.opponent, row.commence),
+      evidence: row.overBrief.evidence,
+    },
+    {
+      id: row.underId,
+      claim: claimText(row.player.name, row.info, 'Under', row.point, row.opponent, row.commence),
+      evidence: row.underBrief.evidence,
+    },
   ];
 }
 
-function claimText(player: string, info: MarketInfo, side: SideName, point: number | null, opponent: string, commence: string) {
+function claimText(
+  player: string,
+  info: MarketInfo,
+  side: SideName,
+  point: number | null,
+  opponent: string,
+  commence: string,
+) {
   const when = kickoffLabel(commence);
   if (info.yes && (info.market === 'player_anytime_td' || side === 'Yes')) {
     return info.yes.claim(player, opponent, when);
@@ -514,7 +670,17 @@ function claimText(player: string, info: MarketInfo, side: SideName, point: numb
   return `${player} has ${word} ${points(point ?? 0)} ${info.phrase} against ${opponent} on ${when}.`;
 }
 
-async function describe(player: PlayerRef, info: MarketInfo, side: 'over' | 'under' | 'yes', point: number | null, team: string, opponent: string, home: boolean, commence: string, profile: PropProfile): Promise<Brief> {
+async function describe(
+  player: PlayerRef,
+  info: MarketInfo,
+  side: 'over' | 'under' | 'yes',
+  point: number | null,
+  team: string,
+  opponent: string,
+  home: boolean,
+  commence: string,
+  profile: PropProfile,
+): Promise<Brief> {
   const [stat, injury] = await Promise.all([
     profile.recentStat(player, info.stat, info.phrase, Date.parse(commence)),
     profile.injuryFor(team, player.name, Date.parse(commence)),
@@ -556,26 +722,53 @@ async function coreRow(
     // posted (R06).
     if (!market.posted) {
       const reason = `No ${info.label.toLowerCase()} line was posted for a ${label(team.name)} player.`;
-      return { kind: 'missing', team: team.name, eventId: game.eventId, label: info.label, reason, commence: game.commence, quote };
+      return {
+        kind: 'missing',
+        team: team.name,
+        eventId: game.eventId,
+        label: info.label,
+        reason,
+        commence: game.commence,
+        quote,
+      };
     }
     const reason = rosterFailed
       ? `The ${label(team.name)} roster was unavailable on ESPN, so a posted line could not be matched to a player.`
       : `A ${info.label.toLowerCase()} line was posted, but no posted player matched the ${label(team.name)} roster on ESPN.`;
-    return { kind: 'missing', team: team.name, eventId: game.eventId, label: info.label, reason, commence: game.commence, quote };
+    return {
+      kind: 'missing',
+      team: team.name,
+      eventId: game.eventId,
+      label: info.label,
+      reason,
+      commence: game.commence,
+      quote,
+    };
   }
   if (info.yes) {
-    const priced = matched.flatMap((row) => {
-      const yes = row.line.yesPrice;
-      const touchdownOver = row.line.overPrice != null && row.line.underPrice == null ? row.line.overPrice : null;
-      const price = yes ?? touchdownOver;
-      return price == null ? [] : [{ row, price }];
-    }).sort((a, b) => (implied(b.price) ?? 0) - (implied(a.price) ?? 0));
+    const priced = matched
+      .flatMap((row) => {
+        const yes = row.line.yesPrice;
+        const touchdownOver = row.line.overPrice != null && row.line.underPrice == null ? row.line.overPrice : null;
+        const price = yes ?? touchdownOver;
+        return price == null ? [] : [{ row, price }];
+      })
+      .sort((a, b) => (implied(b.price) ?? 0) - (implied(a.price) ?? 0));
     const best = priced[0];
     if (!best) {
-      const reason = info.market === 'player_anytime_td'
-        ? `No anytime touchdown price was posted for ${namedTeam(team.name, label, profile)}.`
-        : `No ${info.label.toLowerCase()} price was posted for ${namedTeam(team.name, label, profile)}.`;
-      return { kind: 'missing', team: team.name, eventId: game.eventId, label: info.label, reason, commence: game.commence, quote };
+      const reason =
+        info.market === 'player_anytime_td'
+          ? `No anytime touchdown price was posted for ${namedTeam(team.name, label, profile)}.`
+          : `No ${info.label.toLowerCase()} price was posted for ${namedTeam(team.name, label, profile)}.`;
+      return {
+        kind: 'missing',
+        team: team.name,
+        eventId: game.eventId,
+        label: info.label,
+        reason,
+        commence: game.commence,
+        quote,
+      };
     }
     const price = best.price;
     return {
@@ -595,7 +788,17 @@ async function coreRow(
       extra: false,
       book: best.row.line.book,
       quote,
-      brief: await describe(best.row.player, info, 'yes', null, team.name, team.opponent, team.home, game.commence, profile),
+      brief: await describe(
+        best.row.player,
+        info,
+        'yes',
+        null,
+        team.name,
+        team.opponent,
+        team.home,
+        game.commence,
+        profile,
+      ),
     };
   }
   const best = matched
@@ -605,8 +808,10 @@ async function coreRow(
     const oneSided: { row: (typeof matched)[number]; side: 'Over' | 'Under'; price: number }[] = [];
     for (const row of matched) {
       if (row.line.point == null) continue;
-      if (row.line.overPrice != null && row.line.underPrice == null) oneSided.push({ row, side: 'Over', price: row.line.overPrice });
-      else if (row.line.underPrice != null && row.line.overPrice == null) oneSided.push({ row, side: 'Under', price: row.line.underPrice });
+      if (row.line.overPrice != null && row.line.underPrice == null)
+        oneSided.push({ row, side: 'Over', price: row.line.overPrice });
+      else if (row.line.underPrice != null && row.line.overPrice == null)
+        oneSided.push({ row, side: 'Under', price: row.line.underPrice });
     }
     oneSided.sort((a, b) => b.row.line.point! - a.row.line.point! || (implied(b.price) ?? 0) - (implied(a.price) ?? 0));
     const picked = oneSided[0];
@@ -629,11 +834,30 @@ async function coreRow(
         extra: false,
         book: picked.row.line.book,
         quote,
-        brief: await describe(picked.row.player, info, sideWord, picked.row.line.point, team.name, team.opponent, team.home, game.commence, profile),
+        brief: await describe(
+          picked.row.player,
+          info,
+          sideWord,
+          picked.row.line.point,
+          team.name,
+          team.opponent,
+          team.home,
+          game.commence,
+          profile,
+        ),
       };
     }
   }
-  if (!best) return { kind: 'missing', team: team.name, eventId: game.eventId, label: info.label, reason: `No ${info.label.toLowerCase()} over/under was posted for ${namedTeam(team.name, label, profile)}.`, commence: game.commence, quote };
+  if (!best)
+    return {
+      kind: 'missing',
+      team: team.name,
+      eventId: game.eventId,
+      label: info.label,
+      reason: `No ${info.label.toLowerCase()} over/under was posted for ${namedTeam(team.name, label, profile)}.`,
+      commence: game.commence,
+      quote,
+    };
   const [overBrief, underBrief] = await Promise.all([
     describe(best.player, info, 'over', best.line.point, team.name, team.opponent, team.home, game.commence, profile),
     describe(best.player, info, 'under', best.line.point, team.name, team.opponent, team.home, game.commence, profile),
@@ -728,7 +952,15 @@ async function extraRow(
     const reason = rosterFailed
       ? `The ${label(team.name)} roster was unavailable on ESPN, so no extra could be matched.`
       : `No featured player had a usable extra for ${namedTeam(team.name, label, profile)}.`;
-    return { kind: 'missing', team: team.name, eventId: game.eventId, label: 'Extra', reason, commence: game.commence, quote };
+    return {
+      kind: 'missing',
+      team: team.name,
+      eventId: game.eventId,
+      label: 'Extra',
+      reason,
+      commence: game.commence,
+      quote,
+    };
   }
   const sideWord = picked.side === 'Over' ? 'over' : picked.side === 'Under' ? 'under' : 'yes';
   return {
@@ -748,7 +980,17 @@ async function extraRow(
     extra: true,
     book: picked.posted.book,
     quote,
-    brief: await describe(picked.ref, picked.info, sideWord, picked.posted.point, team.name, team.opponent, team.home, game.commence, profile),
+    brief: await describe(
+      picked.ref,
+      picked.info,
+      sideWord,
+      picked.posted.point,
+      team.name,
+      team.opponent,
+      team.home,
+      game.commence,
+      profile,
+    ),
   };
 }
 
@@ -775,7 +1017,7 @@ async function finishBoard(
     title: profile.title,
     groups: rows,
     decisions,
-    availability: rows.length ? 'ready' as const : 'empty' as const,
+    availability: rows.length ? ('ready' as const) : ('empty' as const),
     note: [...new Set([profile.note, ...extra].filter(Boolean))].join(' '),
     ...(coverage ? { sourceCoverage: coverage } : {}),
     // Both fields ride together: a cached/live claim with no read timestamp
@@ -788,10 +1030,12 @@ async function propMarks(groups: Built[][], profile: PropProfile) {
   const marks = new Map<string, SavedTeamMark>();
   if (!profile.teamMark) return marks;
   const names = [...new Set(groups.flat().flatMap((row) => [row.team, opponentOf(row)].filter(Boolean)))];
-  await Promise.all(names.map(async (name) => {
-    const mark = await profile.teamMark?.(name);
-    if (mark?.espnId) marks.set(name, mark);
-  }));
+  await Promise.all(
+    names.map(async (name) => {
+      const mark = await profile.teamMark?.(name);
+      if (mark?.espnId) marks.set(name, mark);
+    }),
+  );
   return marks;
 }
 
@@ -815,7 +1059,9 @@ export function applySampleGate(input: {
   const sampleMin = input.sampleMin ?? LEGACY_POLICY.propMinSampleGames;
   if (games == null || games <= 0 || games >= sampleMin || input.action !== 'take') return input;
   const sentence = sampleSentence(games, sampleMin);
-  const label = /^Lean\b/.test(input.label) ? input.label : input.label.replace(/^Take\b/, 'Lean').replace(/^Ready\b/, 'Lean');
+  const label = /^Lean\b/.test(input.label)
+    ? input.label
+    : input.label.replace(/^Take\b/, 'Lean').replace(/^Ready\b/, 'Lean');
   const slip = /^Lean\b/.test(input.slip) ? input.slip : input.slip.replace(/^Take\b/, 'Lean');
   return {
     ...input,
@@ -823,7 +1069,11 @@ export function applySampleGate(input: {
     label,
     slip,
     eligibility: input.eligibility.includes(sentence) ? input.eligibility : `${input.eligibility} ${sentence}`.trim(),
-    comment: input.comment.includes(sentence) ? input.comment : input.comment ? `${input.comment} ${sentence}` : sentence,
+    comment: input.comment.includes(sentence)
+      ? input.comment
+      : input.comment
+        ? `${input.comment} ${sentence}`
+        : sentence,
   };
 }
 
@@ -857,9 +1107,10 @@ function propDecision(
     quoteState: row.quote.state,
   };
   const metaOf = (check: PropCheck | undefined) => {
-    const probabilities = check?.probabilities && Object.keys(check.probabilities).length
-      ? { ...check.probabilities } as Record<string, number>
-      : null;
+    const probabilities =
+      check?.probabilities && Object.keys(check.probabilities).length
+        ? ({ ...check.probabilities } as Record<string, number>)
+        : null;
     return {
       providerModel: check?.providerModel ?? null,
       usage: check?.usage ?? null,
@@ -979,7 +1230,12 @@ function markFields(marks: Map<string, SavedTeamMark>, team: string, opponent: s
   };
 }
 
-function paint(row: Built, verdicts: Map<string, PropCheck>, shorts: Map<string, string>, policy: GatePolicy = LEGACY_POLICY): string[] {
+function paint(
+  row: Built,
+  verdicts: Map<string, PropCheck>,
+  shorts: Map<string, string>,
+  policy: GatePolicy = LEGACY_POLICY,
+): string[] {
   const team = shorts.get(row.team) ?? nick(row.team);
   const when = kickoffCell(row.commence);
   if (row.kind === 'missing') return [team, when, '', row.label, 'No line', 'Pass', row.reason];
@@ -1032,11 +1288,20 @@ function paint(row: Built, verdicts: Map<string, PropCheck>, shorts: Map<string,
   ];
 }
 
-function comment(row: YardRow | SingleRow, side: SideName, point: number | null, price: number, check: PropCheck | undefined, extra: boolean, blurb: string, shorts: Map<string, string>, policy: GatePolicy = LEGACY_POLICY) {
+function comment(
+  row: YardRow | SingleRow,
+  side: SideName,
+  point: number | null,
+  price: number,
+  check: PropCheck | undefined,
+  extra: boolean,
+  blurb: string,
+  shorts: Map<string, string>,
+  policy: GatePolicy = LEGACY_POLICY,
+) {
   const place = row.home ? 'at home' : 'on the road';
   const lead = extra ? 'Extra. ' : '';
   const opponent = shorts.get(row.opponent);
   const versus = opponent ?? `the ${nick(row.opponent)}`;
   return `${lead}${row.player.name} (${row.player.pos || 'player'}) ${lineText(row.info.label, side, point, price)}, ${place} vs ${versus}. ${blurb} ${gateSentence(check, thingFor(row.info, side), policy)} Line is ${row.book}.`;
 }
-

@@ -9,7 +9,8 @@ export const ODDS_SOURCES = ['books', 'fanduel', 'draftkings', 'betmgm', 'caesar
 
 export type OddsSourceId = (typeof ODDS_SOURCES)[number];
 
-export type TuiAction = 'start' | 'replay' | 'view-last' | 'view-snapshot' | 'compare' | 'list-odds' | 'clear-snapshots';
+export type TuiAction =
+  'start' | 'replay' | 'view-last' | 'view-snapshot' | 'compare' | 'list-odds' | 'clear-snapshots';
 
 export type TuiSettings = {
   version: 1;
@@ -24,7 +25,15 @@ export type TuiSettings = {
   compareDay?: string;
 };
 
-const ACTIONS = new Set<TuiAction>(['start', 'replay', 'view-last', 'view-snapshot', 'compare', 'list-odds', 'clear-snapshots']);
+const ACTIONS = new Set<TuiAction>([
+  'start',
+  'replay',
+  'view-last',
+  'view-snapshot',
+  'compare',
+  'list-odds',
+  'clear-snapshots',
+]);
 const WARN = 'Could not read runs/tui-settings.json, using defaults.';
 
 export function defaultSettingsPath() {
@@ -56,9 +65,10 @@ export function safeSnapshot(value: string) {
 /** Known v1 fields. Unknown keys are ignored. A version above 1 still reads these fields. */
 export function parseSettings(value: unknown, fallbackSource: OddsSourceId): TuiSettings {
   const raw = isRecord(value) ? value : {};
-  const action = typeof raw.action === 'string' && ACTIONS.has(raw.action as TuiAction) ? raw.action as TuiAction : 'start';
+  const action =
+    typeof raw.action === 'string' && ACTIONS.has(raw.action as TuiAction) ? (raw.action as TuiAction) : 'start';
   const dateMode = raw.dateMode === 'day' ? 'day' : 'current';
-  const model = typeof raw.model === 'string' ? normalizeModelName(raw.model) ?? 'jev' : 'jev';
+  const model = typeof raw.model === 'string' ? (normalizeModelName(raw.model) ?? 'jev') : 'jev';
   const source = typeof raw.oddsSource === 'string' && isOddsSource(raw.oddsSource) ? raw.oddsSource : fallbackSource;
   const settings: TuiSettings = {
     version: 1,
@@ -90,7 +100,9 @@ function stored(settings: TuiSettings) {
   };
 }
 
-export async function loadTuiSettings(file = defaultSettingsPath()): Promise<{ settings: TuiSettings; warning?: string }> {
+export async function loadTuiSettings(
+  file = defaultSettingsPath(),
+): Promise<{ settings: TuiSettings; warning?: string }> {
   const fallback = defaultOddsSource();
   try {
     const text = await readFile(file, 'utf8');

@@ -51,7 +51,7 @@ export function settleTicket(legs: SettleLeg[], stake = 1, rule: TicketOneLegRul
       effectiveLegCount: live.length,
       netUnits: -stake,
       nearMiss: near,
-      bustingLegId: near ? losers[0]?.id ?? null : null,
+      bustingLegId: near ? (losers[0]?.id ?? null) : null,
     };
   }
   const k = live.length;

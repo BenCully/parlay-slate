@@ -30,7 +30,16 @@ start(['--import', 'tsx', 'server/index.ts'], {
   PARLAY_DEV_ORIGIN: `http://127.0.0.1:${webPort}`,
   PARLAY_RUNTIME: 'tsx',
 });
-start(['node_modules/vite/bin/vite.js', '--config', 'web/vite.config.ts', '--host', '127.0.0.1', '--port', webPort, '--strictPort']);
+start([
+  'node_modules/vite/bin/vite.js',
+  '--config',
+  'web/vite.config.ts',
+  '--host',
+  '127.0.0.1',
+  '--port',
+  webPort,
+  '--strictPort',
+]);
 console.log(`Parlay Slate dev is at http://127.0.0.1:${webPort}`);
 
 function stop() {

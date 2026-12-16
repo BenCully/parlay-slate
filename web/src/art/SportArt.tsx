@@ -52,17 +52,27 @@ export function SportEmblem({
       <rect width="640" height="360" fill={INK.night} />
       <ellipse cx="330" cy="176" rx="168" ry="108" fill={`url(#${id}-glow)`} />
       {mode === 'sport' ? (
-        <text x="24" y="248" fill={INK.text} fillOpacity="0.07" fontFamily="Avenir Next, Segoe UI, sans-serif" fontSize="92" fontWeight="700">
+        <text
+          x="24"
+          y="248"
+          fill={INK.text}
+          fillOpacity="0.07"
+          fontFamily="Avenir Next, Segoe UI, sans-serif"
+          fontSize="92"
+          fontWeight="700"
+        >
           {WORD[sport]}
         </text>
       ) : null}
       <ellipse cx="330" cy="286" rx="188" ry="26" fill={INK.graphite} />
       <ellipse cx="330" cy="278" rx="150" ry="16" fill="#0b0f14" opacity="0.85" />
-      {mode === 'ticket'
-        ? <TicketArt ticket={ticket} />
-        : mode === 'empty'
-          ? <EmptyArt />
-          : <SportMark sport={sport} rim={`url(#${id}-rim)`} accent={accent} />}
+      {mode === 'ticket' ? (
+        <TicketArt ticket={ticket} />
+      ) : mode === 'empty' ? (
+        <EmptyArt />
+      ) : (
+        <SportMark sport={sport} rim={`url(#${id}-rim)`} accent={accent} />
+      )}
       <path d="M168 300 H492" stroke={accent} strokeOpacity="0.9" strokeWidth="2" />
     </svg>
   );
@@ -96,7 +106,12 @@ function SportMark({ sport, rim, accent }: { sport: SportId; rim: string; accent
         <ellipse cx="348" cy="176" rx="58" ry="52" fill="#cfc8ba" />
         <circle cx="330" cy="164" r="62" fill={INK.ball} stroke={rim} strokeWidth="3" />
         <path d="M330 112 L352 130 L344 156 L316 156 L308 130 Z" fill={INK.panel} />
-        <path d="M286 150 L308 130 L316 156 L294 180 L272 164 Z M374 150 L352 130 L344 156 L366 180 L388 164 Z M316 188 L344 156 L366 180 L338 206 L316 188 Z" fill="none" stroke={INK.panel} strokeWidth="3" />
+        <path
+          d="M286 150 L308 130 L316 156 L294 180 L272 164 Z M374 150 L352 130 L344 156 L366 180 L388 164 Z M316 188 L344 156 L366 180 L338 206 L316 188 Z"
+          fill="none"
+          stroke={INK.panel}
+          strokeWidth="3"
+        />
       </g>
     );
   }
@@ -116,7 +131,12 @@ function SportMark({ sport, rim, accent }: { sport: SportId; rim: string; accent
         <path d="M236 246 Q330 176 424 246" fill="none" stroke={accent} strokeWidth="3" />
         <ellipse cx="352" cy="176" rx="58" ry="54" fill="#a84e22" />
         <circle cx="330" cy="162" r="64" fill={INK.orange} stroke={rim} strokeWidth="3" />
-        <path d="M266 162 H394 M330 100 V224 M292 118 Q330 162 292 206 M368 118 Q330 162 368 206" fill="none" stroke={INK.channel} strokeWidth="3" />
+        <path
+          d="M266 162 H394 M330 100 V224 M292 118 Q330 162 292 206 M368 118 Q330 162 368 206"
+          fill="none"
+          stroke={INK.channel}
+          strokeWidth="3"
+        />
       </g>
     );
   }
@@ -127,7 +147,11 @@ function SportMark({ sport, rim, accent }: { sport: SportId; rim: string; accent
         <ellipse cx="348" cy="174" rx="56" ry="52" fill="#ddd8cc" />
         <circle cx="330" cy="162" r="62" fill={INK.baseball} stroke={rim} strokeWidth="3" />
         <path d="M286 132 Q312 162 286 194 M374 132 Q348 162 374 194" fill="none" stroke={INK.stitch} strokeWidth="3" />
-        <path d="M294 144 V152 M294 164 V172 M294 184 V192 M366 144 V152 M366 164 V172 M366 184 V192" stroke={INK.stitch} strokeWidth="2" />
+        <path
+          d="M294 144 V152 M294 164 V172 M294 184 V192 M366 144 V152 M366 164 V172 M366 184 V192"
+          stroke={INK.stitch}
+          strokeWidth="2"
+        />
       </g>
     );
   }
@@ -166,9 +190,20 @@ function TicketArt({ ticket }: { ticket: TicketArtData | null }) {
       <circle cx="330" cy="176" r="10" fill="none" stroke={INK.mute} strokeWidth="2" />
       {spots.map((x, index) => (
         <g key={x}>
-          {index > 0 ? <path d={`M${spots[index - 1]! + 36} 168 H${x - 36}`} stroke={INK.mint} strokeWidth="2" /> : null}
+          {index > 0 ? (
+            <path d={`M${spots[index - 1]! + 36} 168 H${x - 36}`} stroke={INK.mint} strokeWidth="2" />
+          ) : null}
           <circle cx={x} cy="168" r="32" fill={INK.raised} stroke={INK.text} strokeWidth="2" />
-          <text x={x} y="174" textAnchor="middle" fill={INK.text} fontSize="16" fontFamily="Avenir Next, Segoe UI, sans-serif">{ticket?.legs[index]?.number ?? index + 1}</text>
+          <text
+            x={x}
+            y="174"
+            textAnchor="middle"
+            fill={INK.text}
+            fontSize="16"
+            fontFamily="Avenir Next, Segoe UI, sans-serif"
+          >
+            {ticket?.legs[index]?.number ?? index + 1}
+          </text>
         </g>
       ))}
     </g>

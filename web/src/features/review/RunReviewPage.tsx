@@ -2,7 +2,19 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { formatAmerican } from '../../../../shared/parlay-math.js';
-import { ApiError, createReviewLesson, fetchReviewOutcomes, generateCritique, matchCandidates, matchLeg, patchPostmortem, resetLegOutcome, reviewRun, saveLegOutcome, saveRunNotes } from '../../app/api';
+import {
+  ApiError,
+  createReviewLesson,
+  fetchReviewOutcomes,
+  generateCritique,
+  matchCandidates,
+  matchLeg,
+  patchPostmortem,
+  resetLegOutcome,
+  reviewRun,
+  saveLegOutcome,
+  saveRunNotes,
+} from '../../app/api';
 import { Badge } from '../../components/Badge';
 import { Button, ButtonLink } from '../../components/Button';
 import { Skeleton } from '../../components/Skeleton';
@@ -27,7 +39,8 @@ function pctText(value: number) {
 function gatesLine(gates: ReviewRunDto['run']['gates'] | null | undefined) {
   const segments: string[] = [];
   if (gates?.favoriteMin != null) segments.push(`Favorite ≥ ${pctText(gates.favoriteMin)}`);
-  if (gates?.rerankMin != null) segments.push(`Rerank ≥ ${gates.rerankMin.toFixed(2)}${gates.topK != null ? `, top ${gates.topK}` : ''}`);
+  if (gates?.rerankMin != null)
+    segments.push(`Rerank ≥ ${gates.rerankMin.toFixed(2)}${gates.topK != null ? `, top ${gates.topK}` : ''}`);
   if (gates?.verifyMin != null) segments.push(`Verify ≥ ${gates.verifyMin.toFixed(2)}`);
   if (gates?.risk != null) segments.push(`Risk ${gates.risk}`);
   else if (gates != null) segments.push('Pre-risk');
@@ -58,7 +71,11 @@ function bustingTeam(parlay: Parlay, legs: Leg[]) {
 export function RunReviewPage() {
   const { runId = '' } = useParams();
   const client = useQueryClient();
-  const query = useQuery({ queryKey: ['review', 'run', runId], queryFn: () => reviewRun(runId), retry: false });
+  const query = useQuery({
+    queryKey: ['review', 'run', runId],
+    queryFn: () => reviewRun(runId),
+    retry: false,
+  });
   const [panel, setPanel] = useState<'legs' | 'parlays'>('legs');
   const [showShadow, setShowShadow] = useState(false);
   const [active, setActive] = useState<Leg | null>(null);
@@ -71,7 +88,9 @@ export function RunReviewPage() {
   const fetch = useMutation({
     mutationFn: () => fetchReviewOutcomes(runId),
     onSuccess: async (result) => {
-      setLive(`Settled ${result.settled} legs, ${result.stillPending} still pending, ${result.unmatched} need a manual match.`);
+      setLive(
+        `Settled ${result.settled} legs, ${result.stillPending} still pending, ${result.unmatched} need a manual match.`,
+      );
       await client.invalidateQueries({ queryKey: ['review'] });
       await client.invalidateQueries({ queryKey: ['analytics'] });
     },
@@ -84,7 +103,16 @@ export function RunReviewPage() {
       if (previous) {
         client.setQueryData<ReviewRunDto>(['review', 'run', runId], {
           ...previous,
-          legs: previous.legs.map((leg) => leg.legId === body.legId ? { ...leg, result: body.result as Leg['result'], overrideNote: body.note, source: 'manual' } : leg),
+          legs: previous.legs.map((leg) =>
+            leg.legId === body.legId
+              ? {
+                  ...leg,
+                  result: body.result as Leg['result'],
+                  overrideNote: body.note,
+                  source: 'manual',
+                }
+              : leg,
+          ),
         });
       }
       return { previous };
@@ -101,7 +129,13 @@ export function RunReviewPage() {
   const critique = useMutation({
     mutationFn: (provider: 'template' | 'jev' | 'tail-jev') => generateCritique(runId, provider),
     onSuccess: async (_data, provider) => {
-      setLive(provider === 'template' ? 'Template critique is ready.' : provider === 'jev' ? 'Jev critique is ready.' : 'Tail-Jev critique is ready.');
+      setLive(
+        provider === 'template'
+          ? 'Template critique is ready.'
+          : provider === 'jev'
+            ? 'Jev critique is ready.'
+            : 'Tail-Jev critique is ready.',
+      );
       await client.invalidateQueries({ queryKey: ['review', 'run', runId] });
     },
     onError: (error) => {
@@ -157,7 +191,13 @@ export function RunReviewPage() {
     notes.reset();
   }, [runId]);
   const lesson = useMutation({
-    mutationFn: (body: { title: string; body: string; category: string }) => createReviewLesson({ ...body, targetArea: body.category === 'gate-proposal' ? 'gates' : 'none', runId, origin: 'human' }),
+    mutationFn: (body: { title: string; body: string; category: string }) =>
+      createReviewLesson({
+        ...body,
+        targetArea: body.category === 'gate-proposal' ? 'gates' : 'none',
+        runId,
+        origin: 'human',
+      }),
     onSuccess: async () => {
       setLive('Tracked as a lesson.');
       await client.invalidateQueries({ queryKey: ['review', 'lessons'] });
@@ -165,11 +205,33 @@ export function RunReviewPage() {
   });
 
   if (query.isPending) return <Skeleton variant="list" label="Loading the run review." />;
-  if (query.isError) return <StateView kind="error" title="That run could not be read." action={<Button variant="ghost" onClick={() => void query.refetch()}>Try again</Button>} />;
-  if (!query.data) return <StateView kind="empty" title="That run is not in the review index." action={<ButtonLink to="/review" variant="ghost">All reviews</ButtonLink>} />;
+  if (query.isError)
+    return (
+      <StateView
+        kind="error"
+        title="That run could not be read."
+        action={
+          <Button variant="ghost" onClick={() => void query.refetch()}>
+            Try again
+          </Button>
+        }
+      />
+    );
+  if (!query.data)
+    return (
+      <StateView
+        kind="empty"
+        title="That run is not in the review index."
+        action={
+          <ButtonLink to="/review" variant="ghost">
+            All reviews
+          </ButtonLink>
+        }
+      />
+    );
   const data = query.data;
   const legs = data.legs.filter((leg) => showShadow || leg.action === 'take' || leg.action === 'lean');
-  const bustingIds = new Set(data.parlays.flatMap((parlay) => parlay.bustingLegId ? [parlay.bustingLegId] : []));
+  const bustingIds = new Set(data.parlays.flatMap((parlay) => (parlay.bustingLegId ? [parlay.bustingLegId] : [])));
   const gates = gatesLine(data.run.gates);
   const savedText = savedNote ?? data.notes;
   const currentNote = note ?? data.notes;
@@ -183,27 +245,63 @@ export function RunReviewPage() {
   return (
     <section className={styles.page}>
       <ResultsSwitch />
-      <p><Link to="/review">All reviews</Link></p>
-      <h1 className={shell.pageTitle}>{data.run.slateDay ?? 'Run'} · {data.run.model ?? 'Saved'}</h1>
+      <p>
+        <Link to="/review">All reviews</Link>
+      </p>
+      <h1 className={shell.pageTitle}>
+        {data.run.slateDay ?? 'Run'} · {data.run.model ?? 'Saved'}
+      </h1>
       {gates ? <p className={styles.help}>{gates}</p> : null}
       <div className={styles.row}>
-        <Button className={styles.tap} aria-busy={fetch.isPending} disabled={fetch.isPending} onClick={() => fetch.mutate()}>Fetch outcomes</Button>
+        <Button
+          className={styles.tap}
+          aria-busy={fetch.isPending}
+          disabled={fetch.isPending}
+          onClick={() => fetch.mutate()}
+        >
+          Fetch outcomes
+        </Button>
         <Link to={`/runs/${runId}`}>Open slate</Link>
       </div>
-      <p className={styles.live} role="status">{live}</p>
+      <p className={styles.live} role="status">
+        {live}
+      </p>
       <div className={styles.kpi}>
-        <p>Picks {data.run.wins}-{data.run.losses} · Shadow {data.run.shadowWins}-{data.run.shadowLosses}</p>
-        <p>{data.run.pushes} push · {data.run.voids} void · {data.run.pending} pending</p>
-        <p>Units {data.run.netUnits >= 0 ? '+' : ''}{data.run.netUnits.toFixed(1)}u</p>
-        <p>Parlays {data.run.parlayWins}-{data.run.parlayLosses}</p>
+        <p>
+          Picks {data.run.wins}-{data.run.losses} · Shadow {data.run.shadowWins}-{data.run.shadowLosses}
+        </p>
+        <p>
+          {data.run.pushes} push · {data.run.voids} void · {data.run.pending} pending
+        </p>
+        <p>
+          Units {data.run.netUnits >= 0 ? '+' : ''}
+          {data.run.netUnits.toFixed(1)}u
+        </p>
+        <p>
+          Parlays {data.run.parlayWins}-{data.run.parlayLosses}
+        </p>
       </div>
-      <p className={styles.help}>Shadow = gradeable legs that were not takes (leans, passes, dropped), graded as if bet.</p>
+      <p className={styles.help}>
+        Shadow = gradeable legs that were not takes (leans, passes, dropped), graded as if bet.
+      </p>
       <div className={styles.layout}>
         <div>
-          <TabBar label="Run sections" variant="segment" value={panel} options={[{ value: 'legs', label: 'Legs' }, { value: 'parlays', label: 'Parlays' }]} onChange={(value) => setPanel(value as 'legs' | 'parlays')} />
+          <TabBar
+            label="Run sections"
+            variant="segment"
+            value={panel}
+            options={[
+              { value: 'legs', label: 'Legs' },
+              { value: 'parlays', label: 'Parlays' },
+            ]}
+            onChange={(value) => setPanel(value as 'legs' | 'parlays')}
+          />
           {panel === 'legs' ? (
             <>
-              <label className={styles.field}><input type="checkbox" checked={showShadow} onChange={(event) => setShowShadow(event.target.checked)} /> Show passes and dropped</label>
+              <label className={styles.field}>
+                <input type="checkbox" checked={showShadow} onChange={(event) => setShowShadow(event.target.checked)} />{' '}
+                Show passes and dropped
+              </label>
               <div className={styles.tableWrap}>
                 <table className={styles.table}>
                   <thead>
@@ -231,19 +329,52 @@ export function RunReviewPage() {
                           </td>
                           <td data-label="Line">{leg.line ?? '—'}</td>
                           <td data-label="Market">{leg.market}</td>
-                          <td data-label="Price">{leg.americanPrice == null ? '—' : formatAmerican(leg.americanPrice) || '—'}</td>
+                          <td data-label="Price">
+                            {leg.americanPrice == null ? '—' : formatAmerican(leg.americanPrice) || '—'}
+                          </td>
                           <td data-label="Fair vs Implied">{fairText(leg)}</td>
-                          <td data-label="Result"><ResultPill result={leg.result} /></td>
+                          <td data-label="Result">
+                            <ResultPill result={leg.result} />
+                          </td>
                           <td data-label="Actual">{actualText(leg)}</td>
                           <td data-label="Tags">
                             <span className={styles.chips}>
-                              {leg.tags.map((tag) => <Badge key={tag} tone="neutral">{tagLabel(tag)}</Badge>)}
+                              {leg.tags.map((tag) => (
+                                <Badge key={tag} tone="neutral">
+                                  {tagLabel(tag)}
+                                </Badge>
+                              ))}
                             </span>
                           </td>
                           <td data-label="Actions">
                             <span className={styles.chips}>
-                              <Button variant="ghost" className={styles.tap} onClick={(event) => { setTrigger(event.currentTarget); setActive(leg); setEvents([]); }}>Set result</Button>
-                              {!leg.espnEventId && leg.result === 'pending' ? <Button variant="ghost" className={styles.tap} onClick={() => { void matchCandidates(leg.legId).then((body) => { setActive(leg); setEvents(body.events); }).catch(() => setLive('Not saved')); }}>Match to ESPN event</Button> : null}
+                              <Button
+                                variant="ghost"
+                                className={styles.tap}
+                                onClick={(event) => {
+                                  setTrigger(event.currentTarget);
+                                  setActive(leg);
+                                  setEvents([]);
+                                }}
+                              >
+                                Set result
+                              </Button>
+                              {!leg.espnEventId && leg.result === 'pending' ? (
+                                <Button
+                                  variant="ghost"
+                                  className={styles.tap}
+                                  onClick={() => {
+                                    void matchCandidates(leg.legId)
+                                      .then((body) => {
+                                        setActive(leg);
+                                        setEvents(body.events);
+                                      })
+                                      .catch(() => setLive('Not saved'));
+                                  }}
+                                >
+                                  Match to ESPN event
+                                </Button>
+                              ) : null}
                             </span>
                           </td>
                         </tr>
@@ -260,10 +391,25 @@ export function RunReviewPage() {
                 const busting = bustingTeam(parlay, data.legs);
                 return (
                   <article key={parlay.parlayId} className={styles.card}>
-                    <div className={styles.row}><h3>Parlay</h3><ResultPill result={parlay.result} /></div>
-                    <ul>{parlay.legs.map((leg, index) => <li key={`${leg.team}-${index}`}>{leg.team} <ResultPill result={leg.result} /></li>)}</ul>
-                    <p>{price ? `${price} · ` : ''}{parlay.netUnits >= 0 ? '+' : ''}{parlay.netUnits.toFixed(1)}u {parlay.nearMiss ? '· Near miss' : ''}</p>
-                    <p>Legs {parlay.legsWon}W · {parlay.legsLost}L · {parlay.legsPushed}P · {parlay.legsVoid}V</p>
+                    <div className={styles.row}>
+                      <h3>Parlay</h3>
+                      <ResultPill result={parlay.result} />
+                    </div>
+                    <ul>
+                      {parlay.legs.map((leg, index) => (
+                        <li key={`${leg.team}-${index}`}>
+                          {leg.team} <ResultPill result={leg.result} />
+                        </li>
+                      ))}
+                    </ul>
+                    <p>
+                      {price ? `${price} · ` : ''}
+                      {parlay.netUnits >= 0 ? '+' : ''}
+                      {parlay.netUnits.toFixed(1)}u {parlay.nearMiss ? '· Near miss' : ''}
+                    </p>
+                    <p>
+                      Legs {parlay.legsWon}W · {parlay.legsLost}L · {parlay.legsPushed}P · {parlay.legsVoid}V
+                    </p>
                     {busting ? <p>Busting leg: {busting}</p> : null}
                   </article>
                 );
@@ -283,19 +429,44 @@ export function RunReviewPage() {
         />
       </div>
       {events.length && active ? (
-        <label className={styles.field}>ESPN event
+        <label className={styles.field}>
+          ESPN event
           <select aria-label="ESPN event" value={pickedEvent} onChange={(event) => setPickedEvent(event.target.value)}>
             <option value="">Choose a cached event</option>
-            {events.map((event) => <option key={event.espnEventId} value={event.espnEventId}>{event.label}</option>)}
+            {events.map((event) => (
+              <option key={event.espnEventId} value={event.espnEventId}>
+                {event.label}
+              </option>
+            ))}
           </select>
-          <Button variant="ghost" disabled={!pickedEvent} onClick={() => { if (active && pickedEvent) match.mutate({ legId: active.legId, espnEventId: pickedEvent }); }}>Save match</Button>
+          <Button
+            variant="ghost"
+            disabled={!pickedEvent}
+            onClick={() => {
+              if (active && pickedEvent) match.mutate({ legId: active.legId, espnEventId: pickedEvent });
+            }}
+          >
+            Save match
+          </Button>
         </label>
       ) : null}
-      <label className={styles.field}>Your notes
-        <textarea className={styles.note} value={currentNote} onChange={(event) => setNote(event.target.value)} onBlur={(event) => saveNoteText(event.currentTarget.value)} />
+      <label className={styles.field}>
+        Your notes
+        <textarea
+          className={styles.note}
+          value={currentNote}
+          onChange={(event) => setNote(event.target.value)}
+          onBlur={(event) => saveNoteText(event.currentTarget.value)}
+        />
       </label>
       <div className={styles.row}>
-        <Button variant="ghost" disabled={notes.isPending || currentNote === savedText} onClick={() => saveNoteText(currentNote)}>Save note</Button>
+        <Button
+          variant="ghost"
+          disabled={notes.isPending || currentNote === savedText}
+          onClick={() => saveNoteText(currentNote)}
+        >
+          Save note
+        </Button>
       </div>
       {notes.isSuccess || notes.isError ? <p role="status">{notes.isSuccess ? 'Saved' : 'Not saved'}</p> : null}
       <OutcomeDialog
@@ -305,7 +476,9 @@ export function RunReviewPage() {
         autoResult={active?.autoResult ?? null}
         returnFocus={trigger}
         onClose={() => setActive(null)}
-        onSave={(result, text) => { if (active) save.mutate({ legId: active.legId, result, note: text }); }}
+        onSave={(result, text) => {
+          if (active) save.mutate({ legId: active.legId, result, note: text });
+        }}
         onReset={active ? () => reset.mutate(active.legId) : undefined}
       />
     </section>

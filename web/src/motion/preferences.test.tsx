@@ -1,13 +1,7 @@
 import { act, cleanup, render, renderHook } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  MOTION_SETTING_KEY,
-  MotionProvider,
-  useMotion,
-  type MotionSetting,
-  type ResolvedMotion,
-} from './preferences';
+import { MOTION_SETTING_KEY, MotionProvider, useMotion, type MotionSetting, type ResolvedMotion } from './preferences';
 
 type MediaController = {
   setMatches: (matches: boolean) => void;
