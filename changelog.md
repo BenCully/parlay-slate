@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-16T01:38:05Z
+
+One sport accent palette (UI upgrade plan slice 18). The analytics accents (already contrast-pinned at 4.5:1 on panel and worst-case glass) become the single canonical `features/sport-accent.ts`; the art palette's separate accent keys are deleted (the file stays as the scene/material palette, and ticket art keeps its generic mint). Sport tabs — slate and analytics switcher — now tint the selected marker border and sport icons with the sport's accent, league underlines follow the parent sport, and labels stay in text colors. Sport illustrations draw their glow and object strokes from the same accent. Book colors are untouched. The 0.60 and 0.80 gates are unchanged (no gate values on this surface). `npm run typecheck`, `npm test` (296), `npm run test:api` (24), `npm run test:web` (267), and `npm run test:e2e` (16) pass.
+
 ## 2026-12-16T01:30:20Z
 
 Phone navigation polish (UI upgrade plan slice 17, decision #1 resolved in place). The current menu sheet stays — open/close, focus trap, Escape-return, and the measured rail height are untouched — with its defects fixed: the latent 30px tile rule is now 44px, phone tiles show their nav icons like desktop, the Menu button gains a chevron that flips instantly with no transition (reduced-motion proof), the sticky rail takes the frosted glass treatment instead of a solid fill, and the open menu caps its height and scrolls in short landscape instead of running past the fold. Bottom safe-area padding stays plain on this top-anchored bar (the insets that matter are top and sides, already correct). E2E now asserts the 44px targets, visible tile icons, and the transition-free chevron. The 0.60 and 0.80 gates are unchanged (no gate values on this surface). `npm run typecheck`, `npm run test:web` (263), and `npm run test:e2e` (16) pass.

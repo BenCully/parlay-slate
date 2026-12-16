@@ -14,7 +14,7 @@ import { ResultsSwitch } from '../results/ResultsSwitch';
 import { sharedSearch } from '../results/search-params';
 import { modelLabel, pct, points, record, units, verdictText, wilson } from './analytics-format';
 import { WhiskerBar } from './charts';
-import { SPORT_ACCENT } from './sport-accent';
+import { SPORT_ACCENT } from '../sport-accent';
 import styles from './analytics.module.css';
 
 const ACTION_ORDER = ['take', 'lean', 'pass', 'dropped'] as const;

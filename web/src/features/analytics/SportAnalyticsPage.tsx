@@ -15,7 +15,7 @@ import { ResultsSwitch } from '../results/ResultsSwitch';
 import { sharedSearch } from '../results/search-params';
 import { modelLabel, pct, points, record, tierCell, units, verdictText } from './analytics-format';
 import { CalibrationPlot, LineChart } from './charts';
-import { SPORT_ACCENT } from './sport-accent';
+import { SPORT_ACCENT } from '../sport-accent';
 import styles from './analytics.module.css';
 
 const SPORTS = [
@@ -139,11 +139,11 @@ export function SportAnalyticsPage() {
         label="Sports"
         variant="sport"
         value={sportId}
-        options={SPORTS}
+        options={SPORTS.map((item) => ({ ...item, accent: SPORT_ACCENT[item.value as SportId] }))}
         onChange={(value) => navigate(`/analytics/${value}?${search}`)}
         renderLabel={(option) => (
           <>
-            <SportIcon sport={option.value as SportId} />
+            <SportIcon sport={option.value as SportId} style={{ color: option.accent ?? SPORT_ACCENT[option.value as SportId] }} />
             <span>{option.label}</span>
           </>
         )}

@@ -32,10 +32,15 @@ function reducedHoverGlassOnBg(): string {
 }
 
 describe('Sport accents', () => {
-  it('keeps every accent at least 3:1 on the panel', () => {
-    for (const color of Object.values(SPORT_ACCENT)) {
-      expect(contrast(color, PANEL)).toBeGreaterThanOrEqual(3);
-    }
+  it('has exactly the six sport ids as keys', () => {
+    expect(Object.keys(SPORT_ACCENT).sort()).toEqual([
+      'baseball',
+      'basketball',
+      'f1',
+      'football',
+      'hockey',
+      'soccer',
+    ]);
   });
 
   it('keeps --faint at least 4.5:1 on the worst-case reduced-hover glass', () => {

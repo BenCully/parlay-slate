@@ -435,6 +435,9 @@ Do this first; every later phase consumes it and stops hand-rolling.
 - **One sport accent palette.** Pick the analytics accents (contrast-tested
   ≥3:1) or the art `INK` set, apply everywhere (tabs, cards, charts, art);
   delete the other. Book colors stay as-is (they're semantic per book).
+  **Done 2026-12-16:** analytics accents canonical at `features/sport-accent.ts`
+  (≥4.5:1 on panel and worst-case glass, test-pinned); tabs take marker+icon
+  tint, labels stay text colors; art accent keys deleted (scene palette stays).
 - Decision colors, glass recipe, room lights: unchanged.
 
 **Primitives to build** (in `web/src/components/`, each with tests + stories-in-code via e2e fixtures where visual):

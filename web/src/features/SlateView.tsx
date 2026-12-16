@@ -10,6 +10,7 @@ import { SportIcon } from '../components/SportIcon';
 import shell from '../styles/ui.module.css';
 import { TabBar } from '../components/TabBar';
 import { sportId } from './sport-id';
+import { SPORT_ACCENT } from './sport-accent';
 import { displayTimeZone, kickoffText, marketKeyOf, matchesAction, matchesQuery, propMarketName, savedClock } from './format';
 import { DecisionDetail, DecisionHeadMeta, DecisionTitle } from './slate/DecisionDetail';
 import { DecisionList } from './slate/DecisionList';
@@ -292,14 +293,17 @@ export function SlateView({
             label="Sports"
             variant="sport"
             value={sport || selectedSport?.label || ''}
-            options={sportChoices(slate.sports).map((label) => ({ value: label, label }))}
+            options={sportChoices(slate.sports).map((label) => ({ value: label, label, accent: SPORT_ACCENT[sportId(label)] }))}
             onChange={onSport}
-            renderLabel={(option) => (
-              <>
-                <SportIcon sport={sportId(option.label)} />
-                <span>{option.label}</span>
-              </>
-            )}
+            renderLabel={(option) => {
+              const id = sportId(option.label);
+              return (
+                <>
+                  <SportIcon sport={id} style={{ color: SPORT_ACCENT[id] }} />
+                  <span>{option.label}</span>
+                </>
+              );
+            }}
           />
         </div>
         {selectedSport ? (
@@ -309,7 +313,7 @@ export function SlateView({
                 label="Leagues"
                 variant="league"
                 value={selectedLeague?.label ?? ''}
-                options={selectedSport.leagues.map((item) => ({ value: item.label, label: item.label }))}
+                options={selectedSport.leagues.map((item) => ({ value: item.label, label: item.label, accent: SPORT_ACCENT[sportId(selectedSport.label)] }))}
                 onChange={onLeague}
               />
             ) : selectedLeague ? <p className={styles.leagueLabel}>{selectedLeague.label}</p> : null}
