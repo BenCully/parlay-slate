@@ -67,9 +67,10 @@ test('analytics overview honors the etag and rejects a bad sport or query', asyn
     assert.doesNotMatch(sheet, /https?:\/\//);
     assert.doesNotMatch(sheet, /apiKey=/);
     const gate = await fetch(`${base}/api/v1/analytics/gate-lens?from=2026-01-01&to=2026-12-31`, { headers });
-    const lens = await gate.json() as { banner: string; flipTakes: { key: string }; actions: unknown[] };
+    const lens = await gate.json() as { banner: string; recordedGates: number[]; flipTakes: { key: string }; actions: unknown[] };
     assert.equal(gate.status, 200);
-    assert.equal(lens.banner, 'Simulation only. No verify gates recorded in these runs.');
+    assert.equal(lens.banner, 'Simulation only. No verify gates were recorded in these runs, so cutoffs below are illustrative only.');
+    assert.deepEqual(lens.recordedGates, []);
     assert.equal(lens.flipTakes.key, 'spread-flip');
     const filtered = await fetch(`${base}/api/v1/analytics/overview?from=2026-01-01&to=2026-12-31&risk=pre-risk`, { headers });
     assert.equal(filtered.status, 200);

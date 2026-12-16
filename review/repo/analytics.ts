@@ -185,21 +185,43 @@ export function flipRecord(db: ReviewDb, filter: AnalyticsFilter) {
   return asSlice(DERIVED_FLIP, 'Spread flip', row, filter.minSample);
 }
 
-/** Banner text from the verify gates the filtered runs recorded, never a fixed verify claim. */
-export function gateBanner(db: ReviewDb, filter: AnalyticsFilter): string {
+/**
+ * Distinct verify gates the filtered runs recorded, ascending, deduped to
+ * hundredths (the precision the banner prints and the cutoff lens shades at).
+ * Policy gates interpolate by risk level (0.70–0.90 in 0.002 steps), so many
+ * levels share a hundredth; rounding first keeps the list at the 21 policy
+ * hundredths instead of printing near-duplicates like "0.80, 0.80".
+ */
+export function recordedGates(db: ReviewDb, filter: AnalyticsFilter): number[] {
+  const sport = filter.sportId ? ' AND f.sport_id = :sport' : '';
   const rows = db.all<{ verify_min: number }>(
     `SELECT DISTINCT f.verify_min AS verify_min
      FROM analytics_leg_facts f
-     WHERE ${legWhere(filter)} AND f.verify_min IS NOT NULL
+     WHERE ${legWhere(filter)}${sport} AND f.verify_min IS NOT NULL
      ORDER BY f.verify_min`,
-    bind(filter),
+    bind(filter, filter.sportId ? { sport: filter.sportId } : {}),
   );
-  const values = rows.map((row) => Number(row.verify_min)).filter((n) => Number.isFinite(n)).sort((a, b) => a - b);
+  const values = rows
+    .map((row) => Number(row.verify_min))
+    .filter((n) => Number.isFinite(n))
+    .map((n) => Number(n.toFixed(2)));
+  return [...new Set(values)].sort((a, b) => a - b);
+}
+
+/** Banner text from the verify gates the filtered runs recorded, never a fixed verify claim. */
+export function gateBanner(db: ReviewDb, filter: AnalyticsFilter, recorded: number[] = recordedGates(db, filter)): string {
+  const values = recorded;
   const fmt = (value: number) => value.toFixed(2);
-  if (!values.length) return 'Simulation only. No verify gates recorded in these runs.';
-  if (values.length === 1) return `Simulation only. Verify gate ${fmt(values[0]!)} across these runs.`;
-  if (values.length <= 3) return `Simulation only. Verify gates ${values.map(fmt).join(', ')} across these runs; cutoffs follow each run's own gate.`;
-  return `Simulation only. Verify gates ${fmt(values[0]!)} to ${fmt(values.at(-1)!)} (${values.length} levels) across these runs; cutoffs follow each run's own gate.`;
+  if (!values.length) return 'Simulation only. No verify gates were recorded in these runs, so cutoffs below are illustrative only.';
+  const suffix = `Each cutoff below re-scores the same picks against that run's own recorded gate \u2014 no gate is changed.`;
+  if (values.length === 1) return `Simulation only. These runs recorded a verify gate of ${fmt(values[0]!)}. ${suffix}`;
+  const listed = `Simulation only. These runs recorded verify gates of ${values.map(fmt).join(', ')}. ${suffix}`;
+  // The seal caps the banner at 320 chars; recorded gates are deduped to
+  // hundredths, so policy gates (0.70–0.90, 21 values) always list in full.
+  // The range form is only a defensive fallback for arbitrary legacy values
+  // spanning more hundredths than the seal allows.
+  if (listed.length <= 320) return listed;
+  return `Simulation only. These runs recorded verify gates of ${fmt(values[0]!)} to ${fmt(values.at(-1)!)} (${values.length} levels). ${suffix}`;
 }
 
 export function sportMatrix(db: ReviewDb, filter: AnalyticsFilter, groupBy: 'sport' | 'league') {

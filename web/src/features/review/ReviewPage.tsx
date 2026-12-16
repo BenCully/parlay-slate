@@ -12,7 +12,7 @@ import { ResultsSwitch } from '../results/ResultsSwitch';
 import { sharedSearch } from '../results/search-params';
 import { LessonCard, type LessonPatch } from './LessonCard';
 import { WhatIfExplorer } from './WhatIfExplorer';
-import { ReviewRunFilters } from './ReviewRunFilters';
+import { ReviewRunFilters, clearFilters, hasActiveReviewFilters } from './ReviewRunFilters';
 import { recordTone, ResultPill } from './ResultPill';
 import styles from './review.module.css';
 
@@ -152,7 +152,13 @@ export function ReviewPage() {
           {actionNote ? <p role="status">{actionNote}</p> : null}
           {runs.isPending ? <Skeleton variant="list" label="Loading review runs." /> : null}
           {runs.isError ? <StateView kind="error" title={reviewError(runs.error)} body={<p>Start the server once to create the database, or try again.</p>} action={<Button variant="ghost" onClick={() => void runs.refetch()}>Try again</Button>} /> : null}
-          {runs.data && !rows.length ? <EmptyState title="No runs imported yet."><p>Run npm run review -- import or press Rescan.</p><Button variant="ghost" onClick={() => rescan.mutate()}>Rescan</Button></EmptyState> : null}
+          {runs.data && !rows.length ? (
+            hasActiveReviewFilters(params) ? (
+              <EmptyState title="No runs match these filters." action={<Button onClick={() => setParams(clearFilters(params), { replace: true })}>Clear filters</Button>} />
+            ) : (
+              <EmptyState title="No runs imported yet."><p>Run npm run review -- import or press Rescan.</p><Button variant="ghost" onClick={() => rescan.mutate()}>Rescan</Button></EmptyState>
+            )
+          ) : null}
           <div className={styles.stack}>
             {rows.map((run) => (
               <article key={run.runId} data-pane="" className={styles.catalogRow}>

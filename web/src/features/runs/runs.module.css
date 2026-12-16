@@ -194,10 +194,52 @@
 .state-saved { color: var(--accent); }
 .state-failed { color: var(--danger); }
 
-.cancelStack {
+/* Live-run header: percent + elapsed + Cancel first, charge warning directly
+   under it, so Cancel never sits below the checklist (SLATE-07). The header
+   block sticks under the rail while the panel body scrolls beneath it; the
+   solid panel background keeps rows passing underneath legible. */
+.progressSticky {
+  position: sticky;
+  top: calc(var(--rail-h, 0px) + 8px);
+  z-index: 6;
+  flex: 1 1 100%;
+  min-width: 0;
   display: grid;
-  gap: 6px;
-  justify-items: end;
+  gap: 4px;
+  padding-bottom: 8px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+.progressHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.progressHeaderMain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.chargeWarning { flex: 1 1 100%; }
+
+.progressBody { flex: 1 1 100%; min-width: 0; }
+
+.checklistDetails { margin-top: 8px; }
+
+.checklistDetails summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 650;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -207,7 +249,19 @@
 @media (max-width: 720px) {
   .form { grid-template-columns: minmax(0, 1fr); }
   .mainFields { grid-template-columns: minmax(0, 1fr); }
-  .modeCards { grid-template-columns: minmax(0, 1fr); }
   .scopeList { grid-template-columns: minmax(0, 1fr); }
-  .cancelStack { justify-items: start; }
+}
+
+/* RUNS-07: below tablet width the New run form is one column, with Summary
+   static below the fields (never a crushed form beside a sticky aside);
+   mode cards stay 3-up until phone width, then go 1-up. These blocks come
+   after the min-width sticky rules above so the static rule wins at
+   721–1023px at equal specificity. */
+@media (max-width: 1023px) {
+  .form { grid-template-columns: minmax(0, 1fr); }
+  .form .summary[data-sticky] { position: static; }
+}
+
+@media (max-width: 560px) {
+  .modeCards { grid-template-columns: minmax(0, 1fr); }
 }

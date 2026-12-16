@@ -265,6 +265,11 @@ describe('TicketPanel legs', () => {
     expect(legButton.hasAttribute('aria-pressed')).toBe(false);
     expect(screen.queryByRole('button', { name: /Chelsea/ })).toBeNull();
     expect(screen.getByText('Chelsea').closest('button')).toBeNull();
+    // SLATE-06/16: leg-count heading, summary as subline source, and the
+    // static leg (no decisionId) says no detailed pick was recorded.
+    expect(screen.getByRole('heading', { name: '2-leg ticket' })).toBeTruthy();
+    expect(screen.getByText('No detailed pick recorded')).toBeTruthy();
+    expect(legButton.textContent).not.toContain('No detailed pick recorded');
 
     await user.click(legButton);
     expect(onLegOpen).toHaveBeenCalledTimes(1);
@@ -280,6 +285,63 @@ describe('TicketPanel legs', () => {
     );
     expect(screen.getByText(/Stored ticket text/)).toBeTruthy();
     expect(screen.queryByText(/Leg 1/)).toBeNull();
+  });
+
+  it('copies the ticket with one line per leg, the combined chance, assumptions, and comment', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    render(
+      <MotionProvider>
+        <TicketPanel
+          tickets={[ticket([
+            { team: 'Arsenal', priceText: '-150', book: 'FanDuel', kickoff: '2026-11-22T18:00:00Z', eventId: 'e1', decisionId: 'r-leg-1' },
+            { team: 'Chelsea', priceText: '+120', book: 'DraftKings', kickoff: null, eventId: 'e2' },
+          ], {
+            summary: 'Arsenal -150 + Chelsea +120',
+            assumptions: ['Test assumption.'],
+            comment: 'Test comment.',
+          })]}
+          league="Premier League"
+          sport="Soccer"
+        />
+      </MotionProvider>,
+    );
+    expect(screen.getByRole('heading', { name: '2-leg ticket' })).toBeTruthy();
+    expect(screen.getByText('Arsenal -150 + Chelsea +120')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Copy ticket' }));
+    expect(writeText).toHaveBeenCalledWith([
+      'Arsenal -150 + Chelsea +120',
+      'Leg 1: Arsenal -150 · FanDuel · Sun Nov 22, 1:00 PM',
+      'Leg 2: Chelsea +120 · DraftKings',
+      'Combined chance from the prices: 36%. This is not the model\'s win chance.',
+      'Test assumption.',
+      'Test comment.',
+    ].join('\n'));
+  });
+
+  it('keeps legacy copy to summary, assumptions, and comment, with no invented legs', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    render(
+      <MotionProvider>
+        <TicketPanel
+          tickets={[ticket([], {
+            legacy: true,
+            summary: 'Stored summary',
+            assumptions: ['Stored assumption.'],
+            comment: 'Stored comment.',
+            marketProduct: null,
+          })]}
+          league="Premier League"
+          sport="Soccer"
+        />
+      </MotionProvider>,
+    );
+    expect(screen.getByRole('heading', { name: 'Stored summary' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Copy ticket' }));
+    expect(writeText).toHaveBeenCalledWith('Stored summary\nStored assumption.\nStored comment.');
   });
 
   it('offers the Games takes jump from the empty state only when wired', async () => {
