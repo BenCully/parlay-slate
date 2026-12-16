@@ -4,9 +4,9 @@ import { Link, useParams } from 'react-router-dom';
 import { formatAmerican } from '../../../../shared/parlay-math.js';
 import { ApiError, createReviewLesson, fetchReviewOutcomes, generateCritique, matchCandidates, matchLeg, patchPostmortem, resetLegOutcome, reviewRun, saveLegOutcome, saveRunNotes } from '../../app/api';
 import { Badge } from '../../components/Badge';
-import { Button } from '../../components/Button';
-import { EmptyState } from '../../components/EmptyState';
+import { Button, ButtonLink } from '../../components/Button';
 import { Skeleton } from '../../components/Skeleton';
+import { StateView } from '../../components/StateView';
 import { TabBar } from '../../components/TabBar';
 import shell from '../../styles/ui.module.css';
 import { ResultsSwitch } from '../results/ResultsSwitch';
@@ -163,7 +163,8 @@ export function RunReviewPage() {
   });
 
   if (query.isPending) return <Skeleton variant="list" label="Loading the run review." />;
-  if (!query.data) return <EmptyState title="That run is not in the review index."><Link to="/review">All reviews</Link></EmptyState>;
+  if (query.isError) return <StateView kind="error" title="That run could not be read." action={<Button variant="ghost" onClick={() => void query.refetch()}>Try again</Button>} />;
+  if (!query.data) return <StateView kind="empty" title="That run is not in the review index." action={<ButtonLink to="/review" variant="ghost">All reviews</ButtonLink>} />;
   const data = query.data;
   const legs = data.legs.filter((leg) => showShadow || leg.action === 'take' || leg.action === 'lean');
   const bustingIds = new Set(data.parlays.flatMap((parlay) => parlay.bustingLegId ? [parlay.bustingLegId] : []));

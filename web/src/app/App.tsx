@@ -13,7 +13,9 @@ const ReviewPage = lazy(() => import('../features/review/ReviewPage').then((mod)
 const RunReviewPage = lazy(() => import('../features/review/RunReviewPage').then((mod) => ({ default: mod.RunReviewPage })));
 const AnalyticsPage = lazy(() => import('../features/analytics/AnalyticsPage').then((mod) => ({ default: mod.AnalyticsPage })));
 const SportAnalyticsPage = lazy(() => import('../features/analytics/SportAnalyticsPage').then((mod) => ({ default: mod.SportAnalyticsPage })));
+import { Button } from '../components/Button';
 import { Skeleton } from '../components/Skeleton';
+import { StateView } from '../components/StateView';
 import { MotionProvider } from '../motion/preferences';
 import { DisplayPrefsProvider } from '../features/settings/display-prefs';
 import { AppShell, useBootstrap } from './AppShell';
@@ -22,7 +24,7 @@ import { useParams } from 'react-router-dom';
 function HomePage() {
   const boot = useBootstrap();
   if (boot.isPending) return <Skeleton variant="slate" label="Loading the saved slate." />;
-  if (!boot.data) return <p>Waiting for the local API.</p>;
+  if (boot.isError || !boot.data) return <StateView kind="error" title="The API is disconnected." body="Start it with npm run dev:web or npm run web." action={<Button variant="ghost" onClick={() => void boot.refetch()}>Try again</Button>} />;
   if (!boot.data.latestRunId) return <NoSlate caps={boot.data} />;
   return <SlateRoute runId={boot.data.latestRunId} serverTime={boot.data.serverTime} />;
 }
@@ -36,7 +38,7 @@ function RunPage() {
   const { runId = '' } = useParams();
   const boot = useBootstrap();
   if (boot.isPending) return <Skeleton variant="slate" label="Loading the saved slate." />;
-  if (!boot.data) return <p>Waiting for the local API.</p>;
+  if (boot.isError || !boot.data) return <StateView kind="error" title="The API is disconnected." body="Start it with npm run dev:web or npm run web." action={<Button variant="ghost" onClick={() => void boot.refetch()}>Try again</Button>} />;
   return <SlateRoute runId={runId} serverTime={boot.data.serverTime} showAllRuns />;
 }
 

@@ -180,6 +180,20 @@ describe('DisplaySettings diagnostics', () => {
   });
 });
 
+describe('DisplaySettings bootstrap error', () => {
+  it('shows the disconnected StateView and Try again recovers', async () => {
+    const user = userEvent.setup();
+    api.bootstrap.mockRejectedValueOnce(new Error('down'));
+    api.bootstrap.mockResolvedValue(caps);
+    renderSettings();
+
+    expect(await screen.findByRole('heading', { name: 'The API is disconnected.' })).toBeTruthy();
+    expect(screen.getByText('Start it with npm run dev:web or npm run web.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('heading', { name: 'Settings' })).toBeTruthy();
+  });
+});
+
 describe('DisplaySettings motion preview', () => {
   it('shows the preview sample and replays the rise', async () => {
     const animate = vi.fn(() => ({ cancel: () => {} }));

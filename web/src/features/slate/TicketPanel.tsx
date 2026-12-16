@@ -3,7 +3,7 @@ import type { TicketDto } from '../../../../shared/contracts.js';
 import { TicketEmblem, type TicketArtData } from '../../art/SportArt';
 import { Button } from '../../components/Button';
 import { CopyButton } from '../../components/CopyButton';
-import { EmptyState } from '../../components/EmptyState';
+import { StateView } from '../../components/StateView';
 import { fadeRise } from '../../motion/animate';
 import { useMotion } from '../../motion/preferences';
 import { ticketKickoff } from '../format';
@@ -51,10 +51,10 @@ export function TicketPanel({
   if (!selected) {
     return (
       <div className={styles.layout}>
-        <EmptyState title="No tickets in this slate" heading="p">
+        <StateView kind="empty" title="No tickets in this slate" heading="p">
           <p>A ticket is two or three moneyline legs that already cleared the gates, one leg per game. An empty list is a normal result.</p>
           {onShowTakes ? <Button variant="ghost" onClick={onShowTakes}>See Take decisions on Games</Button> : null}
-        </EmptyState>
+        </StateView>
         {emblem}
       </div>
     );

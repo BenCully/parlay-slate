@@ -11,6 +11,7 @@ import { useBootstrap } from '../../app/AppShell';
 import { Badge, type BadgeTone } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { CopyButton } from '../../components/CopyButton';
+import { StateView } from '../../components/StateView';
 import { Meter } from '../slate/meters';
 import shell from '../../styles/ui.module.css';
 import styles from './intelligence.module.css';
@@ -540,8 +541,8 @@ function RecentSlips({ slips, ready, currentId, onDeleted }: {
       ) : (
         <ul className={styles.historyList}>{rows.map((item) => renderRow(item))}</ul>
       )}
-      {ready && slips.length === 0 ? <p className={shell.help}>No saved slips yet.</p> : null}
-      {ready && slips.length > 0 && rows.length === 0 ? <p className={shell.help}>No slips match.</p> : null}
+      {ready && slips.length === 0 ? <StateView kind="empty" heading="p" title="No saved slips yet." /> : null}
+      {ready && slips.length > 0 && rows.length === 0 ? <StateView kind="empty" heading="p" title="No slips match." /> : null}
       {remove.isError ? <p className={shell.error} role="alert">{remove.error instanceof Error ? remove.error.message : 'That slip was not deleted.'}</p> : null}
     </section>
   );

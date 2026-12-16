@@ -75,6 +75,17 @@ afterEach(() => {
 });
 
 describe('NewRunPage', () => {
+  it('shows the disconnected StateView when bootstrap fails and Try again recovers', async () => {
+    const user = userEvent.setup();
+    api.bootstrap.mockRejectedValueOnce(new Error('down'));
+    api.bootstrap.mockResolvedValue(caps);
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'The API is disconnected.' })).toBeTruthy();
+    expect(screen.getByText('Start it with npm run dev:web or npm run web.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('heading', { name: 'New run' })).toBeTruthy();
+  });
+
   it('shows the summary and does not start a run while the form is edited', async () => {
     const user = userEvent.setup();
     api.bootstrap.mockResolvedValue(caps);

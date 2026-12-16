@@ -4,7 +4,7 @@ import { Badge, type BadgeTone } from '../components/Badge';
 import { Button } from '../components/Button';
 import { DataNotice } from '../components/DataNotice';
 import { DetailDialog } from '../components/DetailDialog';
-import { EmptyState } from '../components/EmptyState';
+import { StateView } from '../components/StateView';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { SportIcon } from '../components/SportIcon';
 import shell from '../styles/ui.module.css';
@@ -406,9 +406,9 @@ export function SlateView({
       </div>
       <div className={styles.scroll} ref={scrollRef}>
         {!selectedSport ? (
-          <EmptyState title={`${sport} is not in this save`} heading="p">
+          <StateView kind="empty" title={`${sport} is not in this save`} heading="p">
             <p>This run did not record a {sport} board. Nothing here was invented to fill the gap.</p>
-          </EmptyState>
+          </StateView>
         ) : null}
         {selectedSport && view === 'tickets' ? (
           <TicketPanel
@@ -428,11 +428,11 @@ export function SlateView({
         {selectedSport && view !== 'tickets' ? (
           <>
             {!rows.length ? (
-              <EmptyState title={filtered ? 'Nothing matches' : 'Nothing is listed'} heading="p">
+              <StateView kind="empty" title={filtered ? 'Nothing matches' : 'Nothing is listed'} heading="p">
                 <p>{filtered
                   ? 'Nothing in this view matches the filter. A slate with no tickets can still be a normal result.'
                   : `${selectedLeague?.label ?? selectedSport.label} has nothing on ${view === 'props' ? 'Props' : 'Games'}.`}</p>
-              </EmptyState>
+              </StateView>
             ) : null}
             {showPlaceholderHead ? (
               <div className={styles.placeholderHead}>

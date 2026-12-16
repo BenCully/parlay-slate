@@ -3,8 +3,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { analyticsCalibration, analyticsExportUrl, analyticsFilters, analyticsSport, analyticsTrend } from '../../app/api';
 import { Button } from '../../components/Button';
-import { EmptyState } from '../../components/EmptyState';
-import { Retry } from '../../components/Retry';
+import { StateView } from '../../components/StateView';
 import { SegmentedControl } from '../../components/SegmentedControl';
 import { Skeleton } from '../../components/Skeleton';
 import { SportIcon } from '../../components/SportIcon';
@@ -98,10 +97,10 @@ export function SportAnalyticsPage() {
     setParams(next, { replace: true });
   }
 
-  if (!known) return <EmptyState title="That sport is not on the slate." />;
+  if (!known) return <StateView kind="empty" title="That sport is not on the slate." />;
   if (sport.isError) {
     return (
-      <EmptyState title="Sport analytics could not be loaded." action={<Retry label="The sport totals did not load." onRetry={() => void sport.refetch()} />} />
+      <StateView kind="error" title="Sport analytics could not be loaded." action={<Button variant="ghost" onClick={() => void sport.refetch()}>Try again</Button>} />
     );
   }
   if (sport.isPending || !sport.data) return <Skeleton variant="list" label="Loading sport analytics." />;
@@ -184,7 +183,9 @@ export function SportAnalyticsPage() {
       <section aria-labelledby="trend-title">
         <h2 id="trend-title">Rolling 20-pick hit ratio</h2>
         <SegmentedControl label="Trend view" value={chart} options={[{ value: 'chart', label: 'Chart' }, { value: 'table', label: 'Table' }]} onChange={setChart} />
-        {chart === 'chart' ? (
+        {trend.isError ? (
+          <StateView kind="error" heading="p" title="Trend could not be loaded." action={<Button variant="ghost" onClick={() => void trend.refetch()}>Try again</Button>} />
+        ) : chart === 'chart' ? (
           <figure>
             <LineChart points={trendPoints} accent={accent} />
             <figcaption>{trendPoints.at(-1) ? `Last window ${pct(trendPoints.at(-1)?.rollingHit ?? null)}` : 'No graded picks yet.'}</figcaption>
@@ -299,7 +300,7 @@ export function SportAnalyticsPage() {
             </div>
             <figcaption>{gapLine(calibrationReport)}</figcaption>
           </figure>
-        ) : <p>{calibration.isPending ? 'Loading calibration.' : 'Calibration could not be loaded.'}</p>}
+        ) : calibration.isPending ? <p>Loading calibration.</p> : calibration.isError ? <StateView kind="error" heading="p" title="Calibration could not be loaded." action={<Button variant="ghost" onClick={() => void calibration.refetch()}>Try again</Button>} /> : <p>Calibration could not be loaded.</p>}
       </section>
       <section aria-labelledby="tags-title">
         <h2 id="tags-title">Failure tags</h2>

@@ -3,9 +3,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigationType } from 'react-router-dom';
 import type { CapabilitiesDto, RunSummaryDto } from '../../../../shared/contracts.js';
 import { Button, ButtonLink } from '../../components/Button';
-import { EmptyState } from '../../components/EmptyState';
-import { Retry } from '../../components/Retry';
 import { Skeleton } from '../../components/Skeleton';
+import { StateView } from '../../components/StateView';
 import shell from '../../styles/ui.module.css';
 import { ApiError, cancelRun, reviewRunExists, runSummary, slate } from '../../app/api';
 import { readTimeSetting } from '../format';
@@ -83,11 +82,11 @@ export function NoSlate({ caps }: { caps: CapabilitiesDto }) {
   const jev = caps.models.find((model) => model.id === 'jev');
   const unset = caps.models.filter((model) => model.id !== 'jev' && model.missing.length > 0);
   return (
-    <EmptyState title="No slate saved yet" heading="h1" action={<ButtonLink to="/runs/new">New run</ButtonLink>}>
+    <StateView kind="empty" title="No slate saved yet" heading="h1" action={<ButtonLink to="/runs/new">New run</ButtonLink>}>
       <p>Reading this page does not call a book or a model. Start an analysis when you want a new slate.</p>
       {jev?.configured ? <p>Jev is configured on the server.</p> : <p>Missing server configuration: {(jev?.missing ?? ['TYPESAFE_API_KEY']).join(', ')}.</p>}
       {unset.length ? <p>{unset.map((model) => `${model.label} is not set on this host`).join('. ')}.</p> : null}
-    </EmptyState>
+    </StateView>
   );
 }
 
@@ -96,18 +95,15 @@ function RunNotFound() {
     document.title = 'Run not found · Parlay Slate';
   }, []);
   return (
-    <EmptyState
+    <StateView
+      kind="empty"
       title="Run not found"
       heading="h1"
-      action={(
-        <div className={shell.actions}>
-          <ButtonLink to="/runs">All runs</ButtonLink>
-          <ButtonLink to="/runs/new">New run</ButtonLink>
-        </div>
-      )}
+      action={<ButtonLink to="/runs">All runs</ButtonLink>}
+      secondaryAction={<ButtonLink to="/runs/new">New run</ButtonLink>}
     >
       <p>No saved run uses that id.</p>
-    </EmptyState>
+    </StateView>
   );
 }
 
@@ -261,18 +257,15 @@ export function SlateRoute({ runId, serverTime, showAllRuns = false }: { runId: 
         ? events.progress.message
         : statusNote;
     return withIndex(
-      <EmptyState
+      <StateView
+        kind="empty"
         title="This run finished without a board."
         heading="h1"
-        action={(
-          <div className={shell.actions}>
-            <Button variant="ghost" onClick={() => void query.refetch()}>Try again</Button>
-            <ButtonLink to="/runs/new">New run</ButtonLink>
-          </div>
-        )}
+        action={<Button variant="ghost" onClick={() => void query.refetch()}>Try again</Button>}
+        secondaryAction={<ButtonLink to="/runs/new">New run</ButtonLink>}
       >
         <p>{note}</p>
-      </EmptyState>,
+      </StateView>,
     );
   }
   if (working || (pendingBoard && query.isFetching)) {
@@ -292,10 +285,10 @@ export function SlateRoute({ runId, serverTime, showAllRuns = false }: { runId: 
   }
   if (query.isPending) return withIndex(<Skeleton variant="slate" label="Loading the saved slate." />);
   if (query.error instanceof ApiError && query.error.code === 'SAVED_DATA_INVALID') {
-    return withIndex(<p className={shell.error} role="alert">This saved file is corrupt and was not shown as a slate.</p>);
+    return withIndex(<StateView kind="error" title="This saved file is corrupt and was not shown as a slate." />);
   }
   if (runNotFound(query.error)) return <RunNotFound />;
-  if (!query.data) return withIndex(<Retry label="The slate could not be read." onRetry={() => void query.refetch()} />);
+  if (!query.data) return withIndex(<StateView kind="error" title="The slate could not be read." action={<Button variant="ghost" onClick={() => void query.refetch()}>Try again</Button>} />);
 
   const data = query.data;
   // Per-field precedence (resolveSelection): each URL param wins its own

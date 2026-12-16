@@ -7,6 +7,7 @@ import { formatRailClock } from '../../app/rail-clock';
 import { Button } from '../../components/Button';
 import { SegmentedControl } from '../../components/SegmentedControl';
 import { Skeleton } from '../../components/Skeleton';
+import { StateView } from '../../components/StateView';
 import shell from '../../styles/ui.module.css';
 import { useBootstrap } from '../../app/AppShell';
 import { clearTimeSetting, readTimeSetting, savedClock, viewerTimeZone, writeTimeSetting, type TimeSetting } from '../format';
@@ -56,7 +57,7 @@ export function SettingsPage() {
   }, []);
 
   if (boot.isPending) return <Skeleton variant="form" label="Loading status." />;
-  if (!boot.data) return <p>Waiting for the local API.</p>;
+  if (boot.isError || !boot.data) return <StateView kind="error" title="The API is disconnected." body="Start it with npm run dev:web or npm run web." action={<Button variant="ghost" onClick={() => void boot.refetch()}>Try again</Button>} />;
 
   const caps = boot.data as CapsWithDiagnostics;
   const diagnostics = caps.diagnostics;

@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { formatAmerican } from '../../../../shared/parlay-math.js';
 import { analyticsBreakdowns, analyticsExportUrl, analyticsFilters, analyticsGate, analyticsOverview, ApiError, importReview } from '../../app/api';
 import { Button } from '../../components/Button';
-import { EmptyState } from '../../components/EmptyState';
+import { StateView } from '../../components/StateView';
 import { SegmentedControl } from '../../components/SegmentedControl';
 import { Skeleton } from '../../components/Skeleton';
 import { SportIcon } from '../../components/SportIcon';
@@ -79,9 +79,9 @@ function AnalyticsEmpty({ onDone }: { onDone: () => void }) {
     <section className={styles.page}>
       <ResultsSwitch />
       <h1 className={shell.pageTitle}>Analytics</h1>
-      <EmptyState title="Import saved runs from Review." action={<Button variant="ghost" disabled={rescan.isPending} onClick={() => rescan.mutate()}>Rescan</Button>}>
+      <StateView kind="empty" title="Import saved runs from Review." action={<Button variant="ghost" disabled={rescan.isPending} onClick={() => rescan.mutate()}>Rescan</Button>}>
         <p>Use Review, then Rescan.</p>
-      </EmptyState>
+      </StateView>
     </section>
   );
 }
@@ -111,9 +111,9 @@ export function AnalyticsPage() {
 
   if (overview.isPending) return <Skeleton variant="list" label="Loading analytics." />;
   if (overview.error instanceof ApiError && overview.error.status === 503) {
-    return <EmptyState title="Analytics needs the review database."><p>Start the server once to create it.</p></EmptyState>;
+    return <StateView kind="error" title="Analytics needs the review database." body={<p>Start the server once to create it.</p>} action={<Button variant="ghost" onClick={() => void overview.refetch()}>Try again</Button>} />;
   }
-  if (!overview.data) return <EmptyState title="Analytics could not be loaded." />;
+  if (!overview.data) return <StateView kind="error" title="Analytics could not be loaded." action={<Button variant="ghost" onClick={() => void overview.refetch()}>Try again</Button>} />;
   const data = overview.data;
   if (data.graded === 0 && data.totals.pending === 0) {
     return <AnalyticsEmpty onDone={() => void overview.refetch()} />;
@@ -290,7 +290,7 @@ export function AnalyticsPage() {
           </select>
         </label>
         {breakdowns.isPending ? <p>Loading breakdown.</p> : null}
-        {breakdowns.isError ? <p>Breakdown could not be loaded.</p> : null}
+        {breakdowns.isError ? <StateView kind="error" heading="p" title="Breakdown could not be loaded." action={<Button variant="ghost" onClick={() => void breakdowns.refetch()}>Try again</Button>} /> : null}
         {breakdownRows.length ? (
           <div className={styles.scroll}>
             <table className={styles.table}>

@@ -5,6 +5,7 @@ import type { CapabilitiesDto, RunRequest } from '../../../../shared/contracts.j
 import { easternDay } from '../../../../shared/time.js';
 import { Button, ButtonLink } from '../../components/Button';
 import { Skeleton } from '../../components/Skeleton';
+import { StateView } from '../../components/StateView';
 import shell from '../../styles/ui.module.css';
 import { ApiError, currentSubmissionKey, rotateSubmissionKey, startRun } from '../../app/api';
 import { useBootstrap } from '../../app/AppShell';
@@ -169,7 +170,7 @@ export function NewRunPage() {
   }, [caps, mode, day, oddsDay, model, sourceId, includeProps, fresh, scopeSet]);
 
   if (boot.isPending) return <Skeleton variant="form" label="Loading the run form." />;
-  if (!caps || !body) return <p>Waiting for the local API.</p>;
+  if (!caps || !body) return <StateView kind="error" title="The API is disconnected." body="Start it with npm run dev:web or npm run web." action={<Button variant="ghost" onClick={() => void boot.refetch()}>Try again</Button>} />;
 
   const selectedModel = caps.models.find((item) => item.id === model);
   const sourceLabel = caps.sources.find((item) => item.id === sourceId)?.label ?? sourceId;

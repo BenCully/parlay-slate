@@ -55,6 +55,11 @@ const SPORT_TITLE: Record<string, string> = {
   f1: 'Formula 1',
 };
 
+/** Routes whose page replaces the disconnected banner with its own StateView. */
+export function isBootGated(pathname: string): boolean {
+  return pathname === '/' || pathname === '/settings' || pathname === '/runs/new' || /^\/runs\/[^/]+$/.test(pathname);
+}
+
 /** One line for the browser tab. A history run shows the short form of its id. */
 export function pageTitle(pathname: string): string {
   if (pathname === '/') return 'Slate';
@@ -265,7 +270,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
         <main id="content" tabIndex={-1} className={styles.main}>
           <div className={styles.workspace}>
-            {boot.isError ? <p className={styles.banner} data-pane="" role="alert">The API is disconnected. Start it with npm run dev:web or npm run web.</p> : null}
+            {boot.isError && !isBootGated(location.pathname) ? <p className={styles.banner} data-pane="" role="alert">The API is disconnected. Start it with npm run dev:web or npm run web.</p> : null}
             {active && !onActiveRun ? (
               <div className={`${styles.banner} ${styles.bannerRun}`} data-pane="" role="status">
                 <div>

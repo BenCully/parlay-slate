@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { Retry } from '../../components/Retry';
 import { Skeleton } from '../../components/Skeleton';
-import { ButtonLink } from '../../components/Button';
+import { StateView } from '../../components/StateView';
+import { Button, ButtonLink } from '../../components/Button';
 import shell from '../../styles/ui.module.css';
 import { savedOdds } from '../../app/api';
 import { useCatalogMasonry } from '../use-catalog-masonry';
@@ -86,7 +86,7 @@ export function OddsPage() {
     refetchOnWindowFocus: false,
   });
   if (query.isPending) return <Skeleton variant="list" label="Loading saved odds. This does not call a book." />;
-  if (query.isError || !query.data) return <Retry label="Saved odds could not be read. This does not call a book." onRetry={() => void query.refetch()} />;
+  if (query.isError || !query.data) return <StateView kind="error" heading="p" title="Saved odds could not be read. This does not call a book." action={<Button variant="ghost" onClick={() => void query.refetch()}>Try again</Button>} />;
   const groups = groupBySource(query.data.days);
   return (
     <section className={`${shell.scrollPage} ${shell.cardPage}`}>
@@ -96,7 +96,7 @@ export function OddsPage() {
         {groups.map((group) => (
           <SourceSection key={group.source} group={group} />
         ))}
-        {!query.data.days.length ? <p>No saved odds yet. A slate run stores prices in the local cache.</p> : null}
+        {!query.data.days.length ? <StateView kind="empty" heading="p" title="No saved odds yet. A slate run stores prices in the local cache." /> : null}
       </div>
     </section>
   );

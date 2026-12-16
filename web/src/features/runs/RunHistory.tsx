@@ -5,6 +5,7 @@ import { Badge } from '../../components/Badge';
 import { Button, ButtonLink } from '../../components/Button';
 import { Retry } from '../../components/Retry';
 import { Skeleton } from '../../components/Skeleton';
+import { StateView } from '../../components/StateView';
 import shell from '../../styles/ui.module.css';
 import { reviewRunIds, runs } from '../../app/api';
 import { CopyButton } from '../../components/CopyButton';
@@ -121,7 +122,7 @@ export function RunsPage() {
   const items = query.data?.pages.flatMap((page) => page.runs) ?? [];
   const masonryRef = useCatalogMasonry(items.length);
   if (query.isPending) return <Skeleton variant="list" label="Loading history." />;
-  if (!query.data) return <Retry label="Saved runs could not be read." onRetry={() => void query.refetch()} />;
+  if (!query.data) return <StateView kind="error" title="Saved runs could not be read." action={<Button variant="ghost" onClick={() => void query.refetch()}>Try again</Button>} />;
 
   return (
     <section className={`${shell.scrollPage} ${shell.cardPage}`}>
@@ -185,7 +186,7 @@ export function RunsPage() {
               </article>
             );
           })}
-          {!items.length ? <p>{hasFilters ? 'No runs match these filters.' : 'No saved runs yet.'}</p> : null}
+          {!items.length ? <StateView kind="empty" heading="p" title={hasFilters ? 'No runs match these filters.' : 'No saved runs yet.'} /> : null}
         </div>
         {query.hasNextPage ? (
           <div className={shell.actions}>

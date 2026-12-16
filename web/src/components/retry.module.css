@@ -1,9 +1,0 @@
-.box {
-  display: grid;
-  gap: 12px;
-  justify-items: start;
-  padding: 16px;
-  border-radius: var(--radius-panel);
-}
-
-.box p { margin: 0; overflow-wrap: break-word; }

@@ -5,6 +5,7 @@ import { ApiError, fetchPendingOutcomes, importReview, patchReviewLesson, review
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { Skeleton } from '../../components/Skeleton';
+import { StateView } from '../../components/StateView';
 import { TabBar } from '../../components/TabBar';
 import shell from '../../styles/ui.module.css';
 import { ResultsSwitch } from '../results/ResultsSwitch';
@@ -150,7 +151,7 @@ export function ReviewPage() {
           </div>
           {actionNote ? <p role="status">{actionNote}</p> : null}
           {runs.isPending ? <Skeleton variant="list" label="Loading review runs." /> : null}
-          {runs.isError ? <EmptyState title={reviewError(runs.error)}><p>Start the server once to create the database, or try again.</p></EmptyState> : null}
+          {runs.isError ? <StateView kind="error" title={reviewError(runs.error)} body={<p>Start the server once to create the database, or try again.</p>} action={<Button variant="ghost" onClick={() => void runs.refetch()}>Try again</Button>} /> : null}
           {runs.data && !rows.length ? <EmptyState title="No runs imported yet."><p>Run npm run review -- import or press Rescan.</p><Button variant="ghost" onClick={() => rescan.mutate()}>Rescan</Button></EmptyState> : null}
           <div className={styles.stack}>
             {rows.map((run) => (
@@ -173,6 +174,7 @@ export function ReviewPage() {
           <h2 id="playbook-title" className={shell.sectionTitle}>Playbook</h2>
           {actionNote ? <p role="status">{actionNote}</p> : null}
           {lessons.isPending ? <Skeleton variant="list" label="Loading lessons." /> : null}
+          {lessons.isError ? <StateView kind="error" heading="p" title="Lessons could not be loaded." action={<Button variant="ghost" onClick={() => void lessons.refetch()}>Try again</Button>} /> : null}
           <div className={styles.columns}>
             {(lessons.data?.lessons ?? []).map((lesson) => (
               <LessonCard key={lesson.lessonId} lesson={lesson} onValidate={(id, holdoutDate) => validate.mutate({ id, holdoutDate })} onPatch={(id, patch) => patchLesson.mutate({ id, patch })} patchBusy={patchLesson.isPending} />
