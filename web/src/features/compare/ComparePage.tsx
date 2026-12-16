@@ -1,0 +1,490 @@
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import type { CompareDto } from '../../../../shared/contracts.js';
+import { Badge } from '../../components/Badge';
+import { Button } from '../../components/Button';
+import { Retry } from '../../components/Retry';
+import { Skeleton } from '../../components/Skeleton';
+import { fadeRise } from '../../motion/animate';
+import { useMotion } from '../../motion/preferences';
+import shell from '../../styles/ui.module.css';
+import { compare, runs } from '../../app/api';
+import { dayLabel, displayTimeZone, savedClock, shortPercent } from '../format';
+import { CrestMark } from '../slate/Crest';
+import { crestsInLabel, loadAllLeagues, useCrestVersion } from '../slate/crests';
+import styles from './compare.module.css';
+
+const PAGE = 80;
+
+type CompareRow = CompareDto['rows'][number];
+type CompareSideData = NonNullable<CompareRow['left']>;
+type ChipId = 'all' | 'agree' | Exclude<CompareRow['state'], 'comparable'>;
+
+function rowAgreed(row: CompareRow): boolean {
+  return row.agreed;
+}
+
+function rowPriority(row: CompareRow): number {
+  if (row.state === 'different-evidence') return 0;
+  if (row.state === 'different-line') return 1;
+  if (row.state === 'comparable') return rowAgreed(row) ? 6 : 2;
+  if (row.state === 'one-missing') return 3;
+  if (row.state === 'ambiguous') return 4;
+  return 5;
+}
+
+export type SideDiff = {
+  action: boolean;
+  priceText: boolean;
+  confidence: boolean;
+  /** The whole line differs (no usable numeric split on both sides). */
+  lineText: boolean;
+  linePrefix: boolean;
+  lineNumber: boolean;
+};
+
+function splitTrailingNumber(text: string | null | undefined): { prefix: string; numeric: string } | null {
+  if (!text) return null;
+  const match = text.match(/^(.*)\s+(-?\d+(?:\.\d+)?)$/);
+  return match ? { prefix: match[1]!, numeric: match[2]! } : null;
+}
+
+function confidenceText(confidence: number | null | undefined): string | null {
+  return confidence == null ? null : confidence.toFixed(2);
+}
+
+function showConfidence(side: CompareSideData | null | undefined): boolean {
+  return side != null && (side.confidence != null || side.action != null);
+}
+
+/**
+ * Per-field changed flags for one row's two sides. Action, price, and
+ * confidence compare as whole tokens; lineText splits a trailing number so
+ * only the part that moved (prefix or number) is flagged. A missing side
+ * skips the diff entirely.
+ */
+export function diffSideTokens(
+  left: CompareSideData | null | undefined,
+  right: CompareSideData | null | undefined,
+): SideDiff {
+  const none: SideDiff = { action: false, priceText: false, confidence: false, lineText: false, linePrefix: false, lineNumber: false };
+  if (!left || !right) return none;
+  let lineText = false;
+  let linePrefix = false;
+  let lineNumber = false;
+  if (left.lineText !== right.lineText) {
+    const leftSplit = splitTrailingNumber(left.lineText);
+    const rightSplit = splitTrailingNumber(right.lineText);
+    if (leftSplit && rightSplit) {
+      linePrefix = leftSplit.prefix !== rightSplit.prefix;
+      lineNumber = Number(leftSplit.numeric) !== Number(rightSplit.numeric);
+    } else {
+      lineText = true;
+    }
+  }
+  return {
+    action: left.action !== right.action,
+    priceText: left.priceText !== right.priceText,
+    confidence: confidenceText(left.confidence) !== confidenceText(right.confidence),
+    lineText,
+    linePrefix,
+    lineNumber,
+  };
+}
+
+export function ComparePage() {
+  useCrestVersion();
+  useEffect(() => {
+    void loadAllLeagues();
+  }, []);
+  // Every saved run is offered, not just the first page: pages load until the catalog runs out.
+  const list = useInfiniteQuery({
+    queryKey: ['compare-runs'],
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) => runs(pageParam ?? undefined),
+    getNextPageParam: (page) => page.nextCursor,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+  });
+  useEffect(() => {
+    if (list.hasNextPage && !list.isFetchingNextPage) void list.fetchNextPage();
+  }, [list.hasNextPage, list.isFetchingNextPage, list.fetchNextPage]);
+  const allRuns = useMemo(() => list.data?.pages.flatMap((page) => page.runs) ?? [], [list.data]);
+  const [params] = useSearchParams();
+  const [left, setLeft] = useState(() => params.get('left') ?? '');
+  const [right, setRight] = useState(() => params.get('right') ?? '');
+  const [runFilter, setRunFilter] = useState('');
+  const [stateFilter, setStateFilter] = useState<ChipId>('all');
+  const [shown, setShown] = useState(PAGE);
+  const regionRef = useRef<HTMLDivElement>(null);
+  const { resolved, paused } = useMotion();
+  const query = useQuery({
+    queryKey: ['compare', left, right],
+    queryFn: () => compare(left, right),
+    enabled: Boolean(left && right && left !== right),
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+  });
+  useEffect(() => {
+    setShown(PAGE);
+  }, [left, right, stateFilter]);
+
+  useEffect(() => {
+    if (regionRef.current && query.data) fadeRise(regionRef.current, resolved, 0, paused);
+  }, [query.data, resolved, paused]);
+
+  const validRuns = useMemo(() => allRuns.filter((run) => !run.invalid), [allRuns]);
+  const filteredRuns = useMemo(() => {
+    const needle = runFilter.trim().toLowerCase();
+    if (!needle) return validRuns;
+    return validRuns.filter((run) => {
+      const text = `${runOption(run.modelLabel, run.savedAt, run.oddsDay, run.id)} ${run.id}`.toLowerCase();
+      return text.includes(needle);
+    });
+  }, [validRuns, runFilter]);
+  const runGroups = useMemo(() => {
+    const map = new Map<string, typeof filteredRuns>();
+    for (const run of filteredRuns) {
+      const label = run.modelLabel ?? 'Saved';
+      const group = map.get(label) ?? [];
+      group.push(run);
+      map.set(label, group);
+    }
+    const preferred = ['Jev', 'Tail-Jev', 'Saved'];
+    const labels = [...map.keys()];
+    const ordered = [
+      ...preferred.filter((label) => labels.includes(label)),
+      ...labels.filter((label) => !preferred.includes(label)).sort((a, b) => a.localeCompare(b)),
+    ];
+    return ordered.map((label) => ({ label, runs: map.get(label)! }));
+  }, [filteredRuns]);
+
+  const runOptions = (opposite: string) =>
+    runGroups.map((group) => (
+      <optgroup key={group.label} label={group.label}>
+        {group.runs.map((run) => (
+          <option key={run.id} value={run.id} disabled={run.id === opposite}>
+            {runOption(run.modelLabel, run.savedAt, run.oddsDay, run.id)}
+          </option>
+        ))}
+      </optgroup>
+    ));
+
+  const rows = useMemo(() => query.data?.rows ?? [], [query.data]);
+  const totalRows = rows.length;
+  const agreedCount = rows.filter((row) => rowAgreed(row)).length;
+  const comparableDisagreedCount = rows.filter((row) => row.state === 'comparable' && !rowAgreed(row)).length;
+  const stateCounts: Record<Exclude<CompareRow['state'], 'comparable'>, number> = {
+    'different-line': 0,
+    'different-evidence': 0,
+    'one-missing': 0,
+    ambiguous: 0,
+    incomparable: 0,
+  };
+  for (const row of rows) {
+    if (row.state !== 'comparable') stateCounts[row.state] += 1;
+  }
+
+  const chips: { id: ChipId; label: string; count: number }[] = [
+    { id: 'all', label: 'All', count: totalRows },
+    { id: 'agree', label: 'Agree', count: agreedCount },
+    { id: 'different-line', label: 'Different line', count: stateCounts['different-line'] },
+    { id: 'different-evidence', label: 'Different evidence', count: stateCounts['different-evidence'] },
+    { id: 'one-missing', label: 'One missing', count: stateCounts['one-missing'] },
+    { id: 'ambiguous', label: 'Ambiguous', count: stateCounts.ambiguous },
+    { id: 'incomparable', label: 'Incomparable', count: stateCounts.incomparable },
+  ];
+
+  const partition = [
+    { id: 'agreed', label: 'Agreed', count: agreedCount, className: styles.segAgreed },
+    { id: 'comparable-disagreed', label: 'Comparable, disagreed', count: comparableDisagreedCount, className: styles.segDisagreed },
+    { id: 'different-line', label: 'Different line', count: stateCounts['different-line'], className: styles.segDifferentLine },
+    { id: 'different-evidence', label: 'Different evidence', count: stateCounts['different-evidence'], className: styles.segDifferentEvidence },
+    { id: 'one-missing', label: 'One missing', count: stateCounts['one-missing'], className: styles.segOneMissing },
+    { id: 'ambiguous', label: 'Ambiguous', count: stateCounts.ambiguous, className: styles.segAmbiguous },
+    { id: 'incomparable', label: 'Incomparable', count: stateCounts.incomparable, className: styles.segIncomparable },
+  ];
+
+  const filteredRows = useMemo(() => {
+    if (stateFilter === 'all') return rows;
+    if (stateFilter === 'agree') return rows.filter((row) => rowAgreed(row));
+    return rows.filter((row) => row.state === stateFilter);
+  }, [rows, stateFilter]);
+
+  // Rows group under a heading per sport and league. Groups keep their row
+  // order, and Show more appends whole groups rather than splitting a league.
+  // Under All, rows sort within each group by disagreement priority (stable).
+  const groups = useMemo(() => {
+    const map = new Map<string, CompareRow[]>();
+    const order: string[] = [];
+    for (const row of filteredRows) {
+      const sport = row.left?.sport ?? row.right?.sport ?? 'Not recorded';
+      const league = row.left?.league ?? row.right?.league ?? 'Not recorded';
+      const key = `${sport}\u0000${league}`;
+      if (!map.has(key)) {
+        map.set(key, []);
+        order.push(key);
+      }
+      map.get(key)!.push(row);
+    }
+    return order.map((key) => {
+      const [sport, league] = key.split('\u0000');
+      const groupRows = map.get(key)!;
+      const orderedRows =
+        stateFilter === 'all'
+          ? groupRows
+              .map((row, index) => ({ row, index }))
+              .sort((a, b) => rowPriority(a.row) - rowPriority(b.row) || a.index - b.index)
+              .map((entry) => entry.row)
+          : groupRows;
+      return { sport: sport!, league: league!, rows: orderedRows };
+    });
+  }, [filteredRows, stateFilter]);
+  const visible = useMemo(() => {
+    const out: typeof groups = [];
+    let count = 0;
+    for (const group of groups) {
+      out.push(group);
+      count += group.rows.length;
+      if (count >= shown) break;
+    }
+    return out;
+  }, [groups, shown]);
+  const visibleRows = visible.reduce((sum, group) => sum + group.rows.length, 0);
+  const filteredTotal = filteredRows.length;
+
+  const sportRollup = useMemo(() => {
+    const map = new Map<string, { sport: string; comparable: number; agreed: number }>();
+    for (const row of rows) {
+      const sport = row.left?.sport ?? row.right?.sport ?? 'Not recorded';
+      const entry = map.get(sport) ?? { sport, comparable: 0, agreed: 0 };
+      if (row.state === 'comparable') entry.comparable += 1;
+      if (rowAgreed(row)) entry.agreed += 1;
+      map.set(sport, entry);
+    }
+    return [...map.values()];
+  }, [rows]);
+
+  const showConfidenceCaption = rows.some((row) => showConfidence(row.left) || showConfidence(row.right));
+
+  return (
+    <section className={shell.scrollPage}>
+      <h1 className={shell.pageTitle}>Compare</h1>
+      <p className={shell.help}>Comparing saved runs is free. Agreement is shown only when the selection, line, and stored evidence identity match.</p>
+      {list.isPending ? <Skeleton variant="form" label="Loading history." /> : null}
+      {list.isError ? <Retry label="Saved runs could not be read." onRetry={() => void list.refetch()} /> : null}
+      {list.isFetchNextPageError ? <Retry label="Older runs could not be read." onRetry={() => void list.fetchNextPage()} /> : null}
+      {allRuns.length && (!left || !right || left === right) ? <p className={shell.help}>Choose a left run and a right run.</p> : null}
+      <form
+        className={styles.filters}
+        onSubmit={(event) => event.preventDefault()}
+      >
+        <label className={styles.runFilter}>
+          Filter runs
+          <input
+            className={styles.runFilterInput}
+            data-glass="sunken"
+            type="text"
+            aria-label="Filter runs"
+            value={runFilter}
+            onChange={(event) => setRunFilter(event.target.value)}
+          />
+        </label>
+        <label>Left
+          <select data-glass="sunken" value={left} onChange={(event) => setLeft(event.target.value)} aria-label="Left run">
+            <option value="">Choose</option>
+            {runOptions(right)}
+          </select>
+        </label>
+        <label>Right
+          <select data-glass="sunken" value={right} onChange={(event) => setRight(event.target.value)} aria-label="Right run">
+            <option value="">Choose</option>
+            {runOptions(left)}
+          </select>
+        </label>
+      </form>
+      {query.isPending && left && right && left !== right ? <Skeleton variant="compare" label="Loading the comparison." /> : null}
+      {query.isError ? <Retry label="The comparison could not be read." onRetry={() => void query.refetch()} /> : null}
+      {query.data ? (
+        <div
+          ref={regionRef}
+          className={`${shell.scrollBody} ${styles.region} ${query.isFetching ? styles.dim : ''}`}
+          aria-busy={query.isFetching}
+        >
+          {query.data.inputMismatch.map((line) => <p key={line}>{line}</p>)}
+          <p className={styles.agreement}>{agreementText(query.data.agreement)}</p>
+          {rows.length > 0 ? (
+            <>
+              <div className={styles.segmentBar}>
+                {partition.map((segment) => (
+                  <div
+                    key={segment.id}
+                    className={`${styles.segment} ${segment.className}`}
+                    style={{ width: `${totalRows ? (segment.count / totalRows) * 100 : 0}%` }}
+                    title={`${segment.label}: ${segment.count}`}
+                  />
+                ))}
+              </div>
+              <ul className={styles.legend} aria-label="Agreement breakdown">
+                {partition.map((segment) => (
+                  <li key={segment.id}>
+                    <span className={`${styles.swatch} ${segment.className}`} aria-hidden="true" />
+                    <span>{segment.label}</span>
+                    <span>{segment.count}</span>
+                  </li>
+                ))}
+              </ul>
+              {sportRollup.length > 1 ? (
+                <table className={styles.sportTable}>
+                  <thead>
+                    <tr>
+                      <th scope="col">Sport</th>
+                      <th scope="col">Comparable</th>
+                      <th scope="col">Agreed</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sportRollup.map((entry) => (
+                      <tr key={entry.sport}>
+                        <td>{entry.sport}</td>
+                        <td>{entry.comparable}</td>
+                        <td>{entry.agreed}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : null}
+            </>
+          ) : null}
+          {rows.length > 0 ? (
+            <ul className={styles.chips} aria-label="Compare row states">
+              {chips.map((chip) => {
+                const pressed = stateFilter === chip.id;
+                return (
+                  <li key={chip.id} className={styles.chip} data-glass="still">
+                    <button
+                      type="button"
+                      className={styles.chipButton}
+                      aria-pressed={pressed}
+                      onClick={() => {
+                        setStateFilter(pressed ? 'all' : chip.id);
+                        setShown(PAGE);
+                      }}
+                    >
+                      <Badge>{chip.label}</Badge>{' '}
+                      <span>{chip.count}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
+          {showConfidenceCaption ? <p className={styles.confidenceCaption}>Confidence is confidence in the verdict, not a win probability.</p> : null}
+          <div className={styles.list}>
+            {visible.map((group) => (
+              <section key={`${group.sport}\u0000${group.league}`} className={styles.group} aria-label={`${group.sport} · ${group.league}`}>
+                <h2 className={styles.groupHead}>{group.sport} · {group.league}</h2>
+                {group.rows.map((row) => {
+                  const diff = diffSideTokens(row.left, row.right);
+                  return (
+                    <article key={row.key} className={styles.card} data-glass="">
+                      <Badge>{stateLabel(row)}</Badge>
+                      <p className={styles.note}>{row.note}</p>
+                      <div className={styles.pair}>
+                        <CompareSide title="Left" side={row.left} diff={diff} />
+                        <CompareSide title="Right" side={row.right} diff={diff} />
+                      </div>
+                    </article>
+                  );
+                })}
+              </section>
+            ))}
+          </div>
+          <div className={styles.moreRow}>
+            <p className={shell.help}>
+              {stateFilter !== 'all'
+                ? `Showing ${visibleRows} of ${filteredTotal} (filtered from ${totalRows} total).`
+                : `Showing ${visibleRows} of ${totalRows}.`}
+            </p>
+            {visibleRows < filteredTotal ? <Button variant="ghost" onClick={() => setShown((value) => value + PAGE)}>Show more</Button> : null}
+          </div>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+const STATE_LABEL: Record<CompareDto['rows'][number]['state'], string> = {
+  comparable: 'Agree',
+  'different-line': 'Different line',
+  'different-evidence': 'Different evidence',
+  'one-missing': 'One missing',
+  ambiguous: 'Ambiguous',
+  incomparable: 'Incomparable',
+};
+
+function stateLabel(row: CompareRow) {
+  if (rowAgreed(row)) return 'Agree';
+  if (row.state === 'comparable') return 'Disagree';
+  return STATE_LABEL[row.state];
+}
+
+function runOption(model: string | null, savedAt: string | null, oddsDay: string | null, id: string) {
+  const clock = savedAt ? savedClock(savedAt, displayTimeZone()) : 'time not recorded';
+  // Two runs in the same minute look the same, so the option also names the
+  // odds day and the last four characters of the id.
+  const parts = [model ?? 'Saved', clock];
+  if (oddsDay) parts.push(`odds ${dayLabel(oddsDay)}`);
+  parts.push(id.slice(-4));
+  return parts.join(' · ');
+}
+
+function CompareSide({ title, side, diff }: { title: string; side: CompareRow['left']; diff: SideDiff }) {
+  const text = side?.label ?? 'Missing';
+  const split = splitTrailingNumber(side?.lineText);
+  const confText = side?.confidence != null ? side.confidence.toFixed(2) : 'Not recorded';
+  return (
+    <div className={styles.sideBlock}>
+      <p className={styles.side}>{title}</p>
+      <p className={styles.line}>
+        {side?.label ? <CrestMark crests={crestsInLabel(side.label)} small /> : null}
+        <span>{text}</span>
+        {side?.action ? <span>{diff.action ? <mark className={styles.diff}>{side.action}</mark> : side.action}</span> : null}
+        {side?.priceText ? <span>{diff.priceText ? <mark className={styles.diff}>{side.priceText}</mark> : side.priceText}</span> : null}
+        {side?.lineText ? (
+          <span>
+            {diff.lineText ? (
+              <mark className={styles.diff}>{side.lineText}</mark>
+            ) : split ? (
+              <>
+                {split.prefix ? (
+                  <>
+                    {diff.linePrefix ? <mark className={styles.diff}>{split.prefix}</mark> : split.prefix}
+                    {' '}
+                  </>
+                ) : null}
+                {diff.lineNumber ? <mark className={styles.diff}>{split.numeric}</mark> : split.numeric}
+              </>
+            ) : (
+              side.lineText
+            )}
+          </span>
+        ) : null}
+        {showConfidence(side) ? (
+          <span>
+            <span className={styles.confidenceLabel}>Confidence</span>
+            {' '}
+            {diff.confidence ? <mark className={styles.diff}>{confText}</mark> : <span>{confText}</span>}
+          </span>
+        ) : null}
+      </p>
+    </div>
+  );
+}
+
+export function agreementText(agreement: CompareDto['agreement']) {
+  if (agreement.reason) return agreement.reason;
+  if (agreement.rate == null) return 'Agreement is unknown.';
+  return `Agreement ${shortPercent(agreement.rate)} of ${agreement.comparable} comparable rows.`;
+}

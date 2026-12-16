@@ -8,7 +8,7 @@ import { NoSlate, SlateRoute } from '../features/slate/SlateRoute';
 import { NotFoundPage } from './NotFoundPage';
 
 const ParlayIntelligencePage = lazy(() => import('../features/intelligence/ParlayIntelligenceView').then((mod) => ({ default: mod.ParlayIntelligencePage })));
-const ComparePage = lazy(() => import('../features/compare/CompareView').then((mod) => ({ default: mod.ComparePage })));
+const ComparePage = lazy(() => import('../features/compare/ComparePage').then((mod) => ({ default: mod.ComparePage })));
 const ReviewPage = lazy(() => import('../features/review/ReviewPage').then((mod) => ({ default: mod.ReviewPage })));
 const RunReviewPage = lazy(() => import('../features/review/RunReviewPage').then((mod) => ({ default: mod.RunReviewPage })));
 const AnalyticsPage = lazy(() => import('../features/analytics/AnalyticsPage').then((mod) => ({ default: mod.AnalyticsPage })));
@@ -50,7 +50,7 @@ export function App() {
           <Route path="/runs" element={<RunsPage />} />
           <Route path="/runs/new" element={<NewRunPage />} />
           <Route path="/runs/:runId" element={<RunPage />} />
-          <Route path="/compare" element={<Suspense fallback={<Skeleton variant="list" label="Loading compare." />}><ComparePage /></Suspense>} />
+          <Route path="/compare" element={<Suspense fallback={<Skeleton variant="compare" label="Loading compare." />}><ComparePage /></Suspense>} />
           <Route path="/saved-odds" element={<OddsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/review" element={<Suspense fallback={<Skeleton variant="list" label="Loading review." />}><ReviewPage /></Suspense>} />

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Value } from '@sinclair/typebox/value';
 import { compareSlates } from '../shared/compare-rows.js';
-import { SlateSchema } from '../shared/contracts.js';
+import { CompareSchema, SlateSchema } from '../shared/contracts.js';
 import { loadSavedSlate, slateDto } from '../shared/legacy.js';
 import type { SavedDecision, SavedSlate } from '../shared/saved-slate.js';
 
@@ -91,6 +91,10 @@ test('corrupt JSON is rejected and a nested save round-trips', () => {
   // No board recorded source coverage, so the books warning still fires.
   assert.equal(left.warnings.some((warning) => warning.includes('Which books answered was not recorded')), true);
   const compared = compareSlates(left, right, { left: 'nov21', right: 'nov29' });
+  assert.equal(Value.Check(CompareSchema, compared), true);
+  assert.ok(compared.rows.length > 0);
+  assert.ok(compared.rows.every((row) => 'agreed' in row && typeof row.agreed === 'boolean'));
+  assert.ok(compared.rows.every((row) => row.agreed === false));
   assert.equal(compared.rows.some((row) => row.state === 'comparable' && row.left && row.right), false);
   assert.ok(compared.rows.every((row) => row.state === 'one-missing' || row.state === 'ambiguous'));
 });

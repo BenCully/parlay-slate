@@ -81,6 +81,8 @@ test('props at the same number on different stats stay separate rows', () => {
   const compared = compareSlates(left, right, { left: 'a', right: 'b' });
   assert.equal(compared.rows.length, 2);
   assert.equal(compared.rows.every((row) => row.state === 'one-missing'), true);
+  assert.equal(compared.rows.every((row) => row.agreed === false), true);
+  assert.equal(compared.rows.filter((row) => row.state === 'comparable' && row.agreed).length, compared.agreement.agreed);
 });
 
 test('an over on one save meets an under on the other and scores a disagreement', () => {
@@ -97,6 +99,8 @@ test('an over on one save meets an under on the other and scores a disagreement'
   assert.equal(compared.agreement.comparable, 1);
   assert.equal(compared.agreement.agreed, 0);
   assert.equal(compared.agreement.rate, 0);
+  assert.equal(compared.rows[0]?.agreed, false);
+  assert.equal(compared.rows.filter((row) => row.state === 'comparable' && row.agreed).length, compared.agreement.agreed);
 });
 
 test('two no-line props do not collide and do not blank the agreement rate', () => {
@@ -222,4 +226,40 @@ test('two missing rows for one team and event with different labels stay distinc
   assert.equal(compared.rows.length, 2);
   assert.ok(compared.rows.every((row) => row.state === 'comparable'));
   assert.equal(compared.rows.some((row) => row.state === 'ambiguous'), false);
+});
+
+test('a comparable row with the same action on both saves is agreed', () => {
+  const left = slateWith([{ ...structured }], 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+  const right = slateWith([{ ...structured }], 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
+  const compared = compareSlates(left, right, { left: 'a', right: 'b' });
+  assert.equal(compared.rows.length, 1);
+  assert.equal(compared.rows[0]?.state, 'comparable');
+  assert.equal(compared.rows[0]?.agreed, true);
+  assert.equal(compared.agreement.comparable, 1);
+  assert.equal(compared.agreement.agreed, 1);
+  assert.equal(compared.rows.filter((row) => row.state === 'comparable' && row.agreed).length, compared.agreement.agreed);
+});
+
+test('a comparable row whose actions differ is not agreed', () => {
+  const left = slateWith([{ ...structured }], 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+  const right = slateWith([{ ...structured, action: 'take' as const }], 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
+  const compared = compareSlates(left, right, { left: 'a', right: 'b' });
+  assert.equal(compared.rows.length, 1);
+  assert.equal(compared.rows[0]?.state, 'comparable');
+  assert.match(compared.rows[0]?.note ?? '', /actions differ/);
+  assert.equal(compared.rows[0]?.agreed, false);
+  assert.equal(compared.agreement.comparable, 1);
+  assert.equal(compared.agreement.agreed, 0);
+  assert.equal(compared.rows.filter((row) => row.state === 'comparable' && row.agreed).length, compared.agreement.agreed);
+});
+
+test('a different-line row is not agreed', () => {
+  const left = slateWith([{ ...structured }], 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+  const right = slateWith([{ ...structured, priceText: '-120' }], 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
+  const compared = compareSlates(left, right, { left: 'a', right: 'b' });
+  assert.equal(compared.rows.length, 1);
+  assert.equal(compared.rows[0]?.state, 'different-line');
+  assert.equal(compared.rows[0]?.agreed, false);
+  assert.equal(compared.agreement.comparable, 0);
+  assert.equal(compared.rows.filter((row) => row.state === 'comparable' && row.agreed).length, compared.agreement.agreed);
 });

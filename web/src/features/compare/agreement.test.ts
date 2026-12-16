@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agreementText } from './CompareView';
+import { agreementText } from './ComparePage';
 
 describe('agreement text', () => {
   it('stays unknown when a reason is set', () => {

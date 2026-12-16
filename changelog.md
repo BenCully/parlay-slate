@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-16T00:17:21Z
+
+Compare v2 (UI upgrade plan slice 10). Run pickers are searchable over the full catalog and grouped by model, with Left≠Right enforced in the selects and the query (both `?left=` and `?right=` preselect). Each compared row now carries an `agreed` verdict from the join, so the page can sort disagreements first within each league (different-evidence, different-line, comparable-but-disagreed, one-missing, ambiguous, incomparable, agreed) and filter by state chips with counts — comparable rows whose actions differ no longer wear an "Agree" badge. Sides render their line text and verdict confidence (previously dropped), with changed action/price/line/confidence tokens marked by weight and underline. The agreement headline keeps its one-decimal rate, now joined by a segmented partition bar with a counted legend and a per-sport comparable/agreed table. Loading uses a compare-shaped skeleton. The compare chunk is renamed to match its ComparePage component, which also removes it from the review bundle budget it was accidentally counted in (review sum 6,526 of 12,000 bytes; main 135,249 of 175,000). The 0.60 and 0.80 gates are unchanged. `npm run typecheck`, `npm test` (286), `npm run test:api` (21), `npm run test:web` (218), and `npm run test:e2e` (16) pass.
+
 ## 2026-12-16T00:04:46Z
 
 Runs catalog filters and card anatomy (UI upgrade plan slice 9 UI half). The runs list filters by model, status, and source from the URL (server-side, so pagination stays honest), with sanitized values and a clear-filters action. Cards show a neutral status pill, the run's takes/favorites/tickets counts, odds freshness, and token usage when recorded ("Usage not recorded" now means no decision recorded usage). Open, Review, and Compare are ghost link buttons (the default-purple Review link is gone); Compare preselects the card's run as its left side. The 0.60 and 0.80 gates are unchanged. `npm run typecheck`, `npm test` (283), `npm run test:api` (21), `npm run test:web` (206), and `npm run test:e2e` (16) pass.

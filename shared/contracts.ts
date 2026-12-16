@@ -392,6 +392,7 @@ export const CompareSchema = Type.Object({
       Type.Literal('incomparable'),
     ]),
     note: Type.String({ maxLength: 400 }),
+    agreed: Type.Boolean(),
     left: nul(Type.Object({
       label: Type.String({ maxLength: 240 }),
       action: nul(Type.String({ maxLength: 40 })),

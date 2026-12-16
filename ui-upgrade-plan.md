@@ -876,7 +876,7 @@ Tests: `web/e2e/{slate,layout,scroll,browse,run,intelligence,review,analytics}.s
 7. `ui: props grouping + placeholder collapse`. **Done 2026-12-15.** Collapse unit is the zero-priced (game,team) block, triggered at ≥50% missing; team facet deferred (search covers teams).
 8. `ui: decision inspector v2`. **Done 2026-12-15**, with §F ticket leg-through and E6 display-only (leg phrase + race-prefix shared-race assumption; combo legality unchanged). Ticket search stays visible — the plan's premise was wrong, it does filter tickets.
 9. `ui: runs filters + card anatomy` (+usage aggregate contract PR before it). **Done 2026-12-16** as two commits (contract, then UI). Counts reuse `CountsSchema` (no invented "games" count); source filter is exact-match server-side; `autojev`-era saves don't match the `tail-jev` filter (accepted).
-10. `ui: compare v2`.
+10. `ui: compare v2`. **Done 2026-12-16.** Disagreements-first is sort-within-groups (nothing hidden by default); per-row `agreed` lifted server-side so client derivations can't drift from `agreementOf`. Compare chunk renamed `CompareView` → `ComparePage` (its name contained "review", inflating the CI review budget — now 6,526/12,000 honest).
 11. `ui: saved-odds grouping`.
 12. `ui: new-run mode cards + progress checklist`.
 13. `ui: intelligence legibility`.

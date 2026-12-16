@@ -7,6 +7,14 @@
   border-radius: var(--radius-control);
   color: var(--text);
 }
+.filters .runFilter { flex: 1 1 100%; }
+.runFilterInput {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: var(--radius-control);
+  color: var(--text);
+}
 .region { transition: opacity var(--dur-filter) var(--ease-out); }
 .dim { opacity: 0.55; transition: opacity var(--dur-filter) var(--ease-out); }
 :root[data-motion='reduced'] .dim,
@@ -14,6 +22,113 @@
 :root[data-motion='reduced'] .region,
 :root[data-paused='on'] .region { transition: none; }
 .agreement { margin: 0 0 12px; overflow-wrap: break-word; }
+
+/* Agreement partition: agreed mint, comparable-disagreed amber, the rest
+   neutral greys from the existing tokens. The legend carries the counts as
+   text, so the bar is never the only cue. */
+.segmentBar {
+  display: flex;
+  width: 100%;
+  height: 14px;
+  overflow: hidden;
+  margin: 0 0 8px;
+  border: 1px solid var(--glass-edge);
+  border-radius: 999px;
+}
+.segment { min-width: 0; height: 100%; }
+.segAgreed { background: var(--take); }
+.segDisagreed { background: var(--lean); }
+.segDifferentLine { background: var(--pass); }
+.segDifferentEvidence { background: var(--muted); }
+.segOneMissing { background: var(--border-strong); }
+.segAmbiguous { background: var(--faint); }
+.segIncomparable { background: var(--border); }
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 13px;
+}
+.legend li { display: inline-flex; align-items: center; gap: 6px; }
+.swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--glass-edge);
+  border-radius: 3px;
+}
+.sportTable {
+  width: 100%;
+  max-width: 420px;
+  margin: 0 0 12px;
+  border-collapse: collapse;
+  color: var(--muted);
+  font-size: 13px;
+}
+.sportTable th,
+.sportTable td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--glass-edge);
+  text-align: left;
+}
+
+/* State chips, following the slate CountStrip pattern. */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 10px 4px 4px;
+  border-radius: 999px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.chipButton {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: -4px -10px -4px -4px;
+  padding: 4px 10px 4px 4px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.chipButton[aria-pressed='true'] {
+  background: color-mix(in oklab, var(--accent) 18%, transparent);
+}
+@media (hover: hover) and (pointer: fine) {
+  .chipButton:hover { background: color-mix(in oklab, var(--accent) 12%, transparent); }
+}
+
+.confidenceCaption { margin: 0 0 10px; color: var(--muted); font-size: 13px; overflow-wrap: break-word; }
+.confidenceLabel { color: var(--faint); }
+
+/* Changed tokens: weight + underline only, inherited colors. */
+.diff {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  color: inherit;
+  background: transparent;
+}
+
 .list { display: grid; gap: 10px; }
 
 .group { display: grid; gap: 10px; }
@@ -22,7 +137,7 @@
   margin: 8px 0 0;
   font-size: 15px;
   font-weight: 600;
-  color: var(--muted, #9fb2ad);
+  color: var(--muted);
 }
 .card {
   display: grid;
