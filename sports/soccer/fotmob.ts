@@ -235,7 +235,7 @@ function signed(value: number) {
   return value > 0 ? `+${value}` : String(value);
 }
 
-export function tableLine(team: Team, atHome: boolean, count: number) {
+function tableLine(team: Team, atHome: boolean, count: number) {
   // W-D-L is named so the order is not misread against ESPN's W-L-T (R23).
   const parts = [
     `${ordinal(team.place)} of ${count}, ${team.wins}-${team.draws}-${team.losses} W-D-L, ${signed(team.gd)} GD`,

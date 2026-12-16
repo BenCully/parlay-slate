@@ -23,7 +23,7 @@ export function useBootstrap() {
   });
 }
 
-export const NAV_GROUPS = [
+const NAV_GROUPS = [
   {
     id: 'slate',
     label: 'Slate',
@@ -57,7 +57,7 @@ export const NAV_GROUPS = [
   },
 ] as const;
 
-export const SETTINGS_LINK = {
+const SETTINGS_LINK = {
   to: '/settings',
   label: 'Settings',
   end: true,
@@ -66,7 +66,7 @@ export const SETTINGS_LINK = {
 
 type NavIconName = 'slate' | 'parlays' | 'runs' | 'compare' | 'odds' | 'analytics' | 'review' | 'settings';
 
-export const LINKS: {
+const LINKS: {
   to: string;
   label: string;
   end: boolean;

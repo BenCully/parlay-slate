@@ -265,8 +265,8 @@ Every phase:
 - [x] Add Biome v2 (`biome.json`) with recommended lint rules, scoped to `**/*.{ts,tsx}`.
   - Add `lint` = `biome lint .` and append `lint` to `check`.
   - Fix or explicitly suppress the existing findings, one suppression comment per line with a reason.
-- [ ] Turn on the Biome formatter in **one** separate commit (`biome format --write .`) and record its SHA in `.git-blame-ignore-revs`. No other edits in that commit.
-- [ ] Add `knip.json` with entries `scripts/*.ts`, `server/index.ts`, `server/worker.ts`, `scripts/demo.ts`, `web/src/main.tsx` and `test/**/*.test.ts`.
+- [x] Turn on the Biome formatter in **one** separate commit (`biome format --write .`) and record its SHA in `.git-blame-ignore-revs`. No other edits in that commit.
+- [x] Add `knip.json` with entries `scripts/*.ts`, `server/index.ts`, `server/worker.ts`, `scripts/demo.ts`, `web/src/main.tsx` and `test/**/*.test.ts`.
   - Delete the truly unused exports, list `@typesafe-ai/sdk` as a direct dependency at the exact version `jev-recipes` resolves, and drop unused devDependencies.
   - Add `knip` to `check:full`.
 - [x] Merge the four implied-probability helpers into `shared/parlay-math.ts` `implied()` and delete the copies in `slate/board.ts:60`, `props/board.ts:162` and `odds/fanduel.ts:429`. Golden parity must stay green.

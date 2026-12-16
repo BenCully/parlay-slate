@@ -7,7 +7,7 @@ const SCOREBOARD = 'https://site.api.espn.com/apis/site/v2/sports/racing/f1/scor
 const propsNote =
   'Formula 1 has no player props. The Games tab is each driver FanDuel prices at 60% or better. A driver keeps the race win when that price clears 0.60, otherwise a top-2 finish, otherwise a podium. Qualifying, fastest lap, top 10, and team markets stay off this slate.';
 
-export const f1League: LeagueDef = {
+const f1League: LeagueDef = {
   label: 'F1',
   short: 'F1',
   source: {

@@ -1,13 +1,12 @@
 import type { CompareDto, RowDto, SlateDto } from './contracts.js';
 import { decisionKey, legacyKey } from './legacy.js';
 
-export type Indexed = { row: RowDto; sport: string; league: string };
-export type JoinedSide = Indexed | null;
+type Indexed = { row: RowDto; sport: string; league: string };
+type JoinedSide = Indexed | null;
 
-export type JoinState =
-  'comparable' | 'different-line' | 'different-evidence' | 'one-missing' | 'ambiguous' | 'incomparable';
+type JoinState = 'comparable' | 'different-line' | 'different-evidence' | 'one-missing' | 'ambiguous' | 'incomparable';
 
-export type JoinedRow = {
+type JoinedRow = {
   key: string;
   state: JoinState;
   note: string;
@@ -68,7 +67,7 @@ function indexOf(rows: Indexed[]) {
  *  meets by its number, a moneyline or spread by event, market, side, and
  *  point; legacy rows meet on date, team, player, market, and line text, and
  *  a repeated identity is flagged ambiguous instead of forced. */
-export function joinRows(leftRows: Indexed[], rightRows: Indexed[]): JoinedRow[] {
+function joinRows(leftRows: Indexed[], rightRows: Indexed[]): JoinedRow[] {
   const a = indexOf(leftRows);
   const b = indexOf(rightRows);
   const rows: JoinedRow[] = [];
@@ -184,7 +183,7 @@ export function joinRows(leftRows: Indexed[], rightRows: Indexed[]): JoinedRow[]
  *  evidence hash was never recorded still compares: only two stored hashes
  *  that differ withhold a row, so a no-line annotation cannot blank the
  *  slate-wide rate. */
-export function agreementOf(rows: JoinedRow[]): { comparable: number; agreed: number } {
+function agreementOf(rows: JoinedRow[]): { comparable: number; agreed: number } {
   let comparable = 0;
   let agreed = 0;
   for (const row of rows) {

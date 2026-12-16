@@ -56,7 +56,7 @@ export function revisionOf(db: ReviewDb) {
   return row ? Number(row.value) : 0;
 }
 
-export function bumpRevision(db: ReviewDb) {
+function bumpRevision(db: ReviewDb) {
   const current = revisionOf(db);
   db.run(
     `INSERT INTO analytics_meta (key, value) VALUES ('revision', ?)
@@ -110,7 +110,7 @@ export function refreshParlayFacts(db: ReviewDb, parlayIds: string[]) {
   for (const row of rows) insertParlay(db, row);
 }
 
-export function refreshDaily(db: ReviewDb, days: string[], sportIds: string[]) {
+function refreshDaily(db: ReviewDb, days: string[], sportIds: string[]) {
   const cleanDays = [...new Set(days.filter(Boolean))];
   const cleanSports = [...new Set(sportIds.filter(Boolean))];
   if (!cleanDays.length || !cleanSports.length) return;

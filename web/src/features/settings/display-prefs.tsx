@@ -1,11 +1,11 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 
 export type TransparencySetting = 'system' | 'reduced' | 'full';
-export type ResolvedTransparency = 'reduced' | 'full';
+type ResolvedTransparency = 'reduced' | 'full';
 export type Density = 'comfortable' | 'compact';
 
-export const TRANSPARENCY_KEY = 'parlay-transparency';
-export const DENSITY_KEY = 'parlay-density';
+const TRANSPARENCY_KEY = 'parlay-transparency';
+const DENSITY_KEY = 'parlay-density';
 
 export type DisplayPrefsState = {
   transparencySetting: TransparencySetting;

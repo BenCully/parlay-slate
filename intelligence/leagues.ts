@@ -9,7 +9,7 @@ export type LeagueHit = {
   source: BoardSource;
 };
 
-export function leagueCatalog(): LeagueHit[] {
+function leagueCatalog(): LeagueHit[] {
   const rows: LeagueHit[] = [];
   for (const sport of SPORTS) {
     const leagues =

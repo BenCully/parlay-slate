@@ -33,7 +33,7 @@ export function WhiskerBar({ hit, ci, lowSample = false }: WhiskerBarProps) {
   );
 }
 
-export type LineChartPoint = {
+type LineChartPoint = {
   day: string;
   rollingHit: number;
   windowN?: number;
@@ -203,7 +203,7 @@ export function LineChart({ points, accent }: LineChartProps) {
   );
 }
 
-export type CalibrationBucket = {
+type CalibrationBucket = {
   key: string;
   n: number;
   meanP: number | null;

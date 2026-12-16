@@ -12,7 +12,7 @@ const SCOREBOARD_QUERY: Record<string, string> = {
   basketball_wncaab: 'groups=50&limit=400',
 };
 
-export function scoreboardFor(oddsKey: string) {
+function scoreboardFor(oddsKey: string) {
   for (const sport of SPORTS) {
     const sources = sport.kind === 'board' ? [sport.source] : sport.leagues.map((league) => league.source);
     for (const source of sources) {
@@ -43,7 +43,7 @@ export function createEspnProvider(): OutcomeProvider {
   };
 }
 
-export async function espnGet(url: string, signal: AbortSignal) {
+async function espnGet(url: string, signal: AbortSignal) {
   let last = 'ESPN did not answer.';
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const timeout = AbortSignal.timeout(10_000);
@@ -79,12 +79,4 @@ function statusMessage(message: string) {
 function delay(attempt: number) {
   const wait = 200 * (attempt + 1) + Math.floor(Math.random() * 150);
   return new Promise((resolve) => setTimeout(resolve, wait));
-}
-
-export async function boxScores(
-  provider: OutcomeProvider,
-  jobs: { oddsKey: string; espnEventId: string }[],
-  signal: AbortSignal,
-) {
-  return mapPool(jobs, 3, (job) => provider.boxScore(job.oddsKey, job.espnEventId, signal));
 }

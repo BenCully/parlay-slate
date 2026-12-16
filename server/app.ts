@@ -79,7 +79,7 @@ const CLIENT_ONE = [
   /^\/analytics\/(football|soccer|hockey|basketball|baseball|f1)$/,
 ];
 
-export function isClientRoute(path: string) {
+function isClientRoute(path: string) {
   const clean = path.length > 1 ? path.replace(/\/+$/, '') : path;
   if (CLIENT_EXACT.has(clean)) return true;
   return CLIENT_ONE.some((pattern) => pattern.test(clean));
@@ -1019,5 +1019,3 @@ export async function createApp(options: AppOptions = {}) {
 
   return Object.assign(app, { paths, jobs });
 }
-
-export type ParlayApp = FastifyInstance & { paths: DataPaths; jobs: JobSupervisor };

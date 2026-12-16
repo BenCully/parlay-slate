@@ -94,16 +94,6 @@ export const PROPS_PROMPT_VERSION = '2';
 
 export type DecisionUsage = { inputTokens: number | null; outputTokens: number | null };
 
-export type DecisionMeta = {
-  /** Model version the provider returned, when it sent one. */
-  providerModel: string | null;
-  usage: DecisionUsage | null;
-  /** A separate confidence field the provider sent, when one was sent. */
-  providerConfidence: number | null;
-  /** How long the call took. */
-  executionMs: number | null;
-};
-
 export type DecisionModel = 'jev' | 'tail-jev';
 
 type Verdict = (typeof VERDICTS)[number];
@@ -202,7 +192,7 @@ export function requireRunKeys(model: DecisionModel) {
   throw new Error(`Set ${names} in .env before npm start.`);
 }
 
-export type RankedItem = { id: string; text: string; relevance: number };
+type RankedItem = { id: string; text: string; relevance: number };
 
 export type RankResult = {
   items: RankedItem[];

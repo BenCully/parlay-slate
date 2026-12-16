@@ -168,14 +168,14 @@ const STATS: { pattern: RegExp; key: string }[] = [
   { pattern: /to receive a card|total cards/i, key: 'player_to_receive_card' },
 ];
 
-export type CaesarsSelection = {
+type CaesarsSelection = {
   name?: string;
   type?: string;
   active?: boolean;
   price?: { a?: number };
 };
 
-export type CaesarsMarket = {
+type CaesarsMarket = {
   name?: string;
   gtpMarketClass?: string;
   line?: number | null;
@@ -209,7 +209,7 @@ function headers() {
   };
 }
 
-export function stripPipes(name: string) {
+function stripPipes(name: string) {
   return name.replace(/\|/g, '').replace(/\s+/g, ' ').trim();
 }
 

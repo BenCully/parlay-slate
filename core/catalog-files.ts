@@ -16,7 +16,7 @@ async function realRoot(root: string) {
   return resolved;
 }
 
-export async function contained(root: string, relativePath: string) {
+async function contained(root: string, relativePath: string) {
   const rootReal = await realRoot(root);
   const abs = resolve(rootReal, relativePath);
   const rel = relative(rootReal, abs);

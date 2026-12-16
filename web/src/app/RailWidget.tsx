@@ -5,7 +5,7 @@ import { formatRailClock } from './rail-clock';
 import styles from '../styles/ui.module.css';
 
 /** Three stacked tabs, including the 4px gaps between them. */
-export const RAIL_WIDGET_HEIGHT = 44 * 3 + 4 * 2;
+const RAIL_WIDGET_HEIGHT = 44 * 3 + 4 * 2;
 
 /** Still glass orb and clock. Touch steps the tint. There is no WebGL scene. */
 export function RailWidget() {

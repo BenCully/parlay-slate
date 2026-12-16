@@ -2,7 +2,7 @@ import { fanduelDecodeShare, fanduelShareQuote } from '../../odds/fanduel.js';
 import { americanFrom, classifySelection, splitMatchup, type DraftLeg } from './shape.js';
 import { pairsFromQuery, type ShareFetch } from './transport.js';
 
-export type FanDuelRunner = {
+type FanDuelRunner = {
   selectionId: string;
   runnerName: string;
   american: number | null;
@@ -117,7 +117,7 @@ function selectionLabel(
   return runner || market;
 }
 
-export function readFanDuelMarkets(body: unknown): FanDuelShareMarket[] {
+function readFanDuelMarkets(body: unknown): FanDuelShareMarket[] {
   if (!body || typeof body !== 'object') return [];
   const record = body as { markets?: unknown };
   if (Array.isArray(record.markets))
@@ -156,7 +156,7 @@ function readMarket(value: unknown): FanDuelShareMarket | null {
 }
 
 /** Live FanDuel prices and event names for market ids already on the link. */
-export async function loadFanDuelMarkets(marketIds: string[]): Promise<FanDuelShareMarket[]> {
+async function loadFanDuelMarkets(marketIds: string[]): Promise<FanDuelShareMarket[]> {
   const quote = await fanduelShareQuote(marketIds);
   return mergeFanDuel(quote.prices, quote.facet);
 }

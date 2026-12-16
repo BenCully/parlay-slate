@@ -4,7 +4,7 @@ import type { DecisionAction, SavedDecision, SavedTicket, SavedTicketLeg } from 
 
 type Verdict = 'supported' | 'contradicted' | 'unsupported';
 
-export function evidenceHash(text: string) {
+function evidenceHash(text: string) {
   return textHash(text);
 }
 

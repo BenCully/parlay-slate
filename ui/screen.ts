@@ -7,7 +7,6 @@ import { headerText, presentScreen, renderTable, wrapParagraph, type ScreenPage 
 export type {
   SavedBoard,
   SavedLeague,
-  SavedProps,
   SavedSlate,
   SavedSport,
 } from '../shared/saved-slate.js';
@@ -48,7 +47,7 @@ export function renderBoard(board: SavedBoard, width: number) {
   return lines;
 }
 
-export function renderProps(props: SavedBoard | undefined, width: number) {
+function renderProps(props: SavedBoard | undefined, width: number) {
   if (!props) {
     return wrapParagraph(
       'No props in this save. Run npm start to load anytime touchdowns, yardage, and one other likely stat for each team.',

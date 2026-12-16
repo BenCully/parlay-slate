@@ -19,7 +19,7 @@ const PRICES = 'https://smp.il.sportsbook.fanduel.com/api/sports/fixedodds/reado
 const FACET = 'https://scan.il.sportsbook.fanduel.com/api/sports/navigation/facet/v1.0/search';
 const TEAMS = 'https://site.api.espn.com/apis/site/v2/sports';
 
-export type FanDuelSport = {
+type FanDuelSport = {
   page: string;
   customPageId?: string;
   eventTypeId: number;
@@ -772,7 +772,7 @@ async function loadSoccerLines(eventIds: string[]) {
 }
 
 /** Hardest Formula 1 bet first. A driver keeps the first one whose price clears the favorite floor. */
-export const F1_DRIVER_MARKETS = [
+const F1_DRIVER_MARKETS = [
   { type: 'OUTRIGHT_BETTING', phrase: 'to win the race' },
   { type: 'F1_ALT_DRIVER_TO_FINISH_TOP_2', phrase: 'to finish top 2' },
   { type: 'PODIUM_FINISH', phrase: 'to finish on the podium' },
@@ -1081,7 +1081,7 @@ async function loadEvent(eventId: string): Promise<FdEvent | null> {
 }
 
 /** One event's player props, in the shape `/events/{id}/odds` returns. */
-export async function fanduelProps(eventId: string, wanted: Set<string>) {
+async function fanduelProps(eventId: string, wanted: Set<string>) {
   const event = await loadEvent(eventId);
   if (!wanted.size) return emptyEvent(eventId, event);
   const listed = await facetSearch({ eventIds: [Number(eventId)], maxResults: 0 }, [{ type: 'MARKET_TYPE' }]);

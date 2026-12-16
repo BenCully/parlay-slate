@@ -2,10 +2,10 @@ import { Type, type Static, type TSchema } from '@sinclair/typebox';
 
 const nul = <T extends TSchema>(schema: T) => Type.Union([schema, Type.Null()]);
 
-export const SOURCE_IDS = ['books', 'fanduel', 'draftkings', 'betmgm', 'caesars', 'the-odds-api'] as const;
-export const MODEL_IDS = ['jev', 'tail-jev', 'autojev'] as const;
+const SOURCE_IDS = ['books', 'fanduel', 'draftkings', 'betmgm', 'caesars', 'the-odds-api'] as const;
+const MODEL_IDS = ['jev', 'tail-jev', 'autojev'] as const;
 
-export const RunStatusSchema = Type.Union([
+const RunStatusSchema = Type.Union([
   Type.Literal('starting'),
   Type.Literal('running'),
   Type.Literal('succeeded'),
@@ -28,7 +28,7 @@ const LeagueScope = Type.Object(
   { additionalProperties: false },
 );
 
-export const ScopeSchema = Type.Union([
+const ScopeSchema = Type.Union([
   Type.Object({ type: Type.Literal('all') }, { additionalProperties: false }),
   Type.Object(
     {
@@ -128,7 +128,7 @@ const ActionSchema = Type.Union([
   Type.Literal('dropped'),
 ]);
 
-export const StructuredRowSchema = Type.Object(
+const StructuredRowSchema = Type.Object(
   {
     legacy: Type.Literal(false),
     id: Type.String({ minLength: 1, maxLength: 240 }),
@@ -191,7 +191,7 @@ export const StructuredRowSchema = Type.Object(
   { additionalProperties: false },
 );
 
-export const LegacyRowSchema = Type.Object(
+const LegacyRowSchema = Type.Object(
   {
     legacy: Type.Literal(true),
     id: Type.String({ minLength: 1, maxLength: 160 }),
@@ -209,9 +209,9 @@ export const LegacyRowSchema = Type.Object(
   { additionalProperties: false },
 );
 
-export const RowSchema = Type.Union([StructuredRowSchema, LegacyRowSchema]);
+const RowSchema = Type.Union([StructuredRowSchema, LegacyRowSchema]);
 
-export const TicketSchema = Type.Object(
+const TicketSchema = Type.Object(
   {
     legacy: Type.Boolean(),
     id: Type.String({ minLength: 1, maxLength: 160 }),
@@ -240,7 +240,7 @@ export const TicketSchema = Type.Object(
   { additionalProperties: false },
 );
 
-export const BoardSchema = Type.Object(
+const BoardSchema = Type.Object(
   {
     title: Type.String({ maxLength: 400 }),
     note: nul(Type.String({ maxLength: 4000 })),
@@ -262,7 +262,7 @@ export const BoardSchema = Type.Object(
   { additionalProperties: false },
 );
 
-export const LeagueSchema = Type.Object(
+const LeagueSchema = Type.Object(
   {
     label: Type.String({ maxLength: 80 }),
     short: nul(Type.String({ maxLength: 20 })),
@@ -272,7 +272,7 @@ export const LeagueSchema = Type.Object(
   { additionalProperties: false },
 );
 
-export const SportSchema = Type.Object(
+const SportSchema = Type.Object(
   {
     label: Type.String({ maxLength: 40 }),
     leagues: Type.Array(LeagueSchema),
@@ -280,7 +280,7 @@ export const SportSchema = Type.Object(
   { additionalProperties: false },
 );
 
-export const CountsSchema = Type.Object(
+const CountsSchema = Type.Object(
   {
     favorites: nul(Type.Integer({ minimum: 0 })),
     take: nul(Type.Integer({ minimum: 0 })),
@@ -603,7 +603,7 @@ const BestPriceSchema = Type.Object(
   { additionalProperties: false },
 );
 
-export const ResolvedLegSchema = Type.Object(
+const ResolvedLegSchema = Type.Object(
   {
     legId: LegIdSchema,
     selectionRef: nul(Type.String({ maxLength: 80 })),
@@ -678,7 +678,7 @@ const StrengthSchema = Type.Union([
   Type.Literal('conclusive'),
 ]);
 
-export const AnalyzedLegSchema = Type.Composite([
+const AnalyzedLegSchema = Type.Composite([
   ResolvedLegSchema,
   Type.Object(
     {
@@ -720,7 +720,7 @@ const SameGameSchema = Type.Object(
   { additionalProperties: false },
 );
 
-export const ParlaySummarySchema = Type.Object(
+const ParlaySummarySchema = Type.Object(
   {
     legCount: Type.Integer({ minimum: 0, maximum: 20 }),
     activeLegCount: Type.Integer({ minimum: 0, maximum: 20 }),
@@ -870,7 +870,6 @@ export type SavedOddsDto = Static<typeof SavedOddsSchema>;
 export type CompareDto = Static<typeof CompareSchema>;
 export type ProgressDto = Static<typeof ProgressSchema>;
 export type RunStatus = Static<typeof RunStatusSchema>;
-export type AcceptedRun = Static<typeof AcceptedRunSchema>;
 export type ResolvedLegDto = Static<typeof ResolvedLegSchema>;
 export type AnalyzedLegDto = Static<typeof AnalyzedLegSchema>;
 export type ParlaySummaryDto = Static<typeof ParlaySummarySchema>;

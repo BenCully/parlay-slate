@@ -56,7 +56,7 @@ export async function backupDb(
   return { path: finalPath, bytes: info.size, integrity: 'ok' };
 }
 
-export async function pruneBackups(dir: string, keep = KEEP) {
+async function pruneBackups(dir: string, keep = KEEP) {
   let names: string[] = [];
   try {
     names = await readdir(dir);

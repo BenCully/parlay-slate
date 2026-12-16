@@ -4,9 +4,9 @@ import { kickoffLabel } from '../../shared/time.js';
 import { newLegId } from '../store.js';
 import { identifyLeague } from '../leagues.js';
 
-export type MarketKind = ResolvedLegDto['market'];
+type MarketKind = ResolvedLegDto['market'];
 
-export type SidePrice = { label: string; american: number };
+type SidePrice = { label: string; american: number };
 
 export type DraftLeg = {
   selectionRef: string | null;
@@ -137,7 +137,7 @@ const STATS: { pattern: RegExp; key: string }[] = [
   { pattern: /stolen bases/i, key: 'batter_stolen_bases' },
 ];
 
-export function statKeyFrom(text: string) {
+function statKeyFrom(text: string) {
   for (const row of STATS) if (row.pattern.test(text)) return row.key;
   return null;
 }
@@ -222,7 +222,7 @@ function playerName(selection: string, playerMarket: boolean) {
   return cleaned;
 }
 
-export function cleanTeam(selection: string) {
+function cleanTeam(selection: string) {
   return selection
     .replace(/\s*[+-]?\d+(?:\.\d+)?\s*$/, '')
     .replace(/\s*\([^)]*\)\s*$/, '')

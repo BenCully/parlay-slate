@@ -2,7 +2,7 @@ import type { ReviewDb } from './db.js';
 import { withTx } from './db.js';
 import { stampIso } from './time.js';
 
-export type Migration = { id: number; name: string; sql: string };
+type Migration = { id: number; name: string; sql: string };
 
 const CORE_SQL = `
 CREATE TABLE runs (
@@ -579,7 +579,7 @@ UPDATE analytics_parlay_facts SET
 DELETE FROM analytics_meta WHERE key = 'revision';
 `;
 
-export const MIGRATIONS: readonly Migration[] = [
+const MIGRATIONS: readonly Migration[] = [
   { id: 1, name: '1_review_core', sql: CORE_SQL },
   { id: 2, name: '2_review_views', sql: VIEWS_SQL },
   { id: 3, name: '3_analytics', sql: ANALYTICS_SQL },

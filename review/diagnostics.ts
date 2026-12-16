@@ -6,7 +6,7 @@ import { refreshLegFacts, refreshRun } from './analytics/facts.js';
 import { calibration, scoreLegs, type MetricLeg } from './metrics.js';
 import { stampIso } from './time.js';
 
-export const DIAGNOSTIC_THRESHOLDS = {
+const DIAGNOSTIC_THRESHOLDS = {
   overconfidentConfidence: 0.85,
   overconfidentImplied: 0.7,
   overconfidentWarnCount: 2,

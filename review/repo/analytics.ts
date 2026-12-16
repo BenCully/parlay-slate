@@ -367,7 +367,7 @@ export function tierBucketGrid(db: ReviewDb, filter: AnalyticsFilter) {
   }));
 }
 
-export type TrendPoint = {
+type TrendPoint = {
   idx: number;
   legId: string;
   day: string;
@@ -532,7 +532,7 @@ export function failureTags(db: ReviewDb, sportId: AnalyticsSportId, filter: Ana
   });
 }
 
-export function probabilityPairs(db: ReviewDb, filter: AnalyticsFilter) {
+function probabilityPairs(db: ReviewDb, filter: AnalyticsFilter) {
   const sport = filter.sportId ? ' AND f.sport_id = :sport' : '';
   return db.all<{ model_prob: number | null; market_prob: number | null; y: number }>(
     `SELECT f.model_prob, f.market_prob, f.y
@@ -688,7 +688,7 @@ export const TAG_LABEL: Record<string, string> = {
   clean_run: 'Clean run',
 };
 
-export const TAG_CATEGORY: Record<string, string> = {
+const TAG_CATEGORY: Record<string, string> = {
   overconfident_favorite: 'calibration',
   calibration_gap: 'calibration',
   market_beat_model: 'calibration',

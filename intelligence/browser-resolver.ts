@@ -63,9 +63,9 @@ export async function playwrightState(): Promise<'present' | 'missing'> {
   }
 }
 
-export type ShareCapture = { json: unknown | null; text: string };
+type ShareCapture = { json: unknown | null; text: string };
 
-export async function captureSharePage(href: string): Promise<ShareCapture> {
+async function captureSharePage(href: string): Promise<ShareCapture> {
   const url = new URL(href);
   if (url.protocol !== 'https:' || !captureHostAllowed(url.hostname)) return { json: null, text: '' };
   let addresses: string[] = [];

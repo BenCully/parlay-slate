@@ -1,4 +1,4 @@
-export type ShareResponse = { status: number; location: string | null; body: unknown };
+type ShareResponse = { status: number; location: string | null; body: unknown };
 
 export type ShareFetch = (
   url: string,

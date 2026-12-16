@@ -353,7 +353,7 @@ export type Judgment =
     };
 
 /** Two decimals, unless rounding would move the score across the rerank gate. */
-export function formatRelevance(value: number, policy: GatePolicy = LEGACY_POLICY) {
+function formatRelevance(value: number, policy: GatePolicy = LEGACY_POLICY) {
   return formatAtGate(value, policy.rerankMin);
 }
 

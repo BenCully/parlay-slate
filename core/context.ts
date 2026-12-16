@@ -2,7 +2,7 @@ import type { DataPaths } from './paths.js';
 import type { RunNote } from './progress.js';
 import type { RunFileStatus, SavedSlate } from '../shared/saved-slate.js';
 
-export type LeagueScope = { sport: string; league: string };
+type LeagueScope = { sport: string; league: string };
 
 export type RunScope = { type: 'all' } | { type: 'leagues'; leagues: LeagueScope[] };
 

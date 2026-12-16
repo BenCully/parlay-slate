@@ -39,7 +39,7 @@ function packageRoot(start: string) {
 }
 
 /** Repository root, or PARLAY_DATA_ROOT when a run asks for another directory. */
-export function defaultDataRoot() {
+function defaultDataRoot() {
   const configured = envValue('PARLAY_DATA_ROOT');
   if (configured) return resolve(configured);
   return packageRoot(process.cwd());

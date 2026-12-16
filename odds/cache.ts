@@ -25,9 +25,6 @@ const DEFAULT_HOURS = 24 * 7;
 
 /** The quote lifetime in hours: 168 unless ODDS_CACHE_HOURS is set. Replay
  *  retention is separate and stays as it is (R15). */
-export function oddsLifetimeHours() {
-  return maxAgeMs() / 3_600_000;
-}
 
 /**
  * One book's outcome for one read (R15/R22). The reason is a sanitized
@@ -160,7 +157,7 @@ export type OddsOutcome = {
   description?: string;
 };
 
-export type OddsMarket = {
+type OddsMarket = {
   key: string;
   outcomes: OddsOutcome[];
 };
@@ -264,7 +261,7 @@ export function parseOddsBody(body: unknown): OddsEvent[] | OddsEvent {
   return parseEvent(body);
 }
 
-export type SavedOddsSlate = {
+type SavedOddsSlate = {
   sport: string;
   games: number;
   savedAt: string;

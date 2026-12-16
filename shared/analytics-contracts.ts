@@ -18,7 +18,7 @@ const Verdict = Type.Union([
   Type.Literal('none'),
 ]);
 
-export const SliceSchema = Type.Object(
+const SliceSchema = Type.Object(
   {
     key: Short,
     label: Type.String({ maxLength: 120 }),
@@ -245,5 +245,4 @@ export type AnalyticsSportDto = Static<typeof AnalyticsSportSchema>;
 export type SliceDto = Static<typeof SliceSchema>;
 export type AnalyticsFiltersDto = Static<typeof AnalyticsFiltersSchema>;
 export type AnalyticsTrendDto = Static<typeof AnalyticsTrendSchema>;
-export type AnalyticsTrendPointDto = AnalyticsTrendDto['points'][number];
 export type AnalyticsBreakdownDto = Static<typeof AnalyticsBreakdownSchema>;

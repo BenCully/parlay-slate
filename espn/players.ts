@@ -13,7 +13,7 @@ export type PlayerRef = {
 };
 
 /** One recent-stat sentence and how many logged games it used. `games` is null when ESPN had no log. */
-export type RecentLine = {
+type RecentLine = {
   text: string;
   games: number | null;
 };

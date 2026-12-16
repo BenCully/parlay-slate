@@ -14,7 +14,7 @@ import { kickoffLabel } from '../shared/time.js';
 import { teamAbbr } from '../espn/evidence.js';
 import { loadNflPaceTable, nflScoreboardGame } from '../espn/nfl-quarters.js';
 import { loadSavedEvents, savedQuotesFor } from './crossbook.js';
-import { claimFor, evidenceForLeg, type LegFacts } from './evidence.js';
+import { evidenceForLeg, type LegFacts } from './evidence.js';
 import { clientFor, judgeLeg, judgePair, type JudgeClient, type LegJudgement } from './judge.js';
 import { identifyLeague } from './leagues.js';
 import { explainLeg, explainSlip, pairKey, type Relation } from './reasoning.js';
@@ -41,7 +41,7 @@ export class SlipInputError extends Error {
 }
 
 /** The pace result for one pasted leg, null when pace has nothing to say. */
-export type PaceNote = PaceTotalCall | PaceMoneylineCall;
+type PaceNote = PaceTotalCall | PaceMoneylineCall;
 
 /**
  * Loads the NFL pace note beside the evidence call. The fake engine and the
@@ -393,9 +393,3 @@ function joinNote(note: string | null, problem: string) {
   const text = [note, problem].filter(Boolean).join(' ');
   return text.slice(0, 400) || null;
 }
-
-export function bookOf(book: SlipBook) {
-  return BOOK_LABEL[book];
-}
-
-export { claimFor, newSlipId };

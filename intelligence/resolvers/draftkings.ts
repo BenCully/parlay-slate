@@ -2,7 +2,7 @@ import { loadDraftKingsComments, loadDraftKingsPicks, type DraftKingsPick } from
 import { americanFrom, classifySelection, renderedLegs, splitMatchup, type DraftLeg } from './shape.js';
 import type { ShareFetch } from './transport.js';
 
-export type DraftKingsLeg = {
+type DraftKingsLeg = {
   outcomeId: string | null;
   eventId: string | null;
   eventName: string;

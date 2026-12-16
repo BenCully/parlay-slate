@@ -21,11 +21,11 @@ const LIVE = new Set(['starting', 'running', 'cancelling']);
 const RUN_ID = /^run_[0-9a-f]{32}$/;
 const FILE_ID = /^file_[0-9a-f]{24}$/;
 
-export function slateNotReady(error: unknown) {
+function slateNotReady(error: unknown) {
   return error instanceof ApiError && error.code === 'SLATE_NOT_READY';
 }
 
-export function runNotFound(error: unknown) {
+function runNotFound(error: unknown) {
   return error instanceof ApiError && error.code === 'RUN_NOT_FOUND';
 }
 

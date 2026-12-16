@@ -94,7 +94,7 @@ export function settingsFromForm(form: SlateForm): TuiSettings {
   };
 }
 
-export function savesSettings(action: TuiAction) {
+function savesSettings(action: TuiAction) {
   return (
     action === 'start' ||
     action === 'replay' ||
@@ -271,7 +271,7 @@ export function settleForm(form: SlateForm, ctx: FormContext): SlateForm {
   return next;
 }
 
-export function formatOddsLines(days: SavedOddsDay[]) {
+function formatOddsLines(days: SavedOddsDay[]) {
   if (!days.length) return ['No saved odds. npm run slate stores responses in odds-cache/.'];
   const lines: string[] = [];
   for (const day of days) {
@@ -289,7 +289,7 @@ export function formatOddsLines(days: SavedOddsDay[]) {
   return lines;
 }
 
-export function compareDaysOf(names: string[]) {
+function compareDaysOf(names: string[]) {
   const jev = new Set<string>();
   const tail = new Set<string>();
   for (const name of names) {
@@ -304,7 +304,7 @@ export function compareDaysOf(names: string[]) {
 
 const snapshotDir = fileURLToPath(new URL('../../snapshots/', import.meta.url));
 
-export async function listSnapshotNames() {
+async function listSnapshotNames() {
   try {
     const entries = await readdir(snapshotDir, { withFileTypes: true });
     return entries

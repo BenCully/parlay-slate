@@ -61,7 +61,7 @@ export type LessonPatch = {
   actor?: string | null;
 };
 
-export function updateLesson(
+function updateLesson(
   db: ReviewDb,
   id: string,
   patch: { title?: string; body?: string; scope?: unknown; actor?: string | null },

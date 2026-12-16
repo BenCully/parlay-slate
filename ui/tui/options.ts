@@ -14,7 +14,7 @@ import {
 } from './commands.js';
 import type { OddsSourceId, TuiAction } from './settings.js';
 
-export const ACTIONS: { id: TuiAction; label: string }[] = [
+const ACTIONS: { id: TuiAction; label: string }[] = [
   { id: 'start', label: 'Start slate' },
   { id: 'replay', label: 'Replay saved odds' },
   { id: 'view-last', label: 'View last run' },
@@ -24,7 +24,7 @@ export const ACTIONS: { id: TuiAction; label: string }[] = [
   { id: 'clear-snapshots', label: 'Clear snapshots' },
 ];
 
-export type FocusId =
+type FocusId =
   | 'action'
   | 'date-mode'
   | 'day'
@@ -54,7 +54,7 @@ export type FormEvent = { type: 'key'; key: string } | { type: 'click'; id: stri
 
 export type FormEffect = { type: 'none' } | { type: 'quit' } | { type: 'run' } | { type: 'clear' };
 
-export type Hit = { id: string; line: number; start: number; end: number };
+type Hit = { id: string; line: number; start: number; end: number };
 
 export type Layout = { lines: string[]; hits: Hit[] };
 
@@ -97,7 +97,7 @@ export function createUi(form: SlateForm, message = ''): UiState {
   };
 }
 
-export function focusOrder(state: UiState): FocusId[] {
+function focusOrder(state: UiState): FocusId[] {
   const order: FocusId[] = ['action'];
   if (state.action === 'start') {
     order.push('date-mode');

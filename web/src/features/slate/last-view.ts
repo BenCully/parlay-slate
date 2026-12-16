@@ -1,5 +1,5 @@
 /** Last sport/league/view for one run, remembered per browser. */
-export const LAST_VIEW_KEY = 'parlay-slate-view';
+const LAST_VIEW_KEY = 'parlay-slate-view';
 
 export type StoredView = {
   runId: string;

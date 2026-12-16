@@ -1,8 +1,6 @@
 import { NavLink, useSearchParams } from 'react-router-dom';
 import styles from './results.module.css';
-import { SHARED_KEYS, sharedSearch } from './search-params';
-
-export { SHARED_KEYS, sharedSearch };
+import { sharedSearch } from './search-params';
 
 /** Analytics and Review keep the same date, model, and sport filters. */
 export function ResultsSwitch() {

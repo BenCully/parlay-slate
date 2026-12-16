@@ -6,7 +6,7 @@
 import { fairFromSides, toDecimal } from '../../shared/parlay-math.js';
 
 export const PACE_EDGE = 0.03;
-export const CONFIDENCE_FLOOR = 60;
+const CONFIDENCE_FLOOR = 60;
 /** z for a two-sided 80% band. */
 export const PACE_Z80 = 1.28155156554;
 /** Games a season needs before it is trusted at all. */
@@ -27,8 +27,8 @@ const HOLDOUT_MIN_GAMES = 64;
 /** A quarter is 900 seconds of clock. */
 const QUARTER_SECONDS = 900;
 
-export type PacePath = 'stable' | 'unstable' | 'shifted' | 'no-games' | 'thin-history';
-export type PaceThin = 'confidence' | 'no-games' | 'thin-history' | 'no-holdout';
+type PacePath = 'stable' | 'unstable' | 'shifted' | 'no-games' | 'thin-history';
+type PaceThin = 'confidence' | 'no-games' | 'thin-history' | 'no-holdout';
 
 /** Worst first. thin-history prices nothing at all; no-games has no season yet. */
 const PATH_ORDER: PacePath[] = ['thin-history', 'no-games', 'unstable', 'shifted', 'stable'];
@@ -70,7 +70,7 @@ export type PaceRate = {
   z: number | null;
 };
 
-export type PaceTeamRates = {
+type PaceTeamRates = {
   scored: PaceRate;
   allowed: PaceRate;
   /** Clamped indexes, null when that rate is thin-history. */
@@ -344,7 +344,7 @@ export function matchupPoints(
   };
 }
 
-export type PaceGameInput = {
+type PaceGameInput = {
   homeAbbr: string;
   awayAbbr: string;
   kickoff: string;
@@ -354,7 +354,7 @@ export type PaceGameInput = {
 /** Build the whole pace picture for one game from one season table. Null when
  *  the table cannot price the game at all. A missing history, a failed read,
  *  or a non-NFL leg leaves the caller with null: pace is an annotation. */
-export function buildPaceGame(table: PaceTable | null, input: PaceGameInput): PaceGame | null {
+function buildPaceGame(table: PaceTable | null, input: PaceGameInput): PaceGame | null {
   if (!table || !table.games.length) return null;
   const seasonYear = seasonYearOf(input.kickoff);
   const kickoff = Date.parse(input.kickoff);

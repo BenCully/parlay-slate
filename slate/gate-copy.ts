@@ -11,22 +11,6 @@ export function formatPercent(value: number): string {
   return `${Math.round(value * 100)}%`;
 }
 
-export function clearsGate(value: number): string {
-  return `which clears ${formatGate(value)}`;
-}
-
-export function shortOfGate(value: number): string {
-  return `short of ${formatGate(value)}`;
-}
-
-export function underGate(value: number): string {
-  return `under ${formatGate(value)}`;
-}
-
-export function favoriteFloorPhrase(policy: GatePolicy): string {
-  return `${formatPercent(policy.minImplied)} or better`;
-}
-
 /** Two decimals, unless rounding would move the score across `gate`. More
  *  decimals are added until the displayed number stays on the same side of
  *  the gate as the raw value. */

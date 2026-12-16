@@ -75,7 +75,7 @@ export function formatMoney(amount: number) {
 }
 
 /** ~1 in N, one decimal. */
-export function oneIn(probability: number | null) {
+function oneIn(probability: number | null) {
   if (probability == null || probability <= 0 || probability > 1) return null;
   return Math.round((1 / probability) * 10) / 10;
 }
@@ -114,7 +114,7 @@ export function fairFromSides(selected: number | null, sides: number[]): FairPri
   return { rawImpliedProb, fairWinProb, probMethod };
 }
 
-export function stakePayout(decimal: number, stake: number) {
+function stakePayout(decimal: number, stake: number) {
   const total = Math.round(decimal * stake * 100) / 100;
   return { total, profit: Math.round((total - stake) * 100) / 100 };
 }

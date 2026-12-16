@@ -62,7 +62,7 @@ function usageLine(run: RunSummaryDto) {
 }
 
 // The card names the odds day when the save has one, and always a clock when a timestamp exists.
-export function cardTitle(run: RunSummaryDto) {
+function cardTitle(run: RunSummaryDto) {
   const zone = displayTimeZone();
   const model = run.modelLabel ?? 'Saved';
   const source = run.sourceLabel ?? 'Source not recorded';

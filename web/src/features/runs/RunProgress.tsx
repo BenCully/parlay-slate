@@ -4,7 +4,7 @@ import shell from '../../styles/ui.module.css';
 import type { LeagueRunState, RunProgressSnapshot } from './use-run-events';
 import styles from './runs.module.css';
 
-export function progressPercent(progress: Pick<RunProgressSnapshot, 'completed' | 'total'>) {
+function progressPercent(progress: Pick<RunProgressSnapshot, 'completed' | 'total'>) {
   if (typeof progress.completed !== 'number' || typeof progress.total !== 'number' || progress.total <= 0) return null;
   return Math.round((progress.completed / progress.total) * 100);
 }

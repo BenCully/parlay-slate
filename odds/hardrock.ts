@@ -30,7 +30,7 @@ export type HardRockPlace = {
 };
 
 /** Public state channels. A share built in one state is read from that channel when the server's geo misses it. */
-export const HARD_ROCK_PLACES: HardRockPlace[] = [
+const HARD_ROCK_PLACES: HardRockPlace[] = [
   { segment: 'AZ', channel: 'ARIZONA_ONLINE', region: 'us', language: 'en' },
   { segment: 'CO', channel: 'COLORADO_ONLINE', region: 'us', language: 'en' },
   { segment: 'FL', channel: 'FLORIDA_ONLINE', region: 'us', language: 'en' },
@@ -128,7 +128,7 @@ function percentDecoded(value: string) {
 type LadderRow = { rootIndex?: number; moneyline?: string };
 
 /** Quote integers that do not fit in a JS number, then parse. */
-export function parseHardRockJson(text: string): unknown {
+function parseHardRockJson(text: string): unknown {
   const quoted = text.replace(/(?<=[:[])(\d{15,})(?=[,}\]])/g, '"$1"');
   return JSON.parse(quoted) as unknown;
 }
@@ -373,9 +373,4 @@ export async function fetchHardRockSelections(ids: string[]): Promise<HardRockRe
     return { rows: [...found.values()], answered };
   }
   return { rows: ids.flatMap((id) => found.get(id) ?? []), answered };
-}
-
-export async function hardRockSelections(ids: string[]): Promise<HardRockSelection[]> {
-  const read = await fetchHardRockSelections(ids);
-  return read.rows;
 }

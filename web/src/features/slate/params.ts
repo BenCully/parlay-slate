@@ -5,7 +5,7 @@ import type { StoredView } from './last-view';
 export type SportList = SlateDto['sports'];
 
 /** Desk order. A save can omit a sport. The tab stays, and that board stays empty. */
-export const SPORT_ORDER = ['Football', 'Soccer', 'Hockey', 'Basketball', 'Baseball', 'Formula 1'] as const;
+const SPORT_ORDER = ['Football', 'Soccer', 'Hockey', 'Basketball', 'Baseball', 'Formula 1'] as const;
 
 export function sportChoices(sports: SportList) {
   const extra = sports.map((item) => item.label).filter((label) => !(SPORT_ORDER as readonly string[]).includes(label));
@@ -86,18 +86,6 @@ export function resolveSelection(
         ? stored.view
         : 'games';
   return { label, league: league?.label ?? '', view };
-}
-
-export function selectionFromParams(params: URLSearchParams, sports: SportList) {
-  const requested = params.get('sport');
-  const found = sports.find((item) => item.label === requested);
-  const missing = Boolean(requested && !found && knownSport(requested));
-  const sport = found ?? (missing ? undefined : sports[0]);
-  const league = sport?.leagues.find((item) => item.label === params.get('league')) ?? sport?.leagues[0];
-  const viewParam = params.get('view');
-  const view = viewParam === 'props' || viewParam === 'tickets' ? viewParam : 'games';
-  const label = sport?.label ?? (missing ? (requested ?? '') : (sports[0]?.label ?? ''));
-  return { sport, league, view, label };
 }
 
 /** Changing sport drops a league that does not belong to it. */

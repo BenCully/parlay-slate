@@ -30,7 +30,7 @@ import { implied } from '../shared/parlay-math.js';
 
 // The gates live in shared/risk.ts. Do not copy a number here.
 
-export type YesCopy = {
+type YesCopy = {
   slip: (who: string, price: string) => string;
   thing: string;
   claim: (player: string, opponent: string, when: string) => string;
@@ -101,7 +101,7 @@ function injurySentence(playerName: string, team: string, reading: InjuryReading
 }
 
 /** Short warning label for a saved decision whose injury lookup failed. */
-export function injuryWarningOf(reading: InjuryReading) {
+function injuryWarningOf(reading: InjuryReading) {
   if (reading.state === 'unavailable')
     return `Injury report unavailable${reading.reason ? ` (${reading.reason})` : ''}`;
   if (reading.state === 'unmatched') return 'Injury report unavailable (no team match)';
@@ -275,7 +275,7 @@ function mix(text: string) {
   return hash >>> 0;
 }
 
-export function pickExtra<T extends { implied: number; market: string; player: string }>(
+function pickExtra<T extends { implied: number; market: string; player: string }>(
   team: string,
   options: T[],
 ): T | null {
@@ -1046,7 +1046,7 @@ function sampleSentence(games: number, sampleMin = LEGACY_POLICY.propMinSampleGa
 
 /** A supported verify at the verify gate stays a lean when the log is shorter than the sample gate.
  *  Verdict and confidence are left as Verify returned them. */
-export function applySampleGate(input: {
+function applySampleGate(input: {
   sampleGames: number | null | undefined;
   action: DecisionAction;
   label: string;

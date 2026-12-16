@@ -2,9 +2,9 @@ import { withAltScreen, type MouseEvent } from '../term.js';
 import { pickLogo } from './logo.js';
 import { envRaw, envSnapshot } from '../../core/env.js';
 
-export const REVEAL_MS = 1200;
-export const HOLD_MS = 300;
-export const SPLASH_MS = REVEAL_MS + HOLD_MS;
+const REVEAL_MS = 1200;
+const HOLD_MS = 300;
+const SPLASH_MS = REVEAL_MS + HOLD_MS;
 const FRAME_MS = 1000 / 30;
 const EDGE = 3;
 
@@ -23,14 +23,14 @@ export function sliceLogo(lines: string[], visible: number, boldEdge: boolean) {
   });
 }
 
-export function splashOrigin(columns: number, rows: number, width: number, height: number) {
+function splashOrigin(columns: number, rows: number, width: number, height: number) {
   return {
     left: Math.max(1, Math.floor((columns - width) / 2) + 1),
     top: Math.max(1, Math.floor((rows - height - 2) / 2) + 1),
   };
 }
 
-export function noMotion(env: NodeJS.ProcessEnv = envSnapshot()) {
+function noMotion(env: NodeJS.ProcessEnv = envSnapshot()) {
   const value = env.PARLAY_SLATE_NO_ANIM;
   return value != null && value !== '' && value !== '0';
 }

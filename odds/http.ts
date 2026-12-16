@@ -7,7 +7,7 @@ import { linkedTimeout, rethrowIfStopped } from '../core/progress.js';
 
 export const BROWSER =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
-export const DIRECT_TIMEOUT_MS = 30_000;
+const DIRECT_TIMEOUT_MS = 30_000;
 
 export class BookError extends Error {
   readonly status: number | null;

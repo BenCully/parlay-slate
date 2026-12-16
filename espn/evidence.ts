@@ -24,7 +24,7 @@ export type EvidenceLeg = {
 
 type EspnTeam = { name: string; abbr: string; id: string; short: string; logo: string | null };
 
-export type TeamMark = { espnId: string; abbr: string; logo: string | null };
+type TeamMark = { espnId: string; abbr: string; logo: string | null };
 
 /** One injury lookup. `notListed` means a successful report really did not list
  *  the player. `unavailable` means the report could not be read and
@@ -38,7 +38,7 @@ export type InjuryReading = {
 };
 
 /** The league-wide injury read behind a brief. */
-export type InjuryReport = {
+type InjuryReport = {
   state: 'ok' | 'unavailable';
   reason: string | null;
   map: Map<string, Injury[]>;
@@ -86,7 +86,7 @@ export const NCAA_EVIDENCE: EvidenceStyle = {
   noun: 'points',
 };
 
-export const SOCCER_EVIDENCE: EvidenceStyle = {
+const SOCCER_EVIDENCE: EvidenceStyle = {
   teamLimit: 200,
   short: 'espn-short',
   match: 'club',
@@ -679,7 +679,6 @@ export function createEvidence(base: string, style: EvidenceStyle) {
 const nfl = createEvidence(NFL_BASE, NFL_EVIDENCE);
 
 export const getBrief = nfl.getBrief;
-export const getEvidence = nfl.getEvidence;
 export const teamAbbr = nfl.teamAbbr;
 export const teamMark = nfl.teamMark;
 export const injuryFor = nfl.injuryFor;

@@ -71,7 +71,7 @@ const profile: PropProfile = {
   featureExtra,
 };
 
-export const mlbLeague: LeagueDef = {
+const mlbLeague: LeagueDef = {
   label: 'MLB',
   short: 'MLB',
   source: {

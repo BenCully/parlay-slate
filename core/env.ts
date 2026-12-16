@@ -17,7 +17,7 @@
 // are owned by core/risk-env.ts alone (gate-guard G4 enforces that), and
 // documented in the root AGENTS.md Risk level section.
 
-export type EnvGroup = 'env' | 'settings' | 'runtime' | 'host' | 'legacy';
+type EnvGroup = 'env' | 'settings' | 'runtime' | 'host' | 'legacy';
 
 export type EnvDefinition = {
   name: string;

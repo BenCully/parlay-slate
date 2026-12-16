@@ -28,7 +28,7 @@ export function isNodeTest() {
 }
 
 /** The public-host tests use auth.example.test. Production never honors this flag. */
-export function allowTestCognitoDomain(env: NodeJS.ProcessEnv = envSnapshot()) {
+function allowTestCognitoDomain(env: NodeJS.ProcessEnv = envSnapshot()) {
   return env.PARLAY_COGNITO_TEST_DOMAIN === '1' && isNodeTest();
 }
 

@@ -91,7 +91,7 @@ function agreeSentence(agreed: number, disagreed: number) {
  *  both from the same ordered list — so each row can carry the same
  *  `decisionKeyOf` identity the API compare joins on, plus the stored evidence
  *  hash the agreement totals need. Null keys fall back to the text key. */
-export type BoardKeys = {
+type BoardKeys = {
   groupKeys: (string | null)[];
   rowKeys: (string | null)[][];
   rowHashes: (string | null)[][];
@@ -196,7 +196,7 @@ function keyedRows(
 
 /** Evidence hashes carried beside one joined pair, so the Agree cell can leave
  *  a different-evidence pair out of the totals like `agreementOf` does. */
-export type JoinMeta = { leftHash: string | null; rightHash: string | null };
+type JoinMeta = { leftHash: string | null; rightHash: string | null };
 
 function alignGroups(
   left: string[][][],

@@ -33,7 +33,7 @@ export function profitUnits(result: GradeName, american: number | null) {
   return decimal == null ? 0 : decimal - 1;
 }
 
-export function brierScore(pairs: { p: number; y: 0 | 1 }[]) {
+function brierScore(pairs: { p: number; y: 0 | 1 }[]) {
   if (!pairs.length) return null;
   return pairs.reduce((sum, pair) => sum + (pair.p - pair.y) ** 2, 0) / pairs.length;
 }
@@ -63,7 +63,7 @@ export type Calibration = {
 // Fixed descriptive calibration buckets, not gates. They stay the same at every risk level.
 const BUCKETS = ['<0.50', '0.50-0.60', '0.60-0.70', '0.70-0.80', '0.80-0.90', '0.90-1.00'] as const;
 
-export function bucketOf(probability: number) {
+function bucketOf(probability: number) {
   if (probability < 0.5) return '<0.50';
   if (probability < 0.6) return '0.50-0.60';
   if (probability < 0.7) return '0.60-0.70';
@@ -175,13 +175,6 @@ export function headlineScore(legs: MetricLeg[], minSample = 15) {
   );
 }
 
-export function shadowScore(legs: MetricLeg[], minSample = 15) {
-  return scoreLegs(
-    legs.filter((leg) => leg.action !== 'take'),
-    minSample,
-  );
-}
-
 const DIMENSIONS: Record<string, string> = {
   sport: 'l.sport',
   league: "COALESCE(l.league, '')",
@@ -226,9 +219,9 @@ export function oddsBucket(impliedProb: number | null | undefined) {
   return 'dog' as const;
 }
 
-export type DeltaVerdict = 'beating' | 'trailing' | 'noise' | 'none';
+type DeltaVerdict = 'beating' | 'trailing' | 'noise' | 'none';
 
-export function deltaVerdict(hit: number | null, expected: number | null, wilson: Wilson | null): DeltaVerdict {
+function deltaVerdict(hit: number | null, expected: number | null, wilson: Wilson | null): DeltaVerdict {
   if (hit == null || expected == null || !wilson) return 'none';
   if (wilson.low > expected) return 'beating';
   if (wilson.high < expected) return 'trailing';
@@ -327,10 +320,6 @@ export function downsampleLttb<T>(
   }
   sampled.push(points[length - 1]!);
   return sampled;
-}
-
-export function breakdownDimensions() {
-  return Object.keys(DIMENSIONS);
 }
 
 export function breakdown(db: ReviewDb, filter: Record<string, unknown>, dimension: string) {

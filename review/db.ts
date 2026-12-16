@@ -8,7 +8,7 @@ type SqliteModule = typeof import('node:sqlite');
 type SqliteDatabase = InstanceType<SqliteModule['DatabaseSync']>;
 
 export type SqlValue = string | number | bigint | null;
-export type SqlParams = readonly SqlValue[] | Record<string, SqlValue>;
+type SqlParams = readonly SqlValue[] | Record<string, SqlValue>;
 
 export type ReviewDb = {
   file: string;

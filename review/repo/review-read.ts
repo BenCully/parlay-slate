@@ -281,7 +281,7 @@ export function exportLegCsv(db: ReviewDb) {
   return `${lines.join('\n')}\n`;
 }
 
-export function csvCell(value: unknown) {
+function csvCell(value: unknown) {
   let text =
     value == null
       ? ''

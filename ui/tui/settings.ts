@@ -5,7 +5,7 @@ import { normalizeModelName } from '../../decisions/judge.js';
 import { oddsSource } from '../../odds/cache.js';
 import { isCalendarDay } from '../../slate/window.js';
 
-export const ODDS_SOURCES = ['books', 'fanduel', 'draftkings', 'betmgm', 'caesars', 'the-odds-api'] as const;
+const ODDS_SOURCES = ['books', 'fanduel', 'draftkings', 'betmgm', 'caesars', 'the-odds-api'] as const;
 
 export type OddsSourceId = (typeof ODDS_SOURCES)[number];
 
@@ -36,7 +36,7 @@ const ACTIONS = new Set<TuiAction>([
 ]);
 const WARN = 'Could not read runs/tui-settings.json, using defaults.';
 
-export function defaultSettingsPath() {
+function defaultSettingsPath() {
   return fileURLToPath(new URL('../../runs/tui-settings.json', import.meta.url));
 }
 
@@ -58,7 +58,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
-export function safeSnapshot(value: string) {
+function safeSnapshot(value: string) {
   return value.trim() !== '' && !value.includes('/') && !value.includes('\\') && !value.includes('..');
 }
 

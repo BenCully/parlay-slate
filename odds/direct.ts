@@ -80,7 +80,7 @@ function eventsOf(body: unknown): OddsEvent[] {
 /** One participant folded to its canonical key: accents and punctuation fold,
  *  a trailing women's mark drops, and the alias table applies, so the book
  *  spellings of one club land on one key (R07). */
-export function participantKey(name: string) {
+function participantKey(name: string) {
   return aliasTarget(name) ?? foldedName(name);
 }
 

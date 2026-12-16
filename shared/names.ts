@@ -38,7 +38,7 @@ const ALIASES: Record<string, string> = {
   alcorn: 'alcorn state braves',
 };
 
-export function foldName(name: string) {
+function foldName(name: string) {
   return name
     .replace(/[øØ]/g, 'o')
     .replace(/[æÆ]/g, 'ae')

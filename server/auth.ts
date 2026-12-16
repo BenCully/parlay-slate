@@ -26,7 +26,7 @@ export function sameToken(left: string, right: string) {
   return timingSafeEqual(a, b);
 }
 
-export function sessionLive(session: AuthSession | undefined, now = Date.now()) {
+function sessionLive(session: AuthSession | undefined, now = Date.now()) {
   return !!session && now - session.createdAt < SESSION_MAX_AGE_MS;
 }
 

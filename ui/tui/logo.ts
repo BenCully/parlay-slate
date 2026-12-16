@@ -1,7 +1,7 @@
 // Figlet 1.12.0 Standard and Small, generated 2026-11-19. Not a runtime dependency.
 
-export const STANDARD_WIDTH = 56;
-export const SMALL_WIDTH = 48;
+const STANDARD_WIDTH = 56;
+const SMALL_WIDTH = 48;
 
 export const STANDARD = [
   '  ____            _               ____  _       _       ',
@@ -20,7 +20,7 @@ export const SMALL = [
   '                      |__/                      ',
 ];
 
-export const ONE_LINE = ['Parlay Slate'];
+const ONE_LINE = ['Parlay Slate'];
 
 export function pickLogo(
   columns: number,

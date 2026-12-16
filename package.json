@@ -24,7 +24,7 @@
     "test:e2e": "playwright test --config web/playwright.config.ts",
     "check": "PARLAY_OFFLINE=1 npm run typecheck && PARLAY_OFFLINE=1 npm test && PARLAY_OFFLINE=1 npm run test:api && npm run lint",
     "lint": "biome lint .",
-    "check:full": "PARLAY_OFFLINE=1 npm run check && PARLAY_OFFLINE=1 npm run test:web && PARLAY_OFFLINE=1 npm run build:web && node scripts/ci/gzip-budget.mjs && PARLAY_OFFLINE=1 npm run test:e2e",
+    "check:full": "PARLAY_OFFLINE=1 npm run check && PARLAY_OFFLINE=1 npm run test:web && PARLAY_OFFLINE=1 npm run build:web && node scripts/ci/gzip-budget.mjs && PARLAY_OFFLINE=1 npm run test:e2e && npx knip",
     "demo": "PARLAY_OFFLINE=1 node --disable-warning=ExperimentalWarning --import tsx scripts/demo.ts"
   },
   "dependencies": {
@@ -33,6 +33,7 @@
     "@fastify/type-provider-typebox": "^6.3.1",
     "@sinclair/typebox": "^0.34.52",
     "@tanstack/react-query": "^5.108.7",
+    "@typesafe-ai/sdk": "0.6.0",
     "fastify": "^5.12.10",
     "jev-recipes": "0.9.17",
     "react": "^19.3.1",
@@ -44,7 +45,6 @@
     "@biomejs/biome": "^2.6.11",
     "@microsoft/tui-test": "0.1.2",
     "@playwright/test": "^1.66.0",
-    "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.15",
     "@types/node": "^26.6.12",

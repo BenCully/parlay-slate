@@ -1,6 +1,6 @@
 // Book detection for a pasted share message. No DNS and no fetch, so the browser can use it.
 
-export const SLIP_BOOKS = ['draftkings', 'hardrock', 'betmgm', 'fanduel', 'manual'] as const;
+const SLIP_BOOKS = ['draftkings', 'hardrock', 'betmgm', 'fanduel', 'manual'] as const;
 
 export type SlipBook = (typeof SLIP_BOOKS)[number];
 
@@ -53,7 +53,7 @@ export function extractShareTarget(text: string): { href: string; deepLink: stri
   return { href: deepLink, deepLink };
 }
 
-export function deepLinkFromText(text: string) {
+function deepLinkFromText(text: string) {
   const match = /hardrock:\/\/betslip\/[0-9,]{4,}/i.exec(text);
   if (match?.[0]) return match[0];
   // Share hosts carry the deep link percent-encoded inside deep_link_value.

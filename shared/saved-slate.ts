@@ -20,7 +20,7 @@ export type SavedQuoteAlt = {
 };
 
 /** Resolved gate values for a run's risk policy. */
-export type SavedGatePolicy = {
+type SavedGatePolicy = {
   minImplied: number;
   rerankMin: number;
   rerankTopK: number;
@@ -38,7 +38,7 @@ export type SavedRisk = {
 };
 
 /** The gate values a decision was judged against. Props skip rerank, so those two stay null there. */
-export type SavedGates = {
+type SavedGates = {
   favoriteMin?: number | null;
   rerankMin: number | null;
   topK: number | null;
@@ -49,7 +49,7 @@ export type SavedGates = {
 };
 
 /** Token usage the provider reported. Null when the provider did not report it. */
-export type SavedUsage = {
+type SavedUsage = {
   inputTokens: number | null;
   outputTokens: number | null;
 };
@@ -155,7 +155,7 @@ export type SavedTicket = {
   comment: string;
 };
 
-export type BoardAvailability = 'ready' | 'empty' | 'failed';
+type BoardAvailability = 'ready' | 'empty' | 'failed';
 
 /**
  * How one board's prices were read (R15/R22). The configured source is what the

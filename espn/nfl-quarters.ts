@@ -187,14 +187,14 @@ function dedupeRows(rows: PaceGameRow[]): PaceGameRow[] {
 
 // ---------- Schedule parsing ----------
 
-export type ScheduleCompetitor = {
+type ScheduleCompetitor = {
   homeAway?: string;
   team?: { abbreviation?: unknown };
   score?: unknown;
   linescores?: unknown;
 };
 
-export type ScheduleEvent = {
+type ScheduleEvent = {
   date?: string;
   seasonType?: { type?: unknown } | number;
   competitions?: {
@@ -203,7 +203,7 @@ export type ScheduleEvent = {
   }[];
 };
 
-export type PendingGame = {
+type PendingGame = {
   date: number;
   home: string;
   away: string;

@@ -393,7 +393,7 @@ function openLegs(
   );
 }
 
-export function settleRun(db: ReviewDb, runId: string, rule: TicketOneLegRule = 'straight') {
+function settleRun(db: ReviewDb, runId: string, rule: TicketOneLegRule = 'straight') {
   const parlays = db.all<{ parlay_id: string; stake_units: number }>(
     'SELECT parlay_id, stake_units FROM predicted_parlays WHERE run_id = ?',
     [runId],
@@ -452,7 +452,7 @@ export function settleRun(db: ReviewDb, runId: string, rule: TicketOneLegRule = 
   }
 }
 
-export function refreshGrade(db: ReviewDb, runId: string) {
+function refreshGrade(db: ReviewDb, runId: string) {
   const summary = gradeableSummary(db, runId);
   const gradeable = Number(summary?.gradeable ?? 0);
   const settled = Number(summary?.settled ?? 0);
@@ -584,12 +584,6 @@ export function manualMatch(db: ReviewDb, legId: string, espnEventId: string, ac
     );
   }
   return getOutcome(db, legId);
-}
-
-export function kickoffDue(kickoff: string, now = Date.now()) {
-  const at = Date.parse(kickoff);
-  if (Number.isNaN(at)) return false;
-  return at <= now - 3 * HOUR && at >= now - 7 * 24 * HOUR;
 }
 
 export function startOutcomeAutoFetch(options: { paths: DataPaths; activeRun?: () => boolean; intervalMs?: number }) {

@@ -50,7 +50,7 @@ const FACTORS = ['helps_pick', 'neutral', 'hurts_pick'] as const;
 const VERDICTS = ['supported', 'contradicted', 'unsupported'] as const;
 
 export type Factor = (typeof FACTORS)[number];
-export type Verdict = (typeof VERDICTS)[number];
+type Verdict = (typeof VERDICTS)[number];
 
 export type LegJudgement = {
   grade: AnalyzedLegDto['grade'];
@@ -96,7 +96,7 @@ export function legQuestions() {
   };
 }
 
-export function pairQuestion() {
+function pairQuestion() {
   return {
     pairRelation: choice(
       'How do these two same-game legs relate? Correlated legs can raise the true hit rate. Conflicting legs work against each other.',
@@ -243,7 +243,7 @@ function numberIn(value: unknown) {
   return typeof value === 'number' && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : null;
 }
 
-export function jevClient(): JudgeClient {
+function jevClient(): JudgeClient {
   assertNetworkAllowed('typesafe');
   const client = new TypeSafeClient({ timeout: 30_000, logLevel: 'off', fetch: noRedirect });
   return {
@@ -254,7 +254,7 @@ export function jevClient(): JudgeClient {
   };
 }
 
-export function tailClient(): JudgeClient {
+function tailClient(): JudgeClient {
   return { ask: askAutojev };
 }
 

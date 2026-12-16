@@ -48,10 +48,6 @@ export function rememberSession(token: string) {
   csrf = token;
 }
 
-export function currentCsrf() {
-  return csrf;
-}
-
 export async function signOut() {
   const response = await fetch('/auth/logout', {
     method: 'POST',
@@ -95,7 +91,7 @@ async function parse(response: Response) {
   return body;
 }
 
-export async function apiGet<T>(path: string): Promise<T> {
+async function apiGet<T>(path: string): Promise<T> {
   const response = await fetch(path, {
     headers: { Accept: 'application/json' },
     credentials: 'same-origin',
@@ -103,7 +99,7 @@ export async function apiGet<T>(path: string): Promise<T> {
   return parse(response) as Promise<T>;
 }
 
-export async function apiSend<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function apiSend<T>(method: string, path: string, body?: unknown): Promise<T> {
   let response: Response;
   try {
     response = await fetch(path, {
@@ -122,19 +118,19 @@ export async function apiSend<T>(method: string, path: string, body?: unknown): 
   return parse(response) as Promise<T>;
 }
 
-export function apiPut<T>(path: string, body: unknown) {
+function apiPut<T>(path: string, body: unknown) {
   return apiSend<T>('PUT', path, body);
 }
 
-export function apiPatch<T>(path: string, body: unknown) {
+function apiPatch<T>(path: string, body: unknown) {
   return apiSend<T>('PATCH', path, body);
 }
 
-export function apiDelete<T>(path: string, body: unknown = {}) {
+function apiDelete<T>(path: string, body: unknown = {}) {
   return apiSend<T>('DELETE', path, body);
 }
 
-export async function apiPost<T>(path: string, body: unknown, key?: string): Promise<T> {
+async function apiPost<T>(path: string, body: unknown, key?: string): Promise<T> {
   let response: Response;
   try {
     response = await fetch(path, {

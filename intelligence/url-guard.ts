@@ -19,7 +19,7 @@ export class ShareUrlError extends Error {
 }
 
 /** Shown when a paste is not an allowlisted book. BetMGM has no share.betmgm.com host. */
-export const SHARE_LINK_HINT =
+const SHARE_LINK_HINT =
   'Paste a DraftKings, Hard Rock Bet, BetMGM, or FanDuel link. BetMGM links use a state host such as https://www.il.betmgm.com/en/sports?options=...';
 
 export type LookupFn = (hostname: string) => Promise<string[]>;

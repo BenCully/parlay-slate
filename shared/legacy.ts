@@ -1,5 +1,4 @@
 import type { BoardDto, LegacyRowDto, RowDto, SlateDto, StructuredRowDto, TicketDto } from './contracts.js';
-import { textHash } from './hash.js';
 import type { SavedBoard, SavedDecision, SavedSlate, SavedSport, SavedTicket, SourceCoverage } from './saved-slate.js';
 import { rowsHaveDate, sportsOf } from './saved-slate.js';
 import { easternDay, kickoffLabel, quoteAge } from './time.js';
@@ -675,10 +674,3 @@ export function legacyKey(row: LegacyRowDto) {
     row.lineText ?? '',
   ].join('|');
 }
-
-export function evidenceIdentity(row: RowDto) {
-  if (row.legacy) return null;
-  return row.evidenceHash;
-}
-
-export { textHash };

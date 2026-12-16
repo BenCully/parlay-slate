@@ -4,7 +4,6 @@ export const GROUP_SORTS = ['kickoff', 'implied', 'relevance', 'confidence'] as 
 export type GroupSort = (typeof GROUP_SORTS)[number];
 
 export const MARKET_FACETS = ['moneyline', 'spread', 'total'] as const;
-export type MarketFacet = (typeof MARKET_FACETS)[number];
 
 export type SlateGroup = {
   key: string;

@@ -106,7 +106,7 @@ function idLogo(sport: string, id: string) {
   return `https://a.espncdn.com/i/teamlogos/${sport}/500/${id}.png`;
 }
 
-export function safeLogo(href: string | null | undefined) {
+function safeLogo(href: string | null | undefined) {
   if (!href || !href.startsWith('https://a.espncdn.com/i/teamlogos/')) return null;
   if (href.includes('500-dark') || href.includes('/scoreboard/')) return null;
   return href;

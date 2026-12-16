@@ -39,7 +39,7 @@ const EMPTY: LegFacts = {
   brief: null,
 };
 
-export function claimFor(
+function claimFor(
   leg: Pick<ResolvedLegDto, 'market' | 'team' | 'player' | 'side' | 'point' | 'selectionLabel' | 'matchup'>,
 ) {
   const who = leg.player || leg.team || leg.side || leg.selectionLabel;

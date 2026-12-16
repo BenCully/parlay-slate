@@ -50,11 +50,11 @@ function newRunId() {
   return `run_${randomBytes(16).toString('hex')}`;
 }
 
-export function requestHash(request: ValidatedRunOptions) {
+function requestHash(request: ValidatedRunOptions) {
   return createHash('sha256').update(JSON.stringify(request)).digest('hex');
 }
 
-export function parseSubmissionKey(key: string, now = Date.now()) {
+function parseSubmissionKey(key: string, now = Date.now()) {
   if (key.length > 80)
     return {
       ok: false as const,
@@ -600,8 +600,4 @@ function workerEnv(dataRoot: string, engine: 'real' | 'fake') {
   // The forked worker must not open the review database. The supervisor ingests after it exits.
   env.PARLAY_REVIEW_DB = '0';
   return env;
-}
-
-export async function removeJobDir(dir: string) {
-  await rm(dir, { recursive: true, force: true });
 }

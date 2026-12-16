@@ -1,7 +1,7 @@
 import type { Stats } from 'node:fs';
 import { lstat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { betterEntry, contained, fileId, listSlateFiles, readContained, runIdOf } from '../core/catalog-files.js';
+import { betterEntry, fileId, listSlateFiles, readContained, runIdOf } from '../core/catalog-files.js';
 import type { DataPaths } from '../core/paths.js';
 import { compareSlates } from '../shared/compare-rows.js';
 import type { CompareDto, RunSummaryDto, SlateDto } from '../shared/contracts.js';
@@ -272,7 +272,7 @@ export async function listCatalog(paths: DataPaths): Promise<CatalogEntry[]> {
   return entries;
 }
 
-export async function readEntry(paths: DataPaths, entry: CatalogEntry) {
+async function readEntry(paths: DataPaths, entry: CatalogEntry) {
   const text = await readContained(paths.root, entry.relativePath);
   if (text == null) return null;
   try {
@@ -324,9 +324,3 @@ export async function compareEntries(
     right: right.summary.alias ?? right.id,
   });
 }
-
-export function entryDir(paths: DataPaths, relativePath: string) {
-  return dirname(join(paths.root, relativePath));
-}
-
-export { betterEntry, contained, readContained, runIdOf };
