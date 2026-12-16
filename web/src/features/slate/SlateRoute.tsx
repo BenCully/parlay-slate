@@ -8,6 +8,7 @@ import { Retry } from '../../components/Retry';
 import { Skeleton } from '../../components/Skeleton';
 import shell from '../../styles/ui.module.css';
 import { ApiError, cancelRun, reviewRunExists, runSummary, slate } from '../../app/api';
+import { readTimeSetting } from '../format';
 import { SlateView } from '../SlateView';
 import { RunProgressPanel } from '../runs/RunProgress';
 import { useRunEvents, type LeagueRunState, type RunProgressSnapshot } from '../runs/use-run-events';
@@ -113,7 +114,7 @@ function RunNotFound() {
 export function SlateRoute({ runId, serverTime, showAllRuns = false }: { runId: string; serverTime?: string; showAllRuns?: boolean }) {
   // Kickoffs are fetched Eastern and formatted in the browser, so the viewer's
   // zone is the browser's, not the server process zone.
-  const local = localStorage.getItem('parlay-time') === 'local';
+  const local = readTimeSetting() === 'local';
   const queryClient = useQueryClient();
   const navigationType = useNavigationType();
   const { params, update, pendingRef } = useSlateParams();

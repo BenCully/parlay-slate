@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { execFile } from 'node:child_process';
-import { access, readFile } from 'node:fs/promises';
-import { extname, join } from 'node:path';
+import { access, lstat, readFile, readdir } from 'node:fs/promises';
+import { basename, extname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { cognitoDomainError, cognitoFields, isLoopbackHost, isNodeTest, parseAccountEmails, redirectUriError, type CognitoConfig } from './exposure.js';
 import cookie from '@fastify/cookie';
@@ -178,6 +178,27 @@ async function curlState() {
   } catch {
     return 'missing' as const;
   }
+}
+
+/** Newest top-level file mtime in a cache dir, as ISO, or null when missing/empty/unreadable. */
+async function newestMtimeIso(dir: string): Promise<string | null> {
+  let entries;
+  try {
+    entries = await readdir(dir, { withFileTypes: true });
+  } catch {
+    return null;
+  }
+  let newest: number | null = null;
+  for (const entry of entries) {
+    if (entry.name.startsWith('.') || entry.isSymbolicLink() || !entry.isFile()) continue;
+    try {
+      const stat = await lstat(join(dir, entry.name));
+      if (stat.isFile()) newest = newest === null ? stat.mtimeMs : Math.max(newest, stat.mtimeMs);
+    } catch {
+      // A file that disappears during the scan is not counted.
+    }
+  }
+  return newest === null ? null : new Date(newest).toISOString();
 }
 
 function normalizeRequest(body: RunRequest) {
@@ -472,6 +493,10 @@ export async function createApp(options: AppOptions = {}) {
     if (!session) return reply.code(401).send(apiError('UNAUTHORIZED', 'Sign in to use Parlay Slate.', request.id));
     const entries = storage === 'ready' ? await listCatalog(paths) : [];
     const latest = entries.find((entry) => entry.summary.alias === 'last') ?? entries[0];
+    const [oddsCacheNewestAt, espnCacheNewestAt] = await Promise.all([
+      newestMtimeIso(paths.oddsCache),
+      newestMtimeIso(paths.espnCache),
+    ]);
     return seal(CapabilitiesSchema, {
       schemaVersion: 1,
       serverTime: new Date().toISOString(),
@@ -497,6 +522,11 @@ export async function createApp(options: AppOptions = {}) {
       curl,
       playwright,
       storage,
+      diagnostics: {
+        dataRootName: (basename(paths.root) || 'data').slice(0, 80),
+        oddsCacheNewestAt,
+        espnCacheNewestAt,
+      },
     }, 'bootstrap');
   });
 

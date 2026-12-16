@@ -40,6 +40,9 @@
   --space-7: 48px;
   --radius-control: 8px;
   --radius-panel: 14px;
+  --row-pad-y: 8px;
+  --row-pad-x: 12px;
+  --row-min-h: 48px;
   --raise: var(--glass-fill);
   --sunken: rgba(8, 12, 16, 0.55);
   --line: rgba(243, 247, 250, 0.16);
@@ -63,6 +66,21 @@
   --room-ice: radial-gradient(78% 42% at 112% -6%, rgba(120, 191, 255, 0.18), transparent 66%);
   --room-floor: radial-gradient(90% 36% at 50% 118%, rgba(114, 230, 186, 0.1), transparent 70%);
   --room-base: linear-gradient(180deg, #141c26 0%, #0b0f14 46%, #0c1218 100%);
+}
+
+:root[data-transparency='reduced'] {
+  --glass-fill: var(--panel);
+  --glass-sunken: var(--rail);
+  --glass-blur: none;
+  --room-mint: none;
+  --room-ice: none;
+  --room-floor: none;
+}
+
+:root[data-density='compact'] {
+  --row-pad-y: 4px;
+  --row-pad-x: 10px;
+  --row-min-h: 44px;
 }
 
 * { box-sizing: border-box; }
@@ -350,4 +368,9 @@ textarea[data-glass='sunken'] {
       linear-gradient(color-mix(in srgb, var(--glass-fill) 86%, white), color-mix(in srgb, var(--glass-fill) 86%, white)),
       linear-gradient(rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.62));
   }
+}
+
+:root[data-transparency='reduced'] :is([data-pane][data-sticky], [data-frost], [data-scene]) {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }

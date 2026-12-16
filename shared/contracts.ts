@@ -344,6 +344,11 @@ export const CapabilitiesSchema = Type.Object({
   curl: Type.Union([Type.Literal('present'), Type.Literal('missing')]),
   playwright: Type.Union([Type.Literal('present'), Type.Literal('missing')]),
   storage: Type.Union([Type.Literal('ready'), Type.Literal('unavailable')]),
+  diagnostics: Type.Optional(Type.Object({
+    dataRootName: Type.String({ maxLength: 80 }),
+    oddsCacheNewestAt: nul(Type.String({ maxLength: 40 })),
+    espnCacheNewestAt: nul(Type.String({ maxLength: 40 })),
+  }, { additionalProperties: false })),
 }, { additionalProperties: false });
 
 export const SavedOddsSchema = Type.Object({

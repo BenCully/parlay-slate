@@ -15,6 +15,7 @@ const AnalyticsPage = lazy(() => import('../features/analytics/AnalyticsPage').t
 const SportAnalyticsPage = lazy(() => import('../features/analytics/SportAnalyticsPage').then((mod) => ({ default: mod.SportAnalyticsPage })));
 import { Skeleton } from '../components/Skeleton';
 import { MotionProvider } from '../motion/preferences';
+import { DisplayPrefsProvider } from '../features/settings/display-prefs';
 import { AppShell, useBootstrap } from './AppShell';
 import { useParams } from 'react-router-dom';
 
@@ -42,6 +43,7 @@ function RunPage() {
 export function App() {
   return (
     <MotionProvider>
+      <DisplayPrefsProvider>
       <AppShell>
         <Routes>
           <Route path="/" element={<HomePage />} />
@@ -60,6 +62,7 @@ export function App() {
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </AppShell>
+      </DisplayPrefsProvider>
     </MotionProvider>
   );
 }

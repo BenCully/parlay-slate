@@ -265,7 +265,7 @@
   grid-template-columns: minmax(0, 1.6fr) max-content minmax(140px, 1.2fr) minmax(96px, 0.7fr) auto;
   gap: 8px 12px;
   margin-bottom: 6px;
-  padding: 8px 12px;
+  padding: var(--row-pad-y) 12px;
   border-radius: 10px;
   color: var(--muted);
   font-size: 12px;
@@ -346,8 +346,8 @@
   gap: 8px 12px;
   align-items: center;
   width: 100%;
-  min-height: 48px;
-  padding: 8px 12px;
+  min-height: var(--row-min-h);
+  padding: var(--row-pad-y) var(--row-pad-x);
   border: 0;
   border-bottom: 1px solid var(--glass-edge);
   border-radius: 10px;

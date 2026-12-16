@@ -391,6 +391,11 @@
   }
 }
 
+:global(:root[data-transparency='reduced']) .bannerRun {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
 .bannerSport {
   margin: 4px 0 0;
   color: var(--muted);

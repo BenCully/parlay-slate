@@ -104,6 +104,35 @@ export function propMarketName(row: RowDto): string | null {
   return PROP_LABEL[key] ?? key.replace(/^(?:player|batter|pitcher)_/, '').replace(/_/g, ' ');
 }
 
+export const TIME_SETTING_KEY = 'parlay-time';
+
+export type TimeSetting = 'et' | 'local';
+
+/** The stored display-times choice. Blocked storage keeps Eastern. */
+export function readTimeSetting(): TimeSetting {
+  try {
+    return localStorage.getItem(TIME_SETTING_KEY) === 'local' ? 'local' : 'et';
+  } catch {
+    return 'et';
+  }
+}
+
+export function writeTimeSetting(value: TimeSetting) {
+  try {
+    localStorage.setItem(TIME_SETTING_KEY, value);
+  } catch {
+    /* The in-memory choice still applies for this session. */
+  }
+}
+
+export function clearTimeSetting() {
+  try {
+    localStorage.removeItem(TIME_SETTING_KEY);
+  } catch {
+    /* Nothing reads it after this visit if storage stays blocked. */
+  }
+}
+
 /** The IANA zone the viewer is in. A browser that cannot answer keeps Eastern. */
 export function viewerTimeZone(): string {
   try {
@@ -115,12 +144,7 @@ export function viewerTimeZone(): string {
 
 /** The zone clocks and kickoffs display in. Local changes the display only, never the slate day. */
 export function displayTimeZone(): string {
-  try {
-    if (localStorage.getItem('parlay-time') === 'local') return viewerTimeZone();
-  } catch {
-    // No storage: stay Eastern.
-  }
-  return 'America/New_York';
+  return readTimeSetting() === 'local' ? viewerTimeZone() : 'America/New_York';
 }
 
 /** Kickoff on a ticket leg, in the display zone. Stored text that is not a timestamp stays as saved. */

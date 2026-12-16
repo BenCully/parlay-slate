@@ -28,7 +28,7 @@
 .title { height: 28px; width: min(280px, 70%); }
 .scene { height: 96px; width: min(280px, 100%); }
 .bar { height: 14px; }
-.row { height: 48px; width: 100%; }
+.row { height: var(--row-min-h); width: 100%; }
 .wide { width: 100%; }
 .mid { width: min(420px, 80%); }
 

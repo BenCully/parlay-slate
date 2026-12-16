@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import test from 'node:test';
 import { createApp } from '../../server/app.js';
 
@@ -53,10 +53,45 @@ async function listen() {
 
 async function session(base: string) {
   const response = await fetch(`${base}/api/v1/bootstrap`, { headers: { host: new URL(base).host } });
-  const body = await response.json() as { csrfToken: string; latestRunId: string | null; accountEmail: string | null };
+  const body = await response.json() as {
+    csrfToken: string;
+    latestRunId: string | null;
+    accountEmail: string | null;
+    diagnostics?: { dataRootName: string; oddsCacheNewestAt: string | null; espnCacheNewestAt: string | null };
+  };
   const cookie = (response.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
   return { token: body.csrfToken, cookie, body };
 }
+
+test('bootstrap diagnostics name the data root and newest cache writes', async () => {
+  const server = await listen();
+  try {
+    const first = await session(server.base);
+    assert.ok(first.body.diagnostics);
+    assert.equal(first.body.diagnostics.dataRootName, basename(server.root));
+    assert.equal(first.body.diagnostics.dataRootName.includes('/'), false);
+    assert.equal(first.body.diagnostics.dataRootName.includes('\\'), false);
+    assert.equal(first.body.diagnostics.oddsCacheNewestAt, null);
+    assert.equal(first.body.diagnostics.espnCacheNewestAt, null);
+
+    const oddsDir = process.env.ODDS_CACHE_DIR ?? join(server.root, 'odds-cache');
+    await mkdir(oddsDir, { recursive: true });
+    const seededAt = new Date('2026-01-02T03:04:05.000Z');
+    const seededFile = join(oddsDir, 'seeded-cache.json');
+    await writeFile(seededFile, '{}');
+    await utimes(seededFile, seededAt, seededAt);
+
+    const second = await session(server.base);
+    assert.equal(second.body.diagnostics?.dataRootName, basename(server.root));
+    const oddsNewestAt = second.body.diagnostics?.oddsCacheNewestAt;
+    assert.ok(oddsNewestAt);
+    assert.equal(Number.isNaN(Date.parse(oddsNewestAt)), false);
+    assert.equal(Date.parse(oddsNewestAt) >= seededAt.getTime() - 1000, true);
+    assert.equal(second.body.diagnostics?.espnCacheNewestAt, null);
+  } finally {
+    await server.close();
+  }
+});
 
 test('reads do not call the network and legacy text is not parsed into a price', async () => {
   const server = await listen();

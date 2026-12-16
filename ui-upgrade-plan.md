@@ -882,7 +882,7 @@ Tests: `web/e2e/{slate,layout,scroll,browse,run,intelligence,review,analytics}.s
 13. `ui: intelligence legibility`. **Done 2026-12-16.** Paste fills without auto-submitting; edit drafts survive SPA navigation (module map, cleared on analyze/delete/resolve), not reload.
 14. `ui: review density + leg detail + dialog fix`. **Done 2026-12-16**, with PATCH wiring (postmortem rating/notes, lesson status), the What-If explorer, shared Results param allowlists, and the global ice link color. CSV export link deferred (endpoint exists; not in §L text).
 15. `ui: analytics material + charts v2 + filters/breakdowns wiring`. **Done 2026-12-16.** Chart kit scoped to `features/analytics/charts.tsx` (lazy chunk); trend CI is a sealed server lift (null while warming); filter counts labeled all-time rather than re-scoped server-side.
-16. `ui: settings fill + display prefs`.
+16. `ui: settings fill + display prefs`. **Done 2026-12-16** (both prefs, per the open question; crest size deferred). Diagnostics root name/cache ages ride one optional bootstrap field.
 17. `ui: phone navigation` (per decision #1).
 18. `ui: command palette + shortcuts help`.
 19. `ui: state-view unification`.
