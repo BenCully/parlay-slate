@@ -205,6 +205,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               onClick={() => setMenuOpen((open) => !open)}
             >
               Menu
+              <span className={styles.menuChevron} aria-hidden="true" />
             </button>
           </div>
           <RailWidget />

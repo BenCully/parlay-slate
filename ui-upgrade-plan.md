@@ -883,7 +883,7 @@ Tests: `web/e2e/{slate,layout,scroll,browse,run,intelligence,review,analytics}.s
 14. `ui: review density + leg detail + dialog fix`. **Done 2026-12-16**, with PATCH wiring (postmortem rating/notes, lesson status), the What-If explorer, shared Results param allowlists, and the global ice link color. CSV export link deferred (endpoint exists; not in §L text).
 15. `ui: analytics material + charts v2 + filters/breakdowns wiring`. **Done 2026-12-16.** Chart kit scoped to `features/analytics/charts.tsx` (lazy chunk); trend CI is a sealed server lift (null while warming); filter counts labeled all-time rather than re-scoped server-side.
 16. `ui: settings fill + display prefs`. **Done 2026-12-16** (both prefs, per the open question; crest size deferred). Diagnostics root name/cache ages ride one optional bootstrap field.
-17. `ui: phone navigation` (per decision #1).
+17. `ui: phone navigation` (per decision #1). **Done 2026-12-16** as polish-in-place (no bottom bar): the proposed "Results" tab has no route and the menu behavior is e2e-pinned, so targets/icons/frost/safe-area/landscape were fixed on the existing sheet instead.
 18. `ui: command palette + shortcuts help`.
 19. `ui: state-view unification`.
 20. `ui: visual regression + axe matrix + bundle guards`.

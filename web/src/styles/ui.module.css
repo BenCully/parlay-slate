@@ -138,6 +138,7 @@
   display: none;
   align-items: center;
   justify-content: center;
+  gap: 8px;
   min-width: 44px;
   min-height: 44px;
   margin-left: auto;
@@ -149,6 +150,19 @@
   font: inherit;
   cursor: pointer;
 }
+
+/* Border chevron: down when closed, flipped when open. No transition, so the
+   flip is instant and reduced-motion safe by construction. */
+.menuChevron {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+
+.menuButton[aria-expanded='true'] .menuChevron { transform: rotate(225deg); }
 
 .account {
   display: flex;
@@ -654,6 +668,8 @@
     margin: 0;
     overflow: visible;
     max-height: none;
+    /* Top-anchored bar: bottom inset would only inflate it on phones with a
+       home indicator, so bottom padding stays a plain 4px. */
     padding:
       calc(4px + env(safe-area-inset-top, 0px))
       max(10px, env(safe-area-inset-right, 0px))
@@ -667,7 +683,7 @@
   }
   .rail .navLink {
     justify-content: center;
-    min-height: 30px;
+    min-height: 44px;
     padding: 2px 6px;
     border-color: transparent;
     border-radius: 8px;
@@ -688,7 +704,7 @@
   }
   .brandRow,
   .navLink { flex-shrink: 0; }
-  .brandRow { min-height: 28px; margin: 0 4px 0 0; }
+  .brandRow { margin: 0 4px 0 0; }
   .account {
     flex-direction: row;
     align-items: center;
@@ -728,18 +744,14 @@
     flex-wrap: wrap;
     gap: 0;
   }
-  .rail[data-pane][data-frost] {
-    background-color: var(--bg);
-    background-image: none;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
   .primaryMenu { display: none; }
   .menuOpen {
     display: flex;
     flex-direction: column;
     gap: 8px;
+    max-height: calc(100dvh - 53px - env(safe-area-inset-top, 0px));
     padding: 8px 0 4px;
+    overflow-y: auto;
   }
   .menuOpen .navLinks {
     display: grid;
@@ -747,7 +759,9 @@
     gap: 8px;
     width: 100%;
   }
-  .menuOpen .navLink { min-height: 44px; font-size: 14px; }
+  .menuOpen .navLink { min-height: 44px; font-size: 14px; gap: 6px; }
+  .menuOpen .navIcon { display: block; }
+  .menuOpen .navLink > span { min-width: 0; }
   .menuOpen .resultsLinks {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
