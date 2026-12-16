@@ -332,7 +332,10 @@ test('G6 the server never writes the risk level', async () => {
   const app = await readFile(join(root, 'server/app.ts'), 'utf8');
   assert.equal(app.includes('PARLAY_RISK_DEFAULT'), false);
   assert.equal(app.includes('PARLAY_RISK_MAX'), false);
-  assert.match(app, /assertRiskAllowed\(body\.risk \?\? defaultRisk\(\)\)/);
+  // normalizeRequest moved to server/routes/runs.ts in the Phase 5 split;
+  // the server still only ever writes a risk level through it.
+  const runs = await readFile(join(root, 'server/routes/runs.ts'), 'utf8');
+  assert.match(runs, /assertRiskAllowed\(body\.risk \?\? defaultRisk\(\)\)/);
   const jobs = await readFile(join(root, 'server/jobs.ts'), 'utf8');
   const worker = jobs.slice(jobs.indexOf('WORKER_ENV'), jobs.indexOf('WORKER_ENV') + 1200);
   assert.equal(worker.includes('PARLAY_RISK'), false);
