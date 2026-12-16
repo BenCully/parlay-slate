@@ -18,6 +18,8 @@ export function useBootstrap() {
       rememberSession(body.csrfToken);
       return body;
     },
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
   });
 }
 
@@ -53,6 +55,11 @@ const SPORT_TITLE: Record<string, string> = {
   f1: 'Formula 1',
 };
 
+/** Routes whose page replaces the disconnected banner with its own StateView. */
+export function isBootGated(pathname: string): boolean {
+  return pathname === '/' || pathname === '/settings' || pathname === '/runs/new' || /^\/runs\/[^/]+$/.test(pathname);
+}
+
 /** One line for the browser tab. A history run shows the short form of its id. */
 export function pageTitle(pathname: string): string {
   if (pathname === '/') return 'Slate';
@@ -80,7 +87,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const menuRef = useRef<HTMLDivElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const { resolved } = useMotion();
+  const { resolved, paused } = useMotion();
   const active = boot.data?.activeRunId;
   const onActiveRun = Boolean(active && location.pathname === `/runs/${active}`);
   // The banner names the sport while the worker moves. On the run page the page's own
@@ -100,7 +107,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     setMenuOpen(false);
     window.scrollTo(0, 0);
     const main = document.getElementById('content');
-    if (main) main.scrollTop = 0;
+    if (main) {
+      main.scrollTop = 0;
+      main.focus({ preventScroll: true });
+    }
   }, [location.pathname]);
 
   useEffect(() => {
@@ -146,8 +156,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [menuOpen]);
 
   useEffect(() => {
-    if (regionRef.current) fadeRise(regionRef.current, resolved);
-  }, [location.pathname, resolved]);
+    if (regionRef.current) fadeRise(regionRef.current, resolved, 0, paused);
+  }, [location.pathname, resolved, paused]);
 
   useEffect(() => bindSheen(document), []);
 
@@ -200,6 +210,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               onClick={() => setMenuOpen((open) => !open)}
             >
               Menu
+              <span className={styles.menuChevron} aria-hidden="true" />
             </button>
           </div>
           <RailWidget />
@@ -259,7 +270,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
         <main id="content" tabIndex={-1} className={styles.main}>
           <div className={styles.workspace}>
-            {boot.isError ? <p className={styles.banner} data-pane="" role="alert">The API is disconnected. Start it with npm run dev:web or npm run web.</p> : null}
+            {boot.isError && !isBootGated(location.pathname) ? <p className={styles.banner} data-pane="" role="alert">The API is disconnected. Start it with npm run dev:web or npm run web.</p> : null}
             {active && !onActiveRun ? (
               <div className={`${styles.banner} ${styles.bannerRun}`} data-pane="" role="status">
                 <div>

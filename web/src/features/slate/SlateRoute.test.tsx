@@ -71,6 +71,7 @@ function renderRoute() {
 }
 
 beforeEach(() => {
+  localStorage.clear();
   api.runSummary.mockResolvedValue(summary('succeeded'));
 });
 
@@ -162,6 +163,40 @@ describe('SlateRoute', () => {
       counts: { favorites: 0, take: 1, lean: 0, pass: 0, noCall: 0, tickets: 0, legacy: false },
       warnings: [],
     };
+  }
+
+  /** Football first with only a Pass row; Soccer second with the Take row. */
+  function twoBoardSlate() {
+    const base = oneLeagueSlate();
+    const league = base.sports[0]!.leagues[0]!;
+    const passRow = {
+      ...row,
+      id: 'r-pass',
+      team: 'Cowboys',
+      matchup: 'Cowboys @ Eagles',
+      slip: 'Pass Cowboys -150',
+      action: 'pass' as const,
+      actionLabel: 'Pass',
+    };
+    const nflLeague = { ...league, label: 'NFL', games: { ...league.games, rows: [passRow] } };
+    const laLigaLeague = {
+      ...league,
+      label: 'La Liga',
+      games: { ...league.games, rows: [{ ...passRow, id: 'r-pass-2', team: 'Sevilla', matchup: 'Sevilla @ Betis' }] },
+    };
+    return {
+      ...base,
+      sports: [
+        { label: 'Football', leagues: [nflLeague] },
+        { label: 'Soccer', leagues: [{ ...league, label: 'Premier League' }, laLigaLeague] },
+      ],
+    };
+  }
+
+  function withRows(rows: unknown[]) {
+    const slate = oneLeagueSlate();
+    (slate.sports[0]!.leagues[0]!.games as unknown as { rows: unknown[] }).rows = rows;
+    return slate;
   }
 
   function renderRouteAt(search: string) {
@@ -372,6 +407,51 @@ describe('SlateRoute', () => {
     expect(await screen.findByText('1 shown')).toBeTruthy();
   });
 
+  it('lands on the league with a take when no params or stored view apply', async () => {
+    api.slate.mockResolvedValue(twoBoardSlate());
+    renderRouteAt('');
+    expect(await screen.findByRole('heading', { level: 1, name: /Soccer · Premier League/ })).toBeTruthy();
+    expect(await screen.findByText('1 shown')).toBeTruthy();
+  });
+
+  it('restores the stored sport, league, and view for the same run', async () => {
+    localStorage.setItem('parlay-slate-view', JSON.stringify({ runId, sport: 'Soccer', league: 'La Liga', view: 'props' }));
+    api.slate.mockResolvedValue(twoBoardSlate());
+    renderRouteAt('');
+    expect(await screen.findByRole('heading', { level: 1, name: /Soccer · La Liga/ })).toBeTruthy();
+    expect(await screen.findByText('La Liga has nothing on Props.')).toBeTruthy();
+  });
+
+  it('lets url sport and league beat the stored view from another sport', async () => {
+    localStorage.setItem('parlay-slate-view', JSON.stringify({ runId, sport: 'Football', league: 'NFL', view: 'props' }));
+    api.slate.mockResolvedValue(twoBoardSlate());
+    renderRouteAt(`?sport=Soccer&league=${encodeURIComponent('La Liga')}`);
+    expect(await screen.findByRole('heading', { level: 1, name: /Soccer · La Liga/ })).toBeTruthy();
+    // The stored view belongs to Football, so the linked Soccer board opens
+    // on Games instead of inheriting Props across sports.
+    expect(await screen.findByText('1 shown')).toBeTruthy();
+  });
+
+  it('keeps the landed sport when clicking a league tab, then a view tab', async () => {
+    const user = userEvent.setup();
+    api.slate.mockResolvedValue(twoBoardSlate());
+    renderRouteAt('');
+    expect(await screen.findByRole('heading', { level: 1, name: /Soccer · Premier League/ })).toBeTruthy();
+    await user.click(screen.getByRole('tab', { name: 'La Liga' }));
+    expect(await screen.findByRole('heading', { level: 1, name: /Soccer · La Liga/ })).toBeTruthy();
+    await user.click(screen.getByRole('tab', { name: 'Props' }));
+    expect(await screen.findByRole('heading', { level: 1, name: /Soccer · La Liga/ })).toBeTruthy();
+    expect(await screen.findByText('La Liga has nothing on Props.')).toBeTruthy();
+  });
+
+  it('ignores a stored view from another run and lands on the smart board', async () => {
+    localStorage.setItem('parlay-slate-view', JSON.stringify({ runId: runB, sport: 'Football', league: 'NFL', view: 'props' }));
+    api.slate.mockResolvedValue(twoBoardSlate());
+    renderRouteAt('');
+    expect(await screen.findByRole('heading', { level: 1, name: /Soccer · Premier League/ })).toBeTruthy();
+    expect(await screen.findByText('1 shown')).toBeTruthy();
+  });
+
   it('sets the action filter from a count chip and clears it on a second press', async () => {
     const user = userEvent.setup();
     api.slate.mockResolvedValue(oneLeagueSlate());
@@ -400,6 +480,95 @@ describe('SlateRoute', () => {
     await user.type(screen.getByLabelText('Search'), 'x');
     expect(scroller!.scrollTop).toBe(0);
     expect(window.scrollY).toBe(0);
+  });
+
+  it('orders game groups by implied when sort=implied is in the url', async () => {
+    const low = {
+      ...row,
+      id: 'r-low',
+      eventId: 'e-low',
+      team: 'LowTeam',
+      matchup: 'LowTeam @ Opp',
+      slip: 'Take LowTeam -150',
+      implied: 0.55,
+      kickoff: '2026-12-01T17:30:00Z',
+    };
+    const high = {
+      ...row,
+      id: 'r-high',
+      eventId: 'e-high',
+      team: 'HighTeam',
+      matchup: 'HighTeam @ Opp',
+      slip: 'Take HighTeam -150',
+      implied: 0.75,
+      kickoff: '2026-12-02T17:30:00Z',
+    };
+    api.slate.mockResolvedValue(withRows([low, high]));
+    renderRouteAt('?sort=implied');
+    expect(await screen.findByText('2 shown')).toBeTruthy();
+    expect((screen.getByLabelText('Sort') as HTMLSelectElement).value).toBe('implied');
+    const buttons = Array.from(document.querySelectorAll('[data-decision-row]'));
+    expect(buttons).toHaveLength(2);
+    // Kickoff alone would put the earlier LowTeam group first.
+    expect(buttons[0]!.textContent).toContain('HighTeam');
+    expect(buttons[1]!.textContent).toContain('LowTeam');
+  });
+
+  it('shows only spread rows for ?market=spread and reset clears the facet', async () => {
+    const user = userEvent.setup();
+    const moneyline = { ...row, id: 'r-ml' };
+    const spread = { ...row, id: 'r-sp', market: 'spread' as const, side: 'favorite', point: -3.5 };
+    const total = { ...row, id: 'r-tot', market: 'total' as const, side: 'Over', point: 47.5 };
+    api.slate.mockResolvedValue(withRows([moneyline, spread, total]));
+    renderSwitch('?market=spread');
+    expect(await screen.findByText('1 of 3 shown')).toBeTruthy();
+    expect((screen.getByLabelText('Market') as HTMLSelectElement).value).toBe('spread');
+    const buttons = Array.from(document.querySelectorAll('[data-decision-row]'));
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]!.textContent).toContain('Arsenal -3.5');
+    await user.click(screen.getByRole('button', { name: 'Reset filters' }));
+    expect(await screen.findByText('3 shown')).toBeTruthy();
+    expect((screen.getByLabelText('Market') as HTMLSelectElement).value).toBe('');
+    await vi.waitFor(() => {
+      expect(screen.getByLabelText('Current address').textContent ?? '').not.toContain('market=');
+    });
+  });
+
+  it('shows only points rows for ?propMarket=player_points on props and reset clears it', async () => {
+    const user = userEvent.setup();
+    const slate = oneLeagueSlate();
+    const points = {
+      ...row,
+      id: 'e1:player_points:alice:over',
+      market: 'prop' as const,
+      marketKey: 'player_points',
+      player: 'Alice',
+      side: 'Over',
+      point: 10.5,
+    };
+    const rebounds = {
+      ...row,
+      id: 'e1:player_rebounds:alice:over',
+      market: 'prop' as const,
+      marketKey: 'player_rebounds',
+      player: 'Alice',
+      side: 'Over',
+      point: 5.5,
+    };
+    (slate.sports[0]!.leagues[0]!.props as unknown as { rows: unknown[] }).rows = [points, rebounds];
+    api.slate.mockResolvedValue(slate);
+    renderSwitch('?view=props&propMarket=player_points');
+    expect(await screen.findByText('1 of 2 shown')).toBeTruthy();
+    expect((screen.getByLabelText('Market') as HTMLSelectElement).value).toBe('player_points');
+    const buttons = Array.from(document.querySelectorAll('[data-decision-row]'));
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]!.textContent).toContain('Over 10.5 points');
+    await user.click(screen.getByRole('button', { name: 'Reset filters' }));
+    expect(await screen.findByText('2 shown')).toBeTruthy();
+    expect((screen.getByLabelText('Market') as HTMLSelectElement).value).toBe('');
+    await vi.waitFor(() => {
+      expect(screen.getByLabelText('Current address').textContent ?? '').not.toContain('propMarket=');
+    });
   });
 
   it('updates an open dialog from a refreshed slate and closes when the row is gone', async () => {

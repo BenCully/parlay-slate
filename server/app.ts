@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { execFile } from 'node:child_process';
-import { access, readFile } from 'node:fs/promises';
-import { extname, join } from 'node:path';
+import { access, lstat, readFile, readdir } from 'node:fs/promises';
+import { basename, extname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { cognitoDomainError, cognitoFields, isLoopbackHost, isNodeTest, parseAccountEmails, redirectUriError, type CognitoConfig } from './exposure.js';
 import cookie from '@fastify/cookie';
@@ -74,6 +74,9 @@ export type AppOptions = {
   devOrigin?: string | null;
   publicHost?: string | null;
   cognito?: CognitoConfig | null;
+  // Test-only escape hatch for the public-host-without-Cognito refusal in
+  // createApp. Production callers (server/index.ts) must never set this.
+  allowPublicHostWithoutAuth?: boolean;
   accountEmail?: string | null;
   accountEmails?: readonly string[] | null;
   verifyIdToken?: VerifyIdToken;
@@ -177,6 +180,38 @@ async function curlState() {
   }
 }
 
+/** Newest top-level file mtime in a cache dir, as ISO, or null when missing/empty/unreadable. */
+async function newestMtimeIso(dir: string): Promise<string | null> {
+  // Bootstrap runs on every page load; cache dirs hold thousands of files.
+  // The diagnostics value only feeds the Settings page, so a short memo is
+  // honest enough and keeps the scan off the bootstrap hot path. Null
+  // results are never memoized: an empty cache dir fills up on the first
+  // run, and the next bootstrap must see that immediately.
+  const cached = newestMtimeCache.get(dir);
+  if (cached && cached.value !== null && Date.now() - cached.at < 15_000) return cached.value;
+  let entries;
+  try {
+    entries = await readdir(dir, { withFileTypes: true });
+  } catch {
+    return null;
+  }
+  let newest: number | null = null;
+  for (const entry of entries) {
+    if (entry.name.startsWith('.') || entry.isSymbolicLink() || !entry.isFile()) continue;
+    try {
+      const stat = await lstat(join(dir, entry.name));
+      if (stat.isFile()) newest = newest === null ? stat.mtimeMs : Math.max(newest, stat.mtimeMs);
+    } catch {
+      // A file that disappears during the scan is not counted.
+    }
+  }
+  const value = newest === null ? null : new Date(newest).toISOString();
+  if (value !== null) newestMtimeCache.set(dir, { at: Date.now(), value });
+  return value;
+}
+
+const newestMtimeCache = new Map<string, { at: number; value: string | null }>();
+
 function normalizeRequest(body: RunRequest) {
   const model = normalizeModelName(body.model);
   if (!model) return { error: 'Unknown model. Use Jev or Tail-Jev.' };
@@ -215,6 +250,29 @@ function publicHostIsLoopback(host: string) {
   return name === 'localhost' || name === '127.0.0.1' || name === '::1' || name.endsWith('.localhost');
 }
 
+/** Joined league labels for a scoped run, kept inside the DTO's 160-char seal. */
+function scopeLabelFor(scope: JobRecord['request']['scope']): string {
+  if (scope.type === 'all') return 'All sports';
+  const names = scope.leagues.map((league) => league.league);
+  const joined = names.join(', ');
+  if (joined.length <= 160) return joined;
+  // An explicit all-leagues scope joins to ~150 chars today; never let a
+  // future league name push the live summary past the seal and 500.
+  let label = '';
+  for (const name of names) {
+    const next = label ? `${label}, ${name}` : name;
+    if (next.length > 140) break;
+    label = next;
+  }
+  const shown = label.split(', ').length;
+  return `${label}, +${names.length - shown} more`;
+}
+
+function scopeKeys(scope: JobRecord['request']['scope']) {
+  if (scope.type === 'leagues') return scope.leagues.map((league) => `${league.sport}/${league.league}`);
+  return sportCatalog().flatMap((sport) => sport.leagues.map((league) => `${sport.label}/${league.label}`));
+}
+
 function jobSummary(job: JobRecord) {
   return {
     id: job.id,
@@ -225,7 +283,8 @@ function jobSummary(job: JobRecord) {
     modelLabel: job.request.model === 'tail-jev' ? 'Tail-Jev' : 'Jev',
     source: job.request.source,
     sourceLabel: SOURCE_LABELS[job.request.source] ?? null,
-    scopeLabel: job.request.scope.type === 'all' ? 'All sports' : job.request.scope.leagues.map((league) => league.league).join(', '),
+    scopeLabel: scopeLabelFor(job.request.scope),
+    scope: scopeKeys(job.request.scope),
     savedAt: job.finishedAt,
     startedAt: job.startedAt,
     finishedAt: job.finishedAt,
@@ -248,6 +307,9 @@ export async function createApp(options: AppOptions = {}) {
   const devOrigin = options.devOrigin ?? process.env.PARLAY_DEV_ORIGIN?.trim() ?? null;
   const publicHost = (options.publicHost ?? process.env.PARLAY_PUBLIC_HOST?.trim() ?? '').replace(/:\d+$/, '');
   const cognito = configuredCognito(options, publicHost);
+  if (publicHost && !cognito && !options.allowPublicHostWithoutAuth) {
+    throw new Error('Refusing to start. A public host requires Cognito authentication, but no Cognito config is set. Configure Cognito before serving on a public host.');
+  }
   const accountEmails = options.accountEmails
     ? parseAccountEmails(options.accountEmails.join(','))
     : parseAccountEmails(options.accountEmail ?? cognitoFields(process.env).PARLAY_ACCOUNT_EMAIL);
@@ -335,7 +397,7 @@ export async function createApp(options: AppOptions = {}) {
 
   app.addHook('onRequest', async (request, reply) => {
     reply.header('X-Content-Type-Options', 'nosniff');
-    reply.header('Content-Security-Policy', "frame-ancestors 'none'");
+    reply.header('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://a.espncdn.com data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
     reply.header('Referrer-Policy', 'no-referrer');
     reply.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
     if (secureCookie) reply.header('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
@@ -460,6 +522,10 @@ export async function createApp(options: AppOptions = {}) {
     if (!session) return reply.code(401).send(apiError('UNAUTHORIZED', 'Sign in to use Parlay Slate.', request.id));
     const entries = storage === 'ready' ? await listCatalog(paths) : [];
     const latest = entries.find((entry) => entry.summary.alias === 'last') ?? entries[0];
+    const [oddsCacheNewestAt, espnCacheNewestAt] = await Promise.all([
+      newestMtimeIso(paths.oddsCache),
+      newestMtimeIso(paths.espnCache),
+    ]);
     return seal(CapabilitiesSchema, {
       schemaVersion: 1,
       serverTime: new Date().toISOString(),
@@ -485,11 +551,16 @@ export async function createApp(options: AppOptions = {}) {
       curl,
       playwright,
       storage,
+      diagnostics: {
+        dataRootName: (basename(paths.root) || 'data').slice(0, 80),
+        oddsCacheNewestAt,
+        espnCacheNewestAt,
+      },
     }, 'bootstrap');
   });
 
   app.get('/api/v1/runs', async (request, reply) => {
-    const query = request.query as { cursor?: string; limit?: string; model?: string; status?: string };
+    const query = request.query as { cursor?: string; limit?: string; model?: string; status?: string; source?: string };
     const limit = Number(query.limit ?? 20);
     if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
       return reply.code(400).send(apiError('INVALID_OPTIONS', 'Limit must be an integer from 1 to 50.', request.id));
@@ -501,6 +572,7 @@ export async function createApp(options: AppOptions = {}) {
     const filtered = entries.filter((entry) => {
       if (query.model && entry.summary.model !== query.model) return false;
       if (query.status && entry.summary.status !== query.status) return false;
+      if (query.source && entry.summary.source !== query.source) return false;
       return true;
     });
     const page = pageRuns(filtered, query.cursor ?? null, limit);
@@ -511,10 +583,16 @@ export async function createApp(options: AppOptions = {}) {
   app.get('/api/v1/runs/:runId', async (request, reply) => {
     const { runId } = request.params as { runId: string };
     const job = await jobs.getJob(runId);
-    if (job) return seal(RunSummarySchema, jobSummary(job), 'run');
-    const entry = await entryById(runId);
-    if (!entry) return reply.code(404).send(apiError('RUN_NOT_FOUND', 'No saved run uses that id.', request.id));
-    return seal(RunSummarySchema, entry.summary, 'run');
+    // A terminal job has a saved slate (markHistorySlate syncs its status),
+    // so the catalog aggregate wins there: it carries the usage and counts
+    // the job record never had. A live job keeps jobSummary precedence.
+    const terminal = new Set(['succeeded', 'failed', 'cancelled', 'partial', 'interrupted']);
+    if (!job || terminal.has(job.status)) {
+      const entry = await entryById(runId);
+      if (entry) return seal(RunSummarySchema, entry.summary, 'run');
+      if (!job) return reply.code(404).send(apiError('RUN_NOT_FOUND', 'No saved run uses that id.', request.id));
+    }
+    return seal(RunSummarySchema, jobSummary(job), 'run');
   });
 
   app.get('/api/v1/runs/:runId/slate', async (request, reply) => {

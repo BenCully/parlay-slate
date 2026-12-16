@@ -1,0 +1,26 @@
+// Mirrors DIAGNOSTIC_TAG_IDS in review/diagnostics.ts with the labels from
+// TAG_LABEL in review/repo/analytics.ts. The web bundle cannot import the
+// server-side review modules, so the id+label list is copied here. The
+// server validates the `tag` filter against its own list.
+export const DIAGNOSTIC_TAGS = [
+  { id: 'overconfident_favorite', label: 'Overconfident favorites' },
+  { id: 'longshot_drag', label: 'Longshot drag' },
+  { id: 'correlated_sgp_miss', label: 'Correlated misses' },
+  { id: 'high_vig_market', label: 'High vig' },
+  { id: 'single_leg_buster', label: 'Single-leg buster' },
+  { id: 'sport_cold_streak', label: 'Cold streak' },
+  { id: 'calibration_gap', label: 'Calibration gap' },
+  { id: 'gate_cost', label: 'Gate cost' },
+  { id: 'no_call_cost', label: 'No-call cost' },
+  { id: 'stale_price', label: 'Stale price' },
+  { id: 'thin_evidence', label: 'Thin evidence' },
+  { id: 'injury_flag_ignored', label: 'Injury flag ignored' },
+  { id: 'draw_killed_moneyline', label: 'Draw beat the favorite' },
+  { id: 'key_number_push', label: 'Key-number push' },
+  { id: 'market_beat_model', label: 'Market beat the model' },
+  { id: 'clean_run', label: 'Clean run' },
+] as const;
+
+export function tagLabel(id: string): string {
+  return DIAGNOSTIC_TAGS.find((tag) => tag.id === id)?.label ?? id;
+}

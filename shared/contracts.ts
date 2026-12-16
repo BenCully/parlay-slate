@@ -76,6 +76,25 @@ const TeamMarkSchema = Type.Object({
   logo: nul(Type.String({ maxLength: 240 })),
 }, { additionalProperties: false });
 
+const GatesSchema = Type.Object({
+  favoriteMin: Type.Optional(nul(Type.Number())),
+  rerankMin: nul(Type.Number()),
+  topK: nul(Type.Number()),
+  verifyMin: Type.Number(),
+}, { additionalProperties: false });
+
+const QuotedAltSchema = Type.Object({
+  market: Type.Union([
+    Type.Literal('moneyline'),
+    Type.Literal('spread'),
+    Type.Literal('total'),
+  ]),
+  side: Type.String({ maxLength: 120 }),
+  book: Type.String({ maxLength: 80 }),
+  americanPrice: Type.Number(),
+  point: nul(Type.Number()),
+}, { additionalProperties: false });
+
 const ActionSchema = Type.Union([
   Type.Literal('take'),
   Type.Literal('lean'),
@@ -127,6 +146,30 @@ export const StructuredRowSchema = Type.Object({
   warning: nul(Type.String({ maxLength: 400 })),
   teamMark: Type.Optional(nul(TeamMarkSchema)),
   opponentMark: Type.Optional(nul(TeamMarkSchema)),
+  probabilities: Type.Optional(Type.Object({
+    supported: Type.Optional(Type.Number()),
+    contradicted: Type.Optional(Type.Number()),
+    unsupported: Type.Optional(Type.Number()),
+  }, { additionalProperties: false })),
+  chosenProbability: Type.Optional(Type.Number()),
+  providerConfidence: Type.Optional(Type.Number()),
+  gates: Type.Optional(GatesSchema),
+  dropReason: Type.Optional(Type.Union([
+    Type.Literal('gate'),
+    Type.Literal('cap'),
+  ])),
+  quoteAt: Type.Optional(Type.String({ maxLength: 40 })),
+  quoteState: Type.Optional(Type.Union([
+    Type.Literal('cached'),
+    Type.Literal('live'),
+  ])),
+  quotedAlternatives: Type.Optional(Type.Array(QuotedAltSchema, { maxItems: 12 })),
+  evidenceObservedAt: Type.Optional(Type.String({ maxLength: 40 })),
+  evidenceCutoff: Type.Optional(Type.String({ maxLength: 40 })),
+  provider: Type.Optional(Type.String({ maxLength: 120 })),
+  providerModel: Type.Optional(Type.String({ maxLength: 120 })),
+  promptVersion: Type.Optional(Type.String({ maxLength: 40 })),
+  marketKey: Type.Optional(Type.String({ maxLength: 120 })),
 }, { additionalProperties: false });
 
 export const LegacyRowSchema = Type.Object({
@@ -156,6 +199,8 @@ export const TicketSchema = Type.Object({
     book: nul(Type.String({ maxLength: 80 })),
     kickoff: nul(Type.String({ maxLength: 40 })),
     eventId: nul(Type.String({ maxLength: 160 })),
+    decisionId: Type.Optional(nul(Type.String({ maxLength: 240 }))),
+    phrase: Type.Optional(nul(Type.String({ maxLength: 120 }))),
     teamMark: Type.Optional(nul(TeamMarkSchema)),
   }, { additionalProperties: false }), { maxItems: 6 }),
   marketProduct: nul(Type.Number()),
@@ -175,6 +220,16 @@ export const BoardSchema = Type.Object({
   cached: nul(Type.Boolean()),
   sourceHealth: Type.Union([Type.Literal('not-recorded'), Type.Literal('recorded')]),
   booksAnswered: nul(Type.Array(Type.String({ maxLength: 40 }), { maxItems: 8 })),
+  booksEmpty: Type.Optional(nul(Type.Array(Type.String({ maxLength: 40 }), { maxItems: 8 }))),
+  booksUnsupported: Type.Optional(nul(Type.Array(Type.String({ maxLength: 40 }), { maxItems: 8 }))),
+  booksFailed: Type.Optional(nul(Type.Array(Type.String({ maxLength: 40 }), { maxItems: 8 }))),
+  sourceUsed: Type.Optional(nul(Type.String({ maxLength: 40 }))),
+  coverageReason: Type.Optional(nul(Type.String({ maxLength: 400 }))),
+  availability: Type.Optional(Type.Union([
+    Type.Literal('ready'),
+    Type.Literal('empty'),
+    Type.Literal('failed'),
+  ])),
 }, { additionalProperties: false });
 
 export const LeagueSchema = Type.Object({
@@ -237,6 +292,8 @@ export const RunSummarySchema = Type.Object({
   usageKnown: Type.Boolean(),
   inputTokens: nul(Type.Integer({ minimum: 0 })),
   outputTokens: nul(Type.Integer({ minimum: 0 })),
+  counts: Type.Optional(CountsSchema),
+  scope: Type.Optional(Type.Array(Type.String({ maxLength: 120 }), { maxItems: 24 })),
   invalid: Type.Boolean(),
 }, { additionalProperties: false });
 
@@ -287,6 +344,11 @@ export const CapabilitiesSchema = Type.Object({
   curl: Type.Union([Type.Literal('present'), Type.Literal('missing')]),
   playwright: Type.Union([Type.Literal('present'), Type.Literal('missing')]),
   storage: Type.Union([Type.Literal('ready'), Type.Literal('unavailable')]),
+  diagnostics: Type.Optional(Type.Object({
+    dataRootName: Type.String({ maxLength: 80 }),
+    oddsCacheNewestAt: nul(Type.String({ maxLength: 40 })),
+    espnCacheNewestAt: nul(Type.String({ maxLength: 40 })),
+  }, { additionalProperties: false })),
 }, { additionalProperties: false });
 
 export const SavedOddsSchema = Type.Object({
@@ -336,6 +398,10 @@ export const CompareSchema = Type.Object({
       Type.Literal('incomparable'),
     ]),
     note: Type.String({ maxLength: 400 }),
+    // Optional on the wire: every server emits it (compare-rows derives it
+    // from the same join as agreementOf), but an older cached response must
+    // not fail the seal. The client treats a missing flag as not agreed.
+    agreed: Type.Optional(Type.Boolean()),
     left: nul(Type.Object({
       label: Type.String({ maxLength: 240 }),
       action: nul(Type.String({ maxLength: 40 })),
@@ -364,6 +430,7 @@ export const ProgressSchema = Type.Object({
   message: Type.String({ maxLength: 400 }),
   sport: nul(Type.String({ maxLength: 40 })),
   league: nul(Type.String({ maxLength: 80 })),
+  level: Type.Optional(Type.Union([Type.Literal('info'), Type.Literal('error')])),
   completed: nul(Type.Integer({ minimum: 0 })),
   total: nul(Type.Integer({ minimum: 0 })),
   at: Type.String({ maxLength: 40 }),

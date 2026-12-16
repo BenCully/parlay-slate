@@ -1,6 +1,6 @@
 import type { AnalyzeSlipRequest, CapabilitiesDto, CompareDto, ParlayAnalysisDto, ParlayListDto, ParlayRecordDto, ParlaySlipDto, RunRequest, RunSummaryDto, SavedOddsDto, SlateDto } from '../../../shared/contracts.js';
-import type { AnalyticsOverviewDto, AnalyticsSportDto } from '../../../shared/analytics-contracts.js';
-import type { FetchOutcomesResultDto, LegOutcomeDto, LessonDto, ReviewRunDto, ReviewRunListDto } from '../../../shared/review-contracts.js';
+import type { AnalyticsBreakdownDto, AnalyticsFiltersDto, AnalyticsOverviewDto, AnalyticsSportDto, AnalyticsTrendDto } from '../../../shared/analytics-contracts.js';
+import type { FetchOutcomesResultDto, LegOutcomeDto, LessonDto, PostmortemDto, ReviewRunDto, ReviewRunListDto, WhatIfDto } from '../../../shared/review-contracts.js';
 
 export class ApiError extends Error {
   status: number;
@@ -132,9 +132,12 @@ export function runSummary(runId: string) {
   return apiGet<RunSummaryDto>(`/api/v1/runs/${runId}`);
 }
 
-export function runs(cursor?: string | null) {
+export function runs(cursor?: string | null, filters?: { model?: string; status?: string; source?: string }) {
   const query = new URLSearchParams({ limit: '50' });
   if (cursor) query.set('cursor', cursor);
+  if (filters?.model) query.set('model', filters.model);
+  if (filters?.status) query.set('status', filters.status);
+  if (filters?.source) query.set('source', filters.source);
   return apiGet<{ runs: RunSummaryDto[]; nextCursor: string | null }>(`/api/v1/runs?${query.toString()}`);
 }
 
@@ -241,6 +244,41 @@ export function validateReviewLesson(id: string, holdoutDate?: string) {
   return apiPost<LessonDto>(`/api/v1/review/lessons/${id}/validate`, { holdoutDate });
 }
 
+export function patchPostmortem(id: string, body: { humanNotes?: string | null; humanRating?: number | null }) {
+  // The server COALESCEs, so a null or omitted field leaves the stored value.
+  // Only send fields the caller actually set; there is no clear-from-UI path.
+  const patch: { humanNotes?: string; humanRating?: number } = {};
+  if (body.humanNotes != null) patch.humanNotes = body.humanNotes;
+  if (body.humanRating != null) patch.humanRating = body.humanRating;
+  return apiPatch<PostmortemDto>(`/api/v1/review/postmortems/${id}`, patch);
+}
+
+export function patchReviewLesson(id: string, body: { status?: LessonDto['status']; appliedRef?: string; title?: string; body?: string; scope?: Record<string, unknown> }) {
+  const patch: { status?: LessonDto['status']; appliedRef?: string; title?: string; body?: string; scope?: Record<string, unknown> } = {};
+  if (body.status != null) patch.status = body.status;
+  if (body.appliedRef) patch.appliedRef = body.appliedRef;
+  if (body.title != null) patch.title = body.title;
+  if (body.body != null) patch.body = body.body;
+  if (body.scope != null) patch.scope = body.scope;
+  return apiPatch<LessonDto>(`/api/v1/review/lessons/${id}`, patch);
+}
+
+export type WhatIfBody = {
+  rule:
+    | { type: 'exclude-slice'; sport?: string; league?: string; market?: string; impliedMin?: number; impliedMax?: number }
+    | { type: 'min-confidence'; min: number }
+    | { type: 'max-legs'; max: number }
+    | { type: 'exclude-high-vig'; holdMin: number }
+    | { type: 'require-fresh-price'; maxAgeHours: number };
+  from?: string;
+  to?: string;
+  holdoutDate?: string;
+};
+
+export function reviewWhatIf(body: WhatIfBody) {
+  return apiPost<WhatIfDto>('/api/v1/review/whatif', body);
+}
+
 export function analyticsOverview(search: string) {
   return apiGet<AnalyticsOverviewDto>(`/api/v1/analytics/overview?${search}`);
 }
@@ -250,7 +288,21 @@ export function analyticsSport(sportId: string, search: string) {
 }
 
 export function analyticsTrend(sportId: string, search: string) {
-  return apiGet<{ points: { idx: number; day: string; rollingHit: number; windowN: number; cumUnits: number; warming: boolean }[]; downsampled: boolean }>(`/api/v1/analytics/sports/${sportId}/trend?${search}`);
+  return apiGet<AnalyticsTrendDto>(`/api/v1/analytics/sports/${sportId}/trend?${search}`);
+}
+
+export function analyticsFilters() {
+  return apiGet<AnalyticsFiltersDto>('/api/v1/analytics/filters');
+}
+
+export function analyticsBreakdowns(search: string, dimension: string) {
+  const query = new URLSearchParams(search);
+  query.set('dimension', dimension);
+  return apiGet<AnalyticsBreakdownDto>(`/api/v1/analytics/breakdowns?${query.toString()}`);
+}
+
+export function analyticsExportUrl(search: string) {
+  return `/api/v1/analytics/export.csv${search ? `?${search}` : ''}`;
 }
 
 export function analyticsCalibration(search: string) {

@@ -1,4 +1,6 @@
 import type { SlateDto } from '../../../../shared/contracts.js';
+import { GROUP_SORTS, MARKET_FACETS } from './grouping';
+import type { StoredView } from './last-view';
 
 export type SportList = SlateDto['sports'];
 
@@ -14,6 +16,73 @@ export function sportChoices(sports: SportList) {
 
 function knownSport(label: string) {
   return (SPORT_ORDER as readonly string[]).includes(label);
+}
+
+export type SmartSelection = { label: string; league: string; view: 'games' };
+
+/**
+ * The board a fresh landing opens on: the first league, in DTO sport/league
+ * order, with a structured Take row or any ticket; else the first with a
+ * structured Lean row; else the first board. Games rows only. Legacy rows
+ * carry stored text, not an action, so they never count here.
+ */
+export function smartSelection(slate: Pick<SlateDto, 'sports'>): SmartSelection {
+  const pick = (sportLabel: string, leagueLabel: string): SmartSelection => ({ label: sportLabel, league: leagueLabel, view: 'games' });
+  for (const sport of slate.sports) {
+    for (const league of sport.leagues) {
+      const hasTake = league.games.rows.some((row) => !row.legacy && row.action === 'take');
+      if (hasTake || league.games.tickets.length > 0) return pick(sport.label, league.label);
+    }
+  }
+  for (const sport of slate.sports) {
+    for (const league of sport.leagues) {
+      if (league.games.rows.some((row) => !row.legacy && row.action === 'lean')) return pick(sport.label, league.label);
+    }
+  }
+  const firstSport = slate.sports[0];
+  return pick(firstSport?.label ?? '', firstSport?.leagues[0]?.label ?? '');
+}
+
+/**
+ * Per-field landing resolution for a run page. Each URL param wins only its
+ * own field; the stored view for this run (already runId-checked by the
+ * caller) fills the rest, then the frozen smart pick, then the first board.
+ * A league/view click from a bare landing therefore keeps the sport the
+ * user is looking at instead of jumping to the first sport.
+ */
+export function resolveSelection(
+  params: URLSearchParams,
+  sports: SportList,
+  stored: StoredView | null,
+  smart: SmartSelection,
+) {
+  const sportParam = params.get('sport');
+  const found = sports.find((item) => item.label === sportParam);
+  const missing = Boolean(sportParam && !found && knownSport(sportParam));
+  const storedSport = stored ? sports.find((item) => item.label === stored.sport) : undefined;
+  const smartSport = sports.find((item) => item.label === smart.label);
+  const sport = found ?? (missing ? undefined : storedSport ?? smartSport ?? sports[0]);
+  const label = sport?.label ?? (missing ? sportParam ?? '' : smartSport?.label ?? sports[0]?.label ?? '');
+  const leagueParam = params.get('league');
+  let league = sport?.leagues.find((item) => item.label === leagueParam);
+  if (!league && sport && storedSport === sport && stored) {
+    league = sport.leagues.find((item) => item.label === stored.league);
+  }
+  if (!league && sport && smartSport === sport) {
+    league = sport.leagues.find((item) => item.label === smart.league);
+  }
+  league ??= sport?.leagues[0];
+  const viewParam = params.get('view');
+  // The stored view fills the view field only for the sport it was stored
+  // on, like the stored league above. A ?sport= link to a different sport
+  // opens on Games instead of inheriting whatever view this browser last
+  // left that other sport on; a same-sport link keeps the stored view.
+  const view = viewParam === 'props' || viewParam === 'tickets' || viewParam === 'games'
+    ? viewParam
+    : stored && storedSport === sport
+      ? stored.view
+      : 'games';
+  return { label, league: league?.label ?? '', view };
 }
 
 export function selectionFromParams(params: URLSearchParams, sports: SportList) {
@@ -56,6 +125,23 @@ export function cleanedParams(params: URLSearchParams, sports: SportList) {
   const view = next.get('view');
   if (view && view !== 'games' && view !== 'props' && view !== 'tickets') {
     next.delete('view');
+    changed = true;
+  }
+  const sort = next.get('sort');
+  if (sort && !(GROUP_SORTS as readonly string[]).includes(sort)) {
+    next.delete('sort');
+    changed = true;
+  }
+  const market = next.get('market');
+  if (market && !(MARKET_FACETS as readonly string[]).includes(market)) {
+    next.delete('market');
+    changed = true;
+  }
+  // The prop market is board-shaped, so only its format is checked here;
+  // SlateView decides whether the value names a market on this board.
+  const propMarket = next.get('propMarket');
+  if (propMarket && (propMarket.length > 40 || propMarket.trim() === '')) {
+    next.delete('propMarket');
     changed = true;
   }
   return { next, changed };

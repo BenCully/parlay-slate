@@ -1,7 +1,7 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import styles from './tab-bar.module.css';
 
-export type TabOption = { value: string; label: string };
+export type TabOption = { value: string; label: string; accent?: string };
 
 type Variant = 'sport' | 'league' | 'segment';
 
@@ -24,6 +24,7 @@ export function TabBar({
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
   const [box, setBox] = useState({ x: 0, y: 0, w: 0, h: 0 });
   const selectedIndex = options.findIndex((option) => option.value === value);
+  const selectedOption = options[selectedIndex];
   const tabbable = selectedIndex >= 0 ? selectedIndex : 0;
 
   useLayoutEffect(() => {
@@ -96,7 +97,8 @@ export function TabBar({
         ['--y' as string]: `${box.y}px`,
         ['--w' as string]: `${box.w}px`,
         ['--h' as string]: `${box.h}px`,
-      }}
+        ...(selectedOption?.accent ? { ['--sport-accent' as string]: selectedOption.accent } : {}),
+      } as CSSProperties}
     >
       {variant === 'league' ? null : <span className={markerClass} aria-hidden="true" />}
       {options.map((option, index) => {

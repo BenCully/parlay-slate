@@ -22,7 +22,3 @@
   background: var(--accent);
   color: var(--accent-ink);
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .link { transition: none; }
-}

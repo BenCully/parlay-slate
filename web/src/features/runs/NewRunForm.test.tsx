@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
@@ -37,6 +37,13 @@ const caps: CapabilitiesDto = {
   ],
   sports: [
     { label: 'Football', leagues: [{ label: 'NFL', short: 'NFL', props: true, fanduelOnly: false }] },
+    {
+      label: 'Soccer',
+      leagues: [
+        { label: 'Premier League', short: 'EPL', props: true, fanduelOnly: false },
+        { label: 'La Liga', short: 'LL', props: true, fanduelOnly: false },
+      ],
+    },
   ],
   actions: [],
   activeRunId: null,
@@ -68,23 +75,44 @@ afterEach(() => {
 });
 
 describe('NewRunPage', () => {
+  it('shows the disconnected StateView when bootstrap fails and Try again recovers', async () => {
+    const user = userEvent.setup();
+    api.bootstrap.mockRejectedValueOnce(new Error('down'));
+    api.bootstrap.mockResolvedValue(caps);
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'The API is disconnected.' })).toBeTruthy();
+    expect(screen.getByText('Start it with npm run dev:web or npm run web.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('heading', { name: 'New run' })).toBeTruthy();
+  });
+
   it('shows the summary and does not start a run while the form is edited', async () => {
     const user = userEvent.setup();
     api.bootstrap.mockResolvedValue(caps);
     renderPage();
     expect(await screen.findByRole('heading', { name: 'New run' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Start analysis' })).toBeTruthy();
-    expect(screen.getByText(/Mode Saved odds replay. Model Jev. Source The Odds API. Scope All sports./)).toBeTruthy();
+    expect(screen.getByRole('radiogroup', { name: 'Mode' })).toBeTruthy();
+    const summary = within(screen.getByRole('complementary', { name: 'Run summary' }));
+    expect(summary.getByText('Saved odds replay')).toBeTruthy();
+    expect(summary.getByText('Jev')).toBeTruthy();
+    expect(summary.getByText('The Odds API')).toBeTruthy();
+    expect(summary.getByText('All sports')).toBeTruthy();
+    expect(summary.getByText('May use Jev tokens.')).toBeTruthy();
+    const aside = screen.getByRole('complementary', { name: 'Run summary' });
+    expect(aside.getAttribute('data-sticky')).toBe('');
+    expect(aside.className).toContain('summary');
     expect(screen.getByText(/Formula 1 still reads FanDuel/)).toBeTruthy();
     expect(api.startRun).not.toHaveBeenCalled();
 
-    await user.selectOptions(screen.getByLabelText('Mode'), 'day');
+    await user.click(screen.getByRole('radio', { name: /One Eastern day/ }));
     fireEvent.change(screen.getByLabelText('Eastern day'), { target: { value: '2026-12-01' } });
-    await user.selectOptions(screen.getByLabelText('Mode'), 'odds-replay');
+    await user.click(screen.getByRole('radio', { name: /Saved odds replay/ }));
     expect((screen.getByLabelText('Odds save day') as HTMLInputElement).value).toBe('2026-11-21');
-    await user.selectOptions(screen.getByLabelText('Mode'), 'day');
+    await user.click(screen.getByRole('radio', { name: /One Eastern day/ }));
     expect((screen.getByLabelText('Eastern day') as HTMLInputElement).value).toBe('2026-12-01');
     await user.selectOptions(screen.getByLabelText('Model'), 'tail-jev');
+    expect(summary.getByText('May use Tail-Jev tokens.')).toBeTruthy();
     expect(screen.getByText('Missing server configuration: AUTOJEV_URL, AUTOJEV_API_KEY. Values stay in .env.')).toBeTruthy();
     expect(api.startRun).not.toHaveBeenCalled();
   });
@@ -94,8 +122,49 @@ describe('NewRunPage', () => {
     api.bootstrap.mockResolvedValue(caps);
     renderPage();
     await screen.findByRole('heading', { name: 'New run' });
-    await user.selectOptions(screen.getByLabelText('Mode'), 'day');
+    await user.click(screen.getByRole('radio', { name: /One Eastern day/ }));
     expect((screen.getByLabelText('Eastern day') as HTMLInputElement).value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it('posts the all scope when no league is picked', async () => {
+    const user = userEvent.setup();
+    api.bootstrap.mockResolvedValue(caps);
+    api.startRun.mockResolvedValue({ runId: 'run_new0001', status: 'started', eventsUrl: '/events', slateUrl: '/slate' });
+    renderPage();
+    await screen.findByRole('heading', { name: 'New run' });
+    await user.click(screen.getByRole('button', { name: 'Start analysis' }));
+    await vi.waitFor(() => expect(api.startRun).toHaveBeenCalledTimes(1));
+    expect(api.startRun.mock.calls[0]![0].scope).toEqual({ type: 'all' });
+    expect(api.startRun.mock.calls[0]![0].mode).toBe('odds-replay');
+  });
+
+  it('filters leagues by search and posts the picked leagues in capabilities order', async () => {
+    const user = userEvent.setup();
+    api.bootstrap.mockResolvedValue(caps);
+    api.startRun.mockResolvedValue({ runId: 'run_new0001', status: 'started', eventsUrl: '/events', slateUrl: '/slate' });
+    renderPage();
+    await screen.findByRole('heading', { name: 'New run' });
+
+    await user.type(screen.getByLabelText('Search leagues'), 'soccer');
+    expect(screen.queryByLabelText('NFL')).toBeNull();
+    expect(screen.getByLabelText('Premier League')).toBeTruthy();
+    await user.clear(screen.getByLabelText('Search leagues'));
+
+    await user.click(screen.getByLabelText('Premier League'));
+    await user.click(screen.getByLabelText('NFL'));
+    const summary = within(screen.getByRole('complementary', { name: 'Run summary' }));
+    expect(summary.getByText('2 leagues selected')).toBeTruthy();
+    expect(screen.getAllByText('2 leagues selected').length).toBeGreaterThanOrEqual(2);
+
+    await user.click(screen.getByRole('button', { name: 'Start analysis' }));
+    await vi.waitFor(() => expect(api.startRun).toHaveBeenCalledTimes(1));
+    expect(api.startRun.mock.calls[0]![0].scope).toEqual({
+      type: 'leagues',
+      leagues: [
+        { sport: 'Football', league: 'NFL' },
+        { sport: 'Soccer', league: 'Premier League' },
+      ],
+    });
   });
 
   it('invalidates bootstrap when a run is accepted', async () => {

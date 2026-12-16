@@ -33,7 +33,8 @@
 
 .details[open] .chevron { transform: rotate(45deg); }
 
-:root[data-motion='reduced'] .chevron { transition: none; }
+:root[data-motion='reduced'] .chevron,
+:root[data-paused='on'] .chevron { transition: none; }
 
 .body { padding: 0 14px 12px; }
 .body p { margin: 0 0 8px; color: var(--muted); font-size: 14px; overflow-wrap: break-word; }

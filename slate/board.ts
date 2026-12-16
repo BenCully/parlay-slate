@@ -1,7 +1,7 @@
 // One Games board and its Props board. The sport module supplies the odds key, the window, and the brief.
 import { info, isCancelled, problem as reportProblem, rethrowIfStopped, throwIfStopped } from '../core/progress.js';
 import { rerank, verify, DECISION_PROMPT_VERSION, decisionModel, decisionBreakerOpen, decisionBreakerProblem, type DecisionUsage } from '../decisions/judge.js';
-import { postedMarket, bookLabel } from '../odds/books.js';
+import { BOOKS, postedMarket, bookLabel } from '../odds/books.js';
 import { eventKeyOf } from '../odds/direct.js';
 import type { GameBrief } from '../espn/evidence.js';
 import { ageLabel, buildCoverage, isDirectOddsSource, oddsGet, oddsReplayDay, oddsRequestSource, oddsSource, oddsSourceLabel, type BookRead, type OddsOutcome } from '../odds/cache.js';
@@ -148,26 +148,44 @@ async function getLegs(oddsKey: string, from: string, to: string, threeWay: bool
     const total = over && under && typeof over.point === 'number' && typeof under.point === 'number' && over.point === under.point
       ? { point: over.point, overPrice: over.price, underPrice: under.price }
       : null;
+    // Book order (FanDuel, DraftKings, BetMGM, Caesars), then any other book
+    // in payload order. One entry per book key.
+    const orderedBooks: typeof books = [];
+    const seenBooks = new Set<string>();
+    for (const key of BOOKS) {
+      const book = books.find((item) => item.key === key);
+      if (book && !seenBooks.has(book.key)) {
+        seenBooks.add(book.key);
+        orderedBooks.push(book);
+      }
+    }
+    for (const book of books) {
+      if (!seenBooks.has(book.key)) {
+        seenBooks.add(book.key);
+        orderedBooks.push(book);
+      }
+    }
     /** Every book's quote for one selection, in book order. The winning book is left in. */
     const altsOf = (
       market: AltQuote['market'],
       match: (outcome: OddsOutcome) => string | null,
     ): AltQuote[] => {
+      const rawKey = market === 'moneyline' ? 'h2h' : market === 'spread' ? 'spreads' : 'totals';
       const alts: AltQuote[] = [];
-      for (const book of books) {
-        for (const bookMarket of book.markets ?? []) {
-          for (const outcome of bookMarket.outcomes ?? []) {
-            const side = match(outcome);
-            if (side == null) continue;
-            alts.push({
-              market,
-              side,
-              book: bookLabel(book),
-              americanPrice: outcome.price,
-              point: typeof outcome.point === 'number' ? outcome.point : null,
-            });
-            break;
-          }
+      for (const book of orderedBooks) {
+        const bookMarket = (book.markets ?? []).find((item) => item.key === rawKey);
+        if (!bookMarket) continue;
+        for (const outcome of bookMarket.outcomes ?? []) {
+          const side = match(outcome);
+          if (side == null) continue;
+          alts.push({
+            market,
+            side,
+            book: bookLabel(book),
+            americanPrice: outcome.price,
+            point: typeof outcome.point === 'number' ? outcome.point : null,
+          });
+          break;
         }
       }
       return alts;
@@ -513,7 +531,7 @@ async function propTab(pending: ReturnType<typeof loadPropBoard>): Promise<Saved
     return await board.finish(verified.checks, verified.problem);
   } catch (error) {
     const message = scrubText(error instanceof Error ? error.message : 'Player props failed.');
-    return { title: 'Player props', groups: [], note: message };
+    return { title: 'Player props', groups: [], note: message, availability: 'failed' };
   }
 }
 
@@ -704,7 +722,7 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
     league: league ?? null,
     provider: decisionModel(),
     promptVersion: DECISION_PROMPT_VERSION,
-    gates: { rerankMin: RERANK_MIN, topK: RERANK_TOP_K, verifyMin: VERIFY_MIN },
+    gates: { favoriteMin: MIN_IMPLIED, rerankMin: RERANK_MIN, topK: RERANK_TOP_K, verifyMin: VERIFY_MIN },
     quoteAt: oddsAt || null,
     quoteState: (cachedAt != null ? 'cached' : 'live') as 'cached' | 'live',
     evidenceCutoff: null as string | null,
@@ -835,7 +853,7 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
     id: `ticket-${index + 1}`,
     marketProduct: hitProb,
     decimalProduct: payout,
-    sharedEvent: new Set(parlay.map((leg) => leg.eventId)).size < parlay.length,
+    sharedEvent: new Set(parlay.map((leg) => (outright || leg.phrase ? leg.eventId.split(':')[0] : leg.eventId))).size < parlay.length,
     comment: ticketText[index]!.text,
     extraAssumptions: ticketText[index]!.cost ? [PACE_TICKET_ASSUMPTION] : [],
     legs: parlay.map((leg) => {
@@ -847,6 +865,7 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
         book: leg.book,
         americanPrice: leg.price,
         kickoff: leg.commence,
+        ...(leg.phrase ? { phrase: leg.phrase } : {}),
         ...(teamMark ? { teamMark } : {}),
       };
     }),
@@ -860,7 +879,7 @@ type DecisionProv = {
   league: string | null;
   provider: string;
   promptVersion: string;
-  gates: { rerankMin: number; topK: number; verifyMin: number };
+  gates: { favoriteMin: number; rerankMin: number; topK: number; verifyMin: number };
   quoteAt: string | null;
   quoteState: 'cached' | 'live';
   evidenceObservedAt: string | null;
@@ -903,9 +922,7 @@ function gameDecisions(
     const probabilities = check.probabilities && Object.keys(check.probabilities).length
       ? { ...check.probabilities } as Record<string, number>
       : null;
-    const chosenProbability = judgment.kind === 'checked'
-      ? probabilities?.[judgment.verdict] ?? judgment.confidence
-      : null;
+    const chosenProbability = probabilities?.[check.verdict] ?? check.confidence;
     return {
       providerModel: check.providerModel ?? null,
       usage: check.usage ?? null,
@@ -920,7 +937,7 @@ function gameDecisions(
   const spreadMeta = metaOf(spreadCheck, null);
   // A failed injury report rides on the affected pick, not only stderr (R02).
   const injuryWarning = [brief.pick.injury, brief.opponent.injury]
-    .find((injury) => injury.startsWith('injury report unavailable')) ?? null;
+    .find((injury) => injury.includes('injury report unavailable')) ?? null;
   const moneyline = decisionRecord({
     id: leg.id,
     eventId: leg.eventId,

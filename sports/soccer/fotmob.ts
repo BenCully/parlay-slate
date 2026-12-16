@@ -106,7 +106,8 @@ function splitOf(row: any): Split | null {
 
 function byId(rows: any[] | undefined) {
   const map = new Map<string, any>();
-  for (const row of rows ?? []) {
+  if (!Array.isArray(rows)) return map;
+  for (const row of rows) {
     const id = text(row?.id ?? row?.teamId);
     if (id && !map.has(id)) map.set(id, row);
   }
@@ -116,12 +117,12 @@ function byId(rows: any[] | undefined) {
 /** One standings block. A split league posts conference tables beside a larger overall table. */
 function standings(block: any) {
   const data = block?.data;
-  if (data?.table?.all?.length) return data.table;
+  if (Array.isArray(data?.table?.all) && data.table.all.length) return data.table;
   let best: any = null;
   let bestCount = 0;
   const tables = Array.isArray(data?.tables) ? data.tables : [];
   for (const entry of tables) {
-    const count = entry?.table?.all?.length ?? 0;
+    const count = Array.isArray(entry?.table?.all) ? entry.table.all.length : 0;
     if (count > bestCount) {
       best = entry.table;
       bestCount = count;
@@ -131,14 +132,24 @@ function standings(block: any) {
 }
 
 export function parseLeague(body: any): FotmobLeague | null {
+  const blocks = body?.table;
+  // A present-but-non-array field is a shape change, not an empty list. Drop
+  // the whole league so the caller falls back to the ESPN brief (E12). A
+  // missing field keeps the older degradation below: no rows for that part.
+  if (blocks != null && !Array.isArray(blocks)) return null;
   const teams: Team[] = [];
   const seen = new Set<string>();
-  for (const block of body?.table ?? []) {
+  for (const block of blocks ?? []) {
     const table = standings(block);
+    const all = table?.all;
+    if (all != null && !Array.isArray(all)) return null;
+    if ((table?.home != null && !Array.isArray(table.home))
+      || (table?.away != null && !Array.isArray(table.away))
+      || (table?.xg != null && !Array.isArray(table.xg))) return null;
     const home = byId(table?.home);
     const away = byId(table?.away);
     const xg = byId(table?.xg);
-    for (const row of table?.all ?? []) {
+    for (const row of all ?? []) {
       const id = text(row?.id);
       const name = text(row?.name);
       const record = splitOf(row);
@@ -164,8 +175,10 @@ export function parseLeague(body: any): FotmobLeague | null {
     }
   }
   if (!teams.length) return null;
+  const allMatches = body?.fixtures?.allMatches;
+  if (allMatches != null && !Array.isArray(allMatches)) return null;
   const fixtures: Fixture[] = [];
-  for (const match of body?.fixtures?.allMatches ?? []) {
+  for (const match of allMatches ?? []) {
     const id = text(match?.id);
     const homeId = text(match?.home?.id);
     const awayId = text(match?.away?.id);
@@ -332,12 +345,18 @@ export function createFotmob(leagueId: number) {
 
   function loadLeague() {
     return leaguePromise ??= (async () => {
-      const leagueUrl = fotmobUrl('/api/data/leagues', { id: String(leagueId) });
-      const body = leagueUrl && Number.isInteger(leagueId) ? await fotmobGet(leagueUrl, `league ${leagueId}`) : null;
-      if (!body) return null;
-      const league = parseLeague(body);
-      if (!league) console.error(`FotMob league ${leagueId} had no table.`);
-      return league;
+      try {
+        const leagueUrl = fotmobUrl('/api/data/leagues', { id: String(leagueId) });
+        const body = leagueUrl && Number.isInteger(leagueId) ? await fotmobGet(leagueUrl, `league ${leagueId}`) : null;
+        if (!body) return null;
+        const league = parseLeague(body);
+        if (!league) console.error(`FotMob league ${leagueId} had no table.`);
+        return league;
+      } catch (error) {
+        rethrowIfStopped(error);
+        console.error(`FotMob league ${leagueId} could not be read.`);
+        return null;
+      }
     })();
   }
 
@@ -345,21 +364,43 @@ export function createFotmob(leagueId: number) {
     const pending = matches.get(id);
     if (pending) return pending;
     const next = (async () => {
-      if (!/^\d+$/.test(id)) return null;
-      const matchUrl = fotmobUrl('/api/data/matchDetails', { matchId: id });
-      const body = matchUrl ? await fotmobGet(matchUrl, `match ${id}`) : null;
-      return body ? parseMatch(body) : null;
+      try {
+        if (!/^\d+$/.test(id)) return null;
+        const matchUrl = fotmobUrl('/api/data/matchDetails', { matchId: id });
+        const body = matchUrl ? await fotmobGet(matchUrl, `match ${id}`) : null;
+        return body ? parseMatch(body) : null;
+      } catch (error) {
+        rethrowIfStopped(error);
+        console.error(`FotMob match ${id} could not be read.`);
+        return null;
+      }
     })();
     matches.set(id, next);
     return next;
   }
 
   async function enrich(leg: EvidenceLeg, getBrief: (leg: EvidenceLeg) => Promise<GameBrief>): Promise<GameBrief> {
-    const [brief, league] = await Promise.all([getBrief(leg), loadLeague()]);
+    const [briefResult, leagueResult] = await Promise.allSettled([getBrief(leg), loadLeague()]);
+    // An ESPN failure still propagates; only the FotMob side falls back to
+    // the plain ESPN brief, so a FotMob shape change cannot kill the league (E12).
+    if (briefResult.status === 'rejected') throw briefResult.reason;
+    const brief = briefResult.value;
+    if (leagueResult.status === 'rejected') {
+      rethrowIfStopped(leagueResult.reason);
+      console.error('FotMob enrichment failed; using the ESPN brief.');
+      return brief;
+    }
+    const league = leagueResult.value;
     if (!league) return brief;
-    const fixture = pickFixture(league, leg.team, leg.opponent, leg.commence);
-    const absences = fixture ? await loadMatch(fixture.id) : null;
-    return applyFotmob(brief, leg, league, absences);
+    try {
+      const fixture = pickFixture(league, leg.team, leg.opponent, leg.commence);
+      const absences = fixture ? await loadMatch(fixture.id) : null;
+      return applyFotmob(brief, leg, league, absences);
+    } catch (error) {
+      rethrowIfStopped(error);
+      console.error('FotMob enrichment failed; using the ESPN brief.');
+      return brief;
+    }
   }
 
   return { enrich };

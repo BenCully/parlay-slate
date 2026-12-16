@@ -70,6 +70,17 @@ describe('fadeRise and fadeOut', () => {
     expect(fadeOut(el, 'reduced')).toBeNull();
   });
 
+  it('returns null and creates no animation when paused', () => {
+    const el = document.createElement('div');
+    const tracked = installAnimate(el);
+    expect(fadeRise(el, 'full', 40, true)).toBeNull();
+    expect(fadeRise(el, 'reduced', 40, true)).toBeNull();
+    expect(fadeOut(el, 'full', true)).toBeNull();
+    expect(fadeOut(el, 'reduced', true)).toBeNull();
+    expect(tracked.calls).toHaveLength(0);
+    expect(tracked.animations).toHaveLength(0);
+  });
+
   it('rises 8px in full mode and fades opacity only in reduced mode', () => {
     const full = document.createElement('div');
     const fullTrack = installAnimate(full);
@@ -175,6 +186,19 @@ describe('staggerIn', () => {
     const elements = [withoutAnimate(), withoutAnimate(), withoutAnimate()];
     expect(() => staggerIn(elements, 'full')).not.toThrow();
     expect(() => staggerIn([], 'reduced')).not.toThrow();
+  });
+
+  it('creates no animations when paused', () => {
+    const fullElements = Array.from({ length: 10 }, () => document.createElement('div'));
+    const fullTracks = fullElements.map((el) => installAnimate(el));
+    staggerIn(fullElements, 'full', true);
+    expect(fullTracks.map((track) => track.calls.length)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    expect(fullTracks.flatMap((track) => track.animations)).toHaveLength(0);
+
+    const reducedElements = Array.from({ length: 3 }, () => document.createElement('div'));
+    const reducedTracks = reducedElements.map((el) => installAnimate(el));
+    staggerIn(reducedElements, 'reduced', true);
+    expect(reducedTracks.map((track) => track.calls.length)).toEqual([0, 0, 0]);
   });
 });
 

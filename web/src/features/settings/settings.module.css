@@ -14,3 +14,28 @@ p.intro { margin: 0 0 16px; }
 .checks { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
 .pauseRow { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .pauseRow p { flex: 1 1 220px; min-width: 0; }
+.control { display: grid; gap: 6px; min-width: 0; }
+.controlLabel { margin: 0; color: var(--muted); font-size: 13px; font-weight: 650; }
+.timePreview { margin: 0; color: var(--muted); font-size: 14px; }
+.timePreview time { color: var(--text); font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.previewRow { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.motionPreview {
+  flex: 1 1 200px;
+  min-width: 0;
+  min-height: 56px;
+  border-radius: 12px;
+}
+.diagnostics {
+  display: grid;
+  grid-template-columns: minmax(140px, max-content) minmax(0, 1fr);
+  gap: 8px 16px;
+  margin: 8px 0 0;
+}
+.diagnostics dt { color: var(--muted); font-size: 13px; font-weight: 650; }
+.diagnostics dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.monoId { font-family: var(--mono); font-size: 13px; }
+.modelList { margin: 0; padding-left: 18px; }
+@media (max-width: 479px) {
+  .diagnostics { grid-template-columns: minmax(0, 1fr); gap: 2px 0; }
+  .diagnostics dd { margin-bottom: 8px; }
+}
