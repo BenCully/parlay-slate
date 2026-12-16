@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, cleanup } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LegacyRowDto, SlateDto } from '../../../shared/contracts.js';
 import { MotionProvider } from '../motion/preferences';
@@ -15,8 +16,8 @@ import {
   savedClock,
   ticketKickoff,
 } from './format';
-import { DecisionList } from './slate/DecisionList';
 import { SlateView } from './SlateView';
+import { DecisionList } from './slate/DecisionList';
 
 function slate(): SlateDto {
   const games = Array.from({ length: 44 }, (_, index) => ({
@@ -284,21 +285,23 @@ function Harness() {
   const [action, setAction] = useState('');
   const [view, setView] = useState('games');
   return (
-    <MotionProvider>
-      <SlateView
-        slate={smallSlate()}
-        sport="Football"
-        league="NFL"
-        view={view}
-        query={query}
-        action={action}
-        onSport={() => {}}
-        onLeague={() => {}}
-        onView={setView}
-        onQuery={setQuery}
-        onAction={setAction}
-      />
-    </MotionProvider>
+    <MemoryRouter>
+      <MotionProvider>
+        <SlateView
+          slate={smallSlate()}
+          sport="Football"
+          league="NFL"
+          view={view}
+          query={query}
+          action={action}
+          onSport={() => {}}
+          onLeague={() => {}}
+          onView={setView}
+          onQuery={setQuery}
+          onAction={setAction}
+        />
+      </MotionProvider>
+    </MemoryRouter>
   );
 }
 
@@ -600,12 +603,14 @@ describe('slate filters', () => {
     render(<Harness />);
     await screen.findByText('9 shown');
     await user.click(screen.getByRole('tab', { name: 'Props' }));
-    expect(await screen.findByText('NFL has nothing on Props.')).toBeTruthy();
+    expect(await screen.findByText('NFL has no Props in this run.')).toBeTruthy();
   });
 
-  it('names each grouped games row by selection, market, and action, not the kickoff or the price', async () => {
+  it('names each grouped games row by selection, market, price, action, and meter summary, not the kickoff', async () => {
     render(<Harness />);
-    const row = await screen.findByRole('button', { name: /^Team 1 moneyline Pass 0\.40$/ });
+    const row = await screen.findByRole('button', {
+      name: 'Team 1 moneyline -150 · FanDuel Pass Price chance 60 percent. Check 0.91. Rank score 0.80.',
+    });
     expect(row.textContent).not.toContain('Sun Nov 22, 1:00 PM');
     expect(row.textContent).toContain('-150');
     // The kickoff moved to the matchup group header above the rows.

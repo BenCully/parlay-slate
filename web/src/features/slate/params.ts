@@ -45,6 +45,39 @@ export function smartSelection(slate: Pick<SlateDto, 'sports'>): SmartSelection 
   return pick(firstSport?.label ?? '', firstSport?.leagues[0]?.label ?? '');
 }
 
+export type TakeTicketCounts = { takes: number; tickets: number };
+
+/** Structured Take rows and tickets on one league board. Legacy rows never count. */
+export function leagueTakeTicketCounts(league: SportList[number]['leagues'][number] | undefined): TakeTicketCounts {
+  if (!league) return { takes: 0, tickets: 0 };
+  return {
+    takes: league.games.rows.filter((row) => !row.legacy && row.action === 'take').length,
+    tickets: league.games.tickets.length,
+  };
+}
+
+/** Structured Take rows and tickets across every league of one sport. */
+export function sportTakeTicketCounts(sport: SportList[number] | undefined): TakeTicketCounts {
+  if (!sport) return { takes: 0, tickets: 0 };
+  return sport.leagues.reduce<TakeTicketCounts>(
+    (total, league) => {
+      const counts = leagueTakeTicketCounts(league);
+      total.takes += counts.takes;
+      total.tickets += counts.tickets;
+      return total;
+    },
+    { takes: 0, tickets: 0 },
+  );
+}
+
+/** Tab suffix such as ` · 1 take · 2 tickets`; empty when the board has neither. */
+export function takeTicketSuffix({ takes, tickets }: TakeTicketCounts): string {
+  const parts: string[] = [];
+  if (takes > 0) parts.push(`${takes} ${takes === 1 ? 'take' : 'takes'}`);
+  if (tickets > 0) parts.push(`${tickets} ${tickets === 1 ? 'ticket' : 'tickets'}`);
+  return parts.length ? ` · ${parts.join(' · ')}` : '';
+}
+
 /**
  * Per-field landing resolution for a run page. Each URL param wins only its
  * own field; the stored view for this run (already runId-checked by the

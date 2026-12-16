@@ -1,9 +1,7 @@
 .summary {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
-  grid-template-areas:
-    "title aside"
-    "meta meta";
+  grid-template-areas: "title aside";
   gap: var(--space-3) 20px;
   align-items: start;
   margin-bottom: var(--space-4);
@@ -47,24 +45,6 @@
 
 .sportName { display: block; margin-top: 2px; }
 
-.phoneMeta { display: none; margin: var(--space-2) 0 0; color: var(--muted); font-size: var(--fs-label); }
-.phoneBit { white-space: nowrap; }
-
-.meta {
-  grid-area: meta;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-2) var(--space-4);
-  min-width: 0;
-  margin: 0;
-  padding: var(--space-3);
-  border-radius: var(--radius-panel);
-}
-
-.meta div { display: grid; gap: 2px; min-width: 0; }
-.meta dt { color: var(--faint); font-size: var(--fs-caption); }
-.meta dd { margin: 0; font-size: var(--fs-body); overflow-wrap: anywhere; white-space: normal; }
-
 .counts {
   display: flex;
   flex-wrap: wrap;
@@ -85,8 +65,11 @@
   white-space: nowrap;
 }
 
-/* The chip is a button so it can set the action filter. It keeps the pill
-   look and shows the pressed state with the same tint the filters use. */
+/* Action filters are Chip components; the Tickets jump keeps this pill button. */
+.countFilter { padding: 0; }
+
+.countPlain { color: var(--muted); }
+
 .countChip {
   display: flex;
   align-items: center;
@@ -101,10 +84,6 @@
   font: inherit;
   white-space: nowrap;
   cursor: pointer;
-}
-
-.countChip[aria-pressed='true'] {
-  background: color-mix(in oklab, var(--accent, #7ce3c8) 18%, transparent);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -187,6 +166,18 @@
 
 @media (prefers-reduced-motion: reduce) {
   :global(:root:not([data-motion='full'])) .boardBand { animation: none; }
+}
+
+/* Absent sports stay clickable (URL may name them) but read as not in this run. */
+.sportAbsent { opacity: 0.6; }
+
+.tabCount,
+.tabAbsentNote {
+  margin-left: var(--space-1);
+  color: var(--muted);
+  font-size: var(--fs-caption);
+  font-weight: 400;
+  white-space: nowrap;
 }
 
 .leagueLabel {
@@ -421,8 +412,8 @@
 
 .gates { min-width: 0; }
 .meters { display: grid; gap: 3px; min-width: 0; }
-.meter { display: flex; align-items: center; gap: var(--space-06); min-width: 0; font-size: 11px; line-height: 1.3; }
-.meterLabel { flex: 0 0 54px; color: var(--faint); font-size: 10px; font-weight: var(--fw); letter-spacing: 0.02em; }
+.meter { display: flex; align-items: center; gap: var(--space-06); min-width: 0; font-size: var(--fs-caption); line-height: 1.3; }
+.meterLabel { flex: 0 0 84px; color: var(--muted); font-size: var(--fs-caption); font-weight: var(--fw); letter-spacing: 0.02em; }
 .meterBar {
   position: relative;
   flex: 1 1 auto;
@@ -441,14 +432,38 @@
   position: absolute;
   top: -2px;
   bottom: -2px;
-  width: 2px;
-  margin-left: -1px;
+  width: 3px;
+  margin-left: -1.5px;
   border-radius: 1px;
   background: var(--text);
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4);
 }
 .meterValue { flex: 0 0 auto; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.meterGate { color: var(--faint); }
+.meterGate { color: var(--muted); }
+.meterLegend {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-caption);
+}
+.flipNote {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-caption);
+  overflow-wrap: break-word;
+}
+.technicalDetails summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-min);
+  cursor: pointer;
+}
+.altTable caption {
+  padding: var(--space-2) 0;
+  color: var(--muted);
+  font-size: var(--fs-caption);
+  font-weight: var(--fw);
+  text-align: left;
+}
 
 .detail { display: grid; gap: var(--space-10); min-width: 0; }
 .headMeta {
@@ -495,16 +510,6 @@
    negative margin only cancels the grid gap, so at rest the fade band sits
    below the last line instead of darkening it. */
 .detailFade { position: relative; display: grid; gap: var(--space-14); min-width: 0; }
-.detailFade::after {
-  content: "";
-  position: sticky;
-  bottom: 0;
-  display: block;
-  height: 36px;
-  margin-top: -var(--space-14);
-  pointer-events: none;
-  background: linear-gradient(to top, rgba(11, 15, 20, 0.92), transparent);
-}
 
 .detailSection { display: grid; gap: var(--space-2); min-width: 0; }
 .sectionTitle {
@@ -559,18 +564,6 @@
 .altBest td { color: var(--text); }
 .bestMark { margin-left: var(--space-06); color: var(--faint); font-size: 11px; font-weight: var(--fw); letter-spacing: 0.04em; text-transform: uppercase; }
 
-.server { margin: var(--space-4) 0 0; color: var(--faint); font-size: var(--fs-caption); }
-
-@media (min-width: 1200px) {
-  .meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-2) 20px;
-  }
-  .meta div { display: flex; gap: var(--space-06); align-items: baseline; }
-}
-
 @media (max-height: 799px) and (min-width: 900px) {
   .board { display: flex; flex-direction: column; }
   .notice { order: 8; }
@@ -581,21 +574,13 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
       "title"
-      "aside"
-      "meta";
+      "aside";
   }
   .summaryAside { align-items: stretch; }
   .summaryAside .counts,
   .summaryAside .tools { justify-content: flex-start; }
   .board { display: flex; flex-direction: column; }
   .notice { order: 8; }
-  .meta { display: none; }
-  .phoneMeta {
-    display: flex;
-    flex-wrap: wrap;
-    column-gap: 0.4em;
-    row-gap: 2px;
-  }
   .title { font-size: 26px; }
 }
 
@@ -605,8 +590,19 @@
 }
 
 @media (max-width: 720px) {
+  .summaryAside .tools {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+  }
   .summaryAside .tools :global(a),
-  .summaryAside .tools :global(button) { width: 100%; }
+  .summaryAside .tools :global(button) {
+    width: auto;
+    flex: 0 1 auto;
+    min-width: 0;
+    padding-inline: var(--space-10);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 
 @media (max-width: 720px), (max-height: 500px) {

@@ -1,5 +1,5 @@
 import type { AnalyzedLegDto, ResolvedLegDto } from '../../../../shared/contracts.js';
-import { formatPercent, type SlipQuote } from '../../../../shared/parlay-math.js';
+import type { SlipQuote } from '../../../../shared/parlay-math.js';
 import type { BadgeTone } from '../../components/Badge';
 
 export type Leg = ResolvedLegDto | AnalyzedLegDto;
@@ -8,6 +8,10 @@ export type Leg = ResolvedLegDto | AnalyzedLegDto;
 // restores them. Cleared when analysis saves them, when the slip is deleted, and
 // when the same link is loaded afresh.
 export const editDrafts = new Map<string, { legs: Leg[]; checked: Record<string, boolean> }>();
+
+// Unsaved paste-box text by route slip id ('' on the bare paste route), for the
+// same reason: leaving and returning in this tab must not eat a typed link.
+export const pasteDrafts = new Map<string, string>();
 
 export const TONE: Record<string, BadgeTone> = {
   take: 'take',
@@ -35,14 +39,18 @@ export function priced(leg: Leg) {
   return leg.status === 'resolved' && leg.effectiveAmericanPrice != null;
 }
 
+/** Short names for the fields `ready()` still lacks, in `ready()` order. */
+export function missingLegFields(leg: Leg) {
+  const missing: string[] = [];
+  if (leg.effectiveAmericanPrice == null) missing.push('price');
+  if (leg.market === 'other') missing.push('market');
+  if (!leg.selectionLabel) missing.push('selection');
+  if (!leg.league) missing.push('league');
+  return missing;
+}
+
 export function ready(leg: Leg) {
-  return (
-    leg.status !== 'needs-edit' &&
-    leg.effectiveAmericanPrice != null &&
-    leg.market !== 'other' &&
-    Boolean(leg.selectionLabel) &&
-    Boolean(leg.league)
-  );
+  return leg.status !== 'needs-edit' && missingLegFields(leg).length === 0;
 }
 
 export async function readClipboard() {
@@ -52,8 +60,8 @@ export async function readClipboard() {
 
 export function previewHeadline(quote: SlipQuote) {
   if (quote.fairCombinedWinProb == null) return 'The link did not include a readable line.';
-  const one = quote.oneInN == null ? '' : ` (~1 in ${quote.oneInN})`;
-  return `${formatPercent(quote.fairCombinedWinProb)} fair chance${one}.`;
+  if (quote.oneInN == null) return 'The link did not include a readable line.';
+  return `(~1 in ${quote.oneInN} to hit)`;
 }
 
 function composed(leg: Leg) {

@@ -57,6 +57,7 @@
 
 .leg.legStatic { cursor: default; border-style: dashed; }
 .leg.legStatic:hover { transform: none; }
+.leg.legStatic:hover::before { opacity: 0; }
 
 .legStaticNote { color: var(--muted); font-size: var(--fs-caption); }
 .num { color: var(--faint); font-size: var(--fs-caption); }

@@ -142,7 +142,7 @@ export function TicketPanel({
                         {content}
                       </button>
                     ) : (
-                      <div className={`${styles.leg} ${styles.legStatic}`} data-glass="">
+                      <div className={`${styles.leg} ${styles.legStatic}`} data-glass="still">
                         {content}
                         {decisionId ? null : <span className={styles.legStaticNote}>No detailed pick recorded</span>}
                       </div>
@@ -152,16 +152,8 @@ export function TicketPanel({
               })}
             </ol>
           )}
-          <p>
-            {selected.marketProduct == null
-              ? 'Market product was not recorded.'
-              : `Market product ${(selected.marketProduct * 100).toFixed(1)}%. Not a calibrated hit probability.`}
-          </p>
-          <p>
-            {selected.decimalProduct == null
-              ? 'Decimal product was not recorded.'
-              : `Quoted decimal product ${selected.decimalProduct.toFixed(2)}x. Not a sportsbook parlay price.`}
-          </p>
+          <p>{combinedChanceLine(selected.marketProduct) ?? 'Market product was not recorded.'}</p>
+          <p>{stakeLine(selected.decimalProduct) ?? 'Decimal product was not recorded.'}</p>
           {selected.assumptions.map((line) => (
             <p key={line}>{line}</p>
           ))}
@@ -174,9 +166,23 @@ export function TicketPanel({
   );
 }
 
+/** SLATE-04 verbatim card/copy lines, shared so the two cannot diverge. */
+function combinedChanceLine(marketProduct: number | null): string | null {
+  return marketProduct == null
+    ? null
+    : `Combined chance from the prices: ${Math.round(marketProduct * 100)}%. This is not the model's win chance.`;
+}
+
+function stakeLine(decimalProduct: number | null): string | null {
+  return decimalProduct == null
+    ? null
+    : `At these prices you'd get about ${decimalProduct.toFixed(2)}× your stake if every leg wins. Your book's parlay price may differ.`;
+}
+
 /**
  * Share text for one ticket (SLATE-06): summary, one line per leg, the
- * combined chance from the posted prices, assumptions, then the comment.
+ * combined chance from the posted prices, the stake line at those prices,
+ * assumptions, then the comment.
  * Legacy tickets recorded no legs, so their copy stays summary +
  * assumptions + comment — no legs are invented. The DTO leg carries priceText only
  * (shared/contracts.ts TicketSchema); there is no numeric price to fall
@@ -195,11 +201,10 @@ function ticketCopyText(ticket: TicketDto): string {
     const tail = [leg.book, ticketKickoff(leg)].filter(Boolean).join(' · ');
     lines.push(`Leg ${index + 1}: ${tail ? `${lead} · ${tail}` : lead}`);
   });
-  if (ticket.marketProduct != null) {
-    lines.push(
-      `Combined chance from the prices: ${Math.round(ticket.marketProduct * 100)}%. This is not the model's win chance.`,
-    );
-  }
+  const combined = combinedChanceLine(ticket.marketProduct);
+  if (combined) lines.push(combined);
+  const stake = stakeLine(ticket.decimalProduct);
+  if (stake) lines.push(stake);
   lines.push(...ticket.assumptions);
   if (ticket.comment) lines.push(ticket.comment);
   return lines.join('\n');

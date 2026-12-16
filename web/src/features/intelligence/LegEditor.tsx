@@ -6,7 +6,7 @@ import { Button } from '../../components/Button';
 import { Meter } from '../slate/meters';
 import styles from './intelligence.module.css';
 
-import { applyLeg, isAnalyzed, type Leg, MARKETS, pricePatch, TONE } from './leg-model';
+import { applyLeg, isAnalyzed, type Leg, MARKETS, missingLegFields, pricePatch, TONE } from './leg-model';
 
 export function LegCard({
   leg,
@@ -32,18 +32,20 @@ export function LegCard({
   const weakest = activeLegCount > 1 && weakestLegId != null && leg.legId === weakestLegId;
   const evidenceStrength = isAnalyzed(leg) ? leg.evidenceStrength : null;
   const fairPct = leg.fairWinProb == null ? null : Math.round(Math.min(1, Math.max(0, leg.fairWinProb)) * 100);
+  const missing = missingLegFields(leg);
   const title = leg.league ? `Leg ${index + 1} · ${leg.league}` : `Leg ${index + 1}`;
   const who = leg.player || leg.team || leg.selectionLabel;
   const line = leg.point == null ? '' : ` ${leg.point > 0 && leg.market === 'spread' ? '+' : ''}${leg.point}`;
   return (
-    <article
-      className={`${styles.leg} ${checked ? '' : styles.dim} ${weakest ? styles.legWeakest : ''}`}
-      data-glass=""
-      data-status={leg.status}
-    >
+    <article className={`${styles.leg} ${weakest ? styles.legWeakest : ''}`} data-glass="" data-status={leg.status}>
       <div className={styles.legTop}>
         <label className={styles.check}>
-          <input type="checkbox" checked={checked} onChange={(event) => onChecked(event.target.checked)} />
+          <input
+            type="checkbox"
+            aria-label={`Include leg ${index + 1}: ${leg.selectionLabel}`}
+            checked={checked}
+            onChange={(event) => onChecked(event.target.checked)}
+          />
           <span>{title}</span>
         </label>
         <span className={styles.badges}>
@@ -52,13 +54,19 @@ export function LegCard({
           {analyzed ? <Badge tone={TONE[leg.grade] ?? 'neutral'}>{leg.gradeLabel}</Badge> : null}
           {evidenceStrength ? <Badge tone="neutral">Evidence: {evidenceStrength}</Badge> : null}
           {leg.status !== 'resolved' ? (
-            <Badge tone="call">{leg.status === 'expired' ? 'Expired' : 'Needs edit'}</Badge>
+            <Badge tone="call">
+              {leg.status === 'expired'
+                ? 'Expired'
+                : missing.length
+                  ? `Needs edit: ${missing.join(', ')}`
+                  : 'Needs edit'}
+            </Badge>
           ) : null}
         </span>
       </div>
       {leg.status === 'resolved' ? (
         <>
-          <p className={styles.pick}>
+          <p className={`${styles.pick} ${checked ? '' : styles.dim}`}>
             {who}
             {leg.market !== 'other' ? ` · ${leg.market}${line}` : ''}
             {leg.effectiveAmericanPrice != null ? ` · ${formatAmerican(leg.effectiveAmericanPrice)}` : ''}
@@ -100,7 +108,9 @@ export function LegCard({
         <Editor leg={leg} index={index} onChange={onChange} />
       ) : (
         <details className={styles.details}>
-          <summary>Edit leg</summary>
+          <summary className={styles.editSummary} data-glass="">
+            Edit leg
+          </summary>
           <Editor leg={leg} index={index} onChange={onChange} />
         </details>
       )}
@@ -151,7 +161,7 @@ function LineField({ leg, index, onChange }: { leg: Leg; index: number; onChange
   };
   return (
     <label>
-      Line
+      Line (spread/total points, blank for moneyline)
       <input
         data-glass="sunken"
         aria-label={`Leg ${index + 1} line`}
@@ -166,6 +176,10 @@ function Editor({ leg, index, onChange }: { leg: Leg; index: number; onChange: (
   const set = (partial: Partial<Leg>, label = true) => onChange(applyLeg(leg, partial, label));
   return (
     <div className={styles.editor}>
+      <p className={`${styles.wide} ${styles.editorIntro}`}>
+        Required fields are marked *. Changes update the payout preview immediately and are kept on this device until
+        you analyze, delete, or load the slip again.
+      </p>
       <label>
         Sport
         <input
@@ -176,7 +190,7 @@ function Editor({ leg, index, onChange }: { leg: Leg; index: number; onChange: (
         />
       </label>
       <label>
-        League
+        League *
         <input
           data-glass="sunken"
           aria-label={`Leg ${index + 1} league`}
@@ -185,7 +199,7 @@ function Editor({ leg, index, onChange }: { leg: Leg; index: number; onChange: (
         />
       </label>
       <label>
-        Away
+        Away team
         <input
           data-glass="sunken"
           aria-label={`Leg ${index + 1} away`}
@@ -194,7 +208,7 @@ function Editor({ leg, index, onChange }: { leg: Leg; index: number; onChange: (
         />
       </label>
       <label>
-        Home
+        Home team
         <input
           data-glass="sunken"
           aria-label={`Leg ${index + 1} home`}
@@ -212,7 +226,7 @@ function Editor({ leg, index, onChange }: { leg: Leg; index: number; onChange: (
         />
       </label>
       <label>
-        Market
+        Market *
         <select
           data-glass="sunken"
           aria-label={`Leg ${index + 1} market`}
@@ -237,7 +251,7 @@ function Editor({ leg, index, onChange }: { leg: Leg; index: number; onChange: (
       </label>
       <LineField leg={leg} index={index} onChange={onChange} />
       <label>
-        American price
+        American price (e.g. -150 or +130) *
         <input
           data-glass="sunken"
           aria-label={`Leg ${index + 1} price`}
@@ -246,7 +260,7 @@ function Editor({ leg, index, onChange }: { leg: Leg; index: number; onChange: (
         />
       </label>
       <label>
-        Kickoff
+        Kickoff (Eastern)
         <input
           data-glass="sunken"
           aria-label={`Leg ${index + 1} kickoff`}
@@ -260,7 +274,7 @@ function Editor({ leg, index, onChange }: { leg: Leg; index: number; onChange: (
         />
       </label>
       <label className={styles.wide}>
-        Selection
+        Shown as (selection text) *
         <input
           data-glass="sunken"
           aria-label={`Leg ${index + 1} selection`}

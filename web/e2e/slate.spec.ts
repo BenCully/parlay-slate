@@ -10,7 +10,7 @@ test('walk a structured slate, and post nothing', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(RUN);
   await expect(page.getByRole('heading', { level: 1, name: /Slate/ })).toBeVisible();
-  await expect(page.getByText('Take 0.91').first()).toBeVisible();
+  await expect(page.getByText('Take', { exact: true }).first()).toBeVisible();
   await expect(page).toHaveTitle('Run e0e2e0 · Parlay Slate');
   await expect(page.getByRole('link', { name: 'All runs' })).toBeVisible();
 

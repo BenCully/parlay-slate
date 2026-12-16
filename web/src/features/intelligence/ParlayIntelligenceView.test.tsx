@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CapabilitiesDto, ParlayAnalysisDto, ParlaySlipDto } from '../../../../shared/contracts.js';
 import styles from './intelligence.module.css';
+import { editDrafts, pasteDrafts } from './leg-model';
 import { ParlayIntelligencePage } from './ParlayIntelligenceView';
 
 const api = vi.hoisted(() => ({
@@ -197,6 +198,8 @@ function renderPage(initial = '/parlay-intelligence') {
 
 afterEach(() => {
   cleanup();
+  editDrafts.clear();
+  pasteDrafts.clear();
   api.bootstrap.mockReset();
   api.resolveParlayLink.mockReset();
   api.analyzeParlaySlip.mockReset();
@@ -214,6 +217,15 @@ describe('Parlay intelligence', () => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { readText } });
     renderPage();
     expect(await screen.findByRole('heading', { name: 'Parlay intelligence' })).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Paste a share link from DraftKings, Hard Rock Bet, BetMGM, or FanDuel. Previewing the slip is free. Analyzing uses the model you pick below and may use its tokens.',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('Tip: you can paste a book link anywhere on this page — it will fill this box and open it.'),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText('Search slips')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Paste' }));
     expect(readText).toHaveBeenCalled();
     expect((screen.getByLabelText('Share link') as HTMLTextAreaElement).value).toBe(
@@ -245,15 +257,15 @@ describe('Parlay intelligence', () => {
     expect(screen.getAllByText(/Chicago Bulls/).length).toBeGreaterThan(0);
     expect(api.analyzeParlaySlip).not.toHaveBeenCalled();
     expect(screen.getByLabelText('Extracted slip').textContent).toMatch(/12\.5%/);
-    await user.click(screen.getByRole('checkbox', { name: /Leg 2/ }));
+    await user.click(screen.getByRole('checkbox', { name: /leg 2/i }));
     expect(screen.getByLabelText('Extracted slip').textContent).toMatch(/50\.0%/);
     await user.click(screen.getByRole('button', { name: 'Analyze parlay' }));
     expect(await screen.findByText(/Good pick —/)).toBeTruthy();
     expect(screen.queryByText(/Risky leg —/)).toBeNull();
     // The excluded leg stays on the slip, still unchecked.
     expect(screen.getAllByText(/Chicago Bulls/).length).toBeGreaterThan(0);
-    expect(screen.getByRole('checkbox', { name: /Leg 2/ })).toBeTruthy();
-    expect((screen.getByRole('checkbox', { name: /Leg 2/ }) as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByRole('checkbox', { name: /leg 2/i })).toBeTruthy();
+    expect((screen.getByRole('checkbox', { name: /leg 2/i }) as HTMLInputElement).checked).toBe(false);
     expect(api.analyzeParlaySlip).toHaveBeenCalledTimes(1);
     const posted = api.analyzeParlaySlip.mock.calls[0]?.[0] as {
       slipId: string;
@@ -272,12 +284,12 @@ describe('Parlay intelligence', () => {
     api.listParlaySlips.mockResolvedValue({ slips: [] });
     api.getParlaySlip.mockResolvedValue({ slip, analysis: null });
     const queryClient = renderPage(`/parlay-intelligence/${slip.slipId}`);
-    expect(await screen.findByRole('checkbox', { name: /Leg 2/ })).toBeTruthy();
-    await user.click(screen.getByRole('checkbox', { name: /Leg 2/ }));
-    expect((screen.getByRole('checkbox', { name: /Leg 2/ }) as HTMLInputElement).checked).toBe(false);
+    expect(await screen.findByRole('checkbox', { name: /leg 2/i })).toBeTruthy();
+    await user.click(screen.getByRole('checkbox', { name: /leg 2/i }));
+    expect((screen.getByRole('checkbox', { name: /leg 2/i }) as HTMLInputElement).checked).toBe(false);
     await queryClient.refetchQueries({ queryKey: ['parlay-slip', slip.slipId] });
-    expect((screen.getByRole('checkbox', { name: /Leg 2/ }) as HTMLInputElement).checked).toBe(false);
-    expect(screen.getByRole('checkbox', { name: /Leg 2/ })).toBeTruthy();
+    expect((screen.getByRole('checkbox', { name: /leg 2/i }) as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByRole('checkbox', { name: /leg 2/i })).toBeTruthy();
   });
 
   it('follows a Side edit onto the other club in the posted leg', async () => {
@@ -287,7 +299,7 @@ describe('Parlay intelligence', () => {
     api.getParlaySlip.mockResolvedValue({ slip, analysis: null });
     api.analyzeParlaySlip.mockResolvedValue(analysis);
     renderPage(`/parlay-intelligence/${slip.slipId}`);
-    expect(await screen.findByRole('checkbox', { name: /Leg 2/ })).toBeTruthy();
+    expect(await screen.findByRole('checkbox', { name: /leg 2/i })).toBeTruthy();
     await user.click(screen.getAllByText('Edit leg')[1]!);
     const side = screen.getByLabelText('Leg 2 side') as HTMLInputElement;
     expect(side.value).toBe('Chicago Bulls');
@@ -309,8 +321,19 @@ describe('Parlay intelligence', () => {
     api.listParlaySlips.mockResolvedValue({ slips: [] });
     api.getParlaySlip.mockResolvedValue({ slip, analysis: null });
     renderPage(`/parlay-intelligence/${slip.slipId}`);
-    expect(await screen.findByRole('checkbox', { name: /Leg 1/ })).toBeTruthy();
+    expect(await screen.findByRole('checkbox', { name: /leg 1/i })).toBeTruthy();
     await user.click(screen.getAllByText('Edit leg')[0]!);
+    expect(
+      screen.getAllByText(
+        'Required fields are marked *. Changes update the payout preview immediately and are kept on this device until you analyze, delete, or load the slip again.',
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getAllByText('Away team').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Home team').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('American price (e.g. -150 or +130) *').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Line (spread/total points, blank for moneyline)').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Kickoff (Eastern)').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Shown as (selection text) *').length).toBeGreaterThan(0);
     const line = screen.getByLabelText('Leg 1 line') as HTMLInputElement;
     expect(line.value).toBe('-3.5');
     await user.clear(line);
@@ -327,12 +350,12 @@ describe('Parlay intelligence', () => {
     api.getParlaySlip.mockResolvedValueOnce({ slip, analysis: null });
     api.getParlaySlip.mockRejectedValueOnce(new Error('That slip is not saved on this machine.'));
     const first = renderPage(`/parlay-intelligence/${slip.slipId}`);
-    expect(await screen.findByRole('checkbox', { name: /Leg 2/ })).toBeTruthy();
+    expect(await screen.findByRole('checkbox', { name: /leg 2/i })).toBeTruthy();
     first.unmount();
     cleanup();
     renderPage('/parlay-intelligence/slip_ffff000011112222');
     await screen.findByRole('heading', { name: 'Parlay intelligence' });
-    expect(screen.queryByRole('checkbox', { name: /Leg 1/ })).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: /leg 1/i })).toBeNull();
     // No slip is loaded, so Analyze is not offered and the previous slip is never posted.
     expect(screen.queryByRole('button', { name: /Analyze parlay/ })).toBeNull();
     expect(api.analyzeParlaySlip).not.toHaveBeenCalled();
@@ -377,11 +400,20 @@ describe('Parlay intelligence', () => {
     await user.click(screen.getByRole('button', { name: 'Load slip' }));
     expect(await screen.findByText('0 of 4 selections came back from Hard Rock Bet.')).toBeTruthy();
     expect(screen.queryByText(/4-leg parlay/)).toBeNull();
+    expect(screen.getByRole('heading', { name: 'No priced legs yet' })).toBeTruthy();
     expect(screen.getByRole('button', { name: /complete each checked leg/ }).hasAttribute('disabled')).toBe(true);
-    expect(screen.getByText('Add a price to each checked leg before analyzing.')).toBeTruthy();
-    expect(screen.getByText('https://share.hardrock.bet/Pt0T/bet')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: /complete each checked leg/ }).getAttribute('aria-describedby'),
+    ).toContain('intel-ready-note');
+    expect(
+      screen.getByText('Complete each checked leg first: selection, market, league, and American price.'),
+    ).toBeTruthy();
+    const sourceLink = screen.getByRole('link', { name: 'https://share.hardrock.bet/Pt0T/bet' });
+    expect(sourceLink.getAttribute('href')).toBe('https://share.hardrock.bet/Pt0T/bet');
+    expect(sourceLink.getAttribute('title')).toBe('https://share.hardrock.bet/Pt0T/bet');
     expect(screen.queryByText('Leg 1')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Add leg' }));
+    expect(screen.getByText('Needs edit: price, market, league')).toBeTruthy();
     expect(screen.getByLabelText('Leg 1 away')).toBeTruthy();
     expect(screen.getByLabelText('Leg 1 home')).toBeTruthy();
     expect(screen.getByLabelText('Leg 1 player')).toBeTruthy();
@@ -486,9 +518,9 @@ describe('Parlay intelligence', () => {
     expect(screen.getByText('No slips match.')).toBeTruthy();
     await user.clear(screen.getByLabelText('Search slips'));
     await user.click(screen.getByRole('button', { name: 'Delete FanDuel 2 selections' }));
-    expect(screen.getByText('Delete this slip?')).toBeTruthy();
+    expect(screen.getByText('Delete this slip for good?')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByText('Delete this slip?')).toBeNull();
+    expect(screen.queryByText('Delete this slip for good?')).toBeNull();
     expect(screen.getByRole('link', { current: 'page' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Paste another link' }));
     await user.clear(screen.getByLabelText('Share link'));
@@ -528,12 +560,12 @@ describe('Parlay intelligence', () => {
     expect(screen.queryByText('That saved slip could not be opened.')).toBeNull();
   });
 
-  it('says a missing slip was deleted', async () => {
+  it('says a missing slip was not found', async () => {
     api.bootstrap.mockResolvedValue(caps);
     api.listParlaySlips.mockResolvedValue({ slips: [] });
     api.getParlaySlip.mockRejectedValue(Object.assign(new Error('missing'), { code: 'SLIP_NOT_FOUND', status: 404 }));
     renderPage(`/parlay-intelligence/${slip.slipId}`);
-    expect(await screen.findByText(/This slip was deleted/)).toBeTruthy();
+    expect(await screen.findByText(/That slip was not found/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Back to Parlay intelligence' }).getAttribute('href')).toBe(
       '/parlay-intelligence',
     );
@@ -644,14 +676,26 @@ describe('Parlay intelligence', () => {
     api.listParlaySlips.mockResolvedValue({ slips: [] });
     api.getParlaySlip.mockResolvedValue({ slip, analysis: null });
     renderPage(`/parlay-intelligence/${slip.slipId}`);
-    expect(await screen.findByRole('checkbox', { name: /Leg 2/ })).toBeTruthy();
+    expect(await screen.findByRole('checkbox', { name: /leg 2/i })).toBeTruthy();
     expect(screen.getAllByText('Weakest leg').length).toBe(1);
     expect(screen.getByText('Weakest leg').closest('article')?.className ?? '').toContain(styles.legWeakest);
     expect(screen.getByRole('meter', { name: 'Fair win chance 50%' }).getAttribute('aria-valuenow')).toBe('50');
     expect(screen.getByRole('meter', { name: 'Fair win chance 25%' }).getAttribute('aria-valuenow')).toBe('25');
     const summaryText = screen.getByLabelText('Extracted slip').textContent ?? '';
-    expect(summaryText).toMatch(/Hold/);
+    expect(summaryText).toMatch(/Break-even chance \(incl\. vig\)/);
+    expect(summaryText).toMatch(/Book edge \(hold\)/);
     expect(summaryText).toMatch(/5\.3%/);
+    expect(
+      screen
+        .getByText(/Book edge \(hold\)/)
+        .closest('span')
+        ?.getAttribute('title'),
+    ).toBe('What the book keeps on average, before your picks are graded');
+    expect(screen.getByRole('heading', { name: '2 checked legs' })).toBeTruthy();
+    expect(summaryText).toMatch(/saved from Hard Rock Bet/);
+    expect(summaryText).toMatch(/\(~1 in 8 to hit\)/);
+    expect(summaryText).not.toMatch(/Vig break-even/);
+    expect(screen.getByRole('checkbox', { name: 'Include leg 2: Chicago Bulls ML' })).toBeTruthy();
   });
 
   it('badges the evidence strength on analyzed legs', async () => {
@@ -659,7 +703,7 @@ describe('Parlay intelligence', () => {
     api.listParlaySlips.mockResolvedValue({ slips: [] });
     api.getParlaySlip.mockResolvedValue({ slip, analysis });
     renderPage(`/parlay-intelligence/${slip.slipId}`);
-    expect(await screen.findByRole('checkbox', { name: /Leg 2/ })).toBeTruthy();
+    expect(await screen.findByRole('checkbox', { name: /leg 2/i })).toBeTruthy();
     expect(screen.getAllByText('Evidence: strong').length).toBe(2);
   });
 
@@ -670,7 +714,7 @@ describe('Parlay intelligence', () => {
     api.getParlaySlip.mockResolvedValue({ slip, analysis: null });
     api.analyzeParlaySlip.mockRejectedValue(new Error('boom'));
     renderPage(`/parlay-intelligence/${slip.slipId}`);
-    expect(await screen.findByRole('checkbox', { name: /Leg 2/ })).toBeTruthy();
+    expect(await screen.findByRole('checkbox', { name: /leg 2/i })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Analyze parlay' }));
     expect((await screen.findByRole('alert')).textContent).toBe('The parlay was not analyzed.');
     expect(screen.queryByLabelText('Share link')).toBeNull();
@@ -682,9 +726,13 @@ describe('Parlay intelligence', () => {
     api.listParlaySlips.mockResolvedValue({ slips: [] });
     api.getParlaySlip.mockResolvedValue({ slip, analysis: null });
     renderPage(`/parlay-intelligence/${slip.slipId}`);
-    expect(await screen.findByRole('checkbox', { name: /Leg 2/ })).toBeTruthy();
+    expect(await screen.findByRole('checkbox', { name: /leg 2/i })).toBeTruthy();
     await user.selectOptions(screen.getByLabelText('Model'), 'tail-jev');
-    expect((screen.getByRole('button', { name: 'Analyze parlay' }) as HTMLButtonElement).disabled).toBe(true);
+    const analyze = screen.getByRole('button', {
+      name: 'Analyze parlay, Tail-Jev is not configured',
+    }) as HTMLButtonElement;
+    expect(analyze.disabled).toBe(true);
+    expect(analyze.getAttribute('aria-describedby')).toContain('intel-model-note');
     expect(screen.getByText(/Set AUTOJEV_URL in \.env before Tail-Jev can analyze\./)).toBeTruthy();
   });
 
@@ -722,7 +770,7 @@ describe('Parlay intelligence', () => {
     expect(area.value).toBe('');
   });
 
-  it('quiets the Delete buttons in Recent slips', async () => {
+  it('keeps the trigger Delete quiet and fills only the confirm Delete in Recent slips', async () => {
     const user = userEvent.setup();
     api.bootstrap.mockResolvedValue(caps);
     api.listParlaySlips.mockResolvedValue({
@@ -744,7 +792,8 @@ describe('Parlay intelligence', () => {
     const trigger = await screen.findByRole('button', { name: 'Delete Hard Rock Bet 1 leg' });
     expect(trigger.className).toContain(styles.deleteBtn);
     await user.click(trigger);
-    expect(screen.getByRole('button', { name: 'Delete' }).className).toContain(styles.deleteBtn);
+    expect(screen.getByText('Delete this slip for good?')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Delete' }).className).not.toContain(styles.deleteBtn);
     expect(screen.getByRole('button', { name: 'Cancel' }).className).toContain(styles.deleteBtn);
   });
 
@@ -755,16 +804,42 @@ describe('Parlay intelligence', () => {
     api.getParlaySlip.mockResolvedValue({ slip, analysis: null });
     api.analyzeParlaySlip.mockResolvedValue(analysis);
     renderPage(`/parlay-intelligence/${slip.slipId}`);
-    expect(await screen.findByRole('checkbox', { name: /Leg 2/ })).toBeTruthy();
-    await user.click(screen.getByRole('checkbox', { name: /Leg 2/ }));
-    expect((screen.getByRole('checkbox', { name: /Leg 2/ }) as HTMLInputElement).checked).toBe(false);
+    expect(await screen.findByRole('checkbox', { name: /leg 2/i })).toBeTruthy();
+    await user.click(screen.getByRole('checkbox', { name: /leg 2/i }));
+    expect((screen.getByRole('checkbox', { name: /leg 2/i }) as HTMLInputElement).checked).toBe(false);
     cleanup();
     renderPage(`/parlay-intelligence/${slip.slipId}`);
-    expect(await screen.findByRole('checkbox', { name: /Leg 2/ })).toBeTruthy();
-    expect((screen.getByRole('checkbox', { name: /Leg 2/ }) as HTMLInputElement).checked).toBe(false);
+    expect(await screen.findByRole('checkbox', { name: /leg 2/i })).toBeTruthy();
+    expect((screen.getByRole('checkbox', { name: /leg 2/i }) as HTMLInputElement).checked).toBe(false);
     // Analyzing saves the edits and clears the draft, so this file stays clean.
     const again = userEvent.setup();
     await again.click(screen.getByRole('button', { name: 'Analyze parlay' }));
     expect(await screen.findByText(/Good pick —/)).toBeTruthy();
+  });
+
+  it('shows an explicit not-found error for a bad slip id', async () => {
+    api.bootstrap.mockResolvedValue(caps);
+    api.listParlaySlips.mockResolvedValue({ slips: [] });
+    renderPage('/parlay-intelligence/nonexistent-slip-id');
+    expect(await screen.findByText(/That slip was not found/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Back to Parlay intelligence' }).getAttribute('href')).toBe(
+      '/parlay-intelligence',
+    );
+    expect(api.getParlaySlip).not.toHaveBeenCalled();
+  });
+
+  it('keeps a typed paste draft across leaving and returning', async () => {
+    const user = userEvent.setup();
+    api.bootstrap.mockResolvedValue(caps);
+    api.listParlaySlips.mockResolvedValue({ slips: [] });
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'Parlay intelligence' })).toBeTruthy();
+    await user.type(screen.getByLabelText('Share link'), 'https://share.hardrock.bet/Pt0T/bet');
+    cleanup();
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'Parlay intelligence' })).toBeTruthy();
+    expect((screen.getByLabelText('Share link') as HTMLTextAreaElement).value).toBe(
+      'https://share.hardrock.bet/Pt0T/bet',
+    );
   });
 });

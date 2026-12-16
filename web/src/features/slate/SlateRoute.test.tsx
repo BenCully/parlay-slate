@@ -340,14 +340,14 @@ describe('SlateRoute', () => {
     api.slate.mockResolvedValue(slate);
     renderRouteAt('?sport=Football&league=NFL');
     expect(await screen.findByRole('heading', { level: 1, name: /Football/ })).toBeTruthy();
-    const soccer = screen.getByRole('tab', { name: 'Soccer' });
-    const hockey = screen.getByRole('tab', { name: 'Hockey' });
+    const soccer = screen.getByRole('tab', { name: /^Soccer/ });
+    const hockey = screen.getByRole('tab', { name: /^Hockey/ });
     fireEvent.click(soccer);
     fireEvent.click(hockey);
     expect(await screen.findByRole('heading', { level: 1, name: /Hockey/ })).toBeTruthy();
-    expect(screen.getByRole('tab', { name: 'Hockey' }).getAttribute('aria-selected')).toBe('true');
-    fireEvent.click(screen.getByRole('tab', { name: 'Soccer' }));
-    fireEvent.click(await screen.findByRole('tab', { name: 'La Liga' }));
+    expect(screen.getByRole('tab', { name: /^Hockey/ }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(screen.getByRole('tab', { name: /^Soccer/ }));
+    fireEvent.click(await screen.findByRole('tab', { name: /^La Liga/ }));
     expect(await screen.findByRole('heading', { level: 1, name: /Soccer · La Liga/ })).toBeTruthy();
     const field = screen.getByLabelText('Search');
     await user.type(field, 'Cowboys');
@@ -403,7 +403,7 @@ describe('SlateRoute', () => {
     );
     renderSwitch('?sport=Football');
     expect(await screen.findByRole('heading', { level: 1, name: /Football/ })).toBeTruthy();
-    fireEvent.click(screen.getByRole('tab', { name: 'Hockey' }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Hockey/ }));
     fireEvent.click(screen.getByRole('link', { name: 'Attach to run' }));
     expect(await screen.findByText('Packers')).toBeTruthy();
     fireEvent.click(screen.getByRole('tab', { name: 'Props' }));
@@ -437,7 +437,7 @@ describe('SlateRoute', () => {
     api.slate.mockResolvedValue(twoBoardSlate());
     renderRouteAt('');
     expect(await screen.findByRole('heading', { level: 1, name: /Soccer · La Liga/ })).toBeTruthy();
-    expect(await screen.findByText('La Liga has nothing on Props.')).toBeTruthy();
+    expect(await screen.findByText('La Liga has no Props in this run.')).toBeTruthy();
   });
 
   it('lets url sport and league beat the stored view from another sport', async () => {
@@ -458,11 +458,11 @@ describe('SlateRoute', () => {
     api.slate.mockResolvedValue(twoBoardSlate());
     renderRouteAt('');
     expect(await screen.findByRole('heading', { level: 1, name: /Soccer · Premier League/ })).toBeTruthy();
-    await user.click(screen.getByRole('tab', { name: 'La Liga' }));
+    await user.click(screen.getByRole('tab', { name: /^La Liga/ }));
     expect(await screen.findByRole('heading', { level: 1, name: /Soccer · La Liga/ })).toBeTruthy();
     await user.click(screen.getByRole('tab', { name: 'Props' }));
     expect(await screen.findByRole('heading', { level: 1, name: /Soccer · La Liga/ })).toBeTruthy();
-    expect(await screen.findByText('La Liga has nothing on Props.')).toBeTruthy();
+    expect(await screen.findByText('La Liga has no Props in this run.')).toBeTruthy();
   });
 
   it('ignores a stored view from another run and lands on the smart board', async () => {
@@ -481,15 +481,15 @@ describe('SlateRoute', () => {
     api.slate.mockResolvedValue(oneLeagueSlate());
     renderRouteAt('');
     expect(await screen.findByText('1 shown')).toBeTruthy();
-    const takeChip = screen.getAllByRole('button', { name: /Take/ }).find((el) => el.className.includes('countChip'));
-    expect(takeChip).toBeTruthy();
-    expect(takeChip!.getAttribute('aria-pressed')).toBe('false');
-    await user.click(takeChip!);
-    const select = screen.getByLabelText('Action') as HTMLSelectElement;
-    expect(select.value).toBe('take');
-    expect(takeChip!.getAttribute('aria-pressed')).toBe('true');
-    await user.click(takeChip!);
-    expect((screen.getByLabelText('Action') as HTMLSelectElement).value).toBe('');
+    // SLATE-03: count chips are the Action filter now (no <select>); the
+    // chip's aria-label carries the plain-language action meaning.
+    const takeChip = screen.getByRole('button', { name: /Take — passed every check/ });
+    expect(takeChip.getAttribute('aria-pressed')).toBe('false');
+    await user.click(takeChip);
+    expect(takeChip.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByLabelText('Action')).toBeNull();
+    await user.click(takeChip);
+    expect(takeChip.getAttribute('aria-pressed')).toBe('false');
   });
 
   it('returns the board scroller to the top when a filter changes', async () => {
