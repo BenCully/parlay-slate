@@ -190,7 +190,7 @@ Click a tab, or use the keys:
 - `g` goes to the top and `G` goes to the bottom.
 - `q` and the x button close the screen. On a launcher run, `q` returns to the options. Ctrl-C restores the terminal.
 
-When the sport names do not fit, they shorten to FB, Soc, Hockey, Bask, Base, and F1. A narrow terminal stacks each row: the name, then the other fields, then the comment. The status line reads `q quits · wheel scrolls · tab games · [ ] sport · , . league`, and it drops a hint when that row has only one choice.
+When the sport names do not fit, they shorten to FB, Soc, Hockey, Bask, Base, and F1, and the tab row windows so the active sport/league stays visible. A narrow terminal stacks each row: the name, then the other fields, then the comment. The status line starts `q exits` (or `q returns to launcher` on a launcher run) and drops a hint when that row has only one choice. Press `/` to filter rows by text (Enter keeps the filter, Esc clears it; keys typed while the input is open go to the input), and `t` to show Take rows only.
 
 Before the screen, the terminal prints each league, the board title, `Checking N of M claims...` while verify runs, `Odds cache hit` when prices were reused, and `Saved` plus the path of `runs/last-run.json`. A shell that is not a terminal prints every sport, league, and page as text, then exits. A league that throws shows the error on that league's Games and Props pages, and the other leagues still print.
 

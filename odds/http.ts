@@ -80,10 +80,6 @@ export function setCaptureDir(dir: string | null) {
   captureDirState = dir;
 }
 
-export function captureDir() {
-  return captureDirState;
-}
-
 function captureName(url: string, book: string) {
   let sport = 'sport';
   let kind = 'slate';

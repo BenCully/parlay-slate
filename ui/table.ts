@@ -1,4 +1,4 @@
-import { paintScreen, runPaint, schedulePaint, theme, withAltScreen, type ScreenClose } from './term.js';
+import { paintScreen, runPaint, type ScreenClose, schedulePaint, theme, withAltScreen } from './term.js';
 
 type Align = 'left' | 'right';
 
@@ -15,7 +15,10 @@ function charWidth(char: string) {
   return wide(code) ? 2 : 1;
 }
 
-function cellWidth(text: string) {
+/** Visible terminal width of a string (ANSI codes count as zero only after
+ *  `visibleText` strips them; callers strip first when needed). Exported for
+ *  the width-contract tests. */
+export function cellWidth(text: string) {
   let width = 0;
   for (const char of text) width += charWidth(char);
   return width;
@@ -76,12 +79,84 @@ function pad(text: string, width: number, align: Align) {
   return align === 'right' ? spaces + clipped : clipped + spaces;
 }
 
-function fitWidths(preferred: number[], budget: number, mins: number[]) {
+/**
+ * Meaningful per-column floors (R17), by header meaning. A column is never
+ * squeezed below its floor in table mode — the table stacks instead. The
+ * floors keep a Decision (`Dropped 0.62`), a Price (`-1100`, `+145`) and a
+ * Date (`Nov 21, 6:00 PM` after its weekday wraps) readable instead of the
+ * old header-width minimums that left Slip four characters wide at 80 cols.
+ */
+const COLUMN_FLOORS: Record<string, number> = {
+  Team: 10,
+  Date: 13,
+  Price: 6,
+  Market: 8,
+  Player: 10,
+  Line: 7,
+  Decision: 12,
+  Slip: 10,
+  Comment: 12,
+  Hit: 6,
+  Payout: 6,
+  Ticket: 10,
+  Models: 6,
+  Agree: 12,
+  Slips: 10,
+  jev: 8,
+  'tail-jev': 8,
+};
+
+/**
+ * The effective floor for one column: the semantic floor, but never more
+ * than the widest cell (or header) actually present — a column of `Pass`
+ * slips needs no 10-wide padding, and padding it would steal width from
+ * the columns that do wrap. When a long cell is present the full semantic
+ * floor applies.
+ */
+function columnFloors(headers: string[], rows: string[][]) {
+  return headers.map((header, index) => {
+    const widest = Math.max(cellWidth(header), ...rows.map((row) => cellWidth(row[index] ?? '')), 1);
+    return Math.max(cellWidth(header), Math.min(COLUMN_FLOORS[header] ?? 0, widest));
+  });
+}
+
+/** Shrink rank: lower is cut first when the budget is tight. Team/Player/
+ *  Ticket/Date give up width before Market/Line, and the action columns
+ *  (Slip, Decision, Price) are cut last, so they never fragment into
+ *  mid-word pieces while a long comment or team name keeps a wide column. */
+const SHRINK_RANK: Record<string, number> = {
+  Team: 0,
+  Player: 1,
+  Ticket: 2,
+  Date: 3,
+  Market: 4,
+  Line: 5,
+  Hit: 6,
+  Payout: 7,
+  Models: 8,
+  jev: 9,
+  'tail-jev': 9,
+  Agree: 10,
+  Slips: 11,
+  Slip: 12,
+  Decision: 13,
+  Price: 14,
+  Comment: 15,
+};
+
+function shrinkRank(header: string) {
+  return SHRINK_RANK[header] ?? 8;
+}
+
+function fitWidths(preferred: number[], budget: number, mins: number[], ranks: number[] = []) {
   const widths = preferred.map((width, index) => Math.max(mins[index] ?? 0, width));
   let overflow = widths.reduce((sum, width) => sum + width, 0) - budget;
+  // Cut lowest-priority columns first; ties cut the rightmost column first.
+  const order = widths.map((_, index) => index).sort((a, b) => (ranks[a] ?? 8) - (ranks[b] ?? 8) || b - a);
   for (let pass = 0; pass < 2 && overflow > 0; pass++) {
     const floor = pass === 0 ? mins : widths.map(() => 1);
-    for (let index = widths.length - 1; index >= 0 && overflow > 0; index--) {
+    for (const index of order) {
+      if (overflow <= 0) break;
       const currentWidth = widths[index] ?? 0;
       const cut = Math.min(Math.max(0, currentWidth - (floor[index] ?? 1)), overflow);
       widths[index] = currentWidth - cut;
@@ -98,32 +173,48 @@ function columnWidths(headers: string[], rows: string[][], width: number) {
     const cells = rows.map((row) => row[index] ?? '');
     return Math.max(cellWidth(header), ...cells.map((cell) => cellWidth(cell)), 1);
   });
-  const caps = natural.map((size, index) => (index === natural.length - 1 ? size : Math.min(size, 22)));
-  const mins = headers.map((header, index) =>
-    Math.min(cellWidth(header), index === headers.length - 1 ? 8 : cellWidth(header)),
+  // Slip is uncapped (a prop slip can run to 35 chars): capping it at 22 and
+  // then cutting it first was the 80-column fragmentation. Other non-last
+  // columns keep the 22 cap so one long cell cannot starve the rest.
+  const caps = natural.map((size, index) =>
+    index === natural.length - 1 || headers[index] === 'Slip' ? size : Math.min(size, 22),
   );
-  const fixed = fitWidths(caps.slice(0, -1), Math.max(budget - 12, 1), mins.slice(0, -1));
+  const floors = columnFloors(headers, rows);
+  const ranks = headers.map((header) => shrinkRank(header));
+  const lastFloor = floors.at(-1) ?? 1;
+  const fixed = fitWidths(caps.slice(0, -1), Math.max(budget - lastFloor, 1), floors.slice(0, -1), ranks.slice(0, -1));
   const comment = budget - fixed.reduce((sum, size) => sum + size, 0);
-  return fitWidths(
-    [...fixed, Math.max(mins.at(-1) ?? 1, comment)],
-    budget,
-    mins.map(() => 1),
-  );
+  return fitWidths([...fixed, Math.max(lastFloor, comment)], budget, floors, ranks);
 }
 
 export function renderTable(headers: string[], groups: string[][][], aligns: Align[], width: number): string[] {
   const rows = groups.flat();
   if (!rows.length) return [];
   const chrome = headers.length * 3 + 1;
-  if (width < chrome + headers.length * 4) return renderStacked(headers, groups, width);
+  const floors = columnFloors(headers, rows);
+  // Stack earlier (R17): when the meaningful floors plus the border chrome
+  // do not fit, the stacked layout replaces a fragmented table.
+  if (width < chrome + floors.reduce((sum, size) => sum + size, 0)) return renderStacked(headers, groups, width);
 
   const widths = columnWidths(headers, rows, width);
   const lineWidth = widths.reduce((sum, size) => sum + size, 0) + chrome;
   const headerFits = widths.every(
     (size, index) => index === widths.length - 1 || size >= cellWidth(headers[index] ?? ''),
   );
-  const commentFits = (widths.at(-1) ?? 0) >= 12;
-  if (lineWidth > width || !headerFits || !commentFits) return renderStacked(headers, groups, width);
+  const floorsFit = widths.every((size, index) => size >= (floors[index] ?? 1));
+  // Action completeness for slate-shaped tables (Games/Props carry Decision,
+  // Price and Slip): those three columns must hold their widest cell whole,
+  // or the table stacks. Compare tables (Price beside `Slips`) and ticket
+  // tables (Hit/Payout/Ticket) keep wrapping those columns, as before.
+  const actionComplete = (() => {
+    if (!headers.includes('Decision') || !headers.includes('Slip')) return true;
+    return headers.every((header, index) => {
+      if (header !== 'Decision' && header !== 'Price' && header !== 'Slip') return true;
+      const widest = Math.max(0, ...rows.map((row) => cellWidth(row[index] ?? '')));
+      return (widths[index] ?? 0) >= widest;
+    });
+  })();
+  if (lineWidth > width || !headerFits || !floorsFit || !actionComplete) return renderStacked(headers, groups, width);
 
   const border = (left: string, mid: string, right: string) =>
     left + widths.map((size) => '─'.repeat(size + 2)).join(mid) + right;
@@ -181,10 +272,98 @@ function scrollbarColumn(height: number, total: number, scroll: number) {
   return Array.from({ length: height }, (_, index) => (index >= top && index < top + thumb ? '█' : '░'));
 }
 
+/** The FI-11 screen filter: free text plus a Take-only toggle. Passed to
+ *  every leaf render by `presentScreen`; pages that do not filter (compare,
+ *  launcher views) simply ignore the second argument. */
+export type ScreenFilter = { text: string; takeOnly: boolean };
+
+const noFilter: ScreenFilter = { text: '', takeOnly: false };
+
+/** Filter input state for `presentScreen`. While `open`, the buffer is the
+ *  one-line search box in the status row and `text` tracks it live, so the
+ *  board filters as the person types; Enter keeps that text, Esc clears it. */
+export type FilterUiState = {
+  open: boolean;
+  buffer: string;
+  text: string;
+  takeOnly: boolean;
+};
+
+export function initialFilterUiState(): FilterUiState {
+  return { open: false, buffer: '', text: '', takeOnly: false };
+}
+
+/**
+ * Pure key reducer for the filter (FI-11), extracted so the focus isolation
+ * is testable without a terminal. Returns `handled: true` when the key was
+ * consumed by the filter and must not reach screen navigation:
+ *
+ * - Input open: every key routes to the input. Printable characters append
+ *   to the buffer (so `q`, `[`, `1`, `t`, `/` type as text), Backspace
+ *   deletes, Enter keeps the typed filter and closes, Esc clears the buffer
+ *   and closes (Take only stays; a second Esc while closed clears it),
+ *   arrows/Tab/escape sequences are consumed without navigating.
+ *   Ctrl-C never reaches this reducer in `presentScreen` — it is handled
+ *   first, so the terminal restores even mid-typing.
+ * - Input closed: `/` opens the input seeded with the kept text, `t`
+ *   toggles Take only, and Esc clears an active filter. Every other key
+ *   (including Esc with no filter, preserving the old no-op) is passed
+ *   through to the existing navigation handling.
+ */
+export function reduceFilterKey(state: FilterUiState, key: string): { state: FilterUiState; handled: boolean } {
+  if (state.open) {
+    if (key === '\x1b') {
+      return { state: { open: false, buffer: '', text: '', takeOnly: state.takeOnly }, handled: true };
+    }
+    if (key === '\r' || key === '\n') {
+      return { state: { ...state, open: false }, handled: true };
+    }
+    if (key === '\x7f' || key === '\b') {
+      const buffer = state.buffer.slice(0, -1);
+      return { state: { ...state, buffer, text: buffer }, handled: true };
+    }
+    if (key.length === 1 && key >= ' ' && key <= '~') {
+      const buffer = state.buffer + key;
+      return { state: { ...state, buffer, text: buffer }, handled: true };
+    }
+    return { state, handled: true };
+  }
+  if (key === '/') {
+    return { state: { ...state, open: true, buffer: state.text }, handled: true };
+  }
+  if (key === 't') {
+    return { state: { ...state, takeOnly: !state.takeOnly }, handled: true };
+  }
+  if (key === '\x1b' && (state.text || state.takeOnly)) {
+    return { state: { open: false, buffer: '', text: '', takeOnly: false }, handled: true };
+  }
+  return { state, handled: false };
+}
+
+/** The status-row text for one painted frame, clipped to `width` visible
+ *  columns. Pure so the filter/input/hint rendering is unit-testable. While
+ *  the input is open the typed buffer comes first; with a kept filter the
+ *  filter summary comes before the navigation hints so it survives narrow
+ *  terminals. */
+export function screenStatusLine(state: FilterUiState, hintParts: string[], width: number): string {
+  const room = Math.max(1, width);
+  if (state.open) return clip(`/${state.buffer}  Enter keeps · Esc clears`, room);
+  const parts = [...hintParts];
+  if (state.text || state.takeOnly) {
+    const bits: string[] = [];
+    if (state.text) bits.push(`Filter: "${state.text}"`);
+    if (state.takeOnly) bits.push('Take only');
+    parts.unshift(`${bits.join(' · ')} (Esc clears)`);
+  } else {
+    parts.push('/ filter', 't take-only');
+  }
+  return clip(parts.join(' · '), room);
+}
+
 export type ScreenPage = {
   label: string;
   short?: string;
-  render?: (width: number) => string[];
+  render?: (width: number, filter?: ScreenFilter) => string[];
   children?: ScreenPage[];
 };
 
@@ -223,8 +402,8 @@ function leafPage(pages: ScreenPage[], indexes: number[]): ScreenPage | undefine
 function leaves(
   pages: ScreenPage[],
   prefix: string[] = [],
-): { heading: string; render: (width: number) => string[] }[] {
-  const out: { heading: string; render: (width: number) => string[] }[] = [];
+): { heading: string; render: (width: number, filter?: ScreenFilter) => string[] }[] {
+  const out: { heading: string; render: (width: number, filter?: ScreenFilter) => string[] }[] = [];
   for (const page of pages) {
     const heading = [...prefix, page.label];
     if (page.children?.length) out.push(...leaves(page.children, heading));
@@ -279,7 +458,12 @@ function rowFits(nodes: ScreenPage[], width: number, reserved: number) {
   return usedWidth(fitLabels(nodes, width, reserved)) <= Math.max(0, width - reserved);
 }
 
-/** Drop the odds source, then the odds date, before hiding a sport. The model stays. */
+/**
+ * Drop the odds source, then the odds date, before hiding a sport. The model
+ * stays. When even the short labels cannot all fit after those drops, the
+ * caller falls back to a windowed tab row (see `windowTabs`) — the active
+ * tab is always shown, ahead of model/source/date in the priority order.
+ */
 function chooseMarks(
   nodes: ScreenPage[],
   model: string | undefined,
@@ -309,6 +493,45 @@ function fitLabels(nodes: ScreenPage[], width: number, reserved: number) {
   return nodes.map((node) => node.short || node.label);
 }
 
+/**
+ * The contiguous tab window that fits `room`, always containing the active
+ * index (R17: at 40 columns the active MLS league tab used to be clipped off
+ * the end of the row). Expansion alternates left/right so the window stays
+ * roughly centred on the active tab; tabs outside it are reached by cycling
+ * or clicking a visible neighbour. A single active label wider than the
+ * room is returned alone and clipped by the painter.
+ */
+function windowTabs(labels: string[], active: number, room: number) {
+  if (!labels.length) return { start: 0, end: 0 };
+  const current = Math.max(0, Math.min(labels.length - 1, active));
+  if (usedWidth(labels) <= room) return { start: 0, end: labels.length };
+  let lo = current;
+  let hi = current + 1;
+  let used = (labels[current] ?? '').length + 2;
+  if (used > room) return { start: lo, end: hi };
+  for (;;) {
+    let grew = false;
+    if (lo > 0) {
+      const step = (labels[lo - 1] ?? '').length + 3;
+      if (used + step <= room) {
+        lo -= 1;
+        used += step;
+        grew = true;
+      }
+    }
+    if (hi < labels.length) {
+      const step = (labels[hi] ?? '').length + 3;
+      if (used + step <= room) {
+        hi += 1;
+        used += step;
+        grew = true;
+      }
+    }
+    if (!grew) break;
+  }
+  return { start: lo, end: hi };
+}
+
 function paintHeader(
   labels: string[],
   active: number,
@@ -320,20 +543,24 @@ function paintHeader(
 ) {
   const mark = corner(model, oddsSource, oddsDate, close, width);
   const room = Math.max(0, width - mark.span);
-  const hits: { start: number; end: number }[] = [];
+  const win = windowTabs(labels, active, room);
+  const hits: { start: number; end: number; node: number }[] = [];
   let column = 1;
   let line = theme;
-  for (let index = 0; index < labels.length; index++) {
-    const text = ` ${labels[index]} `;
-    const gap = index === 0 ? 0 : 1;
-    if (column - 1 + gap + text.length > room) break;
+  for (let index = win.start; index < win.end; index++) {
+    let text = ` ${labels[index] ?? ''} `;
+    const gap = index === win.start ? 0 : 1;
+    const avail = room - (column - 1) - gap;
+    if (avail <= 0) break;
+    if (cellWidth(text) > avail) text = clip(text, avail);
+    if (!text) break;
     if (gap) {
       line += ' ';
       column += 1;
     }
-    hits.push({ start: column, end: column + text.length - 1 });
+    hits.push({ start: column, end: column + cellWidth(text) - 1, node: index });
     line += index === active ? `\x1b[7m${text}\x1b[27m${theme}` : text;
-    column += text.length;
+    column += cellWidth(text);
   }
   const visible = column - 1;
   const target = close ? room : width;
@@ -342,7 +569,7 @@ function paintHeader(
   return { line, hits };
 }
 
-function visibleText(line: string) {
+export function visibleText(line: string) {
   // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping ANSI color codes is the point.
   return line.replace(/\x1b\[[0-9;]*m/g, '');
 }
@@ -378,11 +605,15 @@ export function headerText(
 
 export function presentScreen(
   input: ScreenPage[] | ((width: number) => string[]),
-  options?: { model?: string; oddsSource?: string; oddsDate?: string },
+  options?: { model?: string; oddsSource?: string; oddsDate?: string; fromLauncher?: boolean },
 ): Promise<ScreenClose> {
   const model = options?.model;
   const oddsSource = options?.oddsSource;
   const oddsDate = options?.oddsDate;
+  // The `q` hint names the launcher only when the caller says the screen was
+  // opened from it; the default (`q exits`) is right for `npm run view` and
+  // direct runs, whose callers have no launcher to return to.
+  const fromLauncher = options?.fromLauncher ?? false;
   const pages: ScreenPage[] = typeof input === 'function' ? [{ label: 'View', render: input }] : input;
   if (!pages.length) return Promise.resolve('quit');
 
@@ -391,7 +622,7 @@ export function presentScreen(
     const items = leaves(pages);
     for (const item of items) {
       if (items.length > 1) console.log(`# ${item.heading}`);
-      for (const line of item.render(width)) console.log(line);
+      for (const line of item.render(width, noFilter)) console.log(line);
       console.log('');
     }
     return Promise.resolve('quit');
@@ -409,7 +640,11 @@ export function presentScreen(
     let screenWidth = 80;
     let headerCount = 1;
     let rows: TabRow[] = [];
-    let rowHits: { start: number; end: number }[][] = [];
+    let rowHits: { start: number; end: number; node: number }[][] = [];
+    // One filter for the whole screen (FI-11): it persists across the tabs of
+    // the slate and dies with the screen. Resize redraws through `draw`, so
+    // the kept filter re-renders at the new width with no extra state.
+    let filterUi: FilterUiState = initialFilterUiState();
 
     const nestedNow = () => {
       const node = pages[Math.max(0, Math.min(pages.length - 1, sport))];
@@ -457,7 +692,8 @@ export function presentScreen(
       viewHeight = body;
       bodyTop = headerCount + 1;
       const page = leafPage(pages, cursor());
-      const lines = (page?.render?.(contentWidth) ?? ['']).flatMap((line) =>
+      const activeFilter: ScreenFilter = { text: filterUi.text, takeOnly: filterUi.takeOnly };
+      const lines = (page?.render?.(contentWidth, activeFilter) ?? ['']).flatMap((line) =>
         cellWidth(line) <= contentWidth ? [line] : wrapText(line, contentWidth),
       );
       totalLines = lines.length;
@@ -466,15 +702,14 @@ export function presentScreen(
       const view = lines.slice(scroll, scroll + body);
       while (view.length < body) view.push('');
       const bar = scrollbarColumn(body, lines.length, scroll);
-      const hintParts = ['q quits', 'wheel scrolls'];
+      const hintParts = [fromLauncher ? 'q returns to launcher' : 'q exits', 'wheel scrolls'];
       const leafRow = rows.at(-1);
       if (leafRow && leafRow.nodes.length > 1) hintParts.push('tab games');
       if (rows[0] && rows[0].nodes.length > 1) hintParts.push('[ ] sport');
       const leagueRow = rows.find((row) => row.depth === 1);
       if (leagueRow && leagueRow.nodes.length > 1 && rows.some((row) => row.depth === 2)) hintParts.push(', . league');
-      const hint = hintParts.join(' · ');
-      const shownHint = hint.length > width ? hint.slice(0, width) : hint;
-      const status = `${shownHint}${' '.repeat(Math.max(0, width - shownHint.length))}`;
+      const shownHint = screenStatusLine(filterUi, hintParts, width);
+      const status = `${shownHint}${' '.repeat(Math.max(0, width - cellWidth(shownHint)))}`;
       const headers = rows.length
         ? rows.map((row, index) => headerLine(row.nodes, row.index, width, index === 0, model, oddsSource, oddsDate))
         : [headerLine([], 0, width, true, model, oddsSource, oddsDate)];
@@ -486,6 +721,11 @@ export function presentScreen(
     const refresh = schedulePaint(session, draw);
 
     const onMouse = (pb: number, x: number, y: number, release: boolean) => {
+      // While the filter input is open, mouse reports are ignored entirely:
+      // a click, drag, or wheel flick must not navigate away mid-typing
+      // (FI-11 focus isolation). With the input closed, mouse behaviour is
+      // the pre-filter behaviour below, unchanged. Ctrl-C still exits.
+      if (filterUi.open) return;
       if ((pb & 64) !== 0 && !release) {
         scroll += (pb & 1) === 0 ? -3 : 3;
         refresh();
@@ -505,7 +745,8 @@ export function presentScreen(
         const row = rows[y - 1];
         if (!row) return;
         const hit = rowHits[y - 1]?.findIndex((tab) => x >= tab.start && x <= tab.end) ?? -1;
-        if (hit >= 0) select(row.depth, hit);
+        const node = hit >= 0 ? rowHits[y - 1]?.[hit]?.node : undefined;
+        if (node !== undefined) select(row.depth, node);
         return;
       }
       const statusRow = bodyTop + viewHeight;
@@ -521,6 +762,16 @@ export function presentScreen(
       const leafRow = current.at(-1);
       if (key === '\u0003') {
         restore('interrupt');
+        return;
+      }
+      // FI-11 filter keys (`/`, `t`, Esc-with-filter) and, while the input is
+      // open, every key: the reducer consumes them so navigation below never
+      // sees `q`/`[`/`1`/`t` typed into the search box.
+      const reduced = reduceFilterKey(filterUi, key);
+      if (reduced.handled) {
+        if (reduced.state.text !== filterUi.text || reduced.state.takeOnly !== filterUi.takeOnly) scroll = 0;
+        filterUi = reduced.state;
+        refresh();
         return;
       }
       if (key === 'q' || key === 'Q') {

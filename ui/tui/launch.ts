@@ -17,6 +17,7 @@ async function perform(state: UiState): Promise<{ ok: boolean; interrupt: boolea
         risk: state.risk,
         sports: state.sports,
         props: state.props,
+        fromLauncher: true,
         ...(state.action === 'replay' ? { odds: state.oddsDay } : state.dateMode === 'day' ? { day: state.day } : {}),
       });
       if (result.close === 'interrupt') return { ok: false, interrupt: true, message: '' };
@@ -25,7 +26,7 @@ async function perform(state: UiState): Promise<{ ok: boolean; interrupt: boolea
     }
     if (state.action === 'view-last' || state.action === 'view-snapshot') {
       const { viewSavedSlate } = await import('../../scripts/view.js');
-      const close = await viewSavedSlate(state.action === 'view-last' ? undefined : state.snapshot);
+      const close = await viewSavedSlate(state.action === 'view-last' ? undefined : state.snapshot, true);
       if (close === 'interrupt') return { ok: false, interrupt: true, message: '' };
       return { ok: true, interrupt: false, message: '' };
     }

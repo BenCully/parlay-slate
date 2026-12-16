@@ -320,6 +320,8 @@ Suggested order: structured picks, then grading (1), closing line value (4), and
 
 **Watch out.** Typing in the input must not trigger the screen's keys, such as `q`, `[`, or `1`. Route keys to the input while it's open.
 
+**Status:** Done 2026-12-16 on `close-reliability-security` (R17): `/` filter input with focus isolation, `t` Take-only, `0 rows match`, active filter in the status line; covered by unit + PTY tests at 40–140 columns.
+
 ### 12. Export a ticket sheet
 
 **Why.** Get the day's picks into a note, a message, or a spreadsheet without screenshots.

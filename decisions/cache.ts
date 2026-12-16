@@ -36,7 +36,7 @@ import { offlineMode } from '../core/network.js';
 import { writeAtomic } from '../scripts/snapshot.js';
 
 /** Entry shape version. Bump when the entry fields or key shape change. */
-export const DECISION_CACHE_KEY_VERSION = '1';
+const DECISION_CACHE_KEY_VERSION = '1';
 
 /** Bounded entry lifetime (24h): the guard against a provider alias that
  *  silently resolves to a different model than the one that answered. */

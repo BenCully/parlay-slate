@@ -1,8 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { showSlate, type SavedSlate } from '../ui/screen.js';
 import { loadSavedSlate } from '../shared/legacy.js';
+import { type SavedSlate, showSlate } from '../ui/screen.js';
 import type { ScreenClose } from '../ui/term.js';
 import { isDirectRun } from './entry.js';
 
@@ -41,8 +41,8 @@ export async function readSavedSlateFile(path: string): Promise<SavedSlate> {
   return loaded.slate;
 }
 
-export async function viewSavedSlate(name?: string): Promise<ScreenClose> {
-  return showSlate(await readSavedSlateFile(slateFile(name)));
+export async function viewSavedSlate(name?: string, fromLauncher = false): Promise<ScreenClose> {
+  return showSlate(await readSavedSlateFile(slateFile(name)), { fromLauncher });
 }
 
 if (isDirectRun(import.meta.url)) {

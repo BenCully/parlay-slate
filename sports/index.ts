@@ -87,7 +87,7 @@ function buildOptions(): SportScopeOption[] {
 /** One checkbox per league, in screen order. */
 export const SPORT_SCOPE_OPTIONS: readonly SportScopeOption[] = buildOptions();
 
-export const SPORT_PARENT_OPTIONS: readonly { id: string; sport: string }[] = SPORTS.map((sport) => ({
+const SPORT_PARENT_OPTIONS: readonly { id: string; sport: string }[] = SPORTS.map((sport) => ({
   id: parentIdOf(sport),
   sport: sport.label,
 }));
@@ -97,11 +97,6 @@ export const SPORT_SCOPE_IDS: readonly string[] = [
   ...SPORT_PARENT_OPTIONS.map((option) => option.id),
   ...SPORT_SCOPE_OPTIONS.map((option) => option.id),
 ];
-
-/** Every league in screen order, as `{sport, league}` pairs. */
-export function allScopeLeagues(): ScopeLeagueRef[] {
-  return SPORT_SCOPE_OPTIONS.map((option) => ({ sport: option.sport, league: option.league }));
-}
 
 export function allLeagueIds(): string[] {
   return SPORT_SCOPE_OPTIONS.map((option) => option.id);
@@ -113,7 +108,7 @@ export function isKnownScopeLeague(sport: string, league: string) {
 
 /** Normalize ids the way the CLI, the launcher settings, and `runSlate` all do:
  *  trim, fold case, drop repeats, and throw naming the valid ids. */
-export function canonicalSportIds(ids: readonly string[]): string[] {
+function canonicalSportIds(ids: readonly string[]): string[] {
   const out: string[] = [];
   for (const raw of ids) {
     const id = raw.trim().toLowerCase();

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type { TuiTest } from '@microsoft/tui-test';
-import { withTerminal, type CreateTerminalOptions } from '@microsoft/tui-test/test';
+import { type CreateTerminalOptions, withTerminal } from '@microsoft/tui-test/test';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const fixture = fileURLToPath(new URL('./fixtures/slate.json', import.meta.url));
@@ -98,7 +98,9 @@ test('a click lands on the league, the props tab, and the close button', limit, 
     await terminal.getByText('Props').click();
     await assertInverse(terminal, 'Props');
     await terminal.getByText('NCAA props marker').expect();
-    await terminal.getByText('x').unique().click();
+    // The close button is the inverse-styled `x`; the status line's
+    // `q exits` hint also contains the letter, so match on style too.
+    await terminal.getByText('x').getByStyle({ inverse: true }).unique().click();
     await terminal.waitExit();
   });
 });
@@ -157,6 +159,40 @@ test('sport names fit at 100 columns and shorten when the row does not', limit, 
     assert.equal(narrow.includes('Baseball'), false);
     assert.equal(narrow.includes('Formula 1'), false);
     await assertLinesFit(terminal);
+    await quit(terminal);
+  });
+});
+
+test('the filter input isolates typing keys at 80 columns (R17)', limit, async () => {
+  await withTerminal(terminalOptions(viewProgram(), 80, 30), async (terminal) => {
+    await terminal.getByText('NFL slate marker').expect();
+    assert.ok((await terminal.text()).includes('q exits'));
+    await assertLinesFit(terminal);
+    // Open the search input and type: `q` is text, not quit, so the buffer
+    // becomes alphaq and matches nothing. Backspace repairs it.
+    await terminal.write('/alpha');
+    await terminal.write('q');
+    await terminal.getByText('0 rows match').expect();
+    await terminal.write('\x7f');
+    await terminal.getByText('Alpha Team').expect();
+    // Enter keeps the filter and closes the input. The fixture board is one
+    // match group holding every row, so the group survives whole and the
+    // kept filter shows in the status row instead.
+    await terminal.write('\r');
+    await terminal.getByText('Filter:').expect();
+    assert.ok((await terminal.text()).includes('Filter: "alpha" (Esc clears)'));
+    await assertLinesFit(terminal);
+    // Esc with the input closed clears the kept filter. A lone Esc is
+    // delivered after the parser's short wait, so wait for the cleared
+    // status line (`/ filter` hint) before the next step.
+    await terminal.write('\x1b');
+    await terminal.getByText('/ filter').expect();
+    assert.equal((await terminal.text()).includes('Filter: "alpha"'), false);
+    // `t` toggles Take only; every fixture slip is Pass, so nothing matches.
+    await terminal.keyboard.press('t');
+    await terminal.getByText('0 rows match').expect();
+    await terminal.keyboard.press('t');
+    await terminal.getByText('Lane 02').expect();
     await quit(terminal);
   });
 });

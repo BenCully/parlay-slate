@@ -240,7 +240,7 @@ export type SavedBoard = SavedProps & {
 };
 
 /** One league a scoped run asked for (R20). */
-export type SavedScopeLeague = {
+type SavedScopeLeague = {
   sport: string;
   league: string;
 };
@@ -249,7 +249,7 @@ export type SavedScopeLeague = {
  *  full save stays absent and older saves read as full runs. A scoped save
  *  may still hold retained sports and leagues from an earlier run; those
  *  entries carry `fromSavedAt`/`fromRunId` instead of the new run's stamps. */
-export type SavedScope = { type: 'all' } | { type: 'leagues'; leagues: SavedScopeLeague[] };
+type SavedScope = { type: 'all' } | { type: 'leagues'; leagues: SavedScopeLeague[] };
 
 export type SavedLeague = {
   label: string;

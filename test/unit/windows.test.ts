@@ -389,7 +389,7 @@ test('the soccer league row keeps mls inside the width', () => {
       })),
     },
   ];
-  for (const width of [100, 80, 70]) {
+  for (const width of [100, 80, 70, 60, 40]) {
     const lines = headerText(pages, width, [0, labels.length - 1, 0], 'jev', 'FanDuel · DraftKings · BetMGM · Caesars');
     for (const line of lines) assert.ok(line.length <= width, `${width} ${line.length}`);
     assert.match(lines[1] ?? '', /\bMLS\b/);

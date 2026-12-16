@@ -10,7 +10,7 @@ import type { SavedUsageSummary } from '../shared/saved-slate.js';
 
 export type DecisionUsage = { inputTokens: number | null; outputTokens: number | null };
 
-export type CacheState = 'miss' | 'hit' | 'bypass';
+type CacheState = 'miss' | 'hit' | 'bypass';
 
 export type ProviderRequestRecord = {
   provider: string;

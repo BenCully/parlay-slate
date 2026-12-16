@@ -6,6 +6,24 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-16T00:44:50-06:00
+
+R17: the terminal screen is scannable at common widths and gains a
+filter. Table columns keep meaningful floors and Decision/Price/Slip
+must fit whole or the layout stacks — the 80-column four-character
+Slip column and five-line Date cells are gone (100+ columns stay
+table mode with complete cells; 80 and below stack). The tab row
+windows around the active sport/league so it never clips off at
+40 columns. `/` opens a filter input in the status row: typing
+live-filters groups, Enter keeps it, Esc clears it, and every key
+goes to the input while it is open; `t` toggles Take-only, and an
+empty match says `0 rows match`. The close hint reads `q exits`, or
+`q returns to launcher` only for launcher-opened screens. Display
+only: no saved rows, gates, or decisions changed, so risk-50 output
+is unchanged. Tests: 11 new in `test/r17-screen.test.ts` (widths
+40–140, tab visibility, filter reducer, one PTY smoke); full unit
+suite green including all screen PTY tests.
+
 ## 2026-12-16T00:34:26-06:00
 
 R24: tickets and spread flips disclose their assumptions. Rendered

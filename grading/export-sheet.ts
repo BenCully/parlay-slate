@@ -62,7 +62,7 @@ function numCell(value: number | null, digits = 4): string {
 }
 
 /** Quote age (ms between the quote read and the save), or '' when either time is missing. */
-export function quoteAgeMsAtSave(decision: CollectedDecision, savedAt: string | null | undefined): string {
+function quoteAgeMsAtSave(decision: CollectedDecision, savedAt: string | null | undefined): string {
   if (!decision.quoteAt || !savedAt) return '';
   const quote = Date.parse(decision.quoteAt);
   const saved = Date.parse(savedAt);

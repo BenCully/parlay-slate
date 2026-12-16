@@ -8,7 +8,7 @@
 import { decisionKeyOf } from '../shared/legacy.js';
 import type { CalibrationRow } from './calibration.js';
 
-export type PairCounts = {
+type PairCounts = {
   pairs: number;
   bothTake: number;
   bothTakeHits: number;
@@ -45,7 +45,7 @@ function emptyCounts(): PairCounts {
 }
 
 /** Slip group: take, lean, pass, or other. */
-export function slipGroup(row: { slip: string; action?: string }): 'take' | 'lean' | 'pass' | 'other' {
+function slipGroup(row: { slip: string; action?: string }): 'take' | 'lean' | 'pass' | 'other' {
   const slip = row.slip.trim().toLowerCase();
   if (slip.startsWith('take')) return 'take';
   if (slip.startsWith('lean')) return 'lean';
@@ -79,7 +79,7 @@ type PairRow = CalibrationRow & {
 };
 
 /** The pairing key for one row: shared decision identity (event, market, player/team, point). */
-export function pairingKeyOf(row: PairRow): string {
+function pairingKeyOf(row: PairRow): string {
   return `${row.day}\n${decisionKeyOf({
     market: row.decision.market,
     eventId: row.decision.eventId,

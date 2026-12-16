@@ -15,7 +15,7 @@ Not started. Update this table in the same turn as the work. A status edit in th
 | 1 | `review.md` (O-L4 only) | `finish-plans-12-03-26` | Done 2026-12-03T15:53:16Z, branch `finish-plans-12-03-26`, tip f7dd010 |
 | 2 | `APP-BUG-PLAN.md` | `finish-plans-12-03-26` | Done 2026-12-03T18:10:03Z, branch `finish-plans-12-03-26`, tip 4aed0da |
 | 3 | `WEB-UI-IMPROVEMENTS-PLAN.md` (rows 6, 7, 15, 21) | `finish-plans-12-03-26` | Done 2026-12-03T18:45:12Z, branch `finish-plans-12-03-26`, tip 24eda2a |
-| 4 | `PARLAY-SLATE-RELIABILITY-AND-DECISION-QUALITY-PLAN.md` | `finish-plans-12-03-26` | Batch 2 done 2026-12-03: R13, R02, R03, R04, R07, R08 at tip 993c0df (plus earlier R08 commit) on `finish-plans-12-03-26`, pushed. Batch 1 (R01, R05, R09, R10, R11, R16, tip 3c09091) done earlier. R18 + FUTURE-IDEAS 8 done 2026-12-16 on `close-reliability-security`; R20, R25, R26, R19, R24 also done 2026-12-16 there (R24 compatible fixes; single-book/flip-claim policy decisions open); R17 remains. |
+| 4 | `PARLAY-SLATE-RELIABILITY-AND-DECISION-QUALITY-PLAN.md` | `finish-plans-12-03-26` | Batch 2 done 2026-12-03: R13, R02, R03, R04, R07, R08 at tip 993c0df (plus earlier R08 commit) on `finish-plans-12-03-26`, pushed. Batch 1 (R01, R05, R09, R10, R11, R16, tip 3c09091) done earlier. R18 + FUTURE-IDEAS 8 done 2026-12-16 on `close-reliability-security`; R20, R25, R26, R19, R24, R17 also done 2026-12-16 there (R24 compatible fixes; single-book/flip-claim policy decisions open). All R01–R26 tracker items Done. |
 | 5 | `FUTURE-IDEAS.md` (the remainder) | `future-ideas` | Not started |
 | 6 | `SECURITY-PLAN.md` (live checks only) | `close-reliability-security` | Done 2026-12-16, branch `close-reliability-security`: 4 live read-only checks recorded in SECURITY-PLAN progress (8787 loopback-only with 80+443 internet-facing; `parlay-deploy` verified; Cognito confidential + admin-only creation; no live `--no-sandbox`). |
 | 7 | `REACT-WEB-APP-MIGRATION-PLAN.md` (W18 only) | `close-reliability-security` | Done 2026-12-16, branch `close-reliability-security`: shipped Cognito satisfies W18 (see migration-plan tracker for evidence and Ben-only remainders); G1 public-host test assertions added, 4/4 pass. |
@@ -71,7 +71,7 @@ The reliability plan says to reuse the future-ideas designs instead of inventing
 | Decision provider object, Autojev and ESPN retries, `/health` before a walk | Decision providers | R12 is the shared breaker, not this object | `future-ideas` |
 | Tail-jev pool of 2 or 3 | Later | — | `future-ideas`, after the retries |
 | Best price comment | 5 | — | `future-ideas` |
-| Terminal filter and compact scan | 11 | R17 | `reliability-and-decision-quality-plan` |
+| Terminal filter and compact scan | 11 | R17 | `close-reliability-security` (Done 2026-12-16) |
 | Scheduled morning run | 13 | — | `future-ideas` |
 | Snapshot prune | 14 | R26 step 6 is the size report, not the prune | `future-ideas` |
 
@@ -234,7 +234,23 @@ Done on `finish-plans-12-03-26` (user override: all plans land on this branch), 
 
 ### `reliability-and-decision-quality-plan`
 
-Not started.
+Done 2026-12-16 on `close-reliability-security`: R17, R18, R19, R20, R24, R25, R26 landed (R01–R16, R21–R23 were already Done on `main` trackers). Base: `origin/main`.
+
+## Summary
+
+- R18: per-request provider telemetry counted exactly once (unknown ≠ zero), persisted `usageSummary`, honest post-chunk progress with elapsed time, stage timing + `npm run timing`.
+- R20: `sports=`/`props=off` scoped runs validated pre-network, snapshot merge with origin marks, TUI Sports/Props rows.
+- R19: exact decision cache (24h TTL, `decisions=fresh`), byte-identical conclusions on hits, hits never presented as fresh calls.
+- R24: disclosure-only ticket/flip labels (per-leg book + quote time, market-product labeling, whole-number push note). **Needs decision:** single-book ticket eligibility; independent opposite-side flip claim.
+- R25: offline grading/calibration/CLV/model-history/export on fixtures, reusing Review graders; no report can change a gate.
+- R26: offline `npm run doctor`, capture tooling + sanitizer (not run live), hand-authored book fixtures, docs reconciled, size report only.
+- R17: column floors + complete-or-stacked tables, active tab always visible, `/` filter + Take-only with focus isolation.
+- Blocked: none. Risk-50 conclusions unchanged throughout (R24 text only); golden/risk parity green.
+
+## Checks
+
+- `npm run check` green (434 unit + 26 API at R17 landing); `npm run check:full` run before batch report.
+- No live grade, live capture, live smoke, or paid run was made; live steps remain manual/Ben-owned as noted per item.
 
 ### `future-ideas`
 

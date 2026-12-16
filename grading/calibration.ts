@@ -65,7 +65,7 @@ export type CalibrationReport = {
   overall: CohortStats;
 };
 
-export const COHORT_DIMENSIONS = [
+const COHORT_DIMENSIONS = [
   'slip',
   'model',
   'sport',
@@ -77,7 +77,7 @@ export const COHORT_DIMENSIONS = [
   'verdict',
 ] as const;
 
-export type CohortDimension = (typeof COHORT_DIMENSIONS)[number];
+type CohortDimension = (typeof COHORT_DIMENSIONS)[number];
 
 const BANDS: { label: string; low: number; high: number }[] = [
   { label: '0.50-0.60', low: 0.5, high: 0.6 },

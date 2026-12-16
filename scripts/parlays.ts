@@ -32,6 +32,8 @@ export type RunSlateOptions = {
   risk?: number;
   /** Sport and league ids to run (`sports=`). Omitted runs every sport. */
   sports?: string[];
+  /** True when launched from the TUI launcher, so the screen hint reads "q returns to launcher" (R17). */
+  fromLauncher?: boolean;
   /** False runs Games only, with no Props odds, rosters, or verify calls. Default true. */
   props?: boolean;
   /** Sets ODDS_SOURCE for this run only, then restores the previous value. */
@@ -114,7 +116,7 @@ export async function runSlate(options: RunSlateOptions = {}): Promise<SlateRunR
       process.off('SIGINT', onSigint);
       process.off('SIGTERM', onSigint);
       listening = false;
-      const close = await showSlate(outcome.slate);
+      const close = await showSlate(outcome.slate, { fromLauncher: Boolean(options.fromLauncher) });
       return { built: true, close, message: '' };
     }
     const result = slateRunResult(outcome);

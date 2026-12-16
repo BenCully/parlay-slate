@@ -21,7 +21,7 @@ import {
   settleTicketOutcome,
 } from './settlement.js';
 
-export type GradedPick = {
+type GradedPick = {
   id: string;
   result: SettlementResult;
   actualValue: number | null;
@@ -29,7 +29,7 @@ export type GradedPick = {
   provenance: SettlementProvenance;
 };
 
-export type GradedTicket = {
+type GradedTicket = {
   id: string;
   result: SettlementResult;
   legs: { decisionId: string | null; result: SettlementResult }[];

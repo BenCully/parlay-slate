@@ -30,7 +30,7 @@ export { GRADER_VERSION } from '../review/grade.js';
  */
 export type SettlementResult = 'pending' | 'win' | 'loss' | 'push' | 'void' | 'cancelled' | 'postponed' | 'unknown';
 
-export const SETTLED_RESULTS: readonly SettlementResult[] = ['win', 'loss', 'push', 'void', 'cancelled', 'postponed'];
+const SETTLED_RESULTS: readonly SettlementResult[] = ['win', 'loss', 'push', 'void', 'cancelled', 'postponed'];
 
 /** True for a result a rerun must preserve unless forced (a correction). */
 export function isSettledResult(result: string): boolean {
@@ -132,8 +132,6 @@ export const SETTLEMENT_POLICIES: readonly SettlementPolicy[] = [
     rule: 'A void, cancelled or postponed leg drops out. Fewer than 2 live legs remaining settles the ticket void - a documented assumption, because books vary on a one-leg residual ticket. A push leg also drops out of the live count, the way the review settler counts it.',
   },
 ];
-
-export const TICKET_POLICY = SETTLEMENT_POLICIES.find((policy) => policy.market === 'ticket')?.rule ?? '';
 
 /** Policy text for one sport/market, the specific sport row before the generic one. */
 export function policyFor(sport: string | null | undefined, market: string): string | null {

@@ -2,7 +2,7 @@ import { oddsSourceLabel } from '../odds/cache.js';
 import { rowsHaveDate, type SavedBoard, type SavedSlate, sportsOf } from '../shared/saved-slate.js';
 import { easternDay } from '../slate/window.js';
 import { SPORTS } from '../sports/index.js';
-import { headerText, presentScreen, renderTable, type ScreenPage, wrapParagraph } from './table.js';
+import { headerText, presentScreen, renderTable, type ScreenFilter, type ScreenPage, wrapParagraph } from './table.js';
 
 export type {
   SavedBoard,
@@ -11,26 +11,51 @@ export type {
   SavedSport,
 } from '../shared/saved-slate.js';
 export { rowsHaveDate, sportsOf } from '../shared/saved-slate.js';
+export type { ScreenFilter } from './table.js';
 
 const slateAligns = ['left', 'right', 'right', 'left', 'left', 'left'] as const;
 const slateAlignsDated = ['left', 'left', 'right', 'right', 'left', 'left', 'left'] as const;
 const propAligns = ['left', 'left', 'left', 'left', 'left', 'left'] as const;
 const propAlignsDated = ['left', 'left', 'left', 'left', 'left', 'left', 'left'] as const;
 
-export function renderBoard(board: SavedBoard, width: number) {
+/**
+ * The FI-11 filter over one board's match groups. A group survives whole
+ * (its moneyline/spread/total rows stay together) when it passes both
+ * tests: the text appears in any cell of the group, case-insensitive (or
+ * the text is empty), and — with Take only — any row's Slip cell (the cell
+ * before Comment) starts with `Take`. No filter keeps every group.
+ */
+function filterGroups(groups: string[][][], filter?: ScreenFilter): string[][][] {
+  if (!filter || (!filter.text && !filter.takeOnly)) return groups;
+  const needle = filter.text.toLowerCase();
+  return groups.filter((group) => {
+    const textOk = !needle || group.some((row) => row.some((cell) => cell.toLowerCase().includes(needle)));
+    const takeOk = !filter.takeOnly || group.some((row) => (row.at(-2) ?? '').startsWith('Take'));
+    return textOk && takeOk;
+  });
+}
+
+function filterActive(filter?: ScreenFilter) {
+  return Boolean(filter && (filter.text || filter.takeOnly));
+}
+
+export function renderBoard(board: SavedBoard, width: number, filter?: ScreenFilter) {
   const lines = [...wrapParagraph(board.title, width), ''];
-  if (board.groups.length) {
-    const dated = rowsHaveDate(board.groups);
+  const groups = filterGroups(board.groups, filter);
+  if (groups.length) {
+    const dated = rowsHaveDate(groups);
     lines.push(
       ...renderTable(
         dated
           ? ['Team', 'Date', 'Price', 'Market', 'Decision', 'Slip', 'Comment']
           : ['Team', 'Price', 'Market', 'Decision', 'Slip', 'Comment'],
-        board.groups,
+        groups,
         [...(dated ? slateAlignsDated : slateAligns)],
         width,
       ),
     );
+  } else if (filterActive(filter)) {
+    lines.push(...wrapParagraph('0 rows match', width));
   }
   if (board.note) lines.push('', ...wrapParagraph(board.note, width));
   if (board.ticketGroups?.length) {
@@ -47,7 +72,7 @@ export function renderBoard(board: SavedBoard, width: number) {
   return lines;
 }
 
-function renderProps(props: SavedBoard | undefined, width: number) {
+function renderProps(props: SavedBoard | undefined, width: number, filter?: ScreenFilter) {
   if (!props) {
     return wrapParagraph(
       'No props in this save. Run npm start to load anytime touchdowns, yardage, and one other likely stat for each team.',
@@ -55,29 +80,32 @@ function renderProps(props: SavedBoard | undefined, width: number) {
     );
   }
   const lines = [...wrapParagraph(props.title, width), ''];
-  if (props.groups.length) {
-    const dated = rowsHaveDate(props.groups);
+  const groups = filterGroups(props.groups, filter);
+  if (groups.length) {
+    const dated = rowsHaveDate(groups);
     lines.push(
       ...renderTable(
         dated
           ? ['Team', 'Date', 'Player', 'Line', 'Decision', 'Slip', 'Comment']
           : ['Team', 'Player', 'Line', 'Decision', 'Slip', 'Comment'],
-        props.groups,
+        groups,
         [...(dated ? propAlignsDated : propAligns)],
         width,
       ),
     );
+  } else if (filterActive(filter)) {
+    lines.push(...wrapParagraph('0 rows match', width));
   }
   if (props.note) lines.push('', ...wrapParagraph(props.note, width));
   return lines;
 }
 
 function gamesPage(board: SavedBoard): ScreenPage {
-  return { label: 'Games', render: (width) => renderBoard(board, width) };
+  return { label: 'Games', render: (width, filter) => renderBoard(board, width, filter) };
 }
 
 function propsPage(props: SavedBoard | undefined): ScreenPage {
-  return { label: 'Props', render: (width) => renderProps(props, width) };
+  return { label: 'Props', render: (width, filter) => renderProps(props, width, filter) };
 }
 
 type OriginMark = { fromSavedAt?: string; fromRunId?: string };
@@ -90,10 +118,10 @@ function withOrigin(page: ScreenPage, mark: OriginMark | undefined): ScreenPage 
   const at = mark.fromSavedAt;
   return {
     ...page,
-    render: (width: number) => [
+    render: (width: number, filter?: ScreenFilter) => [
       ...wrapParagraph(`From an earlier run (saved ${at}).`, width),
       '',
-      ...(render?.(width) ?? []),
+      ...(render?.(width, filter) ?? []),
     ],
   };
 }
@@ -153,7 +181,10 @@ function withStatus(saved: SavedSlate, page: ScreenPage): ScreenPage {
   const render = page.render;
   return {
     ...page,
-    render: (width: number) => [...statusLines(saved, width), ...(render?.(width) ?? [])],
+    render: (width: number, filter?: ScreenFilter) => [
+      ...statusLines(saved, width),
+      ...(render?.(width, filter) ?? []),
+    ],
   };
 }
 
@@ -216,11 +247,12 @@ export function savedOddsDate(...saves: Pick<SavedSlate, 'savedAt' | 'oddsDay' |
   return days.join(' · ');
 }
 
-export function showSlate(saved: SavedSlate) {
+export function showSlate(saved: SavedSlate, options?: { fromLauncher?: boolean }) {
   return presentScreen(slatePages(saved), {
     model: saved.model,
     oddsSource: savedOddsLabel(saved.oddsSource),
     oddsDate: savedOddsDate(saved),
+    fromLauncher: options?.fromLauncher ?? false,
   });
 }
 
