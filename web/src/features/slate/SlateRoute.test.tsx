@@ -231,6 +231,7 @@ describe('SlateRoute', () => {
 
   function Address() {
     const location = useLocation();
+    // biome-ignore lint/a11y/useAriaPropsSupportedByRole: test probe read back with getByLabelText
     return <p aria-label="Current address">{`${location.pathname}${location.search}`}</p>;
   }
 

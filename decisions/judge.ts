@@ -313,8 +313,10 @@ function validVerifyPayload(payload: unknown, wantIds: string[]): JevVerifyPaylo
   if (!Array.isArray(checks) || checks.length !== wantIds.length) return null;
   const out: JevVerifyPayload['checks'] = [];
   for (let index = 0; index < checks.length; index++) {
+    const wantId = wantIds[index];
+    if (wantId === undefined) return null;
     const raw = checks[index] as { id?: unknown; verdict?: unknown; confidence?: unknown; probabilities?: unknown };
-    if (!raw || typeof raw !== 'object' || raw.id !== wantIds[index]) return null;
+    if (!raw || typeof raw !== 'object' || raw.id !== wantId) return null;
     if (typeof raw.verdict !== 'string' || !VERDICTS.includes(raw.verdict as Verdict)) return null;
     if (typeof raw.confidence !== 'number' || !Number.isFinite(raw.confidence)) return null;
     const probabilities = raw.probabilities as Partial<Record<string, unknown>> | null;
@@ -323,7 +325,7 @@ function validVerifyPayload(payload: unknown, wantIds: string[]): JevVerifyPaylo
       return null;
     }
     out.push({
-      id: wantIds[index]!,
+      id: wantId,
       verdict: raw.verdict as Verdict,
       confidence: raw.confidence,
       probabilities: probabilities as Record<Verdict, number>,
@@ -463,7 +465,7 @@ export async function rerank(
   let providerModel: string | null = null;
   let usage: DecisionUsage | null = null;
   let executionMs = 0;
-  for (let index = 0; index < input.items.length; index++) {
+  for (const [index, item] of input.items.entries()) {
     throwIfStopped();
     // The run breaker is checked before every call: once it is open, no
     // further provider calls happen in this run (R12).
@@ -474,7 +476,6 @@ export async function rerank(
       stopped = true;
       break;
     }
-    const item = input.items[index]!;
     const started = Date.now();
     try {
       const result = await decide({
@@ -699,7 +700,7 @@ export async function verify(
   const checks = [];
   const problems: string[] = [];
   let stopped = false;
-  for (let index = 0; index < input.claims.length; index++) {
+  for (const [index, claim] of input.claims.entries()) {
     throwIfStopped();
     // The run breaker is checked before every call (R12).
     try {
@@ -709,7 +710,6 @@ export async function verify(
       stopped = true;
       break;
     }
-    const claim = input.claims[index]!;
     const started = Date.now();
     try {
       const result = await decide({

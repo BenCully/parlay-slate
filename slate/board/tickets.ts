@@ -95,12 +95,12 @@ export function buildTickets(args: {
     };
   });
 
-  const ticketGroups = tickets.map(({ hitProb, payout }, index) => [
+  const ticketGroups = tickets.map(({ parlay, hitProb, payout }, index) => [
     [
       `${(hitProb * 100).toFixed(1)}% market product`,
       `${payout.toFixed(2)}x product`,
-      tickets[index]!.parlay.map((leg) => legText(leg, nick)).join(' + '),
-      ticketText[index]!.text,
+      parlay.map((leg) => legText(leg, nick)).join(' + '),
+      ticketText[index]?.text ?? '',
     ],
   ]);
   const savedTickets: SavedTicket[] = tickets.map(({ parlay, hitProb, payout }, index) =>
@@ -111,8 +111,8 @@ export function buildTickets(args: {
       sharedEvent:
         new Set(parlay.map((leg) => (outright || leg.phrase ? leg.eventId.split(':')[0] : leg.eventId))).size <
         parlay.length,
-      comment: ticketText[index]!.text,
-      extraAssumptions: ticketText[index]!.cost ? [PACE_TICKET_ASSUMPTION] : [],
+      comment: ticketText[index]?.text ?? '',
+      extraAssumptions: ticketText[index]?.cost ? [PACE_TICKET_ASSUMPTION] : [],
       legs: parlay.map((leg) => {
         const teamMark = savedMark(briefs.find((item) => item.leg.id === leg.id)?.brief.pick.mark);
         const quotedAt = quoteAtOf(leg);

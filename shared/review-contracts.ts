@@ -1,4 +1,4 @@
-import { Type, type Static } from '@sinclair/typebox';
+import { type Static, Type } from '@sinclair/typebox';
 
 const TargetArea = Type.Union([
   Type.Literal('verify-prompt'),
@@ -87,7 +87,6 @@ export type PostmortemCritique = Static<typeof PostmortemCritiqueSchema>;
 const nul = <T extends import('@sinclair/typebox').TSchema>(schema: T) => Type.Union([schema, Type.Null()]);
 const Day = Type.String({ maxLength: 10 });
 const Short = Type.String({ maxLength: 80 });
-const Text = Type.String({ maxLength: 800 });
 const RunId = Type.String({ maxLength: 40, pattern: '^run_[0-9a-f]{32}$|^file_[0-9a-f]{24}$' });
 const LegId = Type.String({ maxLength: 40, pattern: '^leg_[0-9a-f]{24}$' });
 const ParId = Type.String({ maxLength: 40, pattern: '^par_[0-9a-f]{24}$' });

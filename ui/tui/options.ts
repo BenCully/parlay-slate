@@ -228,7 +228,7 @@ function clampTuiRisk(value: number, ctx: FormContext) {
 function cycle<T>(items: T[], current: T, delta: number) {
   if (!items.length) return current;
   const index = items.indexOf(current);
-  const start = index < 0 ? 0 : index;
+  const start = Math.max(index, 0);
   return items[(start + delta + items.length) % items.length] ?? current;
 }
 

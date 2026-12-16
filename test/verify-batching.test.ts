@@ -91,7 +91,7 @@ function restoreEnv(saved: SavedEnv) {
   else process.env.TYPESAFE_API_KEY = saved.typesafe;
 }
 
-function source(options: { risk?: number; policy?: ReturnType<typeof resolveRiskPolicy> } = {}) {
+function source() {
   const boardSource: BoardSource = {
     oddsKey,
     unit: 'points',

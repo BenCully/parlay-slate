@@ -1,9 +1,9 @@
-import type { ReviewDb, SqlValue } from '../db.js';
-import { confidenceTier, oddsBucket, profitUnits } from '../metrics.js';
-import { easternDay } from '../../slate/window.js';
 import { toDecimal } from '../../shared/parlay-math.js';
+import { easternDay } from '../../slate/window.js';
+import type { ReviewDb, SqlValue } from '../db.js';
 import type { GradeName } from '../grade.js';
-import { sportIdForLabel, type AnalyticsSportId } from './sports.js';
+import { confidenceTier, oddsBucket, profitUnits } from '../metrics.js';
+import { type AnalyticsSportId, sportIdForLabel } from './sports.js';
 
 const GRADED_ACTIONS = ['take', 'lean', 'pass', 'dropped'];
 
@@ -274,11 +274,11 @@ function insertParlay(db: ReviewDb, row: ParlaySource) {
   const fallback = sportIdForLabel(row.sport);
   const ids: AnalyticsSportId[] = sportIds.length ? sportIds : fallback ? [fallback] : [];
   const scope = ids.length === 1 ? `single:${ids[0]}` : 'cross';
-  const sportId = ids.length === 1 ? ids[0]! : null;
+  const sportId = ids.length === 1 ? (ids[0] ?? null) : null;
   const leagues = [
     ...new Set(members.map((member) => member.league).filter((league): league is string => Boolean(league))),
   ];
-  const league = leagues.length === 1 ? leagues[0]! : null;
+  const league = leagues.length === 1 ? (leagues[0] ?? null) : null;
   const days = members
     .map((member) => (member.kickoff ? easternDay(member.kickoff) : ''))
     .filter(Boolean)

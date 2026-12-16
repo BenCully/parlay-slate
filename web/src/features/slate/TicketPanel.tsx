@@ -44,6 +44,7 @@ export function TicketPanel({
   const { resolved, paused } = useMotion();
   const showEmblem = useMinWidth(900);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: selected id replays the card entrance when the selection changes
   useEffect(() => {
     if (cardRef.current) fadeRise(cardRef.current, resolved, 0, paused);
   }, [selected?.id, resolved, paused]);

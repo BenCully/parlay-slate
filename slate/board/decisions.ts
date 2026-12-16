@@ -99,7 +99,8 @@ export function lineContext(leg: Leg, brief: GameBrief) {
 }
 
 export function spreadClaim(leg: Leg, unit: string) {
-  const point = leg.spread!.point;
+  if (!leg.spread) throw new Error('spreadClaim requires a leg with a spread.');
+  const point = leg.spread.point;
   const when = kickoffLabel(leg.commence);
   if (point < 0) return `${leg.team} wins by more than ${Math.abs(point)} ${unit} on ${when}.`;
   if (point > 0) return `${leg.team} covers ${signed(point)} on ${when}.`;
@@ -145,7 +146,8 @@ export function spreadSlip(
   check: Check,
   nick: Nick = lastWord,
 ) {
-  const point = leg.spread!.point;
+  if (!leg.spread) throw new Error('spreadSlip requires a leg with a spread.');
+  const point = leg.spread.point;
   const verb = slipVerb(check.status);
   if (check.verdict === 'supported') return `${verb} ${nick(leg.team)} ${signed(point)}`;
   if (check.verdict === 'contradicted') return `${verb} ${nick(leg.opponent)} ${signed(-point)}`;
@@ -210,7 +212,8 @@ export function spreadComment(
   nick: Nick,
   policy: GatePolicy = LEGACY_POLICY,
 ) {
-  const quote = leg.spread!;
+  if (!leg.spread) throw new Error('spreadComment requires a leg with a spread.');
+  const quote = leg.spread;
   // A contradicted verdict flips the slip to the opposite point. On a whole
   // number that flip can push instead of win, so say so; a fractional line
   // has no exact-margin push and gets no note. Disclosure only: the slip,
@@ -240,13 +243,14 @@ function totalComment(
   brief: GameBrief,
   side: 'Over' | 'Under',
   check: Check,
-  otherSide: 'Over' | 'Under',
+  _otherSide: 'Over' | 'Under',
   other: Check,
   nick: Nick,
   pace: string | null,
   policy: GatePolicy = LEGACY_POLICY,
 ) {
-  const quote = leg.total!;
+  if (!leg.total) throw new Error('totalComment requires a leg with a total.');
+  const quote = leg.total;
   const price = side === 'Over' ? quote.overPrice : quote.underPrice;
   return [
     atBook(`${side} ${points(quote.point)} (${priceText(price)})`, leg.totalBook),

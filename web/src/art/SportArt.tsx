@@ -188,24 +188,27 @@ function TicketArt({ ticket }: { ticket: TicketArtData | null }) {
     <g>
       <path d="M210 214 H450" stroke="#243140" strokeWidth="10" strokeLinecap="round" />
       <circle cx="330" cy="176" r="10" fill="none" stroke={INK.mute} strokeWidth="2" />
-      {spots.map((x, index) => (
-        <g key={x}>
-          {index > 0 ? (
-            <path d={`M${spots[index - 1]! + 36} 168 H${x - 36}`} stroke={INK.mint} strokeWidth="2" />
-          ) : null}
-          <circle cx={x} cy="168" r="32" fill={INK.raised} stroke={INK.text} strokeWidth="2" />
-          <text
-            x={x}
-            y="174"
-            textAnchor="middle"
-            fill={INK.text}
-            fontSize="16"
-            fontFamily="Avenir Next, Segoe UI, sans-serif"
-          >
-            {ticket?.legs[index]?.number ?? index + 1}
-          </text>
-        </g>
-      ))}
+      {spots.map((x, index) => {
+        const previous = spots.at(index - 1);
+        return (
+          <g key={x}>
+            {previous != null ? (
+              <path d={`M${previous + 36} 168 H${x - 36}`} stroke={INK.mint} strokeWidth="2" />
+            ) : null}
+            <circle cx={x} cy="168" r="32" fill={INK.raised} stroke={INK.text} strokeWidth="2" />
+            <text
+              x={x}
+              y="174"
+              textAnchor="middle"
+              fill={INK.text}
+              fontSize="16"
+              fontFamily="Avenir Next, Segoe UI, sans-serif"
+            >
+              {ticket?.legs[index]?.number ?? index + 1}
+            </text>
+          </g>
+        );
+      })}
     </g>
   );
 }

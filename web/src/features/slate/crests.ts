@@ -107,7 +107,7 @@ function idLogo(sport: string, id: string) {
 }
 
 function safeLogo(href: string | null | undefined) {
-  if (!href || !href.startsWith('https://a.espncdn.com/i/teamlogos/')) return null;
+  if (!href?.startsWith('https://a.espncdn.com/i/teamlogos/')) return null;
   if (href.includes('500-dark') || href.includes('/scoreboard/')) return null;
   return href;
 }
@@ -119,8 +119,9 @@ export function initialsOf(name: string) {
     .split(/\s+/)
     .filter(Boolean);
   if (!words.length) return '?';
-  if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
-  return `${words[0]![0] ?? ''}${words[1]![0] ?? ''}`.toUpperCase();
+  const [firstWord = '', secondWord = ''] = words;
+  if (words.length === 1) return firstWord.slice(0, 2).toUpperCase();
+  return `${firstWord[0] ?? ''}${secondWord[0] ?? ''}`.toUpperCase();
 }
 
 export type Crest = { name: string; src: string | null; initials: string };
@@ -192,5 +193,5 @@ function lookupAny(name: string) {
     const src = lookup(name, league);
     if (src) hits.add(src);
   }
-  return hits.size === 1 ? [...hits][0]! : null;
+  return hits.size === 1 ? ([...hits][0] ?? null) : null;
 }

@@ -44,7 +44,6 @@ import {
 } from './review-shared.js';
 
 export function registerReviewLegsRoutes(app: FastifyInstance, ctx: ReviewContext) {
-  const { options } = ctx;
   app.post(
     '/api/v1/review/runs/:runId/fetch-outcomes',
     { schema: { body: Type.Object({}, { additionalProperties: false }) } },

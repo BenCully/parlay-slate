@@ -24,7 +24,7 @@ import { type SportId, sportId } from '../sport-id';
 import { AnalyticsFilterBar } from './AnalyticsFilterBar';
 import styles from './analytics.module.css';
 import { pct, points, record, units, unitsLong, verdictText, wilsonCiText } from './analytics-format';
-import { LowSampleChip, WhiskerBar } from './charts';
+import { LowSampleChip, ScrollRegion, WhiskerBar } from './charts';
 
 const CI_FOOTNOTE =
   'Wilson CI is the range the true hit ratio plausibly falls in given this sample size. A wide range means few picks \u2014 check n before comparing sports.';
@@ -427,7 +427,7 @@ export function AnalyticsPage() {
               })}
             </div>
           ) : (
-            <div className={styles.scroll} tabIndex={0}>
+            <ScrollRegion>
               <table className={styles.table}>
                 <caption>All sports in this range</caption>
                 <thead>
@@ -459,7 +459,7 @@ export function AnalyticsPage() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollRegion>
           )}
           {mode === 'cards' ? (
             <>
@@ -475,7 +475,7 @@ export function AnalyticsPage() {
           {data.leagues.length > 0 ? (
             <section aria-labelledby="league-table-title">
               <h2 id="league-table-title">Leagues</h2>
-              <div className={styles.scroll} tabIndex={0}>
+              <ScrollRegion>
                 <table className={styles.table}>
                   <caption>Leagues</caption>
                   <thead>
@@ -503,7 +503,7 @@ export function AnalyticsPage() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </ScrollRegion>
               <p className={styles.help}>{CI_FOOTNOTE}</p>
             </section>
           ) : null}
@@ -513,7 +513,7 @@ export function AnalyticsPage() {
               Parlay tickets (moneyline Takes only). Date, model, prompt, and risk filters apply; market, action, and
               scope filters do not.
             </p>
-            <div className={styles.scroll} tabIndex={0}>
+            <ScrollRegion>
               <table className={styles.table}>
                 <caption>Parlays</caption>
                 <thead>
@@ -545,13 +545,13 @@ export function AnalyticsPage() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollRegion>
           </section>
           {gate.data ? (
             <section aria-labelledby="gate-title">
               <h2 id="gate-title">What if the verify bar were different?</h2>
               <p className={styles.banner}>{gate.data.banner}</p>
-              <div className={styles.scroll} tabIndex={0}>
+              <ScrollRegion>
                 <table className={styles.table}>
                   <caption>Actions</caption>
                   <thead>
@@ -586,8 +586,8 @@ export function AnalyticsPage() {
                     </tr>
                   </tbody>
                 </table>
-              </div>
-              <div className={styles.scroll} tabIndex={0}>
+              </ScrollRegion>
+              <ScrollRegion>
                 <table className={styles.table}>
                   <caption>
                     Cutoffs re-score the same graded picks at different verify bars. Rows are not independent samples.
@@ -620,7 +620,7 @@ export function AnalyticsPage() {
                     })}
                   </tbody>
                 </table>
-              </div>
+              </ScrollRegion>
               <p className={styles.help}>{CI_FOOTNOTE}</p>
             </section>
           ) : null}
@@ -651,7 +651,7 @@ export function AnalyticsPage() {
             ) : null}
             {breakdownRows.length ? (
               <>
-                <div className={styles.scroll} tabIndex={0}>
+                <ScrollRegion>
                   <table className={styles.table}>
                     <caption>{dimensionLabel} breakdown</caption>
                     <thead>
@@ -677,7 +677,7 @@ export function AnalyticsPage() {
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </ScrollRegion>
                 <p className={styles.help}>{CI_FOOTNOTE}</p>
               </>
             ) : breakdowns.isPending || breakdowns.isError ? null : (
@@ -690,7 +690,7 @@ export function AnalyticsPage() {
               Pre-risk runs have no risk block and stay apart from Balanced unless you merge them.
             </p>
             {data.riskTiers.length ? (
-              <div className={styles.scroll} tabIndex={0}>
+              <ScrollRegion>
                 <table className={styles.table}>
                   <caption>Risk tiers</caption>
                   <thead>
@@ -716,7 +716,7 @@ export function AnalyticsPage() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </ScrollRegion>
             ) : (
               <p>No risk tiers in this range.</p>
             )}

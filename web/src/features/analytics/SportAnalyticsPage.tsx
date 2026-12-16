@@ -32,7 +32,7 @@ import {
   verdictText,
   wilsonCiText,
 } from './analytics-format';
-import { CalibrationPlot, LineChart, LowSampleChip } from './charts';
+import { CalibrationPlot, LineChart, LowSampleChip, ScrollRegion } from './charts';
 
 const CI_FOOTNOTE =
   'Wilson CI is the range the true hit ratio plausibly falls in given this sample size. A wide range means few picks \u2014 check n before comparing sports.';
@@ -384,7 +384,7 @@ export function SportAnalyticsPage() {
           </figure>
         ) : (
           <>
-            <div className={styles.scroll} tabIndex={0}>
+            <ScrollRegion>
               <table className={styles.table}>
                 <caption>
                   {showAll ? `All ${trendPoints.length} windows` : `Latest 20 of ${trendPoints.length} windows`}
@@ -410,7 +410,7 @@ export function SportAnalyticsPage() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollRegion>
             {trendPoints.length > 20 ? (
               <Button variant="ghost" onClick={() => setShowAll((value) => !value)}>
                 {showAll ? 'Show latest' : 'Show all'}
@@ -421,7 +421,7 @@ export function SportAnalyticsPage() {
       </section>
       <section aria-labelledby="market-title">
         <h2 id="market-title">Markets</h2>
-        <div className={styles.scroll} tabIndex={0}>
+        <ScrollRegion>
           <table className={styles.table}>
             <caption>Markets</caption>
             <thead>
@@ -447,13 +447,13 @@ export function SportAnalyticsPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollRegion>
         <p className={styles.help}>{CI_FOOTNOTE}</p>
       </section>
       {data.riskTiers.length ? (
         <section aria-labelledby="risk-title">
           <h2 id="risk-title">Risk tiers</h2>
-          <div className={styles.scroll} tabIndex={0}>
+          <ScrollRegion>
             <table className={styles.table}>
               <caption>Risk tiers</caption>
               <thead>
@@ -479,14 +479,14 @@ export function SportAnalyticsPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollRegion>
           <p className={styles.help}>{CI_FOOTNOTE}</p>
         </section>
       ) : null}
       {tiers.length ? (
         <section aria-labelledby="tier-title">
           <h2 id="tier-title">By verify confidence</h2>
-          <div className={styles.scroll} tabIndex={0}>
+          <ScrollRegion>
             <table className={styles.table}>
               <caption>By verify confidence</caption>
               <thead>
@@ -512,7 +512,7 @@ export function SportAnalyticsPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollRegion>
           <p className={styles.help}>
             Cell = hit ratio (picks) {'\u00b7'} points vs market. {'\u201c'}Low n{'\u201d'} = fewer than 15 picks.
           </p>
@@ -522,7 +522,7 @@ export function SportAnalyticsPage() {
         <h2 id="prompt-title">Model and prompt</h2>
         {data.modelPromptGrid.length ? (
           <>
-            <div className={styles.scroll} tabIndex={0}>
+            <ScrollRegion>
               <table className={styles.table}>
                 <caption>Model and prompt</caption>
                 <thead>
@@ -548,7 +548,7 @@ export function SportAnalyticsPage() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollRegion>
             <p className={styles.help}>{CI_FOOTNOTE}</p>
           </>
         ) : (
@@ -559,7 +559,7 @@ export function SportAnalyticsPage() {
       {data.leagues.length > 1 ? (
         <section aria-labelledby="league-title">
           <h2 id="league-title">Leagues</h2>
-          <div className={styles.scroll} tabIndex={0}>
+          <ScrollRegion>
             <table className={styles.table}>
               <caption>Leagues</caption>
               <thead>
@@ -585,7 +585,7 @@ export function SportAnalyticsPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollRegion>
           <p className={styles.help}>{CI_FOOTNOTE}</p>
         </section>
       ) : null}
@@ -598,7 +598,7 @@ export function SportAnalyticsPage() {
               market={calibrationReport.market.buckets}
               accent={accent}
             />
-            <div className={styles.scroll} tabIndex={0}>
+            <ScrollRegion>
               <table className={styles.table}>
                 <caption>Model buckets</caption>
                 <thead>
@@ -630,8 +630,8 @@ export function SportAnalyticsPage() {
                     ))}
                 </tbody>
               </table>
-            </div>
-            <div className={styles.scroll} tabIndex={0}>
+            </ScrollRegion>
+            <ScrollRegion>
               <table className={styles.table}>
                 <caption>Market buckets</caption>
                 <thead>
@@ -663,7 +663,7 @@ export function SportAnalyticsPage() {
                     ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollRegion>
             <figcaption>{gapLine(calibrationReport)}</figcaption>
           </figure>
         ) : calibration.isPending ? (

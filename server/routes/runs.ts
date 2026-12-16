@@ -260,7 +260,9 @@ export function registerRunsRoutes(app: FastifyInstance, deps: RunsRouteDeps) {
     const normalized = normalizeRequest(request.body as RunRequest);
     if ('error' in normalized)
       return reply.code(400).send(apiError('INVALID_OPTIONS', normalized.error ?? 'Invalid options.', request.id));
-    const choice = modelChoices().find((model) => model.id === normalized.request?.model);
+    const runRequest = normalized.request;
+    if (!runRequest) return reply.code(400).send(apiError('INVALID_OPTIONS', 'Invalid options.', request.id));
+    const choice = modelChoices().find((model) => model.id === runRequest.model);
     if (choice && !choice.configured) {
       return reply
         .code(400)
@@ -272,7 +274,7 @@ export function registerRunsRoutes(app: FastifyInstance, deps: RunsRouteDeps) {
           ),
         );
     }
-    const admitted = await jobs.admit(key, normalized.request!);
+    const admitted = await jobs.admit(key, runRequest);
     if (!admitted.ok)
       return reply
         .code(admitted.status)

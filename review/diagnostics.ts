@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import { toDecimal } from '../shared/parlay-math.js';
 import { LEGACY_POLICY } from '../shared/risk.js';
-import type { ReviewDb } from './db.js';
 import { refreshLegFacts, refreshRun } from './analytics/facts.js';
-import { calibration, scoreLegs, type MetricLeg } from './metrics.js';
+import type { ReviewDb } from './db.js';
+import { calibration, type MetricLeg, scoreLegs } from './metrics.js';
 import { stampIso } from './time.js';
 
 const DIAGNOSTIC_THRESHOLDS = {
@@ -187,8 +187,8 @@ function longshots(parlays: DiagnosticParlay[]): DiagnosticTag[] {
     if (parlay.result !== 'loss' || !parlay.legs.length) return [];
     const ranked = [...parlay.legs].sort((a, b) => (a.implied ?? 1) - (b.implied ?? 1));
     const weakest = ranked[0];
-    if (!weakest || weakest.result !== 'loss' || (weakest.implied ?? 1) >= DIAGNOSTIC_THRESHOLDS.longshotImplied)
-      return [];
+    if (weakest?.result !== 'loss') return [];
+    if ((weakest.implied ?? 1) >= DIAGNOSTIC_THRESHOLDS.longshotImplied) return [];
     return [
       {
         tag: 'longshot_drag' as const,
@@ -278,7 +278,9 @@ function buster(parlays: DiagnosticParlay[]): DiagnosticTag | null {
   for (const parlay of lost) {
     const losers = parlay.legs.filter((leg) => leg.result === 'loss');
     if (losers.length !== 1) continue;
-    const id = losers[0]!.legId;
+    const [loser] = losers;
+    if (!loser) continue;
+    const id = loser.legId;
     counts.set(id, [...(counts.get(id) ?? []), parlay.parlayId]);
   }
   let chosen: { legId: string; parlays: string[] } | null = null;

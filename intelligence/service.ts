@@ -373,7 +373,7 @@ function slipCostSentence(
   for (const leg of included) {
     const note = paceNotes.get(leg.legId);
     const american = leg.effectiveAmericanPrice;
-    if (!note || note.kind !== 'moneyline' || american == null) return null;
+    if (note?.kind !== 'moneyline' || american == null) return null;
     costLegs.push({
       edge: note.edge,
       confidence: note.game.confidence,
@@ -383,9 +383,10 @@ function slipCostSentence(
   }
   const cost = slipPaceCost(costLegs, postedDecimal);
   if (!cost) return null;
-  const noVigProduct = costLegs.every((leg) => leg.fairWinProb != null && leg.fairWinProb > 0)
-    ? costLegs.reduce((product, leg) => product * (1 / leg.fairWinProb!), 1)
-    : null;
+  const noVigProduct = costLegs.reduce<number | null>((product, leg) => {
+    if (product == null || leg.fairWinProb == null || leg.fairWinProb <= 0) return null;
+    return product * (1 / leg.fairWinProb);
+  }, 1);
   return paceSlipCostSentence(cost, postedDecimal, noVigProduct);
 }
 

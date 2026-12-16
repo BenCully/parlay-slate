@@ -7,23 +7,23 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { cacheBypass, setOddsFresh } from '../odds/cache.js';
 import { classifyStart, isSlateArg } from '../scripts/route.js';
+import { takeEvents } from '../ui/term.js';
 import {
   applyPrefill,
   commandPreview,
   defaultForm,
+  type FormContext,
   formFromSettings,
   formIssues,
   loadContext,
   persistsForm,
-  settleForm,
-  type FormContext,
   type SlateForm,
+  settleForm,
 } from '../ui/tui/commands.js';
 import { pickLogo, SMALL, STANDARD } from '../ui/tui/logo.js';
 import { createUi, headerLine, hintFor, layoutScreen, reduceForm, type UiState } from '../ui/tui/options.js';
 import { loadTuiSettings, parseSettings, saveTuiSettings, type TuiSettings } from '../ui/tui/settings.js';
 import { createSplashPlayer, planSplash, sliceLogo, splashKeyAction, visibleColumns } from '../ui/tui/splash.js';
-import { takeEvents } from '../ui/term.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
@@ -146,7 +146,7 @@ test('the Risk row and form check the chosen level', () => {
   assert.match(badText.error ?? '', /whole number/i);
   const above = applyPrefill(form(), ['--tui', 'risk=150']);
   assert.match(above.error ?? '', /risk=150 ignored/i);
-  let state = createUi(form());
+  const state = createUi(form());
   assert.equal(state.risk, 50);
   const clicked = reduceForm(state, { type: 'click', id: 'risk:75' }, ctx()).state;
   assert.equal(clicked.risk, 75);

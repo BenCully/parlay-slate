@@ -835,8 +835,7 @@ test('historical evidence stops at the kickoff: a Nov 21 result never reaches a 
     assert.match(uncapped('over', 50).text, /3 of 3 over 50/);
 
     // A schedule game after the kickoff does not count toward the record either.
-    const scheduleUrl = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/kc/schedule';
-    const game = (id: string, date: string, ours: number, theirs: number) => ({
+    const game = (_id: string, date: string, ours: number, theirs: number) => ({
       date,
       seasonType: { type: 2 },
       competitions: [

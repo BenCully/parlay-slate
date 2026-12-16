@@ -44,7 +44,7 @@ export const PROP_STAT_MAP: Record<string, StatSpec> = {
 export function statFor(marketKey: string, player: PlayerStatLine | null, published: Set<string>) {
   const spec = PROP_STAT_MAP[marketKey];
   if (!spec) return { known: false, played: player?.played ?? false, value: null as number | null };
-  if (!player || !player.played) return { known: true, played: false, value: null as number | null };
+  if (!player?.played) return { known: true, played: false, value: null as number | null };
   if (marketKey === 'player_anytime_td') {
     return {
       known: true,

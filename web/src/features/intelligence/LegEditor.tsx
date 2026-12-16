@@ -72,6 +72,7 @@ export function LegCard({
             {leg.effectiveAmericanPrice != null ? ` · ${formatAmerican(leg.effectiveAmericanPrice)}` : ''}
           </p>
           {leg.fairWinProb != null && fairPct != null ? (
+            // biome-ignore lint/a11y/useSemanticElements: the styled Meter child renders the visual; a native meter element would replace it
             <div
               className={styles.fairMeter}
               role="meter"

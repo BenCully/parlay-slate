@@ -219,14 +219,16 @@ export function gateBanner(
   if (!values.length)
     return 'Simulation only. No verify gates were recorded in these runs, so cutoffs below are illustrative only.';
   const suffix = `Each cutoff below re-scores the same picks against that run's own recorded gate \u2014 no gate is changed.`;
-  if (values.length === 1) return `Simulation only. These runs recorded a verify gate of ${fmt(values[0]!)}. ${suffix}`;
+  const [firstGate] = values;
+  if (values.length === 1)
+    return `Simulation only. These runs recorded a verify gate of ${fmt(firstGate ?? 0)}. ${suffix}`;
   const listed = `Simulation only. These runs recorded verify gates of ${values.map(fmt).join(', ')}. ${suffix}`;
   // The seal caps the banner at 320 chars; recorded gates are deduped to
   // hundredths, so policy gates (0.70–0.90, 21 values) always list in full.
   // The range form is only a defensive fallback for arbitrary legacy values
   // spanning more hundredths than the seal allows.
   if (listed.length <= 320) return listed;
-  return `Simulation only. These runs recorded verify gates of ${fmt(values[0]!)} to ${fmt(values.at(-1)!)} (${values.length} levels). ${suffix}`;
+  return `Simulation only. These runs recorded verify gates of ${fmt(firstGate ?? 0)} to ${fmt(values.at(-1) ?? 0)} (${values.length} levels). ${suffix}`;
 }
 
 export function sportMatrix(db: ReviewDb, filter: AnalyticsFilter, groupBy: 'sport' | 'league') {
@@ -484,16 +486,16 @@ export function sparklines(db: ReviewDb, filter: AnalyticsFilter) {
   const grouped = new Map<string, { week: string; units: number; cumulative: number }[]>();
   for (const row of rows) {
     const list = grouped.get(row.sport_id) ?? [];
-    const previous = list.length ? list[list.length - 1]!.cumulative : 0;
+    const previous = list.at(-1)?.cumulative ?? 0;
     list.push({ week: row.week, units: num(row.units), cumulative: previous + num(row.units) });
     grouped.set(row.sport_id, list);
   }
   return SPORT_ROWS.map((sport) => {
     const points = grouped.get(sport.id) ?? [];
-    const delta = points.length
-      ? points[points.length - 1]!.cumulative - (points[0]?.cumulative ?? 0) + (points[0]?.units ?? 0)
-      : 0;
-    const end = points.length ? points[points.length - 1]!.cumulative : 0;
+    const firstPoint = points[0];
+    const lastPoint = points.at(-1);
+    const delta = lastPoint ? lastPoint.cumulative - (firstPoint?.cumulative ?? 0) + (firstPoint?.units ?? 0) : 0;
+    const end = lastPoint?.cumulative ?? 0;
     return {
       sportId: sport.id,
       points,

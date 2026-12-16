@@ -1,24 +1,22 @@
-import type { FastifyInstance } from 'fastify';
 import { join } from 'node:path';
-import {
-  AnalyzeSlipRequestSchema,
-  ParlayAnalysisSchema,
-  ParlayListSchema,
-  ParlayRecordSchema,
-  ParlaySlipSchema,
-  ResolveSlipRequestSchema,
-  type AnalyzeSlipRequest,
-  type ApiError,
-  type ResolveSlipRequest,
-} from '../shared/contracts.js';
+import type { FastifyInstance } from 'fastify';
 import { fakeAnalyze, fakeResolve } from '../intelligence/fake.js';
 import { analyzeRecord, applyEdits, resolveText, SlipInputError } from '../intelligence/service.js';
 import { deleteSlip, listSlips, readSlip, saveSlip } from '../intelligence/store.js';
 import { ShareUrlError } from '../intelligence/url-guard.js';
 import { scrubText } from '../scripts/scrub.js';
+import {
+  type AnalyzeSlipRequest,
+  AnalyzeSlipRequestSchema,
+  type ApiError,
+  ParlayAnalysisSchema,
+  ParlayListSchema,
+  ParlayRecordSchema,
+  ParlaySlipSchema,
+  type ResolveSlipRequest,
+  ResolveSlipRequestSchema,
+} from '../shared/contracts.js';
 import { seal } from './seal.js';
-
-type Reply = { code: (status: number) => { send: (body: unknown) => unknown } };
 
 export function registerParlayRoutes(
   app: FastifyInstance,

@@ -8,6 +8,7 @@ import type {
   Claim,
   ExtraOption,
   MarketInfo,
+  Posted,
   PropProfile,
   QuoteRead,
   SideName,
@@ -189,9 +190,14 @@ export async function coreRow(
       ),
     };
   }
+  type CompleteRow = (typeof matched)[number] & {
+    line: Posted & { point: number; overPrice: number; underPrice: number };
+  };
   const best = matched
-    .filter((row) => row.line.point != null && row.line.overPrice != null && row.line.underPrice != null)
-    .sort((a, b) => b.line.point! - a.line.point!)[0];
+    .filter(
+      (row): row is CompleteRow => row.line.point != null && row.line.overPrice != null && row.line.underPrice != null,
+    )
+    .sort((a, b) => b.line.point - a.line.point)[0];
   if (!best && profile.allowOneSide) {
     const oneSided: { row: (typeof matched)[number]; side: 'Over' | 'Under'; price: number }[] = [];
     for (const row of matched) {
@@ -201,7 +207,9 @@ export async function coreRow(
       else if (row.line.underPrice != null && row.line.overPrice == null)
         oneSided.push({ row, side: 'Under', price: row.line.underPrice });
     }
-    oneSided.sort((a, b) => b.row.line.point! - a.row.line.point! || (implied(b.price) ?? 0) - (implied(a.price) ?? 0));
+    oneSided.sort(
+      (a, b) => (b.row.line.point ?? 0) - (a.row.line.point ?? 0) || (implied(b.price) ?? 0) - (implied(a.price) ?? 0),
+    );
     const picked = oneSided[0];
     if (picked) {
       const sideWord = picked.side === 'Over' ? 'over' : 'under';
@@ -259,9 +267,9 @@ export async function coreRow(
     commence: game.commence,
     player: best.player,
     info,
-    point: best.line.point!,
-    overPrice: best.line.overPrice!,
-    underPrice: best.line.underPrice!,
+    point: best.line.point,
+    overPrice: best.line.overPrice,
+    underPrice: best.line.underPrice,
     overId: idFor(game.eventId, info.market, best.player.name, 'over'),
     underId: idFor(game.eventId, info.market, best.player.name, 'under'),
     overBrief,

@@ -117,8 +117,9 @@ export async function loadPropBoard(games: SlateGame[], profile: PropProfile, po
 
   const teamNames = [...new Set(games.flatMap((game) => [game.home, game.away]))];
   const shorts = new Map<string, string>();
-  if (profile.teamShort) {
-    const found = await Promise.all(teamNames.map(async (name) => [name, await profile.teamShort!(name)] as const));
+  const teamShort = profile.teamShort;
+  if (teamShort) {
+    const found = await Promise.all(teamNames.map(async (name) => [name, await teamShort(name)] as const));
     for (const [name, short] of found) if (short) shorts.set(name, short);
   }
   const label = (name: string) => shorts.get(name) ?? nick(name);

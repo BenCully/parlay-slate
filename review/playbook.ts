@@ -17,7 +17,7 @@ export async function writePlaybook(paths: DataPaths, out: string | null) {
   const groups = ['open', 'validated', 'applied', 'rejected'];
   const lines = ['# Playbook', ''];
   for (const status of groups) {
-    lines.push(`## ${status[0]!.toUpperCase()}${status.slice(1)}`, '');
+    lines.push(`## ${status.charAt(0).toUpperCase()}${status.slice(1)}`, '');
     const rows = lessons.filter((lesson) => lesson.status === status);
     if (!rows.length) {
       lines.push('None.', '');

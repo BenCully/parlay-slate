@@ -25,6 +25,44 @@ export type EvidenceLeg = {
 
 type EspnTeam = { name: string; abbr: string; id: string; short: string; logo: string | null };
 
+/** ESPN payload fields the loaders read. Values stay unknown until the
+ *  loaders convert them; the loaders keep their runtime shape checks. */
+type EspnTeamShape = {
+  displayName?: unknown;
+  abbreviation?: unknown;
+  id?: unknown;
+  shortDisplayName?: unknown;
+  name?: unknown;
+  logos?: unknown;
+};
+type EspnTeamsBody = { sports?: { leagues?: { teams?: (EspnTeamShape & { team?: EspnTeamShape })[] }[] }[] };
+type EspnInjuryRaw = {
+  status?: unknown;
+  shortComment?: unknown;
+  details?: { type?: unknown; side?: unknown } | null;
+  athlete?: { displayName?: unknown; position?: { abbreviation?: unknown } | null } | null;
+};
+type EspnInjuriesBody = { injuries?: { displayName?: unknown; injuries?: EspnInjuryRaw[] | null }[] | null };
+type EspnScore = number | string | { value?: unknown; displayValue?: unknown } | null | undefined;
+type EspnCompetitor = {
+  team?: { abbreviation?: unknown; id?: unknown } | null;
+  score?: EspnScore;
+  winner?: unknown;
+  homeAway?: unknown;
+};
+type EspnScheduleBody = {
+  events?: {
+    date?: unknown;
+    seasonType?: { type?: unknown } | null;
+    competitions?:
+      | {
+          status?: { type?: { completed?: unknown } | null } | null;
+          competitors?: EspnCompetitor[];
+        }[]
+      | null;
+  }[];
+};
+
 type TeamMark = { espnId: string; abbr: string; logo: string | null };
 
 /** One injury lookup. `notListed` means a successful report really did not list
@@ -191,11 +229,11 @@ function buildClient(base: string, style: EvidenceStyle) {
   }
   registerEvidenceReset(reset);
 
-  async function espn(path: string): Promise<any> {
+  async function espn<T>(path: string): Promise<T> {
     const url = `${base}${path}`;
     const kind = path.startsWith('/injuries') ? 'injury' : 'day';
     const cached = await readEspnCache(url, kind);
-    if (cached !== undefined) return cached;
+    if (cached !== undefined) return cached as T;
     let res: Response;
     try {
       assertNetworkAllowed('espn');
@@ -206,16 +244,16 @@ function buildClient(base: string, style: EvidenceStyle) {
       throw new Error(espnFailure(error, path));
     }
     if (!res.ok) throw new Error(`ESPN ${path} returned ${res.status}`);
-    const body = await res.json();
+    const body: unknown = await res.json();
     await writeEspnCache(url, body);
-    return body;
+    return body as T;
   }
 
   function loadTeams() {
     teamsPromise ??= (async () => {
-      let body: any;
+      let body: EspnTeamsBody;
       try {
-        body = await espn(`/teams?limit=${style.teamLimit}`);
+        body = await espn<EspnTeamsBody>(`/teams?limit=${style.teamLimit}`);
       } catch (error) {
         console.error(espnFailure(error, '/teams'));
         return new Map<string, EspnTeam>();
@@ -282,15 +320,15 @@ function buildClient(base: string, style: EvidenceStyle) {
 
   // NFL reports list a lot of healthy scratches as Out, Coach's Decision.
   // Those are not injuries. Keep real designations and injured reserve.
-  function isScratch(raw: any) {
+  function isScratch(raw: EspnInjuryRaw) {
     const type = String(raw.details?.type ?? '');
     return /coach'?s decision|not injury related|^rest$/i.test(type);
   }
 
-  function injuryDetail(raw: any): string {
+  function injuryDetail(raw: EspnInjuryRaw): string {
     const side = raw.details?.side;
     const type = raw.details?.type;
-    const bits = [side, type].filter((part: string) => part && part !== 'Not Specified');
+    const bits = [side, type].filter((part): part is string => Boolean(part) && part !== 'Not Specified');
     let text = bits.join(' ');
     const notable =
       raw.status === 'Out' || raw.status === 'Injured Reserve' || raw.athlete?.position?.abbreviation === 'QB';
@@ -306,9 +344,9 @@ function buildClient(base: string, style: EvidenceStyle) {
 
   function loadInjuries() {
     injuriesPromise ??= (async (): Promise<InjuryReport> => {
-      let body: any;
+      let body: EspnInjuriesBody;
       try {
-        body = await espn('/injuries');
+        body = await espn<EspnInjuriesBody>('/injuries');
       } catch (error) {
         const reason = espnFailure(error, '/injuries');
         console.error(reason);
@@ -352,7 +390,7 @@ function buildClient(base: string, style: EvidenceStyle) {
     return injuriesPromise;
   }
 
-  function points(score: any): number {
+  function points(score: EspnScore): number {
     if (typeof score === 'number') return score;
     if (typeof score === 'string') return Number(score);
     return Number(score?.value ?? score?.displayValue ?? NaN);
@@ -364,9 +402,9 @@ function buildClient(base: string, style: EvidenceStyle) {
     const pending = (async (): Promise<Season | null> => {
       const route = style.schedule === 'nfl-abbr' ? team.abbr.toLowerCase() : team.id;
       const path = `/teams/${route}/schedule`;
-      let body: any;
+      let body: EspnScheduleBody;
       try {
-        body = await espn(path);
+        body = await espn<EspnScheduleBody>(path);
       } catch (error) {
         console.error(`${team.name}: ${espnFailure(error, path)}`);
         return null;
@@ -381,15 +419,15 @@ function buildClient(base: string, style: EvidenceStyle) {
         if (!comp?.status?.type?.completed) continue;
         const sides = comp.competitors ?? [];
         const us = sides.find(
-          (side: any) => side.team?.abbreviation === team.abbr || String(side.team?.id ?? '') === team.id,
+          (side: EspnCompetitor) => side.team?.abbreviation === team.abbr || String(side.team?.id ?? '') === team.id,
         );
-        const them = sides.find((side: any) => side !== us);
+        const them = sides.find((side: EspnCompetitor) => side !== us);
         if (!us || !them) continue;
         const pointsFor = points(us.score);
         const pointsAgainst = points(them.score);
         const tie = pointsFor === pointsAgainst;
         games.push({
-          date: Date.parse(event.date),
+          date: Date.parse(String(event.date ?? '')),
           win: us.winner === true || (!tie && pointsFor > pointsAgainst),
           tie,
           pointsFor,

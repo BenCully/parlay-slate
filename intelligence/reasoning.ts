@@ -1,10 +1,10 @@
 import type { AnalyzedLegDto, ParlaySummaryDto, ResolvedLegDto } from '../shared/contracts.js';
-import { formatAmerican, formatPercent, gradeRank, quoteSlip, type QuoteLeg } from '../shared/parlay-math.js';
 import { matchKey } from '../shared/names.js';
+import { formatAmerican, formatPercent, gradeRank, type QuoteLeg, quoteSlip } from '../shared/parlay-math.js';
+import type { PaceMoneylineCall, PaceTotalCall } from '../sports/football/pace.js';
+import { type PaceBullet, paceBulletFor } from '../sports/football/pace-copy.js';
 import type { LegFacts } from './evidence.js';
 import type { Factor, LegJudgement } from './judge.js';
-import { paceBulletFor, type PaceBullet } from '../sports/football/pace-copy.js';
-import type { PaceMoneylineCall, PaceTotalCall } from '../sports/football/pace.js';
 
 const GRADE_LABEL: Record<AnalyzedLegDto['grade'], string> = {
   take: 'Good pick',
@@ -37,7 +37,7 @@ export function explainLeg(
     grade,
     gradeLabel,
     headline: headlineFor(leg, facts, grade),
-    bullets: paceBullet && paceBullet.text ? [...bullets, paceBullet] : bullets,
+    bullets: paceBullet?.text ? [...bullets, paceBullet] : bullets,
   };
 }
 
@@ -245,9 +245,9 @@ function sameGameGroups(
 function groupRelation(list: ResolvedLegDto[], relations: Map<string, Relation>, graded: boolean): Relation {
   if (!graded) return 'unchecked';
   const found: Relation[] = [];
-  for (let left = 0; left < list.length; left += 1) {
-    for (let right = left + 1; right < list.length; right += 1) {
-      const key = pairKey(list[left]!.legId, list[right]!.legId);
+  for (const [leftIndex, left] of list.entries()) {
+    for (const right of list.slice(leftIndex + 1)) {
+      const key = pairKey(left.legId, right.legId);
       const relation = relations.get(key);
       if (relation) found.push(relation);
     }

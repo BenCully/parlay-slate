@@ -6,6 +6,40 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-16T01:31:32-06:00
+
+Biome lint is clean: all 227 warnings fixed (395 files checked, 0
+warnings) with no gate or board-output change. Non-null assertions
+(115) became guards, destructuring, type-predicate filters, or
+loop restructures; the four functions contracted for spread/total
+legs now throw a named error instead of dereferencing null.
+Explicit `any` at the ESPN and FotMob JSON boundaries (21) became
+payload types with `unknown` values and a generic fetch, keeping
+the runtime shape checks (E12); the test fixture helper is generic
+over each book's exported payload type. Dead variables and unused
+parameters were removed (or their single call site updated), the
+banned `Function` reply types in `server/app.ts` became structural
+`CookieReply`/`MutationReply` types, and trivial complexity rules
+(Math.max, optional chains, indexOf, const, a useless switch case
+and regex escape) were applied. On the web, genuine fixes include
+`useCallback` for the ComparePage URL setter and the paste-text
+writer, a `<section>` for the run-context strip, stable keys from
+ids already on the rows (review legs, chart points by day+idx,
+context items), and one shared `ScrollRegion` for the 15 focusable
+table containers. Remaining diagnostics are documented
+`biome-ignore` suppressions, each with its reason in code:
+intentional effect trigger deps (navigation/filter/animation
+replays), dynamic tablist/radiogroup roles Biome cannot resolve,
+aria-labelledby name targets, the backdrop-only dialog click
+(native Esc covers keyboards), the pinned focusable chart summary,
+and the three semantic-element suggestions (fieldset/search/meter)
+deferred per the web polish plan rather than risking layout.
+`shared/risk.ts` is untouched and risk-50 output is unchanged;
+golden-board and risk-parity suites are green. Imports in the touched
+files are organized so the pre-commit `biome check --staged` passes.
+Verified offline: `npm run check:full` exits 0 — 439 unit, 26 API, 317 web tests
+(39 files), web build with gzip budgets, 16 e2e, and knip clean.
+
 ## 2026-12-16T01:04:46-06:00
 
 PR #42 review fix: merge `origin/main` (reliability R17–R26, PRs #41

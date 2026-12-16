@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { CompareDto } from '../../../../shared/contracts.js';
 import { compare, runs } from '../../app/api';
@@ -49,7 +49,9 @@ export type SideDiff = {
 function splitTrailingNumber(text: string | null | undefined): { prefix: string; numeric: string } | null {
   if (!text) return null;
   const match = text.match(/^(.*)\s+(-?\d+(?:\.\d+)?)$/);
-  return match ? { prefix: match[1]!, numeric: match[2]! } : null;
+  if (!match) return null;
+  const [, prefix = '', numeric = ''] = match;
+  return { prefix, numeric };
 }
 
 function confidenceText(confidence: number | null | undefined): string | null {
@@ -125,16 +127,19 @@ export function ComparePage() {
   // round-trips restore both sides.
   const left = params.get('left') ?? '';
   const right = params.get('right') ?? '';
-  const setSide = (key: 'left' | 'right', value: string) =>
-    setParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        if (value) next.set(key, value);
-        else next.delete(key);
-        return next;
-      },
-      { replace: true },
-    );
+  const setSide = useCallback(
+    (key: 'left' | 'right', value: string) =>
+      setParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          if (value) next.set(key, value);
+          else next.delete(key);
+          return next;
+        },
+        { replace: true },
+      ),
+    [setParams],
+  );
   const [runFilter, setRunFilter] = useState('');
   const [stateFilter, setStateFilter] = useState<ChipId>('all');
   const [shown, setShown] = useState(PAGE);
@@ -147,6 +152,7 @@ export function ComparePage() {
     staleTime: 60_000,
     refetchOnWindowFocus: false,
   });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: left/right/stateFilter are the paging-reset triggers
   useEffect(() => {
     setShown(PAGE);
   }, [left, right, stateFilter]);
@@ -163,7 +169,7 @@ export function ComparePage() {
     if (staleLeft) setSide('left', '');
     if (staleRight) setSide('right', '');
     setStaleNote(true);
-  }, [list.data, allRuns, left, right]);
+  }, [list.data, allRuns, left, right, setSide]);
 
   useEffect(() => {
     if (regionRef.current && query.data) fadeRise(regionRef.current, resolved, 0, paused);
@@ -192,7 +198,10 @@ export function ComparePage() {
       ...preferred.filter((label) => labels.includes(label)),
       ...labels.filter((label) => !preferred.includes(label)).sort((a, b) => a.localeCompare(b)),
     ];
-    return ordered.map((label) => ({ label, runs: map.get(label)! }));
+    return ordered.flatMap((label) => {
+      const runs = map.get(label);
+      return runs ? [{ label, runs }] : [];
+    });
   }, [filteredRuns]);
 
   const runOptions = (opposite: string) =>
@@ -291,15 +300,17 @@ export function ComparePage() {
       const sport = row.left?.sport ?? row.right?.sport ?? 'Not recorded';
       const league = row.left?.league ?? row.right?.league ?? 'Not recorded';
       const key = `${sport}\u0000${league}`;
-      if (!map.has(key)) {
-        map.set(key, []);
+      let group = map.get(key);
+      if (!group) {
+        group = [];
+        map.set(key, group);
         order.push(key);
       }
-      map.get(key)!.push(row);
+      group.push(row);
     }
     return order.map((key) => {
-      const [sport, league] = key.split('\u0000');
-      const groupRows = map.get(key)!;
+      const [sport = 'Not recorded', league = 'Not recorded'] = key.split('\u0000');
+      const groupRows = map.get(key) ?? [];
       const orderedRows =
         stateFilter === 'all'
           ? groupRows
@@ -307,7 +318,7 @@ export function ComparePage() {
               .sort((a, b) => rowPriority(a.row) - rowPriority(b.row) || a.index - b.index)
               .map((entry) => entry.row)
           : groupRows;
-      return { sport: sport!, league: league!, rows: orderedRows };
+      return { sport, league, rows: orderedRows };
     });
   }, [filteredRows, stateFilter]);
   const visible = useMemo(() => {

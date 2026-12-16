@@ -40,7 +40,6 @@ import {
 } from './review-shared.js';
 
 export function registerReviewRunsRoutes(app: FastifyInstance, ctx: ReviewContext) {
-  const { options } = ctx;
   app.get('/api/v1/review/runs', async (request, reply) => {
     const db = ctx.dbOr503(reply as Reply, request.id);
     if (!db) return;

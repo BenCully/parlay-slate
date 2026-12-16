@@ -292,7 +292,9 @@ function quarterValues(side: { linescores?: unknown }): [number, number, number,
     if (value == null) return null;
     values.push(value);
   }
-  return [values[0]!, values[1]!, values[2]!, values[3]!];
+  const [first, second, third, fourth] = values;
+  if (first === undefined || second === undefined || third === undefined || fourth === undefined) return null;
+  return [first, second, third, fourth];
 }
 
 /** Eastern YYYYMMDD, the stamp the scoreboard `dates=` parameter takes. */

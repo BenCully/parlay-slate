@@ -64,7 +64,10 @@ export function groupClaimsByBatch(claims: VerifyClaim[]): VerifyClaim[][] {
       order.push(key);
     }
   }
-  return order.map((key) => byKey.get(key)!);
+  return order.flatMap((key) => {
+    const group = byKey.get(key);
+    return group ? [group] : [];
+  });
 }
 
 /** Named per-model verify concurrency. Tail-Jev asks one claim at a time, so it runs one worker. */
@@ -81,7 +84,8 @@ export async function verifyAll(claims: VerifyClaim[], policy: GatePolicy, conte
   let stopped = false;
   const completedClaims = () => slots.reduce((sum, rows) => sum + (rows?.length ?? 0), 0);
   const runOne = async (index: number) => {
-    const slice = groups[index]!;
+    const slice = groups[index];
+    if (!slice) return;
     try {
       const result = await verify({
         claims: slice.map(({ id, claim, evidence }) => ({ id, claim, evidence })),

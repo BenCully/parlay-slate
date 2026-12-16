@@ -3,11 +3,11 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { test } from 'node:test';
 import { clubKey } from '../../espn/evidence.js';
-import { attachSpreads, normalizeBetMgm } from '../../odds/betmgm.js';
+import { attachSpreads, type BetMgmFixture, normalizeBetMgm } from '../../odds/betmgm.js';
 import { listSavedOdds, oddsCacheName, oddsGet, oddsRequestKey, setOddsReplay } from '../../odds/cache.js';
-import { caesarsDataUrl, normalizeCaesars } from '../../odds/caesars.js';
+import { type CaesarsEvent, caesarsDataUrl, normalizeCaesars } from '../../odds/caesars.js';
 import { bookEventId, booksFetch, mergeBookEvents, mergePropEvent, placeholderEvent } from '../../odds/direct.js';
-import { normalizeDraftKings } from '../../odds/draftkings.js';
+import { type DraftKingsBody, normalizeDraftKings } from '../../odds/draftkings.js';
 import {
   buildTeamIndex,
   classifyProp,
@@ -447,7 +447,7 @@ test('FanDuel cache files do not replace Odds API files', async () => {
 });
 
 test('direct books normalize the Illinois shapes the boards already read', async () => {
-  const draftkings = await fixture('draftkings.json');
+  const draftkings = await fixture<DraftKingsBody>('draftkings.json');
   const slate = normalizeDraftKings(draftkings, { from: '', to: '', resolve: same });
   const nfl = slate.find((event) => event.id === '34118011');
   const soccer = slate.find((event) => event.id === 'soccer1');
@@ -491,7 +491,7 @@ test('direct books normalize the Illinois shapes the boards already read', async
     false,
   );
 
-  const caesars = await fixture('caesars.json');
+  const caesars = await fixture<{ events: CaesarsEvent[] }>('caesars.json');
   const caesarsSlate = normalizeCaesars(caesars.events, {
     from: '',
     to: '',
@@ -531,8 +531,8 @@ test('direct books normalize the Illinois shapes the boards already read', async
     false,
   );
 
-  const betmgm = await fixture('betmgm.json');
-  const nflMgm = normalizeBetMgm([betmgm.fixtures[0]], {
+  const betmgm = await fixture<{ fixtures: BetMgmFixture[] }>('betmgm.json');
+  const nflMgm = normalizeBetMgm(betmgm.fixtures.slice(0, 1), {
     from: '',
     to: '',
     resolve: same,
@@ -551,7 +551,7 @@ test('direct books normalize the Illinois shapes the boards already read', async
       { name: 'Philadelphia Eagles', point: 4 },
     ],
   );
-  const soccerMgm = normalizeBetMgm([betmgm.fixtures[1]], {
+  const soccerMgm = normalizeBetMgm(betmgm.fixtures.slice(1, 2), {
     from: '',
     to: '',
     resolve: same,

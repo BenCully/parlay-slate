@@ -285,7 +285,9 @@ export function downsampleLttb<T>(
 ): T[] {
   const length = points.length;
   if (threshold >= length || threshold < 3) return points.slice();
-  const sampled: T[] = [points[0]!];
+  const firstPoint = points[0];
+  if (firstPoint === undefined) return points.slice();
+  const sampled: T[] = [firstPoint];
   const bucket = (length - 2) / (threshold - 2);
   let a = 0;
   for (let i = 0; i < threshold - 2; i += 1) {
@@ -295,30 +297,35 @@ export function downsampleLttb<T>(
     let avgX = 0;
     let avgY = 0;
     const avgCount = Math.max(1, avgEnd - avgStart);
-    for (let j = avgStart; j < avgEnd; j += 1) {
-      avgX += xOf(points[j]!);
-      avgY += yOf(points[j]!);
+    for (const point of points.slice(avgStart, avgEnd)) {
+      avgX += xOf(point);
+      avgY += yOf(point);
     }
     avgX /= avgCount;
     avgY /= avgCount;
     const rangeStart = Math.floor(i * bucket) + 1;
     const rangeEnd = Math.floor((i + 1) * bucket) + 1;
-    const ax = xOf(points[a]!);
-    const ay = yOf(points[a]!);
+    const anchor = points[a];
+    if (anchor === undefined) break;
+    const ax = xOf(anchor);
+    const ay = yOf(anchor);
     let maxArea = -1;
     let next = rangeStart;
     for (let j = rangeStart; j < rangeEnd && j < length; j += 1) {
-      const point = points[j]!;
+      const point = points[j];
+      if (point === undefined) continue;
       const area = Math.abs((ax - avgX) * (yOf(point) - ay) - (ax - xOf(point)) * (avgY - ay));
       if (area > maxArea) {
         maxArea = area;
         next = j;
       }
     }
-    sampled.push(points[next]!);
+    const chosenPoint = points[next];
+    if (chosenPoint !== undefined) sampled.push(chosenPoint);
     a = next;
   }
-  sampled.push(points[length - 1]!);
+  const lastPoint = points.at(-1);
+  if (lastPoint !== undefined) sampled.push(lastPoint);
   return sampled;
 }
 

@@ -120,7 +120,6 @@ function groupSortKey(group: SlateGroup, sort: GroupSort): string | number | nul
       return lead.relevance;
     case 'confidence':
       return lead.chosenProbability ?? lead.confidence;
-    case 'kickoff':
     default:
       return lead.kickoff || null;
   }
