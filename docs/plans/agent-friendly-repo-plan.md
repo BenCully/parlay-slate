@@ -292,7 +292,7 @@ Every phase:
 - [x] Split `odds/fanduel.ts` (1,024) into parse, outright and props modules. `props/board.ts` (1,025) and `ParlayIntelligenceView.tsx` (784) get the same treatment.
 - [x] Remove the size-budget allow-list entries as each file drops under budget.
 - [x] Update `docs/ARCHITECTURE.md`'s codemap.
-- [ ] CHANGELOG entry (CST).
+- [x] CHANGELOG entry (CST).
 
 **Acceptance:**
 - No source file over 900 lines; no test file over 1,500.

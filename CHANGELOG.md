@@ -61,6 +61,31 @@ seeded slate on the alternate port), and `PARLAY_OFFLINE=1 npm run slate --
 2026-12-20` exits 1 with the offline message before any network call.
 Golden parity is green inside `npm test`.
 
+## 2026-12-15T22:30:25-06:00
+
+Phase 5 of the agent-friendly refactor: context-friendly modules, all
+behavior-neutral behind the Phase 0 goldens. Tests: `test/pure.test.ts`
+(7,161 lines) splits into `test/unit/` suites by module (decisions,
+evidence, odds-cache, odds-replay, books, formula1, props, compare,
+run-progress, slate-board, windows) plus `unit/helpers.ts`;
+`board.test.ts` splits into board + board-decisions; `pace.test.ts`
+splits into pace + pace-loader. Code: `slate/board.ts` becomes
+`slate/board/` (legs, favorites, verify, decisions, tickets, index);
+`server/review-routes.ts` routes split into `server/routes/`
+(review-shared context/schemas/helpers, review-runs, review-legs,
+review-lessons, composed in the original order) and `server/app.ts`
+run/saved-odds/compare routes move to `routes/runs.ts` /
+`routes/saved.ts` (app.ts 1,022 -> 613 lines); `odds/fanduel.ts`
+becomes `odds/fanduel/` (parse, props, outright, index);
+`props/board.ts` splits into types/lines/rows/decisions with
+`board.ts` as the loadPropBoard core; `ParlayIntelligenceView.tsx`
+splits into leg-model, RecentSlips, and LegEditor.
+`docs/ARCHITECTURE.md` codemap updated. The size-budget allow-list is
+now empty: no source file over 900 lines, no test file over 1,500.
+Risk-50 output unchanged (golden parity green at every split).
+Verified: `npm run check` green (347 unit + 26 API + lint + size, test
+count unchanged), API/live suites along the way, knip 0.
+
 ## 2026-12-15T22:15:57-06:00
 
 Phase 4 of the agent-friendly refactor: deterministic guardrails.
