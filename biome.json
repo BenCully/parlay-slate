@@ -5,7 +5,10 @@
     "includes": ["**/*.{ts,tsx}"],
     "indentStyle": "space",
     "indentWidth": 2,
-    "lineWidth": 100
+    "lineWidth": 120
+  },
+  "javascript": {
+    "formatter": { "quoteStyle": "single" }
   },
   "linter": {
     "enabled": true,
