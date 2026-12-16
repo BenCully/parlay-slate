@@ -85,15 +85,15 @@ not run from here.
 
 | Metric | Before (baseline) | After |
 |---|---|---|
-| `npm test` | 340 pass, ~19 s | 347 pass (in `npm run check`, ~33 s total) |
+| `npm test` | 340 pass, ~19 s | 351 pass (in `npm run check`, ~35 s total; 347 at branch completion, +2 PR #38 review hook tests, +2 Cursor wrapper tests 2026-12-15) |
 | `npm run test:api` | 26 pass, ~11 s | 26 pass |
 | `npm run typecheck` | pass, ~1 s | pass (stricter: `noUncheckedIndexedAccess` etc.) |
 | `npm run test:web` | 287 pass, ~7 s | 287 pass |
 | `npm run build:web` | pass | pass; gzip main 132,747 B (was 132,810 B) |
 | `npm run test:e2e` | not run (ports held) | 16/16 pass |
-| `npm run check` | did not exist | green in ~33 s (<= 45 s budget) |
+| `npm run check` | did not exist | green in ~35 s (<= 45 s budget) |
 | `npm run check:full` | did not exist | green locally in ~69 s; green in clean container |
-| Root `AGENTS.md` | 34,704 bytes, 158 lines, longest 2,015 chars | 6184 bytes, 113 lines, longest 125 chars |
+| Root `AGENTS.md` | 34,704 bytes, 158 lines, longest 2,015 chars | 8,842 bytes, 143 lines, longest 125 chars (PR #38 review fix restored dropped rules after the 6,184-byte slimming) |
 | Tracked files / bytes | 564 files, 32,549,238 bytes | 540 files, 5242333 bytes |
 | Source files > 500 / 600 / 900 lines | 22 non-test > 500 (plan audit); 4 over 900 | 28 / 21 / 0 |
 | Test files > 1,500 lines | 3 (`pure` 5,255, `board` 1,543+) | 0 (largest 1245) |
@@ -103,3 +103,38 @@ not run from here.
 
 Size-budget allow-list is empty; `npm run check` enforces
 600 warn / 900 fail (source), 1,500 fail (tests), 400-char lines.
+
+## Follow-up 2026-12-15 (`agent-friendly-followups`, after PR #38)
+
+Measured on this machine, Node v26.10.0, no paid calls (no `.env` in
+the worktree; `PARLAY_OFFLINE=1` slate smoke exits 1 with the offline
+message before any network):
+
+- `npm run check`: 351 unit pass, 26 API pass, lint 205 warnings,
+  size-budget ok, ~35 s.
+- `npm run check:full` (ports 5199/8899): + 287 web pass (39 files),
+  build/gzip pass, e2e 16/16, knip 0 issues, 66 s.
+- Devcontainer verification: clean tar of the tree (542 files from
+  `git ls-files` plus the new Cursor wrapper) in
+  `mcr.microsoft.com/devcontainers/typescript-node:26-bookworm`,
+  extracted and run as the non-root `node` user: `npm ci`,
+  `npx playwright install --with-deps chromium`, then
+  `npm run check:full` — exit 0, same counts as local (351/26/287,
+  e2e 16/16 in 26.8 s). `devcontainer.json` needed no change.
+- Cursor hook: `.cursor/hooks/block-paid.sh` translates the shared
+  Claude script's deny into Cursor's `preToolUse` schema; pinned by
+  2 new tests in `test/hook-paid.test.ts` (suite now 4 tests). Live
+  Cursor verification remains outstanding (installed `cursor agent`
+  CLI reports itself outdated; no headless hook mode) — see ADR 0006.
+- Lefthook `ai:` rechecked 2026-12-15: still labelled beta upstream,
+  skip stands (ADR 0006).
+- Web Biome inventory under `web/**` (57 warnings total): the
+  `warn`-override groups are `useExhaustiveDependencies` 16,
+  `noArrayIndexKey` 5, and a11y 9 (`useSemanticElements` 3,
+  `useAriaPropsSupportedByRole` 2, `noNoninteractiveTabindex` 2,
+  `useKeyWithClickEvents` 1, `noSvgWithoutTitle` 1). Inventory only;
+  semantics belong to the UI polish plan.
+- Tracked files before this follow-up: 541 files, 5,179,085 bytes by
+  contents (`git ls-files`); this follow-up adds 1 file (the Cursor
+  wrapper). Root `AGENTS.md` unchanged: 8,842 bytes, 143 lines,
+  longest line 125 chars. Golden risk-50 parity unchanged.
