@@ -25,6 +25,7 @@ const app = await createApp({
   webRoot,
   cognito: exposure.cognito,
   accountEmails: exposure.accountEmails,
+  registrationMode: exposure.registrationMode,
 });
 await app.listen({ host, port });
 const shown = app.server.address();

@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process';
 import { access, readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { promisify } from 'node:util';
-import { cognitoDomainError, cognitoFields, isLoopbackHost, isNodeTest, parseAccountEmails, redirectUriError, type CognitoConfig } from './exposure.js';
+import { cognitoDomainError, cognitoFields, isLoopbackHost, isNodeTest, parseAccountEmails, parseRegistrationMode, redirectUriError, type CognitoConfig, type RegistrationMode } from './exposure.js';
 import cookie from '@fastify/cookie';
 import fastifyStatic from '@fastify/static';
 import { type TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
@@ -35,8 +35,12 @@ import { registerAnalyticsRoutes } from './analytics-routes.js';
 import { registerParlayRoutes } from './intelligence-routes.js';
 import { registerReviewRoutes } from './review-routes.js';
 import type { ReviewDb } from '../review/db.js';
-import { readSession, registerAuth, sameToken, sessionCookieName, SESSION_CAP, SESSION_MAX_AGE_MS, type AuthSession, type VerifyIdToken } from './auth.js';
+import { dtoFromUser, readSession, registerAuth, sameToken, sessionCookieName, SESSION_CAP, SESSION_MAX_AGE_MS, type AuthSession, type VerifyIdToken } from './auth.js';
 import { seal } from './seal.js';
+import { createCognitoAuthClient, type CognitoAuthClient } from './cognito-client.js';
+import { createSqliteUserStore } from './users/sqlite-store.js';
+import type { UserStore } from './users/store.js';
+import type { AuthMeDto } from '../shared/auth-contracts.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -80,7 +84,28 @@ export type AppOptions = {
   webRoot?: string | null;
   engine?: 'real' | 'fake';
   heartbeatMs?: number;
+  users?: UserStore | null;
+  cognitoClient?: CognitoAuthClient | null;
+  registrationMode?: RegistrationMode;
+  usersDbFile?: string;
 };
+
+/** `parlay.auth.us-east-1.amazoncognito.com` -> `us-east-1`. Test hosts return null. */
+function regionFromDomain(domain: string): string | null {
+  try {
+    const host = new URL(domain).hostname.toLowerCase();
+    const match = /.*\.auth\.([a-z0-9-]+)\.amazoncognito\.com$/.exec(host);
+    return match?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function dtoForSessionUser(users: UserStore | null, userId: string | undefined): AuthMeDto | null {
+  if (!users || !userId) return null;
+  const user = users.getById(userId);
+  return user ? dtoFromUser(user) : null;
+}
 
 /** ngrok's public host. A lookalike such as ngrok-free.app.evil.example does not match. */
 function isTunnelHost(host: string) {
@@ -252,6 +277,26 @@ export async function createApp(options: AppOptions = {}) {
     ? parseAccountEmails(options.accountEmails.join(','))
     : parseAccountEmails(options.accountEmail ?? cognitoFields(process.env).PARLAY_ACCOUNT_EMAIL);
   if (cognito && !accountEmails.length) throw new Error('Refusing to start. Missing PARLAY_ACCOUNT_EMAIL.');
+  const registrationMode: RegistrationMode = options.registrationMode
+    ?? parseRegistrationMode(process.env.PARLAY_REGISTRATION_MODE);
+  let users: UserStore | null = null;
+  let ownsUsers = false;
+  let cognitoClient: CognitoAuthClient | null = null;
+  if (cognito) {
+    try {
+      users = options.users ?? createSqliteUserStore(
+        options.usersDbFile ?? (process.env.PARLAY_USERS_DB?.trim() || join(paths.root, 'users.sqlite')),
+      );
+      ownsUsers = !options.users;
+    } catch {
+      throw new Error('Refusing to start. The user store could not be opened.');
+    }
+    cognitoClient = options.cognitoClient ?? createCognitoAuthClient({
+      clientId: cognito.clientId,
+      clientSecret: cognito.clientSecret,
+      region: regionFromDomain(cognito.domain) ?? 'us-east-1',
+    });
+  }
   const engine = selectEngine(options, publicHost);
   const jobs = new JobSupervisor(paths, engine);
   await jobs.reconcile();
@@ -352,6 +397,9 @@ export async function createApp(options: AppOptions = {}) {
       secure: secureCookie,
       accountEmails,
       origins: allowedOrigin,
+      users,
+      cognitoClient,
+      registrationMode,
       ...(options.verifyIdToken ? { verifyIdToken: options.verifyIdToken } : {}),
     });
   }
@@ -480,6 +528,8 @@ export async function createApp(options: AppOptions = {}) {
       latestRunId: latest?.id ?? null,
       csrfToken: session.csrf,
       accountEmail: session.email ?? null,
+      authRequired: !!cognito,
+      user: dtoForSessionUser(users, session.userId),
       submissionTtlMs: SUBMISSION_TTL_MS,
       clockSkewMs: CLOCK_SKEW_MS,
       curl,
@@ -751,6 +801,11 @@ export async function createApp(options: AppOptions = {}) {
   }
 
   app.addHook('onClose', async () => {
+    try {
+      if (ownsUsers) users?.close();
+    } catch {
+      // The store is already closed.
+    }
     stopReview();
     const { closeReviewDb } = await import('../review/db.js');
     closeReviewDb();

@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-16T03:06:52Z
+
+Own login and registration pages on Cognito, with a SQLite user store. `/login`, `/register`, `/confirm-email`, `/forgot-password`, and `/reset-password` render outside the shell and call new same-origin `/auth/api/*` endpoints; the server calls Cognito (`USER_PASSWORD_AUTH` on the existing confidential client, code/TOTP challenges, forgot/reset) and keeps tokens in the in-memory session only. Users are provisioned into `users.sqlite` (UUID primary key, unique `cognito_sub`/email, role, status, display name, audit events) from `server/users/`; the Hosted UI code flow provisions the same way and stays as a fallback. `PARLAY_REGISTRATION_MODE` is `approval` by default — confirmed accounts stay `pending` until `npm run auth -- activate` — or `open`/`closed`; an invalid value fails closed. Transitional `PARLAY_ACCOUNT_EMAIL` addresses auto-provision as active admins. The Account page edits the display name, changes the password, and enrolls/removes optional TOTP MFA (`/auth/api/mfa/*`); bootstrap now carries `authRequired` and `user`. Sessions still last eight hours and local loopback mode without Cognito is unchanged. No gate, bound, or market changed. `npm test` (257), `npm run typecheck`, `npm run test:api` (32), `npm run test:web` (135), and `npm run build:web` pass. The full design is `plan files/wip/COGNITO-CUSTOM-AUTH-PLAN.md`; the Terraform changes (pool schema/policy, TOTP MFA, self-signup flip at cutover) live in `bensaws-infra` `stacks/parlays/cognito.tf` and are not applied yet.
+
 ## 2026-12-13T18:26:50Z
 
 The gzip budget step is a shell heredoc. The previous one-line `node -e` script was invalid workflow YAML, so the Check workflow failed before any job started. The 0.60 and 0.80 gates are unchanged.

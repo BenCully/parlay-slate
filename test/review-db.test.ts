@@ -84,13 +84,14 @@ test('an ingest failure does not throw out of executeSlate', async () => {
   else process.env.PARLAY_REVIEW_DB = previous;
 });
 
-test('only review/db.ts imports node:sqlite', async () => {
+test('only review/db.ts and server/users/sqlite-store.ts import node:sqlite', async () => {
   const roots = ['review', 'server', 'scripts', 'core', 'shared', 'web', 'ui', 'slate', 'sports'];
   const hits: string[] = [];
   for (const root of roots) {
     await walk(join(process.cwd(), root), hits);
   }
-  assert.deepEqual(hits, [join(process.cwd(), 'review', 'db.ts')]);
+  const expected = [join(process.cwd(), 'review', 'db.ts'), join(process.cwd(), 'server', 'users', 'sqlite-store.ts')];
+  assert.deepEqual(hits.sort(), expected.sort());
 });
 
 async function walk(dir: string, hits: string[]) {

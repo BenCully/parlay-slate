@@ -64,6 +64,7 @@ export function pageTitle(pathname: string): string {
   if (pathname === '/compare') return 'Compare';
   if (pathname === '/saved-odds') return 'Saved odds';
   if (pathname === '/settings') return 'Settings';
+  if (pathname === '/account') return 'Account';
   if (pathname === '/analytics') return 'Analytics';
   const sport = /^\/analytics\/([^/]+)$/.exec(pathname);
   if (sport && SPORT_TITLE[sport[1] ?? '']) return `Analytics · ${SPORT_TITLE[sport[1] ?? '']}`;
@@ -81,6 +82,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const { resolved } = useMotion();
+  const accountName = boot.data?.user?.displayName || boot.data?.user?.email || boot.data?.accountEmail || null;
+  const accountEmailLine = boot.data?.user?.displayName ? boot.data.user.email : null;
   const active = boot.data?.activeRunId;
   const onActiveRun = Boolean(active && location.pathname === `/runs/${active}`);
   // The banner names the sport while the worker moves. On the run page the page's own
@@ -248,9 +251,17 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <NavIcon name={SETTINGS_LINK.icon} />
                 <span>{SETTINGS_LINK.label}</span>
               </NavLink>
-              {boot.data?.accountEmail ? (
+              {accountName ? (
                 <div className={styles.account}>
-                  <p className={styles.accountEmail}>{boot.data.accountEmail}</p>
+                  <p className={styles.accountEmail}>{accountName}</p>
+                  {accountEmailLine ? <p className={styles.accountEmail}>{accountEmailLine}</p> : null}
+                  <NavLink
+                    to="/account"
+                    className={({ isActive }) => `${styles.navLink} ${isActive ? styles.active : ''}`}
+                    data-glass=""
+                  >
+                    <span>Account</span>
+                  </NavLink>
                   <button type="button" className={`${styles.navLink} ${styles.signOut}`} onClick={() => { void signOut(); }}>Sign out</button>
                 </div>
               ) : null}

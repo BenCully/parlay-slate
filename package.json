@@ -14,6 +14,7 @@
     "compare": "node --import tsx scripts/compare.ts",
     "clear-snapshots": "node --import tsx scripts/clear-snapshots.ts",
     "review": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env.settings --env-file-if-exists=.env --import tsx scripts/review.ts",
+    "auth": "node --import tsx scripts/auth-admin.ts",
     "typecheck": "tsc --noEmit && tsc -p server/tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit",
     "test": "node --import tsx --test --test-concurrency=1 test/*.test.ts",
     "dev:web": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env.settings --env-file-if-exists=.env --import tsx scripts/web-dev.ts",
@@ -24,6 +25,7 @@
     "test:e2e": "playwright test --config web/playwright.config.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-cognito-identity-provider": "^3.1191.0",
     "@fastify/cookie": "^11.1.5",
     "@fastify/static": "^11.0.0",
     "@fastify/type-provider-typebox": "^6.3.1",

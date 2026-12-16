@@ -12,6 +12,15 @@ export type CognitoConfig = {
   redirectUri: string;
 };
 
+export type RegistrationMode = 'closed' | 'approval' | 'open';
+
+/** Unset defaults to approval. A set-but-invalid value fails closed to `closed`. */
+export function parseRegistrationMode(raw: string | undefined | null): RegistrationMode {
+  const value = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if (value === 'closed' || value === 'approval' || value === 'open') return value;
+  return value ? 'closed' : 'approval';
+}
+
 export function isLoopbackHost(host: string) {
   const name = host.trim().toLowerCase().replace(/^\[|\]$/g, '');
   return name === '127.0.0.1' || name === '::1' || name === 'localhost';
@@ -39,6 +48,8 @@ export function cognitoFields(env: NodeJS.ProcessEnv) {
     COGNITO_CLIENT_SECRET: blank(env.COGNITO_CLIENT_SECRET),
     COGNITO_REDIRECT_URI: blank(env.COGNITO_REDIRECT_URI),
     PARLAY_ACCOUNT_EMAIL: blank(env.PARLAY_ACCOUNT_EMAIL),
+    PARLAY_REGISTRATION_MODE: blank(env.PARLAY_REGISTRATION_MODE),
+    PARLAY_USERS_DB: blank(env.PARLAY_USERS_DB),
   };
 }
 
@@ -91,7 +102,7 @@ export function redirectUriError(raw: string, publicHost: string) {
 }
 
 export type Exposure =
-  | { ok: true; cognito: CognitoConfig | null; accountEmail: string | null; accountEmails: string[] }
+  | { ok: true; cognito: CognitoConfig | null; accountEmail: string | null; accountEmails: string[]; registrationMode: RegistrationMode }
   | { ok: false; message: string };
 
 /** Refuse a non-loopback bind, or any public host, until Cognito and the account email are complete. */
@@ -104,7 +115,9 @@ export function assertExposure(input: { host: string; publicHost: string; env?: 
   const present = COGNITO_NAMES.filter((name) => fields[name]);
   const missing: string[] = COGNITO_NAMES.filter((name) => !fields[name]);
   if (!accountEmails.length && (reachable || present.length > 0)) missing.push('PARLAY_ACCOUNT_EMAIL');
-  if (!present.length && !reachable) return { ok: true, cognito: null, accountEmail: null, accountEmails: [] };
+  if (!present.length && !reachable) {
+    return { ok: true, cognito: null, accountEmail: null, accountEmails: [], registrationMode: parseRegistrationMode(fields.PARLAY_REGISTRATION_MODE) };
+  }
   if (missing.length) {
     return { ok: false, message: `Refusing to listen. Missing ${missing.join(', ')}.` };
   }
@@ -124,5 +137,6 @@ export function assertExposure(input: { host: string; publicHost: string; env?: 
     },
     accountEmail: accountEmails[0] ?? null,
     accountEmails,
+    registrationMode: parseRegistrationMode(fields.PARLAY_REGISTRATION_MODE),
   };
 }

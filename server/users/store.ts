@@ -1,0 +1,182 @@
+import { randomUUID } from 'node:crypto';
+
+export type UserRole = 'admin' | 'user';
+export type UserStatus = 'pending' | 'active' | 'disabled';
+
+export interface AppUser {
+  userId: string;
+  cognitoSub: string;
+  email: string;
+  emailNormalized: string;
+  displayName: string | null;
+  role: UserRole;
+  status: UserStatus;
+  source: string;
+  createdAt: string;
+  updatedAt: string;
+  lastLoginAt: string | null;
+  mfaEnabled: boolean;
+}
+
+export interface NewUser {
+  cognitoSub: string;
+  email: string;
+  displayName?: string | null;
+  role: UserRole;
+  status: UserStatus;
+  source: string;
+}
+
+export interface AuditEvent {
+  userId?: string | null;
+  emailNormalized?: string | null;
+  type: string;
+  ipHash?: string | null;
+  detail?: Record<string, unknown> | null;
+}
+
+export interface UserStore {
+  provision(input: NewUser): AppUser;
+  getBySub(sub: string): AppUser | null;
+  getById(userId: string): AppUser | null;
+  getByEmail(emailNormalized: string): AppUser | null;
+  updateDisplayName(userId: string, displayName: string | null): AppUser | null;
+  setStatus(userId: string, status: UserStatus): AppUser | null;
+  setRole(userId: string, role: UserRole): AppUser | null;
+  setMfaEnabled(userId: string, enabled: boolean): AppUser | null;
+  touchLogin(userId: string, at?: string): void;
+  listByStatus(status: UserStatus, limit?: number): AppUser[];
+  audit(event: AuditEvent): void;
+  close(): void;
+}
+
+function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+function nowIso(): string {
+  return new Date().toISOString();
+}
+
+function copy(user: AppUser): AppUser {
+  return { ...user };
+}
+
+export function createMemoryUserStore(): UserStore & { auditEvents: AuditEvent[] } {
+  const byId = new Map<string, AppUser>();
+  const bySub = new Map<string, AppUser>();
+  const byEmail = new Map<string, AppUser>();
+  const auditEvents: AuditEvent[] = [];
+
+  const store: UserStore & { auditEvents: AuditEvent[] } = {
+    auditEvents,
+
+    provision(input: NewUser): AppUser {
+      const existing = bySub.get(input.cognitoSub);
+      if (existing) return copy(existing);
+
+      const emailNormalized = normalizeEmail(input.email);
+      if (byEmail.has(emailNormalized)) {
+        throw new Error(`email_normalized already exists: ${emailNormalized}`);
+      }
+
+      const at = nowIso();
+      const user: AppUser = {
+        userId: randomUUID(),
+        cognitoSub: input.cognitoSub,
+        email: input.email.trim(),
+        emailNormalized,
+        displayName: input.displayName ?? null,
+        role: input.role,
+        status: input.status,
+        source: input.source,
+        createdAt: at,
+        updatedAt: at,
+        lastLoginAt: null,
+        mfaEnabled: false,
+      };
+      byId.set(user.userId, user);
+      bySub.set(user.cognitoSub, user);
+      byEmail.set(user.emailNormalized, user);
+      return copy(user);
+    },
+
+    getBySub(sub: string): AppUser | null {
+      const user = bySub.get(sub);
+      return user ? copy(user) : null;
+    },
+
+    getById(userId: string): AppUser | null {
+      const user = byId.get(userId);
+      return user ? copy(user) : null;
+    },
+
+    getByEmail(emailNormalized: string): AppUser | null {
+      const user = byEmail.get(normalizeEmail(emailNormalized));
+      return user ? copy(user) : null;
+    },
+
+    updateDisplayName(userId: string, displayName: string | null): AppUser | null {
+      const user = byId.get(userId);
+      if (!user) return null;
+      user.displayName = displayName;
+      user.updatedAt = nowIso();
+      return copy(user);
+    },
+
+    setStatus(userId: string, status: UserStatus): AppUser | null {
+      const user = byId.get(userId);
+      if (!user) return null;
+      user.status = status;
+      user.updatedAt = nowIso();
+      return copy(user);
+    },
+
+    setRole(userId: string, role: UserRole): AppUser | null {
+      const user = byId.get(userId);
+      if (!user) return null;
+      user.role = role;
+      user.updatedAt = nowIso();
+      return copy(user);
+    },
+
+    setMfaEnabled(userId: string, enabled: boolean): AppUser | null {
+      const user = byId.get(userId);
+      if (!user) return null;
+      user.mfaEnabled = enabled;
+      user.updatedAt = nowIso();
+      return copy(user);
+    },
+
+    touchLogin(userId: string, at?: string): void {
+      const user = byId.get(userId);
+      if (!user) return;
+      const stamp = at ?? nowIso();
+      user.lastLoginAt = stamp;
+      user.updatedAt = stamp;
+    },
+
+    listByStatus(status: UserStatus, limit?: number): AppUser[] {
+      const rows = [...byId.values()]
+        .filter((user) => user.status === status)
+        .sort((a, b) => {
+          if (a.createdAt < b.createdAt) return -1;
+          if (a.createdAt > b.createdAt) return 1;
+          return 0;
+        })
+        .map(copy);
+      if (limit === undefined) return rows;
+      return rows.slice(0, Math.max(0, Math.floor(limit)));
+    },
+
+    audit(event: AuditEvent): void {
+      auditEvents.push({ ...event });
+    },
+
+    close(): void {
+      // In-memory store holds no external resources.
+    },
+  };
+
+  return store;
+}
