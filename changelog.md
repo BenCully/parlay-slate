@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-16T03:40:31Z
+
+Landed every outstanding Dependabot update in one change. Production: `fastify` 5.12.9 to 5.12.10. Development: `@types/react` to 19.3.4, `@microsoft/tui-test` to 0.1.2 (the exact pin is kept), and `vite` 6.4.6 to 8.4.4 together with `@vitejs/plugin-react` 4.7.0 to 6.3.1 — the two majors that were each closed in PRs #27 and #28 because either one alone breaks the other, so they move in the same install. `@types/node` goes from 24 to 26.6.12 (PR #25 was closed because 26 removes the top-level `JsonWebKey` export from `node:crypto`); `server/id-token.ts` and `test/api/id-token.test.ts` now use `webcrypto.JsonWebKey`, and typecheck passes. The deploy workflow pins `aws-actions/configure-aws-credentials` v6.3.3 (was v6.3.2); the other actions (`checkout` v7.0.1, `setup-node` v7.2.0, `labeler` v7.0.0, `gitleaks-action` v3.0.0) and the `node:26-bookworm` Docker image were already at their latest. `.nvmrc` stays on 24, so CI still runs Node 24 and `engines` stays `>=22.23.4`; the Docker runtime already runs Node 26. No gate, board, or slip behavior changes. Verified from a clean `npm ci`: `npm test` (340 pass), `npm run typecheck`, `npm run test:api` (26 pass), `npm run test:web` (287 pass), `npm run build:web`, and `npm run test:e2e` (16 pass) pass; gzip budgets main 132,810 B, analytics 7,661 B, review 9,667 B, compare 4,018 B; `npm audit` reports 0 vulnerabilities and `npm outdated` is empty.
+
 ## 2026-12-16T03:33:32Z
 
 The e2e CI job removes the runner image's Microsoft apt source before `playwright install --with-deps chromium`: that repo intermittently answers apt update with 403 Forbidden ("no longer signed"), failing the install before any browser or test ran, while the same code passed two minutes earlier. Chromium does not need that repo. No code or gate change.

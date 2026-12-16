@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { generateKeyPairSync, sign, type JsonWebKey } from 'node:crypto';
+import { generateKeyPairSync, sign, type webcrypto } from 'node:crypto';
 import test from 'node:test';
 import { verifyCognitoIdToken } from '../../server/id-token.js';
 
 const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
-const jwk = publicKey.export({ format: 'jwk' }) as JsonWebKey & { kid?: string; alg?: string; use?: string };
+const jwk = publicKey.export({ format: 'jwk' }) as webcrypto.JsonWebKey & { kid?: string; alg?: string; use?: string };
 jwk.kid = 'test-key';
 jwk.alg = 'RS256';
 jwk.use = 'sig';
