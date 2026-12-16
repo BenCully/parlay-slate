@@ -6,16 +6,25 @@
 // providerConfidence and is not the gate.
 import dnsPromises from 'node:dns/promises';
 import { isIP } from 'node:net';
-import { assertNetworkAllowed } from '../core/network.js';
-import { info, linkedTimeout, problem as reportProblem, rethrowIfStopped, throwIfStopped } from '../core/progress.js';
-import { assertRiskAllowed } from '../core/risk-env.js';
-import { isTailnetAddress } from '../intelligence/url-guard.js';
-import { scrubText } from '../scripts/scrub.js';
-import { isCalendarDay } from '../slate/window.js';
 import { createClient } from 'jev-recipes/client';
 import { rerank as jevRerank } from 'jev-recipes/rerank';
 import { verify as jevVerify } from 'jev-recipes/verify';
 import { envValue } from '../core/env.js';
+import { assertNetworkAllowed } from '../core/network.js';
+import {
+  formatElapsed,
+  info,
+  linkedTimeout,
+  problem as reportProblem,
+  rethrowIfStopped,
+  runElapsedMs,
+  throwIfStopped,
+} from '../core/progress.js';
+import { assertRiskAllowed } from '../core/risk-env.js';
+import { isTailnetAddress } from '../intelligence/url-guard.js';
+import { scrubText } from '../scripts/scrub.js';
+import { isCalendarDay } from '../slate/window.js';
+import { recordProviderRequest } from './telemetry.js';
 
 function noRedirect(input: string, init?: RequestInit) {
   return fetch(input, { ...init, redirect: 'error' });
@@ -280,10 +289,16 @@ export async function rerank(input: {
   items: { id: string; text: string }[];
   topK: number;
   minRelevance: number;
+  /** Telemetry context (R18): stage name plus the sport/league being judged. */
+  stage?: string;
+  league?: string | null;
+  sport?: string | null;
 }): Promise<RankResult> {
   if (active === 'jev') {
+    // Breaker-open throws before any request, so nothing is recorded.
     assertBreakerClosed();
     const started = Date.now();
+    const stage = input.stage ?? 'rerank';
     try {
       const result = await jevRerank(
         {
@@ -294,15 +309,39 @@ export async function rerank(input: {
         },
         jevCall(),
       );
+      const providerModel = typeof result.model === 'string' ? result.model : null;
+      const usage = usageOf(result.usage);
+      const durationMs = Date.now() - started;
+      recordProviderRequest({
+        provider: 'jev',
+        model: providerModel,
+        stage,
+        league: input.league ?? null,
+        sport: input.sport ?? null,
+        itemCount: input.items.length,
+        durationMs,
+        inputTokens: usage?.inputTokens ?? null,
+        outputTokens: usage?.outputTokens ?? null,
+        success: true,
+      });
       noteDecisionSuccess();
       return {
         items: keepRanked(result.items, input.topK, input.minRelevance),
         scored: result.items,
-        providerModel: typeof result.model === 'string' ? result.model : null,
-        usage: usageOf(result.usage),
-        executionMs: Date.now() - started,
+        providerModel,
+        usage,
+        executionMs: durationMs,
       };
     } catch (error) {
+      recordProviderRequest({
+        provider: 'jev',
+        stage,
+        league: input.league ?? null,
+        sport: input.sport ?? null,
+        itemCount: input.items.length,
+        durationMs: Date.now() - started,
+        success: false,
+      });
       rethrowIfStopped(error);
       noteDecisionFailure(error, 'The ranking call failed.');
       throw error;
@@ -326,24 +365,32 @@ export async function rerank(input: {
       break;
     }
     const item = input.items[index]!;
-    if (input.items.length > 1)
-      info(`Ranking ${index + 1} of ${input.items.length}...`, {
-        stage: 'rerank',
-        completed: index,
-        total: input.items.length,
-      });
     const started = Date.now();
     try {
       const result = await decide({
         kind: 'noul',
         state: { query: input.query, item: item.text },
         question: RERANK_QUESTION,
+        telemetry: {
+          stage: input.stage ?? 'rerank',
+          league: input.league ?? null,
+          sport: input.sport ?? null,
+          itemCount: 1,
+        },
       });
       scored.push({ ...item, relevance: yesProbability(result) });
       providerModel = result.providerModel ?? providerModel;
       usage = addUsage(usage, result.usage);
       executionMs += Date.now() - started;
       noteDecisionSuccess();
+      if (input.items.length > 1)
+        info(`Ranking ${index + 1} of ${input.items.length}... (${formatElapsed(runElapsedMs())} elapsed)`, {
+          stage: 'rerank',
+          completed: index + 1,
+          total: input.items.length,
+          ...(input.sport ? { sport: input.sport } : {}),
+          ...(input.league ? { league: input.league } : {}),
+        });
     } catch (error) {
       rethrowIfStopped(error);
       if (error instanceof BreakerOpen) {
@@ -355,6 +402,14 @@ export async function rerank(input: {
       const message = noted.message;
       problems.push(message);
       reportProblem(`Ranking failed: ${message}`, { stage: 'rerank' });
+      if (input.items.length > 1)
+        info(`Ranking ${index + 1} of ${input.items.length}... (${formatElapsed(runElapsedMs())} elapsed)`, {
+          stage: 'rerank',
+          completed: index + 1,
+          total: input.items.length,
+          ...(input.sport ? { sport: input.sport } : {}),
+          ...(input.league ? { league: input.league } : {}),
+        });
       if (noted.tripped) {
         problems.push('Stopped ranking after 3 failures in a row.');
         stopped = true;
@@ -375,7 +430,14 @@ export async function rerank(input: {
 }
 
 export async function verify(
-  input: { claims: Claim[]; minConfidence: number },
+  input: {
+    claims: Claim[];
+    minConfidence: number;
+    /** Telemetry context (R18): stage name plus the sport/league being judged. */
+    stage?: string;
+    league?: string | null;
+    sport?: string | null;
+  },
   deps?: { client?: { systemOne: (request: unknown, options?: unknown) => PromiseLike<unknown> } },
 ): Promise<{
   checks: {
@@ -404,6 +466,20 @@ export async function verify(
         usage: usageOf(result.usage),
         executionMs: Date.now() - started,
       };
+      // One record for this request. The usage rides on every check below for
+      // the saved rows, but telemetry counts the request once (R18).
+      recordProviderRequest({
+        provider: 'jev',
+        model: meta.providerModel,
+        stage: input.stage ?? 'verify',
+        league: input.league ?? null,
+        sport: input.sport ?? null,
+        claimCount: input.claims.length,
+        durationMs: meta.executionMs,
+        inputTokens: meta.usage?.inputTokens ?? null,
+        outputTokens: meta.usage?.outputTokens ?? null,
+        success: true,
+      });
       const checks = result.checks.map((check) => {
         const confidence = chosenVerdictProbability(check.probabilities, check.verdict);
         return {
@@ -421,6 +497,15 @@ export async function verify(
       noteDecisionSuccess();
       return { checks };
     } catch (error) {
+      recordProviderRequest({
+        provider: 'jev',
+        stage: input.stage ?? 'verify',
+        league: input.league ?? null,
+        sport: input.sport ?? null,
+        claimCount: input.claims.length,
+        durationMs: Date.now() - started,
+        success: false,
+      });
       rethrowIfStopped(error);
       noteDecisionFailure(error, 'The decision check failed.');
       throw error;
@@ -447,12 +532,6 @@ export async function verify(
       break;
     }
     const claim = input.claims[index]!;
-    if (input.claims.length > 1)
-      info(`Checking ${index + 1} of ${input.claims.length}...`, {
-        stage: 'verify',
-        completed: index,
-        total: input.claims.length,
-      });
     const started = Date.now();
     try {
       const result = await decide({
@@ -461,6 +540,12 @@ export async function verify(
         question: VERIFY_QUESTION,
         options: VERDICTS,
         criteria: VERIFY_CRITERIA,
+        telemetry: {
+          stage: input.stage ?? 'verify',
+          league: input.league ?? null,
+          sport: input.sport ?? null,
+          claimCount: 1,
+        },
       });
       const probabilities = probabilityMap(result);
       const verdict = verdictOf(result.choice);
@@ -477,6 +562,14 @@ export async function verify(
         executionMs: Date.now() - started,
       });
       noteDecisionSuccess();
+      if (input.claims.length > 1)
+        info(`Checking ${index + 1} of ${input.claims.length} claims... (${formatElapsed(runElapsedMs())} elapsed)`, {
+          stage: 'verify',
+          completed: index + 1,
+          total: input.claims.length,
+          ...(input.sport ? { sport: input.sport } : {}),
+          ...(input.league ? { league: input.league } : {}),
+        });
     } catch (error) {
       rethrowIfStopped(error);
       if (error instanceof BreakerOpen) {
@@ -488,6 +581,14 @@ export async function verify(
       const message = noted.message;
       problems.push(message);
       reportProblem(`Check failed: ${message}`, { stage: 'verify' });
+      if (input.claims.length > 1)
+        info(`Checking ${index + 1} of ${input.claims.length} claims... (${formatElapsed(runElapsedMs())} elapsed)`, {
+          stage: 'verify',
+          completed: index + 1,
+          total: input.claims.length,
+          ...(input.sport ? { sport: input.sport } : {}),
+          ...(input.league ? { league: input.league } : {}),
+        });
       if (noted.tripped) {
         problems.push('Stopped checking after 3 failures in a row.');
         stopped = true;
@@ -524,6 +625,7 @@ async function decide(body: {
   question: string;
   options?: readonly string[];
   criteria?: Record<string, string>;
+  telemetry?: { stage: string; league?: string | null; sport?: string | null; itemCount?: number; claimCount?: number };
 }) {
   const { url, key } = await autojevConfig();
   const options = body.options ? [...body.options] : [];
@@ -534,6 +636,25 @@ async function decide(body: {
       body.kind === 'noul'
         ? { type: 'noul', instructions: body.question }
         : { type: 'choice', instructions: body.question, criteria },
+  };
+  // Telemetry starts at the fetch (R18): config failures above made no
+  // provider request and are not recorded. One request, one record, whether
+  // it succeeded, failed, or answered with an unusable payload.
+  const started = Date.now();
+  const record = (success: boolean, meta?: { providerModel?: string | null; usage?: DecisionUsage | null }) => {
+    recordProviderRequest({
+      provider: 'tail-jev',
+      model: meta?.providerModel ?? null,
+      stage: body.telemetry?.stage ?? 'verify',
+      league: body.telemetry?.league ?? null,
+      sport: body.telemetry?.sport ?? null,
+      itemCount: body.telemetry?.itemCount ?? 0,
+      claimCount: body.telemetry?.claimCount ?? 0,
+      durationMs: Date.now() - started,
+      inputTokens: meta?.usage?.inputTokens ?? null,
+      outputTokens: meta?.usage?.outputTokens ?? null,
+      success,
+    });
   };
   let response: Response;
   try {
@@ -549,6 +670,7 @@ async function decide(body: {
       signal: linkedTimeout(120_000),
     });
   } catch (error) {
+    record(false);
     rethrowIfStopped(error);
     const name = error instanceof Error ? error.name : '';
     if (name === 'TimeoutError' || name === 'AbortError') throw new Error('Autojev decide timed out.');
@@ -563,13 +685,25 @@ async function decide(body: {
       payload = { error: { message: text.slice(0, 300) } };
     }
   }
-  if (response.status === 401) throw new Error('Autojev rejected AUTOJEV_API_KEY.');
+  const meta = providerMeta(payload, {});
+  if (response.status === 401) {
+    record(false, meta);
+    throw new Error('Autojev rejected AUTOJEV_API_KEY.');
+  }
   if (!response.ok) {
+    record(false, meta);
     // Scrub the endpoint, the key, and any bearer or query credentials before
     // this message reaches stderr or a board note (R11).
     throw new Error(`Autojev decide failed: ${scrubText(errorMessage(payload) ?? `HTTP ${response.status}`)}`);
   }
-  return asDecide(body.kind, options, payload);
+  try {
+    const result = asDecide(body.kind, options, payload);
+    record(true, result);
+    return result;
+  } catch (error) {
+    record(false, meta);
+    throw error;
+  }
 }
 
 function errorMessage(payload: unknown) {

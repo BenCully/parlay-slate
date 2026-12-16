@@ -1,6 +1,7 @@
 import { mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { requireRunKeys, resetDecisionBreaker, selectDecisionModel } from '../decisions/judge.js';
+import { resetTelemetry, telemetryAggregate, telemetrySummaryText } from '../decisions/telemetry.js';
 import { resetEvidenceCaches } from '../espn/runtime.js';
 import { oddsSource, setOddsFresh, setOddsReplay } from '../odds/cache.js';
 import { resetBookReads } from '../odds/direct.js';
@@ -9,6 +10,7 @@ import { saveDecisionSnapshot, writeAtomic } from '../scripts/snapshot.js';
 import { type GatePolicy, resolveRiskPolicy, riskBlockOf } from '../shared/risk.js';
 import type { SavedBoard, SavedLeague, SavedSlate, SavedSport } from '../shared/saved-slate.js';
 import { type BuiltBoard, buildBoard } from '../slate/board/index.js';
+import { flushTimingLog, resetTiming, setTimingContext, timed, timingSportTotals } from '../slate/timing.js';
 import { todayEastern } from '../slate/window.js';
 import { type LeagueDef, SPORTS, type Sport } from '../sports/index.js';
 import type { RunContext, RunOutcome, RunScope, ValidatedRunOptions } from './context.js';
@@ -121,6 +123,9 @@ function currentSlate(
 ): SavedSlate {
   const first = openedBoard(sports);
   const oddsAt = latestOddsAt(sports);
+  // Usage so far, aggregated once per chargeable request (R18). Omitted when
+  // the run has made no provider request, so such saves stay as they were.
+  const usageSummary = telemetryAggregate();
   return {
     schemaVersion: 1,
     runId,
@@ -129,6 +134,7 @@ function currentSlate(
     savedAt: new Date().toISOString(),
     model: options.model,
     risk: riskBlockOf(policy),
+    ...(usageSummary.requests || usageSummary.cacheHits ? { usageSummary } : {}),
     oddsSource: source,
     ...(oddsAt ? { oddsAt } : {}),
     ...(options.oddsDay ? { oddsDay: options.oddsDay } : {}),
@@ -203,6 +209,7 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
       status,
       options,
       risk: riskBlockOf(policy),
+      ...(saved.usageSummary ? { usageSummary: saved.usageSummary } : {}),
       startedAt,
       savedAt: saved.savedAt,
     });
@@ -225,6 +232,9 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
     // every run closed (R12).
     resetEvidenceCaches();
     resetDecisionBreaker();
+    // Usage metering and stage timing are per-run too (R18).
+    resetTelemetry();
+    resetTiming({ model: chosen });
     // The replay freezes prices only; evidence is still read now (R03).
     info(
       options.oddsDay
@@ -233,6 +243,7 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
       { stage: 'starting' },
     );
     const label = options.oddsDay ?? options.day ?? todayEastern();
+    setTimingContext({ day: label });
     for (const sport of SPORTS) {
       throwIfStopped();
       if (!sportWanted(options.scope, sport)) continue;
@@ -301,7 +312,9 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
     const status = failed ? 'partial' : 'succeeded';
     const saved = currentSlate(sports, options, context.runId, startedAt, status, source, policy);
     await remember(status);
-    const { path, archived } = await saveDecisionSnapshot(context.paths.snapshots, label, saved.model ?? 'jev', saved);
+    const { path, archived } = await timed('snapshot', 'run', () =>
+      saveDecisionSnapshot(context.paths.snapshots, label, saved.model ?? 'jev', saved),
+    );
     if (archived) console.log(`Archived ${archived}`);
     console.log(`Saved ${path}`);
     info('Snapshot saved.', { stage: 'finished' });
@@ -318,6 +331,15 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
       problems,
     };
   } finally {
+    // End-of-run metering (R18/FI-8): stage times to the timing log, then one
+    // usage line and one timing total per sport while the run sink is live.
+    const sportTotals = timingSportTotals();
+    await flushTimingLog({ model: options.model, day: options.oddsDay ?? options.day ?? '' });
+    const usageLine = telemetrySummaryText();
+    if (usageLine) info(usageLine, { stage: 'finished' });
+    for (const [sport, ms] of sportTotals) {
+      info(`Timing ${sport}: ${(ms / 1000).toFixed(1)}s`, { stage: 'finished', sport });
+    }
     const evidence = takeEvidenceCapture();
     try {
       if (evidence.length) await persistEvidence(context.paths.history, context.runId, evidence);

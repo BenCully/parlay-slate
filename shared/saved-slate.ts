@@ -54,6 +54,36 @@ type SavedUsage = {
   outputTokens: number | null;
 };
 
+/**
+ * Run-level provider usage, aggregated once per chargeable request (R18).
+ * Token totals sum only the requests that reported those tokens; a request
+ * with unknown usage counts in `unknownCount` and is never zero-filled.
+ * Cache hits are counted apart: they made no provider request.
+ */
+export type SavedUsageSummary = {
+  at: string;
+  requests: number;
+  failures: number;
+  unknownCount: number;
+  inputTokens: number;
+  outputTokens: number;
+  durationMs: number;
+  cacheHits: number;
+  cacheMisses: number;
+  cacheBypasses: number;
+  byStage: Record<
+    string,
+    {
+      requests: number;
+      failures: number;
+      unknownCount: number;
+      inputTokens: number;
+      outputTokens: number;
+      durationMs: number;
+    }
+  >;
+};
+
 export type SavedDecision = {
   id: string;
   eventId: string;
@@ -239,6 +269,8 @@ export type SavedSlate = {
   oddsDay?: string;
   /** Latest games-odds read across the sports in this save. Absent on an older save. */
   oddsAt?: string;
+  /** Provider usage for the run that wrote this save (R18). Absent on older saves and on runs with no provider request. */
+  usageSummary?: SavedUsageSummary;
   title: string;
   groups: string[][][];
   note?: string;

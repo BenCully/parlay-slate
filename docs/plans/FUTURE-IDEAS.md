@@ -255,6 +255,8 @@ Suggested order: structured picks, then grading (1), closing line value (4), and
 5. Add `npm run timing`, which prints the median and the slowest stages over the last N runs.
 6. **Tests:** `timed` records a stage, and a thrown error still records the time and rethrows.
 
+**Status:** Done 2026-12-16 on `close-reliability-security` (R18): `slate/timing.ts` wraps the window, odds read (cached flag), briefs, rerank, Games/Props verify, and snapshot write; one JSON line per run appends to gitignored `runs/timing.jsonl` (`TIMING_LOG=0` disables); per-sport totals print at run end; `npm run timing` prints median/slowest over the last N runs. Covered by `test/r18-telemetry.test.ts`.
+
 ### 9. Capture fixtures from real book responses
 
 **Why.** The FanDuel, DraftKings, BetMGM, and Caesars APIs are unofficial. When one changes shape, the board quietly loses a book. Fixtures from real traffic make `npm test` catch it, and they unblock checks like the Caesars sign.

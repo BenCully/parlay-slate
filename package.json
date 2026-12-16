@@ -12,6 +12,7 @@
     "view": "node --import tsx scripts/view.ts",
     "odds": "node --env-file-if-exists=.env.settings --env-file-if-exists=.env --import tsx scripts/odds-days.ts",
     "compare": "node --import tsx scripts/compare.ts",
+    "timing": "node --import tsx scripts/timing.ts",
     "clear-snapshots": "node --import tsx scripts/clear-snapshots.ts",
     "review": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env.settings --env-file-if-exists=.env --import tsx scripts/review.ts",
     "typecheck": "tsc --noEmit && tsc -p server/tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit",

@@ -103,6 +103,21 @@ export const ENV_REGISTRY = [
     group: 'settings',
     description: 'Quota log file path (default runs/quota.jsonl under the data root).',
   },
+  {
+    name: 'TIMING_LOG',
+    group: 'settings',
+    description: 'Stage timing log switch: 0 off, 1 default file (default runs/timing.jsonl under the data root).',
+  },
+  {
+    name: 'TIMING_LOG_PATH',
+    group: 'settings',
+    description: 'Timing log file path (default runs/timing.jsonl under the data root).',
+  },
+  {
+    name: 'TIMING_RUNS',
+    group: 'settings',
+    description: 'Runs npm run timing summarizes when no count argument is given (default 10).',
+  },
   { name: 'HOST', group: 'runtime', description: 'Server bind host (default 127.0.0.1).' },
   { name: 'PORT', group: 'runtime', description: 'Server port (default 8787).' },
   {

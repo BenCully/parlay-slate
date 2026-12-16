@@ -1,5 +1,13 @@
 import type { BoardDto, LegacyRowDto, RowDto, SlateDto, StructuredRowDto, TicketDto } from './contracts.js';
-import type { SavedBoard, SavedDecision, SavedSlate, SavedSport, SavedTicket, SourceCoverage } from './saved-slate.js';
+import type {
+  SavedBoard,
+  SavedDecision,
+  SavedSlate,
+  SavedSport,
+  SavedTicket,
+  SavedUsageSummary,
+  SourceCoverage,
+} from './saved-slate.js';
 import { rowsHaveDate, sportsOf } from './saved-slate.js';
 import { easternDay, kickoffLabel, quoteAge } from './time.js';
 
@@ -38,6 +46,42 @@ function isSourceCoverage(value: unknown): value is SourceCoverage {
   if (value.reason != null && typeof value.reason !== 'string') return false;
   for (const field of ['attempted', 'answered', 'empty', 'unsupported', 'failed'] as const) {
     if (!isBookList(value[field])) return false;
+  }
+  return true;
+}
+
+function isUsageSummary(value: unknown): value is SavedUsageSummary {
+  if (!isRecord(value) || typeof value.at !== 'string') return false;
+  for (const field of [
+    'requests',
+    'failures',
+    'unknownCount',
+    'inputTokens',
+    'outputTokens',
+    'durationMs',
+    'cacheHits',
+    'cacheMisses',
+    'cacheBypasses',
+  ] as const) {
+    const raw = value[field];
+    if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < 0) return false;
+  }
+  if (value.byStage != null) {
+    if (!isRecord(value.byStage)) return false;
+    for (const stage of Object.values(value.byStage)) {
+      if (!isRecord(stage)) return false;
+      for (const field of [
+        'requests',
+        'failures',
+        'unknownCount',
+        'inputTokens',
+        'outputTokens',
+        'durationMs',
+      ] as const) {
+        const raw = stage[field];
+        if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < 0) return false;
+      }
+    }
   }
   return true;
 }
@@ -182,6 +226,8 @@ export function loadSavedSlate(value: unknown): SavedLoad {
   }
   if (value.groups == null && value.sports == null)
     return { ok: false, message: 'Invalid saved slate: this file has no board.' };
+  if (value.usageSummary != null && !isUsageSummary(value.usageSummary))
+    return { ok: false, message: 'Invalid saved slate: the usage summary is unreadable.' };
   if (value.risk != null) {
     if (!isRecord(value.risk) || !isRecord(value.risk.gates))
       return { ok: false, message: 'Invalid saved slate: the risk block is unreadable.' };

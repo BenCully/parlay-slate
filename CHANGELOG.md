@@ -6,6 +6,31 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-16T00:10:05-06:00
+
+R18: meter provider work and time run stages. A run-scoped telemetry
+collector (`decisions/telemetry.ts`) records one entry per chargeable
+provider request — provider/model, stage, league/sport, item/claim
+count, duration, input/output tokens, success/failure, retries, and
+cache state — never request bodies, keys, or endpoints, and never a
+dollar cost. Unknown token usage counts as unknown, not zero, and a
+chunked request counts once even though its usage rides on every saved
+row. The aggregate lands as an optional `usageSummary` on the saved
+slate and manifest (old saves still load) and prints as an end-of-run
+line. Progress is now honest: chunk completion counts only finished
+claims, notes carry elapsed time, and consecutive duplicate provider
+notes are suppressed. Stage timing (`slate/timing.ts`, FUTURE-IDEAS 8)
+wraps the window, odds read, briefs, rerank, Games/Props verify, and
+snapshot write, appends one JSON line per run to gitignored
+`runs/timing.jsonl` (`TIMING_LOG=0` disables; `TIMING_LOG_PATH`,
+`TIMING_RUNS` registered like the quota settings), prints a per-sport
+total, and `npm run timing` reports median and slowest stages over the
+last N runs. No retry loop exists in the adapters today, so retries
+record 0; a paid live smoke of the summary line is still owed. Risk-50
+output is unchanged: gates, boards, tickets, and decisions are
+untouched and golden parity stays green. Tests: 11 new in
+`test/r18-telemetry.test.ts`; `npm run check` green (360 unit, 26 API).
+
 ## 2026-12-15T23:05:49-06:00
 
 PR #38 review fix: restore load-bearing rules the AGENTS.md slimming
