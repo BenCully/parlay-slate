@@ -5,7 +5,7 @@ import type { DataPaths } from '../core/paths.js';
 import { compareSlates } from '../shared/compare-rows.js';
 import type { CompareDto, RunSummaryDto, SlateDto } from '../shared/contracts.js';
 import { loadSavedSlate, modelLabel, slateDto, sourceLabel } from '../shared/legacy.js';
-import type { SavedSlate } from '../shared/saved-slate.js';
+import { sportsOf, type SavedSlate } from '../shared/saved-slate.js';
 import { quoteAge } from '../shared/time.js';
 
 export type CatalogEntry = {
@@ -16,6 +16,94 @@ export type CatalogEntry = {
   invalid: boolean;
 };
 
+function leaguesOf(slate: SavedSlate) {
+  return sportsOf(slate).flatMap((sport) => sport.leagues ?? [{
+    label: sport.label,
+    games: sport.games ?? { title: sport.label, groups: [] },
+    props: sport.props ?? { title: 'Props', groups: [] },
+  }]);
+}
+
+function usageFor(slate: SavedSlate) {
+  let usageKnown = false;
+  let sawInput = false;
+  let sawOutput = false;
+  let inputTokens = 0;
+  let outputTokens = 0;
+  for (const league of leaguesOf(slate)) {
+    for (const board of [league.games, league.props]) {
+      for (const decision of board.decisions ?? []) {
+        const usage = decision.usage;
+        if (!usage || typeof usage !== 'object') continue;
+        usageKnown = true;
+        // Seal guard: only integer token counts of zero or more are summed.
+        // A field stays null until a value in that set is actually present.
+        const input = usage.inputTokens;
+        if (input != null && Number.isInteger(input) && input >= 0) {
+          sawInput = true;
+          inputTokens += input;
+        }
+        const output = usage.outputTokens;
+        if (output != null && Number.isInteger(output) && output >= 0) {
+          sawOutput = true;
+          outputTokens += output;
+        }
+      }
+    }
+  }
+  return {
+    usageKnown,
+    inputTokens: sawInput ? inputTokens : null,
+    outputTokens: sawOutput ? outputTokens : null,
+  };
+}
+
+// Fallback for a save slateDto cannot build (for example a ticket with no
+// legs, which the loader does not validate). Mirrors countsOf in
+// shared/legacy.ts over the saved decisions instead of failing the listing.
+function mirrorCounts(slate: SavedSlate): SlateDto['counts'] {
+  let structured = 0;
+  let legacyRows = 0;
+  let favorites = 0;
+  let take = 0;
+  let lean = 0;
+  let pass = 0;
+  let noCall = 0;
+  let tickets = 0;
+  for (const league of leaguesOf(slate)) {
+    tickets += league.games.tickets?.length ? league.games.tickets.length : league.games.ticketGroups?.length ?? 0;
+    for (const board of [league.games, league.props]) {
+      const decisions = board.decisions ?? [];
+      if (!decisions.length) {
+        legacyRows += board.groups.reduce((total, group) => total + group.length, 0);
+        continue;
+      }
+      structured += decisions.length;
+      for (const decision of decisions) {
+        if (decision.market === 'moneyline') favorites += 1;
+        if (decision.action === 'take') take += 1;
+        else if (decision.action === 'lean') lean += 1;
+        else if (decision.action === 'pass' || decision.action === 'dropped') pass += 1;
+        else noCall += 1;
+      }
+    }
+  }
+  const isStructured = (structured > 0 && legacyRows === 0)
+    || (structured === 0 && legacyRows === 0 && slate.schemaVersion === 1);
+  if (!isStructured) {
+    return { favorites: null, take: null, lean: null, pass: null, noCall: null, tickets: null, legacy: true };
+  }
+  return { favorites, take, lean, pass, noCall, tickets, legacy: false };
+}
+
+function countsFor(slate: SavedSlate, id: string): SlateDto['counts'] {
+  try {
+    return slateDto(slate, { runId: id }).counts;
+  } catch {
+    return mirrorCounts(slate);
+  }
+}
+
 function summaryFor(id: string, relativePath: string, slate: SavedSlate | null, invalid: boolean): RunSummaryDto {
   const alias = relativePath.startsWith('snapshots/') && !relativePath.includes('/archive/')
     ? relativePath.slice('snapshots/'.length).replace(/\.json$/, '')
@@ -23,6 +111,8 @@ function summaryFor(id: string, relativePath: string, slate: SavedSlate | null, 
       ? 'last'
       : null;
   const immutable = alias == null || relativePath.includes('/archive/') || relativePath.startsWith('runs/history/');
+  const usage = slate ? usageFor(slate) : null;
+  const counts = slate ? countsFor(slate, id) : null;
   return {
     id,
     alias,
@@ -41,9 +131,10 @@ function summaryFor(id: string, relativePath: string, slate: SavedSlate | null, 
     quoteAt: slate?.oddsAt ?? null,
     quoteAge: quoteAge(slate?.oddsAt),
     warnings: invalid ? 1 : 0,
-    usageKnown: false,
-    inputTokens: null,
-    outputTokens: null,
+    usageKnown: usage?.usageKnown ?? false,
+    inputTokens: usage?.inputTokens ?? null,
+    outputTokens: usage?.outputTokens ?? null,
+    ...(counts ? { counts } : {}),
     invalid,
   };
 }

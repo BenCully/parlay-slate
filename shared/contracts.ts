@@ -292,6 +292,7 @@ export const RunSummarySchema = Type.Object({
   usageKnown: Type.Boolean(),
   inputTokens: nul(Type.Integer({ minimum: 0 })),
   outputTokens: nul(Type.Integer({ minimum: 0 })),
+  counts: Type.Optional(CountsSchema),
   invalid: Type.Boolean(),
 }, { additionalProperties: false });
 

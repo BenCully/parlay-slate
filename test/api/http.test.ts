@@ -274,3 +274,167 @@ test('a submission key starts one fake run and a repeat does not start another',
     await server.close();
   }
 });
+
+test('runs list filters by source and a terminal job defers to the catalog summary', async () => {
+  const server = await listen();
+  type RunBody = {
+    id: string;
+    alias: string | null;
+    status: string;
+    model: string | null;
+    source: string | null;
+    scopeLabel: string;
+    savedAt: string | null;
+    usageKnown: boolean;
+    inputTokens: number | null;
+    outputTokens: number | null;
+    counts?: { legacy: boolean } | null;
+  };
+  const terminalId = 'run_0123456789abcdef0123456789abcdef';
+  const liveId = 'run_fedcba9876543210fedcba9876543210';
+  const decision = (usage: { inputTokens: number; outputTokens: number }) => ({
+    id: 'd1',
+    eventId: 'evt-d1',
+    market: 'moneyline',
+    matchup: 'Chiefs vs Bills',
+    team: 'Chiefs',
+    opponent: 'Bills',
+    player: null,
+    side: 'Chiefs',
+    point: null,
+    kickoff: '2026-11-15T18:00:00.000Z',
+    book: 'FanDuel',
+    americanPrice: -150,
+    implied: 0.6,
+    action: 'take',
+    actionLabel: 'take',
+    slip: 'Take Chiefs',
+    comment: 'Stored comment.',
+    relevance: 0.9,
+    verdict: 'supported',
+    confidence: 0.9,
+    eligibility: 'eligible',
+    evidenceHash: null,
+    warning: null,
+    usage,
+  });
+  const structuredFile = (savedAt: string, usage: { inputTokens: number; outputTokens: number }, extra: Record<string, unknown> = {}) => ({
+    schemaVersion: 1,
+    savedAt,
+    status: 'succeeded',
+    model: 'jev',
+    oddsSource: 'books',
+    title: 'Games',
+    groups: [],
+    sports: [{
+      label: 'Football',
+      leagues: [{
+        label: 'NFL',
+        short: 'NFL',
+        games: { title: 'Games', groups: [], decisions: [decision(usage)] },
+        props: { title: 'Props', groups: [], decisions: [] },
+      }],
+    }],
+    ...extra,
+  });
+  const writeSnapshot = async (name: string, value: unknown) => {
+    await mkdir(join(server.root, 'snapshots'), { recursive: true });
+    await writeFile(join(server.root, 'snapshots', name), JSON.stringify(value));
+  };
+  const writeJob = async (id: string, status: string) => {
+    await mkdir(join(server.root, 'runs', 'web', 'jobs'), { recursive: true });
+    await writeFile(join(server.root, 'runs', 'web', 'jobs', `${id}.json`), JSON.stringify({
+      id,
+      status,
+      request: { mode: 'current', model: 'tail-jev', source: 'fanduel', scope: { type: 'all' }, includeProps: false, fresh: false },
+      createdAt: '2026-11-15T17:00:00.000Z',
+      startedAt: '2026-11-15T17:00:00.000Z',
+      finishedAt: status === 'running' ? null : '2026-11-15T20:00:00.000Z',
+      pid: null,
+      ownerStart: null,
+      warnings: [],
+      revision: 0,
+      sequence: 1,
+      message: null,
+      usageKnown: false,
+      inputTokens: null,
+      outputTokens: null,
+    }));
+  };
+  try {
+    await writeSnapshot('jev-books.json', structuredFile('2026-11-15T19:00:00.000Z', { inputTokens: 100, outputTokens: 40 }));
+    await writeSnapshot('tail-fanduel.json', {
+      savedAt: '2026-11-15T18:00:00.000Z',
+      status: 'succeeded',
+      model: 'tail-jev',
+      oddsSource: 'fanduel',
+      title: 'NFL',
+      groups: [[['Chiefs', '-150', '60.0%', 'Pass', 'Take Chiefs -150', 'stored']]],
+    });
+    await writeSnapshot('terminal.json', structuredFile('2026-11-15T20:00:00.000Z', { inputTokens: 7, outputTokens: 3 }, { runId: terminalId }));
+    await writeSnapshot('live.json', structuredFile('2026-11-15T21:00:00.000Z', { inputTokens: 99, outputTokens: 99 }, {
+      runId: liveId,
+      status: 'running',
+      model: 'tail-jev',
+      oddsSource: 'fanduel',
+    }));
+    await writeJob(terminalId, 'succeeded');
+    await writeJob(liveId, 'running');
+
+    const headers = { host: new URL(server.base).host };
+    const getRuns = async (query: string) => {
+      const response = await fetch(`${server.base}/api/v1/runs${query}`, { headers });
+      assert.equal(response.status, 200);
+      return await response.json() as { runs: RunBody[]; nextCursor: string | null };
+    };
+
+    const all = await getRuns('?limit=50');
+    assert.equal(all.runs.length, 4);
+    const jevBooks = all.runs.find((run) => run.savedAt === '2026-11-15T19:00:00.000Z');
+    const legacy = all.runs.find((run) => run.savedAt === '2026-11-15T18:00:00.000Z');
+    assert.ok(jevBooks);
+    assert.ok(legacy);
+
+    const filtered = await getRuns('?model=jev&status=succeeded&source=books');
+    assert.deepEqual(filtered.runs.map((run) => run.id).sort(), [jevBooks.id, terminalId].sort());
+    const listed = filtered.runs.find((run) => run.id === jevBooks.id);
+    assert.ok(listed);
+    assert.equal(listed.usageKnown, true);
+    assert.equal(listed.inputTokens, 100);
+    assert.equal(listed.outputTokens, 40);
+    assert.equal(listed.counts?.legacy, false);
+
+    const bySource = await getRuns('?source=fanduel');
+    assert.deepEqual(bySource.runs.map((run) => run.id).sort(), [legacy.id, liveId].sort());
+    assert.equal(bySource.runs.find((run) => run.id === legacy.id)?.usageKnown, false);
+
+    const mismatch = await getRuns('?model=jev&status=succeeded&source=fanduel');
+    assert.deepEqual(mismatch.runs, []);
+
+    // Terminal job + saved slate: the catalog aggregate (usage, counts,
+    // slate model) wins over the job record, which said tail-jev/fanduel.
+    const terminalResponse = await fetch(`${server.base}/api/v1/runs/${terminalId}`, { headers });
+    assert.equal(terminalResponse.status, 200);
+    const terminal = await terminalResponse.json() as RunBody;
+    assert.equal(terminal.model, 'jev');
+    assert.equal(terminal.alias, 'terminal');
+    assert.equal(terminal.scopeLabel, 'Football');
+    assert.equal(terminal.usageKnown, true);
+    assert.equal(terminal.inputTokens, 7);
+    assert.equal(terminal.outputTokens, 3);
+    assert.equal(terminal.counts?.legacy, false);
+
+    // Live job: jobSummary still wins, so the slate's usage stays hidden.
+    const liveResponse = await fetch(`${server.base}/api/v1/runs/${liveId}`, { headers });
+    assert.equal(liveResponse.status, 200);
+    const live = await liveResponse.json() as RunBody;
+    assert.equal(live.status, 'running');
+    assert.equal(live.alias, null);
+    assert.equal(live.scopeLabel, 'All sports');
+    assert.equal(live.usageKnown, false);
+    assert.equal(live.inputTokens, null);
+    assert.equal('counts' in live, false);
+  } finally {
+    await server.close();
+  }
+});

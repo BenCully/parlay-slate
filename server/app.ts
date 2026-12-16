@@ -495,7 +495,7 @@ export async function createApp(options: AppOptions = {}) {
   });
 
   app.get('/api/v1/runs', async (request, reply) => {
-    const query = request.query as { cursor?: string; limit?: string; model?: string; status?: string };
+    const query = request.query as { cursor?: string; limit?: string; model?: string; status?: string; source?: string };
     const limit = Number(query.limit ?? 20);
     if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
       return reply.code(400).send(apiError('INVALID_OPTIONS', 'Limit must be an integer from 1 to 50.', request.id));
@@ -507,6 +507,7 @@ export async function createApp(options: AppOptions = {}) {
     const filtered = entries.filter((entry) => {
       if (query.model && entry.summary.model !== query.model) return false;
       if (query.status && entry.summary.status !== query.status) return false;
+      if (query.source && entry.summary.source !== query.source) return false;
       return true;
     });
     const page = pageRuns(filtered, query.cursor ?? null, limit);
@@ -517,10 +518,16 @@ export async function createApp(options: AppOptions = {}) {
   app.get('/api/v1/runs/:runId', async (request, reply) => {
     const { runId } = request.params as { runId: string };
     const job = await jobs.getJob(runId);
-    if (job) return seal(RunSummarySchema, jobSummary(job), 'run');
-    const entry = await entryById(runId);
-    if (!entry) return reply.code(404).send(apiError('RUN_NOT_FOUND', 'No saved run uses that id.', request.id));
-    return seal(RunSummarySchema, entry.summary, 'run');
+    // A terminal job has a saved slate (markHistorySlate syncs its status),
+    // so the catalog aggregate wins there: it carries the usage and counts
+    // the job record never had. A live job keeps jobSummary precedence.
+    const terminal = new Set(['succeeded', 'failed', 'cancelled', 'partial', 'interrupted']);
+    if (!job || terminal.has(job.status)) {
+      const entry = await entryById(runId);
+      if (entry) return seal(RunSummarySchema, entry.summary, 'run');
+      if (!job) return reply.code(404).send(apiError('RUN_NOT_FOUND', 'No saved run uses that id.', request.id));
+    }
+    return seal(RunSummarySchema, jobSummary(job), 'run');
   });
 
   app.get('/api/v1/runs/:runId/slate', async (request, reply) => {
