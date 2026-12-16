@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-16T00:38:07Z
+
+New run form and run progress (UI upgrade plan slice 12). Modes are three selectable cards with one-line consequences; the scope picker is a searchable sport-grouped checkbox list (empty selection still submits the identical all-sports body, so idempotency is unchanged); the summary becomes a sticky pane (Mode/Model/Source/Scope/Props plus a model-aware token line); checkboxes and radios take the mint accent. Progress now carries per-league saved notes, sport-tagged checkpoints, an info/error level on progress events, and the run's scope on its summary, so the live panel shows a real progress bar, a queued/building/saved/failed checklist per league, and an elapsed clock beside the existing message and one-click cancel (now with the "already started can still be charged" honesty line). A cancelled run's partial save no longer masquerades as a checkpoint. The 0.60 and 0.80 gates are unchanged. `npm run typecheck`, `npm test` (296), `npm run test:api` (22), `npm run test:web` (226), and `npm run test:e2e` (16) pass.
+
 ## 2026-12-16T00:25:02Z
 
 Saved odds group by source (UI upgrade plan slice 11 UI half). Days render under fixed-order source sections (All books, FanDuel, DraftKings, BetMGM, Caesars, The Odds API) with the Formula 1 note once per section instead of on every card; card headings are day-only, zero-game league chips dim, and Replay buttons align at card feet. Each section keeps its own masonry grid. The header now says opening a day fills the replay form and fetches nothing. Chip game counts remain raw saved-body lengths. The 0.60 and 0.80 gates are unchanged. `npm run typecheck`, `npm test` (293), `npm run test:api` (21), `npm run test:web` (221), and `npm run test:e2e` (16) pass.

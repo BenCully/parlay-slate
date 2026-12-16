@@ -47,6 +47,7 @@ async function runLeague(league: LeagueDef, slateDay: string | undefined, includ
   info(league.label, { stage: 'league', sport, league: league.label });
   try {
     const board = await buildBoard(league.source, slateDay, { includeProps, league: league.label });
+    info(`${league.label} saved.`, { stage: 'league-saved', sport, league: league.label });
     return {
       built: true,
       league: { label: league.label, short: league.short, games: gamesOf(board), props: board.props },
@@ -153,7 +154,7 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
   let built = false;
   let failed = false;
   let source = options.source;
-  const remember = async (status: SavedSlate['status']) => {
+  const remember = async (status: SavedSlate['status'], sport?: string) => {
     if (!built) return;
     const saved = currentSlate(sports, options, context.runId, startedAt, status, source);
     await writeJson(context.paths.lastRun, saved);
@@ -166,7 +167,10 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
       savedAt: saved.savedAt,
     });
     console.log(`Saved ${context.paths.lastRun}`);
-    info('Checkpoint saved.', { stage: 'checkpoint' });
+    // A cancelled run's partial save is not a checkpoint covering everything
+    // built so far; give it its own stage so progress consumers do not mark
+    // in-flight leagues saved.
+    info('Checkpoint saved.', { stage: status === 'cancelled' ? 'cancelled' : 'checkpoint', ...(sport ? { sport } : {}) });
   };
   try {
     source = oddsSource();
@@ -190,20 +194,21 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
           info(sport.label, { stage: 'league', sport: sport.label, league: sport.label });
           const board = await buildBoard(sport.source, options.oddsDay ?? options.day, { includeProps: options.includeProps, league: sport.label });
           built = true;
+          info(`${sport.label} saved.`, { stage: 'league-saved', sport: sport.label, league: sport.label });
           sports.push({ label: sport.label, games: gamesOf(board), props: board.props });
         } catch (error) {
           if (isCancelled(error)) throw error;
           failed = true;
           const safe = scrubError(error, 'This sport failed.');
           problems.push(safe);
-          problem(`${sport.label}: ${safe}`, { stage: 'league', sport: sport.label });
+          problem(`${sport.label}: ${safe}`, { stage: 'league', sport: sport.label, league: sport.label });
           sports.push({
             label: sport.label,
             games: { title: sport.label, groups: [], note: safe, availability: 'failed' },
             props: { title: 'Player props', groups: [], note: safe, availability: 'failed' },
           });
         }
-        await remember('running');
+        await remember('running', sport.label);
         continue;
       }
       const leagues: SavedLeague[] = [];
@@ -218,7 +223,7 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
         leagues.push(result.league);
       }
       if (leagues.length) sports.push({ label: sport.label, leagues });
-      await remember('running');
+      await remember('running', sport.label);
     }
 
     if (!built) {

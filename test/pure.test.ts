@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { chmod, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { readStartArgs, requireRunKeys, resetDecisionBreaker, rerank, selectDecisionModel, verify } from '../decisions/judge.js';
-import { configureRun, resetRun } from '../core/progress.js';
+import { configureRun, resetRun, type RunNote } from '../core/progress.js';
+import { resolveDataPaths } from '../core/paths.js';
+import { executeSlate } from '../core/run.js';
+import { JobSupervisor, type JobRecord } from '../server/jobs.js';
+import { ProgressSchema } from '../shared/contracts.js';
+import { Value } from '@sinclair/typebox/value';
 import { espnCacheFresh, ESPN_DAY_HOURS, ESPN_INJURY_HOURS, readEspnCache, writeEspnCache } from '../espn/cache.js';
 import { aliasTarget, clubKey, createEvidence, matchKey, nameKey, NFL_EVIDENCE, type GameBrief } from '../espn/evidence.js';
 import { bookLabel, postedMarket } from '../odds/books.js';
@@ -961,6 +966,115 @@ test('cancellation interrupts a pending decision call (R12)', async () => {
     else process.env.AUTOJEV_URL = previousUrl;
     if (previousKey == null) delete process.env.AUTOJEV_API_KEY;
     else process.env.AUTOJEV_API_KEY = previousKey;
+  }
+});
+
+async function progressRun(body: unknown) {
+  const root = await mkdtemp(`${tmpdir()}/parlay-progress-`);
+  const oddsDir = `${root}/odds-cache`;
+  await mkdir(oddsDir, { recursive: true });
+  const day = '2026-11-15';
+  const { from, to } = easternRange(day);
+  const url = `https://api.the-odds-api.com/v4/sports/baseball_mlb/odds?regions=us&markets=h2h,spreads,totals&oddsFormat=american&commenceTimeFrom=${from}&commenceTimeTo=${to}`;
+  const key = oddsRequestKey(url);
+  await writeFile(`${oddsDir}/${oddsCacheName(key.hash, 'books')}`, `${JSON.stringify({
+    savedAt: new Date().toISOString(), remaining: null, body, request: key.request, source: 'books',
+  })}\n`);
+  const keys = ['TYPESAFE_API_KEY', 'ODDS_CACHE_DIR', 'ODDS_CACHE', 'ODDS_CACHE_HOURS', 'PARLAY_REVIEW_DB'] as const;
+  const previous = new Map(keys.map((name) => [name, process.env[name]]));
+  const originalFetch = globalThis.fetch;
+  process.env.TYPESAFE_API_KEY = 'test-key';
+  process.env.ODDS_CACHE_DIR = oddsDir;
+  process.env.ODDS_CACHE = '1';
+  process.env.ODDS_CACHE_HOURS = '168';
+  process.env.PARLAY_REVIEW_DB = '0';
+  setOddsReplay(null);
+  globalThis.fetch = async () => {
+    throw new Error('network must not run');
+  };
+  const notes: RunNote[] = [];
+  try {
+    const outcome = await executeSlate({
+      mode: 'day',
+      day,
+      model: 'jev',
+      source: 'books',
+      scope: { type: 'leagues', leagues: [{ sport: 'Baseball', league: 'MLB' }] },
+      includeProps: false,
+      fresh: false,
+    }, {
+      paths: resolveDataPaths(root),
+      runId: 'run_0123456789abcdef0123456789abcdef',
+      signal: new AbortController().signal,
+      onProgress: (note) => notes.push(note),
+    });
+    return { outcome, notes };
+  } finally {
+    globalThis.fetch = originalFetch;
+    selectDecisionModel('jev');
+    setOddsReplay(null);
+    for (const name of keys) {
+      const value = previous.get(name);
+      if (value == null) delete process.env[name];
+      else process.env[name] = value;
+    }
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+test('a saved league emits a league-saved note and its checkpoint carries the sport', async () => {
+  const { outcome, notes } = await progressRun([]);
+  assert.equal(outcome.status, 'succeeded');
+  const saved = notes.filter((note) => note.stage === 'league-saved');
+  assert.equal(saved.length, 1);
+  assert.deepEqual(
+    { level: saved[0]?.level, sport: saved[0]?.sport, league: saved[0]?.league },
+    { level: 'info', sport: 'Baseball', league: 'MLB' },
+  );
+  const checkpoints = notes.filter((note) => note.stage === 'checkpoint');
+  assert.ok(checkpoints.length >= 2);
+  assert.equal(checkpoints[0]?.sport, 'Baseball');
+  // The final save after the loop is global and stays untagged.
+  assert.equal(checkpoints.at(-1)?.sport, undefined);
+});
+
+test('a failed league emits an error problem note with sport and league tags', async () => {
+  const { outcome, notes } = await progressRun({ unexpected: true });
+  assert.equal(outcome.status, 'failed');
+  assert.equal(notes.some((note) => note.stage === 'league-saved'), false);
+  const problems = notes.filter((note) => note.level === 'error' && note.stage === 'league');
+  assert.equal(problems.length, 1);
+  assert.deepEqual(
+    { level: problems[0]?.level, sport: problems[0]?.sport, league: problems[0]?.league },
+    { level: 'error', sport: 'Baseball', league: 'MLB' },
+  );
+  assert.match(problems[0]?.message ?? '', /^MLB: /);
+});
+
+test('pushProgress maps the note level onto the progress DTO', async () => {
+  const root = await mkdtemp(`${tmpdir()}/parlay-progress-dto-`);
+  try {
+    const supervisor = new JobSupervisor(resolveDataPaths(root), 'fake');
+    const job = {
+      id: 'run_0123456789abcdef0123456789abcdef',
+      status: 'running',
+      sequence: 0,
+      revision: 0,
+    } as unknown as JobRecord;
+    const push = (supervisor as unknown as { pushProgress: (job: JobRecord, note: RunNote) => Promise<void> }).pushProgress.bind(supervisor);
+    await push(job, { level: 'error', message: 'MLB failed.', stage: 'league', sport: 'Baseball', league: 'MLB' });
+    await push(job, { level: 'info', message: 'Checkpoint saved.', stage: 'checkpoint', sport: 'Baseball' });
+    const { events } = await supervisor.eventsAfter(job.id, 0);
+    assert.equal(events.length, 2);
+    assert.equal(events[0]?.level, 'error');
+    assert.equal(events[0]?.league, 'MLB');
+    assert.equal(events[1]?.level, 'info');
+    assert.equal(events[1]?.sport, 'Baseball');
+    assert.equal(events[1]?.revision, 1);
+    assert.equal(Value.Check(ProgressSchema, events[0]), true);
+    assert.equal(Value.Check(ProgressSchema, events[1]), true);
+  } finally {
+    await rm(root, { recursive: true, force: true });
   }
 });
 

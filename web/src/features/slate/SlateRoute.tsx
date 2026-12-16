@@ -10,7 +10,7 @@ import shell from '../../styles/ui.module.css';
 import { ApiError, cancelRun, reviewRunExists, runSummary, slate } from '../../app/api';
 import { SlateView } from '../SlateView';
 import { RunProgressPanel } from '../runs/RunProgress';
-import { useRunEvents, type RunProgressSnapshot } from '../runs/use-run-events';
+import { useRunEvents, type LeagueRunState, type RunProgressSnapshot } from '../runs/use-run-events';
 import { GROUP_SORTS, MARKET_FACETS } from './grouping';
 import { readStoredView, writeStoredView, type StoredView } from './last-view';
 import { cleanedParams, paramsForSport, resolveSelection, setParam, smartSelection } from './params';
@@ -45,6 +45,9 @@ function RunLoading({
   cancelPending,
   cancelError,
   onCancel,
+  roster,
+  startedAt,
+  leagues,
 }: {
   status: string;
   progress: RunProgressSnapshot;
@@ -52,6 +55,9 @@ function RunLoading({
   cancelPending: boolean;
   cancelError: string;
   onCancel: () => void;
+  roster?: string[];
+  startedAt?: string | null;
+  leagues?: ReadonlyMap<string, LeagueRunState>;
 }) {
   return (
     <section className={shell.fill}>
@@ -63,6 +69,9 @@ function RunLoading({
         cancelPending={cancelPending}
         cancelError={cancelError}
         onCancel={onCancel}
+        roster={roster}
+        startedAt={startedAt}
+        leagues={leagues}
       />
       <Skeleton variant="slate" label="Waiting for the first saved board." />
     </section>
@@ -136,6 +145,10 @@ export function SlateRoute({ runId, serverTime, showAllRuns = false }: { runId: 
     },
   });
   const runStatus = summary.data?.status ?? '';
+  // RunSummaryDto.scope is optional (older saves omit it); without it the
+  // checklist shows only the leagues seen over the event stream.
+  const summaryRoster = summary.data?.scope;
+  const summaryStartedAt = summary.data?.startedAt ?? null;
   const slateLive = query.data?.status === 'starting' || query.data?.status === 'running' || query.data?.status === 'cancelling';
   const hardSlateError = query.error instanceof ApiError && !slateNotReady(query.error);
   const terminal = Boolean(summary.data && !LIVE.has(summary.data.status));
@@ -270,6 +283,9 @@ export function SlateRoute({ runId, serverTime, showAllRuns = false }: { runId: 
         cancelPending={cancel.isPending}
         cancelError={cancelError}
         onCancel={onCancel}
+        roster={summaryRoster}
+        startedAt={summaryStartedAt}
+        leagues={events.leagues}
       />,
     );
   }
@@ -321,6 +337,9 @@ export function SlateRoute({ runId, serverTime, showAllRuns = false }: { runId: 
           cancelPending={cancel.isPending}
           cancelError={cancelError}
           onCancel={onCancel}
+          roster={summaryRoster}
+          startedAt={summaryStartedAt}
+          leagues={events.leagues}
         />
       ) : null}
       <SlateView

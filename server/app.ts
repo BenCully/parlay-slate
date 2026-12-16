@@ -218,6 +218,11 @@ function publicHostIsLoopback(host: string) {
   return name === 'localhost' || name === '127.0.0.1' || name === '::1' || name.endsWith('.localhost');
 }
 
+function scopeKeys(scope: JobRecord['request']['scope']) {
+  if (scope.type === 'leagues') return scope.leagues.map((league) => `${league.sport}/${league.league}`);
+  return sportCatalog().flatMap((sport) => sport.leagues.map((league) => `${sport.label}/${league.label}`));
+}
+
 function jobSummary(job: JobRecord) {
   return {
     id: job.id,
@@ -229,6 +234,7 @@ function jobSummary(job: JobRecord) {
     source: job.request.source,
     sourceLabel: SOURCE_LABELS[job.request.source] ?? null,
     scopeLabel: job.request.scope.type === 'all' ? 'All sports' : job.request.scope.leagues.map((league) => league.league).join(', '),
+    scope: scopeKeys(job.request.scope),
     savedAt: job.finishedAt,
     startedAt: job.startedAt,
     finishedAt: job.finishedAt,

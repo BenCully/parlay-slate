@@ -1,12 +1,21 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { createApp } from '../../server/app.js';
 
 const SECRET = 'synthetic-typesafe-key-do-not-leak';
+
+const ALL_SCOPE = [
+  'Football/NFL', 'Football/NCAA',
+  'Soccer/Premier League', 'Soccer/Champions League', 'Soccer/La Liga', 'Soccer/Serie A',
+  'Soccer/Bundesliga', 'Soccer/Ligue 1', 'Soccer/MLS',
+  'Hockey/NHL', 'Hockey/NCAA Men', 'Hockey/NCAA Women',
+  'Basketball/NBA', 'Basketball/NCAA Men', 'Basketball/NCAA Women',
+  'Baseball/MLB', 'Formula 1/F1',
+];
 
 async function listen() {
   const root = await mkdtemp(join(tmpdir(), 'parlay-web-'));
@@ -284,6 +293,7 @@ test('runs list filters by source and a terminal job defers to the catalog summa
     model: string | null;
     source: string | null;
     scopeLabel: string;
+    scope?: string[];
     savedAt: string | null;
     usageKnown: boolean;
     inputTokens: number | null;
@@ -292,6 +302,7 @@ test('runs list filters by source and a terminal job defers to the catalog summa
   };
   const terminalId = 'run_0123456789abcdef0123456789abcdef';
   const liveId = 'run_fedcba9876543210fedcba9876543210';
+  const scopedId = 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
   const decision = (usage: { inputTokens: number; outputTokens: number }) => ({
     id: 'd1',
     eventId: 'evt-d1',
@@ -341,12 +352,12 @@ test('runs list filters by source and a terminal job defers to the catalog summa
     await mkdir(join(server.root, 'snapshots'), { recursive: true });
     await writeFile(join(server.root, 'snapshots', name), JSON.stringify(value));
   };
-  const writeJob = async (id: string, status: string) => {
+  const writeJob = async (id: string, status: string, scope: unknown = { type: 'all' }) => {
     await mkdir(join(server.root, 'runs', 'web', 'jobs'), { recursive: true });
     await writeFile(join(server.root, 'runs', 'web', 'jobs', `${id}.json`), JSON.stringify({
       id,
       status,
-      request: { mode: 'current', model: 'tail-jev', source: 'fanduel', scope: { type: 'all' }, includeProps: false, fresh: false },
+      request: { mode: 'current', model: 'tail-jev', source: 'fanduel', scope, includeProps: false, fresh: false },
       createdAt: '2026-11-15T17:00:00.000Z',
       startedAt: '2026-11-15T17:00:00.000Z',
       finishedAt: status === 'running' ? null : '2026-11-15T20:00:00.000Z',
@@ -380,6 +391,10 @@ test('runs list filters by source and a terminal job defers to the catalog summa
     }));
     await writeJob(terminalId, 'succeeded');
     await writeJob(liveId, 'running');
+    await writeJob(scopedId, 'running', {
+      type: 'leagues',
+      leagues: [{ sport: 'Soccer', league: 'MLS' }, { sport: 'Baseball', league: 'MLB' }],
+    });
 
     const headers = { host: new URL(server.base).host };
     const getRuns = async (query: string) => {
@@ -419,6 +434,8 @@ test('runs list filters by source and a terminal job defers to the catalog summa
     assert.equal(terminal.model, 'jev');
     assert.equal(terminal.alias, 'terminal');
     assert.equal(terminal.scopeLabel, 'Football');
+    // sportsOf adds the synthetic NCAA league the slate DTO also shows.
+    assert.deepEqual(terminal.scope, ['Football/NFL', 'Football/NCAA']);
     assert.equal(terminal.usageKnown, true);
     assert.equal(terminal.inputTokens, 7);
     assert.equal(terminal.outputTokens, 3);
@@ -431,10 +448,84 @@ test('runs list filters by source and a terminal job defers to the catalog summa
     assert.equal(live.status, 'running');
     assert.equal(live.alias, null);
     assert.equal(live.scopeLabel, 'All sports');
+    assert.deepEqual(live.scope, ALL_SCOPE);
     assert.equal(live.usageKnown, false);
     assert.equal(live.inputTokens, null);
     assert.equal('counts' in live, false);
+
+    // A live job with an explicit league scope carries just those keys.
+    const scopedResponse = await fetch(`${server.base}/api/v1/runs/${scopedId}`, { headers });
+    assert.equal(scopedResponse.status, 200);
+    const scoped = await scopedResponse.json() as RunBody;
+    assert.equal(scoped.status, 'running');
+    assert.deepEqual(scoped.scope, ['Soccer/MLS', 'Baseball/MLB']);
   } finally {
+    await server.close();
+  }
+});
+
+test('a live fake run summary carries its scope keys and stored events carry level', async () => {
+  const server = await listen();
+  const previousFakeMs = process.env.PARLAY_FAKE_MS;
+  // Stretch the fake engine so the summaries are read while the jobs are live.
+  process.env.PARLAY_FAKE_MS = '1500';
+  type SummaryBody = { status: string; scope?: string[] };
+  try {
+    const opened = await session(server.base);
+    const headers = { host: new URL(server.base).host };
+    const mutation = {
+      host: new URL(server.base).host,
+      origin: server.base,
+      'content-type': 'application/json',
+      'x-csrf-token': opened.token,
+      cookie: opened.cookie,
+    };
+    const postRun = async (suffix: string, scope: unknown) => {
+      const response = await fetch(`${server.base}/api/v1/runs`, {
+        method: 'POST',
+        headers: { ...mutation, 'idempotency-key': `t${Date.now()}.${suffix}` },
+        body: JSON.stringify({ mode: 'current', model: 'jev', source: 'books', scope, includeProps: false, fresh: false }),
+      });
+      assert.equal(response.status, 202);
+      return (await response.json() as { runId: string }).runId;
+    };
+    const getSummary = async (runId: string) => {
+      const response = await fetch(`${server.base}/api/v1/runs/${runId}`, { headers });
+      assert.equal(response.status, 200);
+      return await response.json() as SummaryBody;
+    };
+    const waitTerminal = async (runId: string) => {
+      const terminal = new Set(['succeeded', 'partial', 'failed', 'cancelled', 'interrupted']);
+      for (let tick = 0; tick < 200; tick++) {
+        const summary = await getSummary(runId);
+        if (terminal.has(summary.status)) return summary;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      throw new Error('the fake run did not finish');
+    };
+
+    const allId = await postRun('scopeAll12345', { type: 'all' });
+    assert.deepEqual((await getSummary(allId)).scope, ALL_SCOPE);
+    assert.equal((await waitTerminal(allId)).status, 'succeeded');
+    // Let the worker release the run lock before the next admission.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    const stored = JSON.parse(await readFile(join(server.root, 'runs', 'web', 'events', `${allId}.json`), 'utf8')) as { stage: string; level?: string; terminal: boolean }[];
+    const started = stored.find((event) => event.stage === 'running');
+    assert.equal(started?.level, 'info');
+    const terminalEvent = stored.find((event) => event.terminal);
+    assert.equal(terminalEvent?.stage, 'succeeded');
+    assert.equal(terminalEvent && 'level' in terminalEvent, false);
+
+    const scopedId = await postRun('scopeLeagues1', {
+      type: 'leagues',
+      leagues: [{ sport: 'Soccer', league: 'MLS' }, { sport: 'Baseball', league: 'MLB' }],
+    });
+    assert.deepEqual((await getSummary(scopedId)).scope, ['Soccer/MLS', 'Baseball/MLB']);
+    assert.equal((await waitTerminal(scopedId)).status, 'succeeded');
+  } finally {
+    if (previousFakeMs == null) delete process.env.PARLAY_FAKE_MS;
+    else process.env.PARLAY_FAKE_MS = previousFakeMs;
     await server.close();
   }
 });

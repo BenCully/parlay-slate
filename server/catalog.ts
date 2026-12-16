@@ -104,6 +104,13 @@ function countsFor(slate: SavedSlate, id: string): SlateDto['counts'] {
   }
 }
 
+function scopeOf(slate: SavedSlate | null) {
+  if (!slate) return undefined;
+  const keys = sportsOf(slate).flatMap((sport) =>
+    (sport.leagues ?? [{ label: sport.label }]).map((league) => `${sport.label}/${league.label}`));
+  return keys.length ? keys.slice(0, 24) : undefined;
+}
+
 function summaryFor(id: string, relativePath: string, slate: SavedSlate | null, invalid: boolean): RunSummaryDto {
   const alias = relativePath.startsWith('snapshots/') && !relativePath.includes('/archive/')
     ? relativePath.slice('snapshots/'.length).replace(/\.json$/, '')
@@ -113,6 +120,7 @@ function summaryFor(id: string, relativePath: string, slate: SavedSlate | null, 
   const immutable = alias == null || relativePath.includes('/archive/') || relativePath.startsWith('runs/history/');
   const usage = slate ? usageFor(slate) : null;
   const counts = slate ? countsFor(slate, id) : null;
+  const scope = scopeOf(slate);
   return {
     id,
     alias,
@@ -135,6 +143,7 @@ function summaryFor(id: string, relativePath: string, slate: SavedSlate | null, 
     inputTokens: usage?.inputTokens ?? null,
     outputTokens: usage?.outputTokens ?? null,
     ...(counts ? { counts } : {}),
+    ...(scope ? { scope } : {}),
     invalid,
   };
 }

@@ -12,6 +12,12 @@ import styles from './runs.module.css';
 
 type Mode = 'current' | 'day' | 'odds-replay';
 
+const MODE_OPTIONS: Array<{ value: Mode; title: string; hint: string }> = [
+  { value: 'current', title: 'Current slate', hint: "Uses each sport's normal window." },
+  { value: 'day', title: 'One Eastern day', hint: 'One Eastern day, midnight to midnight.' },
+  { value: 'odds-replay', title: 'Saved odds replay', hint: 'Reads saved prices; evidence is current — not a backtest.' },
+];
+
 function initialMode(value: string | null): Mode {
   if (value === 'day' || value === 'odds-replay') return value;
   return 'current';
@@ -23,17 +29,84 @@ function modeLabel(mode: Mode) {
   return 'Current slate';
 }
 
-function leagueScope(value: string): RunRequest['scope'] {
-  if (value === 'all') return { type: 'all' };
-  const slash = value.indexOf('/');
-  return {
-    type: 'leagues',
-    leagues: [{ sport: value.slice(0, slash), league: value.slice(slash + 1) }],
-  };
+function leagueKey(sport: string, league: string) {
+  return `${sport}/${league}`;
+}
+
+/**
+ * Empty selection is the whole slate. A non-empty set posts the leagues in
+ * capabilities order, so the same leftovers always serialize the same way.
+ */
+function leagueScope(selected: ReadonlySet<string>, sports: CapabilitiesDto['sports']): RunRequest['scope'] {
+  if (selected.size === 0) return { type: 'all' };
+  const leagues = sports.flatMap((sport) => sport.leagues
+    .filter((league) => selected.has(leagueKey(sport.label, league.label)))
+    .map((league) => ({ sport: sport.label, league: league.label })));
+  return leagues.length ? { type: 'leagues', leagues } : { type: 'all' };
 }
 
 function visibleSources(caps: CapabilitiesDto, mode: Mode) {
   return caps.sources.filter((item) => item.live || mode === 'odds-replay');
+}
+
+function ScopePicker({
+  sports,
+  selected,
+  onToggle,
+}: {
+  sports: CapabilitiesDto['sports'];
+  selected: ReadonlySet<string>;
+  onToggle: (key: string, checked: boolean) => void;
+}) {
+  const [query, setQuery] = useState('');
+  const needle = query.trim().toLowerCase();
+  const groups = sports
+    .map((sport) => ({
+      sport,
+      leagues: sport.leagues.filter((league) => !needle
+        || sport.label.toLowerCase().includes(needle)
+        || league.label.toLowerCase().includes(needle)),
+    }))
+    .filter((group) => group.leagues.length > 0);
+
+  return (
+    <div className={`${shell.field} ${styles.span}`}>
+      <span>Scope</span>
+      <input
+        data-glass="sunken"
+        type="search"
+        aria-label="Search leagues"
+        placeholder="Search leagues"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+      />
+      <div className={styles.scopeGroups}>
+        {groups.map(({ sport, leagues }) => (
+          <div key={sport.label}>
+            <p className={styles.scopeSport}>{sport.label}</p>
+            <div className={styles.scopeList}>
+              {leagues.map((league) => {
+                const key = leagueKey(sport.label, league.label);
+                return (
+                  <label key={key} className={`${shell.check} ${styles.scopeCheck}`}>
+                    <input
+                      className={styles.checkInput}
+                      type="checkbox"
+                      checked={selected.has(key)}
+                      onChange={(event) => onToggle(key, event.target.checked)}
+                    />
+                    {league.label}
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+        {groups.length === 0 ? <p className={shell.help}>No leagues match that search.</p> : null}
+      </div>
+      <p className={shell.help}>{selected.size === 0 ? 'All sports' : `${selected.size} ${selected.size === 1 ? 'league' : 'leagues'} selected`}</p>
+    </div>
+  );
 }
 
 export function NewRunPage() {
@@ -48,7 +121,7 @@ export function NewRunPage() {
   const [source, setSource] = useState(params.get('source') ?? 'books');
   const [includeProps, setIncludeProps] = useState(true);
   const [fresh, setFresh] = useState(false);
-  const [scope, setScope] = useState('all');
+  const [scopeSet, setScopeSet] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
   const urlDay = params.get('day');
@@ -87,26 +160,44 @@ export function NewRunPage() {
     const common = {
       model,
       source: sourceId as RunRequest['source'],
-      scope: leagueScope(scope),
+      scope: leagueScope(scopeSet, caps.sports),
       includeProps,
     };
     if (mode === 'day') return { mode, day, ...common, fresh };
     if (mode === 'odds-replay') return { mode, oddsDay, ...common };
     return { mode: 'current', ...common, fresh };
-  }, [caps, mode, day, oddsDay, model, sourceId, includeProps, fresh, scope]);
+  }, [caps, mode, day, oddsDay, model, sourceId, includeProps, fresh, scopeSet]);
 
   if (boot.isPending) return <Skeleton variant="form" label="Loading the run form." />;
   if (!caps || !body) return <p>Waiting for the local API.</p>;
 
   const selectedModel = caps.models.find((item) => item.id === model);
   const sourceLabel = caps.sources.find((item) => item.id === sourceId)?.label ?? sourceId;
-  const scopeLabel = scope === 'all' ? 'All sports' : scope.replace('/', ' · ');
+  const scopeLabel = scopeSet.size === 0 ? 'All sports' : `${scopeSet.size} ${scopeSet.size === 1 ? 'league' : 'leagues'} selected`;
+  const tokenLine = model === 'tail-jev' ? 'May use Tail-Jev tokens.' : 'May use Jev tokens.';
   const activeId = caps.activeRunId ?? busyId;
+
+  const toggleLeague = (key: string, checked: boolean) => {
+    setScopeSet((current) => {
+      const next = new Set(current);
+      if (checked) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  };
+
+  const summaryRows: Array<[string, string]> = [
+    ['Mode', modeLabel(mode)],
+    ['Model', selectedModel?.label ?? model],
+    ['Source', sourceLabel],
+    ['Scope', scopeLabel],
+    ['Props', includeProps ? 'On' : 'Off'],
+  ];
 
   return (
     <section>
       <h1 className={shell.pageTitle}>New run</h1>
-      <p className={shell.help}>Opening or editing this form does not spend a model call. Start analysis can use Jev tokens. The scope is shown before you submit.</p>
+      <p className={shell.help}>Opening or editing this form does not spend a model call. Start analysis can use model tokens. The scope is shown before you submit.</p>
       {activeId ? <p><ButtonLink to={`/runs/${activeId}`} variant="ghost">Attach to the active run</ButtonLink></p> : null}
       <form className={styles.form} onSubmit={(event) => {
         event.preventDefault();
@@ -115,61 +206,76 @@ export function NewRunPage() {
         setBusyId(null);
         mutation.mutate(body);
       }}>
-        <label className={shell.field}>Mode
-          <select data-glass="sunken" aria-label="Mode" value={mode} onChange={(event) => setMode(initialMode(event.target.value))}>
-            <option value="current">Current slate</option>
-            <option value="day">One Eastern day</option>
-            <option value="odds-replay">Saved odds replay</option>
-          </select>
-        </label>
-        {mode === 'day' ? (
-          <label className={shell.field}>Eastern day
-            <input data-glass="sunken" required type="date" aria-label="Eastern day" value={day} onChange={(event) => setDay(event.target.value)} />
-          </label>
-        ) : null}
-        {mode === 'odds-replay' ? (
-          <label className={shell.field}>Odds save day
-            <input data-glass="sunken" required type="date" aria-label="Odds save day" value={oddsDay} onChange={(event) => setOddsDay(event.target.value)} />
-          </label>
-        ) : null}
-        <label className={shell.field}>Model
-          <select data-glass="sunken" aria-label="Model" value={model} onChange={(event) => setModel(event.target.value as 'jev' | 'tail-jev')}>
-            {caps.models.map((item) => (
-              <option key={item.id} value={item.id}>{item.label}{item.configured ? '' : ` (missing ${item.missing.join(', ')})`}</option>
-            ))}
-          </select>
-        </label>
-        <label className={shell.field}>Source
-          <select data-glass="sunken" aria-label="Source" value={sourceId} onChange={(event) => setSource(event.target.value)}>
-            {choices.map((item) => <option key={item.id} value={item.id}>{item.label}{item.live ? '' : ' (replay only)'}</option>)}
-          </select>
-        </label>
-        <label className={shell.field}>Scope
-          <select data-glass="sunken" aria-label="Scope" value={scope} onChange={(event) => setScope(event.target.value)}>
-            <option value="all">All sports</option>
-            {caps.sports.flatMap((sport) => sport.leagues.map((league) => (
-              <option key={`${sport.label}/${league.label}`} value={`${sport.label}/${league.label}`}>{sport.label} · {league.label}</option>
-            )))}
-          </select>
-        </label>
-        <label className={shell.check}>
-          <input type="checkbox" checked={includeProps} onChange={(event) => setIncludeProps(event.target.checked)} />
-          Include props
-        </label>
-        {mode === 'odds-replay' ? (
-          <p className={`${shell.help} ${styles.span}`}>Prices are the saved odds. Evidence may be current. This is not a frozen backtest. Formula 1 still reads FanDuel.</p>
-        ) : (
-          <label className={shell.check}>
-            <input type="checkbox" checked={fresh} onChange={(event) => setFresh(event.target.checked)} />
-            Read books again
-          </label>
-        )}
-        <div className={`${styles.summary} ${styles.span}`} data-pane="">
-          <p>Mode {modeLabel(mode)}. Model {selectedModel?.label ?? model}. Source {sourceLabel}. Scope {scopeLabel}.</p>
-          {selectedModel && !selectedModel.configured ? (
-            <p>Missing server configuration: {selectedModel.missing.join(', ')}. Values stay in .env.</p>
+        <div className={styles.mainFields}>
+          <div className={`${shell.field} ${styles.span}`}>
+            <span>Mode</span>
+            <div role="radiogroup" aria-label="Mode" className={styles.modeCards}>
+              {MODE_OPTIONS.map((option) => (
+                <label key={option.value} className={styles.modeCard}>
+                  <input
+                    type="radio"
+                    name="mode"
+                    value={option.value}
+                    checked={mode === option.value}
+                    onChange={() => setMode(option.value)}
+                  />
+                  <span className={styles.modeTitle}>{option.title}</span>
+                  <span className={styles.modeHint}>{option.hint}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+          {mode === 'day' ? (
+            <label className={shell.field}>Eastern day
+              <input data-glass="sunken" required type="date" aria-label="Eastern day" value={day} onChange={(event) => setDay(event.target.value)} />
+            </label>
           ) : null}
+          {mode === 'odds-replay' ? (
+            <label className={shell.field}>Odds save day
+              <input data-glass="sunken" required type="date" aria-label="Odds save day" value={oddsDay} onChange={(event) => setOddsDay(event.target.value)} />
+            </label>
+          ) : null}
+          <label className={shell.field}>Model
+            <select data-glass="sunken" aria-label="Model" value={model} onChange={(event) => setModel(event.target.value as 'jev' | 'tail-jev')}>
+              {caps.models.map((item) => (
+                <option key={item.id} value={item.id}>{item.label}{item.configured ? '' : ` (missing ${item.missing.join(', ')})`}</option>
+              ))}
+            </select>
+          </label>
+          <label className={shell.field}>Source
+            <select data-glass="sunken" aria-label="Source" value={sourceId} onChange={(event) => setSource(event.target.value)}>
+              {choices.map((item) => <option key={item.id} value={item.id}>{item.label}{item.live ? '' : ' (replay only)'}</option>)}
+            </select>
+          </label>
+          <ScopePicker sports={caps.sports} selected={scopeSet} onToggle={toggleLeague} />
+          <label className={shell.check}>
+            <input className={styles.checkInput} type="checkbox" checked={includeProps} onChange={(event) => setIncludeProps(event.target.checked)} />
+            Include props
+          </label>
+          {mode === 'odds-replay' ? (
+            <p className={`${shell.help} ${styles.span}`}>Prices are the saved odds. Evidence may be current. This is not a frozen backtest. Formula 1 still reads FanDuel.</p>
+          ) : (
+            <label className={shell.check}>
+              <input className={styles.checkInput} type="checkbox" checked={fresh} onChange={(event) => setFresh(event.target.checked)} />
+              Read books again
+            </label>
+          )}
         </div>
+        <aside className={styles.summary} data-pane="" data-sticky="" aria-label="Run summary">
+          <h2 className={styles.summaryHeading}>Summary</h2>
+          <dl className={styles.summaryList}>
+            {summaryRows.map(([term, value]) => (
+              <div key={term} className={styles.summaryRow}>
+                <dt>{term}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className={shell.help}>{tokenLine}</p>
+          {selectedModel && !selectedModel.configured ? (
+            <p className={styles.summaryLine}>Missing server configuration: {selectedModel.missing.join(', ')}. Values stay in .env.</p>
+          ) : null}
+        </aside>
         {mutation.isPending ? <p className={`${shell.help} ${styles.span}`} role="status">Starting the run.</p> : null}
         {error ? <p className={`${shell.error} ${styles.span}`} role="alert">{error}</p> : null}
         <div className={`${shell.actions} ${styles.span}`}>

@@ -878,7 +878,7 @@ Tests: `web/e2e/{slate,layout,scroll,browse,run,intelligence,review,analytics}.s
 9. `ui: runs filters + card anatomy` (+usage aggregate contract PR before it). **Done 2026-12-16** as two commits (contract, then UI). Counts reuse `CountsSchema` (no invented "games" count); source filter is exact-match server-side; `autojev`-era saves don't match the `tail-jev` filter (accepted).
 10. `ui: compare v2`. **Done 2026-12-16.** Disagreements-first is sort-within-groups (nothing hidden by default); per-row `agreed` lifted server-side so client derivations can't drift from `agreementOf`. Compare chunk renamed `CompareView` → `ComparePage` (its name contained "review", inflating the CI review budget — now 6,526/12,000 honest).
 11. `ui: saved-odds grouping`. **Done 2026-12-16** in two commits (E4 replay filtering, then grouping). Chip game counts stay raw saved-body lengths (a soccer chip can exceed what a 1-day replay shows after E4).
-12. `ui: new-run mode cards + progress checklist`.
+12. `ui: new-run mode cards + progress checklist`. **Done 2026-12-16.** Checklist fidelity needed engine tagging (per-league `league-saved` notes, sport-tagged checkpoints, `level` on progress events, summary `scope` roster) — all landed here. Cancel stays one-click with the charged-anyway honesty line (a two-step confirm would break the run e2e).
 13. `ui: intelligence legibility`.
 14. `ui: review density + leg detail + dialog fix`.
 15. `ui: analytics material + charts v2 + filters/breakdowns wiring`.

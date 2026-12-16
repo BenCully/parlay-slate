@@ -293,6 +293,7 @@ export const RunSummarySchema = Type.Object({
   inputTokens: nul(Type.Integer({ minimum: 0 })),
   outputTokens: nul(Type.Integer({ minimum: 0 })),
   counts: Type.Optional(CountsSchema),
+  scope: Type.Optional(Type.Array(Type.String({ maxLength: 120 }), { maxItems: 24 })),
   invalid: Type.Boolean(),
 }, { additionalProperties: false });
 
@@ -421,6 +422,7 @@ export const ProgressSchema = Type.Object({
   message: Type.String({ maxLength: 400 }),
   sport: nul(Type.String({ maxLength: 40 })),
   league: nul(Type.String({ maxLength: 80 })),
+  level: Type.Optional(Type.Union([Type.Literal('info'), Type.Literal('error')])),
   completed: nul(Type.Integer({ minimum: 0 })),
   total: nul(Type.Integer({ minimum: 0 })),
   at: Type.String({ maxLength: 40 }),
