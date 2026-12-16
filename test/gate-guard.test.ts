@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import test from 'node:test';
+import { executeSlate } from '../core/run.js';
 import { resolveDataPaths } from '../core/paths.js';
-import { LEGACY_POLICY, resolveRiskPolicy } from '../shared/risk.js';
+import { resetDecisionBreaker, selectDecisionModel } from '../decisions/judge.js';
+import { oddsRequestKey, setOddsFresh, setOddsReplay } from '../odds/cache.js';
+import { LEGACY_POLICY, resolveRiskPolicy, riskBlockOf } from '../shared/risk.js';
 import { judgementFrom } from '../intelligence/judge.js';
 import { runFake } from '../server/fake-engine.js';
+import { easternDay, easternRange, oddsStamp } from '../slate/window.js';
 
 const root = new URL('..', import.meta.url).pathname;
 
@@ -52,11 +56,12 @@ test('G3 gate constants are not hard-coded outside shared/risk.ts', async () => 
     .split('\n')
     .map((line) => line.trim())
     .filter((line) => line && !line.startsWith('#'));
-  const dirs = ['slate', 'props', 'decisions', 'core', 'scripts', 'server', 'ui', 'web/src', 'review', 'odds'];
-  const pattern = /minConfidence:\s*0\.8\b|const (MIN_IMPLIED|VERIFY_MIN|RERANK_MIN|RERANK_TOP_K|PROP_MIN_SAMPLE_GAMES)\b|\b(minImplied|rerankMin|verifyMin|favoriteMin|propMinSampleGames)\s*:\s*0\.(?:5|6|7|8|9)\b/;
+  const dirs = ['slate', 'props', 'decisions', 'core', 'scripts', 'server', 'ui', 'web/src', 'review', 'odds', 'intelligence', 'shared'];
+  const pattern = /minConfidence:\s*0\.8\b|const (MIN_IMPLIED|VERIFY_MIN|RERANK_MIN|RERANK_TOP_K|PROP_MIN_SAMPLE_GAMES)\b|\b(minImplied|rerankMin|verifyMin|favoriteMin|propMinSampleGames)\s*:\s*0\.(?:5|6|7|8|9)\b|< 0\.8\b|>= 0\.6\b|topK:\s*8\b/;
   const hits: string[] = [];
   for (const dir of dirs) {
     for (const file of await filesUnder(join(root, dir))) {
+      if (file.endsWith('/shared/risk.ts')) continue;
       const lines = (await readFile(file, 'utf8')).split('\n');
       lines.forEach((line, index) => {
         if (!pattern.test(line)) return;
@@ -133,6 +138,117 @@ test('G5 recorded gates match the policy', async () => {
       propMinSampleGames: policy.propMinSampleGames,
     });
   } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('G5 executeSlate records riskBlockOf on the slate, manifest, and decision gates', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-g5-execute-`);
+  const paths = resolveDataPaths(dir);
+  const runId = `run_${'b'.repeat(32)}`;
+  const previous = {
+    dir: process.env.ODDS_CACHE_DIR,
+    cache: process.env.ODDS_CACHE,
+    source: process.env.ODDS_SOURCE,
+    url: process.env.AUTOJEV_URL,
+    key: process.env.AUTOJEV_API_KEY,
+    review: process.env.PARLAY_REVIEW_DB,
+    fetch: globalThis.fetch,
+  };
+  const kickoff = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const day = easternDay(kickoff);
+  const { from, to } = easternRange(day);
+  const commence = oddsStamp(kickoff.toISOString());
+  const oddsKey = 'americanfootball_nfl';
+  const url = `https://api.the-odds-api.com/v4/sports/${oddsKey}/odds?regions=us&markets=h2h,spreads,totals&oddsFormat=american&commenceTimeFrom=${from}&commenceTimeTo=${to}`;
+  process.env.ODDS_CACHE_DIR = dir;
+  process.env.ODDS_CACHE = '1';
+  process.env.ODDS_SOURCE = 'the-odds-api';
+  process.env.AUTOJEV_URL = 'http://stub/v1';
+  process.env.AUTOJEV_API_KEY = 'test-key';
+  process.env.PARLAY_REVIEW_DB = '0';
+  setOddsReplay(null);
+  setOddsFresh(false);
+  selectDecisionModel('tail-jev');
+  resetDecisionBreaker();
+  try {
+    const key = oddsRequestKey(url);
+    await writeFile(join(dir, `${key.hash}.json`), `${JSON.stringify({
+      savedAt: new Date().toISOString(),
+      remaining: null,
+      request: key.request,
+      source: 'the-odds-api',
+      body: [{
+        id: 'exec-game',
+        commence_time: commence,
+        home_team: 'ExecuteHome',
+        away_team: 'ExecuteAway',
+        bookmakers: [{
+          key: 'fanduel',
+          markets: [
+            { key: 'h2h', outcomes: [{ name: 'ExecuteHome', price: -300 }, { name: 'ExecuteAway', price: 240 }] },
+            { key: 'spreads', outcomes: [{ name: 'ExecuteHome', price: -110, point: -6.5 }, { name: 'ExecuteAway', price: -110, point: 6.5 }] },
+            { key: 'totals', outcomes: [{ name: 'Over', price: -110, point: 44.5 }, { name: 'Under', price: -115, point: 44.5 }] },
+          ],
+        }],
+      }],
+    })}\n`);
+    globalThis.fetch = async (input, init) => {
+      const urlText = String(input);
+      const body = JSON.parse(String(init?.body ?? '{}')) as { state?: { item?: string; claim?: string }; questions?: { answer?: { type?: string } } };
+      if (urlText.includes('stub') && body.questions?.answer?.type) {
+        if (body.questions.answer.type === 'noul') return Response.json({ answers: { answer: { noul: 0.99 } } });
+        return Response.json({ answers: { answer: { choice: 'supported', probabilities: { supported: 0.85, contradicted: 0.1, unsupported: 0.05 } } } });
+      }
+      return new Response('', { status: 404 });
+    };
+    const outcome = await executeSlate({
+      mode: 'day',
+      day,
+      model: 'tail-jev',
+      source: 'the-odds-api',
+      scope: { type: 'leagues', leagues: [{ sport: 'Football', league: 'NFL' }] },
+      includeProps: false,
+      fresh: false,
+      risk: 90,
+    }, { paths, runId, signal: new AbortController().signal });
+    assert.equal(outcome.status, 'succeeded');
+    const policy = resolveRiskPolicy(90);
+    const block = riskBlockOf(policy);
+    const saved = JSON.parse(await readFile(paths.lastRun, 'utf8')) as {
+      risk: { level: number; policyVersion: string; gates: Record<string, unknown> };
+      sports: { leagues: { games: { decisions: { gates: Record<string, unknown> }[] } }[] }[];
+    };
+    assert.deepEqual(saved.risk, block);
+    const manifest = JSON.parse(await readFile(join(paths.history, runId, 'manifest.json'), 'utf8')) as {
+      options: { risk: number };
+      risk: { level: number; policyVersion: string; gates: Record<string, unknown> };
+    };
+    assert.equal(manifest.options.risk, 90);
+    assert.deepEqual(manifest.risk, block);
+    const decision = saved.sports[0]?.leagues[0]?.games.decisions[0];
+    assert.ok(decision);
+    assert.deepEqual(decision.gates, {
+      favoriteMin: policy.minImplied,
+      rerankMin: policy.rerankMin,
+      topK: policy.rerankTopK,
+      verifyMin: policy.verifyMin,
+      ticketSizes: policy.ticketSizes,
+      maxTickets: policy.maxTickets,
+      propMinSampleGames: policy.propMinSampleGames,
+    });
+  } finally {
+    resetDecisionBreaker();
+    selectDecisionModel('jev');
+    setOddsReplay(null);
+    setOddsFresh(false);
+    globalThis.fetch = previous.fetch;
+    if (previous.dir == null) delete process.env.ODDS_CACHE_DIR; else process.env.ODDS_CACHE_DIR = previous.dir;
+    if (previous.cache == null) delete process.env.ODDS_CACHE; else process.env.ODDS_CACHE = previous.cache;
+    if (previous.source == null) delete process.env.ODDS_SOURCE; else process.env.ODDS_SOURCE = previous.source;
+    if (previous.url == null) delete process.env.AUTOJEV_URL; else process.env.AUTOJEV_URL = previous.url;
+    if (previous.key == null) delete process.env.AUTOJEV_API_KEY; else process.env.AUTOJEV_API_KEY = previous.key;
+    if (previous.review == null) delete process.env.PARLAY_REVIEW_DB; else process.env.PARLAY_REVIEW_DB = previous.review;
     await rm(dir, { recursive: true, force: true });
   }
 });

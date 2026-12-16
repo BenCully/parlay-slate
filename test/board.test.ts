@@ -1015,7 +1015,11 @@ test('a contradicted spread saves its flip as a derivedFrom decision', async () 
   try {
     const board = await buildBoard(source, undefined, { includeProps: false });
     const decisions = board.decisions ?? [];
-    const flip = decisions.find((row) => row.id === 'flip-game:FlipHome:spread-flip');
+    const derived = board.derivedDecisions ?? [];
+    // M-6: derived flips stay in their sibling array, out of the row-aligned decisions list.
+    assert.equal(decisions.filter((row) => row.derivedFrom != null).length, 0);
+    assert.equal(decisions.length, board.groups.flat().length);
+    const flip = derived.find((row) => row.id === 'flip-game:FlipHome:spread-flip');
     assert.ok(flip);
     assert.equal(flip.derivedFrom, 'spread-flip');
     assert.equal(flip.team, 'FlipAway');
@@ -1031,6 +1035,7 @@ test('a contradicted spread saves its flip as a derivedFrom decision', async () 
     const original = decisions.find((row) => row.id === 'flip-game:FlipHome:spread');
     assert.ok(original);
     assert.equal(original.action, 'pass');
+    assert.equal(original.slip, 'Take FlipAway +6.5');
     assert.equal(original.derivedFrom, undefined);
   } finally {
     selectDecisionModel('jev');

@@ -1,2 +1,7 @@
 # Lines matching the gate-guard scan. A snippet must appear in the file.
-# The prop pick floor (implied >= 0.6) and the FanDuel 0.60 ladder are different patterns and are not listed here.
+# Deliberate fixed buckets and floors, not risk gates:
+props/board.ts:.filter((option) => option.implied >= 0.6)
+props/board.ts:const likely = tier.filter((option) => option.implied >= 0.6)
+review/metrics.ts:if (probability < 0.8) return '0.70-0.80'
+review/metrics.ts:if (confidence < 0.8) return 'lt80'
+review/import.ts:if (confidence < 0.8) return 'lt80'

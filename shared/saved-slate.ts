@@ -117,7 +117,7 @@ export type SavedDecision = {
   chosenProbability?: number | null;
   /** A separate confidence field the provider sent, when one was sent. Never read as a win probability. */
   providerConfidence?: number | null;
-  /** Why rerank left the row out: under the 0.60 gate, or outside the top 8. */
+  /** Why rerank left the row out: under the rerank gate, or outside the rerank top count. */
   dropReason?: 'gate' | 'cap' | null;
   /** The gate values in force when this row was judged. */
   gates?: SavedGates;
@@ -195,6 +195,8 @@ export type SavedProps = {
 export type SavedBoard = SavedProps & {
   ticketGroups?: string[][][];
   tickets?: SavedTicket[];
+  /** Derived decisions such as spread flips, kept out of the row-aligned `decisions` array. */
+  derivedDecisions?: SavedDecision[];
   /** When these games prices were read. Absent on an older save. */
   oddsAt?: string;
   cached?: boolean;

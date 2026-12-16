@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { toDecimal } from '../shared/parlay-math.js';
+import { LEGACY_POLICY } from '../shared/risk.js';
 import type { ReviewDb } from './db.js';
 import { refreshLegFacts, refreshRun } from './analytics/facts.js';
 import { calibration, scoreLegs, type MetricLeg } from './metrics.js';
@@ -62,6 +63,7 @@ export type DiagnosticLeg = {
   result: string;
   confidence?: number | null;
   implied?: number | null;
+  favoriteMin?: number | null;
   fairProb?: number | null;
   holdPct?: number | null;
   threeWay?: boolean;
@@ -280,7 +282,9 @@ function calibrationGap(rows: NonNullable<DiagnosticInput['calibration']>): Diag
 }
 
 function gateCost(legs: DiagnosticLeg[]): DiagnosticTag | null {
-  const passed = legs.filter((leg) => (leg.action === 'dropped' || leg.action === 'pass') && (leg.implied ?? 0) >= 0.6 && leg.result === 'win');
+  const passed = legs.filter((leg) => (leg.action === 'dropped' || leg.action === 'pass')
+    && (leg.implied ?? 0) >= (leg.favoriteMin ?? LEGACY_POLICY.minImplied)
+    && leg.result === 'win');
   const kept = legs.filter((leg) => leg.action === 'take' && leg.result === 'loss');
   if (passed.length < DIAGNOSTIC_THRESHOLDS.gateCount || kept.length < DIAGNOSTIC_THRESHOLDS.gateCount) return null;
   return tag('gate_cost', 'warn', 'run', [...passed, ...kept].map((leg) => leg.legId), [], passed.length, DIAGNOSTIC_THRESHOLDS.gateCount, `${passed.length} filtered winners and ${kept.length} take losses.`);
@@ -396,6 +400,7 @@ export function regenerateLayerA(db: ReviewDb, runId: string) {
             l.fair_prob AS fairProb, l.hold_pct AS holdPct, l.quote_state AS quoteState, l.quote_at AS quoteAt,
             l.kickoff, l.rationale, l.eligibility, l.warning, l.sport, l.league, l.market, l.line, l.drop_reason AS dropReason,
             l.book, l.american_price AS american, l.market_key AS marketKey, l.model_prob AS modelProb,
+            l.favorite_min AS favoriteMin,
             o.actual_value AS actualValue, l.alternatives_json AS alternativesJson
      FROM predicted_legs l
      LEFT JOIN leg_outcomes o ON o.leg_id = l.leg_id

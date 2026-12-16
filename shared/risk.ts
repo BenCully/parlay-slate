@@ -1,5 +1,6 @@
 // The gates live here. Do not copy a number into another file.
 // A level changes gates only. It never changes the Jev questions.
+import type { SavedRisk } from './saved-slate.js';
 
 export const RISK_POLICY_VERSION = '1';
 export const RISK_MIN = 0;
@@ -9,6 +10,9 @@ export const RISK_PRESETS = { conservative: 25, balanced: 50, aggressive: 75 } a
 
 /** Ticket sizes change at these levels: 2 only below 20, 4 from 70. */
 export const RISK_TICKET_EDGES = { twoLegsOnlyBelow: 20, fourLegsFrom: 70 } as const;
+
+/** Analytics risk tiers: conservative <= 34, balanced <= 64, aggressive >= 65. Pre-risk is NULL. */
+export const RISK_TIER_EDGES = { conservativeMax: 34, balancedMax: 64 } as const;
 
 /** [at 0, at 50, at 100]. Probabilities are in hundredths. */
 export const RISK_ANCHORS = {
@@ -119,7 +123,25 @@ export const LEGACY_POLICY: GatePolicy = {
 
 export function riskTier(r: number | null): 'conservative' | 'balanced' | 'aggressive' | 'unknown' {
   if (r == null) return 'unknown';
-  if (r <= 34) return 'conservative';
-  if (r <= 64) return 'balanced';
+  if (r <= RISK_TIER_EDGES.conservativeMax) return 'conservative';
+  if (r <= RISK_TIER_EDGES.balancedMax) return 'balanced';
   return 'aggressive';
+}
+
+/** One risk block shape shared by the engine and the fake engine. */
+export function riskBlockOf(policy: GatePolicy): SavedRisk {
+  const p = assertPolicyWithinBounds(policy);
+  return {
+    level: p.riskPct,
+    policyVersion: p.policyVersion,
+    gates: {
+      minImplied: p.minImplied,
+      rerankMin: p.rerankMin,
+      rerankTopK: p.rerankTopK,
+      verifyMin: p.verifyMin,
+      ticketSizes: [...p.ticketSizes],
+      maxTickets: p.maxTickets,
+      propMinSampleGames: p.propMinSampleGames,
+    },
+  };
 }

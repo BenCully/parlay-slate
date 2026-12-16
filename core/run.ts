@@ -10,29 +10,13 @@ import { saveDecisionSnapshot, writeAtomic } from '../scripts/snapshot.js';
 import { buildBoard, type BuiltBoard } from '../slate/board.js';
 import { todayEastern } from '../slate/window.js';
 import { SPORTS, type LeagueDef, type Sport } from '../sports/index.js';
-import { resolveRiskPolicy, type GatePolicy } from '../shared/risk.js';
+import { resolveRiskPolicy, riskBlockOf, type GatePolicy } from '../shared/risk.js';
 import { assertRiskAllowed } from './risk-env.js';
-import type { SavedBoard, SavedLeague, SavedRisk, SavedSlate, SavedSport } from '../shared/saved-slate.js';
+import type { SavedBoard, SavedLeague, SavedSlate, SavedSport } from '../shared/saved-slate.js';
 import type { RunContext, RunOutcome, RunScope, ValidatedRunOptions } from './context.js';
 import { configureRun, info, isCancelled, problem, resetRun, throwIfStopped } from './progress.js';
 
 export type { RunContext, RunOutcome, ValidatedRunOptions } from './context.js';
-
-function riskBlock(policy: GatePolicy): SavedRisk {
-  return {
-    level: policy.riskPct,
-    policyVersion: policy.policyVersion,
-    gates: {
-      minImplied: policy.minImplied,
-      rerankMin: policy.rerankMin,
-      rerankTopK: policy.rerankTopK,
-      verifyMin: policy.verifyMin,
-      ticketSizes: [...policy.ticketSizes],
-      maxTickets: policy.maxTickets,
-      propMinSampleGames: policy.propMinSampleGames,
-    },
-  };
-}
 
 function gamesOf(board: BuiltBoard): SavedBoard {
   return {
@@ -42,6 +26,7 @@ function gamesOf(board: BuiltBoard): SavedBoard {
     ticketGroups: board.ticketGroups,
     tickets: board.tickets,
     decisions: board.decisions,
+    ...(board.derivedDecisions ? { derivedDecisions: board.derivedDecisions } : {}),
     availability: board.availability,
     ...(board.oddsAt ? { oddsAt: board.oddsAt } : {}),
     ...(typeof board.cached === 'boolean' ? { cached: board.cached } : {}),
@@ -114,7 +99,7 @@ function currentSlate(sports: SavedSport[], options: ValidatedRunOptions, runId:
     startedAt,
     savedAt: new Date().toISOString(),
     model: options.model,
-    risk: riskBlock(policy),
+    risk: riskBlockOf(policy),
     oddsSource: source,
     ...(oddsAt ? { oddsAt } : {}),
     ...(options.oddsDay ? { oddsDay: options.oddsDay } : {}),
@@ -182,7 +167,7 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
       runId: context.runId,
       status,
       options,
-      risk: riskBlock(policy),
+      risk: riskBlockOf(policy),
       startedAt,
       savedAt: saved.savedAt,
     });

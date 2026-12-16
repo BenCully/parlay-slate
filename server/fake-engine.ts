@@ -2,8 +2,8 @@ import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { RunContext, RunOutcome, ValidatedRunOptions } from '../core/context.js';
 import { writeAtomic } from '../scripts/snapshot.js';
-import { resolveRiskPolicy } from '../shared/risk.js';
-import type { SavedRisk, SavedSlate } from '../shared/saved-slate.js';
+import { resolveRiskPolicy, riskBlockOf } from '../shared/risk.js';
+import type { SavedSlate } from '../shared/saved-slate.js';
 
 /** Test seam. The server ignores PARLAY_ENGINE=fake unless the process is a test. It does not call a book or a model. */
 export async function runFake(options: ValidatedRunOptions, context: RunContext): Promise<RunOutcome> {
@@ -23,19 +23,7 @@ export async function runFake(options: ValidatedRunOptions, context: RunContext)
     return { status: 'cancelled', slate: null, message: 'The run was cancelled.', problems: [] };
   }
   const policy = resolveRiskPolicy(options.risk);
-  const riskBlock: SavedRisk = {
-    level: policy.riskPct,
-    policyVersion: policy.policyVersion,
-    gates: {
-      minImplied: policy.minImplied,
-      rerankMin: policy.rerankMin,
-      rerankTopK: policy.rerankTopK,
-      verifyMin: policy.verifyMin,
-      ticketSizes: [...policy.ticketSizes],
-      maxTickets: policy.maxTickets,
-      propMinSampleGames: policy.propMinSampleGames,
-    },
-  };
+  const riskBlock = riskBlockOf(policy);
   const saved: SavedSlate = {
     schemaVersion: 1,
     runId: context.runId,

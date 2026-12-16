@@ -1,6 +1,6 @@
 // One Games board and its Props board. The sport module supplies the odds key, the window, and the brief.
 import { info, isCancelled, problem as reportProblem, rethrowIfStopped, throwIfStopped } from '../core/progress.js';
-import { rerank, verify, DECISION_PROMPT_VERSION, decisionModel, decisionBreakerOpen, decisionBreakerProblem, type DecisionUsage } from '../decisions/judge.js';
+import { rerank, verify, DECISION_PROMPT_VERSION, decisionModel, decisionBreakerOpen, decisionBreakerProblem, type DecisionModel, type DecisionUsage } from '../decisions/judge.js';
 import { postedMarket, bookLabel } from '../odds/books.js';
 import { eventKeyOf } from '../odds/direct.js';
 import type { GameBrief } from '../espn/evidence.js';
@@ -19,6 +19,15 @@ import { LEGACY_POLICY, assertPolicyWithinBounds, type GatePolicy } from '../sha
 import { formatAtGate, formatGate, formatPercent } from './gate-copy.js';
 
 // The gates live in shared/risk.ts. Do not copy a number here.
+
+const PARSE_ERROR = /zod|invalid_type|invalid input|expected .* received|Unexpected token|schema|validation|too_small|too_big|required|"code"\s*:|"path"\s*:/i;
+/** A raw zod or JSON parse error reads as a short board-note sentence instead of its JSON dump. */
+function shortDecisionError(error: unknown, fallback: string) {
+  const raw = error instanceof Error ? error.message : '';
+  const trimmed = raw.trim();
+  if (PARSE_ERROR.test(raw) || ((trimmed.startsWith('[') || trimmed.startsWith('{')) && /"message"\s*:/i.test(raw))) return fallback;
+  return scrubText(raw || fallback);
+}
 
 type Quote = { point: number; price: number };
 
@@ -272,7 +281,7 @@ export function formatConfidence(value: number, policy: GatePolicy = LEGACY_POLI
 
 /** The Decision label reads the verdict first. An unsupported or contradicted
  *  check is a Pass at any confidence; only supported verdicts can say Take
- *  (0.80 cleared) or Lean (short of it). */
+ *  (clears the verify gate) or Lean (short of it). */
 function decisionLabel(judgment: Judgment, policy: GatePolicy = LEGACY_POLICY) {
   if (judgment.kind === 'missed') return 'No call';
   if (judgment.kind === 'dropped') {
@@ -503,6 +512,9 @@ export function groupClaimsByBatch(claims: VerifyClaim[]): VerifyClaim[][] {
   return order.map((key) => byKey.get(key)!);
 }
 
+/** Named per-model verify concurrency. Tail-Jev asks one claim at a time, so it runs one worker. */
+export const VERIFY_WORKERS: Record<DecisionModel, number> = { jev: 2, 'tail-jev': 1 };
+
 async function verifyAll(claims: VerifyClaim[], policy: GatePolicy) {
   const groups = groupClaimsByBatch(claims);
   const perGame = claims.some((claim) => claim.batchKey);
@@ -523,7 +535,7 @@ async function verifyAll(claims: VerifyClaim[], policy: GatePolicy) {
     } catch (error) {
       rethrowIfStopped(error);
       if (isCancelled(error)) throw error;
-      const message = scrubText(error instanceof Error ? error.message : 'The decision check failed.');
+      const message = shortDecisionError(error, 'The decision check failed.');
       problems.push(message);
       reportProblem(message, { stage: 'verify' });
     }
@@ -538,7 +550,8 @@ async function verifyAll(claims: VerifyClaim[], policy: GatePolicy) {
       await runOne(index);
     }
   };
-  if (perGame) await Promise.all([worker(), worker()]);
+  const workers = VERIFY_WORKERS[decisionModel()];
+  if (perGame && workers > 1) await Promise.all(Array.from({ length: workers }, () => worker()));
   else {
     for (let index = 0; index < groups.length; index += 1) {
       if (decisionBreakerOpen()) {
@@ -562,7 +575,7 @@ async function propTab(pending: ReturnType<typeof loadPropBoard>, policy: GatePo
     if (board.remaining != null) info(`Odds API credits remaining: ${board.remaining}.`, { stage: 'odds' });
     return await board.finish(verified.checks, verified.problem);
   } catch (error) {
-    const message = scrubText(error instanceof Error ? error.message : 'Player props failed.');
+    const message = shortDecisionError(error, 'Player props failed.');
     return { title: 'Player props', groups: [], note: message };
   }
 }
@@ -630,8 +643,11 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
   const priced = allLegs.filter((leg) => leg.implied >= policy.minImplied);
   const favoriteOnly = outright ? outrightFavorite(priced) : onePerEvent(priced);
   const legs = favoriteOnly.kept;
+  const game = favoriteOnly.games === 1 ? 'game' : 'games';
+  const guardSentence = favoriteOnly.games > 0
+    ? `${favoriteOnly.games} near-even ${game} kept ${favoriteOnly.games === 1 ? 'its' : 'their'} favorite only.`
+    : '';
   if (favoriteOnly.games > 0) {
-    const game = favoriteOnly.games === 1 ? 'game' : 'games';
     info(`${favoriteOnly.games} near-even ${game} kept ${favoriteOnly.games === 1 ? 'its' : 'their'} favorite only`, { stage: 'odds' });
   }
   const propBoard = source.profile === null || !includeProps ? null : loadPropBoard(slateGames(allLegs), source.profile, policy);
@@ -651,7 +667,7 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
   const skippedProps: SavedProps = source.profile === null || includeProps
     ? { title: outright ? 'Props' : 'Player props', groups: [] as string[][][], note: source.propsNote, availability: 'empty' }
     : { title: 'Player props', groups: [], note: 'Props were not requested for this run.', availability: 'empty' };
-  const noteFor = (note?: string) => withCache([note, ...pulled.omitted].filter(Boolean).join(' '), cachedAt, source.fanduelNote, coverage);
+  const noteFor = (note?: string) => withCache([note, guardSentence, ...pulled.omitted].filter(Boolean).join(' '), cachedAt, source.fanduelNote, coverage);
   info(title, { stage: 'odds' });
   if (!legs.length) {
     const props = propBoard ? await propTab(propBoard, policy) : skippedProps;
@@ -699,7 +715,7 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
     rankProblem = scrubText(ranked.problem ?? '');
   } catch (error) {
     rethrowIfStopped(error);
-    rankProblem = scrubText(error instanceof Error ? error.message : 'The decision check failed.');
+    rankProblem = shortDecisionError(error, 'The decision check failed.');
     reportProblem(rankProblem, { stage: 'rerank' });
     // When the run breaker is open there is nothing to verify: Games and Props
     // verification both fail fast (R12).
@@ -866,7 +882,7 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
       return [moneyline, spread, total];
     });
 
-  const decisions = ordered.flatMap(({ leg, brief, observedAt }) => gameDecisions(
+  const gameRows = ordered.map(({ leg, brief, observedAt }) => gameDecisions(
     leg,
     brief,
     judgmentFor(leg.id),
@@ -886,7 +902,15 @@ async function buildBoardInner(source: BoardSource, day: string | undefined, inc
     paceTotalSentences.get(leg.id) ?? null,
     policy,
   ));
-  const meta = { decisions, cached: cachedAt != null, availability: groups.length ? 'ready' as const : 'empty' as const, sourceCoverage: coverage };
+  const decisions = gameRows.flatMap((row) => row.decisions);
+  const derivedDecisions = gameRows.flatMap((row) => row.derived);
+  const meta = {
+    decisions,
+    ...(derivedDecisions.length ? { derivedDecisions } : {}),
+    cached: cachedAt != null,
+    availability: groups.length ? 'ready' as const : 'empty' as const,
+    sourceCoverage: coverage,
+  };
 
   const keep = verified.checks
     .filter((check) => check.status === 'ready' && check.verdict === 'supported')
@@ -1006,7 +1030,7 @@ function gameDecisions(
   paceMoney: string | null,
   paceTotal: { Over: string; Under: string } | null,
   policy: GatePolicy = LEGACY_POLICY,
-): SavedDecision[] {
+): { decisions: SavedDecision[]; derived: SavedDecision[] } {
   // The rerank call produced the relevance for every row on this board; the
   // verify call produced each check. Timing and usage come from that call (R13).
   const rankMeta = {
@@ -1024,9 +1048,9 @@ function gameDecisions(
     const probabilities = check.probabilities && Object.keys(check.probabilities).length
       ? { ...check.probabilities } as Record<string, number>
       : null;
-    const chosenProbability = probabilities && check.verdict
-      ? probabilities[check.verdict] ?? check.confidence
-      : check.confidence;
+    const chosenProbability = judgment.kind === 'checked'
+      ? probabilities?.[judgment.verdict] ?? judgment.confidence
+      : null;
     return {
       providerModel: check.providerModel ?? null,
       usage: check.usage ?? null,
@@ -1082,7 +1106,7 @@ function gameDecisions(
     quotedAlternatives: leg.alternatives.filter((alt) => alt.market === 'moneyline'),
     claim: claimOf.get(leg.id) ?? null,
   });
-  if (outright) return [stampMarks(moneyline, brief)];
+  if (outright) return { decisions: [stampMarks(moneyline, brief)], derived: [] };
   const spread = !leg.spread
     ? decisionRecord({
       id: `${leg.id}:spread`,
@@ -1191,7 +1215,9 @@ function gameDecisions(
     })
     : null;
   const total = totalDecision(leg, overCheck, underCheck, evidence, prov, claimOf, paceTotal, policy);
-  return [moneyline, spread, ...(spreadFlip ? [spreadFlip] : []), total].map((decision) => stampMarks(decision, brief));
+  const aligned = [moneyline, spread, total].map((decision) => stampMarks(decision, brief));
+  const derived = spreadFlip ? [stampMarks(spreadFlip, brief)] : [];
+  return { decisions: aligned, derived };
 }
 
 function savedMark(mark: GameBrief['pick']['mark']) {

@@ -49,6 +49,7 @@ function isBoard(value: unknown): value is SavedBoard {
   if (value.note != null && typeof value.note !== 'string') return false;
   if (value.ticketGroups != null && !isGroups(value.ticketGroups)) return false;
   if (value.decisions != null && !isDecisionList(value.decisions)) return false;
+  if (value.derivedDecisions != null && !isDecisionList(value.derivedDecisions)) return false;
   if (value.tickets != null && !Array.isArray(value.tickets)) return false;
   if (value.sourceCoverage != null && !isSourceCoverage(value.sourceCoverage)) return false;
   return true;
