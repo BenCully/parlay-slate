@@ -15,7 +15,7 @@
     "clear-snapshots": "node --import tsx scripts/clear-snapshots.ts",
     "review": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env.settings --env-file-if-exists=.env --import tsx scripts/review.ts",
     "typecheck": "tsc --noEmit && tsc -p server/tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit",
-    "test": "node --import ./test/setup/offline.mjs --import tsx --test --test-concurrency=1 test/*.test.ts",
+    "test": "node --import ./test/setup/offline.mjs --import tsx --test --test-concurrency=1 test/*.test.ts test/unit/*.test.ts",
     "dev:web": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env.settings --env-file-if-exists=.env --import tsx scripts/web-dev.ts",
     "build:web": "tsc -p server/tsconfig.build.json && vite build --config web/vite.config.ts",
     "web": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env.settings --env-file-if-exists=.env build/server/index.js",
