@@ -1,0 +1,2863 @@
+{
+  "mainCommit": "cc48944",
+  "generatedAt": "2026-12-16T01:58:18.982Z",
+  "cases": [
+    {
+      "name": "nfl-mixed",
+      "oddsKey": "americanfootball_nfl",
+      "unit": "points",
+      "query": "Which NFL team is very likely to win this game?",
+      "threeWay": false,
+      "outright": false,
+      "shortNames": false,
+      "profile": null,
+      "propsNote": "No props.",
+      "sourceName": "the-odds-api",
+      "savedAt": "2026-12-13T12:00:00.000Z",
+      "oddsBody": [
+        {
+          "id": "nfl-1",
+          "commence_time": "2099-01-05T18:00:00Z",
+          "home_team": "Alpha City",
+          "away_team": "Beta Town",
+          "bookmakers": [
+            {
+              "key": "fanduel",
+              "markets": [
+                {
+                  "key": "h2h",
+                  "outcomes": [
+                    {
+                      "name": "Alpha City",
+                      "price": -300
+                    },
+                    {
+                      "name": "Beta Town",
+                      "price": 240
+                    }
+                  ]
+                },
+                {
+                  "key": "spreads",
+                  "outcomes": [
+                    {
+                      "name": "Alpha City",
+                      "price": -110,
+                      "point": -6.5
+                    },
+                    {
+                      "name": "Beta Town",
+                      "price": -110,
+                      "point": 6.5
+                    }
+                  ]
+                },
+                {
+                  "key": "totals",
+                  "outcomes": [
+                    {
+                      "name": "Over",
+                      "price": -110,
+                      "point": 44.5
+                    },
+                    {
+                      "name": "Under",
+                      "price": -115,
+                      "point": 44.5
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "nfl-2",
+          "commence_time": "2099-01-05T18:00:00Z",
+          "home_team": "FlipHome",
+          "away_team": "FlipAway",
+          "bookmakers": [
+            {
+              "key": "fanduel",
+              "markets": [
+                {
+                  "key": "h2h",
+                  "outcomes": [
+                    {
+                      "name": "FlipHome",
+                      "price": -250
+                    },
+                    {
+                      "name": "FlipAway",
+                      "price": 200
+                    }
+                  ]
+                },
+                {
+                  "key": "spreads",
+                  "outcomes": [
+                    {
+                      "name": "FlipHome",
+                      "price": -110,
+                      "point": -3.5
+                    },
+                    {
+                      "name": "FlipAway",
+                      "price": -110,
+                      "point": 3.5
+                    }
+                  ]
+                },
+                {
+                  "key": "totals",
+                  "outcomes": [
+                    {
+                      "name": "Over",
+                      "price": -110,
+                      "point": 47.5
+                    },
+                    {
+                      "name": "Under",
+                      "price": -115,
+                      "point": 47.5
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "relevanceByTeam": {},
+      "verifyRules": [
+        {
+          "contains": "FlipHome wins by",
+          "choice": "contradicted",
+          "probabilities": {
+            "supported": 0.1,
+            "contradicted": 0.85,
+            "unsupported": 0.05
+          }
+        }
+      ],
+      "defaultVerify": {
+        "choice": "supported",
+        "probabilities": {
+          "supported": 0.85,
+          "contradicted": 0.05,
+          "unsupported": 0.1
+        }
+      },
+      "window": {
+        "from": "2099-01-05T05:00:00Z",
+        "to": "2099-01-06T05:00:00Z",
+        "label": "nfl-mixed golden"
+      },
+      "expected": {
+        "title": "nfl-mixed golden: 2 upcoming games with a favorite at 60% or better.",
+        "groups": [
+          [
+            [
+              "Alpha City",
+              "Mon Jan 5, 1:00 PM",
+              "-300",
+              "75.0%",
+              "Take 0.85",
+              "Take City -300",
+              "Price is -300 at FanDuel. 1-0, off a bye, hosting the Town (1-0, off a bye). No significant injuries on either report. Verify says the brief supports the win at 0.85, which clears 0.80. Eligible for a parlay."
+            ],
+            [
+              "  Spread",
+              "Mon Jan 5, 1:00 PM",
+              "-6.5",
+              "-110",
+              "Take 0.85",
+              "Take City -6.5",
+              "City -6.5 (-110) at FanDuel. Last 5 margin: City no recent games; Town no recent games. Verify supports the cover at 0.85, which clears 0.80."
+            ],
+            [
+              "  Over",
+              "Mon Jan 5, 1:00 PM",
+              "44.5",
+              "-110",
+              "Take 0.85",
+              "Take the over 44.5",
+              "Over 44.5 (-110) at FanDuel. City last 5: no recent games. Town last 5: no recent games. The over is the stronger side (0.85 vs 0.85). Verify supports the over at 0.85, which clears 0.80."
+            ]
+          ],
+          [
+            [
+              "FlipHome",
+              "Mon Jan 5, 1:00 PM",
+              "-250",
+              "71.4%",
+              "Take 0.85",
+              "Take FlipHome -250",
+              "Price is -250 at FanDuel. 1-0, off a bye, hosting the FlipAway (1-0, off a bye). No significant injuries on either report. Verify says the brief supports the win at 0.85, which clears 0.80. Eligible for a parlay."
+            ],
+            [
+              "  Spread",
+              "Mon Jan 5, 1:00 PM",
+              "-3.5",
+              "-110",
+              "Pass 0.85",
+              "Take FlipAway +3.5",
+              "FlipHome -3.5 (-110) at FanDuel. Last 5 margin: FlipHome no recent games; FlipAway no recent games. Verify says the brief cuts against the cover at 0.85."
+            ],
+            [
+              "  Over",
+              "Mon Jan 5, 1:00 PM",
+              "47.5",
+              "-110",
+              "Take 0.85",
+              "Take the over 47.5",
+              "Over 47.5 (-110) at FanDuel. FlipHome last 5: no recent games. FlipAway last 5: no recent games. The over is the stronger side (0.85 vs 0.85). Verify supports the over at 0.85, which clears 0.80."
+            ]
+          ]
+        ],
+        "note": "Game prices are from the odds cache, saved Sun, Dec 13, 7:00 AM Eastern. These lines were saved from The Odds API. A run without that source reads the books.",
+        "ticketGroups": [
+          [
+            [
+              "53.6%",
+              "1.87x",
+              "City -300 + FlipHome -250",
+              "City and FlipHome each cleared 0.80. The hit rate multiplies their market prices. It is not a separate prediction."
+            ]
+          ]
+        ],
+        "tickets": [
+          {
+            "id": "ticket-1",
+            "legs": [
+              {
+                "decisionId": "nfl-1:Alpha City",
+                "eventId": "nfl-1",
+                "team": "City",
+                "book": "FanDuel",
+                "americanPrice": -300,
+                "kickoff": "2099-01-05T18:00:00Z"
+              },
+              {
+                "decisionId": "nfl-2:FlipHome",
+                "eventId": "nfl-2",
+                "team": "FlipHome",
+                "book": "FanDuel",
+                "americanPrice": -250,
+                "kickoff": "2099-01-05T18:00:00Z"
+              }
+            ],
+            "marketProduct": 0.5357142857142857,
+            "decimalProduct": 1.8666666666666665,
+            "assumptions": [
+              "The market product multiplies vig-included prices. It is not a calibrated hit probability.",
+              "The decimal product multiplies each leg's own price. It is not a sportsbook parlay quote."
+            ],
+            "comment": "City and FlipHome each cleared 0.80. The hit rate multiplies their market prices. It is not a separate prediction."
+          }
+        ],
+        "decisions": [
+          {
+            "id": "nfl-1:Alpha City",
+            "eventId": "nfl-1",
+            "market": "moneyline",
+            "marketKey": null,
+            "matchup": "Beta Town @ Alpha City",
+            "team": "Alpha City",
+            "opponent": "Beta Town",
+            "player": null,
+            "side": null,
+            "point": null,
+            "kickoff": "2099-01-05T18:00:00Z",
+            "book": "FanDuel",
+            "americanPrice": -300,
+            "implied": 0.75,
+            "action": "take",
+            "actionLabel": "Take 0.85",
+            "slip": "Take City -300",
+            "comment": "Price is -300 at FanDuel. 1-0, off a bye, hosting the Town (1-0, off a bye). No significant injuries on either report. Verify says the brief supports the win at 0.85, which clears 0.80. Eligible for a parlay.",
+            "relevance": 0.95,
+            "verdict": "supported",
+            "confidence": 0.85,
+            "eligibility": "Verify supports the win at 0.85, which clears 0.80.",
+            "warning": null,
+            "sport": "americanfootball_nfl",
+            "league": null,
+            "provider": "tail-jev",
+            "promptVersion": "2",
+            "gates": {
+              "rerankMin": 0.6,
+              "topK": 8,
+              "verifyMin": 0.8
+            },
+            "quoteAt": "2026-12-13T12:00:00.000Z",
+            "quoteState": "cached",
+            "evidenceCutoff": "2099-01-05T18:00:00Z",
+            "evidenceObservedAt": "2026-12-16T01:58:18.833Z",
+            "providerModel": null,
+            "usage": null,
+            "executionMs": 3,
+            "providerConfidence": null,
+            "probabilities": {
+              "supported": 0.85,
+              "contradicted": 0.05,
+              "unsupported": 0.1
+            },
+            "chosenProbability": 0.85,
+            "dropReason": null,
+            "quotedAlternatives": [
+              {
+                "market": "moneyline",
+                "side": "Alpha City",
+                "book": "FanDuel",
+                "americanPrice": -300,
+                "point": null
+              },
+              {
+                "market": "moneyline",
+                "side": "Alpha City",
+                "book": "FanDuel",
+                "americanPrice": -110,
+                "point": -6.5
+              }
+            ],
+            "evidenceHash": "8739297b",
+            "inputHash": "a9ec00d9"
+          },
+          {
+            "id": "nfl-1:Alpha City:spread",
+            "eventId": "nfl-1",
+            "market": "spread",
+            "matchup": "Beta Town @ Alpha City",
+            "team": "Alpha City",
+            "opponent": "Beta Town",
+            "player": null,
+            "side": "favorite",
+            "point": -6.5,
+            "kickoff": "2099-01-05T18:00:00Z",
+            "book": "FanDuel",
+            "americanPrice": -110,
+            "implied": 0.5238095238095238,
+            "action": "take",
+            "actionLabel": "Take 0.85",
+            "slip": "Take City -6.5",
+            "comment": "City -6.5 (-110) at FanDuel. Last 5 margin: City no recent games; Town no recent games. Verify supports the cover at 0.85, which clears 0.80.",
+            "relevance": null,
+            "verdict": "supported",
+            "confidence": 0.85,
+            "eligibility": "Verify supports the spread at 0.85, which clears 0.80.",
+            "warning": null,
+            "sport": "americanfootball_nfl",
+            "league": null,
+            "provider": "tail-jev",
+            "promptVersion": "2",
+            "gates": {
+              "rerankMin": 0.6,
+              "topK": 8,
+              "verifyMin": 0.8
+            },
+            "quoteAt": "2026-12-13T12:00:00.000Z",
+            "quoteState": "cached",
+            "evidenceCutoff": "2099-01-05T18:00:00Z",
+            "evidenceObservedAt": "2026-12-16T01:58:18.833Z",
+            "providerModel": null,
+            "usage": null,
+            "executionMs": 3,
+            "providerConfidence": null,
+            "probabilities": {
+              "supported": 0.85,
+              "contradicted": 0.05,
+              "unsupported": 0.1
+            },
+            "chosenProbability": 0.85,
+            "dropReason": null,
+            "quotedAlternatives": [
+              {
+                "market": "spread",
+                "side": "Alpha City",
+                "book": "FanDuel",
+                "americanPrice": -110,
+                "point": -6.5
+              }
+            ],
+            "evidenceHash": "8739297b",
+            "inputHash": "59d7c900"
+          },
+          {
+            "id": "nfl-1:Alpha City:total",
+            "eventId": "nfl-1",
+            "market": "total",
+            "matchup": "Beta Town @ Alpha City",
+            "team": "Alpha City",
+            "opponent": "Beta Town",
+            "player": null,
+            "kickoff": "2099-01-05T18:00:00Z",
+            "relevance": null,
+            "sport": "americanfootball_nfl",
+            "league": null,
+            "provider": "tail-jev",
+            "promptVersion": "2",
+            "gates": {
+              "rerankMin": 0.6,
+              "topK": 8,
+              "verifyMin": 0.8
+            },
+            "quoteAt": "2026-12-13T12:00:00.000Z",
+            "quoteState": "cached",
+            "evidenceCutoff": "2099-01-05T18:00:00Z",
+            "evidenceObservedAt": "2026-12-16T01:58:18.833Z",
+            "quotedAlternatives": [
+              {
+                "market": "total",
+                "side": "Over",
+                "book": "FanDuel",
+                "americanPrice": -110,
+                "point": 44.5
+              }
+            ],
+            "side": "Over",
+            "point": 44.5,
+            "book": "FanDuel",
+            "americanPrice": -110,
+            "implied": 0.5238095238095238,
+            "action": "take",
+            "actionLabel": "Take 0.85",
+            "slip": "Take the over 44.5",
+            "comment": "Verify supports the over total at 0.85, which clears 0.80.",
+            "verdict": "supported",
+            "confidence": 0.85,
+            "eligibility": "Verify supports the over total at 0.85, which clears 0.80.",
+            "warning": null,
+            "providerModel": null,
+            "usage": null,
+            "executionMs": 4,
+            "providerConfidence": null,
+            "probabilities": {
+              "supported": 0.85,
+              "contradicted": 0.05,
+              "unsupported": 0.1
+            },
+            "chosenProbability": 0.85,
+            "dropReason": null,
+            "evidenceHash": "8739297b",
+            "inputHash": "91143e9e"
+          },
+          {
+            "id": "nfl-2:FlipHome",
+            "eventId": "nfl-2",
+            "market": "moneyline",
+            "marketKey": null,
+            "matchup": "FlipAway @ FlipHome",
+            "team": "FlipHome",
+            "opponent": "FlipAway",
+            "player": null,
+            "side": null,
+            "point": null,
+            "kickoff": "2099-01-05T18:00:00Z",
+            "book": "FanDuel",
+            "americanPrice": -250,
+            "implied": 0.7142857142857143,
+            "action": "take",
+            "actionLabel": "Take 0.85",
+            "slip": "Take FlipHome -250",
+            "comment": "Price is -250 at FanDuel. 1-0, off a bye, hosting the FlipAway (1-0, off a bye). No significant injuries on either report. Verify says the brief supports the win at 0.85, which clears 0.80. Eligible for a parlay.",
+            "relevance": 0.95,
+            "verdict": "supported",
+            "confidence": 0.85,
+            "eligibility": "Verify supports the win at 0.85, which clears 0.80.",
+            "warning": null,
+            "sport": "americanfootball_nfl",
+            "league": null,
+            "provider": "tail-jev",
+            "promptVersion": "2",
+            "gates": {
+              "rerankMin": 0.6,
+              "topK": 8,
+              "verifyMin": 0.8
+            },
+            "quoteAt": "2026-12-13T12:00:00.000Z",
+            "quoteState": "cached",
+            "evidenceCutoff": "2099-01-05T18:00:00Z",
+            "evidenceObservedAt": "2026-12-16T01:58:18.833Z",
+            "providerModel": null,
+            "usage": null,
+            "executionMs": 2,
+            "providerConfidence": null,
+            "probabilities": {
+              "supported": 0.85,
+              "contradicted": 0.05,
+              "unsupported": 0.1
+            },
+            "chosenProbability": 0.85,
+            "dropReason": null,
+            "quotedAlternatives": [
+              {
+                "market": "moneyline",
+                "side": "FlipHome",
+                "book": "FanDuel",
+                "americanPrice": -250,
+                "point": null
+              },
+              {
+                "market": "moneyline",
+                "side": "FlipHome",
+                "book": "FanDuel",
+                "americanPrice": -110,
+                "point": -3.5
+              }
+            ],
+            "evidenceHash": "8739297b",
+            "inputHash": "59ae09d0"
+          },
+          {
+            "id": "nfl-2:FlipHome:spread",
+            "eventId": "nfl-2",
+            "market": "spread",
+            "matchup": "FlipAway @ FlipHome",
+            "team": "FlipHome",
+            "opponent": "FlipAway",
+            "player": null,
+            "side": "favorite",
+            "point": -3.5,
+            "kickoff": "2099-01-05T18:00:00Z",
+            "book": "FanDuel",
+            "americanPrice": -110,
+            "implied": 0.5238095238095238,
+            "action": "pass",
+            "actionLabel": "Pass 0.85",
+            "slip": "Take FlipAway +3.5",
+            "comment": "FlipHome -3.5 (-110) at FanDuel. Last 5 margin: FlipHome no recent games; FlipAway no recent games. Verify says the brief cuts against the cover at 0.85.",
+            "relevance": null,
+            "verdict": "contradicted",
+            "confidence": 0.85,
+            "eligibility": "Verify says the brief cuts against the spread at 0.85.",
+            "warning": null,
+            "sport": "americanfootball_nfl",
+            "league": null,
+            "provider": "tail-jev",
+            "promptVersion": "2",
+            "gates": {
+              "rerankMin": 0.6,
+              "topK": 8,
+              "verifyMin": 0.8
+            },
+            "quoteAt": "2026-12-13T12:00:00.000Z",
+            "quoteState": "cached",
+            "evidenceCutoff": "2099-01-05T18:00:00Z",
+            "evidenceObservedAt": "2026-12-16T01:58:18.833Z",
+            "providerModel": null,
+            "usage": null,
+            "executionMs": 3,
+            "providerConfidence": null,
+            "probabilities": {
+              "supported": 0.1,
+              "contradicted": 0.85,
+              "unsupported": 0.05
+            },
+            "chosenProbability": 0.1,
+            "dropReason": null,
+            "quotedAlternatives": [
+              {
+                "market": "spread",
+                "side": "FlipHome",
+                "book": "FanDuel",
+                "americanPrice": -110,
+                "point": -3.5
+              }
+            ],
+            "evidenceHash": "8739297b",
+            "inputHash": "3a7e45dc"
+          },
+          {
+            "id": "nfl-2:FlipHome:total",
+            "eventId": "nfl-2",
+            "market": "total",
+            "matchup": "FlipAway @ FlipHome",
+            "team": "FlipHome",
+            "opponent": "FlipAway",
+            "player": null,
+            "kickoff": "2099-01-05T18:00:00Z",
+            "relevance": null,
+            "sport": "americanfootball_nfl",
+            "league": null,
+            "provider": "tail-jev",
+            "promptVersion": "2",
+            "gates": {
+              "rerankMin": 0.6,
+              "topK": 8,
+              "verifyMin": 0.8
+            },
+            "quoteAt": "2026-12-13T12:00:00.000Z",
+            "quoteState": "cached",
+            "evidenceCutoff": "2099-01-05T18:00:00Z",
+            "evidenceObservedAt": "2026-12-16T01:58:18.833Z",
+            "quotedAlternatives": [
+              {
+                "market": "total",
+                "side": "Over",
+                "book": "FanDuel",
+                "americanPrice": -110,
+                "point": 47.5
+              }
+            ],
+            "side": "Over",
+            "point": 47.5,
+            "book": "FanDuel",
+            "americanPrice": -110,
+            "implied": 0.5238095238095238,
+            "action": "take",
+            "actionLabel": "Take 0.85",
+            "slip": "Take the over 47.5",
+            "comment": "Verify supports the over total at 0.85, which clears 0.80.",
+            "verdict": "supported",
+            "confidence": 0.85,
+            "eligibility": "Verify supports the over total at 0.85, which clears 0.80.",
+            "warning": null,
+            "providerModel": null,
+            "usage": null,
+            "executionMs": 3,
+            "providerConfidence": null,
+            "probabilities": {
+              "supported": 0.85,
+              "contradicted": 0.05,
+              "unsupported": 0.1
+            },
+            "chosenProbability": 0.85,
+            "dropReason": null,
+            "evidenceHash": "8739297b",
+            "inputHash": "3707aeed"
+          }
+        ]
+      }
+    },
+    {
+      "name": "nba",
+      "oddsKey": "basketball_nba",
+      "unit": "points",
+      "query": "Which team in that league is very likely to win this game?",
+      "threeWay": false,
+      "outright": false,
+      "shortNames": false,
+      "profile": null,
+      "propsNote": "No props.",
+      "sourceName": "the-odds-api",
+      "savedAt": "2026-12-13T12:00:00.000Z",
+      "oddsBody": [
+        {
+          "id": "nba-1",
+          "commence_time": "2099-01-05T18:00:00Z",
+          "home_team": "Boston Celtics",
+          "away_team": "Detroit Pistons",
+          "bookmakers": [
+            {
+              "key": "fanduel",
+              "markets": [
+                {
+                  "key": "h2h",
+                  "outcomes": [
+                    {
+                      "name": "Boston Celtics",
+                      "price": -250
+                    },
+                    {
+                      "name": "Detroit Pistons",
+                      "price": 210
+                    }
+                  ]
+                },
+                {
+                  "key": "spreads",
+                  "outcomes": [
+                    {
+                      "name": "Boston Celtics",
+                      "price": -110,
+                      "point": -5.5
+                    },
+                    {
+                      "name": "Detroit Pistons",
+                      "price": -110,
+                      "point": 5.5
+                    }
+                  ]
+                },
+                {
+                  "key": "totals",
+                  "outcomes": [
+                    {
+                      "name": "Over",
+                      "price": -110,
+                      "point": 218.5
+                    },
+                    {
+                      "name": "Under",
+                      "price": -115,
+                      "point": 218.5
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "nba-2",
+          "commence_time": "2099-01-05T18:00:00Z",
+          "home_team": "Los Angeles Lakers",
+          "away_team": "Miami Heat",
+          "bookmakers": [
+            {
+              "key": "fanduel",
+              "markets": [
+                {
+                  "key": "h2h",
+                  "outcomes": [
+                    {
+                      "name": "Los Angeles Lakers",
+                      "price": -200
+                    },
+                    {
+                      "name": "Miami Heat",
+                      "price": 180
+                    }
+                  ]
+                },
+                {
+                  "key": "spreads",
+                  "outcomes": [
+                    {
+                      "name": "Los Angeles Lakers",
+                      "price": -110,
+                      "point": -4.5
+                    },
+                    {
+                      "name": "Miami Heat",
+                      "price": -110,
+                      "point": 4.5
+                    }
+                  ]
+                },
+                {
+                  "key": "totals",
+                  "outcomes": [
+                    {
+                      "name": "Over",
+                      "price": -110,
+                      "point": 224.5
+                    },
+                    {
+                      "name": "Under",
+                      "price": -115,
+                      "point": 224.5
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "relevanceByTeam": {},
+      "verifyRules": [],
+      "defaultVerify": {
+        "choice": "supported",
+        "probabilities": {
+          "supported": 0.85,
+          "contradicted": 0.05,
+          "unsupported": 0.1
+        }
+      },
+      "window": {
+        "from": "2099-01-05T05:00:00Z",
+        "to": "2099-01-06T05:00:00Z",
+        "label": "nba golden"
+      },
+      "expected": {
+        "title": "nba golden: 2 upcoming games with a favorite at 60% or better.",
+        "groups": [
+          [
+            [
+              "Boston Celtics",
+              "Mon Jan 5, 1:00 PM",
+              "-250",
+              "71.4%",
+              "Take 0.85",
+              "Take Celtics -250",
+              "Price is -250 at FanDuel. 1-0, off a bye, hosting the Pistons (1-0, off a bye). No significant injuries on either report. Verify says the brief supports the win at 0.85, which clears 0.80. Eligible for a parlay."
+            ],
+            [
+              "  Spread",
+              "Mon Jan 5, 1:00 PM",
+              "-5.5",
+              "-110",
+              "Take 0.85",
+              "Take Celtics -5.5",
+              "Celtics -5.5 (-110) at FanDuel. Last 5 margin: Celtics no recent games; Pistons no recent games. Verify supports the cover at 0.85, which clears 0.80."
+            ],
+            [
+              "  Over",
+              "Mon Jan 5, 1:00 PM",
+              "218.5",
+              "-110",
+              "Take 0.85",
+              "Take the over 218.5",
+              "Over 218.5 (-110) at FanDuel. Celtics last 5: no recent games. Pistons last 5: no recent games. The over is the stronger side (0.85 vs 0.85). Verify supports the over at 0.85, which clears 0.80."
+            ]
+          ],
+          [
+            [
+              "Los Angeles Lakers",
+              "Mon Jan 5, 1:00 PM",
+              "-200",
+              "66.7%",
+              "Take 0.85",
+              "Take Lakers -200",
+              "Price is -200 at FanDuel. 1-0, off a bye, hosting the Heat (1-0, off a bye). No significant injuries on either report. Verify says the brief supports the win at 0.85, which clears 0.80. Eligible for a parlay."
+            ],
+            [
+              "  Spread",
+              "Mon Jan 5, 1:00 PM",
+              "-4.5",
+              "-110",
+              "Take 0.85",
+              "Take Lakers -4.5",
+              "Lakers -4.5 (-110) at FanDuel. Last 5 margin: Lakers no recent games; Heat no recent games. Verify supports the cover at 0.85, which clears 0.80."
+            ],
+            [
+              "  Over",
+              "Mon Jan 5, 1:00 PM",
+              "224.5",
+              "-110",
+              "Take 0.85",
+              "Take the over 224.5",
+              "Over 224.5 (-110) at FanDuel. Lakers last 5: no recent games. Heat last 5: no recent games. The over is the stronger side (0.85 vs 0.85). Verify supports the over at 0.85, which clears 0.80."
+            ]
+          ]
+        ],
+        "note": "Game prices are from the odds cache, saved Sun, Dec 13, 7:00 AM Eastern. These lines were saved from The Odds API. A run without that source reads the books.",
+        "ticketGroups": [
+          [
+            [
+              "47.6%",
+              "2.10x",
+              "Celtics -250 + Lakers -200",
+              "Celtics and Lakers each cleared 0.80. The hit rate multiplies their market prices. It is not a separate prediction."
+            ]
+          ]
+        ],
+        "tickets": [
+          {
+            "id": "ticket-1",
+            "legs": [
+              {
+                "decisionId": "nba-1:Boston Celtics",
+                "eventId": "nba-1",
+                "team": "Celtics",
+                "book": "FanDuel",
+                "americanPrice": -250,
+                "kickoff": "2099-01-05T18:00:00Z"
+              },
+              {
+                "decisionId": "nba-2:Los Angeles Lakers",
+                "eventId": "nba-2",
+                "team": "Lakers",
+                "book": "FanDuel",
+                "americanPrice": -200,
+                "kickoff": "2099-01-05T18:00:00Z"
+              }
+            ],
+            "marketProduct": 0.47619047619047616,
+            "decimalProduct": 2.0999999999999996,
+            "assumptions": [
+              "The market product multiplies vig-included prices. It is not a calibrated hit probability.",
+              "The decimal product multiplies each leg's own price. It is not a sportsbook parlay quote."
+            ],
+            "comment": "Celtics and Lakers each cleared 0.80. The hit rate multiplies their market prices. It is not a separate prediction."
+          }
+        ],
+        "decisions": [
+          {
+            "id": "nba-1:Boston Celtics",
+            "eventId": "nba-1",
+            "market": "moneyline",
+            "marketKey": null,
+            "matchup": "Detroit Pistons @ Boston Celtics",
+            "team": "Boston Celtics",
+            "opponent": "Detroit Pistons",
+            "player": null,
+            "side": null,
+            "point": null,
+            "kickoff": "2099-01-05T18:00:00Z",
+            "book": "FanDuel",
+            "americanPrice": -250,
+            "implied": 0.7142857142857143,
+            "action": "take",
+            "actionLabel": "Take 0.85",
+            "slip": "Take Celtics -250",
+            "comment": "Price is -250 at FanDuel. 1-0, off a bye, hosting the Pistons (1-0, off a bye). No significant injuries on either report. Verify says the brief supports the win at 0.85, which clears 0.80. Eligible for a parlay.",
+            "relevance": 0.95,
+            "verdict": "supported",
+            "confidence": 0.85,
+            "eligibility": "Verify supports the win at 0.85, which clears 0.80.",
+            "warning": null,
+            "sport": "basketball_nba",
+            "league": null,
+            "provider": "tail-jev",
+            "promptVersion": "2",
+            "gates": {
+              "rerankMin": 0.6,
+              "topK": 8,
+              "verifyMin": 0.8
+            },
+            "quoteAt": "2026-12-13T12:00:00.000Z",
+            "quoteState": "cached",
+            "evidenceCutoff": "2099-01-05T18:00:00Z",
+            "evidenceObservedAt": "2026-12-16T01:58:18.883Z",
+            "providerModel": null,
+            "usage": null,
+            "executionMs": 3,
+            "providerConfidence": null,
+            "probabilities": {
+              "supported": 0.85,
+              "contradicted": 0.05,
+              "unsupported": 0.1
+            },
+            "chosenProbability": 0.85,
+            "dropReason": null,
+            "quotedAlternatives": [
+              {
+                "market": "moneyline",
+                "side": "Boston Celtics",
+                "book": "FanDuel",
+                "americanPrice": -250,
+                "point": null
+              },
+              {
+                "market": "moneyline",
+                "side": "Boston Celtics",
+                "book": "FanDuel",
+                "americanPrice": -110,
+                "point": -5.5
+              }
+            ],
+            "evidenceHash": "8739297b",
+            "inputHash": "ccb827a0"
+          },
+          {
+            "id": "nba-1:Boston Celtics:spread",
+            "eventId": "nba-1",
+            "market": "spread",
+            "matchup": "Detroit Pistons @ Boston Celtics",
+            "team": "Boston Celtics",
+            "opponent": "Detroit Pistons",
+            "player": null,
+            "side": "favorite",
+            "point": -5.5,
+            "kickoff": "2099-01-05T18:00:00Z",
+            "book": "FanDuel",
+            "americanPrice": -110,
+            "implied": 0.5238095238095238,
+            "action": "take",
+            "actionLabel": "Take 0.85",
+            "slip": "Take Celtics -5.5",
+            "comment": "Celtics -5.5 (-110) at FanDuel. Last 5 margin: Celtics no recent games; Pistons no recent games. Verify supports the cover at 0.85, which clears 0.80.",
+            "relevance": null,
+            "verdict": "supported",
+            "confidence": 0.85,
+            "eligibility": "Verify supports the spread at 0.85, which clears 0.80.",
+            "warning": null,
+            "sport": "basketball_nba",
+            "league": null,
+            "provider": "tail-jev",
+            "promptVersion": "2",
+            "gates": {
+              "rerankMin": 0.6,
+              "topK": 8,
+              "verifyMin": 0.8
+            },
+            "quoteAt": "2026-12-13T12:00:00.000Z",
+            "quoteState": "cached",
+            "evidenceCutoff": "2099-01-05T18:00:00Z",
+            "evidenceObservedAt": "2026-12-16T01:58:18.883Z",
+            "providerModel": null,
+            "usage": null,
+            "executionMs": 3,
+            "providerConfidence": null,
+            "probabilities": {
+              "supported": 0.85,
+              "contradicted": 0.05,
+              "unsupported": 0.1
+            },
+            "chosenProbability": 0.85,
+            "dropReason": null,
+            "quotedAlternatives": [
+              {
+                "market": "spread",
+                "side": "Boston Celtics",
+                "book": "FanDuel",
+                "americanPrice": -110,
+                "point": -5.5
+              }
+            ],
+            "evidenceHash": "8739297b",
+            "inputHash": "9a1b4e82"
+          },
+          {
+            "id": "nba-1:Boston Celtics:total",
+            "eventId": "nba-1",
+            "market": "total",
+            "matchup": "Detroit Pistons @ Boston Celtics",
+            "team": "Boston Celtics",
+            "opponent": "Detroit Pistons",
+            "player": null,
+            "kickoff": "2099-01-05T18:00:00Z",
+            "relevance": null,
+            "sport": "basketball_nba",
+            "league": null,
+            "provider": "tail-jev",
+            "promptVersion": "2",
+            "gates": {
+              "rerankMin": 0.6,
+              "topK": 8,
+              "verifyMin": 0.8
+            },
+            "quoteAt": "2026-12-13T12:00:00.000Z",
+            "quoteState": "cached",
+            "evidenceCutoff": "2099-01-05T18:00:00Z",
+            "evidenceObservedAt": "2026-12-16T01:58:18.883Z",
+            "quotedAlternatives": [
+              {
+                "market": "total",
+                "side": "Over",
+                "book": "FanDuel",
+                "americanPrice": -110,
+                "point": 218.5
+              }
+            ],
+            "side": "Over",
+            "point": 218.5,
+            "book": "FanDuel",
+            "americanPrice": -110,
+            "implied": 0.5238095238095238,
+            "action": "take",
+            "actionLabel": "Take 0.85",
+            "slip": "Take the over 218.5",
+            "comment": "Verify supports the over total at 0.85, which clears 0.80.",
+            "verdict": "supported",
+            "confidence": 0.85,
+            "eligibility": "Verify supports the over total at 0.85, which clears 0.80.",
+            "warning": null,
+            "providerModel": null,
+            "usage": null,
+            "executionMs": 2,
+            "providerConfidence": null,
+            "probabilities": {
+              "supported": 0.85,
+              "contradicted": 0.05,
+              "unsupported": 0.1
+            },
+            "chosenProbability": 0.85,
+            "dropReason": null,
+            "evidenceHash": "8739297b",
+            "inputHash": "05336405"
+          },
+          {
+            "id": "nba-2:Los Angeles Lakers",
+            "eventId": "nba-2",
+            "market": "moneyline",
+            "marketKey": null,
+            "matchup": "Miami Heat @ Los Angeles Lakers",
+            "team": "Los Angeles Lakers",
+            "opponent": "Miami Heat",
+            "player": null,
+            "side": null,
+            "point": null,
+            "kickoff": "2099-01-05T18:00:00Z",
+            "book": "FanDuel",
+            "americanPrice": -200,
+            "implied": 0.6666666666666666,
+            "action": "take",
+            "actionLabel": "Take 0.85",
+            "slip": "Take Lakers -200",
+            "comment": "Price is -200 at FanDuel. 1-0, off a bye, hosting the Heat (1-0, off a bye). No significant injuries on either report. Verify says the brief supports the win at 0.85, which clears 0.80. Eligible for a parlay.",
+            "relevance": 0.95,
+            "verdict": "supported",
+            "confidence": 0.85,
+            "eligibility": "Verify supports the win at 0.85, which clears 0.80.",
+            "warning": null,
+            "sport": "basketball_nba",
+            "league": null,
+            "provider": "tail-jev",
+            "promptVersion": "2",
+            "gates": {
+              "rerankMin": 0.6,
+              "topK": 8,
+              "verifyMin": 0.8
+            },
+            "quoteAt": "2026-12-13T12:00:00.000Z",
+            "quoteState": "cached",
+            "evidenceCutoff": "2099-01-05T18:00:00Z",
+            "evidenceObservedAt": "2026-12-16T01:58:18.883Z",
+            "providerModel": null,
+            "usage": null,
+            "executionMs": 4,
+            "providerConfidence": null,
+            "probabilities": {
+              "supported": 0.85,
+              "contradicted": 0.05,
+              "unsupported": 0.1
+            },
+            "chosenProbability": 0.85,
+            "dropReason": null,
+            "quotedAlternatives": [
+              {
+                "market": "moneyline",
+                "side": "Los Angeles Lakers",
+                "book": "FanDuel",
+                "americanPrice": -200,
+                "point": null
+              },
+              {
+                "market": "moneyline",
+                "side": "Los Angeles Lakers",
+                "book": "FanDuel",
+                "americanPrice": -110,
+                "point": -4.5
+              }
+            ],
+            "evidenceHash": "8739297b",
+            "inputHash": "b64e2277"
+          },
+          {
+            "id": "nba-2:Los Angeles Lakers:spread",
+            "eventId": "nba-2",
+            "market": "spread",
+            "matchup": "Miami Heat @ Los Angeles Lakers",
+            "team": "Los Angeles Lakers",
+            "opponent": "Miami Heat",
+            "player": null,
+            "side": "favorite",
+            "point": -4.5,
+            "kickoff": "2099-01-05T18:00:00Z",
+            "book": "FanDuel",
+            "americanPrice": -110,
+            "implied": 0.5238095238095238,
+            "action": "take",
+            "actionLabel": "Take 0.85",
+            "slip": "Take Lakers -4.5",
+            "comment": "Lakers -4.5 (-110) at FanDuel. Last 5 margin: Lakers no recent games; Heat no recent games. Verify supports the cover at 0.85, which clears 0.80.",
+            "relevance": null,
+            "verdict": "supported",
+            "confidence": 0.85,
+            "eligibility": "Verify supports the spread at 0.85, which clears 0.80.",
+            "warning": null,
+            "sport": "basketball_nba",
+            "league": null,
+            "provider": "tail-jev",
+            "promptVersion": "2",
+            "gates": {
+              "rerankMin": 0.6,
+              "topK": 8,
+              "verifyMin": 0.8
+            },
+            "quoteAt": "2026-12-13T12:00:00.000Z",
+            "quoteState": "cached",
+            "evidenceCutoff": "2099-01-05T18:00:00Z",
+            "evidenceObservedAt": "2026-12-16T01:58:18.883Z",
+            "providerModel": null,
+            "usage": null,
+            "executionMs": 3,
+            "providerConfidence": null,
+            "probabilities": {
+              "supported": 0.85,
+              "contradicted": 0.05,
+              "unsupported": 0.1
+            },
+            "chosenProbability": 0.85,
+            "dropReason": null,
+            "quotedAlternatives": [
+              {
+                "market": "spread",
+                "side": "Los Angeles Lakers",
+                "book": "FanDuel",
+                "americanPrice": -110,
+                "point": -4.5
+              }
+            ],
+            "evidenceHash": "8739297b",
+            "inputHash": "4dea66f8"
+          },
+          {
+            "id": "nba-2:Los Angeles Lakers:total",
+            "eventId": "nba-2",
+            "market": "total",
+            "matchup": "Miami Heat @ Los Angeles Lakers",
+            "team": "Los Angeles Lakers",
+            "opponent": "Miami Heat",
+            "player": null,
+            "kickoff": "2099-01-05T18:00:00Z",
+            "relevance": null,
+            "sport": "basketball_nba",
+            "league": null,
+            "provider": "tail-jev",
+            "promptVersion": "2",
+            "gates": {
+              "rerankMin": 0.6,
+              "topK": 8,
+              "verifyMin": 0.8
+            },
+            "quoteAt": "2026-12-13T12:00:00.000Z",
+            "quoteState": "cached",
+            "evidenceCutoff": "2099-01-05T18:00:00Z",
+            "evidenceObservedAt": "2026-12-16T01:58:18.883Z",
+            "quotedAlternatives": [
+              {
+                "market": "total",
+                "side": "Over",
+                "book": "FanDuel",
+                "americanPrice": -110,
+                "point": 224.5
+              }
+            ],
+            "side": "Over",
+            "point": 224.5,
+            "book": "FanDuel",
+            "americanPrice": -110,
+            "implied": 0.5238095238095238,
+            "action": "take",
+            "actionLabel": "Take 0.85",
+            "slip": "Take the over 224.5",
+            "comment": "Verify supports the over total at 0.85, which clears 0.80.",
+            "verdict": "supported",
+            "confidence": 0.85,
+            "eligibility": "Verify supports the over total at 0.85, which clears 0.80.",
+            "warning": null,
+            "providerModel": null,
+            "usage": null,
+            "executionMs": 3,
+            "providerConfidence": null,
+            "probabilities": {
+              "supported": 0.85,
+              "contradicted": 0.05,
+              "unsupported": 0.1
+            },
+            "chosenProbability": 0.85,
+            "dropReason": null,
+            "evidenceHash": "8739297b",
+            "inputHash": "d27b5e6b"
+          }
+        ]
+      }
+    },
+    {
+      "name": "soccer-3way",
+      "oddsKey": "soccer_epl",
+      "unit": "goals",
+      "query": "Which team is very likely to win this match?",
+      "threeWay": true,
+      "outright": false,
+      "shortNames": false,
+      "profile": null,
+      "propsNote": "No props.",
+      "sourceName": "the-odds-api",
+      "savedAt": "2026-12-13T12:00:00.000Z",
+      "oddsBody": [
+        {
+          "id": "epl-1",
+          "commence_time": "2099-01-05T18:00:00Z",
+          "home_team": "Arsenal",
+          "away_team": "Burnley",
+          "bookmakers": [
+            {
+              "key": "fanduel",
+              "markets": [
+                {
+                  "key": "h2h",
+                  "outcomes": [
+                    {
+                      "name": "Arsenal",
+                      "price": -180
+                    },
+                    {
+                      "name": "Draw",
+                      "price": 280
+                    },
+                    {
+                      "name": "Burnley",
+                      "price": 250
+                    }
+                  ]
+                },
+                {
+                  "key": "spreads",
+                  "outcomes": [
+                    {
+                      "name": "Arsenal",
+                      "price": -110,
+                      "point": -0.5
+                    },
+                    {
+                      "name": "Burnley",
+                      "price": -110,
+                      "point": 0.5
+                    }
+                  ]
+                },
+                {
+                  "key": "totals",
+                  "outcomes": [
+                    {
+                      "name": "Over",
+                      "price": -110,
+                      "point": 2.5
+                    },
+                    {
+                      "name": "Under",
+                      "price": -110,
+                      "point": 2.5
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "epl-2",
+          "commence_time": "2099-01-05T18:00:00Z",
+          "home_team": "Brighton",
+          "away_team": "Everton",
+          "bookmakers": [
+            {
+              "key": "fanduel",
+              "markets": [
+                {
+                  "key": "h2h",
+                  "outcomes": [
+                    {
+                      "name": "Brighton",
+                      "price": -200
+                    },
+                    {
+                      "name": "Draw",
+                      "price": 320
+                    },
+                    {
+                      "name": "Everton",
+                      "price": 300
+                    }
+                  ]
+                },
+                {
+                  "key": "spreads",
+                  "outcomes": [
+                    {
+                      "name": "Brighton",
+                      "price": -110,
+                      "point": -0.5
+                    },
+                    {
+                      "name": "Everton",
+                      "price": -110,
+                      "point": 0.5
+                    }
+                  ]
+                },
+                {
+                  "key": "totals",
+                  "outcomes": [
+                    {
+                      "name": "Over",
+                      "price": -110,
+                      "point": 2.5
+                    },
+                    {
+                      "name": "Under",
+                      "price": -110,
+                      "point": 2.5
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "relevanceByTeam": {},
+      "verifyRules": [],
+      "defaultVerify": {
+        "choice": "supported",
+        "probabilities": {
+          "supported": 0.85,
+          "contradicted": 0.05,
+          "unsupported": 0.1
+        }
+      },
+      "window": {
+        "from": "2099-01-05T05:00:00Z",
+        "to": "2099-01-06T05:00:00Z",
+        "label": "soccer-3way golden"
+      },
+      "expected": {
+        "title": "soccer-3way golden: 2 upcoming games with a favorite at 60% or better.",
+        "groups": [
+          [
+            [
+              "Brighton",
+              "Mon Jan 5, 1:00 PM",
+              "-200",
+              "66.7%",
+              "Take 0.85",
+              "Take Brighton -200",
+              "Price is -200 at FanDuel. 1-0, off a bye, hosting the Everton (1-0, off a bye). No significant injuries on either report. Verify says the brief supports the win at 0.85, which clears 0.80. Eligible for a parlay."
+            ],
+            [
+              "  Spread",
+              "Mon Jan 5, 1:00 PM",
+              "-0.5",
+              "-110",
+              "Take 0.85",
+              "Take Brighton -0.5",
+              "Brighton -0.5 (-110) at FanDuel. Last 5 margin: Brighton no recent games; Everton no recent games. Verify supports the cover at 0.85, which clears 0.80."
+            ],
+            [
+              "  Over",
+              "Mon Jan 5, 1:00 PM",
+              "2.5",
+              "-110",
+              "Take 0.85",
+              "Take the over 2.5",
+              "Over 2.5 (-110) at FanDuel. Brighton last 5: no recent games. Everton last 5: no recent games. The over is the stronger side (0.85 vs 0.85). Verify supports the over at 0.85, which clears 0.80."
+            ]
+          ],
+          [
+            [
+              "Arsenal",
+              "Mon Jan 5, 1:00 PM",
+              "-180",
+              "64.3%",
+              "Take 0.85",
+              "Take Arsenal -180",
+              "Price is -180 at FanDuel. 1-0, off a bye, hosting the Burnley (1-0, off a bye). No significant injuries on either report. Verify says the brief supports the win at 0.85, which clears 0.80. Eligible for a parlay."
+            ],
+            [
+              "  Spread",
+              "Mon Jan 5, 1:00 PM",
+              "-0.5",
+              "-110",
+              "Take 0.85",
+              "Take Arsenal -0.5",
+              "Arsenal -0.5 (-110) at FanDuel. Last 5 margin: Arsenal no recent games; Burnley no recent games. Verify supports the cover at 0.85, which clears 0.80."
+            ],
+            [
+              "  Over",
+              "Mon Jan 5, 1:00 PM",
+              "2.5",
+              "-110",
+              "Take 0.85",
+              "Take the over 2.5",
+              "Over 2.5 (-110) at FanDuel. Arsenal last 5: no recent games. Burnley last 5: no recent games. The over is the stronger side (0.85 vs 0.85). Verify supports the over at 0.85, which clears 0.80."
+            ]
+          ]
+        ],
+        "note": "Game prices are from the odds cache, saved Sun, Dec 13, 7:00 AM Eastern. These lines were saved from The Odds API. A run without that source reads the books.",
+        "ticketGroups": [
+          [
+            [
+              "42.9%",
+              "2.33x",
+              "Arsenal -180 + Brighton -200",
+              "Arsenal and Brighton each cleared 0.80. The hit rate multiplies their market prices. It is not a separate prediction."
+            ]
+          ]
+        ],
+        "tickets": [
+          {
+            "id": "ticket-1",
+            "legs": [
+              {
+                "decisionId": "epl-1:Arsenal",
+                "eventId": "epl-1",
+                "team": "Arsenal",
+                "book": "FanDuel",
+                "americanPrice": -180,
+                "kickoff": "2099-01-05T18:00:00Z"
+              },
+              {
+                "decisionId": "epl-2:Brighton",
+                "eventId": "epl-2",
+                "team": "Brighton",
+                "book": "FanDuel",
+                "americanPrice": -200,
+                "kickoff": "2099-01-05T18:00:00Z"
+              }
+            ],
+            "marketProduct": 0.4285714285714286,
+            "decimalProduct": 2.3333333333333335,
+            "assumptions": [
+              "The market product multiplies vig-included prices. It is not a calibrated hit probability.",
+              "The decimal product multiplies each leg's own price. It is not a sportsbook parlay quote."
+            ],
+            "comment": "Arsenal and Brighton each cleared 0.80. The hit rate multiplies their market prices. It is not a separate prediction."
+          }
+        ],
+        "decisions": [
+          {
+            "id": "epl-2:Brighton",
+            "eventId": "epl-2",
+            "market": "moneyline",
+            "marketKey": null,
+            "matchup": "Everton @ Brighton",
+            "team": "Brighton",
+            "opponent": "Everton",
+            "player": null,
+            "side": null,
+            "point": null,
+            "kickoff": "2099-01-05T18:00:00Z",
+            "book": "FanDuel",
+            "americanPrice": -200,
+            "implied": 0.6666666666666666,
+            "action": "take",
+            "actionLabel": "Take 0.85",
+            "slip": "Take Brighton -200",
+            "comment": "Price is -200 at FanDuel. 1-0, off a bye, hosting the Everton (1-0, off a bye). No significant injuries on either report. Verify says the brief supports the win at 0.85, which clears 0.80. Eligible for a parlay.",
+            "relevance": 0.95,
+            "verdict": "supported",
+            "confidence": 0.85,
+            "eligibility": "Verify supports the win at 0.85, which clears 0.80.",
+            "warning": null,
+            "sport": "soccer_epl",
+            "league": null,
+            "provider": "tail-jev",
+            "promptVersion": "2",
+            "gates": {
+              "rerankMin": 0.6,
+              "topK": 8,
+              "verifyMin": 0.8
+            },
+            "quoteAt": "2026-12-13T12:00:00.000Z",
+            "quoteState": "cached",
+            "evidenceCutoff": "2099-01-05T18:00:00Z",
+            "evidenceObservedAt": "2026-12-16T01:58:18.914Z",
+            "providerModel": null,
+            "usage": null,
+            "executionMs": 4,
+            "providerConfidence": null,
+            "probabilities": {
+              "supported": 0.85,
+              "contradicted": 0.05,
+              "unsupported": 0.1
+            },
+            "chosenProbability": 0.85,
+            "dropReason": null,
+            "quotedAlternatives": [
+              {
+                "market": "moneyline",
+                "side": "Brighton",
+                "book": "FanDuel",
+                "americanPrice": -200,
+                "point": null
+              },
+              {
+                "market": "moneyline",
+                "side": "Brighton",
+                "book": "FanDuel",
+                "americanPrice": -110,
+                "point": -0.5
+              }
+            ],
+            "evidenceHash": "8739297b",
+            "inputHash": "3c0a7dcb"
+          },
+          {
+            "id": "epl-2:Brighton:spread",
+            "eventId": "epl-2",
+            "market": "spread",
+            "matchup": "Everton @ Brighton",
+            "team": "Brighton",
+            "opponent": "Everton",
+            "player": null,
+            "side": "favorite",
+            "point": -0.5,
+            "kickoff": "2099-01-05T18:00:00Z",
+            "book": "FanDuel",
+            "americanPrice": -110,
+            "implied": 0.5238095238095238,
+            "action": "take",
+            "actionLabel": "Take 0.85",
+            "slip": "Take Brighton -0.5",
+            "comment": "Brighton -0.5 (-110) at FanDuel. Last 5 margin: Brighton no recent games; Everton no recent games. Verify supports the cover at 0.85, which clears 0.80.",
+            "relevance": null,
+            "verdict": "supported",
+            "confidence": 0.85,
+            "eligibility": "Verify supports the spread at 0.85, which clears 0.80.",
+            "warning": null,
+            "sport": "soccer_epl",
+            "league": null,
+            "provider": "tail-jev",
+            "promptVersion": "2",
+            "gates": {
+              "rerankMin": 0.6,
+              "topK": 8,
+              "verifyMin": 0.8
+            },
+            "quoteAt": "2026-12-13T12:00:00.000Z",
+            "quoteState": "cached",
+            "evidenceCutoff": "2099-01-05T18:00:00Z",
+            "evidenceObservedAt": "2026-12-16T01:58:18.914Z",
+            "providerModel": null,
+            "usage": null,
+            "executionMs": 2,
+            "providerConfidence": null,
+            "probabilities": {
+              "supported": 0.85,
+              "contradicted": 0.05,
+              "unsupported": 0.1
+            },
+            "chosenProbability": 0.85,
+            "dropReason": null,
+            "quotedAlternatives": [
+              {
+                "market": "spread",
+                "side": "Brighton",
+                "book": "FanDuel",
+                "americanPrice": -110,
+                "point": -0.5
+              }
+            ],
+            "evidenceHash": "8739297b",
+            "inputHash": "6a88fec1"
+          },
+          {
+            "id": "epl-2:Brighton:total",
+            "eventId": "epl-2",
+            "market": "total",
+            "matchup": "Everton @ Brighton",
+            "team": "Brighton",
+            "opponent": "Everton",
+            "player": null,
+            "kickoff": "2099-01-05T18:00:00Z",
+            "relevance": null,
+            "sport": "soccer_epl",
+            "league": null,
+            "provider": "tail-jev",
+            "promptVersion": "2",
+            "gates": {
+              "rerankMin": 0.6,
+              "topK": 8,
+              "verifyMin": 0.8
+            },
+            "quoteAt": "2026-12-13T12:00:00.000Z",
+            "quoteState": "cached",
+            "evidenceCutoff": "2099-01-05T18:00:00Z",
+            "evidenceObservedAt": "2026-12-16T01:58:18.914Z",
+            "quotedAlternatives": [
+              {
+                "market": "total",
+                "side": "Over",
+                "book": "FanDuel",
+                "americanPrice": -110,
+                "point": 2.5
+              }
+            ],
+            "side": "Over",
+            "point": 2.5,
+            "book": "FanDuel",
+            "americanPrice": -110,
+            "implied": 0.5238095238095238,
+            "action": "take",
+            "actionLabel": "Take 0.85",
+            "slip": "Take the over 2.5",
+            "comment": "Verify supports the over total at 0.85, which clears 0.80.",
+            "verdict": "supported",
+            "confidence": 0.85,
+            "eligibility": "Verify supports the over total at 0.85, which clears 0.80.",
+            "warning": null,
+            "providerModel": null,
+            "usage": null,
+            "executionMs": 3,
+            "providerConfidence": null,
+            "probabilities": {
+              "supported": 0.85,
+              "contradicted": 0.05,
+              "unsupported": 0.1
+            },
+            "chosenProbability": 0.85,
+            "dropReason": null,
+            "evidenceHash": "8739297b",
+            "inputHash": "6b60a4be"
+          },
+          {
+            "id": "epl-1:Arsenal",
+            "eventId": "epl-1",
+            "market": "moneyline",
+            "marketKey": null,
+            "matchup": "Burnley @ Arsenal",
+            "team": "Arsenal",
+            "opponent": "Burnley",
+            "player": null,
+            "side": null,
+            "point": null,
+            "kickoff": "2099-01-05T18:00:00Z",
+            "book": "FanDuel",
+            "americanPrice": -180,
+            "implied": 0.6428571428571429,
+            "action": "take",
+            "actionLabel": "Take 0.85",
+            "slip": "Take Arsenal -180",
+            "comment": "Price is -180 at FanDuel. 1-0, off a bye, hosting the Burnley (1-0, off a bye). No significant injuries on either report. Verify says the brief supports the win at 0.85, which clears 0.80. Eligible for a parlay.",
+            "relevance": 0.95,
+            "verdict": "supported",
+            "confidence": 0.85,
+            "eligibility": "Verify supports the win at 0.85, which clears 0.80.",
+            "warning": null,
+            "sport": "soccer_epl",
+            "league": null,
+            "provider": "tail-jev",
+            "promptVersion": "2",
+            "gates": {
+              "rerankMin": 0.6,
+              "topK": 8,
+              "verifyMin": 0.8
+            },
+            "quoteAt": "2026-12-13T12:00:00.000Z",
+            "quoteState": "cached",
+            "evidenceCutoff": "2099-01-05T18:00:00Z",
+            "evidenceObservedAt": "2026-12-16T01:58:18.914Z",
+            "providerModel": null,
+            "usage": null,
+            "executionMs": 2,
+            "providerConfidence": null,
+            "probabilities": {
+              "supported": 0.85,
+              "contradicted": 0.05,
+              "unsupported": 0.1
+            },
+            "chosenProbability": 0.85,
+            "dropReason": null,
+            "quotedAlternatives": [
+              {
+                "market": "moneyline",
+                "side": "Arsenal",
+                "book": "FanDuel",
+                "americanPrice": -180,
+                "point": null
+              },
+              {
+                "market": "moneyline",
+                "side": "Arsenal",
+                "book": "FanDuel",
+                "americanPrice": -110,
+                "point": -0.5
+              }
+            ],
+            "evidenceHash": "8739297b",
+            "inputHash": "6a4cf758"
+          },
+          {
+            "id": "epl-1:Arsenal:spread",
+            "eventId": "epl-1",
+            "market": "spread",
+            "matchup": "Burnley @ Arsenal",
+            "team": "Arsenal",
+            "opponent": "Burnley",
+            "player": null,
+            "side": "favorite",
+            "point": -0.5,
+            "kickoff": "2099-01-05T18:00:00Z",
+            "book": "FanDuel",
+            "americanPrice": -110,
+            "implied": 0.5238095238095238,
+            "action": "take",
+            "actionLabel": "Take 0.85",
+            "slip": "Take Arsenal -0.5",
+            "comment": "Arsenal -0.5 (-110) at FanDuel. Last 5 margin: Arsenal no recent games; Burnley no recent games. Verify supports the cover at 0.85, which clears 0.80.",
+            "relevance": null,
+            "verdict": "supported",
+            "confidence": 0.85,
+            "eligibility": "Verify supports the spread at 0.85, which clears 0.80.",
+            "warning": null,
+            "sport": "soccer_epl",
+            "league": null,
+            "provider": "tail-jev",
+            "promptVersion": "2",
+            "gates": {
+              "rerankMin": 0.6,
+              "topK": 8,
+              "verifyMin": 0.8
+            },
+            "quoteAt": "2026-12-13T12:00:00.000Z",
+            "quoteState": "cached",
+            "evidenceCutoff": "2099-01-05T18:00:00Z",
+            "evidenceObservedAt": "2026-12-16T01:58:18.914Z",
+            "providerModel": null,
+            "usage": null,
+            "executionMs": 8,
+            "providerConfidence": null,
+            "probabilities": {
+              "supported": 0.85,
+              "contradicted": 0.05,
+              "unsupported": 0.1
+            },
+            "chosenProbability": 0.85,
+            "dropReason": null,
+            "quotedAlternatives": [
+              {
+                "market": "spread",
+                "side": "Arsenal",
+                "book": "FanDuel",
+                "americanPrice": -110,
+                "point": -0.5
+              }
+            ],
+            "evidenceHash": "8739297b",
+            "inputHash": "486e71e0"
+          },
+          {
+            "id": "epl-1:Arsenal:total",
+            "eventId": "epl-1",
+            "market": "total",
+            "matchup": "Burnley @ Arsenal",
+            "team": "Arsenal",
+            "opponent": "Burnley",
+            "player": null,
+            "kickoff": "2099-01-05T18:00:00Z",
+            "relevance": null,
+            "sport": "soccer_epl",
+            "league": null,
+            "provider": "tail-jev",
+            "promptVersion": "2",
+            "gates": {
+              "rerankMin": 0.6,
+              "topK": 8,
+              "verifyMin": 0.8
+            },
+            "quoteAt": "2026-12-13T12:00:00.000Z",
+            "quoteState": "cached",
+            "evidenceCutoff": "2099-01-05T18:00:00Z",
+            "evidenceObservedAt": "2026-12-16T01:58:18.914Z",
+            "quotedAlternatives": [
+              {
+                "market": "total",
+                "side": "Over",
+                "book": "FanDuel",
+                "americanPrice": -110,
+                "point": 2.5
+              }
+            ],
+            "side": "Over",
+            "point": 2.5,
+            "book": "FanDuel",
+            "americanPrice": -110,
+            "implied": 0.5238095238095238,
+            "action": "take",
+            "actionLabel": "Take 0.85",
+            "slip": "Take the over 2.5",
+            "comment": "Verify supports the over total at 0.85, which clears 0.80.",
+            "verdict": "supported",
+            "confidence": 0.85,
+            "eligibility": "Verify supports the over total at 0.85, which clears 0.80.",
+            "warning": null,
+            "providerModel": null,
+            "usage": null,
+            "executionMs": 3,
+            "providerConfidence": null,
+            "probabilities": {
+              "supported": 0.85,
+              "contradicted": 0.05,
+              "unsupported": 0.1
+            },
+            "chosenProbability": 0.85,
+            "dropReason": null,
+            "evidenceHash": "8739297b",
+            "inputHash": "26250301"
+          }
+        ]
+      }
+    },
+    {
+      "name": "f1",
+      "oddsKey": "motorsport_f1",
+      "unit": "places",
+      "query": "Which driver is very likely to win the race, finish top 2, or finish on the podium?",
+      "threeWay": false,
+      "outright": true,
+      "shortNames": false,
+      "profile": null,
+      "propsNote": "Formula 1 has no player props.",
+      "sourceName": "fanduel",
+      "savedAt": "2026-12-13T12:00:00.000Z",
+      "oddsBody": [
+        {
+          "id": "race:selA",
+          "commence_time": "2099-01-05T18:00:00Z",
+          "home_team": "DriverA",
+          "away_team": "Las Vegas GP",
+          "bookmakers": [
+            {
+              "key": "fanduel",
+              "markets": [
+                {
+                  "key": "h2h",
+                  "outcomes": [
+                    {
+                      "name": "DriverA",
+                      "price": -400,
+                      "description": "to finish on the podium"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "race:selB",
+          "commence_time": "2099-01-05T18:00:00Z",
+          "home_team": "DriverB",
+          "away_team": "Las Vegas GP",
+          "bookmakers": [
+            {
+              "key": "fanduel",
+              "markets": [
+                {
+                  "key": "h2h",
+                  "outcomes": [
+                    {
+                      "name": "DriverB",
+                      "price": -150,
+                      "description": "to win the race"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "relevanceByTeam": {},
+      "verifyRules": [],
+      "defaultVerify": {
+        "choice": "supported",
+        "probabilities": {
+          "supported": 0.85,
+          "contradicted": 0.05,
+          "unsupported": 0.1
+        }
+      },
+      "window": {
+        "from": "2099-01-05T05:00:00Z",
+        "to": "2099-01-06T05:00:00Z",
+        "label": "f1 golden"
+      },
+      "expected": {
+        "title": "f1 golden: 2 drivers priced at 60% or better.",
+        "groups": [
+          [
+            [
+              "DriverA to finish on the podium",
+              "Mon Jan 5, 1:00 PM",
+              "-400",
+              "80.0%",
+              "Take 0.85",
+              "Take DriverA to finish on the podium -400",
+              "Price is -400 at FanDuel. rel=0.95 Verify says the brief supports the bet at 0.85, which clears 0.80. Eligible for a parlay."
+            ]
+          ],
+          [
+            [
+              "DriverB to win the race",
+              "Mon Jan 5, 1:00 PM",
+              "-150",
+              "60.0%",
+              "Take 0.85",
+              "Take DriverB to win the race -150",
+              "Price is -150 at FanDuel. rel=0.95 Verify says the brief supports the bet at 0.85, which clears 0.80. Eligible for a parlay."
+            ]
+          ]
+        ],
+        "note": "Game prices are from the odds cache, saved Sun, Dec 13, 7:00 AM Eastern. These lines were saved from The Odds API. A run without that source reads the books.",
+        "ticketGroups": [
+          [
+            [
+              "48.0%",
+              "2.08x",
+              "DriverA to finish on the podium -400 + DriverB to win the race -150",
+              "DriverA and DriverB each cleared 0.80. The hit rate multiplies their market prices. It is not a separate prediction."
+            ]
+          ]
+        ],
+        "tickets": [
+          {
+            "id": "ticket-1",
+            "legs": [
+              {
+                "decisionId": "race:selA:DriverA",
+                "eventId": "race:selA",
+                "team": "DriverA",
+                "book": "FanDuel",
+                "americanPrice": -400,
+                "kickoff": "2099-01-05T18:00:00Z"
+              },
+              {
+                "decisionId": "race:selB:DriverB",
+                "eventId": "race:selB",
+                "team": "DriverB",
+                "book": "FanDuel",
+                "americanPrice": -150,
+                "kickoff": "2099-01-05T18:00:00Z"
+              }
+            ],
+            "marketProduct": 0.48,
+            "decimalProduct": 2.083333333333333,
+            "assumptions": [
+              "The market product multiplies vig-included prices. It is not a calibrated hit probability.",
+              "The decimal product multiplies each leg's own price. It is not a sportsbook parlay quote."
+            ],
+            "comment": "DriverA and DriverB each cleared 0.80. The hit rate multiplies their market prices. It is not a separate prediction."
+          }
+        ],
+        "decisions": [
+          {
+            "id": "race:selA:DriverA",
+            "eventId": "race:selA",
+            "market": "moneyline",
+            "marketKey": "podium",
+            "matchup": "Las Vegas GP: DriverA",
+            "team": "DriverA",
+            "opponent": "Las Vegas GP",
+            "player": null,
+            "side": "to finish on the podium",
+            "point": null,
+            "kickoff": "2099-01-05T18:00:00Z",
+            "book": "FanDuel",
+            "americanPrice": -400,
+            "implied": 0.8,
+            "action": "take",
+            "actionLabel": "Take 0.85",
+            "slip": "Take DriverA to finish on the podium -400",
+            "comment": "Price is -400 at FanDuel. rel=0.95 Verify says the brief supports the bet at 0.85, which clears 0.80. Eligible for a parlay.",
+            "relevance": 0.95,
+            "verdict": "supported",
+            "confidence": 0.85,
+            "eligibility": "Verify supports the win at 0.85, which clears 0.80.",
+            "warning": null,
+            "sport": "motorsport_f1",
+            "league": null,
+            "provider": "tail-jev",
+            "promptVersion": "2",
+            "gates": {
+              "rerankMin": 0.6,
+              "topK": 8,
+              "verifyMin": 0.8
+            },
+            "quoteAt": "2026-12-13T12:00:00.000Z",
+            "quoteState": "cached",
+            "evidenceCutoff": "2099-01-05T18:00:00Z",
+            "evidenceObservedAt": "2026-12-16T01:58:18.950Z",
+            "providerModel": null,
+            "usage": null,
+            "executionMs": 2,
+            "providerConfidence": null,
+            "probabilities": {
+              "supported": 0.85,
+              "contradicted": 0.05,
+              "unsupported": 0.1
+            },
+            "chosenProbability": 0.85,
+            "dropReason": null,
+            "quotedAlternatives": [
+              {
+                "market": "moneyline",
+                "side": "DriverA",
+                "book": "FanDuel",
+                "americanPrice": -400,
+                "point": null
+              }
+            ],
+            "evidenceHash": "8739297b",
+            "inputHash": "30521288"
+          },
+          {
+            "id": "race:selB:DriverB",
+            "eventId": "race:selB",
+            "market": "moneyline",
+            "marketKey": "win",
+            "matchup": "Las Vegas GP: DriverB",
+            "team": "DriverB",
+            "opponent": "Las Vegas GP",
+            "player": null,
+            "side": "to win the race",
+            "point": null,
+            "kickoff": "2099-01-05T18:00:00Z",
+            "book": "FanDuel",
+            "americanPrice": -150,
+            "implied": 0.6,
+            "action": "take",
+            "actionLabel": "Take 0.85",
+            "slip": "Take DriverB to win the race -150",
+            "comment": "Price is -150 at FanDuel. rel=0.95 Verify says the brief supports the bet at 0.85, which clears 0.80. Eligible for a parlay.",
+            "relevance": 0.95,
+            "verdict": "supported",
+            "confidence": 0.85,
+            "eligibility": "Verify supports the win at 0.85, which clears 0.80.",
+            "warning": null,
+            "sport": "motorsport_f1",
+            "league": null,
+            "provider": "tail-jev",
+            "promptVersion": "2",
+            "gates": {
+              "rerankMin": 0.6,
+              "topK": 8,
+              "verifyMin": 0.8
+            },
+            "quoteAt": "2026-12-13T12:00:00.000Z",
+            "quoteState": "cached",
+            "evidenceCutoff": "2099-01-05T18:00:00Z",
+            "evidenceObservedAt": "2026-12-16T01:58:18.950Z",
+            "providerModel": null,
+            "usage": null,
+            "executionMs": 3,
+            "providerConfidence": null,
+            "probabilities": {
+              "supported": 0.85,
+              "contradicted": 0.05,
+              "unsupported": 0.1
+            },
+            "chosenProbability": 0.85,
+            "dropReason": null,
+            "quotedAlternatives": [
+              {
+                "market": "moneyline",
+                "side": "DriverB",
+                "book": "FanDuel",
+                "americanPrice": -150,
+                "point": null
+              }
+            ],
+            "evidenceHash": "8739297b",
+            "inputHash": "5ddd0816"
+          }
+        ]
+      }
+    },
+    {
+      "name": "implied-tie",
+      "oddsKey": "americanfootball_nfl",
+      "unit": "points",
+      "query": "Which NFL team is very likely to win this game?",
+      "threeWay": false,
+      "outright": false,
+      "shortNames": false,
+      "profile": null,
+      "propsNote": "No props.",
+      "sourceName": "the-odds-api",
+      "savedAt": "2026-12-13T12:00:00.000Z",
+      "oddsBody": [
+        {
+          "id": "tie-game",
+          "commence_time": "2099-01-05T18:00:00Z",
+          "home_team": "TieHome",
+          "away_team": "TieAway",
+          "bookmakers": [
+            {
+              "key": "fanduel",
+              "markets": [
+                {
+                  "key": "h2h",
+                  "outcomes": [
+                    {
+                      "name": "TieHome",
+                      "price": -150
+                    },
+                    {
+                      "name": "TieAway",
+                      "price": -150
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "relevanceByTeam": {},
+      "verifyRules": [
+        {
+          "contains": "TieAway to win",
+          "choice": "unsupported",
+          "probabilities": {
+            "supported": 0.05,
+            "contradicted": 0.05,
+            "unsupported": 0.9
+          }
+        }
+      ],
+      "defaultVerify": {
+        "choice": "supported",
+        "probabilities": {
+          "supported": 0.85,
+          "contradicted": 0.05,
+          "unsupported": 0.1
+        }
+      },
+      "guardRemovedTeam": "TieAway",
+      "guardNote": "1 near-even game kept its favorite only.",
+      "window": {
+        "from": "2099-01-05T05:00:00Z",
+        "to": "2099-01-06T05:00:00Z",
+        "label": "implied-tie golden"
+      },
+      "expected": {
+        "title": "implied-tie golden: 1 upcoming game with a favorite at 60% or better.",
+        "groups": [
+          [
+            [
+              "TieHome",
+              "Mon Jan 5, 1:00 PM",
+              "-150",
+              "60.0%",
+              "Take 0.85",
+              "Take TieHome -150",
+              "Price is -150 at FanDuel. 1-0, off a bye, hosting the TieAway (1-0, off a bye). No significant injuries on either report. Verify says the brief supports the win at 0.85, which clears 0.80. Eligible for a parlay."
+            ],
+            [
+              "  Spread",
+              "Mon Jan 5, 1:00 PM",
+              "n/a",
+              "n/a",
+              "No line",
+              "Pass",
+              "No book posted a spread."
+            ],
+            [
+              "  Over/Under",
+              "Mon Jan 5, 1:00 PM",
+              "n/a",
+              "n/a",
+              "No line",
+              "Pass",
+              "No book posted a total."
+            ]
+          ],
+          [
+            [
+              "TieAway",
+              "Mon Jan 5, 1:00 PM",
+              "-150",
+              "60.0%",
+              "Pass 0.90",
+              "Pass",
+              "Price is -150 at FanDuel. 1-0, off a bye, at the TieHome (1-0, off a bye). No significant injuries on either report. Verify says the brief does not establish the win at 0.90. Left out."
+            ],
+            [
+              "  Spread",
+              "Mon Jan 5, 1:00 PM",
+              "n/a",
+              "n/a",
+              "No line",
+              "Pass",
+              "No book posted a spread."
+            ],
+            [
+              "  Over/Under",
+              "Mon Jan 5, 1:00 PM",
+              "n/a",
+              "n/a",
+              "No line",
+              "Pass",
+              "No book posted a total."
+            ]
+          ]
+        ],
+        "note": "No parlay. A ticket needs two legs the brief supports at 0.80 or better. Only the TieHome cleared 0.80. Game prices are from the odds cache, saved Sun, Dec 13, 7:00 AM Eastern. These lines were saved from The Odds API. A run without that source reads the books.",
+        "ticketGroups": [],
+        "tickets": [],
+        "decisions": [
+          {
+            "id": "tie-game:TieHome",
+            "eventId": "tie-game",
+            "market": "moneyline",
+            "marketKey": null,
+            "matchup": "TieAway @ TieHome",
+            "team": "TieHome",
+            "opponent": "TieAway",
+            "player": null,
+            "side": null,
+            "point": null,
+            "kickoff": "2099-01-05T18:00:00Z",
+            "book": "FanDuel",
+            "americanPrice": -150,
+            "implied": 0.6,
+            "action": "take",
+            "actionLabel": "Take 0.85",
+            "slip": "Take TieHome -150",
+            "comment": "Price is -150 at FanDuel. 1-0, off a bye, hosting the TieAway (1-0, off a bye). No significant injuries on either report. Verify says the brief supports the win at 0.85, which clears 0.80. Eligible for a parlay.",
+            "relevance": 0.95,
+            "verdict": "supported",
+            "confidence": 0.85,
+            "eligibility": "Verify supports the win at 0.85, which clears 0.80.",
+            "warning": null,
+            "sport": "americanfootball_nfl",
+            "league": null,
+            "provider": "tail-jev",
+            "promptVersion": "2",
+            "gates": {
+              "rerankMin": 0.6,
+              "topK": 8,
+              "verifyMin": 0.8
+            },
+            "quoteAt": "2026-12-13T12:00:00.000Z",
+            "quoteState": "cached",
+            "evidenceCutoff": "2099-01-05T18:00:00Z",
+            "evidenceObservedAt": "2026-12-16T01:58:18.962Z",
+            "providerModel": null,
+            "usage": null,
+            "executionMs": 2,
+            "providerConfidence": null,
+            "probabilities": {
+              "supported": 0.85,
+              "contradicted": 0.05,
+              "unsupported": 0.1
+            },
+            "chosenProbability": 0.85,
+            "dropReason": null,
+            "quotedAlternatives": [
+              {
+                "market": "moneyline",
+                "side": "TieHome",
+                "book": "FanDuel",
+                "americanPrice": -150,
+                "point": null
+              }
+            ],
+            "evidenceHash": "8739297b",
+            "inputHash": "a6d71ea5"
+          },
+          {
+            "id": "tie-game:TieHome:spread",
+            "eventId": "tie-game",
+            "market": "spread",
+            "matchup": "TieAway @ TieHome",
+            "team": "TieHome",
+            "opponent": "TieAway",
+            "player": null,
+            "side": null,
+            "point": null,
+            "kickoff": "2099-01-05T18:00:00Z",
+            "book": null,
+            "americanPrice": null,
+            "implied": null,
+            "action": "no-line",
+            "actionLabel": "No line",
+            "slip": "Pass",
+            "comment": "No book posted a spread.",
+            "relevance": null,
+            "verdict": null,
+            "confidence": null,
+            "eligibility": "No book posted a spread.",
+            "warning": "No posted spread.",
+            "sport": "americanfootball_nfl",
+            "league": null,
+            "provider": "tail-jev",
+            "promptVersion": "2",
+            "gates": {
+              "rerankMin": 0.6,
+              "topK": 8,
+              "verifyMin": 0.8
+            },
+            "quoteAt": "2026-12-13T12:00:00.000Z",
+            "quoteState": "cached",
+            "evidenceCutoff": "2099-01-05T18:00:00Z",
+            "evidenceObservedAt": "2026-12-16T01:58:18.962Z",
+            "providerModel": null,
+            "usage": null,
+            "executionMs": null,
+            "providerConfidence": null,
+            "probabilities": null,
+            "chosenProbability": null,
+            "dropReason": null,
+            "quotedAlternatives": [],
+            "evidenceHash": "8739297b",
+            "inputHash": "eb313420"
+          },
+          {
+            "id": "tie-game:TieHome:total",
+            "eventId": "tie-game",
+            "market": "total",
+            "matchup": "TieAway @ TieHome",
+            "team": "TieHome",
+            "opponent": "TieAway",
+            "player": null,
+            "kickoff": "2099-01-05T18:00:00Z",
+            "relevance": null,
+            "sport": "americanfootball_nfl",
+            "league": null,
+            "provider": "tail-jev",
+            "promptVersion": "2",
+            "gates": {
+              "rerankMin": 0.6,
+              "topK": 8,
+              "verifyMin": 0.8
+            },
+            "quoteAt": "2026-12-13T12:00:00.000Z",
+            "quoteState": "cached",
+            "evidenceCutoff": "2099-01-05T18:00:00Z",
+            "evidenceObservedAt": "2026-12-16T01:58:18.962Z",
+            "quotedAlternatives": [],
+            "side": null,
+            "point": null,
+            "book": null,
+            "americanPrice": null,
+            "implied": null,
+            "action": "no-line",
+            "actionLabel": "No line",
+            "slip": "Pass",
+            "comment": "No book posted a total.",
+            "verdict": null,
+            "confidence": null,
+            "eligibility": "No book posted a total.",
+            "warning": "No posted total.",
+            "providerModel": null,
+            "usage": null,
+            "executionMs": null,
+            "providerConfidence": null,
+            "probabilities": null,
+            "chosenProbability": null,
+            "dropReason": null,
+            "evidenceHash": "8739297b",
+            "inputHash": "eb313420"
+          },
+          {
+            "id": "tie-game:TieAway",
+            "eventId": "tie-game",
+            "market": "moneyline",
+            "marketKey": null,
+            "matchup": "TieAway @ TieHome",
+            "team": "TieAway",
+            "opponent": "TieHome",
+            "player": null,
+            "side": null,
+            "point": null,
+            "kickoff": "2099-01-05T18:00:00Z",
+            "book": "FanDuel",
+            "americanPrice": -150,
+            "implied": 0.6,
+            "action": "pass",
+            "actionLabel": "Pass 0.90",
+            "slip": "Pass",
+            "comment": "Price is -150 at FanDuel. 1-0, off a bye, at the TieHome (1-0, off a bye). No significant injuries on either report. Verify says the brief does not establish the win at 0.90. Left out.",
+            "relevance": 0.95,
+            "verdict": "unsupported",
+            "confidence": 0.9,
+            "eligibility": "Verify says the brief does not establish the win at 0.90.",
+            "warning": null,
+            "sport": "americanfootball_nfl",
+            "league": null,
+            "provider": "tail-jev",
+            "promptVersion": "2",
+            "gates": {
+              "rerankMin": 0.6,
+              "topK": 8,
+              "verifyMin": 0.8
+            },
+            "quoteAt": "2026-12-13T12:00:00.000Z",
+            "quoteState": "cached",
+            "evidenceCutoff": "2099-01-05T18:00:00Z",
+            "evidenceObservedAt": "2026-12-16T01:58:18.962Z",
+            "providerModel": null,
+            "usage": null,
+            "executionMs": 4,
+            "providerConfidence": null,
+            "probabilities": {
+              "supported": 0.05,
+              "contradicted": 0.05,
+              "unsupported": 0.9
+            },
+            "chosenProbability": 0.9,
+            "dropReason": null,
+            "quotedAlternatives": [
+              {
+                "market": "moneyline",
+                "side": "TieAway",
+                "book": "FanDuel",
+                "americanPrice": -150,
+                "point": null
+              }
+            ],
+            "evidenceHash": "8739297b",
+            "inputHash": "b6d353e6"
+          },
+          {
+            "id": "tie-game:TieAway:spread",
+            "eventId": "tie-game",
+            "market": "spread",
+            "matchup": "TieAway @ TieHome",
+            "team": "TieAway",
+            "opponent": "TieHome",
+            "player": null,
+            "side": null,
+            "point": null,
+            "kickoff": "2099-01-05T18:00:00Z",
+            "book": null,
+            "americanPrice": null,
+            "implied": null,
+            "action": "no-line",
+            "actionLabel": "No line",
+            "slip": "Pass",
+            "comment": "No book posted a spread.",
+            "relevance": null,
+            "verdict": null,
+            "confidence": null,
+            "eligibility": "No book posted a spread.",
+            "warning": "No posted spread.",
+            "sport": "americanfootball_nfl",
+            "league": null,
+            "provider": "tail-jev",
+            "promptVersion": "2",
+            "gates": {
+              "rerankMin": 0.6,
+              "topK": 8,
+              "verifyMin": 0.8
+            },
+            "quoteAt": "2026-12-13T12:00:00.000Z",
+            "quoteState": "cached",
+            "evidenceCutoff": "2099-01-05T18:00:00Z",
+            "evidenceObservedAt": "2026-12-16T01:58:18.962Z",
+            "providerModel": null,
+            "usage": null,
+            "executionMs": null,
+            "providerConfidence": null,
+            "probabilities": null,
+            "chosenProbability": null,
+            "dropReason": null,
+            "quotedAlternatives": [],
+            "evidenceHash": "8739297b",
+            "inputHash": "eb313420"
+          },
+          {
+            "id": "tie-game:TieAway:total",
+            "eventId": "tie-game",
+            "market": "total",
+            "matchup": "TieAway @ TieHome",
+            "team": "TieAway",
+            "opponent": "TieHome",
+            "player": null,
+            "kickoff": "2099-01-05T18:00:00Z",
+            "relevance": null,
+            "sport": "americanfootball_nfl",
+            "league": null,
+            "provider": "tail-jev",
+            "promptVersion": "2",
+            "gates": {
+              "rerankMin": 0.6,
+              "topK": 8,
+              "verifyMin": 0.8
+            },
+            "quoteAt": "2026-12-13T12:00:00.000Z",
+            "quoteState": "cached",
+            "evidenceCutoff": "2099-01-05T18:00:00Z",
+            "evidenceObservedAt": "2026-12-16T01:58:18.962Z",
+            "quotedAlternatives": [],
+            "side": null,
+            "point": null,
+            "book": null,
+            "americanPrice": null,
+            "implied": null,
+            "action": "no-line",
+            "actionLabel": "No line",
+            "slip": "Pass",
+            "comment": "No book posted a total.",
+            "verdict": null,
+            "confidence": null,
+            "eligibility": "No book posted a total.",
+            "warning": "No posted total.",
+            "providerModel": null,
+            "usage": null,
+            "executionMs": null,
+            "providerConfidence": null,
+            "probabilities": null,
+            "chosenProbability": null,
+            "dropReason": null,
+            "evidenceHash": "8739297b",
+            "inputHash": "eb313420"
+          }
+        ]
+      }
+    },
+    {
+      "name": "boundary",
+      "oddsKey": "americanfootball_nfl",
+      "unit": "points",
+      "query": "Which NFL team is very likely to win this game?",
+      "threeWay": false,
+      "outright": false,
+      "shortNames": false,
+      "profile": null,
+      "propsNote": "No props.",
+      "sourceName": "the-odds-api",
+      "savedAt": "2026-12-13T12:00:00.000Z",
+      "oddsBody": [
+        {
+          "id": "edge-near",
+          "commence_time": "2099-01-05T18:00:00Z",
+          "home_team": "NearHome",
+          "away_team": "NearAway",
+          "bookmakers": [
+            {
+              "key": "fanduel",
+              "markets": [
+                {
+                  "key": "h2h",
+                  "outcomes": [
+                    {
+                      "name": "NearHome",
+                      "price": -149.9
+                    },
+                    {
+                      "name": "NearAway",
+                      "price": 150
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "edge-ok",
+          "commence_time": "2099-01-05T18:00:00Z",
+          "home_team": "EdgeHome",
+          "away_team": "EdgeAway",
+          "bookmakers": [
+            {
+              "key": "fanduel",
+              "markets": [
+                {
+                  "key": "h2h",
+                  "outcomes": [
+                    {
+                      "name": "EdgeHome",
+                      "price": -150
+                    },
+                    {
+                      "name": "EdgeAway",
+                      "price": 150
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "relevanceByTeam": {},
+      "verifyRules": [],
+      "defaultVerify": {
+        "choice": "supported",
+        "probabilities": {
+          "supported": 0.85,
+          "contradicted": 0.05,
+          "unsupported": 0.1
+        }
+      },
+      "window": {
+        "from": "2099-01-05T05:00:00Z",
+        "to": "2099-01-06T05:00:00Z",
+        "label": "boundary golden"
+      },
+      "expected": {
+        "title": "boundary golden: 1 upcoming game with a favorite at 60% or better.",
+        "groups": [
+          [
+            [
+              "EdgeHome",
+              "Mon Jan 5, 1:00 PM",
+              "-150",
+              "60.0%",
+              "Take 0.85",
+              "Take EdgeHome -150",
+              "Price is -150 at FanDuel. 1-0, off a bye, hosting the EdgeAway (1-0, off a bye). No significant injuries on either report. Verify says the brief supports the win at 0.85, which clears 0.80. Eligible for a parlay."
+            ],
+            [
+              "  Spread",
+              "Mon Jan 5, 1:00 PM",
+              "n/a",
+              "n/a",
+              "No line",
+              "Pass",
+              "No book posted a spread."
+            ],
+            [
+              "  Over/Under",
+              "Mon Jan 5, 1:00 PM",
+              "n/a",
+              "n/a",
+              "No line",
+              "Pass",
+              "No book posted a total."
+            ]
+          ]
+        ],
+        "note": "No parlay. A ticket needs two legs the brief supports at 0.80 or better. Only the EdgeHome cleared 0.80. Game prices are from the odds cache, saved Sun, Dec 13, 7:00 AM Eastern. These lines were saved from The Odds API. A run without that source reads the books.",
+        "ticketGroups": [],
+        "tickets": [],
+        "decisions": [
+          {
+            "id": "edge-ok:EdgeHome",
+            "eventId": "edge-ok",
+            "market": "moneyline",
+            "marketKey": null,
+            "matchup": "EdgeAway @ EdgeHome",
+            "team": "EdgeHome",
+            "opponent": "EdgeAway",
+            "player": null,
+            "side": null,
+            "point": null,
+            "kickoff": "2099-01-05T18:00:00Z",
+            "book": "FanDuel",
+            "americanPrice": -150,
+            "implied": 0.6,
+            "action": "take",
+            "actionLabel": "Take 0.85",
+            "slip": "Take EdgeHome -150",
+            "comment": "Price is -150 at FanDuel. 1-0, off a bye, hosting the EdgeAway (1-0, off a bye). No significant injuries on either report. Verify says the brief supports the win at 0.85, which clears 0.80. Eligible for a parlay.",
+            "relevance": 0.95,
+            "verdict": "supported",
+            "confidence": 0.85,
+            "eligibility": "Verify supports the win at 0.85, which clears 0.80.",
+            "warning": null,
+            "sport": "americanfootball_nfl",
+            "league": null,
+            "provider": "tail-jev",
+            "promptVersion": "2",
+            "gates": {
+              "rerankMin": 0.6,
+              "topK": 8,
+              "verifyMin": 0.8
+            },
+            "quoteAt": "2026-12-13T12:00:00.000Z",
+            "quoteState": "cached",
+            "evidenceCutoff": "2099-01-05T18:00:00Z",
+            "evidenceObservedAt": "2026-12-16T01:58:18.976Z",
+            "providerModel": null,
+            "usage": null,
+            "executionMs": 2,
+            "providerConfidence": null,
+            "probabilities": {
+              "supported": 0.85,
+              "contradicted": 0.05,
+              "unsupported": 0.1
+            },
+            "chosenProbability": 0.85,
+            "dropReason": null,
+            "quotedAlternatives": [
+              {
+                "market": "moneyline",
+                "side": "EdgeHome",
+                "book": "FanDuel",
+                "americanPrice": -150,
+                "point": null
+              }
+            ],
+            "evidenceHash": "8739297b",
+            "inputHash": "f90478f2"
+          },
+          {
+            "id": "edge-ok:EdgeHome:spread",
+            "eventId": "edge-ok",
+            "market": "spread",
+            "matchup": "EdgeAway @ EdgeHome",
+            "team": "EdgeHome",
+            "opponent": "EdgeAway",
+            "player": null,
+            "side": null,
+            "point": null,
+            "kickoff": "2099-01-05T18:00:00Z",
+            "book": null,
+            "americanPrice": null,
+            "implied": null,
+            "action": "no-line",
+            "actionLabel": "No line",
+            "slip": "Pass",
+            "comment": "No book posted a spread.",
+            "relevance": null,
+            "verdict": null,
+            "confidence": null,
+            "eligibility": "No book posted a spread.",
+            "warning": "No posted spread.",
+            "sport": "americanfootball_nfl",
+            "league": null,
+            "provider": "tail-jev",
+            "promptVersion": "2",
+            "gates": {
+              "rerankMin": 0.6,
+              "topK": 8,
+              "verifyMin": 0.8
+            },
+            "quoteAt": "2026-12-13T12:00:00.000Z",
+            "quoteState": "cached",
+            "evidenceCutoff": "2099-01-05T18:00:00Z",
+            "evidenceObservedAt": "2026-12-16T01:58:18.976Z",
+            "providerModel": null,
+            "usage": null,
+            "executionMs": null,
+            "providerConfidence": null,
+            "probabilities": null,
+            "chosenProbability": null,
+            "dropReason": null,
+            "quotedAlternatives": [],
+            "evidenceHash": "8739297b",
+            "inputHash": "eb313420"
+          },
+          {
+            "id": "edge-ok:EdgeHome:total",
+            "eventId": "edge-ok",
+            "market": "total",
+            "matchup": "EdgeAway @ EdgeHome",
+            "team": "EdgeHome",
+            "opponent": "EdgeAway",
+            "player": null,
+            "kickoff": "2099-01-05T18:00:00Z",
+            "relevance": null,
+            "sport": "americanfootball_nfl",
+            "league": null,
+            "provider": "tail-jev",
+            "promptVersion": "2",
+            "gates": {
+              "rerankMin": 0.6,
+              "topK": 8,
+              "verifyMin": 0.8
+            },
+            "quoteAt": "2026-12-13T12:00:00.000Z",
+            "quoteState": "cached",
+            "evidenceCutoff": "2099-01-05T18:00:00Z",
+            "evidenceObservedAt": "2026-12-16T01:58:18.976Z",
+            "quotedAlternatives": [],
+            "side": null,
+            "point": null,
+            "book": null,
+            "americanPrice": null,
+            "implied": null,
+            "action": "no-line",
+            "actionLabel": "No line",
+            "slip": "Pass",
+            "comment": "No book posted a total.",
+            "verdict": null,
+            "confidence": null,
+            "eligibility": "No book posted a total.",
+            "warning": "No posted total.",
+            "providerModel": null,
+            "usage": null,
+            "executionMs": null,
+            "providerConfidence": null,
+            "probabilities": null,
+            "chosenProbability": null,
+            "dropReason": null,
+            "evidenceHash": "8739297b",
+            "inputHash": "eb313420"
+          }
+        ]
+      }
+    }
+  ]
+}
