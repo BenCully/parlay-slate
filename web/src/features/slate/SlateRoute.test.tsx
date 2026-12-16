@@ -422,13 +422,14 @@ describe('SlateRoute', () => {
     expect(await screen.findByText('La Liga has nothing on Props.')).toBeTruthy();
   });
 
-  it('lets url sport and league beat the stored view, with view inherited per field', async () => {
+  it('lets url sport and league beat the stored view from another sport', async () => {
     localStorage.setItem('parlay-slate-view', JSON.stringify({ runId, sport: 'Football', league: 'NFL', view: 'props' }));
     api.slate.mockResolvedValue(twoBoardSlate());
     renderRouteAt(`?sport=Soccer&league=${encodeURIComponent('La Liga')}`);
     expect(await screen.findByRole('heading', { level: 1, name: /Soccer · La Liga/ })).toBeTruthy();
-    // The URL carries no view, so the stored view fills that field.
-    expect(await screen.findByText('La Liga has nothing on Props.')).toBeTruthy();
+    // The stored view belongs to Football, so the linked Soccer board opens
+    // on Games instead of inheriting Props across sports.
+    expect(await screen.findByText('1 shown')).toBeTruthy();
   });
 
   it('keeps the landed sport when clicking a league tab, then a view tab', async () => {

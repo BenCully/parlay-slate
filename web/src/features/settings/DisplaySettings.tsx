@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import type { CapabilitiesDto } from '../../../../shared/contracts.js';
 import type { MotionSetting, ResolvedMotion } from '../../motion/preferences';
 import { useMotion } from '../../motion/preferences';
 import { fadeRise } from '../../motion/animate';
@@ -14,14 +13,8 @@ import { clearTimeSetting, readTimeSetting, savedClock, viewerTimeZone, writeTim
 import { useDisplayPrefs, type Density, type TransparencySetting } from './display-prefs';
 import styles from './settings.module.css';
 
-/** Bootstrap diagnostics lift. The shared contract type may lag this, so read it through an intersection. */
-type Diagnostics = {
-  dataRootName?: string | null;
-  oddsCacheNewestAt?: string | null;
-  espnCacheNewestAt?: string | null;
-};
-
-type CapsWithDiagnostics = CapabilitiesDto & { diagnostics?: Diagnostics };
+// Diagnostics ride the shared CapabilitiesDto contract (optional field);
+// read them straight off the bootstrap payload.
 
 function MotionPreview({ resolved, paused }: { resolved: ResolvedMotion; paused: boolean }) {
   const previewRef = useRef<HTMLDivElement | null>(null);
@@ -59,7 +52,7 @@ export function SettingsPage() {
   if (boot.isPending) return <Skeleton variant="form" label="Loading status." />;
   if (boot.isError || !boot.data) return <StateView kind="error" title="The API is disconnected." body="Start it with npm run dev:web or npm run web." action={<Button variant="ghost" onClick={() => void boot.refetch()}>Try again</Button>} />;
 
-  const caps = boot.data as CapsWithDiagnostics;
+  const caps = boot.data;
   const diagnostics = caps.diagnostics;
   const clockZone = zone === 'local' ? viewerTimeZone() : 'America/New_York';
   const storageValue = diagnostics?.dataRootName ? `${caps.storage} · ${diagnostics.dataRootName}` : caps.storage;

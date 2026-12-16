@@ -73,9 +73,15 @@ export function resolveSelection(
   }
   league ??= sport?.leagues[0];
   const viewParam = params.get('view');
+  // The stored view fills the view field only for the sport it was stored
+  // on, like the stored league above. A ?sport= link to a different sport
+  // opens on Games instead of inheriting whatever view this browser last
+  // left that other sport on; a same-sport link keeps the stored view.
   const view = viewParam === 'props' || viewParam === 'tickets' || viewParam === 'games'
     ? viewParam
-    : stored?.view ?? 'games';
+    : stored && storedSport === sport
+      ? stored.view
+      : 'games';
   return { label, league: league?.label ?? '', view };
 }
 

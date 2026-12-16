@@ -345,7 +345,9 @@ describe('slate filters', () => {
     expect(marketLine({ ...row, market: 'total', side: 'Over', point: 51.5 })).toBe('total Over 51.5');
   });
 
-  it('filters a large board without asking for a new run', async () => {
+  // 480 rendered rows plus userEvent typing exceed the 5s default on slower
+  // CI runners; the memoization in SlateView/DecisionList keeps this bounded.
+  it('filters a large board without asking for a new run', { timeout: 20_000 }, async () => {
     const user = userEvent.setup();
     let queries = 0;
     render(

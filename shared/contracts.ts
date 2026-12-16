@@ -398,7 +398,10 @@ export const CompareSchema = Type.Object({
       Type.Literal('incomparable'),
     ]),
     note: Type.String({ maxLength: 400 }),
-    agreed: Type.Boolean(),
+    // Optional on the wire: every server emits it (compare-rows derives it
+    // from the same join as agreementOf), but an older cached response must
+    // not fail the seal. The client treats a missing flag as not agreed.
+    agreed: Type.Optional(Type.Boolean()),
     left: nul(Type.Object({
       label: Type.String({ maxLength: 240 }),
       action: nul(Type.String({ maxLength: 40 })),

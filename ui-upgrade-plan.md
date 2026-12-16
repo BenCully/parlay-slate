@@ -1,6 +1,6 @@
 # UI upgrade plan — the next level for the browser app
 
-Status: **Implementing on `ui-upgrade-plan`** (worktree `parlay-slate-ui-upgrade`).
+Status: **Implemented on `ui-upgrade-plan`** (PR #36; slices 0–19 landed, with the deferrals in Appendix C still open for a post-merge session).
 Slices 0, 0b, 0c, 4–19 landed and pushed 2026-12-15/16; slices 1 (tokens
 migration), 2 (formal primitives), 18 (command palette), and 20 (hardening)
 deferred to a post-merge session — see Appendix C notes. Written 2026-12-15 from a code audit of

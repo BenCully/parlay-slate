@@ -108,6 +108,15 @@ describe('slate url params', () => {
     // A sport param wins its field; the stored league does not cross sports.
     expect(resolveSelection(new URLSearchParams('sport=Football'), twoLeagues, stored, smart))
       .toEqual({ label: 'Football', league: 'NFL', view: 'games' });
+    // The stored view follows its sport: a link to a different sport opens
+    // on Games, while a same-sport link (or a bare landing) keeps it.
+    const storedProps = { ...stored, view: 'props' as const };
+    expect(resolveSelection(new URLSearchParams('sport=Football'), twoLeagues, storedProps, smart))
+      .toEqual({ label: 'Football', league: 'NFL', view: 'games' });
+    expect(resolveSelection(new URLSearchParams('sport=Soccer'), twoLeagues, storedProps, smart))
+      .toEqual({ label: 'Soccer', league: 'Premier League', view: 'props' });
+    expect(resolveSelection(new URLSearchParams(''), twoLeagues, storedProps, smart))
+      .toEqual({ label: 'Soccer', league: 'Premier League', view: 'props' });
   });
 
   it('clears an invalid league and view already in the url', () => {

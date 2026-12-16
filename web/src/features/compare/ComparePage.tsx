@@ -22,7 +22,9 @@ type CompareSideData = NonNullable<CompareRow['left']>;
 type ChipId = 'all' | 'agree' | Exclude<CompareRow['state'], 'comparable'>;
 
 function rowAgreed(row: CompareRow): boolean {
-  return row.agreed;
+  // The server always sends `agreed` (derived from the agreementOf join);
+  // an older cached response without it reads as not agreed, never guessed.
+  return row.agreed === true;
 }
 
 function rowPriority(row: CompareRow): number {

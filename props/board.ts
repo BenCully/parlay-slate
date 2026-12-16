@@ -775,8 +775,9 @@ async function finishBoard(
     availability: rows.length ? 'ready' as const : 'empty' as const,
     note: [...new Set([profile.note, ...extra].filter(Boolean))].join(' '),
     ...(coverage ? { sourceCoverage: coverage } : {}),
-    ...(quote?.oddsAt ? { oddsAt: quote.oddsAt } : {}),
-    ...(quote ? { cached: quote.cached } : {}),
+    // Both fields ride together: a cached/live claim with no read timestamp
+    // behind it (every quoted read missing its time) is not recorded at all.
+    ...(quote?.oddsAt ? { oddsAt: quote.oddsAt, cached: quote.cached } : {}),
   };
 }
 

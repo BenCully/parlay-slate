@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { LessonDto } from '../../../../shared/review-contracts.js';
 import { Button } from '../../components/Button';
@@ -34,6 +34,12 @@ export function LessonCard({
   const [holdout, setHoldout] = useState('');
   const [status, setStatus] = useState<LessonDto['status']>(lesson.status);
   const [appliedRef, setAppliedRef] = useState(lesson.appliedRef ?? '');
+  // A refetch after Save/Validate brings the server's status back through
+  // props; without this the select keeps showing (and re-saving) the old one.
+  useEffect(() => {
+    setStatus(lesson.status);
+    setAppliedRef(lesson.appliedRef ?? '');
+  }, [lesson.lessonId, lesson.status, lesson.appliedRef]);
   const scope = scopeText(lesson.scope);
   const validation = lesson.validation ?? null;
   return (

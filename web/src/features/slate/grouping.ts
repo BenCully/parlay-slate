@@ -82,7 +82,10 @@ function marketRank(row: RowDto): number {
 /**
  * Orders groups by the moneyline row's metric, else the first row's.
  * Kickoff ascends; the rest descend. Null keys stay last in input order,
- * which keeps legacy singletons in board order under every sort.
+ * which keeps legacy singletons in board order under every sort. Legacy
+ * rows carry no structured kickoff/metric to sort by, so on a mixed board
+ * they always trail the structured groups, even under kickoff order; this
+ * is pinned by grouping.test.ts ("keeps legacy singletons last").
  */
 export function sortGroups(groups: readonly SlateGroup[], sort: GroupSort = 'kickoff'): SlateGroup[] {
   return groups

@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { BoardDto, RowDto, SlateDto } from '../../../shared/contracts.js';
 import { Badge, type BadgeTone } from '../components/Badge';
 import { Button } from '../components/Button';
@@ -16,7 +16,7 @@ import { DecisionDetail, DecisionHeadMeta, DecisionTitle } from './slate/Decisio
 import { DecisionList } from './slate/DecisionList';
 import { loadLeague } from './slate/crests';
 import { GROUP_SORTS, MARKET_FACETS, groupRows, sortGroups, type GroupSort } from './slate/grouping';
-import { groupPropRows, partitionPropGroups, propPlaceholderStats } from './slate/props-grouping';
+import { groupPropRows, partitionPropGroups, propStatsFromGroups } from './slate/props-grouping';
 import { splitWarnings } from './slate/notices';
 import { sportChoices } from './slate/params';
 import { TicketPanel } from './slate/TicketPanel';
@@ -24,6 +24,10 @@ import styles from './slate/slate.module.css';
 import { useMinWidth } from './slate/use-min-width';
 
 const CRITICAL_STATUS = new Set(['partial', 'failed', 'cancelled', 'interrupted']);
+
+// Stable empty rows so memoized derivations keyed on boardRows do not bust
+// on every render of a board-less view.
+const EMPTY_ROWS: RowDto[] = [];
 
 export function SlateView({
   slate,
@@ -79,50 +83,67 @@ export function SlateView({
   // Placeholder collapse on Props. Local only; reset on a board change below.
   const [placeholdersOpen, setPlaceholdersOpen] = useState(false);
   const board = view === 'props' ? selectedLeague?.props : view === 'tickets' ? null : selectedLeague?.games;
-  const boardRows = board?.rows ?? [];
+  const boardRows = board?.rows ?? EMPTY_ROWS;
   const onGames = view === 'games';
   const onProps = view === 'props';
   const marketFacet = onGames && (MARKET_FACETS as readonly string[]).includes(market) ? market : '';
   // Prop markets are whatever this board priced, in first-appearance order.
   // A URL value naming none of them behaves like an unknown games facet:
   // it sanitizes to no facet, filters nothing, and is not an active filter.
-  const propMarketOptions: { key: string; label: string }[] = [];
-  if (onProps) {
-    for (const row of boardRows) {
-      const key = marketKeyOf(row);
-      if (!key || propMarketOptions.some((option) => option.key === key)) continue;
-      propMarketOptions.push({ key, label: propMarketName(row) ?? key });
+  const propMarketOptions = useMemo(() => {
+    const options: { key: string; label: string }[] = [];
+    if (onProps) {
+      for (const row of boardRows) {
+        const key = marketKeyOf(row);
+        if (!key || options.some((option) => option.key === key)) continue;
+        options.push({ key, label: propMarketName(row) ?? key });
+      }
     }
-  }
+    return options;
+  }, [onProps, boardRows]);
   const propMarketFacet = onProps && propMarketOptions.some((option) => option.key === propMarket) ? propMarket : '';
-  const queried = boardRows.filter((row) => matchesQuery(row, query) && matchesAction(row, action));
-  const gamesRows = marketFacet
-    ? queried.filter((row) => !row.legacy && row.market === marketFacet)
-    : queried;
-  const rows = propMarketFacet
-    ? gamesRows.filter((row) => marketKeyOf(row) === propMarketFacet)
-    : gamesRows;
   const sortKey: GroupSort = (GROUP_SORTS as readonly string[]).includes(sort) ? (sort as GroupSort) : 'kickoff';
   const filterActive = query.trim() !== '' || action !== '' || marketFacet !== '' || propMarketFacet !== '';
   const filtered = filterActive;
+  const rows = useMemo(() => {
+    const queried = boardRows.filter((row) => matchesQuery(row, query) && matchesAction(row, action));
+    const gamesRows = marketFacet
+      ? queried.filter((row) => !row.legacy && row.market === marketFacet)
+      : queried;
+    return propMarketFacet
+      ? gamesRows.filter((row) => marketKeyOf(row) === propMarketFacet)
+      : gamesRows;
+  }, [boardRows, query, action, marketFacet, propMarketFacet]);
   // Placeholder collapse (props only): zero-priced team blocks hide when the
-  // board is mostly placeholders. Any filter lifts it; sort does not.
-  const propStats = onProps ? propPlaceholderStats(boardRows) : null;
+  // board is mostly placeholders. Any filter lifts it; sort does not. The
+  // board's own grouping is built once and shared by the stats and (while no
+  // filter is on) the display rows, instead of regrouping on every render.
+  const boardPropGroups = useMemo(() => (onProps ? groupPropRows(boardRows) : undefined), [onProps, boardRows]);
+  const propStats = useMemo(
+    () => (onProps && boardPropGroups ? propStatsFromGroups(boardRows, boardPropGroups) : null),
+    [onProps, boardRows, boardPropGroups],
+  );
   const propTotal = propStats ? propStats.priced + propStats.missing : 0;
   const collapseTrigger = Boolean(
     propStats && propStats.missing > 0 && (propStats.priced === 0 || (propTotal > 0 && propStats.missing / propTotal >= 0.5)),
   );
   // Partition before sorting so a partly hidden game's sort key comes from
   // its priced block, not from a placeholder first block (null metric).
-  const groupedProps = onProps ? groupPropRows(rows) : undefined;
-  const partitionedProps = onProps ? partitionPropGroups(groupedProps ?? []) : null;
+  const groupedProps = useMemo(() => {
+    if (!onProps) return undefined;
+    return filterActive ? groupPropRows(rows) : boardPropGroups;
+  }, [onProps, filterActive, rows, boardPropGroups]);
+  const partitionedProps = useMemo(
+    () => (onProps ? partitionPropGroups(groupedProps ?? []) : null),
+    [onProps, groupedProps],
+  );
   const hiddenPlaceholderRows = partitionedProps?.hiddenRows ?? 0;
   const collapseActive = collapseTrigger && !filterActive && !placeholdersOpen && hiddenPlaceholderRows > 0;
-  const groups = onGames
-    ? sortGroups(groupRows(rows, sport || selectedSport?.label || ''), sortKey)
-    : onProps
-      ? sortGroups(collapseActive && partitionedProps ? partitionedProps.groups : (groupedProps ?? []), sortKey)
-      : undefined;
+  const groups = useMemo(() => {
+    if (onGames) return sortGroups(groupRows(rows, sport || selectedSport?.label || ''), sortKey);
+    if (onProps) return sortGroups(collapseActive && partitionedProps ? partitionedProps.groups : (groupedProps ?? []), sortKey);
+    return undefined;
+  }, [onGames, onProps, rows, sortKey, sport, selectedSport?.label, collapseActive, partitionedProps, groupedProps]);
   const visibleCount = groups ? groups.reduce((count, group) => count + group.rows.length, 0) : rows.length;
   const showPlaceholderHead = onProps && collapseTrigger && !filterActive && hiddenPlaceholderRows > 0;
   const placeholderHeadText = !propStats
@@ -166,6 +187,10 @@ export function SlateView({
     const trigger = triggerRef.current;
     setSelectedId(null);
     trigger?.focus();
+  }, []);
+  const openRow = useCallback((row: RowDto, trigger: HTMLButtonElement) => {
+    triggerRef.current = trigger;
+    setSelectedId(row.id);
   }, []);
 
   // `/` moves focus to search from anywhere that is not a field. j, k, the arrows, Home, and End
@@ -458,10 +483,7 @@ export function SlateView({
               league={selectedLeague?.label ?? ''}
               sport={sport}
               query={query}
-              onOpen={(row, trigger) => {
-                triggerRef.current = trigger;
-                setSelectedId(row.id);
-              }}
+              onOpen={openRow}
             />
           </>
         ) : null}

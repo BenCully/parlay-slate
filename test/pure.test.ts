@@ -2605,6 +2605,32 @@ test('a replay narrows a multi-day save to the requested day window', async () =
   }
 });
 
+test('a replay with a null saved body is corrupt, not a miss', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-odds-`);
+  const previousDir = process.env.ODDS_CACHE_DIR;
+  const previousSource = process.env.ODDS_SOURCE;
+  const previousCache = process.env.ODDS_CACHE;
+  process.env.ODDS_CACHE_DIR = dir;
+  process.env.ODDS_CACHE = '1';
+  process.env.ODDS_SOURCE = 'the-odds-api';
+  setOddsReplay(null);
+  try {
+    const askUrl = 'https://api.the-odds-api.com/v4/sports/icehockey_nhl/odds?apiKey=secret&regions=us&markets=h2h,spreads,totals&oddsFormat=american&commenceTimeFrom=2026-11-15T05:00:00Z&commenceTimeTo=2026-11-16T05:00:00Z';
+    await writeOdds(dir, askUrl, '2026-11-15T15:00:00.000Z', null);
+    setOddsReplay('2026-11-15');
+    await assert.rejects(oddsGet(askUrl), /saved odds cache is corrupt/);
+  } finally {
+    setOddsReplay(null);
+    if (previousDir == null) delete process.env.ODDS_CACHE_DIR;
+    else process.env.ODDS_CACHE_DIR = previousDir;
+    if (previousSource == null) delete process.env.ODDS_SOURCE;
+    else process.env.ODDS_SOURCE = previousSource;
+    if (previousCache == null) delete process.env.ODDS_CACHE;
+    else process.env.ODDS_CACHE = previousCache;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('a replay skips a newer save that filters out and uses the older in-window one', async () => {
   const dir = await mkdtemp(`${tmpdir()}/parlay-odds-`);
   const previousDir = process.env.ODDS_CACHE_DIR;

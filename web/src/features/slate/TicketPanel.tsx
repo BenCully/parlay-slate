@@ -33,6 +33,11 @@ export function TicketPanel({
 }) {
   useCrestVersion();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // A search filter can hide the selected ticket; drop the stale id instead
+  // of resurrecting it when the filter clears.
+  useEffect(() => {
+    if (selectedId != null && !tickets.some((ticket) => ticket.id === selectedId)) setSelectedId(null);
+  }, [selectedId, tickets]);
   const selected = tickets.find((ticket) => ticket.id === selectedId) ?? tickets[0] ?? null;
   const cardRef = useRef<HTMLElement>(null);
   const { resolved, paused } = useMotion();

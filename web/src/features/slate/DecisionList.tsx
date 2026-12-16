@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, type ReactNode } from 'react';
+import { Fragment, memo, useEffect, useRef, type ReactNode } from 'react';
 import type { RowDto } from '../../../../shared/contracts.js';
 import { Badge, type BadgeTone } from '../../components/Badge';
 import { MOTION, staggerIn } from '../../motion/animate';
@@ -41,7 +41,7 @@ export function DecisionList({
   query: string;
   onOpen: (row: RowDto, trigger: HTMLButtonElement) => void;
 }) {
-  useCrestVersion();
+  const crestVersion = useCrestVersion();
   const ref = useRef<HTMLElement>(null);
   const { resolved, paused } = useMotion();
   useEffect(() => {
@@ -89,6 +89,7 @@ export function DecisionList({
                   sport={sport}
                   query={query}
                   onOpen={onOpen}
+                  crestVersion={crestVersion}
                 />,
               );
             }
@@ -122,13 +123,17 @@ export function DecisionList({
               sport={sport}
               query={query}
               onOpen={onOpen}
+              crestVersion={crestVersion}
             />
           ))}
     </section>
   );
 }
 
-function DecisionRow({
+// Memoized so a board with hundreds of rows does not re-render every row on
+// each keystroke or crest load. crestVersion is a prop (not just the hook in
+// the parent) so a league crest arriving still re-renders the rows once.
+const DecisionRow = memo(function DecisionRow({
   row,
   grouped,
   propsMode = false,
@@ -146,6 +151,7 @@ function DecisionRow({
   sport: string;
   query: string;
   onOpen: (row: RowDto, trigger: HTMLButtonElement) => void;
+  crestVersion: number;
 }) {
   const tone = TONE[actionClass(row.legacy ? row.decisionText : row.action)] ?? 'pass';
   const groupedStructured = grouped && !row.legacy;
@@ -196,7 +202,7 @@ function DecisionRow({
       </span>
     </button>
   );
-}
+});
 
 /**
  * Matchup header over a group: crest pair, matchup or race name, kickoff. A

@@ -410,7 +410,10 @@ async function readAll(): Promise<CacheRecord[]> {
     } catch {
       continue;
     }
-    if (!record?.request || record.body == null || !Number.isFinite(Date.parse(record.savedAt ?? ''))) continue;
+    // A null body stays in the catalog on purpose: dropping it here made a
+    // corrupt save indistinguishable from a missing one on replay. Readers
+    // that count games already treat a non-array body as zero.
+    if (!record?.request || !Number.isFinite(Date.parse(record.savedAt ?? ''))) continue;
     records.push(record);
   }
   return records;
@@ -443,12 +446,15 @@ async function readReplay(request: string, source: string): Promise<CacheRecord 
   if (chosen) return chosen;
   if (!newest || !Array.isArray(newest.body)) {
     // A non-array body with no readable kickoff never reached the window
-    // check, so it stays for the corrupt-cache error. A valid prop event
-    // filtered out by a window is a miss: props carry no window params.
-    if (newest && newest.body && typeof newest.body === 'object') {
-      const kickoff = (newest.body as { commence_time?: unknown }).commence_time;
-      if (typeof kickoff !== 'string' || !Number.isFinite(Date.parse(kickoff))) return newest;
-    }
+    // check, so it stays for the corrupt-cache error. That includes null and
+    // other scalar bodies, which familyBody cannot window-filter either. A
+    // valid prop event filtered out by a window is a miss instead: props
+    // carry no window params, so only a readable kickoff proves the save was
+    // well-formed.
+    if (!newest) return null;
+    if (newest.body == null || typeof newest.body !== 'object') return newest;
+    const kickoff = (newest.body as { commence_time?: unknown }).commence_time;
+    if (typeof kickoff !== 'string' || !Number.isFinite(Date.parse(kickoff))) return newest;
     return null;
   }
   return { ...newest, body: [] };

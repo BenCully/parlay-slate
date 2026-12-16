@@ -77,7 +77,9 @@ export function PostmortemPanel({
         <div>
           <label className={styles.field}>Rating
             <select aria-label="Rating" value={rating} onChange={(event) => setRating(event.target.value)}>
-              <option value="">Rating</option>
+              {/* No empty option once a rating exists: the PATCH cannot clear
+                  it (the server COALESCEs), so offering one would lie. */}
+              {latest.humanRating == null ? <option value="">Rating</option> : null}
               {[1, 2, 3, 4, 5].map((value) => <option key={value} value={value}>{value}</option>)}
             </select>
           </label>

@@ -109,6 +109,11 @@ export type PropPlaceholderStats = {
  * never placeholders) and never name a missing team.
  */
 export function propPlaceholderStats(rows: readonly RowDto[]): PropPlaceholderStats {
+  return propStatsFromGroups(rows, groupPropRows(rows));
+}
+
+/** The same counts, taken from groups the caller already built for the same rows. */
+export function propStatsFromGroups(rows: readonly RowDto[], groups: readonly SlateGroup[]): PropPlaceholderStats {
   let priced = 0;
   let missing = 0;
   for (const row of rows) {
@@ -116,7 +121,7 @@ export function propPlaceholderStats(rows: readonly RowDto[]): PropPlaceholderSt
     else priced += 1;
   }
   const missingTeams: string[] = [];
-  for (const group of groupPropRows(rows)) {
+  for (const group of groups) {
     for (const team of group.placeholderTeams ?? []) {
       if (team && !missingTeams.includes(team)) missingTeams.push(team);
     }

@@ -292,8 +292,11 @@ function AlternativesTable({ alternatives }: { alternatives: NonNullable<Structu
   if (!alternatives.length) return null;
   const bestBySide = new Map<string, number>();
   alternatives.forEach((alt, index) => {
-    const best = bestBySide.get(alt.side);
-    if (best == null || alt.americanPrice > alternatives[best]!.americanPrice) bestBySide.set(alt.side, index);
+    // Keyed by market and side: new saves filter to one market, but a legacy
+    // save can carry several, and "best" must not cross markets.
+    const key = `${alt.market}|${alt.side}`;
+    const best = bestBySide.get(key);
+    if (best == null || alt.americanPrice > alternatives[best]!.americanPrice) bestBySide.set(key, index);
   });
   const bestIndexes = new Set(bestBySide.values());
   return (

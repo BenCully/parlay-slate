@@ -182,6 +182,13 @@ async function curlState() {
 
 /** Newest top-level file mtime in a cache dir, as ISO, or null when missing/empty/unreadable. */
 async function newestMtimeIso(dir: string): Promise<string | null> {
+  // Bootstrap runs on every page load; cache dirs hold thousands of files.
+  // The diagnostics value only feeds the Settings page, so a short memo is
+  // honest enough and keeps the scan off the bootstrap hot path. Null
+  // results are never memoized: an empty cache dir fills up on the first
+  // run, and the next bootstrap must see that immediately.
+  const cached = newestMtimeCache.get(dir);
+  if (cached && cached.value !== null && Date.now() - cached.at < 15_000) return cached.value;
   let entries;
   try {
     entries = await readdir(dir, { withFileTypes: true });
@@ -198,8 +205,12 @@ async function newestMtimeIso(dir: string): Promise<string | null> {
       // A file that disappears during the scan is not counted.
     }
   }
-  return newest === null ? null : new Date(newest).toISOString();
+  const value = newest === null ? null : new Date(newest).toISOString();
+  if (value !== null) newestMtimeCache.set(dir, { at: Date.now(), value });
+  return value;
 }
+
+const newestMtimeCache = new Map<string, { at: number; value: string | null }>();
 
 function normalizeRequest(body: RunRequest) {
   const model = normalizeModelName(body.model);
@@ -239,6 +250,24 @@ function publicHostIsLoopback(host: string) {
   return name === 'localhost' || name === '127.0.0.1' || name === '::1' || name.endsWith('.localhost');
 }
 
+/** Joined league labels for a scoped run, kept inside the DTO's 160-char seal. */
+function scopeLabelFor(scope: JobRecord['request']['scope']): string {
+  if (scope.type === 'all') return 'All sports';
+  const names = scope.leagues.map((league) => league.league);
+  const joined = names.join(', ');
+  if (joined.length <= 160) return joined;
+  // An explicit all-leagues scope joins to ~150 chars today; never let a
+  // future league name push the live summary past the seal and 500.
+  let label = '';
+  for (const name of names) {
+    const next = label ? `${label}, ${name}` : name;
+    if (next.length > 140) break;
+    label = next;
+  }
+  const shown = label.split(', ').length;
+  return `${label}, +${names.length - shown} more`;
+}
+
 function scopeKeys(scope: JobRecord['request']['scope']) {
   if (scope.type === 'leagues') return scope.leagues.map((league) => `${league.sport}/${league.league}`);
   return sportCatalog().flatMap((sport) => sport.leagues.map((league) => `${sport.label}/${league.label}`));
@@ -254,7 +283,7 @@ function jobSummary(job: JobRecord) {
     modelLabel: job.request.model === 'tail-jev' ? 'Tail-Jev' : 'Jev',
     source: job.request.source,
     sourceLabel: SOURCE_LABELS[job.request.source] ?? null,
-    scopeLabel: job.request.scope.type === 'all' ? 'All sports' : job.request.scope.leagues.map((league) => league.league).join(', '),
+    scopeLabel: scopeLabelFor(job.request.scope),
     scope: scopeKeys(job.request.scope),
     savedAt: job.finishedAt,
     startedAt: job.startedAt,
