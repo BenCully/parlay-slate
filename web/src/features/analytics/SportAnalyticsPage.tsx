@@ -9,7 +9,6 @@ import {
   analyticsTrend,
 } from '../../app/api';
 import { Button } from '../../components/Button';
-import { SegmentedControl } from '../../components/SegmentedControl';
 import { Skeleton } from '../../components/Skeleton';
 import { SportIcon } from '../../components/SportIcon';
 import { StateView } from '../../components/StateView';
@@ -297,7 +296,8 @@ export function SportAnalyticsPage() {
       </div>
       <section aria-labelledby="trend-title">
         <h2 id="trend-title">Rolling 20-pick hit ratio</h2>
-        <SegmentedControl
+        <TabBar
+          variant="segment"
           label="Trend view"
           value={chart}
           options={[

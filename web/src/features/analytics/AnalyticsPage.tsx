@@ -12,10 +12,10 @@ import {
   importReview,
 } from '../../app/api';
 import { Button } from '../../components/Button';
-import { SegmentedControl } from '../../components/SegmentedControl';
 import { Skeleton } from '../../components/Skeleton';
 import { SportIcon } from '../../components/SportIcon';
 import { StateView } from '../../components/StateView';
+import { TabBar } from '../../components/TabBar';
 import shell from '../../styles/ui.module.css';
 import { ResultsSwitch } from '../results/ResultsSwitch';
 import { sharedSearch } from '../results/search-params';
@@ -361,7 +361,8 @@ export function AnalyticsPage() {
         />
       ) : (
         <>
-          <SegmentedControl
+          <TabBar
+            variant="segment"
             label="Layout"
             value={mode}
             options={[

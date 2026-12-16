@@ -2,14 +2,14 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { CompareDto } from '../../../../shared/contracts.js';
+import { compare, runs } from '../../app/api';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
-import { Retry } from '../../components/Retry';
 import { Skeleton } from '../../components/Skeleton';
+import { StateView } from '../../components/StateView';
 import { fadeRise } from '../../motion/animate';
 import { useMotion } from '../../motion/preferences';
 import shell from '../../styles/ui.module.css';
-import { compare, runs } from '../../app/api';
 import { dayLabel, displayTimeZone, savedClock, shortPercent } from '../format';
 import { CrestMark } from '../slate/Crest';
 import { crestsInLabel, loadAllLeagues, useCrestVersion } from '../slate/crests';
@@ -319,9 +319,16 @@ export function ComparePage() {
         match.
       </p>
       {list.isPending ? <Skeleton variant="form" label="Loading history." /> : null}
-      {list.isError ? <Retry label="Saved runs could not be read." onRetry={() => void list.refetch()} /> : null}
+      {list.isError ? (
+        <StateView kind="error" heading="p" title="Saved runs could not be read." onRetry={() => void list.refetch()} />
+      ) : null}
       {list.isFetchNextPageError ? (
-        <Retry label="Older runs could not be read." onRetry={() => void list.fetchNextPage()} />
+        <StateView
+          kind="error"
+          heading="p"
+          title="Older runs could not be read."
+          onRetry={() => void list.fetchNextPage()}
+        />
       ) : null}
       {allRuns.length && (!left || !right || left === right) ? (
         <p className={shell.help}>Choose a left run and a right run.</p>
@@ -366,7 +373,14 @@ export function ComparePage() {
       {query.isPending && left && right && left !== right ? (
         <Skeleton variant="compare" label="Loading the comparison." />
       ) : null}
-      {query.isError ? <Retry label="The comparison could not be read." onRetry={() => void query.refetch()} /> : null}
+      {query.isError ? (
+        <StateView
+          kind="error"
+          heading="p"
+          title="The comparison could not be read."
+          onRetry={() => void query.refetch()}
+        />
+      ) : null}
       {query.data ? (
         <div
           ref={regionRef}

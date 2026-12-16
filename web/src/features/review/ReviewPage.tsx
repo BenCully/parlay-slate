@@ -11,8 +11,8 @@ import {
   reviewRuns,
   validateReviewLesson,
 } from '../../app/api';
+import { ResultBadge } from '../../components/Badge';
 import { Button } from '../../components/Button';
-import { EmptyState } from '../../components/EmptyState';
 import { Skeleton } from '../../components/Skeleton';
 import { StateView } from '../../components/StateView';
 import { TabBar } from '../../components/TabBar';
@@ -20,10 +20,16 @@ import shell from '../../styles/ui.module.css';
 import { ResultsSwitch } from '../results/ResultsSwitch';
 import { sharedSearch } from '../results/search-params';
 import { LessonCard, type LessonPatch } from './LessonCard';
-import { ResultPill, recordTone } from './ResultPill';
 import { clearFilters, hasActiveReviewFilters, ReviewRunFilters } from './ReviewRunFilters';
 import styles from './review.module.css';
 import { WhatIfExplorer } from './WhatIfExplorer';
+
+function recordTone(wins: number, losses: number) {
+  if (losses > wins) return 'loss';
+  if (wins > losses) return 'win';
+  if (wins === 0 && losses === 0) return 'pending';
+  return 'push';
+}
 
 function apiSearch(params: URLSearchParams) {
   const next = sharedSearch(params, ['grade', 'tag']);
@@ -207,19 +213,20 @@ export function ReviewPage() {
           ) : null}
           {runs.data && !rows.length ? (
             hasActiveReviewFilters(params) ? (
-              <EmptyState
+              <StateView
+                kind="empty"
                 title="No runs match these filters."
                 action={
                   <Button onClick={() => setParams(clearFilters(params), { replace: true })}>Clear filters</Button>
                 }
               />
             ) : (
-              <EmptyState title="No runs imported yet.">
+              <StateView kind="empty" title="No runs imported yet.">
                 <p>Run npm run review -- import or press Rescan.</p>
                 <Button variant="ghost" onClick={() => rescan.mutate()}>
                   Rescan
                 </Button>
-              </EmptyState>
+              </StateView>
             )
           ) : null}
           <div className={styles.stack}>
@@ -229,7 +236,7 @@ export function ReviewPage() {
                   {run.slateDay ?? 'Saved run'} · {run.model ?? 'Model not recorded'}
                 </span>
                 <span>
-                  {gradeLabel(run.gradeState)} <ResultPill result={recordTone(run.wins, run.losses)} />
+                  {gradeLabel(run.gradeState)} <ResultBadge result={recordTone(run.wins, run.losses)} />
                 </span>
                 <span>Risk {run.riskLevel ?? 'Pre-risk'}</span>
                 <span>
@@ -287,9 +294,9 @@ export function ReviewPage() {
             ))}
           </div>
           {lessons.data && !lessons.data.lessons.length ? (
-            <EmptyState title="No lessons yet.">
+            <StateView kind="empty" title="No lessons yet.">
               <p>Track a tag from a run review.</p>
-            </EmptyState>
+            </StateView>
           ) : null}
           <WhatIfExplorer />
           <Button

@@ -3,8 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Button, ButtonLink } from './Button';
-import { EmptyState } from './EmptyState';
-import { Retry } from './Retry';
 import { StateView } from './StateView';
 
 afterEach(() => cleanup());
@@ -85,13 +83,18 @@ describe('StateView', () => {
   });
 });
 
-describe('EmptyState shim', () => {
+describe('StateView empty kind', () => {
   it('keeps its title, heading, children, and action', () => {
     render(
       <MemoryRouter>
-        <EmptyState title="No slate saved yet" heading="h1" action={<ButtonLink to="/runs/new">New run</ButtonLink>}>
+        <StateView
+          kind="empty"
+          title="No slate saved yet"
+          heading="h1"
+          action={<ButtonLink to="/runs/new">New run</ButtonLink>}
+        >
           <p>Reading this page does not call a book.</p>
-        </EmptyState>
+        </StateView>
       </MemoryRouter>,
     );
     expect(screen.getByRole('heading', { level: 1, name: 'No slate saved yet' })).toBeTruthy();
@@ -101,17 +104,17 @@ describe('EmptyState shim', () => {
   });
 
   it('renders a quiet title for heading p with no copy block when childless', () => {
-    render(<EmptyState title="Nothing matches" heading="p" />);
+    render(<StateView kind="empty" title="Nothing matches" heading="p" />);
     expect(screen.queryByRole('heading', { name: 'Nothing matches' })).toBeNull();
     expect(screen.getByText('Nothing matches')).toBeTruthy();
   });
 });
 
-describe('Retry shim', () => {
+describe('StateView error preset', () => {
   it('renders the label as quiet text with a Try again ghost button in an alert', async () => {
     const user = userEvent.setup();
     const onRetry = vi.fn();
-    render(<Retry label="Saved runs could not be read." onRetry={onRetry} />);
+    render(<StateView kind="error" heading="p" title="Saved runs could not be read." onRetry={onRetry} />);
     expect(screen.getByRole('alert')).toBeTruthy();
     expect(screen.getByText('Saved runs could not be read.')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Saved runs could not be read.' })).toBeNull();

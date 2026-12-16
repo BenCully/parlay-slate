@@ -2,7 +2,7 @@ import { useSearchParams } from 'react-router-dom';
 import styles from './review.module.css';
 import { DIAGNOSTIC_TAGS } from './tag-labels';
 
-export const REVIEW_RUN_FILTER_PARAMS = ['grade', 'tag', 'from', 'to', 'model', 'sport'] as const;
+const REVIEW_RUN_FILTER_PARAMS = ['grade', 'tag', 'from', 'to', 'model', 'sport'] as const;
 
 export function hasActiveReviewFilters(params: URLSearchParams) {
   return REVIEW_RUN_FILTER_PARAMS.some((name) => {

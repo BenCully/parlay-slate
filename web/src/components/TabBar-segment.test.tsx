@@ -1,14 +1,15 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { SegmentedControl } from './SegmentedControl';
+import { TabBar } from './TabBar';
 
-describe('SegmentedControl', () => {
+describe('TabBar segment variant', () => {
   it('moves selection with arrows, Home, and End', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
     render(
-      <SegmentedControl
+      <TabBar
+        variant="segment"
         label="View"
         value="games"
         options={[

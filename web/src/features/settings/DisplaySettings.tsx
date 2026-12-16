@@ -1,23 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
-import type { MotionSetting, ResolvedMotion } from '../../motion/preferences';
-import { useMotion } from '../../motion/preferences';
-import { fadeRise } from '../../motion/animate';
+import { useBootstrap } from '../../app/AppShell';
 import { formatRailClock } from '../../app/rail-clock';
 import { Button } from '../../components/Button';
-import { SegmentedControl } from '../../components/SegmentedControl';
+import { Field, fieldControlClass } from '../../components/Field';
 import { Skeleton } from '../../components/Skeleton';
 import { StateView } from '../../components/StateView';
+import { TabBar } from '../../components/TabBar';
+import { fadeRise } from '../../motion/animate';
+import type { MotionSetting, ResolvedMotion } from '../../motion/preferences';
+import { useMotion } from '../../motion/preferences';
 import shell from '../../styles/ui.module.css';
-import { useBootstrap } from '../../app/AppShell';
 import {
   clearTimeSetting,
   readTimeSetting,
   savedClock,
+  type TimeSetting,
   viewerTimeZone,
   writeTimeSetting,
-  type TimeSetting,
 } from '../format';
-import { useDisplayPrefs, type Density, type TransparencySetting } from './display-prefs';
+import { type Density, type TransparencySetting, useDisplayPrefs } from './display-prefs';
 import styles from './settings.module.css';
 
 // Diagnostics ride the shared CapabilitiesDto contract (optional field);
@@ -106,9 +107,9 @@ export function SettingsPage() {
       <div className={styles.groups}>
         <section className={styles.group} data-pane="">
           <h2>Display</h2>
-          <label className={shell.field}>
-            Display times
+          <Field label="Display times">
             <select
+              className={fieldControlClass}
               data-glass="sunken"
               value={zone}
               aria-label="Display times"
@@ -121,13 +122,14 @@ export function SettingsPage() {
               <option value="et">Eastern time, the slate day</option>
               <option value="local">Local time, display only</option>
             </select>
-          </label>
+          </Field>
           <p className={styles.timePreview}>
             Current time: <time dateTime={now.toISOString()}>{formatRailClock(now, clockZone)}</time>
           </p>
           <div className={styles.control}>
             <p className={styles.controlLabel}>Transparency</p>
-            <SegmentedControl
+            <TabBar
+              variant="segment"
               label="Transparency"
               value={display.transparencySetting}
               options={[
@@ -140,7 +142,8 @@ export function SettingsPage() {
           </div>
           <div className={styles.control}>
             <p className={styles.controlLabel}>Density</p>
-            <SegmentedControl
+            <TabBar
+              variant="segment"
               label="Density"
               value={display.density}
               options={[
@@ -162,7 +165,8 @@ export function SettingsPage() {
         </section>
         <section className={styles.group} data-pane="">
           <h2>Motion</h2>
-          <SegmentedControl
+          <TabBar
+            variant="segment"
             label="Motion"
             value={motion.setting}
             options={[

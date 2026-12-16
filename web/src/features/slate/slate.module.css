@@ -4,9 +4,9 @@
   grid-template-areas:
     "title aside"
     "meta meta";
-  gap: 12px 20px;
+  gap: var(--space-3) 20px;
   align-items: start;
-  margin-bottom: 16px;
+  margin-bottom: var(--space-4);
 }
 
 .titleBlock { grid-area: title; min-width: 0; }
@@ -16,7 +16,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 10px;
+  gap: var(--space-10);
   min-width: 0;
 }
 
@@ -30,8 +30,8 @@
 .kicker {
   display: block;
   color: var(--muted);
-  font-size: 13px;
-  font-weight: 650;
+  font-size: var(--fs-label);
+  font-weight: var(--fw);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -39,36 +39,36 @@
 .title {
   margin: 0;
   font-family: var(--sans);
-  font-size: 32px;
-  font-weight: 650;
+  font-size: var(--fs-xl);
+  font-weight: var(--fw);
   letter-spacing: -0.03em;
   line-height: 1.1;
 }
 
 .sportName { display: block; margin-top: 2px; }
 
-.phoneMeta { display: none; margin: 8px 0 0; color: var(--muted); font-size: 13px; }
+.phoneMeta { display: none; margin: var(--space-2) 0 0; color: var(--muted); font-size: var(--fs-label); }
 .phoneBit { white-space: nowrap; }
 
 .meta {
   grid-area: meta;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px 16px;
+  gap: var(--space-2) var(--space-4);
   min-width: 0;
   margin: 0;
-  padding: 12px;
+  padding: var(--space-3);
   border-radius: var(--radius-panel);
 }
 
 .meta div { display: grid; gap: 2px; min-width: 0; }
-.meta dt { color: var(--faint); font-size: 12px; }
-.meta dd { margin: 0; font-size: 14px; overflow-wrap: anywhere; white-space: normal; }
+.meta dt { color: var(--faint); font-size: var(--fs-caption); }
+.meta dd { margin: 0; font-size: var(--fs-body); overflow-wrap: anywhere; white-space: normal; }
 
 .counts {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -77,11 +77,11 @@
 .count {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 4px 10px 4px 4px;
-  border-radius: 999px;
-  font-size: 13px;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  padding: var(--space-1) var(--space-10) var(--space-1) var(--space-1);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-label);
   white-space: nowrap;
 }
 
@@ -90,12 +90,12 @@
 .countChip {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  margin: -4px -10px -4px -4px;
-  padding: 4px 10px 4px 4px;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  margin: -var(--space-1) -var(--space-10) -var(--space-1) -var(--space-1);
+  padding: var(--space-1) var(--space-10) var(--space-1) var(--space-1);
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: none;
   color: inherit;
   font: inherit;
@@ -111,9 +111,9 @@
   .countChip:hover { background: color-mix(in oklab, var(--accent, #7ce3c8) 12%, transparent); }
 }
 
-.unknown { margin: 0; color: var(--muted); font-size: 14px; }
+.unknown { margin: 0; color: var(--muted); font-size: var(--fs-body); }
 
-.filteredText { margin: 0; color: var(--muted); font-size: 13px; }
+.filteredText { margin: 0; color: var(--muted); font-size: var(--fs-label); }
 
 /* Source health under the meta strip. Failed books get a neutral bordered
    chip: deliberately none of the decision colors. */
@@ -121,17 +121,17 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 10px;
-  margin: 0 0 12px;
+  gap: var(--space-06) var(--space-10);
+  margin: 0 0 var(--space-3);
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-label);
 }
 .sourceStrip .failedBooks { margin: 0; }
 .sourceSeg { color: var(--faint); }
 .failedBooks {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-06);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -140,38 +140,38 @@
   display: inline-flex;
   align-items: center;
   min-height: 28px;
-  padding: 2px 10px;
+  padding: 2px var(--space-10);
   border: 1px solid var(--border-strong);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--glass-sunken);
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--fs-label);
   white-space: nowrap;
 }
-.noteWrap { margin: 0 0 12px; }
-.noteHeadline { margin: 0 0 8px; color: var(--text); font-size: 14px; font-weight: 650; }
-.noteWrap .failedBooks { margin: 0 0 8px; }
+.noteWrap { margin: 0 0 var(--space-3); }
+.noteHeadline { margin: 0 0 var(--space-2); color: var(--text); font-size: var(--fs-body); font-weight: var(--fw); }
+.noteWrap .failedBooks { margin: 0 0 var(--space-2); }
 .noteWrap .note,
 .noteWrap .noteFold { margin-bottom: 0; }
 
-.tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.tools { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; }
 
 .chooser {
   display: grid;
-  margin: 8px 0 14px;
+  margin: var(--space-2) 0 var(--space-14);
   overflow: hidden;
   border: 1px solid var(--glass-edge);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: color-mix(in srgb, var(--glass-fill) 72%, transparent);
 }
 
-.sportBand { padding: 8px 8px 6px; }
+.sportBand { padding: var(--space-2) var(--space-2) var(--space-06); }
 
 .boardBand {
   display: grid;
-  gap: 8px;
-  padding: 8px 10px 10px;
-  border-top: 1px solid var(--line);
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-10) var(--space-10);
+  border-top: 1px solid var(--glass-edge);
   animation: bandIn 240ms var(--ease-out) both;
 }
 
@@ -192,8 +192,8 @@
 .leagueLabel {
   margin: 0;
   color: var(--faint);
-  font-size: 12px;
-  font-weight: 650;
+  font-size: var(--fs-caption);
+  font-weight: var(--fw);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -202,41 +202,41 @@
   display: flex;
   flex-wrap: wrap;
   align-items: end;
-  gap: 12px;
-  margin: 0 0 12px;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
 }
 
 .filters label {
   display: grid;
   flex: 1 1 180px;
-  gap: 4px;
+  gap: var(--space-1);
   min-width: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-label);
 }
 
 .filters input,
 .filters select {
   width: 100%;
-  min-height: 44px;
-  padding: 8px 12px;
+  min-height: var(--touch-min);
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-control);
   color: var(--text);
 }
 
-.shown { min-height: 44px; color: var(--muted); font-size: 13px; line-height: 44px; }
+.shown { min-height: var(--touch-min); color: var(--muted); font-size: var(--fs-label); line-height: 44px; }
 
-.note { margin: 0 0 10px; color: var(--muted); font-size: 14px; }
+.note { margin: 0 0 var(--space-10); color: var(--muted); font-size: var(--fs-body); }
 
-.noteFold { margin: 0 0 12px; }
+.noteFold { margin: 0 0 var(--space-3); }
 .noteSummary {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
-  min-height: 44px;
+  min-height: var(--touch-min);
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--fs-body);
   cursor: pointer;
   list-style: none;
 }
@@ -248,13 +248,13 @@
   white-space: nowrap;
 }
 .noteFold[open] .noteClamp { white-space: normal; }
-.noteMore::before { content: "More"; color: var(--ice); font-weight: 650; }
+.noteMore::before { content: "More"; color: var(--ice); font-weight: var(--fw); }
 .noteFold[open] .noteMore::before { content: "Less"; }
 .status {
-  margin: 0 0 12px;
-  padding: 12px 14px;
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3) var(--space-14);
   border: 1px solid var(--danger);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--glass-fill);
   color: var(--text);
   backdrop-filter: var(--glass-blur);
@@ -263,13 +263,13 @@
 .head {
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) max-content minmax(140px, 1.2fr) minmax(96px, 0.7fr) auto;
-  gap: 8px 12px;
-  margin-bottom: 6px;
-  padding: var(--row-pad-y) 12px;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-06);
+  padding: var(--row-pad-y) var(--space-3);
   border-radius: 10px;
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 650;
+  font-size: var(--fs-caption);
+  font-weight: var(--fw);
 }
 
 .head[data-pane][data-sticky] {
@@ -317,13 +317,13 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
+  gap: var(--space-1) var(--space-2);
   height: var(--ctx-h);
-  margin: 0 0 12px;
-  padding: 6px 12px;
+  margin: 0 0 var(--space-3);
+  padding: var(--space-06) var(--space-3);
   border-radius: 10px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-label);
   line-height: 1.3;
 }
 .contextBit { white-space: nowrap; }
@@ -343,7 +343,7 @@
   display: grid;
   white-space: normal;
   grid-template-columns: minmax(0, 1.6fr) max-content minmax(140px, 1.2fr) minmax(96px, 0.7fr) auto;
-  gap: 8px 12px;
+  gap: var(--space-2) var(--space-3);
   align-items: center;
   width: 100%;
   min-height: var(--row-min-h);
@@ -363,20 +363,20 @@
 .selection {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
-  font-weight: 650;
+  font-weight: var(--fw);
 }
 .selectionText { display: block; min-width: 0; }
 .match { display: flex; flex-wrap: wrap; column-gap: 0.35em; min-width: 0; }
 .match > span, .wrap { min-width: 0; overflow-wrap: break-word; }
 .at { color: var(--faint); }
-.kick, .market, .price { min-width: 0; color: var(--muted); font-size: 14px; overflow-wrap: break-word; }
+.kick, .market, .price { min-width: 0; color: var(--muted); font-size: var(--fs-body); overflow-wrap: break-word; }
 .marketHead,
 .market { justify-self: start; text-align: left; }
 .propName { margin-left: 0.35em; color: var(--text); font-weight: 700; }
-.action { display: flex; align-items: center; gap: 6px; justify-self: end; }
-.chev { color: var(--faint); font-size: 16px; line-height: 1; }
+.action { display: flex; align-items: center; gap: var(--space-06); justify-self: end; }
+.chev { color: var(--faint); font-size: var(--fs-md); line-height: 1; }
 
 /* Grouped games: the gates column replaces kickoff, which moves to the
    group head. Legacy singletons keep their kickoff cell in that column. */
@@ -391,19 +391,19 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 10px;
-  padding: 14px 12px 6px;
+  gap: var(--space-06) var(--space-10);
+  padding: var(--space-14) var(--space-3) var(--space-06);
 }
 .groupMatch { min-width: 0; font-size: 15px; font-weight: 700; overflow-wrap: break-word; }
-.groupKick { margin-left: auto; color: var(--muted); font-size: 13px; text-align: right; }
+.groupKick { margin-left: auto; color: var(--muted); font-size: var(--fs-label); text-align: right; }
 
 /* Props groups: a quiet team label over each team block, and the team as a
    muted tail on the player selection. Plain divs, never decision rows. */
 .teamSubhead {
-  padding: 12px 12px 2px;
+  padding: var(--space-3) var(--space-3) 2px;
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 650;
+  font-size: var(--fs-caption);
+  font-weight: var(--fw);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -414,21 +414,21 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
-  margin: 0 0 12px;
+  gap: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-3);
 }
-.placeholderText { flex: 1 1 240px; margin: 0; color: var(--muted); font-size: 14px; }
+.placeholderText { flex: 1 1 240px; margin: 0; color: var(--muted); font-size: var(--fs-body); }
 
 .gates { min-width: 0; }
 .meters { display: grid; gap: 3px; min-width: 0; }
-.meter { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 11px; line-height: 1.3; }
-.meterLabel { flex: 0 0 54px; color: var(--faint); font-size: 10px; font-weight: 650; letter-spacing: 0.02em; }
+.meter { display: flex; align-items: center; gap: var(--space-06); min-width: 0; font-size: 11px; line-height: 1.3; }
+.meterLabel { flex: 0 0 54px; color: var(--faint); font-size: 10px; font-weight: var(--fw); letter-spacing: 0.02em; }
 .meterBar {
   position: relative;
   flex: 1 1 auto;
   min-width: 24px;
   height: 5px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--text) 14%, transparent);
 }
 .meterFill {
@@ -450,26 +450,26 @@
 .meterValue { flex: 0 0 auto; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .meterGate { color: var(--faint); }
 
-.detail { display: grid; gap: 10px; min-width: 0; }
+.detail { display: grid; gap: var(--space-10); min-width: 0; }
 .headMeta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
+  gap: var(--space-1) var(--space-10);
   min-width: 0;
-  margin-top: 6px;
+  margin-top: var(--space-06);
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 .detailTitle {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-10);
   min-width: 0;
   margin: 0;
   font-size: 22px;
 }
-.person { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.person { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 /* The search match on a row: the lean yellow, quiet enough to sit under a Take badge. */
 .hit {
   padding: 0 1px;
@@ -477,15 +477,15 @@
   color: inherit;
   background-color: color-mix(in srgb, var(--lean) 30%, transparent);
 }
-.facts { display: grid; gap: 8px; margin: 0; }
+.facts { display: grid; gap: var(--space-2); margin: 0; }
 .facts div { display: grid; gap: 2px; min-width: 0; }
-.facts dt { color: var(--faint); font-size: 12px; }
+.facts dt { color: var(--faint); font-size: var(--fs-caption); }
 .facts dd { margin: 0; min-width: 0; overflow-wrap: break-word; }
 .slipLine {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
+  gap: var(--space-2) var(--space-3);
 }
 .slipLine > .wrap { flex: 1 1 200px; }
 .warning { margin: 0; color: var(--call); }
@@ -494,24 +494,24 @@
    the last line melts into the dialog ground. No motion, no chrome. The
    negative margin only cancels the grid gap, so at rest the fade band sits
    below the last line instead of darkening it. */
-.detailFade { position: relative; display: grid; gap: 14px; min-width: 0; }
+.detailFade { position: relative; display: grid; gap: var(--space-14); min-width: 0; }
 .detailFade::after {
   content: "";
   position: sticky;
   bottom: 0;
   display: block;
   height: 36px;
-  margin-top: -14px;
+  margin-top: -var(--space-14);
   pointer-events: none;
   background: linear-gradient(to top, rgba(11, 15, 20, 0.92), transparent);
 }
 
-.detailSection { display: grid; gap: 8px; min-width: 0; }
+.detailSection { display: grid; gap: var(--space-2); min-width: 0; }
 .sectionTitle {
   margin: 0;
   color: var(--faint);
-  font-size: 12px;
-  font-weight: 650;
+  font-size: var(--fs-caption);
+  font-weight: var(--fw);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -519,56 +519,56 @@
 /* Verdict probabilities: a segmented bar whose segments also carry text
    labels, so the reading never depends on color alone. Supported reuses the
    take mint, contradicted the call rose, unsupported the neutral pass tone. */
-.prob { display: grid; gap: 6px; min-width: 0; }
+.prob { display: grid; gap: var(--space-06); min-width: 0; }
 .probBar {
   display: flex;
   height: 12px;
   overflow: hidden;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--text) 12%, transparent);
 }
 .probSupported { background: var(--take); }
 .probContradicted { background: var(--call); }
 .probUnsupported { background: var(--pass); }
-.probLabels { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: 12px; }
-.probLabel { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.probLabels { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-14); color: var(--muted); font-size: var(--fs-caption); }
+.probLabel { display: inline-flex; align-items: center; gap: var(--space-06); white-space: nowrap; }
 .probDot { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; }
 
-.provLine { margin: 0; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
-.provLabel { color: var(--faint); font-size: 12px; font-weight: 650; }
+.provLine { margin: 0; color: var(--muted); font-size: var(--fs-body); overflow-wrap: anywhere; }
+.provLabel { color: var(--faint); font-size: var(--fs-caption); font-weight: var(--fw); }
 .provChip {
   display: inline-flex;
   align-items: center;
   min-height: 28px;
-  padding: 2px 10px;
+  padding: 2px var(--space-10);
   border: 1px solid var(--border-strong);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--glass-sunken);
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--fs-label);
   white-space: normal;
 }
-.hashLine { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.hashText { font-family: var(--mono); font-size: 13px; color: var(--text); overflow-wrap: anywhere; }
+.hashLine { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.hashText { font-family: var(--mono); font-size: var(--fs-label); color: var(--text); overflow-wrap: anywhere; }
 
-.altTable { width: 100%; border-collapse: collapse; color: var(--muted); font-size: 13px; }
+.altTable { width: 100%; border-collapse: collapse; color: var(--muted); font-size: var(--fs-label); }
 .altTable th,
-.altTable td { padding: 5px 10px 5px 0; text-align: left; vertical-align: baseline; }
-.altTable th { color: var(--faint); font-size: 12px; font-weight: 650; }
+.altTable td { padding: 5px var(--space-10) 5px 0; text-align: left; vertical-align: baseline; }
+.altTable th { color: var(--faint); font-size: var(--fs-caption); font-weight: var(--fw); }
 .altTable tbody tr { border-top: 1px solid var(--glass-edge); }
 .altBest td { color: var(--text); }
-.bestMark { margin-left: 6px; color: var(--faint); font-size: 11px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; }
+.bestMark { margin-left: var(--space-06); color: var(--faint); font-size: 11px; font-weight: var(--fw); letter-spacing: 0.04em; text-transform: uppercase; }
 
-.server { margin: 16px 0 0; color: var(--faint); font-size: 12px; }
+.server { margin: var(--space-4) 0 0; color: var(--faint); font-size: var(--fs-caption); }
 
 @media (min-width: 1200px) {
   .meta {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 8px 20px;
+    gap: var(--space-2) 20px;
   }
-  .meta div { display: flex; gap: 6px; align-items: baseline; }
+  .meta div { display: flex; gap: var(--space-06); align-items: baseline; }
 }
 
 @media (max-height: 799px) and (min-width: 900px) {
@@ -604,15 +604,15 @@
   .slipLine > .wrap { flex-basis: auto; width: 100%; }
 }
 
-@media (max-width: 729px) {
+@media (max-width: 720px) {
   .summaryAside .tools :global(a),
   .summaryAside .tools :global(button) { width: 100%; }
 }
 
 @media (max-width: 720px), (max-height: 500px) {
   .head { display: none; }
-  .row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "selection" "kick" "market" "price" "action"; gap: 6px; padding: 14px; }
-  .row + .row { margin-top: 12px; }
+  .row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "selection" "kick" "market" "price" "action"; gap: var(--space-06); padding: var(--space-14); }
+  .row + .row { margin-top: var(--space-3); }
   .selection { grid-area: selection; flex-wrap: wrap; align-items: flex-start; }
   .action { grid-area: action; justify-self: start; margin-top: 2px; }
   .kick { grid-area: kick; }
@@ -620,20 +620,20 @@
   .price { grid-area: price; justify-self: start; }
   .listGrouped .row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "selection" "gates" "market" "price" "action"; }
   .listGrouped .gates, .listGrouped .kick { grid-area: gates; }
-  .listGrouped .row + .row { margin-top: 6px; }
+  .listGrouped .row + .row { margin-top: var(--space-06); }
 }
 
 /* The context bar wraps to a second line on narrow panes; --ctx-h grows
    with it so the column head still sticks under the bar, never under it. */
 @media (max-width: 599px) {
   .board { --ctx-h: 64px; }
-  .contextBar { font-size: 12px; padding-inline: 10px; }
+  .contextBar { font-size: var(--fs-caption); padding-inline: 10px; }
 }
 
 @container decisions (max-width: 640px) {
   .head { display: none; }
-  .row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "selection" "kick" "market" "price" "action"; gap: 6px; padding: 14px; }
-  .row + .row { margin-top: 12px; }
+  .row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "selection" "kick" "market" "price" "action"; gap: var(--space-06); padding: var(--space-14); }
+  .row + .row { margin-top: var(--space-3); }
   .selection { grid-area: selection; flex-wrap: wrap; align-items: flex-start; }
   .action { grid-area: action; justify-self: start; margin-top: 2px; }
   .kick { grid-area: kick; }
@@ -641,5 +641,5 @@
   .price { grid-area: price; justify-self: start; }
   .listGrouped .row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "selection" "gates" "market" "price" "action"; }
   .listGrouped .gates, .listGrouped .kick { grid-area: gates; }
-  .listGrouped .row + .row { margin-top: 6px; }
+  .listGrouped .row + .row { margin-top: var(--space-06); }
 }

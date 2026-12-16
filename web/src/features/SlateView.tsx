@@ -4,7 +4,6 @@ import { Badge, type BadgeTone } from '../components/Badge';
 import { Button } from '../components/Button';
 import { DataNotice } from '../components/DataNotice';
 import { DetailDialog } from '../components/DetailDialog';
-import { SegmentedControl } from '../components/SegmentedControl';
 import { SportIcon } from '../components/SportIcon';
 import { StateView } from '../components/StateView';
 import { TabBar } from '../components/TabBar';
@@ -365,7 +364,8 @@ export function SlateView({
               ) : selectedLeague ? (
                 <p className={styles.leagueLabel}>{selectedLeague.label}</p>
               ) : null}
-              <SegmentedControl
+              <TabBar
+                variant="segment"
                 label="View"
                 value={view === 'props' || view === 'tickets' ? view : 'games'}
                 options={[

@@ -211,7 +211,7 @@ Target: same skeleton; free preview first, paid Analyze self-explaining.
 - [ ] Hide zero-count partition/legend/chips/rollup rows; when comparable===0 show only the reason note in one labelled block (`These runs aren't directly comparable — • The odds days differ. • The saved sports differ. No rows were comparable, so no agreement rate is shown.`) — COMP-01/02. File: `ComparePage.tsx`.
 - [ ] Stale preselect validated against loaded runs: clear + `That run isn't in the list — it may be corrupt or deleted. Choose a left and right run.`; same-run hint `Pick two different runs — Left and Right are the same.` — COMP-03. Left **and** Right write to URL (`replace`) on change — FLOW-01.
 - [ ] Card sides stacked (selection / Badge+price+line / `Confidence 0.91` muted), capitalized action words, `<mark class=diff>` preserved — COMP-04. Filter placeholder `Filter by model, day, or id — e.g. e2e0` + sr live count — COMP-05. Confidence caption wording kept verbatim, moved adjacent to cards — COMP-06.
-- [ ] `.dim` fetching opacity ≥0.8 — A11Y-03.
+- [x] `.dim` fetching opacity ≥0.8 — A11Y-03. (Phase 2: both .dim rules at 0.8.)
 
 ### 5.6 Saved odds (`features/odds/*`) — RUNS-05
 
@@ -265,7 +265,7 @@ Apply `analytics-settings.md` copy pass verbatim (16 rows) plus:
 
 ### 5.11 Cross-cutting leftovers
 
-- [ ] `.dim` opacity raised to ≥0.8 (intel + compare) — A11Y-03; input edges: raise `--glass-edge` α (≈0.34) or input-specific stronger edge — A11Y-09. File: `tokens.css`.
+- [x] `.dim` opacity raised to ≥0.8 (intel + compare) — A11Y-03; input edges: raise `--glass-edge` α (≈0.34) or input-specific stronger edge — A11Y-09. File: `tokens.css`. (Phase 2: `--input-edge` 0.34 on glass inputs.)
 - [ ] Boot-failure anatomy unified (every page gets in-body error or all boot-gated) — FLOW-09 (decide in Phase 6; recommendation: in-body `StateView` per page, prefs exempt per SET-01).
 - [ ] Lazy-route ~800ms-to-heading: trace first (cause unverified); cheap wins — preload on rail hover/focus, `<h1>` outside Suspense — PERF-01. 480-row board: seed fixture + Playwright timing assertion — PERF-03. Bundle: no action (all budgets pass; review at 81% — split PostmortemPanel if it grows) — PERF-02.
 - [x] Seed one saved-odds file in `scripts/e2e-server.ts` so Replay is e2e-covered — FLOW-08.
@@ -290,7 +290,7 @@ horizontal scroll at 390/320; Copy ticket includes legs. Proof: shots +
 `test:web`/`test:e2e` incl. new overflow/e2e assertions.
 
 **Phase 2 — Token + primitive foundation.** DS-01–05, DS-07–12, DS-14,
-C-1…C-13, A11Y-02 (hover-whitening + re-pin), A11Y-03, A11Y-09.
+C-1…C-13, A11Y-02 (hover-whitening + re-pin), A11Y-03, A11Y-09. Landed Phase 2: tokens consolidated (aliases/dead-token deletion, --space-06/10/14 + --touch-min adopted by codemod, type/radius scales, --sport-* mirror + parity test, breakpoints 720, MOTION.enter 240 + dead keys gone, sheen dead writes gone); primitives Field/Chip/Badge sm+ResultBadge/table base/StateView onRetry landed; SegmentedControl/EmptyState/Retry/ResultPill deleted with call sites migrated; DS-03 data-pane on review cards + runs summary (analytics cards Phase 5); hover-whitening removed + contrast re-pinned. Partial: DS-04 Field adopted in Settings only — remaining filter migrations land with their phases (3 slate, 4 review, 5 analytics); DS-05 Chip primitive landed but knip-ignored until SLATE-03 (Phase 3), static pills → Badge sm in Phase 7; DS-07 table base landed, migrations Phases 4–5; DS-10 maps 650 only (700/600/550 untouched).
 Acceptance: zero duplicate literals (one hex per family in `tokens.css`);
 single `Field`/`Chip`/`Badge sm`/table base/`StateView` error preset;
 `SegmentedControl`/`EmptyState`/`Retry`/`ResultPill` deleted with call sites

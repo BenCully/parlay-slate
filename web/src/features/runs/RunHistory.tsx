@@ -1,14 +1,13 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import type { RunSummaryDto } from '../../../../shared/contracts.js';
+import { reviewRunIds, runs } from '../../app/api';
 import { Badge } from '../../components/Badge';
 import { Button, ButtonLink } from '../../components/Button';
-import { Retry } from '../../components/Retry';
+import { CopyButton } from '../../components/CopyButton';
 import { Skeleton } from '../../components/Skeleton';
 import { StateView } from '../../components/StateView';
 import shell from '../../styles/ui.module.css';
-import { reviewRunIds, runs } from '../../app/api';
-import { CopyButton } from '../../components/CopyButton';
 import { dayLabel, displayTimeZone, savedClock, savedTime } from '../format';
 import { useCatalogMasonry } from '../use-catalog-masonry';
 import styles from './runs.module.css';
@@ -246,7 +245,7 @@ export function RunsPage() {
           </div>
         ) : null}
         {query.isFetchNextPageError ? (
-          <Retry label="Older runs could not be read." onRetry={() => void loadMore()} />
+          <StateView kind="error" heading="p" title="Older runs could not be read." onRetry={() => void loadMore()} />
         ) : null}
       </div>
     </section>

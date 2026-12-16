@@ -2,7 +2,7 @@
   display: inline-flex;
   align-items: center;
   flex: 0 0 auto;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .disc,
@@ -39,7 +39,7 @@
   z-index: 3;
   color: var(--text);
   font-size: 10px;
-  font-weight: 650;
+  font-weight: var(--fw);
   letter-spacing: 0.02em;
   line-height: 1;
 }

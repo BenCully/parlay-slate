@@ -1,31 +1,31 @@
 .form {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 300px;
-  gap: 12px;
-  margin-top: 16px;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
   align-items: start;
 }
 
 .mainFields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: var(--space-3);
   min-width: 0;
 }
 
 .span { grid-column: 1 / -1; }
-.presets { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.presets { display: flex; flex-wrap: wrap; gap: var(--space-06); align-items: center; }
 
-.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-bottom: 12px; }
+.bar { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: end; margin-bottom: var(--space-3); }
 
-.field { display: grid; gap: 4px; min-width: 0; color: var(--muted); font-size: 13px; }
+.field { display: grid; gap: var(--space-1); min-width: 0; color: var(--muted); font-size: var(--fs-label); }
 
 .field select {
-  min-height: 44px;
-  padding: 8px 10px;
+  min-height: var(--touch-min);
+  padding: var(--space-2) var(--space-10);
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
-  background: var(--sunken);
+  background: var(--glass-sunken);
   color: var(--text);
   font: inherit;
 }
@@ -34,18 +34,18 @@
 .modeCards {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .modeCard {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 2px 8px;
-  min-height: 44px;
-  padding: 10px 12px;
+  gap: 2px var(--space-2);
+  min-height: var(--touch-min);
+  padding: var(--space-10) var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
-  background: var(--sunken);
+  background: var(--glass-sunken);
   color: var(--text);
   cursor: pointer;
 }
@@ -67,28 +67,28 @@
   outline-offset: 2px;
 }
 
-.modeTitle { font-size: 15px; font-weight: 650; }
+.modeTitle { font-size: 15px; font-weight: var(--fw); }
 
 .modeHint {
   grid-column: 2;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-label);
 }
 
 /* Scope picker groups. */
-.scopeGroups { display: grid; gap: 8px; }
+.scopeGroups { display: grid; gap: var(--space-2); }
 
 .scopeSport {
-  margin: 4px 0;
+  margin: var(--space-1) 0;
   color: var(--muted);
-  font-size: 13px;
-  font-weight: 650;
+  font-size: var(--fs-label);
+  font-weight: var(--fw);
 }
 
 .scopeList {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 2px 12px;
+  gap: 2px var(--space-3);
 }
 
 .scopeCheck { min-width: 0; }
@@ -100,12 +100,10 @@
    sticky only once the aside column exists. */
 .summary {
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
+  padding: var(--space-3) var(--space-14);
   border-radius: var(--radius-panel);
-  background: var(--panel);
   color: var(--text);
   font-size: 15px;
 }
@@ -123,14 +121,14 @@
   .form .summary[data-sticky] { top: calc(var(--rail-h, 0px) + 12px); }
 }
 
-.summaryHeading { margin: 0; font-size: 16px; }
+.summaryHeading { margin: 0; font-size: var(--fs-md); }
 
-.summaryList { display: grid; gap: 6px; margin: 0; }
+.summaryList { display: grid; gap: var(--space-06); margin: 0; }
 
 .summaryRow {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .summaryRow dt { color: var(--muted); }
@@ -147,8 +145,8 @@
 .progressBarRow {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-top: 8px;
+  gap: var(--space-10);
+  margin-top: var(--space-2);
 }
 
 .progressBarTrack {
@@ -157,8 +155,8 @@
   height: 10px;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--sunken);
+  border-radius: var(--radius-pill);
+  background: var(--glass-sunken);
 }
 
 .progressBarFill {
@@ -169,24 +167,24 @@
 
 .progressPercent {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-label);
   font-variant-numeric: tabular-nums;
 }
 
 .checklist {
   display: grid;
-  gap: 6px;
-  margin: 8px 0 0;
+  gap: var(--space-06);
+  margin: var(--space-2) 0 0;
   padding-left: 18px;
 }
 
-.checklistSport { font-weight: 650; }
+.checklistSport { font-weight: var(--fw); }
 
 .checklistList {
   display: grid;
   gap: 2px;
   margin-top: 2px;
-  padding-left: 16px;
+  padding-left: var(--space-4);
 }
 
 .state-queued { color: var(--muted); }
@@ -205,8 +203,8 @@
   flex: 1 1 100%;
   min-width: 0;
   display: grid;
-  gap: 4px;
-  padding-bottom: 8px;
+  gap: var(--space-1);
+  padding-bottom: var(--space-2);
   background: var(--panel);
   border-bottom: 1px solid var(--border);
 }
@@ -215,7 +213,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 12px;
+  gap: var(--space-2) var(--space-3);
   flex: 1 1 100%;
   min-width: 0;
 }
@@ -224,7 +222,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 10px;
+  gap: var(--space-1) var(--space-10);
   min-width: 0;
 }
 
@@ -232,14 +230,14 @@
 
 .progressBody { flex: 1 1 100%; min-width: 0; }
 
-.checklistDetails { margin-top: 8px; }
+.checklistDetails { margin-top: var(--space-2); }
 
 .checklistDetails summary {
   display: flex;
   align-items: center;
-  min-height: 44px;
+  min-height: var(--touch-min);
   cursor: pointer;
-  font-weight: 650;
+  font-weight: var(--fw);
 }
 
 @media (prefers-reduced-motion: reduce) {

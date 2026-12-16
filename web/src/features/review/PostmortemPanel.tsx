@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
+import type { ReviewRunDto } from '../../../../shared/review-contracts.js';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
-import type { ReviewRunDto } from '../../../../shared/review-contracts.js';
 import styles from './review.module.css';
 
 export type PostmortemPatch = { humanNotes?: string; humanRating?: number };
@@ -33,7 +33,7 @@ export function PostmortemPanel({
     setNotes(latest?.humanNotes ?? '');
   }, [latest?.postmortemId, latest?.humanRating, latest?.humanNotes]);
   return (
-    <section aria-labelledby="postmortem-title" className={styles.card}>
+    <section aria-labelledby="postmortem-title" className={styles.card} data-pane="">
       <h2 id="postmortem-title">What the numbers say</h2>
       <ul>
         {(layerA?.tags ?? []).map((tag) => (

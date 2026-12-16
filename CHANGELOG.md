@@ -6,6 +6,39 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-15T23:42:20-06:00
+
+UI refinement Phase 2 (token + primitive foundation), from
+`docs/ui-audit/REFINEMENT_PLAN.md` on branch `ui-refinement-phases-2-7`
+(landed 2026-12-15 23:42 America/Chicago). No gate value, risk bound,
+ticket rule, book order, market, or slip-word changes; `shared/risk.ts`
+untouched and risk-50 output unchanged. Tokens: one hex per family
+(`--take/--focus`→`--accent`, `--danger`→`--call`, `--pass`→`--muted`,
+`--win/--loss`/`--book-*` semantic aliases, `--lean-ink`/`--call-ink`),
+16 dead tokens deleted (`--shadow`, `--line`, `--sunken`, `--raise`,
+`--accent-2`, `--display`, `--ease-in`, `--dur-exit`, `--dur-scene`,
+`--space-7`, `--px`, `--py`, `--sheen`, `--scroll` + `--dur-exit`
+duplicates), spacing/type/radius scales adopted by codemod
+(`--space-06/10/14`, `--touch-min`, `--fs-*`/`--fw`, `--radius-pill/md/lg`),
+`--sport-*` mirrors with a parity test, feature breakpoints standardized
+on 720px, TS `MOTION.enter` aligned to the CSS 240ms with dead keys
+deleted, sheen dead `--px/--py` writes deleted. Reduced-motion/Pause
+hover no longer whitens glass fills (A11Y-02; contrast re-pinned against
+the rendered mint composite in `sport-accent.test.ts`), `.dim` opacity
+raised to 0.8 (A11Y-03), and glass inputs get the stronger `--input-edge`
+border (A11Y-09). Primitives: `Field`, `Chip`, `Badge size="sm"` +
+`ResultBadge`, `components/table.module.css` base, `StateView` `onRetry`
+error preset; `SegmentedControl`/`EmptyState`/`Retry`/`ResultPill`
+deleted with all call sites migrated to `TabBar` segment / `StateView` /
+`Badge`. Review cards and the runs summary now render on `data-pane`
+glass (DS-03 partial; analytics cards follow in Phase 5). Field is
+adopted in Settings; remaining field/table/pill migrations land with
+Phases 3–5 and are annotated in the plan, not claimed here. Verified
+offline on the fake engine only (no paid run): `npm run check` green —
+typecheck, `npm test` (352 pass), `npm run test:api` (26), Biome lint,
+size budget; `npm run test:web` (308 pass, 39 files); knip 0 issues
+(`Chip.tsx` ignored in knip.json until its SLATE-03 adoption in Phase 3).
+
 ## 2026-12-15T23:25:14-06:00
 
 PR #39 review fixes on UI refinement Phase 1 (landed 2026-12-15 23:25 America/Chicago). No gate value, risk bound, ticket rule, book order, market, or slip-word changes; `shared/risk.ts` untouched and risk-50 output unchanged. Analytics: recorded verify gates are now sport-scoped like the cutoff rows, deduped to hundredths before listing/shading (repeated runs and non-hundredth legacy values such as 0.804 list and shade once as 0.80), and computed once per gate-lens request; the totals and spread-flip hit ratios carry the low-sample chip like every other surface, the chip never renders at n = 0 (no ratio exists there), the calibration gap follows the server low-sample flag instead of a hardcoded 15 in the page, the sport page no longer forwards a `minSample` URL override its chip copy cannot describe, a filters-query failure stops the empty-state guess with a retry, and Merge pre-risk hides once pre-risk runs are merged. Review: the ESPN match picker is token-guarded so a slower earlier candidates request can never overwrite or save under another leg (or across runs), shows checking/error states with Dismiss instead of vanishing, and clears when outcomes are fetched or a result is saved/reset; reset failures now alert inside the dialog like save failures, Save/Reset disable while a mutation is pending, async dialog state is ignored after navigating runs, legacy action words print through the shared action wording (Ready → Take) with no empty badge, and the leg summary no longer repeats the team for team legs. Slate/runs: legacy ticket copy includes the recorded comment, the seeded e2e odds file uses the real `books-<hash>` cache filename with store-ordered keys, the leagues-saved count caps at the roster total, percent renders once in the header, and static ticket legs no longer lift on hover. Plan wording corrected where it overclaimed (sticky travel is panel-bounded; return-focus is pre-existing DetailDialog behavior). Verified offline on the fake engine only (no paid run): `npm run typecheck`, `npm test` (342 pass), `npm run test:api` (26), `npm run test:web` (308), `npm run build:web` with gzip budgets (main 133370 B, analytics 8156 B, review 10775 B, compare 4014 B), and `npm run test:e2e` (16) all pass.

@@ -5,11 +5,11 @@ import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ReviewRunDto } from '../../../../shared/review-contracts.js';
+import { ResultBadge } from '../../components/Badge';
 import { MotionProvider } from '../../motion/preferences';
 import { LessonCard } from './LessonCard';
 import { OutcomeDialog } from './OutcomeDialog';
 import { PostmortemPanel } from './PostmortemPanel';
-import { ResultPill } from './ResultPill';
 import { ReviewRunFilters } from './ReviewRunFilters';
 import { WhatIfExplorer } from './WhatIfExplorer';
 
@@ -62,7 +62,7 @@ function critiqueFixture(): ReviewRunDto['critiques'][number] {
 
 describe('Review controls', () => {
   it('prints the result, not only a color', () => {
-    render(<ResultPill result="loss" />);
+    render(<ResultBadge result="loss" />);
     expect(screen.getByText('Loss')).toBeTruthy();
     expect(screen.getByText('✕')).toBeTruthy();
   });

@@ -16,7 +16,7 @@ import {
   saveLegOutcome,
   saveRunNotes,
 } from '../../app/api';
-import { Badge } from '../../components/Badge';
+import { Badge, ResultBadge } from '../../components/Badge';
 import { Button, ButtonLink } from '../../components/Button';
 import { Skeleton } from '../../components/Skeleton';
 import { StateView } from '../../components/StateView';
@@ -26,7 +26,6 @@ import { actionClass, printedAction } from '../format';
 import { ResultsSwitch } from '../results/ResultsSwitch';
 import { OutcomeDialog } from './OutcomeDialog';
 import { PostmortemPanel, type PostmortemPatch } from './PostmortemPanel';
-import { ResultPill } from './ResultPill';
 import styles from './review.module.css';
 import { tagLabel } from './tag-labels';
 
@@ -414,7 +413,7 @@ export function RunReviewPage() {
                             </td>
                             <td data-label="Fair vs Implied">{fairText(leg)}</td>
                             <td data-label="Result">
-                              <ResultPill result={leg.result} />
+                              <ResultBadge result={leg.result} />
                             </td>
                             <td data-label="Actual">{actualText(leg)}</td>
                             <td data-label="Tags">
@@ -552,15 +551,15 @@ export function RunReviewPage() {
                 const price = formatAmerican(parlay.settledAmerican ?? parlay.combinedAmerican);
                 const busting = bustingTeam(parlay, data.legs);
                 return (
-                  <article key={parlay.parlayId} className={styles.card}>
+                  <article key={parlay.parlayId} className={styles.card} data-pane="">
                     <div className={styles.row}>
                       <h3>Parlay</h3>
-                      <ResultPill result={parlay.result} />
+                      <ResultBadge result={parlay.result} />
                     </div>
                     <ul>
                       {parlay.legs.map((leg, index) => (
                         <li key={`${leg.team}-${index}`}>
-                          {leg.team} <ResultPill result={leg.result} />
+                          {leg.team} <ResultBadge result={leg.result} />
                         </li>
                       ))}
                     </ul>

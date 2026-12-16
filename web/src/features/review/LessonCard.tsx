@@ -49,7 +49,7 @@ export function LessonCard({
   const scope = scopeText(lesson.scope);
   const validation = lesson.validation ?? null;
   return (
-    <article className={styles.card}>
+    <article className={styles.card} data-pane="">
       <h3>{lesson.title}</h3>
       <p>
         {lesson.category} · {lesson.status}
