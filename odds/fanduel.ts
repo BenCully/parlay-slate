@@ -10,6 +10,7 @@ import type { OddsOutcome } from './cache.js';
 import { americanPrice, fetchJson } from './http.js';
 import { LEGACY_POLICY } from '../shared/risk.js';
 import { oddsStamp } from '../slate/window.js';
+import { implied } from '../shared/parlay-math.js';
 
 const SPORTSBOOK_APP = 'FhMFpcPWXMeyZxOx';
 const REGION = 'IL';
@@ -427,10 +428,6 @@ async function facetSearch(filter: Record<string, unknown>, facets: unknown[]): 
   });
 }
 
-function americanImplied(price: number) {
-  return price < 0 ? -price / (-price + 100) : 100 / (price + 100);
-}
-
 export type PropClass =
   | { key: string; kind: 'yes' }
   | { key: string; kind: 'ou' }
@@ -585,8 +582,8 @@ export function pickBalanced(groups: LineQuote[][]): LineQuote[] {
     const left = quotes[0];
     const right = quotes[1];
     if (!left || !right) continue;
-    const first = americanImplied(left.price);
-    const second = americanImplied(right.price);
+    const first = implied(left.price) ?? 0;
+    const second = implied(right.price) ?? 0;
     const vig = first + second;
     const fair = vig > 0 ? Math.abs(first / vig - 0.5) : 1;
     if (fair > bestFair || (fair === bestFair && vig >= bestVig)) continue;
@@ -646,7 +643,7 @@ export function chooseDriverBets(quotes: DriverQuote[], minImplied = LEGACY_POLI
   for (const quote of quotes) {
     const rank = F1_DRIVER_RANK.get(quote.marketType as (typeof F1_DRIVER_MARKETS)[number]['type']);
     if (rank == null) continue;
-    if (americanImplied(quote.price) < minImplied) continue;
+    if ((implied(quote.price) ?? 0) < minImplied) continue;
     const key = nameKey(quote.name);
     if (!key) continue;
     const phrase = F1_DRIVER_PHRASE.get(quote.marketType as (typeof F1_DRIVER_MARKETS)[number]['type']);

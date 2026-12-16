@@ -17,6 +17,7 @@ import { paceMoneylineCall, paceTotalCall, seasonYearOf, slatePaceCost, type Pac
 import { PACE_TICKET_ASSUMPTION, paceMoneylineSentence, paceTicketSentence, paceTotalSentence } from '../sports/football/pace-copy.js';
 import { LEGACY_POLICY, assertPolicyWithinBounds, type GatePolicy } from '../shared/risk.js';
 import { formatAtGate, formatGate, formatPercent } from './gate-copy.js';
+import { implied } from '../shared/parlay-math.js';
 
 // The gates live in shared/risk.ts. Do not copy a number here.
 
@@ -67,9 +68,7 @@ type Leg = {
   oppositeSpread: Quote | null;
 };
 
-export function implied(american: number) {
-  return american < 0 ? -american / (-american + 100) : 100 / (american + 100);
-}
+export { implied } from '../shared/parlay-math.js';
 
 export function toDecimal(american: number) {
   return american < 0 ? 1 + 100 / -american : 1 + american / 100;
@@ -232,7 +231,7 @@ async function getLegs(oddsKey: string, from: string, to: string, threeWay: bool
         opponent: opponentName,
         home: outcome.name === game.home_team,
         price: outcome.price,
-        implied: implied(outcome.price),
+        implied: implied(outcome.price) ?? 0,
         commence: game.commence_time,
         book: moneyMarket?.book ?? 'the book',
         phrase,

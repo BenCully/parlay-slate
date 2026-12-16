@@ -15,6 +15,7 @@ import { kickoffCell } from '../slate/window.js';
 import type { PlayerRef } from '../espn/players.js';
 import { LEGACY_POLICY, assertPolicyWithinBounds, type GatePolicy } from '../shared/risk.js';
 import { formatGate } from '../slate/gate-copy.js';
+import { implied } from '../shared/parlay-math.js';
 
 // The gates live in shared/risk.ts. Do not copy a number here.
 
@@ -160,10 +161,6 @@ type TeamMarket = {
 
 type Built = YardRow | SingleRow | MissingRow;
 
-function implied(american: number) {
-  return american < 0 ? -american / (-american + 100) : 100 / (american + 100);
-}
-
 function priceText(price: number) {
   return `${price > 0 ? '+' : ''}${price}`;
 }
@@ -218,7 +215,7 @@ function postedLines(outcomes: OddsOutcome[], book: string): Posted[] {
     const ranked = lines.slice().sort((a, b) => {
       const aPrice = a.overPrice ?? a.yesPrice ?? a.underPrice ?? 0;
       const bPrice = b.overPrice ?? b.yesPrice ?? b.underPrice ?? 0;
-      return Math.abs(implied(aPrice) - 0.5) - Math.abs(implied(bPrice) - 0.5);
+      return Math.abs((implied(aPrice) ?? 0) - 0.5) - Math.abs((implied(bPrice) ?? 0) - 0.5);
     });
     if (ranked[0]) main.push(ranked[0]);
   }
@@ -572,7 +569,7 @@ async function coreRow(
       const touchdownOver = row.line.overPrice != null && row.line.underPrice == null ? row.line.overPrice : null;
       const price = yes ?? touchdownOver;
       return price == null ? [] : [{ row, price }];
-    }).sort((a, b) => implied(b.price) - implied(a.price));
+    }).sort((a, b) => (implied(b.price) ?? 0) - (implied(a.price) ?? 0));
     const best = priced[0];
     if (!best) {
       const reason = info.market === 'player_anytime_td'
@@ -593,7 +590,7 @@ async function coreRow(
       side: 'Yes',
       point: null,
       price,
-      implied: implied(price),
+      implied: implied(price) ?? 0,
       id: idFor(game.eventId, info.market, best.row.player.name, 'yes'),
       extra: false,
       book: best.row.line.book,
@@ -611,7 +608,7 @@ async function coreRow(
       if (row.line.overPrice != null && row.line.underPrice == null) oneSided.push({ row, side: 'Over', price: row.line.overPrice });
       else if (row.line.underPrice != null && row.line.overPrice == null) oneSided.push({ row, side: 'Under', price: row.line.underPrice });
     }
-    oneSided.sort((a, b) => b.row.line.point! - a.row.line.point! || implied(b.price) - implied(a.price));
+    oneSided.sort((a, b) => b.row.line.point! - a.row.line.point! || (implied(b.price) ?? 0) - (implied(a.price) ?? 0));
     const picked = oneSided[0];
     if (picked) {
       const sideWord = picked.side === 'Over' ? 'over' : 'under';
@@ -627,7 +624,7 @@ async function coreRow(
         side: picked.side,
         point: picked.row.line.point,
         price: picked.price,
-        implied: implied(picked.price),
+        implied: implied(picked.price) ?? 0,
         id: idFor(game.eventId, info.market, picked.row.player.name, sideWord),
         extra: false,
         book: picked.row.line.book,
@@ -692,7 +689,7 @@ async function extraRow(
       if (info.yes) {
         if (posted.yesPrice == null) continue;
         options.push({
-          implied: implied(posted.yesPrice),
+          implied: implied(posted.yesPrice) ?? 0,
           market: info.market,
           player: ref.name,
           info,
@@ -711,7 +708,7 @@ async function extraRow(
       for (const side of sides) {
         if (side.price == null) continue;
         options.push({
-          implied: implied(side.price),
+          implied: implied(side.price) ?? 0,
           market: info.market,
           player: ref.name,
           info,

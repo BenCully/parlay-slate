@@ -81,7 +81,7 @@ function withEnv(values: Record<string, string | undefined>, run: () => void) {
 test('implied price and decimal payout', () => {
   assert.equal(implied(-150), 0.6);
   assert.equal(implied(150), 0.4);
-  assert.ok(Math.abs(implied(-110) - 110 / 210) < 1e-12);
+  assert.ok(Math.abs((implied(-110) ?? 0) - 110 / 210) < 1e-12);
   assert.equal(toDecimal(-150), 1 + 100 / 150);
   assert.equal(toDecimal(150), 2.5);
 });
