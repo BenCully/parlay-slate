@@ -6,6 +6,141 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-16T00:44:50-06:00
+
+R17: the terminal screen is scannable at common widths and gains a
+filter. Table columns keep meaningful floors and Decision/Price/Slip
+must fit whole or the layout stacks — the 80-column four-character
+Slip column and five-line Date cells are gone (100+ columns stay
+table mode with complete cells; 80 and below stack). The tab row
+windows around the active sport/league so it never clips off at
+40 columns. `/` opens a filter input in the status row: typing
+live-filters groups, Enter keeps it, Esc clears it, and every key
+goes to the input while it is open; `t` toggles Take-only, and an
+empty match says `0 rows match`. The close hint reads `q exits`, or
+`q returns to launcher` only for launcher-opened screens. Display
+only: no saved rows, gates, or decisions changed, so risk-50 output
+is unchanged. Tests: 11 new in `test/r17-screen.test.ts` (widths
+40–140, tab visibility, filter reducer, one PTY smoke); full unit
+suite green including all screen PTY tests.
+
+## 2026-12-16T00:34:26-06:00
+
+R24: tickets and spread flips disclose their assumptions. Rendered
+tickets now label the ranking number `market product` and the payout
+`product`, name each leg's book and quote time (`Team -110 @ FanDuel
+(Sat Dec 13, 7:00 AM)`), and state mixed-book, single-book,
+shared-race, and not-a-quote assumptions in the comment itself; saved
+ticket legs carry an optional `quoteAt` (old saves still load). A
+contradicted whole-number spread flip now notes that the exact
+margin pushes both sides. Ticket eligibility, ranking, sizes, F1
+same-race combinations, and payout math are unchanged, so risk-50
+output changes only in this disclosure text (golden fixtures updated
+text-only, products pinned). Two policy questions remain Ben's:
+whether tickets must be placeable at one common book, and whether a
+flip needs an independently verified opposite-side claim — neither
+was changed. Tests: 6 new in `test/r24-tickets.test.ts`.
+
+## 2026-12-16T00:33:26-06:00
+
+R19: exact decision cache. Provider responses (jev rerank/verify and
+tail-jev decide) cache atomically under `runs/decision-cache/`, keyed
+by provider, prompt version, exact question/criteria/state or claims
+(in order), gate options, and request kind, with a 24-hour bounded
+lifetime for provider-alias safety. Hits replay the identical raw
+payload through the same validation and gates — conclusions are
+byte-identical, only usage/execution provenance differs (hits are
+telemetry `cacheState: hit`, never chargeable requests) — and
+failures, invalid payloads, corrupt entries, and cancellations never
+produce entries. `decisions=fresh` bypasses and overwrites entries,
+independently of the price `--fresh`; the cache stays off under
+`PARLAY_OFFLINE=1` unless a directory is pinned. The Tail-Jev client
+moved verbatim to `decisions/autojev.ts` to meet the size budget;
+`decisions/judge.ts` re-exports what importers used. Risk-50
+conclusions unchanged; golden parity green. Tests: 11 new in
+`test/r19-decision-cache.test.ts`.
+
+## 2026-12-16T00:21:21-06:00
+
+R26: `npm run doctor`, book-fixture capture tooling, operations docs.
+Doctor is offline by default and reports Node/engines, env presence
+only (never values), settings validity, data-directory writability,
+lock state, saved-slate schema (corrupt saves named), snapshot/odds
+pairs, and a preview-only retention size report; `--network` opts
+into one bounded probe, and hard failures exit non-zero. Capture
+(`npm run capture -- <book> <sport>`) is manual-only tooling with a
+pure sanitizer and changed-keys diff; it was not run live, and the
+new book fixtures are hand-authored from existing test stubs
+(including FanDuel soccer, which pins the R05 draw regression).
+README/manual now describe current Lean behavior, view vs `odds=`
+replay vs `--fresh`, source health, and empty-vs-failed slates;
+screenshot refresh is explicitly deferred. Risk-50 output unchanged;
+no gate or board code touched. Tests: 13 new in `test/doctor.test.ts`.
+
+## 2026-12-16T00:20:21-06:00
+
+R25: offline grading, calibration, closing-line value, model history,
+and ticket-sheet export. `npm run grade` grades structured saved
+decisions against ESPN results (fixture mode in tests; live mode was
+not run), reusing the Review graders, with explicit settlement
+policies per sport/market and distinct pending/unknown/void/
+cancelled/postponed states — a missing box score is unknown, never a
+loss. Results land in gitignored `grades/<day>-<model>.json`;
+reruns are idempotent and preserve corrections unless forced.
+`npm run calibration` reports descriptive Take/Lean/Pass and
+verdict-confidence cohorts (verdict confidence is not a win
+probability; the only Brier score is against market-implied prices),
+model disagreements on identical evidence, and closing-line moves
+from the newest pre-kickoff same-book record. `npm run export`
+renders Markdown/CSV from structured decisions without parsing slip
+text. No report can change a gate: nothing here imports the risk
+policy. Risk-50 output unchanged. Tests: 22 new across
+`test/r25-*.test.ts` on synthetic ESPN fixtures.
+
+## 2026-12-16T00:19:21-06:00
+
+R20: scoped runs with `sports=` and optional Props. `sports=nba,nhl`
+(league or parent ids, case-insensitive) and `props=off` parse in
+`readStartArgs` and reject unknown ids before keys, locks, or
+network; the default remains all sports with Props on, byte-identical
+for full runs. Scoped saves persist their scope, and snapshot saves
+merge skipped sports from the previous same-day/model snapshot with
+original `fromSavedAt`/`fromRunId` marks instead of re-dating them;
+the terminal screen badges retained tabs, and terminal compare
+stamps scoped saves. The launcher gains Sports checkboxes and an
+Include Props row (persisted in `runs/tui-settings.json`, never a
+risk choice) with the selection shown in the command preview. The
+intended scope prints before execution; the R18 request-estimate
+helper is test-pinned but not printed, because candidate counts only
+exist inside the board builder. Risk-50 output unchanged and golden
+parity green; no gate touched. Tests: 10 new in
+`test/r20-scope.test.ts`; full check 405 unit + 26 API.
+
+## 2026-12-16T00:10:05-06:00
+
+R18: meter provider work and time run stages. A run-scoped telemetry
+collector (`decisions/telemetry.ts`) records one entry per chargeable
+provider request — provider/model, stage, league/sport, item/claim
+count, duration, input/output tokens, success/failure, retries, and
+cache state — never request bodies, keys, or endpoints, and never a
+dollar cost. Unknown token usage counts as unknown, not zero, and a
+chunked request counts once even though its usage rides on every saved
+row. The aggregate lands as an optional `usageSummary` on the saved
+slate and manifest (old saves still load) and prints as an end-of-run
+line. Progress is now honest: chunk completion counts only finished
+claims, notes carry elapsed time, and consecutive duplicate provider
+notes are suppressed. Stage timing (`slate/timing.ts`, FUTURE-IDEAS 8)
+wraps the window, odds read, briefs, rerank, Games/Props verify, and
+snapshot write, appends one JSON line per run to gitignored
+`runs/timing.jsonl` (`TIMING_LOG=0` disables; `TIMING_LOG_PATH`,
+`TIMING_RUNS` registered like the quota settings), prints a per-sport
+total, and `npm run timing` reports median and slowest stages over the
+last N runs. No retry loop exists in the adapters today, so retries
+record 0; a paid live smoke of the summary line is still owed. Risk-50
+output is unchanged: gates, boards, tickets, and decisions are
+untouched and golden parity stays green. Tests: 11 new in
+`test/r18-telemetry.test.ts`; `npm run check` green (360 unit, 26 API).
+
 ## 2026-12-16T00:02:59-06:00
 
 UI refinement Phase 7 (polish tail): saved odds get human day headings
@@ -142,18 +277,38 @@ typecheck, `npm test` (352 pass), `npm run test:api` (26), Biome lint,
 size budget; `npm run test:web` (308 pass, 39 files); knip 0 issues
 (`Chip.tsx` ignored in knip.json until its SLATE-03 adoption in Phase 3).
 
+
+## 2026-12-15T23:35:48-06:00
+
+Agent-friendly follow-up (after PR #38): fix the Cursor paid-command
+hook's output schema and verify the devcontainer as the non-root
+`node` user. `.cursor/hooks.json` previously ran the shared Claude
+script directly, which emits Claude's `hookSpecificOutput` deny JSON
+and nothing at all for allowed commands; Cursor's `preToolUse` schema
+is `{permission, user_message, agent_message}`. New
+`.cursor/hooks/block-paid.sh` translates the shared script's decision
+(deny with the same reason, explicit allow otherwise; the decision
+logic is unchanged in `.claude/hooks/block-paid.sh`), and
+`test/hook-paid.test.ts` pins both translations plus the wiring
+(suite now 4 tests). Live Cursor verification is still outstanding —
+the installed `cursor agent` CLI reports itself outdated and has no
+headless hook test mode — recorded in ADR 0006, which also records
+that Lefthook's `ai:` docs were rechecked 2026-12-15 and are still
+beta, so that skip stands. Devcontainer verified: in
+`mcr.microsoft.com/devcontainers/typescript-node:26-bookworm` as
+`node`, `npm ci`, the Playwright chromium install, and
+`npm run check:full` all pass (351 unit, 26 API, 287 web, e2e 16/16);
+`devcontainer.json` needed no change. The web Biome `warn` inventory
+(exhaustive-deps 16, index-key 5, a11y 9 under `web/**`) is recorded
+in the baseline only — no UI semantics changed. Verified:
+`npm run check` 351 unit + 26 API pass in 35 s, `check:full` green,
+e2e on ports 5199/8899, golden/risk-50 parity unchanged, offline
+slate smoke exits 1 with the offline message. Risk-50 output
+unchanged; no gate, prompt, question, evidence, or UI change.
+
 ## 2026-12-15T23:25:14-06:00
 
 PR #39 review fixes on UI refinement Phase 1 (landed 2026-12-15 23:25 America/Chicago). No gate value, risk bound, ticket rule, book order, market, or slip-word changes; `shared/risk.ts` untouched and risk-50 output unchanged. Analytics: recorded verify gates are now sport-scoped like the cutoff rows, deduped to hundredths before listing/shading (repeated runs and non-hundredth legacy values such as 0.804 list and shade once as 0.80), and computed once per gate-lens request; the totals and spread-flip hit ratios carry the low-sample chip like every other surface, the chip never renders at n = 0 (no ratio exists there), the calibration gap follows the server low-sample flag instead of a hardcoded 15 in the page, the sport page no longer forwards a `minSample` URL override its chip copy cannot describe, a filters-query failure stops the empty-state guess with a retry, and Merge pre-risk hides once pre-risk runs are merged. Review: the ESPN match picker is token-guarded so a slower earlier candidates request can never overwrite or save under another leg (or across runs), shows checking/error states with Dismiss instead of vanishing, and clears when outcomes are fetched or a result is saved/reset; reset failures now alert inside the dialog like save failures, Save/Reset disable while a mutation is pending, async dialog state is ignored after navigating runs, legacy action words print through the shared action wording (Ready → Take) with no empty badge, and the leg summary no longer repeats the team for team legs. Slate/runs: legacy ticket copy includes the recorded comment, the seeded e2e odds file uses the real `books-<hash>` cache filename with store-ordered keys, the leagues-saved count caps at the roster total, percent renders once in the header, and static ticket legs no longer lift on hover. Plan wording corrected where it overclaimed (sticky travel is panel-bounded; return-focus is pre-existing DetailDialog behavior). Verified offline on the fake engine only (no paid run): `npm run typecheck`, `npm test` (342 pass), `npm run test:api` (26), `npm run test:web` (308), `npm run build:web` with gzip budgets (main 133370 B, analytics 8156 B, review 10775 B, compare 4014 B), and `npm run test:e2e` (16) all pass.
-
-## 2026-12-15T22:50:04-06:00
-
-UI refinement Phase 1 follow-up fixes (landed 2026-12-15 22:50 America/Chicago), still no gate value changes and risk-50 output unchanged. The analytics gate-lens banner now lists every recorded verify gate for any count of two or more (copy-pass #5 multiple-gates template generalized), replacing the compressed "X to Y (N levels)" range form for counts above three; the range form survives only as a defensive fallback if a legacy gate list would exceed the banner's 320-char seal (ANLY-02). A new test seeds four recorded gates (0.75/0.80/0.85/0.90) and pins the full list. The live-run header now sticks within the panel at the rail offset: percent, elapsed, Cancel run, and the charge warning stick (`top: calc(var(--rail-h, 0px) + 8px)`, solid panel background) while the panel body passes beneath — travel is bounded by the panel itself, verified scrolled at 390px on the fake engine (SLATE-07). Scrolled/expanded proof shots are in `docs/ui-audit/shots/live-run/after/`. Verified: `npm run typecheck`, `npm test` (341 pass), `npm run test:api` (26), `npm run test:web` (302), `npm run test:e2e` (16).
-
-## 2026-12-15T22:14:58-06:00
-
-UI refinement Phase 1 (truth fixes), from `docs/ui-audit/REFINEMENT_PLAN.md` on branch `ui-refinement-impl` (landed 2026-12-15 22:14 America/Chicago). No gate, risk bound, ticket rule, book order, market, or slip word changes; `shared/risk.ts` untouched and risk-50 output unchanged. Analytics: a filter that matches nothing (ANLY-01) now keeps the full filter bar and shows "No graded picks match these filters." with Clear filters (and Merge pre-risk runs under Balanced) instead of claiming nothing was ever imported; the gate lens reads a new `recordedGates` API field and shades/suffixes only cutoffs a run actually recorded, with the copy-pass #5 banner templates (ANLY-02) — additive wire change in `shared/analytics-contracts.ts` (banner seal lengthened to 320 for the verbatim template); low-sample hit ratios carry an adjacent "Low sample — n = … (under 15)" chip and an `n` column instead of reading as bare rates, and calibration gaps need n ≥ 15 (ANLY-03); the sport page no longer overflows at 390/320 (RESP-01, with an e2e assertion; scroll wrappers are now focusable). Review: "Match to ESPN event" no longer opens the outcome dialog — it shows its zero-candidate message or picker inline under the leg (REVIEW-01); the leg table is readable at 1440 (stack below 1280, 760px min-width scroll, Pick-only anywhere wrap; REVIEW-02); the outcome dialog names the full leg, preselects nothing for a pending leg, disables Save until a choice, and keeps failed saves open with an alert (REVIEW-03/05); the hub's filtered-to-zero state says so with Clear filters and the grade default is relabelled "All grades" (REVIEW-04/07); every leg row shows its Take/Lean/Pass/Dropped action badge (REVIEW-06, partial — KPI/gates-line items stay Phase 4). One pre-existing bug surfaced by REVIEW-05's new error path: saving a leg result sent `legId` in the request body, which the server's additional-properties schema always rejected with 400 — the mutation now sends only `{result, note}`, and the arrow-key handler follows the focused radio. Slate/runs: the fake engine seeds one saved-odds file so Replay is screenshot- and e2e-covered (FLOW-08); "Copy ticket" now copies each leg line plus combined chance, the heading reads "N-leg ticket", and static legs say "No detailed pick recorded" (SLATE-06/16); the live-run panel puts percent, elapsed, and Cancel first with the charge warning under it, collapses the checklist to "N of M leagues saved", and confines the live region to the message (SLATE-07/08); the New run form is single-column at ≤1023px (RUNS-07). Verified on the fake engine only (no paid run): `npm run typecheck`, `npm test` (340 pass), `npm run test:api` (26), `npm run test:web` (302), `npm run test:e2e` (16) all pass; after-shots at 1440/834/390 in `docs/ui-audit/shots/{analytics,analytics-football,review,review-run,slate-run,runs-new,saved-odds,live-run}/after/`.
-
 
 ## 2026-12-15T23:05:49-06:00
 
@@ -242,6 +397,10 @@ typecheck, `npm test` 347 pass, `test:api` 26 pass, and a stub-`curl` probe
 proving `fetchHardRockSelections` throws `OfflineError` under
 `PARLAY_OFFLINE=1` without invoking curl.
 
+## 2026-12-15T22:50:04-06:00
+
+UI refinement Phase 1 follow-up fixes (landed 2026-12-15 22:50 America/Chicago), still no gate value changes and risk-50 output unchanged. The analytics gate-lens banner now lists every recorded verify gate for any count of two or more (copy-pass #5 multiple-gates template generalized), replacing the compressed "X to Y (N levels)" range form for counts above three; the range form survives only as a defensive fallback if a legacy gate list would exceed the banner's 320-char seal (ANLY-02). A new test seeds four recorded gates (0.75/0.80/0.85/0.90) and pins the full list. The live-run header now sticks within the panel at the rail offset: percent, elapsed, Cancel run, and the charge warning stick (`top: calc(var(--rail-h, 0px) + 8px)`, solid panel background) while the panel body passes beneath — travel is bounded by the panel itself, verified scrolled at 390px on the fake engine (SLATE-07). Scrolled/expanded proof shots are in `docs/ui-audit/shots/live-run/after/`. Verified: `npm run typecheck`, `npm test` (341 pass), `npm run test:api` (26), `npm run test:web` (302), `npm run test:e2e` (16).
+
 ## 2026-12-15T22:38:04-06:00
 
 Phase 6 of the agent-friendly refactor: reproducible environment and
@@ -323,6 +482,11 @@ after a local lefthook auto-install). Risk-50 output unchanged
 ~32 s (347 unit + 26 API + lint + size), `test:web` 287 pass, build
 pass, gzip main 132,747 B / analytics 7,660 B / review 9,673 B /
 compare 4,019 B, e2e 16/16 on alternate ports, knip 0 issues.
+
+## 2026-12-15T22:14:58-06:00
+
+UI refinement Phase 1 (truth fixes), from `docs/ui-audit/REFINEMENT_PLAN.md` on branch `ui-refinement-impl` (landed 2026-12-15 22:14 America/Chicago). No gate, risk bound, ticket rule, book order, market, or slip word changes; `shared/risk.ts` untouched and risk-50 output unchanged. Analytics: a filter that matches nothing (ANLY-01) now keeps the full filter bar and shows "No graded picks match these filters." with Clear filters (and Merge pre-risk runs under Balanced) instead of claiming nothing was ever imported; the gate lens reads a new `recordedGates` API field and shades/suffixes only cutoffs a run actually recorded, with the copy-pass #5 banner templates (ANLY-02) — additive wire change in `shared/analytics-contracts.ts` (banner seal lengthened to 320 for the verbatim template); low-sample hit ratios carry an adjacent "Low sample — n = … (under 15)" chip and an `n` column instead of reading as bare rates, and calibration gaps need n ≥ 15 (ANLY-03); the sport page no longer overflows at 390/320 (RESP-01, with an e2e assertion; scroll wrappers are now focusable). Review: "Match to ESPN event" no longer opens the outcome dialog — it shows its zero-candidate message or picker inline under the leg (REVIEW-01); the leg table is readable at 1440 (stack below 1280, 760px min-width scroll, Pick-only anywhere wrap; REVIEW-02); the outcome dialog names the full leg, preselects nothing for a pending leg, disables Save until a choice, and keeps failed saves open with an alert (REVIEW-03/05); the hub's filtered-to-zero state says so with Clear filters and the grade default is relabelled "All grades" (REVIEW-04/07); every leg row shows its Take/Lean/Pass/Dropped action badge (REVIEW-06, partial — KPI/gates-line items stay Phase 4). One pre-existing bug surfaced by REVIEW-05's new error path: saving a leg result sent `legId` in the request body, which the server's additional-properties schema always rejected with 400 — the mutation now sends only `{result, note}`, and the arrow-key handler follows the focused radio. Slate/runs: the fake engine seeds one saved-odds file so Replay is screenshot- and e2e-covered (FLOW-08); "Copy ticket" now copies each leg line plus combined chance, the heading reads "N-leg ticket", and static legs say "No detailed pick recorded" (SLATE-06/16); the live-run panel puts percent, elapsed, and Cancel first with the charge warning under it, collapses the checklist to "N of M leagues saved", and confines the live region to the message (SLATE-07/08); the New run form is single-column at ≤1023px (RUNS-07). Verified on the fake engine only (no paid run): `npm run typecheck`, `npm test` (340 pass), `npm run test:api` (26), `npm run test:web` (302), `npm run test:e2e` (16) all pass; after-shots at 1440/834/390 in `docs/ui-audit/shots/{analytics,analytics-football,review,review-run,slate-run,runs-new,saved-odds,live-run}/after/`.
+
 
 ## 2026-12-15T22:03:45-06:00
 

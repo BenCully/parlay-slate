@@ -1,5 +1,13 @@
 // One Games board and its Props board. The sport module supplies the odds key, the window, and the brief.
-import { info, isCancelled, problem as reportProblem, rethrowIfStopped, throwIfStopped } from '../../core/progress.js';
+import {
+  formatElapsed,
+  info,
+  isCancelled,
+  problem as reportProblem,
+  rethrowIfStopped,
+  runElapsedMs,
+  throwIfStopped,
+} from '../../core/progress.js';
 import {
   type DecisionModel,
   type DecisionUsage,
@@ -62,7 +70,9 @@ export function groupClaimsByBatch(claims: VerifyClaim[]): VerifyClaim[][] {
 /** Named per-model verify concurrency. Tail-Jev asks one claim at a time, so it runs one worker. */
 export const VERIFY_WORKERS: Record<DecisionModel, number> = { jev: 2, 'tail-jev': 1 };
 
-export async function verifyAll(claims: VerifyClaim[], policy: GatePolicy) {
+export type VerifyContext = { stage?: string; league?: string | null; sport?: string | null };
+
+export async function verifyAll(claims: VerifyClaim[], policy: GatePolicy, context?: VerifyContext) {
   const groups = groupClaimsByBatch(claims);
   const perGame = claims.some((claim) => claim.batchKey);
   const slots: Array<(Check & { id: string })[] | undefined> = new Array(groups.length);
@@ -72,16 +82,13 @@ export async function verifyAll(claims: VerifyClaim[], policy: GatePolicy) {
   const completedClaims = () => slots.reduce((sum, rows) => sum + (rows?.length ?? 0), 0);
   const runOne = async (index: number) => {
     const slice = groups[index]!;
-    const done = completedClaims();
-    info(`Checking ${done + slice.length} of ${claims.length} claims...`, {
-      stage: 'verify',
-      completed: done,
-      total: claims.length,
-    });
     try {
       const result = await verify({
         claims: slice.map(({ id, claim, evidence }) => ({ id, claim, evidence })),
         minConfidence: policy.verifyMin,
+        stage: context?.stage,
+        league: context?.league ?? null,
+        sport: context?.sport ?? null,
       });
       slots[index] = result.checks;
       if (result.problem) problems.push(scrubText(result.problem));
@@ -93,6 +100,16 @@ export async function verifyAll(claims: VerifyClaim[], policy: GatePolicy) {
       problems.push(message);
       reportProblem(message, { stage: 'verify' });
     }
+    // Progress only after the chunk answers (R18): completed counts the claims
+    // whose checks are in hand, not the chunk just dispatched.
+    const done = completedClaims();
+    info(`Checking ${done} of ${claims.length} claims... (${formatElapsed(runElapsedMs())} elapsed)`, {
+      stage: 'verify',
+      completed: done,
+      total: claims.length,
+      ...(context?.sport ? { sport: context.sport } : {}),
+      ...(context?.league ? { league: context.league } : {}),
+    });
   };
   const worker = async () => {
     for (;;) {

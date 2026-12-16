@@ -1,16 +1,17 @@
-import { addDays, isCalendarDay } from '../../slate/window.js';
 import { RISK_PRESETS } from '../../shared/risk.js';
+import { addDays, isCalendarDay } from '../../slate/window.js';
+import { SPORT_SCOPE_OPTIONS } from '../../sports/index.js';
 import {
-  SOURCE_LABELS,
-  SOURCE_ORDER,
   commandPreview,
+  type FormContext,
   formIssues,
   isViewFile,
   keyStatus,
-  settleForm,
-  type FormContext,
   type OddsChoice,
   type SlateForm,
+  SOURCE_LABELS,
+  SOURCE_ORDER,
+  settleForm,
 } from './commands.js';
 import type { OddsSourceId, TuiAction } from './settings.js';
 
@@ -32,6 +33,8 @@ type FocusId =
   | 'model'
   | 'source'
   | 'risk'
+  | 'sports'
+  | 'props'
   | 'fresh'
   | 'snapshot'
   | 'compare'
@@ -40,6 +43,8 @@ type FocusId =
 
 export type UiState = SlateForm & {
   focus: FocusId;
+  /** League id the Sports row keyboard cursor sits on. */
+  sportCursor: string;
   picker: boolean;
   pickerCursor: string;
   confirm: boolean;
@@ -85,6 +90,9 @@ export function createUi(form: SlateForm, message = ''): UiState {
     oddsDay: form.oddsDay,
     snapshot: form.snapshot,
     compareDay: form.compareDay,
+    sports: form.sports,
+    props: form.props,
+    sportCursor: form.sports[0] ?? SPORT_SCOPE_OPTIONS[0]?.id ?? '',
     focus: 'action',
     picker: false,
     pickerCursor: form.day,
@@ -102,8 +110,8 @@ function focusOrder(state: UiState): FocusId[] {
   if (state.action === 'start') {
     order.push('date-mode');
     if (state.dateMode === 'day') order.push('day');
-    order.push('model', 'source', 'risk', 'fresh');
-  } else if (state.action === 'replay') order.push('odds-day', 'model', 'source', 'risk');
+    order.push('model', 'source', 'risk', 'sports', 'props', 'fresh');
+  } else if (state.action === 'replay') order.push('odds-day', 'model', 'source', 'risk', 'sports', 'props');
   else if (state.action === 'view-snapshot') order.push('snapshot');
   else if (state.action === 'compare') order.push('compare');
   order.push('run', 'quit');
@@ -117,6 +125,8 @@ export function focusedHitId(state: UiState) {
   if (state.focus === 'model') return `model:${state.model}`;
   if (state.focus === 'source') return `source:${state.oddsSource}`;
   if (state.focus === 'risk') return `risk:${state.risk}`;
+  if (state.focus === 'sports') return `sport:${state.sportCursor}`;
+  if (state.focus === 'props') return 'props';
   if (state.focus === 'odds-day') return `odds:${state.oddsDay}:${state.oddsSource}`;
   if (state.focus === 'snapshot') return `snap:${state.snapshot}`;
   if (state.focus === 'compare') return `cmp:${state.compareDay}`;
@@ -270,6 +280,19 @@ function requestRun(state: UiState, ctx: FormContext): { state: UiState; effect:
   if (state.action === 'list-odds')
     return { state: { ...state, list: true, scroll: 0, message: '' }, effect: { type: 'none' } };
   return { state, effect: { type: 'run' } };
+}
+
+/** Toggle one league on the Sports row, keeping screen order. The last
+ *  selected league stays selected, so the row always names a run scope. */
+function toggleSport(state: UiState, id: string): UiState {
+  if (!SPORT_SCOPE_OPTIONS.some((option) => option.id === id)) return state;
+  const selected = new Set(state.sports);
+  if (selected.has(id)) {
+    if (selected.size === 1) return { ...state, sportCursor: id, focus: 'sports', message: '' };
+    selected.delete(id);
+  } else selected.add(id);
+  const sports = SPORT_SCOPE_OPTIONS.map((option) => option.id).filter((option) => selected.has(option));
+  return { ...state, sports, sportCursor: id, focus: 'sports', message: '' };
 }
 
 function selectOdds(state: UiState, choice: OddsChoice): UiState {
@@ -429,6 +452,13 @@ function reduceMain(state: UiState, event: FormEvent, ctx: FormContext): { state
         state: { ...state, compareDay: id.slice('cmp:'.length), focus: 'compare', message: '' },
         effect: { type: 'none' },
       };
+    if (id.startsWith('sport:'))
+      return { state: toggleSport(state, id.slice('sport:'.length)), effect: { type: 'none' } };
+    if (id === 'props')
+      return {
+        state: { ...state, props: !state.props, focus: 'props', message: '' },
+        effect: { type: 'none' },
+      };
     if (id === 'fresh' && state.action === 'start')
       return {
         state: { ...state, fresh: !state.fresh, focus: 'fresh', message: '' },
@@ -456,6 +486,29 @@ function reduceMain(state: UiState, event: FormEvent, ctx: FormContext): { state
     };
   }
   const delta = key === '\x1b[C' ? 1 : key === '\x1b[D' ? -1 : 0;
+  if (state.focus === 'props' && (key === ' ' || key === '\r' || key === '\n' || delta !== 0)) {
+    return { state: { ...state, props: !state.props, message: '' }, effect: { type: 'none' } };
+  }
+  if (state.focus === 'sports') {
+    if (key === ' ' || key === '\r' || key === '\n')
+      return { state: toggleSport(state, state.sportCursor), effect: { type: 'none' } };
+    const step = delta !== 0 ? delta : key === '[' ? -1 : key === ']' ? 1 : 0;
+    if (step !== 0) {
+      return {
+        state: {
+          ...state,
+          sportCursor: cycle(
+            SPORT_SCOPE_OPTIONS.map((option) => option.id),
+            state.sportCursor,
+            step,
+          ),
+          message: '',
+        },
+        effect: { type: 'none' },
+      };
+    }
+    return { state, effect: { type: 'none' } };
+  }
   if (!delta && key !== '[' && key !== ']') return { state, effect: { type: 'none' } };
   if (state.focus === 'action' && delta)
     return {
@@ -697,6 +750,33 @@ export function layoutScreen(state: UiState, ctx: FormContext, width: number): L
       ],
       width,
     );
+    addLine(layout, '', width);
+    addFlow(
+      layout,
+      ' Sports     ',
+      SPORT_SCOPE_OPTIONS.map((option) => ({
+        id: `sport:${option.id}`,
+        text: `${state.sports.includes(option.id) ? '[x]' : '[ ]'} ${option.label}`,
+      })),
+      width,
+    );
+    addLine(layout, '', width);
+    addFlow(
+      layout,
+      ' Props      ',
+      [
+        {
+          id: 'props',
+          text: `${state.props ? '[x]' : '[ ]'} Include Props`,
+        },
+      ],
+      width,
+    );
+    if (!state.props) {
+      for (const line of wrap('Props off runs Games only: no props odds, rosters, or verify calls.', width - 12)) {
+        addLine(layout, fit(`            ${line}`, width), width);
+      }
+    }
     addLine(layout, '', width);
   }
   if (state.action === 'start') {

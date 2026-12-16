@@ -15,10 +15,10 @@ Not started. Update this table in the same turn as the work. A status edit in th
 | 1 | `review.md` (O-L4 only) | `finish-plans-12-03-26` | Done 2026-12-03T15:53:16Z, branch `finish-plans-12-03-26`, tip f7dd010 |
 | 2 | `APP-BUG-PLAN.md` | `finish-plans-12-03-26` | Done 2026-12-03T18:10:03Z, branch `finish-plans-12-03-26`, tip 4aed0da |
 | 3 | `WEB-UI-IMPROVEMENTS-PLAN.md` (rows 6, 7, 15, 21) | `finish-plans-12-03-26` | Done 2026-12-03T18:45:12Z, branch `finish-plans-12-03-26`, tip 24eda2a |
-| 4 | `PARLAY-SLATE-RELIABILITY-AND-DECISION-QUALITY-PLAN.md` | `finish-plans-12-03-26` | Batch 2 done 2026-12-03: R13, R02, R03, R04, R07, R08 at tip 993c0df (plus earlier R08 commit) on `finish-plans-12-03-26`, pushed. Batch 1 (R01, R05, R09, R10, R11, R16, tip 3c09091) done earlier. |
+| 4 | `PARLAY-SLATE-RELIABILITY-AND-DECISION-QUALITY-PLAN.md` | `finish-plans-12-03-26` | Batch 2 done 2026-12-03: R13, R02, R03, R04, R07, R08 at tip 993c0df (plus earlier R08 commit) on `finish-plans-12-03-26`, pushed. Batch 1 (R01, R05, R09, R10, R11, R16, tip 3c09091) done earlier. R18 + FUTURE-IDEAS 8 done 2026-12-16 on `close-reliability-security`; R20, R25, R26, R19, R24, R17 also done 2026-12-16 there (R24 compatible fixes; single-book/flip-claim policy decisions open). All R01–R26 tracker items Done. |
 | 5 | `FUTURE-IDEAS.md` (the remainder) | `future-ideas` | Not started |
-| 6 | `SECURITY-PLAN.md` (live checks only) | `security-plan` | Not started |
-| 7 | `REACT-WEB-APP-MIGRATION-PLAN.md` (W18 only) | `react-web-app-migration-plan` | Not started |
+| 6 | `SECURITY-PLAN.md` (live checks only) | `close-reliability-security` | Done 2026-12-16, branch `close-reliability-security`: 4 live read-only checks recorded in SECURITY-PLAN progress (8787 loopback-only with 80+443 internet-facing; `parlay-deploy` verified; Cognito confidential + admin-only creation; no live `--no-sandbox`). |
+| 7 | `REACT-WEB-APP-MIGRATION-PLAN.md` (W18 only) | `close-reliability-security` | Done 2026-12-16, branch `close-reliability-security`: shipped Cognito satisfies W18 (see migration-plan tracker for evidence and Ben-only remainders); G1 public-host test assertions added, 4/4 pass. |
 
 ## Leave alone
 
@@ -59,19 +59,19 @@ The reliability plan says to reuse the future-ideas designs instead of inventing
 | Work | Future ideas | Reliability | Branch |
 | --- | --- | --- | --- |
 | Extend `SavedDecision`. Do not add `SavedPick` | Groundwork, already started | R13 | `reliability-and-decision-quality-plan` |
-| Grade, calibration, model history, closing line, export | 1, 2, 3, 4, 12 | R25 | `reliability-and-decision-quality-plan` |
+| Grade, calibration, model history, closing line, export | 1, 2, 3, 4, 12 | R25 | `close-reliability-security` (Done 2026-12-16; live grade smoke + compare-screen history + launcher export remain) |
 | Price age and source health | 6, the stale-price half | R15 | `reliability-and-decision-quality-plan` |
 | Injury recheck | 6, the recheck half | — | `future-ideas` |
-| Scoped sports | 7 | R20 | `reliability-and-decision-quality-plan` |
-| Model usage and claim progress | — | R18 | `reliability-and-decision-quality-plan` |
-| Stage timing log and `npm run timing` | 8 | R18 records duration, not this report | `future-ideas`, and only the part R18 did not write |
-| Decision cache | Later, the decision-cache half | R19 | `reliability-and-decision-quality-plan` |
+| Scoped sports | 7 | R20 | `close-reliability-security` (Done 2026-12-16) |
+| Model usage and claim progress | — | R18 | `close-reliability-security` (Done 2026-12-16) |
+| Stage timing log and `npm run timing` | 8 | R18 records duration, not this report | `close-reliability-security` (Done 2026-12-16 with R18; `runs/timing.jsonl` + `npm run timing` exist) |
+| Decision cache | Later, the decision-cache half | R19 | `close-reliability-security` (Done 2026-12-16) |
 | Odds index, then SQLite | Database for the cache, and the SQLite half of Later | — | `future-ideas` |
-| Doctor and book fixtures | 9, 10 | R26 | `reliability-and-decision-quality-plan` |
+| Doctor and book fixtures | 9, 10 | R26 | `close-reliability-security` (Done 2026-12-16; live capture + screenshots remain manual) |
 | Decision provider object, Autojev and ESPN retries, `/health` before a walk | Decision providers | R12 is the shared breaker, not this object | `future-ideas` |
 | Tail-jev pool of 2 or 3 | Later | — | `future-ideas`, after the retries |
 | Best price comment | 5 | — | `future-ideas` |
-| Terminal filter and compact scan | 11 | R17 | `reliability-and-decision-quality-plan` |
+| Terminal filter and compact scan | 11 | R17 | `close-reliability-security` (Done 2026-12-16) |
 | Scheduled morning run | 13 | — | `future-ideas` |
 | Snapshot prune | 14 | R26 step 6 is the size report, not the prune | `future-ideas` |
 
@@ -234,7 +234,23 @@ Done on `finish-plans-12-03-26` (user override: all plans land on this branch), 
 
 ### `reliability-and-decision-quality-plan`
 
-Not started.
+Done 2026-12-16 on `close-reliability-security`: R17, R18, R19, R20, R24, R25, R26 landed (R01–R16, R21–R23 were already Done on `main` trackers). Base: `origin/main`.
+
+## Summary
+
+- R18: per-request provider telemetry counted exactly once (unknown ≠ zero), persisted `usageSummary`, honest post-chunk progress with elapsed time, stage timing + `npm run timing`.
+- R20: `sports=`/`props=off` scoped runs validated pre-network, snapshot merge with origin marks, TUI Sports/Props rows.
+- R19: exact decision cache (24h TTL, `decisions=fresh`), byte-identical conclusions on hits, hits never presented as fresh calls.
+- R24: disclosure-only ticket/flip labels (per-leg book + quote time, market-product labeling, whole-number push note). **Needs decision:** single-book ticket eligibility; independent opposite-side flip claim.
+- R25: offline grading/calibration/CLV/model-history/export on fixtures, reusing Review graders; no report can change a gate.
+- R26: offline `npm run doctor`, capture tooling + sanitizer (not run live), hand-authored book fixtures, docs reconciled, size report only.
+- R17: column floors + complete-or-stacked tables, active tab always visible, `/` filter + Take-only with focus isolation.
+- Blocked: none. Risk-50 conclusions unchanged throughout (R24 text only); golden/risk parity green.
+
+## Checks
+
+- `npm run check` green (434 unit + 26 API at R17 landing); `npm run check:full` run before batch report.
+- No live grade, live capture, live smoke, or paid run was made; live steps remain manual/Ben-owned as noted per item.
 
 ### `future-ideas`
 
@@ -242,11 +258,33 @@ Not started.
 
 ### `security-plan`
 
-Not started.
+Done 2026-12-16 on `close-reliability-security`. Live read-only checks only; no infrastructure or app code changed.
+
+## Summary
+
+- SG `parlay-bencully` exposes 80 (Caddy cert challenge/redirect) + 443; 8787 is loopback-only on the host and in the container port bindings, and Caddy reverse-proxies only to `127.0.0.1:8787`.
+- `parlay-deploy` verified live: container not privileged, no CAP_SYS_ADMIN/CAP_ADD, no Docker socket mount, env file never printed.
+- Cognito pool `AllowAdminCreateUserOnly=true`; client is confidential (`REGULAR`, secret present, code flow). App allowlist still gates sign-in.
+- Live image/process has no `--no-sandbox` (no Chromium in flight at audit instant; live build grep clean).
+- Blocked: nothing. Reworded: the plan bullet said "443 only"; the accurate statement is 80+443 internet-facing, 8787 loopback-only.
+
+## Checks
+
+- Read-only AWS CLI (`bensaws`, `us-east-1`) + SSM read-only host commands, 2026-12-16. No secrets printed.
 
 ### `react-web-app-migration-plan`
 
-Not started.
+Done 2026-12-16 on `close-reliability-security` (W18 only). No second login built, nothing deployed.
+
+## Summary
+
+- Shipped Cognito (fail-closed public bind, JWKS verify, email allowlist, 8h session, logout POST+CSRF) already satisfies W18's private-access requirement; unauthenticated reads/mutations/streams are denied by code+tests.
+- Fixed the one concrete repo gap: public-host tests now assert unauth events/mutation →401 and wrong/missing CSRF →403.
+- Not re-checked (Ben-only): second-device sign-in, live proxy streaming/restore, cloud-region book/Tail-Jev reachability, actual operating costs.
+
+## Checks
+
+- `test/api/public-host.test.ts` 4/4 pass (offline); targeted auth/exposure/id-token/interrupted-job set 11/11 pass.
 
 Use this shape:
 

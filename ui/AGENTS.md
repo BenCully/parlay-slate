@@ -29,6 +29,13 @@ The alt-screen TUI (`ui/screen.ts` turns a `SavedSlate` into tabs;
 - Keys: Tab/Shift-Tab/Left/Right/1/2 move Games/Props; `[`/`]` sport;
   `,`/`.` league; wheel scrolls 3 lines; bar click/drag jumps; `q` or the
   x button closes. Esc closes only with no dialog open.
+- Tabs window around the active sport/league, which always stays visible
+  (R17). Table columns keep meaningful floors (Decision/Price/Slip never
+  fragment); below them the layout stacks instead.
+- `/` opens a filter input in the status row; keys typed while it is open
+  go to the input, never to navigation. Enter keeps the filter, Esc
+  clears it. `t` (input closed) toggles Take-only. The hint reads
+  `q returns to launcher` only when launched from the launcher.
 
 ## Saved-slate contract
 

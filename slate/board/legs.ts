@@ -45,6 +45,8 @@ export type Leg = {
   price: number;
   implied: number;
   commence: string;
+  /** When this board's odds were read (the odds cache `savedAt`); stamped per leg for ticket quote times (R24). */
+  oddsAt?: string;
   book: string;
   phrase?: string;
   spread: Quote | null;
@@ -245,6 +247,7 @@ export async function getLegs(
           price: outcome.price,
           implied: implied(outcome.price) ?? 0,
           commence: game.commence_time,
+          oddsAt: result.savedAt,
           book: moneyMarket?.book ?? 'the book',
           phrase,
           spread,

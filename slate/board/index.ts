@@ -17,6 +17,7 @@ import { paceMoneylineSentence, paceTotalSentence } from '../../sports/football/
 import type { BoardSource } from '../../sports/types.js';
 import { formatGate, formatPercent } from '../gate-copy.js';
 import { mapPool } from '../pool.js';
+import { timed } from '../timing.js';
 import { kickoffCell } from '../window.js';
 
 // The gates live in shared/risk.ts. Do not copy a number here.
@@ -42,10 +43,18 @@ import { atBook, getLegs, kickoffLabel, lastWord, priceText, slateGames, withCac
 import { buildTickets } from './tickets.js';
 import { type Check, shortDecisionError, type VerifyClaim, verifyAll } from './verify.js';
 
-async function propTab(pending: ReturnType<typeof loadPropBoard>, policy: GatePolicy): Promise<SavedProps> {
+async function propTab(
+  pending: ReturnType<typeof loadPropBoard>,
+  policy: GatePolicy,
+  context: { league: string | null; sportLabel: string; sport: string },
+): Promise<SavedProps> {
   try {
-    const board = await pending;
-    const verified = board.claims.length ? await verifyAll(board.claims, policy) : { checks: [] };
+    const board = await timed('props-odds', context.sportLabel, () => pending);
+    const verified = board.claims.length
+      ? await timed('props-verify', context.sportLabel, () =>
+          verifyAll(board.claims, policy, { stage: 'props-verify', league: context.league, sport: context.sport }),
+        )
+      : { checks: [] };
     if (board.remaining != null) info(`Odds API credits remaining: ${board.remaining}.`, { stage: 'odds' });
     return await board.finish(verified.checks, verified.problem);
   } catch (error) {
@@ -76,9 +85,20 @@ async function buildBoardInner(
   league: string | null,
   policy: GatePolicy,
 ): Promise<BuiltBoard> {
-  const slate = await source.window(day);
+  const sportLabel = league ?? source.oddsKey;
+  const slate = await timed('window', sportLabel, () => source.window(day));
   const outright = source.outright === true;
-  const pulled = await getLegs(source.oddsKey, slate.from, slate.to, source.threeWay, outright);
+  const oddsMeta: { cached?: boolean | null } = {};
+  const pulled = await timed(
+    'odds',
+    sportLabel,
+    async () => {
+      const legs = await getLegs(source.oddsKey, slate.from, slate.to, source.threeWay, outright);
+      oddsMeta.cached = legs.cachedAt != null;
+      return legs;
+    },
+    oddsMeta,
+  );
   const allLegs = pulled.legs;
   const cachedAt = pulled.cachedAt;
   const oddsAt = pulled.oddsAt;
@@ -139,7 +159,9 @@ async function buildBoardInner(
     );
   info(title, { stage: 'odds' });
   if (!legs.length) {
-    const props = propBoard ? await propTab(propBoard, policy) : skippedProps;
+    const props = propBoard
+      ? await propTab(propBoard, policy, { league, sportLabel, sport: source.oddsKey })
+      : skippedProps;
     info('No qualifying legs.', { stage: 'odds' });
     return {
       title,
@@ -154,10 +176,12 @@ async function buildBoardInner(
     };
   }
 
-  const briefs = await mapPool(legs, 6, async (leg) => {
-    const brief = await source.getBrief(leg);
-    return { leg, brief, observedAt: new Date().toISOString() };
-  });
+  const briefs = await timed('briefs', sportLabel, () =>
+    mapPool(legs, 6, async (leg) => {
+      const brief = await source.getBrief(leg);
+      return { leg, brief, observedAt: new Date().toISOString() };
+    }),
+  );
   // One season table for the whole board, only when the source set the hook.
   // The source owns the call, the way it owns getBrief; a failed read leaves
   // the board without pace instead of failing the board.
@@ -187,12 +211,17 @@ async function buildBoardInner(
   let rankProblem = '';
   let ranked: Awaited<ReturnType<typeof rerank>>;
   try {
-    ranked = await rerank({
-      query: source.query,
-      items: briefs.map((row) => ({ id: row.leg.id, text: `${row.leg.pick}. ${row.brief.text}` })),
-      topK: policy.rerankTopK,
-      minRelevance: policy.rerankMin,
-    });
+    ranked = await timed('rerank', sportLabel, () =>
+      rerank({
+        query: source.query,
+        items: briefs.map((row) => ({ id: row.leg.id, text: `${row.leg.pick}. ${row.brief.text}` })),
+        topK: policy.rerankTopK,
+        minRelevance: policy.rerankMin,
+        stage: 'rerank',
+        league,
+        sport: source.oddsKey,
+      }),
+    );
     rankProblem = scrubText(ranked.problem ?? '');
   } catch (error) {
     rethrowIfStopped(error);
@@ -303,7 +332,9 @@ async function buildBoardInner(
   });
   const verified =
     claims.length && !ranked.stopped
-      ? await verifyAll(claims, policy)
+      ? await timed('verify', sportLabel, () =>
+          verifyAll(claims, policy, { stage: 'games-verify', league, sport: source.oddsKey }),
+        )
       : { checks: [] as (Check & { id: string })[], problem: undefined as string | undefined };
   const problem = [rankProblem, verified.problem].filter(Boolean).join(' ');
   const verdict = new Map(verified.checks.map((check) => [check.id, check]));
@@ -436,7 +467,9 @@ async function buildBoardInner(
     .filter((check) => check.status === 'ready' && check.verdict === 'supported')
     .map((check) => legs.find((leg) => leg.id === check.id)!)
     .filter(Boolean);
-  const props = propBoard ? await propTab(propBoard, policy) : skippedProps;
+  const props = propBoard
+    ? await propTab(propBoard, policy, { league, sportLabel, sport: source.oddsKey })
+    : skippedProps;
   if (keep.length < 2) {
     const names = keep.map((leg) => nick(leg.team));
     const onlyName = names.length === 1 ? (source.shortNames ? names[0] : `the ${names[0]}`) : '';

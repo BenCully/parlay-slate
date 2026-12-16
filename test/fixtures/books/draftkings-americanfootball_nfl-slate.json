@@ -1,0 +1,28 @@
+{
+  "synthetic": true,
+  "note": "Hand-trimmed for R26 from test/fixtures/draftkings.json (one event, game markets only). No live capture; refresh manually with npm run capture.",
+  "events": [
+    {
+      "id": "34118011",
+      "name": "IND Colts @ HOU Texans",
+      "startEventDate": "2026-11-20T01:15:00.0000000Z",
+      "participants": [
+        { "name": "HOU Texans", "venueRole": "Home" },
+        { "name": "IND Colts", "venueRole": "Away" }
+      ]
+    }
+  ],
+  "markets": [
+    { "id": "ml", "eventId": "34118011", "name": "Moneyline", "marketType": { "name": "Moneyline" } },
+    { "id": "sp", "eventId": "34118011", "name": "Spread", "marketType": { "name": "Spread" } },
+    { "id": "tot", "eventId": "34118011", "name": "Total", "marketType": { "name": "Total" } }
+  ],
+  "selections": [
+    { "marketId": "ml", "label": "IND Colts", "outcomeType": "Away", "displayOdds": { "american": "+500" } },
+    { "marketId": "ml", "label": "HOU Texans", "outcomeType": "Home", "displayOdds": { "american": "-690" } },
+    { "marketId": "sp", "label": "IND Colts", "outcomeType": "Away", "points": 12.5, "displayOdds": { "american": "-114" } },
+    { "marketId": "sp", "label": "HOU Texans", "outcomeType": "Home", "points": -12.5, "displayOdds": { "american": "-106" } },
+    { "marketId": "tot", "label": "Over", "outcomeType": "Over", "points": 44.5, "displayOdds": { "american": "-104" } },
+    { "marketId": "tot", "label": "Under", "outcomeType": "Under", "points": 44.5, "displayOdds": { "american": "-116" } }
+  ]
+}

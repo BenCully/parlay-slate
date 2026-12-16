@@ -1,10 +1,10 @@
 import { scrubError } from '../../scripts/scrub.js';
+import { todayEastern } from '../../slate/window.js';
 import { applyPrefill, formFromSettings, loadContext, persistsForm, settingsFromForm, settleForm } from './commands.js';
 import { createUi, type UiState } from './options.js';
 import { showOptions } from './session.js';
 import { loadTuiSettings, saveTuiSettings } from './settings.js';
 import { playSplash } from './splash.js';
-import { todayEastern } from '../../slate/window.js';
 
 async function perform(state: UiState): Promise<{ ok: boolean; interrupt: boolean; message: string }> {
   try {
@@ -15,6 +15,9 @@ async function perform(state: UiState): Promise<{ ok: boolean; interrupt: boolea
         fresh: state.action === 'start' && state.fresh,
         source: state.oddsSource,
         risk: state.risk,
+        sports: state.sports,
+        props: state.props,
+        fromLauncher: true,
         ...(state.action === 'replay' ? { odds: state.oddsDay } : state.dateMode === 'day' ? { day: state.day } : {}),
       });
       if (result.close === 'interrupt') return { ok: false, interrupt: true, message: '' };
@@ -23,7 +26,7 @@ async function perform(state: UiState): Promise<{ ok: boolean; interrupt: boolea
     }
     if (state.action === 'view-last' || state.action === 'view-snapshot') {
       const { viewSavedSlate } = await import('../../scripts/view.js');
-      const close = await viewSavedSlate(state.action === 'view-last' ? undefined : state.snapshot);
+      const close = await viewSavedSlate(state.action === 'view-last' ? undefined : state.snapshot, true);
       if (close === 'interrupt') return { ok: false, interrupt: true, message: '' };
       return { ok: true, interrupt: false, message: '' };
     }

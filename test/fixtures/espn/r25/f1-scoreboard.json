@@ -1,0 +1,25 @@
+{
+  "events": [
+    {
+      "id": "r25f1",
+      "date": "2026-12-06T13:00:00Z",
+      "competitions": [
+        {
+          "status": {
+            "type": { "name": "STATUS_FINAL", "state": "post", "completed": true }
+          },
+          "competitors": [
+            { "order": 1, "athlete": { "displayName": "Max Verstappen" } },
+            { "order": 2, "athlete": { "displayName": "Charles Leclerc" } },
+            { "order": 3, "athlete": { "displayName": "Lewis Hamilton" } },
+            { "order": 4, "athlete": { "displayName": "Lando Norris" } },
+            {
+              "athlete": { "displayName": "Oscar Piastri" },
+              "status": { "type": { "name": "STATUS_DNS" } }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -71,7 +71,8 @@ export function ticketRecord(input: {
   if (input.extraAssumptions?.length) assumptions.push(...input.extraAssumptions);
   return {
     id: input.id,
-    legs: input.legs,
+    // Legs pass through as built, quoteAt included when the leg carries one.
+    legs: input.legs.map((leg) => (leg.quoteAt === undefined ? leg : { ...leg })),
     marketProduct: input.marketProduct,
     decimalProduct: input.decimalProduct,
     assumptions,

@@ -54,6 +54,36 @@ type SavedUsage = {
   outputTokens: number | null;
 };
 
+/**
+ * Run-level provider usage, aggregated once per chargeable request (R18).
+ * Token totals sum only the requests that reported those tokens; a request
+ * with unknown usage counts in `unknownCount` and is never zero-filled.
+ * Cache hits are counted apart: they made no provider request.
+ */
+export type SavedUsageSummary = {
+  at: string;
+  requests: number;
+  failures: number;
+  unknownCount: number;
+  inputTokens: number;
+  outputTokens: number;
+  durationMs: number;
+  cacheHits: number;
+  cacheMisses: number;
+  cacheBypasses: number;
+  byStage: Record<
+    string,
+    {
+      requests: number;
+      failures: number;
+      unknownCount: number;
+      inputTokens: number;
+      outputTokens: number;
+      durationMs: number;
+    }
+  >;
+};
+
 export type SavedDecision = {
   id: string;
   eventId: string;
@@ -138,6 +168,8 @@ export type SavedTicketLeg = {
   book: string | null;
   americanPrice: number | null;
   kickoff: string | null;
+  /** When this leg's price was read. Absent on older saves. */
+  quoteAt?: string | null;
   /** Formula 1 bet phrase for this leg, such as "to finish top 2". Absent on older saves and on non-outright legs. */
   phrase?: string | null;
   /** Present when the slate copied an ESPN team mark onto this leg. */
@@ -207,11 +239,28 @@ export type SavedBoard = SavedProps & {
   cached?: boolean;
 };
 
+/** One league a scoped run asked for (R20). */
+type SavedScopeLeague = {
+  sport: string;
+  league: string;
+};
+
+/** The scope a save was built under. Persisted only on a scoped save, so a
+ *  full save stays absent and older saves read as full runs. A scoped save
+ *  may still hold retained sports and leagues from an earlier run; those
+ *  entries carry `fromSavedAt`/`fromRunId` instead of the new run's stamps. */
+type SavedScope = { type: 'all' } | { type: 'leagues'; leagues: SavedScopeLeague[] };
+
 export type SavedLeague = {
   label: string;
   short?: string;
   games: SavedBoard;
   props: SavedBoard;
+  /** When the run that built this league saved. Present only when a scoped
+   *  save retained this league from an earlier run (R20). */
+  fromSavedAt?: string;
+  /** The run that built this league. Present with `fromSavedAt` on a retained league. */
+  fromRunId?: string;
 };
 
 export type SavedSport = {
@@ -219,6 +268,11 @@ export type SavedSport = {
   leagues?: SavedLeague[];
   games?: SavedBoard;
   props?: SavedBoard;
+  /** When the run that built this sport saved. Present only when a scoped
+   *  save retained this whole sport from an earlier run (R20). */
+  fromSavedAt?: string;
+  /** The run that built this sport. Present with `fromSavedAt` on a retained sport. */
+  fromRunId?: string;
 };
 
 export type RunFileStatus = 'running' | 'succeeded' | 'partial' | 'failed' | 'cancelled' | 'interrupted';
@@ -239,6 +293,10 @@ export type SavedSlate = {
   oddsDay?: string;
   /** Latest games-odds read across the sports in this save. Absent on an older save. */
   oddsAt?: string;
+  /** Provider usage for the run that wrote this save (R18). Absent on older saves and on runs with no provider request. */
+  usageSummary?: SavedUsageSummary;
+  /** Scope this save was built under (R20). Absent on a full run and on older saves. */
+  scope?: SavedScope;
   title: string;
   groups: string[][][];
   note?: string;

@@ -25,23 +25,54 @@ const defaultSink: Sink = (note) => {
 
 let sink: Sink = defaultSink;
 let signal: AbortSignal | undefined;
+let startedAt = 0;
+let lastNoteKey = '';
 
 export function configureRun(next: { sink?: Sink; signal?: AbortSignal }) {
   sink = next.sink ?? defaultSink;
   signal = next.signal;
+  startedAt = Date.now();
+  lastNoteKey = '';
 }
 
 export function resetRun() {
   sink = defaultSink;
   signal = undefined;
+  startedAt = 0;
+  lastNoteKey = '';
+}
+
+/** Milliseconds since the active run was configured. Progress notes carry this
+ *  elapsed figure in their message text, so web/server consumers keep the
+ *  existing event shape (R18). */
+export function runElapsedMs() {
+  return startedAt ? Date.now() - startedAt : 0;
+}
+
+/** `12s`, or `1m05s` past a minute. */
+export function formatElapsed(ms: number) {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  if (!minutes) return `${seconds}s`;
+  return `${minutes}m${String(rest).padStart(2, '0')}s`;
+}
+
+function emit(note: RunNote) {
+  // Repeated provider notes (the same sentence right after itself) are shown
+  // once per run of repeats instead of filling the log (R18).
+  const key = [note.level, note.message, note.stage ?? '', note.sport ?? '', note.league ?? ''].join('\0');
+  if (key === lastNoteKey) return;
+  lastNoteKey = key;
+  sink(note);
 }
 
 export function info(message: string, extra?: Omit<RunNote, 'level' | 'message'>) {
-  sink({ level: 'info', message, ...extra });
+  emit({ level: 'info', message, ...extra });
 }
 
 export function problem(message: string, extra?: Omit<RunNote, 'level' | 'message'>) {
-  sink({ level: 'error', message, ...extra });
+  emit({ level: 'error', message, ...extra });
 }
 
 export function runSignal() {

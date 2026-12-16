@@ -6,7 +6,7 @@ Prices come from FanDuel, DraftKings, BetMGM, and Caesars. The slate keeps a mon
 
 Every gate number in this manual (60%, 0.60, 0.80, the top 8, 2- and 3-leg tickets, the top 10) is the value at the default risk level, 50. A run can use another level; the Risk section explains how.
 
-The pictures in this manual are saved slates, opened with `npm run view` and `npm run compare`. Those commands do not call a book, ESPN, or a decision model. A slate keeps the slip text it stored. Slips saved before the Lean wording still say `Take` for a supported pick under 0.80. A run today says `Lean` for that pick.
+The pictures in this manual are saved slates, opened with `npm run view` and `npm run compare`. Those commands do not call a book, ESPN, or a decision model. A slate keeps the slip text it stored. Slips saved before the Lean wording still say `Take` for a supported pick under 0.80. A run today says `Lean` for that pick. Refreshing these screenshots is deferred (R26 in the [reliability plan](plans/PARLAY-SLATE-RELIABILITY-AND-DECISION-QUALITY-PLAN.md)); where a picture's stored wording differs from a current run, the text under it says so.
 
 ## Install
 
@@ -119,12 +119,39 @@ npm run compare -- 2026-11-15
 # Delete snapshot files. Leaves runs/ and odds-cache/.
 npm run clear-snapshots
 
+# Diagnose setup offline: Node, key presence, settings, lock, saves, sizes.
+npm run doctor
+npm run doctor -- --json
+npm run doctor -- --network
+
 # Reopen the last slate, or one snapshot.
 npm run view
 npm run view -- 2026-11-15-jev
 ```
 
 `odds=` is the Eastern day the prices were saved, not the kickoff day. `npm run odds` lists those days. When the saved source is not the one in `.env`, the printed command starts with `ODDS_SOURCE=` so the value in `.env` does not hide that day. A replay still works after `ODDS_CACHE_HOURS`, and it keeps games that have since kicked off. If that day has no save for the source you asked for, the run stops and names the other source when the day was saved there. Do not combine `odds=` with a slate date or with `--fresh`.
+
+### View, replay, and refresh are three different things
+
+- **View is free and exact.** `npm run view` (and `npm run compare`) reopen the stored slate: frozen prices, frozen evidence text, and frozen decisions. Nothing is fetched and no model is called. This is the frozen replay.
+- **`odds=` freezes prices only.** The prices are the saved response for that Eastern day, but ESPN evidence is gathered now and the model decides now (a Jev replay spends TypeSafe quota; a Tail-Jev replay asks Autojev). It is not a backtest: injuries and briefs are current, and games that have kicked off since are kept.
+- **`--fresh` refreshes prices.** The books are read again, ignoring `odds-cache/`, and decisions are made on the new prices. `--fresh` cannot combine with `odds=`.
+- **There is no decision-only refresh yet.** Re-deciding on unchanged prices without re-reading the books is R19 in the [reliability plan](plans/PARLAY-SLATE-RELIABILITY-AND-DECISION-QUALITY-PLAN.md); until it lands, use an `odds=` replay for fresh decisions on frozen prices.
+
+## Diagnose with `npm run doctor`
+
+`npm run doctor` is offline by default and changes nothing except creating a missing data folder and a write-probe it removes again. Run it before a long slate when something feels off.
+
+- **Node:** the running version against `engines` in `package.json` and `.nvmrc` (26). Below the floor is a fail; a different major than `.nvmrc` warns.
+- **Keys:** `TYPESAFE_API_KEY`, `AUTOJEV_URL`/`AUTOJEV_API_KEY`, and the hosted-web names (`PARLAY_PUBLIC_HOST`, `PARLAY_ACCOUNT_EMAIL`, `COGNITO_*`) are reported present or missing. Values and lengths never print. Local loopback mode needs none of them; each model needs only its own entries.
+- **Settings:** `.env.settings` is parsed for malformed lines (reported by line number), keys the env registry does not know, and a non-numeric `ODDS_CACHE_HOURS`. A missing file is fine; defaults apply.
+- **Data folders:** `runs/`, `snapshots/`, `odds-cache/`, and `espn-cache/` under the data root (`PARLAY_DATA_ROOT`, or the checkout) are created if needed and write-probed. An unwritable folder is a hard failure.
+- **Lock:** `runs/slate.lock` is classified without touching it — absent, held by a live pid, dead pid, started over 12 hours ago, pid-less past the 2-second write grace, or still in that grace. The classifier mirrors the takeover rules in `scripts/lock.ts`.
+- **Saves:** `runs/last-run.json` and every `snapshots/*.json` are loaded through the same loader `npm run view` uses. A corrupt `last-run.json` is a hard failure; files are named in the report, never a crash. The report also lists snapshot day/model pairs and the days with saved odds, so you know what `npm run view` and `odds=` can open.
+- **Sizes:** per-folder file counts and bytes, the oldest file in `snapshots/archive/`, and — when a `grades/` folder exists — how many picks are still pending. This is a preview only: doctor deletes nothing, and there is no prune command. Clearing space is manual `rm` of gitignored folders you no longer need (or `npm run clear-snapshots` for all snapshots).
+- **`--network`** opts into one bounded read: a single ESPN scoreboard request with a 5-second timeout, reporting only the status code and elapsed milliseconds. No body, no key, and no book or model call. Default is off.
+
+`--json` prints the same report as JSON for scripts. `--root <dir>` points doctor at another data root. The exit code is non-zero only on the two hard failures above; every other finding is an `ok`, `warn`, or `fail` line.
 
 Formula 1 prices come from FanDuel on every run, including when the odds source is another book or The Odds API.
 
@@ -163,7 +190,7 @@ Click a tab, or use the keys:
 - `g` goes to the top and `G` goes to the bottom.
 - `q` and the x button close the screen. On a launcher run, `q` returns to the options. Ctrl-C restores the terminal.
 
-When the sport names do not fit, they shorten to FB, Soc, Hockey, Bask, Base, and F1. A narrow terminal stacks each row: the name, then the other fields, then the comment. The status line reads `q quits · wheel scrolls · tab games · [ ] sport · , . league`, and it drops a hint when that row has only one choice.
+When the sport names do not fit, they shorten to FB, Soc, Hockey, Bask, Base, and F1, and the tab row windows so the active sport/league stays visible. A narrow terminal stacks each row: the name, then the other fields, then the comment. The status line starts `q exits` (or `q returns to launcher` on a launcher run) and drops a hint when that row has only one choice. Press `/` to filter rows by text (Enter keeps the filter, Esc clears it; keys typed while the input is open go to the input), and `t` to show Take rows only.
 
 Before the screen, the terminal prints each league, the board title, `Checking N of M claims...` while verify runs, `Odds cache hit` when prices were reused, and `Saved` plus the path of `runs/last-run.json`. A shell that is not a terminal prints every sport, league, and page as text, then exits. A league that throws shows the error on that league's Games and Props pages, and the other leagues still print.
 
@@ -257,7 +284,11 @@ One book's file does not replace another's. An old Odds API file keeps the hash 
 
 A book that does not post a market leaves `No line`. A BetMGM soccer game with no plain 3-way moneyline has no BetMGM moneyline. MLB stays empty while that season is off.
 
-## Saved files
+### Source health, and an empty slate is not a failure
+
+Each saved board records source coverage: which books were configured, attempted, answered, came back empty, are unsupported for that league, or failed, with the first useful reason and the Eastern read time. A save from before that recording says the coverage was not recorded instead of guessing. Use it before blaming a parser — a book that has not posted its market yet reads as empty, and an unsupported league reads as unsupported, not as zero games. `npm run doctor` separates the neighboring cases at setup time: a missing key, a malformed `.env.settings` line, an unwritable cache folder, a lock a dead process left behind, and a corrupt save are each named on their own line.
+
+A league with games but no favorite at the floor prints `No qualifying legs.`; favorites checked but fewer than the ticket minimum cleared prints `No parlay` with its reason. Both are successful runs with an empty answer. A failure looks different: that league's pages show the error (for example a book answering 403, or a changed payload), the other leagues still build, and the run note names what happened. A model call that never came back leaves its row `No call`, which is also not a failed gate.
 
 A slate run rewrites `runs/last-run.json` after each sport once a board exists, then writes `snapshots/<day>-<model>.json` when the run finishes. The day is the `odds=` day, the slate date, or today's Eastern date. The next run of that same day and model copies the previous file into `snapshots/archive/` and then replaces the snapshot, so compare still opens the current name. An identical rewrite does not add another archive file. A kill mid-run keeps the finished sports in `runs/last-run.json` and leaves the previous snapshot in place.
 
@@ -290,8 +321,10 @@ The model judges only that text. It does not look up the game itself. If ESPN do
 ## Checks
 
 ```bash
-npm test
-npm run typecheck
+npm run check
+npm run doctor
 ```
 
-`npm test` does not call The Odds API, ESPN, TypeSafe, or Autojev. `npm run typecheck` checks the TypeScript and does not emit JavaScript.
+`npm run check` runs the typecheck, the offline unit and API tests, lint, and the size budgets. `npm test` on its own does not call a book, ESPN, TypeSafe, or Autojev, and `npm run typecheck` checks the TypeScript without emitting JavaScript. `npm run doctor` is the setup diagnostic described above; it is offline unless you pass `--network`. CI runs the same offline checks on Node 26 from `.nvmrc` — it never reads a live book.
+
+Refreshing the book fixtures in `test/fixtures/books/` is a manual step, never part of a check: `npm run capture -- <book> <sport>` reads one slate and one props response straight from that book's client (the odds cache is bypassed, so it does fetch), sanitizes the raw bodies into a temp folder, trims them to three events, strips query strings, URLs, headers, and every token/access/session/cookie/account field, writes `test/fixtures/books/<book>-<sport>-<kind>.json`, and prints which keys were added or removed against the existing fixture. Run it only when you mean to talk to the books, unset `PARLAY_OFFLINE` first, and read each written file before committing it. The fixtures committed today are hand-authored and synthetic; tests run the DraftKings, BetMGM, and Caesars normalizers on them and drive the FanDuel soccer layout through `fanduelSlate` stubs, so a dropped draw or an unpaired line fails offline.

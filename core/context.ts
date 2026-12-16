@@ -1,6 +1,6 @@
+import type { RunFileStatus, SavedSlate } from '../shared/saved-slate.js';
 import type { DataPaths } from './paths.js';
 import type { RunNote } from './progress.js';
-import type { RunFileStatus, SavedSlate } from '../shared/saved-slate.js';
 
 type LeagueScope = { sport: string; league: string };
 
@@ -15,6 +15,9 @@ export type ValidatedRunOptions = {
   scope: RunScope;
   includeProps: boolean;
   fresh: boolean;
+  /** Bypass and overwrite the exact decision cache (R19). Separate from
+   *  `fresh`, which refreshes prices only. Omitted means cached. */
+  decisionsFresh?: boolean;
   risk: number;
 };
 

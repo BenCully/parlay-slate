@@ -219,10 +219,10 @@
         "ticketGroups": [
           [
             [
-              "53.6%",
-              "1.87x",
-              "City -300 + FlipHome -250",
-              "City and FlipHome each cleared 0.80. The hit rate multiplies their market prices. It is not a separate prediction."
+              "53.6% market product",
+              "1.87x product",
+              "City -300 @ FanDuel (Sun Dec 13, 7:00 AM) + FlipHome -250 @ FanDuel (Sun Dec 13, 7:00 AM)",
+              "City and FlipHome each cleared 0.80. The hit rate multiplies their market prices. It is not a separate forecast: clearing 0.80 is verification confidence, not a win probability. All legs at FanDuel. The market product multiplies vig-included prices. It is not a calibrated hit probability. The decimal product multiplies each leg's own price. It is not a sportsbook parlay quote."
             ]
           ]
         ],
@@ -236,7 +236,8 @@
                 "team": "City",
                 "book": "FanDuel",
                 "americanPrice": -300,
-                "kickoff": "2099-01-05T18:00:00Z"
+                "kickoff": "2099-01-05T18:00:00Z",
+                "quoteAt": "2026-12-13T12:00:00.000Z"
               },
               {
                 "decisionId": "nfl-2:FlipHome",
@@ -244,7 +245,8 @@
                 "team": "FlipHome",
                 "book": "FanDuel",
                 "americanPrice": -250,
-                "kickoff": "2099-01-05T18:00:00Z"
+                "kickoff": "2099-01-05T18:00:00Z",
+                "quoteAt": "2026-12-13T12:00:00.000Z"
               }
             ],
             "marketProduct": 0.5357142857142857,
@@ -253,7 +255,7 @@
               "The market product multiplies vig-included prices. It is not a calibrated hit probability.",
               "The decimal product multiplies each leg's own price. It is not a sportsbook parlay quote."
             ],
-            "comment": "City and FlipHome each cleared 0.80. The hit rate multiplies their market prices. It is not a separate prediction."
+            "comment": "City and FlipHome each cleared 0.80. The hit rate multiplies their market prices. It is not a separate forecast: clearing 0.80 is verification confidence, not a win probability. All legs at FanDuel. The market product multiplies vig-included prices. It is not a calibrated hit probability. The decimal product multiplies each leg's own price. It is not a sportsbook parlay quote."
           }
         ],
         "decisions": [
@@ -837,10 +839,10 @@
         "ticketGroups": [
           [
             [
-              "47.6%",
-              "2.10x",
-              "Celtics -250 + Lakers -200",
-              "Celtics and Lakers each cleared 0.80. The hit rate multiplies their market prices. It is not a separate prediction."
+              "47.6% market product",
+              "2.10x product",
+              "Celtics -250 @ FanDuel (Sun Dec 13, 7:00 AM) + Lakers -200 @ FanDuel (Sun Dec 13, 7:00 AM)",
+              "Celtics and Lakers each cleared 0.80. The hit rate multiplies their market prices. It is not a separate forecast: clearing 0.80 is verification confidence, not a win probability. All legs at FanDuel. The market product multiplies vig-included prices. It is not a calibrated hit probability. The decimal product multiplies each leg's own price. It is not a sportsbook parlay quote."
             ]
           ]
         ],
@@ -854,7 +856,8 @@
                 "team": "Celtics",
                 "book": "FanDuel",
                 "americanPrice": -250,
-                "kickoff": "2099-01-05T18:00:00Z"
+                "kickoff": "2099-01-05T18:00:00Z",
+                "quoteAt": "2026-12-13T12:00:00.000Z"
               },
               {
                 "decisionId": "nba-2:Los Angeles Lakers",
@@ -862,7 +865,8 @@
                 "team": "Lakers",
                 "book": "FanDuel",
                 "americanPrice": -200,
-                "kickoff": "2099-01-05T18:00:00Z"
+                "kickoff": "2099-01-05T18:00:00Z",
+                "quoteAt": "2026-12-13T12:00:00.000Z"
               }
             ],
             "marketProduct": 0.47619047619047616,
@@ -871,7 +875,7 @@
               "The market product multiplies vig-included prices. It is not a calibrated hit probability.",
               "The decimal product multiplies each leg's own price. It is not a sportsbook parlay quote."
             ],
-            "comment": "Celtics and Lakers each cleared 0.80. The hit rate multiplies their market prices. It is not a separate prediction."
+            "comment": "Celtics and Lakers each cleared 0.80. The hit rate multiplies their market prices. It is not a separate forecast: clearing 0.80 is verification confidence, not a win probability. All legs at FanDuel. The market product multiplies vig-included prices. It is not a calibrated hit probability. The decimal product multiplies each leg's own price. It is not a sportsbook parlay quote."
           }
         ],
         "decisions": [
@@ -1463,10 +1467,10 @@
         "ticketGroups": [
           [
             [
-              "42.9%",
-              "2.33x",
-              "Arsenal -180 + Brighton -200",
-              "Arsenal and Brighton each cleared 0.80. The hit rate multiplies their market prices. It is not a separate prediction."
+              "42.9% market product",
+              "2.33x product",
+              "Arsenal -180 @ FanDuel (Sun Dec 13, 7:00 AM) + Brighton -200 @ FanDuel (Sun Dec 13, 7:00 AM)",
+              "Arsenal and Brighton each cleared 0.80. The hit rate multiplies their market prices. It is not a separate forecast: clearing 0.80 is verification confidence, not a win probability. All legs at FanDuel. The market product multiplies vig-included prices. It is not a calibrated hit probability. The decimal product multiplies each leg's own price. It is not a sportsbook parlay quote."
             ]
           ]
         ],
@@ -1480,7 +1484,8 @@
                 "team": "Arsenal",
                 "book": "FanDuel",
                 "americanPrice": -180,
-                "kickoff": "2099-01-05T18:00:00Z"
+                "kickoff": "2099-01-05T18:00:00Z",
+                "quoteAt": "2026-12-13T12:00:00.000Z"
               },
               {
                 "decisionId": "epl-2:Brighton",
@@ -1488,7 +1493,8 @@
                 "team": "Brighton",
                 "book": "FanDuel",
                 "americanPrice": -200,
-                "kickoff": "2099-01-05T18:00:00Z"
+                "kickoff": "2099-01-05T18:00:00Z",
+                "quoteAt": "2026-12-13T12:00:00.000Z"
               }
             ],
             "marketProduct": 0.4285714285714286,
@@ -1497,7 +1503,7 @@
               "The market product multiplies vig-included prices. It is not a calibrated hit probability.",
               "The decimal product multiplies each leg's own price. It is not a sportsbook parlay quote."
             ],
-            "comment": "Arsenal and Brighton each cleared 0.80. The hit rate multiplies their market prices. It is not a separate prediction."
+            "comment": "Arsenal and Brighton each cleared 0.80. The hit rate multiplies their market prices. It is not a separate forecast: clearing 0.80 is verification confidence, not a win probability. All legs at FanDuel. The market product multiplies vig-included prices. It is not a calibrated hit probability. The decimal product multiplies each leg's own price. It is not a sportsbook parlay quote."
           }
         ],
         "decisions": [
@@ -1979,10 +1985,10 @@
         "ticketGroups": [
           [
             [
-              "48.0%",
-              "2.08x",
-              "DriverA to finish on the podium -400 + DriverB to win the race -150",
-              "DriverA and DriverB each cleared 0.80. The hit rate multiplies their market prices. It is not a separate prediction."
+              "48.0% market product",
+              "2.08x product",
+              "DriverA to finish on the podium -400 @ FanDuel (Sun Dec 13, 7:00 AM) + DriverB to win the race -150 @ FanDuel (Sun Dec 13, 7:00 AM)",
+              "DriverA and DriverB each cleared 0.80. The hit rate multiplies their market prices. It is not a separate forecast: clearing 0.80 is verification confidence, not a win probability. All legs at FanDuel. Legs from the same race are not independent. The market product multiplies vig-included prices. It is not a calibrated hit probability. The decimal product multiplies each leg's own price. It is not a sportsbook parlay quote."
             ]
           ]
         ],
@@ -1996,7 +2002,8 @@
                 "team": "DriverA",
                 "book": "FanDuel",
                 "americanPrice": -400,
-                "kickoff": "2099-01-05T18:00:00Z"
+                "kickoff": "2099-01-05T18:00:00Z",
+                "quoteAt": "2026-12-13T12:00:00.000Z"
               },
               {
                 "decisionId": "race:selB:DriverB",
@@ -2004,7 +2011,8 @@
                 "team": "DriverB",
                 "book": "FanDuel",
                 "americanPrice": -150,
-                "kickoff": "2099-01-05T18:00:00Z"
+                "kickoff": "2099-01-05T18:00:00Z",
+                "quoteAt": "2026-12-13T12:00:00.000Z"
               }
             ],
             "marketProduct": 0.48,
@@ -2013,7 +2021,7 @@
               "The market product multiplies vig-included prices. It is not a calibrated hit probability.",
               "The decimal product multiplies each leg's own price. It is not a sportsbook parlay quote."
             ],
-            "comment": "DriverA and DriverB each cleared 0.80. The hit rate multiplies their market prices. It is not a separate prediction."
+            "comment": "DriverA and DriverB each cleared 0.80. The hit rate multiplies their market prices. It is not a separate forecast: clearing 0.80 is verification confidence, not a win probability. All legs at FanDuel. Legs from the same race are not independent. The market product multiplies vig-included prices. It is not a calibrated hit probability. The decimal product multiplies each leg's own price. It is not a sportsbook parlay quote."
           }
         ],
         "decisions": [

@@ -1,0 +1,13 @@
+{
+  "scoreboards": [
+    { "oddsKey": "americanfootball_nfl", "day": "20261220", "file": "nfl-scoreboard.json" },
+    { "oddsKey": "soccer_epl", "day": "20261220", "file": "soccer-scoreboard.json" },
+    { "oddsKey": "baseball_mlb", "day": "20260524", "file": "mlb-scoreboard.json" },
+    { "oddsKey": "baseball_mlb", "day": "20260525", "file": "mlb-scoreboard.json" },
+    { "oddsKey": "baseball_mlb", "day": "20260526", "file": "mlb-scoreboard.json" },
+    { "oddsKey": "baseball_mlb", "day": "20260527", "file": "mlb-scoreboard.json" },
+    { "oddsKey": "baseball_mlb", "day": "20260528", "file": "mlb-scoreboard.json" },
+    { "oddsKey": "motorsport_f1", "day": "20261206", "file": "f1-scoreboard.json" }
+  ],
+  "summaries": [{ "eventId": "r25nfl1", "file": "nfl-summary.json" }]
+}

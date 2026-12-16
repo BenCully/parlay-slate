@@ -8,7 +8,16 @@ import { assertNetworkAllowed } from '../core/network.js';
 import { rethrowIfStopped, runSignal } from '../core/progress.js';
 import { bookEventId, decodedEventId, placeholderEvent } from './direct.js';
 import { type LineQuote, pickBalanced, teamResolver } from './fanduel/index.js';
-import { americanPrice, BookError, BROWSER, fetchJson, inWindow, mapPool, textValue } from './http.js';
+import {
+  americanPrice,
+  BookError,
+  BROWSER,
+  fetchJson,
+  inWindow,
+  mapPool,
+  textValue,
+  writeCaptureBody,
+} from './http.js';
 import { bookEvent, type Market, type Outcome, outcome } from './shape.js';
 
 const CONFIG = 'https://www.il.betmgm.com/en/api/clientconfig?browserUrl=http%3A%2F%2Fwww.il.betmgm.com%2Fen%2Fsports';
@@ -239,8 +248,11 @@ async function curlJson(url: string): Promise<unknown> {
   const status = Number(lines.at(-1));
   const answered = Number.isFinite(status);
   if (!answered || status < 200 || status >= 300) throw new BookError('BetMGM', answered ? status : null, answered);
+  const body = lines.slice(0, -1).join('\n');
+  // Capture the raw body before parsing (R26), same hook as fetchJson.
+  await writeCaptureBody(url, 'BetMGM', body);
   try {
-    return JSON.parse(lines.slice(0, -1).join('\n')) as unknown;
+    return JSON.parse(body) as unknown;
   } catch {
     throw new BookError('BetMGM', status, true);
   }
