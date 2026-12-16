@@ -7,6 +7,20 @@
 
 .span { grid-column: 1 / -1; }
 
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-bottom: 12px; }
+
+.field { display: grid; gap: 4px; min-width: 0; color: var(--muted); font-size: 13px; }
+
+.field select {
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--sunken);
+  color: var(--text);
+  font: inherit;
+}
+
 .summary {
   display: grid;
   gap: 4px;

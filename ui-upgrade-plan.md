@@ -875,7 +875,7 @@ Tests: `web/e2e/{slate,layout,scroll,browse,run,intelligence,review,analytics}.s
 6. `ui: games grouped by matchup + threshold meters`. **Done 2026-12-15**, with the `favoriteMin` gates lift (engine stamps the existing constant; old saves render no tick) and E11 (note truncation at the DTO cap + props note dedupe). Default sort is now kickoff; density toggle rides with slice 16 (Settings).
 7. `ui: props grouping + placeholder collapse`. **Done 2026-12-15.** Collapse unit is the zero-priced (game,team) block, triggered at ≥50% missing; team facet deferred (search covers teams).
 8. `ui: decision inspector v2`. **Done 2026-12-15**, with §F ticket leg-through and E6 display-only (leg phrase + race-prefix shared-race assumption; combo legality unchanged). Ticket search stays visible — the plan's premise was wrong, it does filter tickets.
-9. `ui: runs filters + card anatomy` (+usage aggregate contract PR before it).
+9. `ui: runs filters + card anatomy` (+usage aggregate contract PR before it). **Done 2026-12-16** as two commits (contract, then UI). Counts reuse `CountsSchema` (no invented "games" count); source filter is exact-match server-side; `autojev`-era saves don't match the `tail-jev` filter (accepted).
 10. `ui: compare v2`.
 11. `ui: saved-odds grouping`.
 12. `ui: new-run mode cards + progress checklist`.

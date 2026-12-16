@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-16T00:04:46Z
+
+Runs catalog filters and card anatomy (UI upgrade plan slice 9 UI half). The runs list filters by model, status, and source from the URL (server-side, so pagination stays honest), with sanitized values and a clear-filters action. Cards show a neutral status pill, the run's takes/favorites/tickets counts, odds freshness, and token usage when recorded ("Usage not recorded" now means no decision recorded usage). Open, Review, and Compare are ghost link buttons (the default-purple Review link is gone); Compare preselects the card's run as its left side. The 0.60 and 0.80 gates are unchanged. `npm run typecheck`, `npm test` (283), `npm run test:api` (21), `npm run test:web` (206), and `npm run test:e2e` (16) pass.
+
 ## 2026-12-16T00:04:36Z
 
 Run summaries aggregate recorded usage and counts (UI upgrade plan slice 9 contract half). Catalog summaries now sum per-decision input/output tokens (per-field: a field with no recorded value stays null, never zero; invalid values are ignored for the seal), report `usageKnown` when any decision recorded usage, and carry the same counts the slate page shows (computed by the shared slate DTO path, with a mirror fallback for saves the DTO builder cannot build). `GET /runs` accepts an exact-match `source` filter beside `model` and `status`. `GET /runs/:runId` returns the catalog summary once a job is terminal, so finished runs report their aggregate instead of the job record's empty usage; live jobs keep the job summary. The 0.60 and 0.80 gates are unchanged. `npm run typecheck`, `npm test` (283), and `npm run test:api` (21) pass.

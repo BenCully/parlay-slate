@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import type { CompareDto } from '../../../../shared/contracts.js';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
@@ -34,7 +35,8 @@ export function ComparePage() {
     if (list.hasNextPage && !list.isFetchingNextPage) void list.fetchNextPage();
   }, [list.hasNextPage, list.isFetchingNextPage, list.fetchNextPage]);
   const allRuns = useMemo(() => list.data?.pages.flatMap((page) => page.runs) ?? [], [list.data]);
-  const [left, setLeft] = useState('');
+  const [params] = useSearchParams();
+  const [left, setLeft] = useState(() => params.get('left') ?? '');
   const [right, setRight] = useState('');
   const [shown, setShown] = useState(PAGE);
   const regionRef = useRef<HTMLDivElement>(null);

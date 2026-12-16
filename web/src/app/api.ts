@@ -132,9 +132,12 @@ export function runSummary(runId: string) {
   return apiGet<RunSummaryDto>(`/api/v1/runs/${runId}`);
 }
 
-export function runs(cursor?: string | null) {
+export function runs(cursor?: string | null, filters?: { model?: string; status?: string; source?: string }) {
   const query = new URLSearchParams({ limit: '50' });
   if (cursor) query.set('cursor', cursor);
+  if (filters?.model) query.set('model', filters.model);
+  if (filters?.status) query.set('status', filters.status);
+  if (filters?.source) query.set('source', filters.source);
   return apiGet<{ runs: RunSummaryDto[]; nextCursor: string | null }>(`/api/v1/runs?${query.toString()}`);
 }
 

@@ -41,6 +41,18 @@ function summary(id: string): RunSummaryDto {
   };
 }
 
+function renderCompare(entry = '/compare') {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[entry]}>
+        <MotionProvider>{children}</MotionProvider>
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+  return render(<ComparePage />, { wrapper });
+}
+
 afterEach(() => {
   cleanup();
   api.runs.mockReset();
@@ -71,6 +83,26 @@ describe('ComparePage', () => {
     render(<ComparePage />, { wrapper });
     await screen.findAllByRole('option', { name: /aaaa/ });
     await user.selectOptions(screen.getByLabelText('Left run'), left);
+    await user.selectOptions(screen.getByLabelText('Right run'), right);
+    expect(await screen.findAllByText('The saved sports differ.')).toHaveLength(1);
+  });
+
+  it('preselects the left run from the URL', async () => {
+    const user = userEvent.setup();
+    const left = 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    const right = 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+    api.runs.mockResolvedValue({ runs: [summary(left), summary(right)], nextCursor: null });
+    api.compare.mockResolvedValue({
+      left: { id: left, label: 'Left', model: 'jev', oddsDay: '2026-12-01', provenance: 'structured', sport: null, league: null },
+      right: { id: right, label: 'Right', model: 'jev', oddsDay: '2026-12-06', provenance: 'structured', sport: null, league: null },
+      inputMismatch: ['The saved sports differ.'],
+      agreement: { comparable: 0, agreed: 0, rate: null, reason: 'Nothing overlaps.' },
+      rows: [],
+    } satisfies CompareDto);
+    renderCompare(`/compare?left=${left}`);
+    await screen.findAllByRole('option', { name: /aaaa/ });
+    expect((screen.getByLabelText('Left run') as HTMLSelectElement).value).toBe(left);
+    expect(api.compare).not.toHaveBeenCalled();
     await user.selectOptions(screen.getByLabelText('Right run'), right);
     expect(await screen.findAllByText('The saved sports differ.')).toHaveLength(1);
   });
