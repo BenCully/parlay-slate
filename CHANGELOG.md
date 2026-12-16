@@ -6,6 +6,62 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-16T00:02:43-06:00
+
+UI refinement Phase 5 (analytics + settings honesty): ANLY-04 records now
+show pending/voids with Record (W–L–P) headers, the totals line stays
+visible with a separate sr-only announcer, the sport page shares one
+AnalyticsFilterBar (Risk tier + merge-pre-risk + active-filter chips),
+tables carry captions/n/Wilson CIs and one Record|Hit|n|Units pattern,
+charts label their windows and calibration gaps, parlays get a mini-table,
+the duplicate Spread-flips section is deleted (ANLY-14 closed), tier
+n=0 cells render uniformly, and error copy names Settings. Settings
+prefs render with the API down (SET-01), Reset is renamed and announced,
+motion previews caption their resolved state, and Diagnostics is open by
+default with plain Ready/Found chips, per-model lines, Checked time +
+Refresh, and linked run ids (SET-02–08). No gate value, risk bound,
+ticket rule, book order, market, or slip-word changes; `shared/risk.ts`
+untouched and risk-50 output unchanged. Verified offline: `npm run
+check` green (352 unit, 26 API), `npm run test:web` (316).
+
+## 2026-12-16T00:02:43-06:00
+
+UI refinement Phase 4 (review rebuild): hub rows show Ahead/Behind/Even/
+Not graded yet badges, sports, top tag, and need-a-match counts with
+Taken/Parlays records and units (REVIEW-08/09, REVIEW-22 model names),
+per-status error bodies, honest rescan/fetch busy labels, Export playbook
+in the header, and a 340px-min card grid (REVIEW-10/14/15/21/24). The run
+page gains KPI stat blocks with the Shadow gloss inline, a recorded-gates
+line formatted only from run data, parlay cards that spell out pending
+legs, and notes under the postmortem (REVIEW-06 residue/17/18/20). The
+postmortem never presents the template as AI, maps
+PROVIDER_NOT_CONFIGURED to honest copy, labels variance (Mixed/Mostly
+luck/Mostly process), and locks gate suggestions (REVIEW-11/12/13);
+WhatIf shows its simulation banner before running (REVIEW-16). No gate
+value, risk bound, ticket rule, book order, market, or slip-word changes;
+`shared/risk.ts` untouched and risk-50 output unchanged. Verified
+offline: `npm run check` green (352 unit, 26 API), `npm run test:web`
+(316).
+
+## 2026-12-16T00:02:43-06:00
+
+UI refinement Phase 3 (slate reading experience + intelligence copy):
+the slate masthead drops the 5-field meta block for one context line,
+phone tools form one row, count chips (components/Chip) are the Action
+filter with the select deleted, absent sports say "not in this run" and
+tabs carry take counts, meters read Price chance/Rank score/Check with
+`bar` gate text and sr-only summaries, badges drop their trailing
+numbers, the dialog reorders Slip→Comment→Why with Technical details
+collapsed, ticket cards use the combined-chance/stake lines verbatim,
+and every empty panel carries its recovery (SLATE-01–20; flip badge copy
+is coded but unreachable until the DTO carries derivedFrom). Parlay
+intelligence gets honest Analyze disabled reasons, editor labels, source
+lines, metrics naming, paste tips, and not-found/draft survival
+(INTEL-01–11, FLOW-06). No gate value, risk bound, ticket rule, book
+order, market, or slip-word changes; `shared/risk.ts` untouched and
+risk-50 output unchanged. Verified offline: `npm run check` green
+(352 unit, 26 API), `npm run test:web` (316).
+
 ## 2026-12-15T23:42:20-06:00
 
 UI refinement Phase 2 (token + primitive foundation), from

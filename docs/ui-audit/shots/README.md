@@ -2,11 +2,44 @@
 
 Evidence shots for the seven-auditor swarm in this folder
 (`slate.md`, `runs-intel.md`, `review.md`, `analytics-settings.md`,
-`design-system.md`, `accessibility.md`, `flows-perf.md`) and the
-Phase 1+ `after/` variants. Every PNG under `docs/` must be named
-by a text file (see `test/docs-screenshots.test.ts`), so this index
-lists each shot; add a line here when adding a shot.
+`design-system.md`, `accessibility.md`, `flows-perf.md`), the
+Phase 1+ `after/` variants, and the Phases 2–7 sweep in
+`after-phases-2-7/` (1440/834/390 on the fake engine). Every PNG
+under `docs/` must be named by a text file (see
+`test/docs-screenshots.test.ts`), so this index lists each shot;
+add a line here when adding a shot.
 
+- `docs/ui-audit/shots/after-phases-2-7/analytics-football/1440.png`
+- `docs/ui-audit/shots/after-phases-2-7/analytics-football/390.png`
+- `docs/ui-audit/shots/after-phases-2-7/analytics-football/834.png`
+- `docs/ui-audit/shots/after-phases-2-7/analytics/1440.png`
+- `docs/ui-audit/shots/after-phases-2-7/analytics/390.png`
+- `docs/ui-audit/shots/after-phases-2-7/analytics/834.png`
+- `docs/ui-audit/shots/after-phases-2-7/compare/1440.png`
+- `docs/ui-audit/shots/after-phases-2-7/compare/390.png`
+- `docs/ui-audit/shots/after-phases-2-7/compare/834.png`
+- `docs/ui-audit/shots/after-phases-2-7/intel/1440.png`
+- `docs/ui-audit/shots/after-phases-2-7/intel/390.png`
+- `docs/ui-audit/shots/after-phases-2-7/intel/834.png`
+- `docs/ui-audit/shots/after-phases-2-7/review/1440.png`
+- `docs/ui-audit/shots/after-phases-2-7/review/390.png`
+- `docs/ui-audit/shots/after-phases-2-7/review/834.png`
+- `docs/ui-audit/shots/after-phases-2-7/runs-new/1440.png`
+- `docs/ui-audit/shots/after-phases-2-7/runs-new/390.png`
+- `docs/ui-audit/shots/after-phases-2-7/runs-new/834.png`
+- `docs/ui-audit/shots/after-phases-2-7/runs/1440.png`
+- `docs/ui-audit/shots/after-phases-2-7/runs/390.png`
+- `docs/ui-audit/shots/after-phases-2-7/runs/834.png`
+- `docs/ui-audit/shots/after-phases-2-7/saved-odds/1440.png`
+- `docs/ui-audit/shots/after-phases-2-7/saved-odds/390.png`
+- `docs/ui-audit/shots/after-phases-2-7/saved-odds/834.png`
+- `docs/ui-audit/shots/after-phases-2-7/settings/1440.png`
+- `docs/ui-audit/shots/after-phases-2-7/settings/390.png`
+- `docs/ui-audit/shots/after-phases-2-7/settings/834.png`
+- `docs/ui-audit/shots/after-phases-2-7/slate-dialog/1440.png`
+- `docs/ui-audit/shots/after-phases-2-7/slate/1440.png`
+- `docs/ui-audit/shots/after-phases-2-7/slate/390.png`
+- `docs/ui-audit/shots/after-phases-2-7/slate/834.png`
 - `docs/ui-audit/shots/analytics-football/1440.png`
 - `docs/ui-audit/shots/analytics-football/390.png`
 - `docs/ui-audit/shots/analytics-football/834.png`
