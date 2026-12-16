@@ -3,16 +3,14 @@ import type { ResolvedMotion } from './preferences';
 export const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)';
 export const EASE_IN = 'cubic-bezier(0.55, 0, 1, 0.45)';
 
-/** Durations from the motion plan, in milliseconds. Reduced mode never uses the spatial values. */
+/**
+ * JS-only durations, in milliseconds. CSS durations live in tokens.css
+ * (--dur-enter 240ms wins for enters, DS-09); reduced mode never uses the
+ * spatial values.
+ */
 export const MOTION = {
-  hover: 120,
-  press: 80,
-  marker: 180,
-  enter: 220,
+  enter: 240,
   exit: 160,
-  drawer: 240,
-  scene: 400,
-  filter: 150,
   stagger: 20,
   staggerCap: 8,
 } as const;

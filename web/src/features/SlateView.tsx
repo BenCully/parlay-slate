@@ -1,10 +1,10 @@
 import { Fragment, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { BoardDto, RowDto, SlateDto } from '../../../shared/contracts.js';
 import { Badge, type BadgeTone } from '../components/Badge';
-import { Button } from '../components/Button';
+import { Button, ButtonLink } from '../components/Button';
+import { Chip } from '../components/Chip';
 import { DataNotice } from '../components/DataNotice';
 import { DetailDialog } from '../components/DetailDialog';
-import { SegmentedControl } from '../components/SegmentedControl';
 import { SportIcon } from '../components/SportIcon';
 import { StateView } from '../components/StateView';
 import { TabBar } from '../components/TabBar';
@@ -15,7 +15,7 @@ import { DecisionDetail, DecisionHeadMeta, DecisionTitle } from './slate/Decisio
 import { DecisionList } from './slate/DecisionList';
 import { GROUP_SORTS, type GroupSort, groupRows, MARKET_FACETS, sortGroups } from './slate/grouping';
 import { splitWarnings } from './slate/notices';
-import { sportChoices } from './slate/params';
+import { leagueTakeTicketCounts, sportChoices, sportTakeTicketCounts, takeTicketSuffix } from './slate/params';
 import { groupPropRows, partitionPropGroups, propStatsFromGroups } from './slate/props-grouping';
 import styles from './slate/slate.module.css';
 import { TicketPanel } from './slate/TicketPanel';
@@ -49,7 +49,6 @@ export function SlateView({
   onPropMarket,
   actions,
   zoneLabel = 'Eastern time',
-  serverTime,
 }: {
   slate: SlateDto;
   sport: string;
@@ -103,6 +102,15 @@ export function SlateView({
   }, [onProps, boardRows]);
   const propMarketFacet = onProps && propMarketOptions.some((option) => option.key === propMarket) ? propMarket : '';
   const sortKey: GroupSort = (GROUP_SORTS as readonly string[]).includes(sort) ? (sort as GroupSort) : 'kickoff';
+  // Props never offers Relevance (no meter there); a stale URL value falls back to Kickoff.
+  const propsSortKey: GroupSort = sortKey === 'relevance' ? 'kickoff' : sortKey;
+  const clearFilters = () => {
+    onQuery('');
+    onAction('');
+    onMarket?.('');
+    onPropMarket?.('');
+  };
+  const firstSportLabel = slate.sports[0]?.label;
   const filterActive = query.trim() !== '' || action !== '' || marketFacet !== '' || propMarketFacet !== '';
   const filtered = filterActive;
   const rows = useMemo(() => {
@@ -140,9 +148,23 @@ export function SlateView({
   const groups = useMemo(() => {
     if (onGames) return sortGroups(groupRows(rows, sport || selectedSport?.label || ''), sortKey);
     if (onProps)
-      return sortGroups(collapseActive && partitionedProps ? partitionedProps.groups : (groupedProps ?? []), sortKey);
+      return sortGroups(
+        collapseActive && partitionedProps ? partitionedProps.groups : (groupedProps ?? []),
+        propsSortKey,
+      );
     return undefined;
-  }, [onGames, onProps, rows, sortKey, sport, selectedSport?.label, collapseActive, partitionedProps, groupedProps]);
+  }, [
+    onGames,
+    onProps,
+    rows,
+    sortKey,
+    propsSortKey,
+    sport,
+    selectedSport?.label,
+    collapseActive,
+    partitionedProps,
+    groupedProps,
+  ]);
   const visibleCount = groups ? groups.reduce((count, group) => count + group.rows.length, 0) : rows.length;
   const showPlaceholderHead = onProps && collapseTrigger && !filterActive && hiddenPlaceholderRows > 0;
   const placeholderHeadText = !propStats
@@ -232,28 +254,23 @@ export function SlateView({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [selected]);
 
+  const runSavedClock = slate.savedAt ? savedClock(slate.savedAt, displayTimeZone()) : null;
   const notices = splitWarnings([
     ...slate.warnings,
     `Records: ${slate.provenance === 'legacy' ? 'Stored text' : slate.provenance === 'mixed' ? 'Mixed records' : 'Structured'}`,
-    `Times: ${zoneLabel}`,
+    `Times: ${zoneLabel}${runSavedClock ? ` · Run saved ${runSavedClock}` : ''}`,
+    ...(runSavedClock ? [] : ['Run saved: not recorded']),
   ]);
   // The board the source-health strip and the sticky bar describe: props on
   // the Props view, games otherwise (Tickets read the games board).
   const sourceBoard = view === 'props' ? selectedLeague?.props : selectedLeague?.games;
   const contextBits = [
-    `Model ${slate.modelLabel ?? 'Not recorded'}`,
-    slate.oddsSourceLabel ?? 'Not recorded',
-    slate.oddsDay ? `${slate.oddsDay} Eastern` : 'Not recorded',
-    sourceBoard?.quoteAge ? `Odds ${sourceBoard.quoteAge}` : 'Not recorded',
+    slate.modelLabel ? `Model ${slate.modelLabel}` : 'Model not recorded',
+    slate.oddsSourceLabel ?? 'Source not recorded',
+    slate.oddsDay ? `${slate.oddsDay} Eastern` : 'Odds day not recorded',
+    `Odds captured: ${sourceBoard?.quoteAge ?? 'not recorded'}`,
     slate.status,
   ];
-  const phoneMeta = [
-    slate.modelLabel ?? 'Model not recorded',
-    slate.oddsSourceLabel ?? 'Source not recorded',
-    slate.oddsDay ? `${slate.oddsDay} Eastern` : null,
-    selectedLeague?.games.quoteAge ? `Odds ${selectedLeague.games.quoteAge}` : null,
-    slate.status,
-  ].filter((part): part is string => Boolean(part));
 
   return (
     <div className={styles.board} ref={boardRef}>
@@ -267,46 +284,24 @@ export function SlateView({
                 {selectedLeague ? ` · ${selectedLeague.label}` : ''}
               </span>
             </h1>
-            <p className={styles.phoneMeta}>
-              {phoneMeta.map((part, index) => (
-                <span key={`${index}-${part}`} className={styles.phoneBit}>
-                  {index > 0 ? `· ${part}` : part}
-                </span>
-              ))}
-            </p>
           </div>
           <div className={styles.summaryAside}>
-            <CountStrip slate={slate} action={action} onAction={onAction} />
+            <CountStrip
+              slate={slate}
+              action={action}
+              onAction={onAction}
+              ticketsActive={view === 'tickets'}
+              onTickets={() => onView('tickets')}
+            />
             {actions ? <div className={styles.tools}>{actions}</div> : null}
           </div>
-          <dl className={styles.meta} data-pane="">
-            <div>
-              <dt>Odds source</dt>
-              <dd>{slate.oddsSourceLabel ?? 'Not recorded'}</dd>
-            </div>
-            <div>
-              <dt>Odds day</dt>
-              <dd>{slate.oddsDay ? `${slate.oddsDay} Eastern` : 'Not recorded'}</dd>
-            </div>
-            <div>
-              <dt>Run saved</dt>
-              <dd>{slate.savedAt ? savedClock(slate.savedAt, displayTimeZone()) : 'Not recorded'}</dd>
-            </div>
-            <div>
-              <dt>Status</dt>
-              <dd>{slate.status}</dd>
-            </div>
-            <div>
-              <dt>Odds captured</dt>
-              <dd>{selectedLeague?.games.quoteAge ?? 'Not recorded'}</dd>
-            </div>
-          </dl>
         </header>
         <SourceStrip slate={slate} board={sourceBoard} />
         {CRITICAL_STATUS.has(slate.status) ? (
-          <p className={styles.status} role="status">
-            This run is {slate.status}. Completed boards stay visible. It was not marked complete.
-          </p>
+          <DataNotice
+            warnings={[]}
+            critical={[`This run is ${slate.status}. Completed boards stay visible. It was not marked complete.`]}
+          />
         ) : null}
       </div>
       <div className={styles.contextBar} data-pane="" data-sticky="" aria-label="Run context">
@@ -339,10 +334,16 @@ export function SlateView({
               onChange={onSport}
               renderLabel={(option) => {
                 const id = sportId(option.label);
+                const found = slate.sports.find((item) => item.label === option.label);
+                const suffix = takeTicketSuffix(sportTakeTicketCounts(found));
                 return (
                   <>
                     <SportIcon sport={id} style={{ color: SPORT_ACCENT[id] }} />
-                    <span>{option.label}</span>
+                    <span className={found ? undefined : styles.sportAbsent}>
+                      <span>{option.label}</span>
+                      {suffix ? <span className={styles.tabCount}>{suffix}</span> : null}
+                      {found ? null : <span className={styles.tabAbsentNote}> · not in this run</span>}
+                    </span>
                   </>
                 );
               }}
@@ -361,16 +362,27 @@ export function SlateView({
                     accent: SPORT_ACCENT[sportId(selectedSport.label)],
                   }))}
                   onChange={onLeague}
+                  renderLabel={(option) => {
+                    const found = selectedSport.leagues.find((item) => item.label === option.value);
+                    const suffix = takeTicketSuffix(leagueTakeTicketCounts(found));
+                    return (
+                      <>
+                        <span>{option.label}</span>
+                        {suffix ? <span className={styles.tabCount}>{suffix}</span> : null}
+                      </>
+                    );
+                  }}
                 />
               ) : selectedLeague ? (
                 <p className={styles.leagueLabel}>{selectedLeague.label}</p>
               ) : null}
-              <SegmentedControl
+              <TabBar
+                variant="segment"
                 label="View"
                 value={view === 'props' || view === 'tickets' ? view : 'games'}
                 options={[
-                  { value: 'games', label: 'Games' },
-                  { value: 'props', label: 'Props' },
+                  { value: 'games', label: 'Games', panelId: 'slate-board' },
+                  { value: 'props', label: 'Props', panelId: propsListId },
                   { value: 'tickets', label: 'Tickets' },
                 ]}
                 onChange={onView}
@@ -402,34 +414,17 @@ export function SlateView({
             </label>
             {view === 'tickets' ? null : (
               <label>
-                Action
-                <select
-                  data-glass="sunken"
-                  value={action}
-                  onChange={(event) => onAction(event.target.value)}
-                  aria-label="Action"
-                >
-                  <option value="">Any action</option>
-                  <option value="take">Take</option>
-                  <option value="lean">Lean</option>
-                  <option value="pass">Pass</option>
-                  <option value="no-call">No call</option>
-                </select>
-              </label>
-            )}
-            {view === 'tickets' ? null : (
-              <label>
                 Sort
                 <select
                   data-glass="sunken"
-                  value={sortKey}
+                  value={onProps ? propsSortKey : sortKey}
                   onChange={(event) => onSort?.(event.target.value)}
                   aria-label="Sort"
                 >
                   <option value="kickoff">Kickoff</option>
-                  <option value="implied">Implied</option>
-                  <option value="relevance">Relevance</option>
-                  <option value="confidence">Confidence</option>
+                  <option value="implied">{onProps ? 'Price chance' : 'Implied'}</option>
+                  {onProps ? null : <option value="relevance">Relevance</option>}
+                  <option value="confidence">{onProps ? 'Check score' : 'Confidence'}</option>
                 </select>
               </label>
             )}
@@ -468,15 +463,7 @@ export function SlateView({
               </label>
             ) : null}
             {query || action || marketFacet || propMarketFacet ? (
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  onQuery('');
-                  onAction('');
-                  onMarket?.('');
-                  onPropMarket?.('');
-                }}
-              >
+              <Button variant="ghost" onClick={clearFilters}>
                 Reset filters
               </Button>
             ) : null}
@@ -503,7 +490,22 @@ export function SlateView({
       </div>
       <div className={styles.scroll} ref={scrollRef}>
         {!selectedSport ? (
-          <StateView kind="empty" title={`${sport} is not in this save`} heading="p">
+          <StateView
+            kind="empty"
+            title={`${sport} is not in this save`}
+            heading="p"
+            action={
+              firstSportLabel ? (
+                <Button variant="ghost" onClick={() => onSport(firstSportLabel)}>
+                  Go to {firstSportLabel}
+                </Button>
+              ) : (
+                <ButtonLink to="/runs/new" variant="ghost">
+                  New run
+                </ButtonLink>
+              )
+            }
+          >
             <p>This run did not record a {sport} board. Nothing here was invented to fill the gap.</p>
           </StateView>
         ) : null}
@@ -525,11 +527,30 @@ export function SlateView({
         {selectedSport && view !== 'tickets' ? (
           <>
             {!rows.length ? (
-              <StateView kind="empty" title={filtered ? 'Nothing matches' : 'Nothing is listed'} heading="p">
+              <StateView
+                kind="empty"
+                title={filtered ? 'Nothing matches' : 'Nothing is listed'}
+                heading="p"
+                action={
+                  filtered ? (
+                    <Button onClick={clearFilters}>Clear search and filters</Button>
+                  ) : tickets.length ? (
+                    <Button variant="ghost" onClick={() => onView('tickets')}>
+                      See Tickets
+                    </Button>
+                  ) : (
+                    <ButtonLink to="/runs/new" variant="ghost">
+                      New run
+                    </ButtonLink>
+                  )
+                }
+              >
                 <p>
                   {filtered
-                    ? 'Nothing in this view matches the filter. A slate with no tickets can still be a normal result.'
-                    : `${selectedLeague?.label ?? selectedSport.label} has nothing on ${view === 'props' ? 'Props' : 'Games'}.`}
+                    ? query.trim()
+                      ? `Nothing matches "${query}". Try a team or player name.`
+                      : 'Nothing matches the current filters.'
+                    : `${selectedLeague?.label ?? selectedSport.label} has no ${view === 'props' ? 'Props' : 'Games'} in this run.`}
                 </p>
               </StateView>
             ) : null}
@@ -547,7 +568,7 @@ export function SlateView({
               </div>
             ) : null}
             <DecisionList
-              id={onProps ? propsListId : undefined}
+              id={onProps ? propsListId : 'slate-board'}
               label={view === 'props' ? 'Props' : 'Games'}
               rows={rows}
               groups={groups}
@@ -560,9 +581,6 @@ export function SlateView({
               onOpen={openRow}
             />
           </>
-        ) : null}
-        {serverTime ? (
-          <p className={styles.server}>Server time at load: {savedClock(serverTime, displayTimeZone())}</p>
         ) : null}
       </div>
       <DetailDialog
@@ -666,19 +684,22 @@ function CountStrip({
   slate,
   action,
   onAction,
+  ticketsActive,
+  onTickets,
 }: {
   slate: SlateDto;
   action: string;
   onAction: (value: string) => void;
+  ticketsActive: boolean;
+  onTickets: () => void;
 }) {
-  if (slate.counts.legacy) return <p className={styles.unknown}>Run-wide counts: Not recorded</p>;
   const items = [
-    ['Take', slate.counts.take, 'take'],
-    ['Lean', slate.counts.lean, 'lean'],
-    ['Pass', slate.counts.pass, 'pass'],
-    ['No call', slate.counts.noCall, 'no-call'],
+    { label: 'Take', id: 'take', value: slate.counts.take, plain: 'Take — passed every check' },
+    { label: 'Lean', id: 'lean', value: slate.counts.lean, plain: 'Lean — model agrees, score under the bar' },
+    { label: 'Pass', id: 'pass', value: slate.counts.pass, plain: "Pass — don't bet" },
+    { label: 'No call', id: 'no-call', value: slate.counts.noCall, plain: "No call — model didn't answer" },
   ] as const;
-  const badgeTone: Record<(typeof items)[number][2], BadgeTone> = {
+  const badgeTone: Record<(typeof items)[number]['id'], BadgeTone> = {
     take: 'take',
     lean: 'lean',
     pass: 'pass',
@@ -693,32 +714,41 @@ function CountStrip({
   return (
     <>
       <ul className={styles.counts} aria-label="Run-wide counts">
-        {items.map(([label, value, id]) => {
-          const pressed = action === id;
-          return (
-            <li key={label} className={styles.count} data-glass="still">
-              {/* The chip sets the action select; a second press clears it. */}
-              <button
-                type="button"
-                className={styles.countChip}
-                aria-pressed={pressed}
-                onClick={() => onAction(pressed ? '' : id)}
-              >
-                <Badge tone={badgeTone[id]}>{label}</Badge>
-                <span>{value == null ? 'Not recorded' : value}</span>
-              </button>
-            </li>
-          );
-        })}
-        <li className={styles.count} data-glass="still" aria-label="Moneyline favorites on this run">
+        {items.map((item) => (
+          <li key={item.label} className={`${styles.count} ${styles.countFilter}`} data-glass="still">
+            {/* The chips are the Action filter; a second press clears it. */}
+            <Chip
+              pressed={action === item.id}
+              onPressedChange={(pressed) => onAction(pressed ? item.id : '')}
+              label={`${item.plain}, ${item.value ?? 'not recorded'}`}
+            >
+              <Badge tone={badgeTone[item.id]}>{item.label}</Badge>
+              {slate.counts.legacy ? null : <span>{item.value ?? 'Not recorded'}</span>}
+            </Chip>
+          </li>
+        ))}
+        <li
+          className={`${styles.count} ${styles.countPlain}`}
+          data-glass="still"
+          aria-label="Moneyline favorites on this run"
+        >
           <Badge tone="neutral">Favorites</Badge>
           <span>{slate.counts.favorites == null ? '–' : slate.counts.favorites}</span>
         </li>
         <li className={styles.count} data-glass="still">
-          <Badge tone="neutral">Tickets</Badge>
-          <span>{slate.counts.tickets == null ? 'Not recorded' : slate.counts.tickets}</span>
+          <button
+            type="button"
+            className={styles.countChip}
+            aria-label={`Tickets, ${slate.counts.tickets ?? 'not recorded'}`}
+            aria-current={ticketsActive ? 'true' : undefined}
+            onClick={onTickets}
+          >
+            <Badge tone="neutral">Tickets</Badge>
+            <span>{slate.counts.tickets == null ? 'Not recorded' : slate.counts.tickets}</span>
+          </button>
         </li>
       </ul>
+      {slate.counts.legacy ? <p className={styles.unknown}>Run-wide counts: Not recorded</p> : null}
       {action ? <p className={styles.filteredText}>Filtered: {actionLabels[action] ?? action}</p> : null}
     </>
   );

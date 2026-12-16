@@ -7,31 +7,30 @@ import { SettingsPage } from '../features/settings/DisplaySettings';
 import { NoSlate, SlateRoute } from '../features/slate/SlateRoute';
 import { NotFoundPage } from './NotFoundPage';
 
-const ParlayIntelligencePage = lazy(() =>
-  import('../features/intelligence/ParlayIntelligenceView').then((mod) => ({
-    default: mod.ParlayIntelligencePage,
-  })),
-);
-const ComparePage = lazy(() => import('../features/compare/ComparePage').then((mod) => ({ default: mod.ComparePage })));
-const ReviewPage = lazy(() => import('../features/review/ReviewPage').then((mod) => ({ default: mod.ReviewPage })));
-const RunReviewPage = lazy(() =>
-  import('../features/review/RunReviewPage').then((mod) => ({ default: mod.RunReviewPage })),
-);
-const AnalyticsPage = lazy(() =>
-  import('../features/analytics/AnalyticsPage').then((mod) => ({ default: mod.AnalyticsPage })),
-);
-const SportAnalyticsPage = lazy(() =>
-  import('../features/analytics/SportAnalyticsPage').then((mod) => ({
-    default: mod.SportAnalyticsPage,
-  })),
-);
+const loadIntelligence = () =>
+  import('../features/intelligence/ParlayIntelligenceView').then((mod) => ({ default: mod.ParlayIntelligencePage }));
+const loadCompare = () => import('../features/compare/ComparePage').then((mod) => ({ default: mod.ComparePage }));
+const loadReview = () => import('../features/review/ReviewPage').then((mod) => ({ default: mod.ReviewPage }));
+const loadRunReview = () => import('../features/review/RunReviewPage').then((mod) => ({ default: mod.RunReviewPage }));
+const loadAnalytics = () =>
+  import('../features/analytics/AnalyticsPage').then((mod) => ({ default: mod.AnalyticsPage }));
+const loadSportAnalytics = () =>
+  import('../features/analytics/SportAnalyticsPage').then((mod) => ({ default: mod.SportAnalyticsPage }));
+
+const ParlayIntelligencePage = lazy(loadIntelligence);
+const ComparePage = lazy(loadCompare);
+const ReviewPage = lazy(loadReview);
+const RunReviewPage = lazy(loadRunReview);
+const AnalyticsPage = lazy(loadAnalytics);
+const SportAnalyticsPage = lazy(loadSportAnalytics);
+
+import { useParams } from 'react-router-dom';
 import { Button } from '../components/Button';
 import { Skeleton } from '../components/Skeleton';
 import { StateView } from '../components/StateView';
-import { MotionProvider } from '../motion/preferences';
 import { DisplayPrefsProvider } from '../features/settings/display-prefs';
+import { MotionProvider } from '../motion/preferences';
 import { AppShell, useBootstrap } from './AppShell';
-import { useParams } from 'react-router-dom';
 
 function HomePage() {
   const boot = useBootstrap();

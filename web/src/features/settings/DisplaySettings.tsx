@@ -1,29 +1,39 @@
 import { useEffect, useRef, useState } from 'react';
-import type { MotionSetting, ResolvedMotion } from '../../motion/preferences';
-import { useMotion } from '../../motion/preferences';
-import { fadeRise } from '../../motion/animate';
+import { useBootstrap } from '../../app/AppShell';
 import { formatRailClock } from '../../app/rail-clock';
+import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
-import { SegmentedControl } from '../../components/SegmentedControl';
+import { Field, fieldControlClass } from '../../components/Field';
 import { Skeleton } from '../../components/Skeleton';
 import { StateView } from '../../components/StateView';
+import { TabBar } from '../../components/TabBar';
+import { fadeRise } from '../../motion/animate';
+import type { MotionSetting, ResolvedMotion } from '../../motion/preferences';
+import { useMotion } from '../../motion/preferences';
 import shell from '../../styles/ui.module.css';
-import { useBootstrap } from '../../app/AppShell';
 import {
   clearTimeSetting,
   readTimeSetting,
   savedClock,
+  type TimeSetting,
   viewerTimeZone,
   writeTimeSetting,
-  type TimeSetting,
 } from '../format';
-import { useDisplayPrefs, type Density, type TransparencySetting } from './display-prefs';
+import { type Density, type TransparencySetting, useDisplayPrefs } from './display-prefs';
 import styles from './settings.module.css';
 
 // Diagnostics ride the shared CapabilitiesDto contract (optional field);
 // read them straight off the bootstrap payload.
 
-function MotionPreview({ resolved, paused }: { resolved: ResolvedMotion; paused: boolean }) {
+function MotionPreview({
+  setting,
+  resolved,
+  paused,
+}: {
+  setting: MotionSetting;
+  resolved: ResolvedMotion;
+  paused: boolean;
+}) {
   const previewRef = useRef<HTMLDivElement | null>(null);
   const [replays, setReplays] = useState(0);
 
@@ -31,14 +41,26 @@ function MotionPreview({ resolved, paused }: { resolved: ResolvedMotion; paused:
     if (previewRef.current) fadeRise(previewRef.current, resolved, 0, paused);
   }, [resolved, paused, replays]);
 
+  const caption =
+    resolved === 'reduced'
+      ? 'Previewing: Reduced motion — highlights do not move.'
+      : setting === 'system'
+        ? 'Previewing: Full motion (System resolves to Full on this device).'
+        : 'Previewing: Full motion.';
+
   return (
-    <div className={styles.previewRow}>
-      <div ref={previewRef} data-glass="" className={styles.motionPreview}>
-        <span className="sr">Motion preview</span>
+    <div className={styles.motionPreviewWrap}>
+      <div ref={previewRef} data-glass="" className={styles.motionPreview} aria-hidden="true">
+        <p className={styles.previewTitle}>Sample highlight</p>
+        <p>First preview line.</p>
+        <p>Second preview line.</p>
       </div>
-      <Button variant="ghost" onClick={() => setReplays((count) => count + 1)}>
-        Replay motion preview
-      </Button>
+      <div className={styles.previewRow}>
+        <p className={styles.previewCaption}>{caption}</p>
+        <Button variant="ghost" onClick={() => setReplays((count) => count + 1)}>
+          Replay motion preview
+        </Button>
+      </div>
     </div>
   );
 }
@@ -49,6 +71,7 @@ export function SettingsPage() {
   const display = useDisplayPrefs();
   const [zone, setZone] = useState<TimeSetting>(readTimeSetting);
   const [now, setNow] = useState(() => new Date());
+  const [resetNotice, setResetNotice] = useState('');
 
   useEffect(() => {
     let timer = 0;
@@ -60,55 +83,43 @@ export function SettingsPage() {
     return () => window.clearTimeout(timer);
   }, []);
 
-  if (boot.isPending) return <Skeleton variant="form" label="Loading status." />;
-  if (boot.isError || !boot.data)
-    return (
-      <StateView
-        kind="error"
-        title="The API is disconnected."
-        body="Start it with npm run dev:web or npm run web."
-        action={
-          <Button variant="ghost" onClick={() => void boot.refetch()}>
-            Try again
-          </Button>
-        }
-      />
-    );
-
-  const caps = boot.data;
-  const diagnostics = caps.diagnostics;
   const clockZone = zone === 'local' ? viewerTimeZone() : 'America/New_York';
-  const storageValue = diagnostics?.dataRootName ? `${caps.storage} · ${diagnostics.dataRootName}` : caps.storage;
+  const caps = boot.data;
+  const diagnostics = caps?.diagnostics;
+  const storageValue = caps?.storage === 'ready' ? 'Ready' : 'Unavailable';
   const oddsNewest = diagnostics?.oddsCacheNewestAt
     ? savedClock(diagnostics.oddsCacheNewestAt, clockZone)
     : 'No cached prices yet';
   const espnNewest = diagnostics?.espnCacheNewestAt
     ? savedClock(diagnostics.espnCacheNewestAt, clockZone)
     : 'No cached data yet';
-  const reviewReady = caps.actions.includes('review');
+  const reviewReady = caps?.actions.includes('review') ?? false;
 
-  const resetDisplayPreferences = () => {
+  const resetPreferences = () => {
     motion.setSetting('system');
     motion.setPaused(false);
     display.setTransparency('system');
     display.setDensity('comfortable');
     clearTimeSetting();
     setZone('et');
+    setResetNotice(
+      'Preferences reset: Eastern time, System transparency, Comfortable density, System motion, motion on.',
+    );
   };
 
   return (
     <section>
       <h1 className={shell.pageTitle}>Settings</h1>
       <p className={`${shell.help} ${styles.intro}`}>
-        This page does not call a book or a model, and it does not edit server credentials or the terminal settings
-        file.
+        Display and motion preferences for this browser only. They apply immediately, are saved in this browser, and do
+        not change the server, a run, or the terminal settings file.
       </p>
       <div className={styles.groups}>
         <section className={styles.group} data-pane="">
           <h2>Display</h2>
-          <label className={shell.field}>
-            Display times
+          <Field label="Display times">
             <select
+              className={fieldControlClass}
               data-glass="sunken"
               value={zone}
               aria-label="Display times"
@@ -118,17 +129,19 @@ export function SettingsPage() {
                 writeTimeSetting(value);
               }}
             >
-              <option value="et">Eastern time, the slate day</option>
-              <option value="local">Local time, display only</option>
+              <option value="et">Eastern Time (slate day)</option>
+              <option value="local">Local time (this device)</option>
             </select>
-          </label>
+          </Field>
           <p className={styles.timePreview}>
             Current time: <time dateTime={now.toISOString()}>{formatRailClock(now, clockZone)}</time>
           </p>
           <div className={styles.control}>
             <p className={styles.controlLabel}>Transparency</p>
-            <SegmentedControl
+            <TabBar
+              variant="segment"
               label="Transparency"
+              semantics="radio"
               value={display.transparencySetting}
               options={[
                 { value: 'system', label: 'System' },
@@ -137,11 +150,17 @@ export function SettingsPage() {
               ]}
               onChange={(value) => display.setTransparency(value as TransparencySetting)}
             />
+            <p className={shell.help}>
+              System follows your operating system. On this device it currently resolves to{' '}
+              {display.resolvedTransparency === 'reduced' ? 'Reduced transparency' : 'Full transparency'}.
+            </p>
           </div>
           <div className={styles.control}>
             <p className={styles.controlLabel}>Density</p>
-            <SegmentedControl
+            <TabBar
+              variant="segment"
               label="Density"
+              semantics="radio"
               value={display.density}
               options={[
                 { value: 'comfortable', label: 'Comfortable' },
@@ -149,21 +168,15 @@ export function SettingsPage() {
               ]}
               onChange={(value) => display.setDensity(value as Density)}
             />
-          </div>
-          <p className={shell.help}>
-            Browser only. Transparency, density, and display times stay in this browser. They do not change the server,
-            a run, or the terminal settings.
-          </p>
-          <div>
-            <Button variant="ghost" onClick={resetDisplayPreferences}>
-              Reset display preferences
-            </Button>
+            <p className={shell.help}>Compact tightens spacing. Controls stay at least 44px tall.</p>
           </div>
         </section>
         <section className={styles.group} data-pane="">
           <h2>Motion</h2>
-          <SegmentedControl
+          <TabBar
+            variant="segment"
             label="Motion"
+            semantics="radio"
             value={motion.setting}
             options={[
               { value: 'system', label: 'System' },
@@ -172,54 +185,112 @@ export function SettingsPage() {
             ]}
             onChange={(value) => motion.setSetting(value as MotionSetting)}
           />
+          <p className={shell.help}>
+            Reduced turns off animation. System currently resolves to{' '}
+            {motion.resolved === 'reduced' ? 'Reduced' : 'Full'} motion on this device.
+          </p>
           <div className={styles.pauseRow}>
             <Button variant="ghost" aria-pressed={motion.paused} onClick={motion.togglePaused}>
-              {motion.paused ? 'Paused' : 'Pause'}
+              {motion.paused ? 'Resume motion highlights' : 'Pause motion highlights'}
             </Button>
-            <p className={shell.help}>
-              Pause stops the moving highlights for this visit. It does not stop a run. Press it again to turn them back
-              on.
-            </p>
+            <p className={shell.help}>Pause stops motion highlights for this visit only. It does not stop a run.</p>
           </div>
-          <MotionPreview resolved={motion.resolved} paused={motion.paused} />
+          <MotionPreview setting={motion.setting} resolved={motion.resolved} paused={motion.paused} />
         </section>
+        <div className={styles.resetRow}>
+          <Button variant="ghost" onClick={resetPreferences}>
+            Reset display, motion, and time preferences
+          </Button>
+          <p className="sr" aria-live="polite">
+            {resetNotice}
+          </p>
+        </div>
         <section className={styles.group} data-pane="">
-          <h2>Setup</h2>
-          <details className={styles.details}>
-            <summary>Diagnostics</summary>
-            <dl className={styles.diagnostics}>
-              <dt>Storage</dt>
-              <dd>{storageValue}</dd>
-              {diagnostics ? (
-                <>
-                  <dt>Odds cache newest</dt>
-                  <dd>{oddsNewest}</dd>
-                  <dt>ESPN cache newest</dt>
-                  <dd>{espnNewest}</dd>
-                </>
-              ) : null}
-              <dt>Review database</dt>
-              <dd>{reviewReady ? 'Ready' : 'Off'}</dd>
-              <dt>Active run</dt>
-              <dd className={caps.activeRunId ? styles.monoId : undefined}>{caps.activeRunId ?? 'None'}</dd>
-              <dt>Latest run</dt>
-              <dd className={caps.latestRunId ? styles.monoId : undefined}>{caps.latestRunId ?? 'None'}</dd>
-              <dt>Curl for BetMGM</dt>
-              <dd>{caps.curl}</dd>
-              <dt>Playwright</dt>
-              <dd>{caps.playwright}</dd>
-              <dt>Models</dt>
-              <dd>
-                <ul className={styles.modelList}>
-                  {caps.models.map((model) => (
-                    <li key={model.id}>
-                      {model.label}: {model.configured ? 'configured' : `missing ${model.missing.join(', ')}`}
-                    </li>
-                  ))}
-                </ul>
-              </dd>
-            </dl>
-          </details>
+          <h2>Diagnostics</h2>
+          {boot.isPending && !caps ? (
+            <Skeleton variant="form" label="Loading diagnostics." />
+          ) : !caps ? (
+            <StateView
+              kind="error"
+              title="The API is disconnected."
+              body="Start it with npm run dev:web or npm run web."
+              action={
+                <Button variant="ghost" onClick={() => void boot.refetch()}>
+                  Try again
+                </Button>
+              }
+            />
+          ) : (
+            <>
+              <div className={styles.diagnosticsMeta}>
+                <p className={styles.checked}>Checked {savedClock(caps.serverTime, clockZone)}</p>
+                <Button variant="ghost" onClick={() => void boot.refetch()}>
+                  Refresh
+                </Button>
+              </div>
+              <dl className={styles.diagnostics}>
+                <dt>Storage</dt>
+                <dd>
+                  <Badge size="sm">{storageValue}</Badge>
+                  {diagnostics?.dataRootName ? ` · ${diagnostics.dataRootName}` : null}
+                </dd>
+                {diagnostics ? (
+                  <>
+                    <dt>Odds cache newest</dt>
+                    <dd>{oddsNewest}</dd>
+                    <dt>ESPN cache newest</dt>
+                    <dd>{espnNewest}</dd>
+                  </>
+                ) : null}
+                <dt>Review database</dt>
+                <dd>
+                  <Badge size="sm">{reviewReady ? 'Ready' : 'Not found'}</Badge>
+                </dd>
+                <dt>Active run</dt>
+                <dd>
+                  {caps.activeRunId ? (
+                    <a className={styles.monoId} href={`/runs/${caps.activeRunId}`}>
+                      {caps.activeRunId}
+                    </a>
+                  ) : (
+                    'None'
+                  )}
+                </dd>
+                <dt>Latest run</dt>
+                <dd>
+                  {caps.latestRunId ? (
+                    <a className={styles.monoId} href={`/runs/${caps.latestRunId}`}>
+                      {caps.latestRunId}
+                    </a>
+                  ) : (
+                    'None'
+                  )}
+                </dd>
+                <dt>Curl for BetMGM</dt>
+                <dd>
+                  <Badge size="sm">{caps.curl === 'present' ? 'Found' : 'Not found'}</Badge>
+                </dd>
+                <dt>Playwright</dt>
+                <dd>
+                  <Badge size="sm">{caps.playwright === 'present' ? 'Found' : 'Not found'}</Badge>
+                </dd>
+                <dt>Models</dt>
+                <dd>
+                  <ul className={styles.modelList}>
+                    {caps.models.map((model) => (
+                      <li key={model.id}>
+                        {model.configured
+                          ? `${model.label} — configured.`
+                          : model.missing.length > 0
+                            ? `${model.label} — not configured. Missing ${model.missing.join(', ')} in .env; restart the server after editing.`
+                            : `${model.label} — not configured.`}
+                      </li>
+                    ))}
+                  </ul>
+                </dd>
+              </dl>
+            </>
+          )}
         </section>
       </div>
     </section>

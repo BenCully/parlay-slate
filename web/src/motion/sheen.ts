@@ -29,8 +29,6 @@ function paintGlass(target: EventTarget | null, clientX: number, clientY: number
       const dx = clientX - (rect.left + rect.width / 2);
       const dy = clientY - (rect.top + rect.height / 2);
       const edge = edgePoint(rect.width, rect.height, dx, dy);
-      node.style.setProperty('--px', `${clientX - rect.left}px`);
-      node.style.setProperty('--py', `${clientY - rect.top}px`);
       node.style.setProperty('--ex', `${edge.x}px`);
       node.style.setProperty('--ey', `${edge.y}px`);
       node.style.setProperty('--rim', `${rimAngle(dx, dy)}deg`);

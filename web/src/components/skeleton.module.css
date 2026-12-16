@@ -5,11 +5,32 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 12px;
+  gap: var(--space-3);
   width: 100%;
 }
 
-.label { margin: 0; color: var(--text); font-size: 14px; }
+/* sr-only (SLATE-18): the busy label is for assistive tech; aria-busy on the
+   container carries the loading state visually-hidden shapes announce. */
+.label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.slate .bar,
+.slate .row,
+.slate .title {
+  background: var(--glass-sunken);
+}
+
+.tabs { height: 44px; }
+.groupHead { height: 20px; }
 
 .bar,
 .row,
@@ -20,7 +41,7 @@
 .sideBar,
 .compareCard {
   border: 1px solid var(--glass-edge);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--glass-fill);
   box-shadow: inset 0 1px 0 var(--glass-edge-top);
 }
@@ -36,16 +57,16 @@
    the real card pairs side by side. */
 .compareCard {
   display: grid;
-  gap: 10px;
-  padding: 12px 14px;
+  gap: var(--space-10);
+  padding: var(--space-3) var(--space-14);
   border-radius: var(--radius-panel);
 }
-.pill { height: 24px; width: min(140px, 45%); border-radius: 999px; }
+.pill { height: 24px; width: min(140px, 45%); border-radius: var(--radius-pill); }
 .noteBar { height: 14px; width: min(420px, 80%); }
 .comparePair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: var(--space-3);
 }
 .sideBar { height: 40px; width: 100%; }
 

@@ -91,8 +91,8 @@ describe('RunsPage', () => {
         name: 'Open',
       }),
     ).toBeNull();
-    expect(screen.getByText(/Alias 2026-12-01-jev/)).toBeTruthy();
-    expect(screen.getAllByText('Usage not recorded').length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Kept copy — this run's link never changes").length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Token usage not recorded for this run').length).toBeGreaterThan(0);
     await user.click(screen.getByRole('button', { name: 'Show more' }));
     expect(await screen.findByRole('heading', { name: /Tail-Jev/ })).toBeTruthy();
     expect(runs).toHaveBeenLastCalledWith('page-2', { model: '', status: '', source: '' });
@@ -132,7 +132,7 @@ describe('RunsPage', () => {
       nextCursor: null,
     });
     renderPage();
-    expect(await screen.findByRole('heading', { name: 'time not recorded · Jev · All books' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'time not recorded · Jev · All books · aaaa' })).toBeTruthy();
   });
 
   it('shows token usage when the run recorded it', async () => {
@@ -160,10 +160,10 @@ describe('RunsPage', () => {
       nextCursor: null,
     });
     renderPage();
-    expect(await screen.findByText('1200 in · 300 out tokens')).toBeTruthy();
-    expect(screen.getByText('— in · 300 out tokens')).toBeTruthy();
+    expect(await screen.findByText('1200 in · 300 out (Jev tokens)')).toBeTruthy();
+    expect(screen.getByText('— in · 300 out (Jev tokens)')).toBeTruthy();
     expect(screen.getByText('Usage recorded')).toBeTruthy();
-    expect(screen.queryByText('Usage not recorded')).toBeNull();
+    expect(screen.queryByText('Token usage not recorded for this run')).toBeNull();
   });
 
   it('shows counts and odds freshness on the card', async () => {

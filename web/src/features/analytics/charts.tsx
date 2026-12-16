@@ -1,6 +1,12 @@
 import { Fragment } from 'react';
-import { pct } from './analytics-format';
 import styles from './analytics.module.css';
+import { lowSampleText, pct } from './analytics-format';
+
+/** Adjacent low-sample caveat for a hit ratio built on fewer than 15 decided picks. No ratio exists at n = 0, so no chip. */
+export function LowSampleChip({ n }: { n: number }) {
+  if (n <= 0) return null;
+  return <span className={styles.lowChip}>{lowSampleText(n)}</span>;
+}
 
 function clamp01(value: number) {
   return Math.min(1, Math.max(0, value));
@@ -40,6 +46,9 @@ type LineChartPoint = {
   cumUnits?: number;
   warming?: boolean;
   ci?: readonly [number, number] | null;
+  // Server row number (1-based graded-pick sequence). Present on API points;
+  // keeps the total count truthful when the series is downsampled.
+  idx?: number;
 };
 
 export type LineChartProps = {
@@ -65,9 +74,11 @@ function lineY(value: number) {
 export function LineChart({ points, accent }: LineChartProps) {
   const stroke = accent ?? 'currentColor';
   const last = points.at(-1);
+  const gradedCount = last?.idx != null && Number.isFinite(last.idx) && last.idx > 0 ? last.idx : points.length;
   const ariaLabel = last
-    ? `Rolling hit rate, last point ${pct(last.rollingHit)} on ${last.day}`
-    : 'Rolling hit rate, no points yet';
+    ? `Rolling 20-pick hit ratio. ${gradedCount} graded picks. Last window ${pct(last.rollingHit)} on ${last.day}.`
+    : 'Rolling 20-pick hit ratio. 0 graded picks.';
+  const hasWarming = points.some((point) => point.warming);
 
   const tickIndexes: number[] = [];
   if (points.length) {
@@ -111,95 +122,105 @@ export function LineChart({ points, accent }: LineChartProps) {
   const lastY = last ? lineY(last.rollingHit) : 0;
 
   return (
-    <svg
-      className={styles.chart}
-      viewBox="0 0 240 80"
-      role="img"
-      aria-label={ariaLabel}
-      tabIndex={0}
-      data-testid="line-chart"
-    >
-      {[0, 0.25, 0.5, 0.75, 1].map((value) => {
-        const y = lineY(value);
-        return (
-          <Fragment key={value}>
-            <line
-              x1={LINE_LEFT}
-              x2={LINE_RIGHT}
-              y1={y}
-              y2={y}
-              stroke="var(--line)"
-              strokeWidth="1"
-              strokeDasharray="2 3"
-            />
-            <text
-              className={styles.chartLabel}
-              x={LINE_LEFT - 4}
-              y={y + 2.5}
-              textAnchor="end"
-            >{`${Math.round(value * 100)}%`}</text>
-          </Fragment>
-        );
-      })}
-      <line
-        x1={LINE_LEFT}
-        x2={LINE_RIGHT}
-        y1={LINE_BOTTOM}
-        y2={LINE_BOTTOM}
-        stroke="var(--border-strong)"
-        strokeWidth="1"
-      />
-      <line
-        x1={LINE_LEFT}
-        x2={LINE_LEFT}
-        y1={LINE_TOP}
-        y2={LINE_BOTTOM}
-        stroke="var(--border-strong)"
-        strokeWidth="1"
-      />
-      {band ? <polygon points={band} fill={stroke} fillOpacity="0.18" stroke="none" /> : null}
-      {points.length >= 2 ? <polyline fill="none" stroke={stroke} strokeWidth="2" points={coords} /> : null}
-      {warmingSegments.map((segment) => (
-        <polyline
-          key={segment}
-          fill="none"
-          stroke={stroke}
-          strokeWidth="2"
-          strokeDasharray="3 3"
-          opacity="0.7"
-          points={segment}
+    <>
+      <svg
+        className={styles.chart}
+        viewBox="0 0 240 80"
+        role="img"
+        aria-label={ariaLabel}
+        tabIndex={0}
+        data-testid="line-chart"
+      >
+        {[0, 0.25, 0.5, 0.75, 1].map((value) => {
+          const y = lineY(value);
+          return (
+            <Fragment key={value}>
+              <line
+                x1={LINE_LEFT}
+                x2={LINE_RIGHT}
+                y1={y}
+                y2={y}
+                stroke="var(--line)"
+                strokeWidth="1"
+                strokeDasharray="2 3"
+              />
+              <text
+                className={styles.chartLabel}
+                x={LINE_LEFT - 4}
+                y={y + 2.5}
+                textAnchor="end"
+              >{`${Math.round(value * 100)}%`}</text>
+            </Fragment>
+          );
+        })}
+        <line
+          x1={LINE_LEFT}
+          x2={LINE_RIGHT}
+          y1={LINE_BOTTOM}
+          y2={LINE_BOTTOM}
+          stroke="var(--border-strong)"
+          strokeWidth="1"
         />
-      ))}
-      {points.map((point, index) => (
-        <circle
-          key={`${point.day}-${index}`}
-          cx={lineX(index, points.length)}
-          cy={lineY(point.rollingHit)}
-          r={point.warming ? 2.4 : 1.8}
-          fill={point.warming ? 'none' : stroke}
-          stroke={stroke}
-          strokeWidth="1.2"
-          opacity={point.warming ? 0.65 : 1}
-        >
-          <title>{`${point.day}: ${pct(point.rollingHit)} rolling hit${point.windowN != null ? ` (${point.windowN} picks)` : ''}`}</title>
-        </circle>
-      ))}
-      {last ? (
-        <text
-          className={styles.chartEndLabel}
-          x={lastX > 200 ? LINE_RIGHT : lastX}
-          y={Math.max(8, Math.min(LINE_BOTTOM, lastY - 5))}
-          textAnchor={lastX > 200 ? 'end' : 'middle'}
-        >
-          {pct(last.rollingHit)}
-        </text>
+        <line
+          x1={LINE_LEFT}
+          x2={LINE_LEFT}
+          y1={LINE_TOP}
+          y2={LINE_BOTTOM}
+          stroke="var(--border-strong)"
+          strokeWidth="1"
+        />
+        {band ? <polygon points={band} fill={stroke} fillOpacity="0.18" stroke="none" /> : null}
+        {points.length >= 2 ? <polyline fill="none" stroke={stroke} strokeWidth="2" points={coords} /> : null}
+        {warmingSegments.map((segment) => (
+          <polyline
+            key={segment}
+            fill="none"
+            stroke={stroke}
+            strokeWidth="2"
+            strokeDasharray="3 3"
+            opacity="0.7"
+            points={segment}
+          />
+        ))}
+        {points.map((point, index) => (
+          <circle
+            key={`${point.day}-${index}`}
+            cx={lineX(index, points.length)}
+            cy={lineY(point.rollingHit)}
+            r={point.warming ? 2.4 : 1.8}
+            fill={point.warming ? 'none' : stroke}
+            stroke={stroke}
+            strokeWidth="1.2"
+            opacity={point.warming ? 0.65 : 1}
+          >
+            <title>{`${point.day}: ${pct(point.rollingHit)} rolling hit${point.windowN != null ? ` (${point.windowN} picks)` : ''}`}</title>
+          </circle>
+        ))}
+        {last ? (
+          <text
+            className={styles.chartEndLabel}
+            x={lastX > 200 ? LINE_RIGHT : lastX}
+            y={Math.max(8, Math.min(LINE_BOTTOM, lastY - 5))}
+            textAnchor={lastX > 200 ? 'end' : 'middle'}
+          >
+            {pct(last.rollingHit)}
+          </text>
+        ) : null}
+        {tickIndexes.map((index) => (
+          <text key={index} className={styles.chartLabel} x={lineX(index, points.length)} y={76} textAnchor="middle">
+            {points[index]?.day}
+          </text>
+        ))}
+      </svg>
+      {points.length ? (
+        <p className={styles.smallNote}>Each point is the hit ratio of the most recent 20 graded picks.</p>
       ) : null}
-      {tickIndexes.map((index) => (
-        <text key={index} className={styles.chartLabel} x={lineX(index, points.length)} y={76} textAnchor="middle">
-          {points[index]?.day}
-        </text>
-      ))}
-    </svg>
+      {hasWarming ? (
+        <div className={styles.chartLegend}>
+          <span className={styles.chartLegendItem}>Dashed = fewer than 20 picks so far (window warming up).</span>
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -209,6 +230,9 @@ type CalibrationBucket = {
   meanP: number | null;
   hitRate: number | null;
   lowSample?: boolean;
+  // Server gap (hit rate minus mean predicted probability) when supplied;
+  // derived from hitRate/meanP otherwise. Never claimed for low-sample buckets.
+  gap?: number | null;
 };
 
 export type CalibrationPlotProps = {
@@ -247,11 +271,46 @@ export function CalibrationPlot({ model, market, accent }: CalibrationPlotProps)
   const modelPoints = model.filter(plottable);
   const marketPoints = market.filter(plottable);
 
+  // Summary for the svg itself. The gap claim mirrors the page figcaption:
+  // only buckets the server did not flag low-sample may support it.
+  const gapOf = (bucket: CalibrationBucket) =>
+    bucket.gap != null && Number.isFinite(bucket.gap)
+      ? bucket.gap
+      : bucket.hitRate != null && bucket.meanP != null
+        ? bucket.hitRate - bucket.meanP
+        : null;
+  const gapCandidates = [
+    ...modelPoints.map((bucket) => ({ side: 'model', bucket })),
+    ...marketPoints.map((bucket) => ({ side: 'market', bucket })),
+  ]
+    .map((row) => ({ ...row, gap: gapOf(row.bucket) }))
+    .filter((row) => row.gap != null && !row.bucket.lowSample);
+  const biggestGap = gapCandidates.reduce<(typeof gapCandidates)[number] | null>((best, row) => {
+    if (!best || Math.abs(row.gap ?? 0) > Math.abs(best.gap ?? 0)) return row;
+    return best;
+  }, null);
+  const gapClaim =
+    biggestGap?.gap != null
+      ? `Biggest gap: ${biggestGap.side} ${biggestGap.bucket.key}, ${biggestGap.gap > 0 ? '+' : ''}${(biggestGap.gap * 100).toFixed(1)} pts (based on n = ${biggestGap.bucket.n} picks).`
+      : 'Not enough picks to call a calibration gap yet.';
+  const bucketWord = (count: number) => (count === 1 ? 'bucket' : 'buckets');
+  const pickWord = (count: number) => (count === 1 ? 'pick' : 'picks');
+  const modelPicks = modelPoints.reduce((sum, bucket) => sum + bucket.n, 0);
+  const marketPicks = marketPoints.reduce((sum, bucket) => sum + bucket.n, 0);
+  const calibrationLabel =
+    `Calibration: model and market predicted probability vs hit rate. ` +
+    `Points on the dashed diagonal are calibrated. ` +
+    `${modelPoints.length} model ${bucketWord(modelPoints.length)} (${modelPicks} ${pickWord(modelPicks)}), ` +
+    `${marketPoints.length} market ${bucketWord(marketPoints.length)} (${marketPicks} ${pickWord(marketPicks)}). ` +
+    gapClaim;
+
   return (
     <>
       <svg
         className={`${styles.chart} ${styles.calibrationChart}`}
         viewBox="0 0 240 180"
+        role="img"
+        aria-label={calibrationLabel}
         data-testid="calibration-plot"
       >
         {[0, 0.5, 1].map((value) => (
@@ -383,7 +442,7 @@ export function CalibrationPlot({ model, market, accent }: CalibrationPlotProps)
           <svg width="12" height="12" aria-hidden="true" focusable="false">
             <circle cx="6" cy="6" r="3.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
           </svg>
-          Hollow = low sample
+          Hollow marker = low sample (fewer than 15 picks)
         </span>
       </div>
     </>

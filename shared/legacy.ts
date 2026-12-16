@@ -491,6 +491,7 @@ function structuredTicket(ticket: SavedTicket): TicketDto {
         eventId: leg.eventId,
         ...(typeof leg.decisionId === 'string' && leg.decisionId ? { decisionId: leg.decisionId.slice(0, 240) } : {}),
         ...(phrase ? { phrase } : {}),
+        ...(typeof leg.quoteAt === 'string' && leg.quoteAt ? { quoteAt: leg.quoteAt.slice(0, 40) } : {}),
         ...(leg.teamMark ? { teamMark: leg.teamMark } : {}),
       };
     }),

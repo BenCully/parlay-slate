@@ -1,21 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import type { TicketDto } from '../../../../shared/contracts.js';
-import { TicketEmblem, type TicketArtData } from '../../art/SportArt';
+import { type TicketArtData, TicketEmblem } from '../../art/SportArt';
 import { Button } from '../../components/Button';
 import { CopyButton } from '../../components/CopyButton';
 import { StateView } from '../../components/StateView';
 import { fadeRise } from '../../motion/animate';
 import { useMotion } from '../../motion/preferences';
-import { ticketKickoff } from '../format';
+import { ticketKickoff, ticketQuoteTime } from '../format';
 import { CrestMark } from './Crest';
 import { resolveCrest, useCrestVersion } from './crests';
-import { useMinWidth } from './use-min-width';
 import styles from './tickets.module.css';
+import { useMinWidth } from './use-min-width';
 
 /** Optional on the leg: older saves carry neither decision link nor phrase. */
 type LegExtras = {
   decisionId?: string | null;
   phrase?: string | null;
+  quoteAt?: string | null;
 };
 
 export function TicketPanel({
@@ -46,6 +47,9 @@ export function TicketPanel({
   useEffect(() => {
     if (cardRef.current) fadeRise(cardRef.current, resolved, 0, paused);
   }, [selected?.id, resolved, paused]);
+
+  const legCountHeading =
+    selected && !selected.legacy && selected.legs.length > 0 ? `${selected.legs.length}-leg ticket` : null;
 
   const emblem = showEmblem ? (
     <figure className={styles.emblemSlot} data-pane="" data-scene="">
@@ -93,7 +97,10 @@ export function TicketPanel({
           </ul>
         ) : null}
         <article ref={cardRef} className={styles.card} data-pane="">
-          <h2>{selected.summary || 'Saved ticket'}</h2>
+          <h2>{legCountHeading ?? (selected.summary || 'Saved ticket')}</h2>
+          {legCountHeading && selected.summary && selected.summary !== legCountHeading ? (
+            <p>{selected.summary}</p>
+          ) : null}
           {selected.legacy ? (
             <p>Stored ticket text. Legs were not recorded on this save, so none are shown.</p>
           ) : (
@@ -117,8 +124,9 @@ export function TicketPanel({
                       <span className={styles.team}>{phrase ? `${leg.team} ${phrase}` : leg.team}</span>
                     </span>
                     <span>
-                      {[leg.priceText, leg.book, ticketKickoff(leg)].filter(Boolean).join(' · ') ||
-                        'Quote not recorded'}
+                      {[leg.priceText, leg.book, ticketKickoff(leg), ticketQuoteTime(extras)]
+                        .filter(Boolean)
+                        .join(' · ') || 'Quote not recorded'}
                     </span>
                   </>
                 );
@@ -136,8 +144,9 @@ export function TicketPanel({
                         {content}
                       </button>
                     ) : (
-                      <div className={`${styles.leg} ${styles.legStatic}`} data-glass="">
+                      <div className={`${styles.leg} ${styles.legStatic}`} data-glass="still">
                         {content}
+                        {decisionId ? null : <span className={styles.legStaticNote}>No detailed pick recorded</span>}
                       </div>
                     )}
                   </li>
@@ -145,26 +154,62 @@ export function TicketPanel({
               })}
             </ol>
           )}
-          <p>
-            {selected.marketProduct == null
-              ? 'Market product was not recorded.'
-              : `Market product ${(selected.marketProduct * 100).toFixed(1)}%. Not a calibrated hit probability.`}
-          </p>
-          <p>
-            {selected.decimalProduct == null
-              ? 'Decimal product was not recorded.'
-              : `Quoted decimal product ${selected.decimalProduct.toFixed(2)}x. Not a sportsbook parlay price.`}
-          </p>
+          <p>{combinedChanceLine(selected.marketProduct) ?? 'Market product was not recorded.'}</p>
+          <p>{stakeLine(selected.decimalProduct) ?? 'Decimal product was not recorded.'}</p>
           {selected.assumptions.map((line) => (
             <p key={line}>{line}</p>
           ))}
           {selected.comment ? <p>{selected.comment}</p> : null}
-          <CopyButton text={[selected.summary, ...selected.assumptions].join('\n')} />
+          <CopyButton label="Copy ticket" text={ticketCopyText(selected)} />
         </article>
       </div>
       {emblem}
     </div>
   );
+}
+
+/** SLATE-04 verbatim card/copy lines, shared so the two cannot diverge. */
+function combinedChanceLine(marketProduct: number | null): string | null {
+  return marketProduct == null
+    ? null
+    : `Combined chance from the prices: ${Math.round(marketProduct * 100)}%. This is not the model's win chance.`;
+}
+
+function stakeLine(decimalProduct: number | null): string | null {
+  return decimalProduct == null
+    ? null
+    : `At these prices you'd get about ${decimalProduct.toFixed(2)}× your stake if every leg wins. Your book's parlay price may differ.`;
+}
+
+/**
+ * Share text for one ticket (SLATE-06): summary, one line per leg, the
+ * combined chance from the posted prices, the stake line at those prices,
+ * assumptions, then the comment.
+ * Legacy tickets recorded no legs, so their copy stays summary +
+ * assumptions + comment — no legs are invented. The DTO leg carries priceText only
+ * (shared/contracts.ts TicketSchema); there is no numeric price to fall
+ * back to, priceText already being the formatted American price.
+ */
+function ticketCopyText(ticket: TicketDto): string {
+  if (ticket.legacy) {
+    return [ticket.summary, ...ticket.assumptions, ...(ticket.comment ? [ticket.comment] : [])].join('\n');
+  }
+  const lines: string[] = [];
+  if (ticket.summary) lines.push(ticket.summary);
+  ticket.legs.forEach((leg, index) => {
+    const extras = leg as typeof leg & LegExtras;
+    const label = extras.phrase ? `${leg.team} ${extras.phrase}` : leg.team;
+    const lead = leg.priceText ? `${label} ${leg.priceText}` : label;
+    const tail = [leg.book, ticketKickoff(leg), ticketQuoteTime(extras)].filter(Boolean).join(' · ');
+    lines.push(`Leg ${index + 1}: ${tail ? `${lead} · ${tail}` : lead}`);
+  });
+  const combined = combinedChanceLine(ticket.marketProduct);
+  if (combined) lines.push(combined);
+  const stake = stakeLine(ticket.decimalProduct);
+  if (stake) lines.push(stake);
+  lines.push(...ticket.assumptions);
+  if (ticket.comment) lines.push(ticket.comment);
+  return lines.join('\n');
 }
 
 function toArt(ticket: TicketDto): TicketArtData {

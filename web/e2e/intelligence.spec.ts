@@ -18,7 +18,7 @@ test('load a fixture slip from each book, then uncheck and analyze Hard Rock', a
   await expect(page.getByText('New Jersey Devils · moneyline')).toBeVisible();
   await expect(page.getByText(/Over 8\.5 · total/)).toBeVisible();
   const before = await page.getByLabel('Extracted slip').innerText();
-  await page.getByRole('checkbox', { name: /Leg 2/ }).uncheck();
+  await page.getByRole('checkbox', { name: /Include leg 2:/ }).uncheck();
   const after = await page.getByLabel('Extracted slip').innerText();
   expect(after).not.toBe(before);
   await page.getByRole('button', { name: 'Analyze parlay' }).click();

@@ -1,4 +1,4 @@
-import { Type, type Static, type TSchema } from '@sinclair/typebox';
+import { type Static, type TSchema, Type } from '@sinclair/typebox';
 
 const nul = <T extends TSchema>(schema: T) => Type.Union([schema, Type.Null()]);
 
@@ -226,6 +226,7 @@ const TicketSchema = Type.Object(
           eventId: nul(Type.String({ maxLength: 160 })),
           decisionId: Type.Optional(nul(Type.String({ maxLength: 240 }))),
           phrase: Type.Optional(nul(Type.String({ maxLength: 120 }))),
+          quoteAt: Type.Optional(nul(Type.String({ maxLength: 40 }))),
           teamMark: Type.Optional(nul(TeamMarkSchema)),
         },
         { additionalProperties: false },

@@ -84,13 +84,8 @@ export function RecentSlips({
         </Link>
         {pending === item.slipId ? (
           <div className={styles.confirm}>
-            <span>Delete this slip?</span>
-            <Button
-              variant="ghost"
-              className={styles.deleteBtn}
-              type="button"
-              onClick={() => remove.mutate(item.slipId)}
-            >
+            <span>Delete this slip for good?</span>
+            <Button type="button" onClick={() => remove.mutate(item.slipId)}>
               Delete
             </Button>
             <Button variant="ghost" className={styles.deleteBtn} type="button" onClick={() => setPending('')}>
@@ -126,54 +121,56 @@ export function RecentSlips({
         <h2>Recent slips</h2>
         <p className={styles.historyMeta}>{rows.length === 1 ? '1 slip' : `${rows.length} slips`}</p>
       </div>
-      <div className={styles.toolbar}>
-        <input
-          className={styles.search}
-          data-glass="sunken"
-          aria-label="Search slips"
-          placeholder="Search slips"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-        <select
-          className={styles.picker}
-          data-glass="sunken"
-          aria-label="Filter slips"
-          value={stateFilter}
-          onChange={(event) => setStateFilter(event.target.value as 'all' | SlipState)}
-        >
-          <option value="all">All states</option>
-          <option value="Analyzed">Analyzed</option>
-          <option value="Read">Read</option>
-          <option value="Unpriced">Unpriced</option>
-          <option value="Not read">Not read</option>
-        </select>
-        <select
-          className={styles.picker}
-          data-glass="sunken"
-          aria-label="Filter book"
-          value={bookFilter}
-          onChange={(event) => setBookFilter(event.target.value as 'all' | SlipRow['book'])}
-        >
-          <option value="all">All books</option>
-          <option value="fanduel">FanDuel</option>
-          <option value="draftkings">DraftKings</option>
-          <option value="hardrock">Hard Rock Bet</option>
-          <option value="betmgm">BetMGM</option>
-        </select>
-        <select
-          className={styles.picker}
-          data-glass="sunken"
-          aria-label="Sort slips"
-          value={sort}
-          onChange={(event) => setSort(event.target.value as SortKey)}
-        >
-          <option value="newest">Newest</option>
-          <option value="oldest">Oldest</option>
-          <option value="legs">Most legs</option>
-          <option value="book">Book</option>
-        </select>
-      </div>
+      {slips.length > 0 ? (
+        <div className={styles.toolbar}>
+          <input
+            className={styles.search}
+            data-glass="sunken"
+            aria-label="Search slips"
+            placeholder="Search slips"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          <select
+            className={styles.picker}
+            data-glass="sunken"
+            aria-label="Filter slips"
+            value={stateFilter}
+            onChange={(event) => setStateFilter(event.target.value as 'all' | SlipState)}
+          >
+            <option value="all">All states</option>
+            <option value="Analyzed">Analyzed</option>
+            <option value="Read">Read</option>
+            <option value="Unpriced">Unpriced</option>
+            <option value="Not read">Not read</option>
+          </select>
+          <select
+            className={styles.picker}
+            data-glass="sunken"
+            aria-label="Filter book"
+            value={bookFilter}
+            onChange={(event) => setBookFilter(event.target.value as 'all' | SlipRow['book'])}
+          >
+            <option value="all">All books</option>
+            <option value="fanduel">FanDuel</option>
+            <option value="draftkings">DraftKings</option>
+            <option value="hardrock">Hard Rock Bet</option>
+            <option value="betmgm">BetMGM</option>
+          </select>
+          <select
+            className={styles.picker}
+            data-glass="sunken"
+            aria-label="Sort slips"
+            value={sort}
+            onChange={(event) => setSort(event.target.value as SortKey)}
+          >
+            <option value="newest">Newest</option>
+            <option value="oldest">Oldest</option>
+            <option value="legs">Most legs</option>
+            <option value="book">Book</option>
+          </select>
+        </div>
+      ) : null}
       {grouped ? (
         <>
           {readable.length ? <ul className={styles.historyList}>{readable.map((item) => renderRow(item))}</ul> : null}

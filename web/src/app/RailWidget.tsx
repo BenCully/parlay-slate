@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { nextOrbTint, orbTintHex, orbTintName } from './rail-orb';
 import { displayTimeZone } from '../features/format';
-import { formatRailClock } from './rail-clock';
 import styles from '../styles/ui.module.css';
+import { formatRailClock } from './rail-clock';
+import { nextOrbTint, orbTintHex } from './rail-orb';
 
 /** Three stacked tabs, including the 4px gaps between them. */
 const RAIL_WIDGET_HEIGHT = 44 * 3 + 4 * 2;
@@ -24,17 +24,19 @@ export function RailWidget() {
 
   const zone = displayTimeZone();
   const clock = formatRailClock(now, zone);
-  const tintName = orbTintName(tint);
 
   return (
     <div className={styles.railWidget} data-pane="" style={{ height: RAIL_WIDGET_HEIGHT }}>
       <div className={styles.railStage}>
         <OrbStill color={orbTintHex(tint)} />
       </div>
+      {/* Pointer-only decoration (A11Y-05): touch steps the tint; keyboard
+          and assistive-tech users get no stop and no label for it. */}
       <button
         type="button"
+        tabIndex={-1}
+        aria-hidden="true"
         className={styles.railTouch}
-        aria-label={`${tintName === 'glass' ? 'Glass orb' : `${tintName} glass orb`}. Touch to change its color.`}
         onClick={() => setTint((index) => nextOrbTint(index))}
       />
       <time className={styles.railClock} dateTime={now.toISOString()}>

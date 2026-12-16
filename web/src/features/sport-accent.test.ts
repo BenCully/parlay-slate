@@ -17,25 +17,19 @@ function contrast(hex: string, background: string) {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-/** Worst-case fill behind --faint text: the reduced/paused hover glass from
- * tokens.css (`color-mix(in srgb, var(--glass-fill) 86%, white)`, where
- * --glass-fill is rgba(18,26,36,0.62)) composited over --bg #0b0f14.
- * Color-mix interpolates premultiplied channels, so the mixed alpha is
- * 0.86*0.62 + 0.14 = 0.6732 and the composite over --bg is about #31363d. */
-function reducedHoverGlassOnBg(): string {
-  const alpha = 0.86 * 0.62 + 0.14;
-  const pairs: [number, number][] = [
-    [18, 11],
-    [26, 15],
-    [36, 20],
-  ];
-  const channels = pairs.map(([glass, bg]) => {
-    const mixed = (0.86 * 0.62 * glass + 0.14 * 255) / alpha;
-    return Math.round(mixed * alpha + bg * (1 - alpha))
-      .toString(16)
-      .padStart(2, '0');
-  });
-  return `#${channels.join('')}`;
+/**
+ * Worst-case rendered fill behind text (A11Y-02 re-pin): --glass-fill
+ * rgba(18,26,36,0.62) composited over the mint room gradient
+ * (rgba(114,230,186,0.26) over --room-base top #141c26). Reduced-motion and
+ * Pause hover no longer whiten the fill (tokens.css), so full-motion glass
+ * is the worst case a reader sees. Composite ≈ #1c2f33.
+ */
+function glassOverRoomBase(): string {
+  const over = (fg: [number, number, number], alpha: number, bg: [number, number, number]) =>
+    fg.map((f, i) => Math.round(alpha * f + (1 - alpha) * (bg[i] ?? 0)));
+  const mint = over([114, 230, 186], 0.26, [20, 28, 38]);
+  const glass = over([18, 26, 36], 0.62, mint as [number, number, number]);
+  return `#${glass.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
 }
 
 describe('Sport accents', () => {
@@ -43,12 +37,12 @@ describe('Sport accents', () => {
     expect(Object.keys(SPORT_ACCENT).sort()).toEqual(['baseball', 'basketball', 'f1', 'football', 'hockey', 'soccer']);
   });
 
-  it('keeps --faint at least 4.5:1 on the worst-case reduced-hover glass', () => {
-    expect(contrast('#93a5ba', reducedHoverGlassOnBg())).toBeGreaterThanOrEqual(4.5);
+  it('keeps --faint at least 4.5:1 on the rendered mint glass composite', () => {
+    expect(contrast('#93a5ba', glassOverRoomBase())).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('keeps every accent at least 4.5:1 on the panel and on the worst-case glass', () => {
-    const worstGlass = reducedHoverGlassOnBg();
+  it('keeps every accent at least 4.5:1 on the panel and on the rendered composite', () => {
+    const worstGlass = glassOverRoomBase();
     for (const color of Object.values(SPORT_ACCENT)) {
       expect(contrast(color, PANEL)).toBeGreaterThanOrEqual(4.5);
       expect(contrast(color, worstGlass)).toBeGreaterThanOrEqual(4.5);

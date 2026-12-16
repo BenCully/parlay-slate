@@ -1,3 +1,22 @@
+import { ApiError } from '../../app/api';
+
+/** Plain-language critique-not-configured sentences (REVIEW-11). */
+export const JEV_NOT_CONFIGURED = "Jev critique isn't set up on this server, so nothing was sent.";
+export const TAIL_JEV_NOT_CONFIGURED = "Tail-Jev critique isn't set up on this server, so nothing was sent.";
+
+/**
+ * Plain-language text for a failed critique request. A
+ * PROVIDER_NOT_CONFIGURED error never surfaces the raw server message
+ * (env-var names, missing-API notes).
+ */
+export function critiqueErrorText(error: unknown): string {
+  if (error instanceof ApiError && error.code === 'PROVIDER_NOT_CONFIGURED') {
+    return JEV_NOT_CONFIGURED;
+  }
+  if (error instanceof ApiError) return error.message;
+  return 'That critique could not be generated.';
+}
+
 // Mirrors DIAGNOSTIC_TAG_IDS in review/diagnostics.ts with the labels from
 // TAG_LABEL in review/repo/analytics.ts. The web bundle cannot import the
 // server-side review modules, so the id+label list is copied here. The
@@ -23,4 +42,23 @@ export const DIAGNOSTIC_TAGS = [
 
 export function tagLabel(id: string): string {
   return DIAGNOSTIC_TAGS.find((tag) => tag.id === id)?.label ?? id;
+}
+
+/** Severity text for a diagnostic tag. `info` tags render no badge at all. */
+export function tagSeverityLabel(severity: string): string | null {
+  if (severity === 'info') return null;
+  if (severity === 'warn') return 'Warning';
+  if (severity === 'critical') return 'Critical';
+  return severity;
+}
+
+const VARIANCE_LABELS: Record<string, string> = {
+  mixed: 'Mixed',
+  'mostly-variance': 'Mostly luck',
+  'mostly-process': 'Mostly process',
+};
+
+/** Plain-language label for a critique's variance-vs-process value. */
+export function varianceLabelText(value: string): string {
+  return VARIANCE_LABELS[value] ?? value;
 }

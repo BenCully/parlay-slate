@@ -5,8 +5,8 @@ import type { LegacyRowDto, RowDto, TicketDto } from '../../../../shared/contrac
 import { MotionProvider } from '../../motion/preferences';
 import { displayTimeZone, savedClock } from '../format';
 import { DecisionDetail, DecisionHeadMeta } from './DecisionDetail';
-import { TicketPanel } from './TicketPanel';
 import styles from './slate.module.css';
+import { TicketPanel } from './TicketPanel';
 
 type StructuredFixture = Extract<RowDto, { legacy: false }>;
 
@@ -101,41 +101,58 @@ describe('DecisionDetail head and facts', () => {
     const row = structured();
     const view = renderStructured(row);
 
-    expect(screen.getAllByText('Take 0.91')).toHaveLength(1);
+    expect(screen.getAllByText('Take')).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: 'Copy slip' })).toHaveLength(1);
     expect(screen.getByText('Take Arsenal -150')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Copy slip' }));
     expect(writeText).toHaveBeenCalledWith('Take Arsenal -150');
 
     const text = view.container.textContent ?? '';
-    expect(text).toContain('confidence in the verdict, not a win probability');
+    expect(text).toContain(
+      `check score ${row.chosenProbability?.toFixed(2)} of ${row.gates?.verifyMin.toFixed(2)} needed`,
+    );
+    expect(text).toContain("This scores the model's verdict, not the chance of winning.");
     expect(text).toContain('Verify supports the win at 0.91, which clears 0.80.');
-    expect(text).toContain('Posted price, vig included');
+    expect(text).toContain("from the posted price, including the book's margin.");
     expect(text).not.toContain('gate uses the posted price');
+    expect(text).not.toContain('Rerank relevance');
+    expect(Array.from(view.container.querySelectorAll('dt')).map((dt) => dt.textContent)).toEqual([
+      'Slip',
+      'Comment',
+      'Why',
+      "Model's check",
+      'Check score',
+      'Price chance',
+      'Opponent',
+      'Kickoff',
+      'Market',
+    ]);
   });
 
   it('reads the gate bars from the row gates, moneyline favorite tick included', () => {
     renderStructured(structured());
     const gates = screen.getByRole('region', { name: 'Gates' });
-    expect(within(gates).getByText('Implied')).toBeTruthy();
-    expect(gates.textContent).toContain('60% / 60%');
-    expect(gates.textContent).toContain('0.72 / 0.60');
-    expect(gates.textContent).toContain('0.91 / 0.80');
+    expect(within(gates).getByText('Price chance')).toBeTruthy();
+    expect(within(gates).getByText('Rank score')).toBeTruthy();
+    expect(within(gates).getByText('Check')).toBeTruthy();
+    expect(gates.textContent).toContain('60% bar 60%');
+    expect(gates.textContent).toContain('0.72 bar 0.60');
+    expect(gates.textContent).toContain('0.91 bar 0.80');
   });
 
   it('keeps the dropped and at-cap suffixes from the row drop reason', () => {
     renderStructured(structured({ dropReason: 'gate' }));
-    expect(screen.getByRole('region', { name: 'Gates' }).textContent).toContain('0.72 / 0.60 dropped');
+    expect(screen.getByRole('region', { name: 'Gates' }).textContent).toContain('0.72 bar 0.60 dropped');
     cleanup();
     renderStructured(structured({ dropReason: 'cap' }));
-    expect(screen.getByRole('region', { name: 'Gates' }).textContent).toContain('0.72 / 0.60 at cap');
+    expect(screen.getByRole('region', { name: 'Gates' }).textContent).toContain('0.72 bar 0.60 at cap');
   });
 
   it('gives a spread row no favorite tick', () => {
     renderStructured(structured({ market: 'spread' as const, side: 'favorite', point: -3.5, implied: 0.66 }));
     const gates = screen.getByRole('region', { name: 'Gates' });
     expect(gates.textContent).toContain('66%');
-    expect(gates.textContent).not.toContain('/ 60%');
+    expect(gates.textContent).not.toContain('bar 60%');
   });
 
   it('omits the relevance bar when relevance is null and drops gate text when gates are missing', () => {
@@ -151,7 +168,7 @@ describe('DecisionDetail head and facts', () => {
       }),
     );
     const gates = screen.getByRole('region', { name: 'Gates' });
-    expect(within(gates).queryByText('Relevance')).toBeNull();
+    expect(within(gates).queryByText('Rank score')).toBeNull();
     expect(gates.textContent).not.toContain('/');
     expect(gates.textContent).toContain('60%');
     expect(gates.textContent).toContain('0.91');
@@ -175,6 +192,7 @@ describe('DecisionDetail provenance', () => {
     expect(view.container.textContent).toContain(`Brief as of ${savedClock(row.evidenceObservedAt!, zone)}`);
     expect(view.container.textContent).toContain(`Evidence cutoff ${savedClock(row.evidenceCutoff!, zone)}`);
     expect(view.container.textContent).toContain(`Quote cached · ${savedClock(row.quoteAt!, zone)}`);
+    expect(screen.getByText('Technical details')).toBeTruthy();
     expect(screen.getByText(EVIDENCE_HASH.slice(0, 12))).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Copy evidence hash' }));
     expect(writeText).toHaveBeenCalledWith(EVIDENCE_HASH);
@@ -228,6 +246,8 @@ describe('DecisionDetail provenance', () => {
       }),
     );
     const table = screen.getByRole('table');
+    expect(within(table).getByText('Other books quoting this pick')).toBeTruthy();
+    expect(within(table).getByRole('columnheader', { name: 'Side' })).toBeTruthy();
     const rows = within(table).getAllByRole('row');
     // Header plus five alternatives, in the order the save recorded them.
     expect(rows).toHaveLength(6);
@@ -241,6 +261,8 @@ describe('DecisionDetail provenance', () => {
     expect(within(rows[5]!).getByText('best')).toBeTruthy();
     expect(rows[5]!.textContent).toContain('+140');
     expect(rows[1]!.textContent).toContain('—');
+    expect(rows[1]!.textContent).toContain('Arsenal');
+    expect(rows[5]!.textContent).toContain('Chelsea');
   });
 
   it('skips the provenance section when the row carries none of it', () => {
@@ -263,7 +285,7 @@ describe('DecisionDetail provenance', () => {
 });
 
 describe('LegacyDetail', () => {
-  it('keeps its Stored badge, its cells, and its slip copy, with no visualizer', () => {
+  it('keeps its Older save badge, its cells, and its slip copy, with no visualizer', () => {
     const row: LegacyRowDto = {
       legacy: true,
       id: 'legacy-1',
@@ -283,7 +305,8 @@ describe('LegacyDetail', () => {
         <DecisionDetail row={row} league="Premier League" sport="Soccer" />
       </MotionProvider>,
     );
-    expect(screen.getAllByText('Stored')).toHaveLength(1);
+    expect(screen.getAllByText('Older save')).toHaveLength(1);
+    expect(screen.getByText(/saved in the older format/)).toBeTruthy();
     expect(screen.getByText('Take Arsenal -150')).toBeTruthy();
     expect(screen.getAllByRole('button', { name: 'Copy slip' })).toHaveLength(1);
     expect(screen.queryByRole('region', { name: 'Gates' })).toBeNull();
@@ -343,6 +366,11 @@ describe('TicketPanel legs', () => {
     expect(legButton.hasAttribute('aria-pressed')).toBe(false);
     expect(screen.queryByRole('button', { name: /Chelsea/ })).toBeNull();
     expect(screen.getByText('Chelsea').closest('button')).toBeNull();
+    // SLATE-06/16: leg-count heading, summary as subline source, and the
+    // static leg (no decisionId) says no detailed pick was recorded.
+    expect(screen.getByRole('heading', { name: '2-leg ticket' })).toBeTruthy();
+    expect(screen.getByText('No detailed pick recorded')).toBeTruthy();
+    expect(legButton.textContent).not.toContain('No detailed pick recorded');
 
     await user.click(legButton);
     expect(onLegOpen).toHaveBeenCalledTimes(1);
@@ -358,6 +386,81 @@ describe('TicketPanel legs', () => {
     );
     expect(screen.getByText(/Stored ticket text/)).toBeTruthy();
     expect(screen.queryByText(/Leg 1/)).toBeNull();
+  });
+
+  it('copies the ticket with one line per leg, the combined chance, assumptions, and comment', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    render(
+      <MotionProvider>
+        <TicketPanel
+          tickets={[
+            ticket(
+              [
+                {
+                  team: 'Arsenal',
+                  priceText: '-150',
+                  book: 'FanDuel',
+                  kickoff: '2026-11-22T18:00:00Z',
+                  quoteAt: '2026-11-22T22:00:00Z',
+                  eventId: 'e1',
+                  decisionId: 'r-leg-1',
+                },
+                { team: 'Chelsea', priceText: '+120', book: 'DraftKings', kickoff: null, eventId: 'e2' },
+              ],
+              {
+                summary: 'Arsenal -150 + Chelsea +120',
+                assumptions: ['Test assumption.'],
+                comment: 'Test comment.',
+              },
+            ),
+          ]}
+          league="Premier League"
+          sport="Soccer"
+        />
+      </MotionProvider>,
+    );
+    expect(screen.getByRole('heading', { name: '2-leg ticket' })).toBeTruthy();
+    expect(screen.getByText('Arsenal -150 + Chelsea +120')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Copy ticket' }));
+    expect(writeText).toHaveBeenCalledWith(
+      [
+        'Arsenal -150 + Chelsea +120',
+        'Leg 1: Arsenal -150 · FanDuel · Sun Nov 22, 1:00 PM · Quoted Nov 22, 5:00 PM EST',
+        'Leg 2: Chelsea +120 · DraftKings',
+        "Combined chance from the prices: 36%. This is not the model's win chance.",
+        "At these prices you'd get about 2.78× your stake if every leg wins. Your book's parlay price may differ.",
+        'Test assumption.',
+        'Test comment.',
+      ].join('\n'),
+    );
+  });
+
+  it('keeps legacy copy to summary, assumptions, and comment, with no invented legs', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    render(
+      <MotionProvider>
+        <TicketPanel
+          tickets={[
+            ticket([], {
+              legacy: true,
+              summary: 'Stored summary',
+              assumptions: ['Stored assumption.'],
+              comment: 'Stored comment.',
+              marketProduct: null,
+            }),
+          ]}
+          league="Premier League"
+          sport="Soccer"
+        />
+      </MotionProvider>,
+    );
+    expect(screen.getByRole('heading', { name: 'Stored summary' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Copy ticket' }));
+    expect(writeText).toHaveBeenCalledWith('Stored summary\nStored assumption.\nStored comment.');
   });
 
   it('offers the Games takes jump from the empty state only when wired', async () => {

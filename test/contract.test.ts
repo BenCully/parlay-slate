@@ -653,6 +653,7 @@ test('providerConfidence passes through and stays absent when null, and ticket l
                       book: 'FanDuel',
                       americanPrice: -150,
                       kickoff: '2026-11-21T18:00:00Z',
+                      quoteAt: '2026-11-21T12:00:00Z',
                       phrase: 'to win the race',
                     },
                     {
@@ -697,5 +698,7 @@ test('providerConfidence passes through and stays absent when null, and ticket l
   assert.equal(ticket.legs[0]?.phrase, 'to win the race');
   assert.equal('decisionId' in (ticket.legs[1] ?? {}), false);
   assert.equal('phrase' in (ticket.legs[1] ?? {}), false);
+  assert.equal(ticket.legs[0]?.quoteAt, '2026-11-21T12:00:00Z');
+  assert.equal('quoteAt' in (ticket.legs[1] ?? {}), false);
   assert.equal(ticket.summary, 'Max Verstappen to win the race -150 + Alpha -140');
 });

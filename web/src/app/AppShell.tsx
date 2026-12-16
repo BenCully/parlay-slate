@@ -1,14 +1,26 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { RailWidget } from './RailWidget';
+import { useRunEvents } from '../features/runs/use-run-events';
+import { readSlateReturn } from '../features/slate/last-view';
 import { fadeRise } from '../motion/animate';
 import { useMotion } from '../motion/preferences';
 import { bindSheen } from '../motion/sheen';
-import { useRunEvents } from '../features/runs/use-run-events';
-import { observeRailHeight } from './rail-height';
+import { RailWidget } from './RailWidget';
+
+/** PERF-01: warm lazy route chunks on rail hover/focus (same import paths as App.tsx loaders, so the bundler shares chunks). */
+function preloadRoutePath(pathname: string): void {
+  if (pathname === '/compare') void import('../features/compare/ComparePage');
+  else if (pathname.startsWith('/review/runs/')) void import('../features/review/RunReviewPage');
+  else if (pathname === '/review' || pathname.startsWith('/review/')) void import('../features/review/ReviewPage');
+  else if (pathname === '/analytics' || pathname.startsWith('/analytics/'))
+    void import('../features/analytics/AnalyticsPage');
+  else if (pathname.startsWith('/parlay-intelligence')) void import('../features/intelligence/ParlayIntelligenceView');
+}
+
 import styles from '../styles/ui.module.css';
 import { bootstrap, rememberSession, signOut } from './api';
+import { observeRailHeight } from './rail-height';
 
 export function useBootstrap() {
   return useQuery({
@@ -277,11 +289,13 @@ export function AppShell({ children }: { children: ReactNode }) {
                     {links.map((link) => (
                       <NavLink
                         key={link.to}
-                        to={link.to}
+                        to={link.to === '/' && active ? (readSlateReturn(active) ?? '/') : link.to}
                         end={link.end}
                         aria-label={'hint' in link ? `${link.label}. ${link.hint}` : undefined}
                         className={({ isActive }) => `${styles.navLink} ${isActive ? styles.active : ''}`}
                         data-glass=""
+                        onMouseEnter={() => preloadRoutePath(link.to)}
+                        onFocus={() => preloadRoutePath(link.to)}
                       >
                         <NavIcon name={link.icon} />
                         {link.to === '/parlay-intelligence' ? (

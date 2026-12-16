@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { formatAmerican } from '../../../../shared/parlay-math.js';
+import type { ReviewRunDto } from '../../../../shared/review-contracts.js';
 import {
   ApiError,
   createReviewLesson,
@@ -15,19 +16,26 @@ import {
   saveLegOutcome,
   saveRunNotes,
 } from '../../app/api';
-import { Badge } from '../../components/Badge';
+import { Badge, ResultBadge } from '../../components/Badge';
 import { Button, ButtonLink } from '../../components/Button';
+import { Field, fieldControlClass } from '../../components/Field';
 import { Skeleton } from '../../components/Skeleton';
 import { StateView } from '../../components/StateView';
 import { TabBar } from '../../components/TabBar';
 import shell from '../../styles/ui.module.css';
+import { modelLabel } from '../analytics/analytics-format';
+import { actionClass, printedAction } from '../format';
 import { ResultsSwitch } from '../results/ResultsSwitch';
 import { OutcomeDialog } from './OutcomeDialog';
-import { PostmortemPanel, type PostmortemPatch } from './PostmortemPanel';
-import { ResultPill } from './ResultPill';
-import { tagLabel } from './tag-labels';
+import type { PostmortemPatch } from './PostmortemPanel';
+import { critiqueErrorText } from './tag-labels';
+
+// PERF-02: the postmortem panel is its own chunk (the review gzip budget
+// anticipated this split); it loads after the leg table, not with it.
+const PostmortemPanel = lazy(() => import('./PostmortemPanel').then((mod) => ({ default: mod.PostmortemPanel })));
+
 import styles from './review.module.css';
-import type { ReviewRunDto } from '../../../../shared/review-contracts.js';
+import { tagLabel } from './tag-labels';
 
 type Leg = ReviewRunDto['legs'][number];
 type Parlay = ReviewRunDto['parlays'][number];
@@ -36,15 +44,24 @@ function pctText(value: number) {
   return `${Math.round(value * 100)}%`;
 }
 
+function gradeLabel(state: string) {
+  if (state === 'graded') return 'Graded';
+  if (state === 'partial') return 'Partial';
+  if (state === 'not-gradeable') return 'Not gradeable (legacy)';
+  return 'Ungraded';
+}
+
 function gatesLine(gates: ReviewRunDto['run']['gates'] | null | undefined) {
-  const segments: string[] = [];
-  if (gates?.favoriteMin != null) segments.push(`Favorite ≥ ${pctText(gates.favoriteMin)}`);
-  if (gates?.rerankMin != null)
-    segments.push(`Rerank ≥ ${gates.rerankMin.toFixed(2)}${gates.topK != null ? `, top ${gates.topK}` : ''}`);
-  if (gates?.verifyMin != null) segments.push(`Verify ≥ ${gates.verifyMin.toFixed(2)}`);
-  if (gates?.risk != null) segments.push(`Risk ${gates.risk}`);
-  else if (gates != null) segments.push('Pre-risk');
-  return segments.join(' · ');
+  if (gates == null) return '';
+  const recorded: string[] = [];
+  if (gates.favoriteMin != null) recorded.push(`Favorite ≥ ${pctText(gates.favoriteMin)}`);
+  if (gates.rerankMin != null)
+    recorded.push(`Rerank ≥ ${pctText(gates.rerankMin)}${gates.topK != null ? ` (top ${gates.topK})` : ''}`);
+  if (gates.verifyMin != null) recorded.push(`Verify ≥ ${pctText(gates.verifyMin)}`);
+  const riskText =
+    gates.risk != null ? `Risk ${gates.risk}` : 'Risk level not recorded — older run, old defaults apply';
+  const head = recorded.length ? `Recorded gates: ${recorded.join(' · ')}` : 'Recorded gates';
+  return `${head} · ${riskText}`;
 }
 
 function fairText(leg: Leg) {
@@ -58,6 +75,27 @@ function actualText(leg: Leg) {
   if (leg.actualText) return leg.actualText;
   if (leg.actualValue != null) return `Actual ${leg.actualValue}${leg.line != null ? ` vs ${leg.line}` : ''}`;
   return '—';
+}
+
+const ACTION_BADGES: Record<string, { label: string; tone: 'take' | 'lean' | 'pass' | 'call' | 'neutral' }> = {
+  take: { label: 'Take', tone: 'take' },
+  lean: { label: 'Lean', tone: 'lean' },
+  pass: { label: 'Pass', tone: 'pass' },
+  dropped: { label: 'Dropped', tone: 'pass' },
+  'no-call': { label: 'No call', tone: 'call' },
+  'no-line': { label: 'No call', tone: 'call' },
+};
+
+function actionBadge(leg: Leg) {
+  // Legacy stored words (Ready, Review, ...) follow printedAction/actionClass.
+  return ACTION_BADGES[leg.action] ?? { label: printedAction(leg.action), tone: actionClass(leg.action) };
+}
+
+function legSummary(leg: Leg) {
+  const matchup = leg.opponent ? `${leg.team} vs ${leg.opponent}` : leg.team;
+  const head = leg.player ? `${leg.player}${leg.line != null ? ` — ${leg.line}` : ''}` : matchup;
+  const price = leg.americanPrice == null ? '' : formatAmerican(leg.americanPrice);
+  return [head, leg.market, leg.player ? matchup : null, price].filter(Boolean).join(' · ');
 }
 
 function bustingTeam(parlay: Parlay, legs: Leg[]) {
@@ -78,16 +116,42 @@ export function RunReviewPage() {
   });
   const [panel, setPanel] = useState<'legs' | 'parlays'>('legs');
   const [showShadow, setShowShadow] = useState(false);
-  const [active, setActive] = useState<Leg | null>(null);
+  const [dialogLeg, setDialogLeg] = useState<Leg | null>(null);
+  const [matchLegId, setMatchLegId] = useState<string | null>(null);
+  const [matchEvents, setMatchEvents] = useState<{ espnEventId: string; label: string }[]>([]);
+  const [matchChecked, setMatchChecked] = useState(false);
+  const [matchError, setMatchError] = useState<string | null>(null);
+  const matchRequest = useRef(0);
+  const currentRunId = useRef(runId);
+  currentRunId.current = runId;
+  const originRunId = useRef('');
+  const fromCurrentRun = () => originRunId.current === currentRunId.current;
+  function clearMatch() {
+    matchRequest.current += 1;
+    setMatchLegId(null);
+    setMatchEvents([]);
+    setMatchChecked(false);
+    setMatchError(null);
+    setPickedEvent('');
+  }
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [trigger, setTrigger] = useState<HTMLElement | null>(null);
   const [live, setLive] = useState('');
+  // Critique feedback renders inside the postmortem panel only (REVIEW-13);
+  // the page live region keeps every other action's status.
+  const [panelMessage, setPanelMessage] = useState('');
   const [note, setNote] = useState<string | null>(null);
   const [savedNote, setSavedNote] = useState<string | null>(null);
-  const [events, setEvents] = useState<{ espnEventId: string; label: string }[]>([]);
   const [pickedEvent, setPickedEvent] = useState('');
+
+  useEffect(() => {
+    setPickedEvent('');
+  }, [matchLegId]);
   const fetch = useMutation({
     mutationFn: () => fetchReviewOutcomes(runId),
     onSuccess: async (result) => {
+      if (!fromCurrentRun()) return;
+      clearMatch();
       setLive(
         `Settled ${result.settled} legs, ${result.stillPending} still pending, ${result.unmatched} need a manual match.`,
       );
@@ -96,8 +160,16 @@ export function RunReviewPage() {
     },
   });
   const save = useMutation({
-    mutationFn: (body: { legId: string; result: string; note: string }) => saveLegOutcome(body.legId, body),
+    mutationFn: (body: { legId: string; result: string; note: string }) =>
+      saveLegOutcome(body.legId, { result: body.result, note: body.note }),
+    onSuccess: () => {
+      if (!fromCurrentRun()) return;
+      setSaveError(null);
+      setDialogLeg(null);
+      clearMatch();
+    },
     onMutate: async (body) => {
+      setSaveError(null);
       await client.cancelQueries({ queryKey: ['review', 'run', runId] });
       const previous = client.getQueryData<ReviewRunDto>(['review', 'run', runId]);
       if (previous) {
@@ -117,11 +189,14 @@ export function RunReviewPage() {
       }
       return { previous };
     },
-    onError: (_error, _body, context) => {
+    onError: (error, _body, context) => {
       if (context?.previous) client.setQueryData(['review', 'run', runId], context.previous);
+      if (!fromCurrentRun()) return;
+      const reason = error instanceof ApiError ? error.message.replace(/\.+$/, '').trim() : '';
+      setSaveError(`Result not saved — ${reason || 'something went wrong'}. Try again.`);
+      setLive('Result not saved.');
     },
     onSettled: async () => {
-      setActive(null);
       await client.invalidateQueries({ queryKey: ['review', 'run', runId] });
       await client.invalidateQueries({ queryKey: ['analytics'] });
     },
@@ -129,7 +204,7 @@ export function RunReviewPage() {
   const critique = useMutation({
     mutationFn: (provider: 'template' | 'jev' | 'tail-jev') => generateCritique(runId, provider),
     onSuccess: async (_data, provider) => {
-      setLive(
+      setPanelMessage(
         provider === 'template'
           ? 'Template critique is ready.'
           : provider === 'jev'
@@ -139,7 +214,7 @@ export function RunReviewPage() {
       await client.invalidateQueries({ queryKey: ['review', 'run', runId] });
     },
     onError: (error) => {
-      setLive(error instanceof ApiError ? error.message : 'That critique is not configured.');
+      setPanelMessage(critiqueErrorText(error));
     },
   });
   const reviewPatch = useMutation({
@@ -164,29 +239,42 @@ export function RunReviewPage() {
   const reset = useMutation({
     mutationFn: (legId: string) => resetLegOutcome(legId),
     onSuccess: async () => {
-      setActive(null);
+      if (!fromCurrentRun()) return;
+      setSaveError(null);
+      setDialogLeg(null);
+      clearMatch();
       setLive('Reset to the automatic result.');
       await client.invalidateQueries({ queryKey: ['review', 'run', runId] });
     },
-    onError: () => setLive('Not saved'),
+    onError: (error) => {
+      if (!fromCurrentRun()) return;
+      const reason = error instanceof ApiError ? error.message.replace(/\.+$/, '').trim() : '';
+      setSaveError(`Automatic result not restored — ${reason || 'something went wrong'}. Try again.`);
+      setLive('Result not saved.');
+    },
   });
   const match = useMutation({
     mutationFn: (body: { legId: string; espnEventId: string }) => matchLeg(body.legId, body.espnEventId),
     onSuccess: async () => {
+      if (!fromCurrentRun()) return;
       setLive('Matched to the ESPN event.');
-      setEvents([]);
+      clearMatch();
       await client.invalidateQueries({ queryKey: ['review', 'run', runId] });
     },
-    onError: () => setLive('Not saved'),
+    onError: () => {
+      if (fromCurrentRun()) setLive('Not saved');
+    },
   });
   useEffect(() => {
     setNote(null);
     setSavedNote(null);
-    setActive(null);
+    setDialogLeg(null);
+    clearMatch();
+    setSaveError(null);
+    setPickedEvent('');
     setLive('');
     setShowShadow(false);
     setPanel('legs');
-    setEvents([]);
     noteSaving.current = false;
     notes.reset();
   }, [runId]);
@@ -233,6 +321,7 @@ export function RunReviewPage() {
   const legs = data.legs.filter((leg) => showShadow || leg.action === 'take' || leg.action === 'lean');
   const bustingIds = new Set(data.parlays.flatMap((parlay) => (parlay.bustingLegId ? [parlay.bustingLegId] : [])));
   const gates = gatesLine(data.run.gates);
+  const needMatch = data.legs.filter((leg) => leg.result === 'pending' && !leg.espnEventId).length;
   const savedText = savedNote ?? data.notes;
   const currentNote = note ?? data.notes;
   function saveNoteText(next: string) {
@@ -246,10 +335,12 @@ export function RunReviewPage() {
     <section className={styles.page}>
       <ResultsSwitch />
       <p>
-        <Link to="/review">All reviews</Link>
+        <Link className={styles.pageLink} to="/review">
+          All reviews
+        </Link>
       </p>
       <h1 className={shell.pageTitle}>
-        {data.run.slateDay ?? 'Run'} · {data.run.model ?? 'Saved'}
+        {data.run.slateDay ?? 'Run'} · {modelLabel(data.run.model ?? 'Saved')}
       </h1>
       {gates ? <p className={styles.help}>{gates}</p> : null}
       <div className={styles.row}>
@@ -257,33 +348,61 @@ export function RunReviewPage() {
           className={styles.tap}
           aria-busy={fetch.isPending}
           disabled={fetch.isPending}
-          onClick={() => fetch.mutate()}
+          onClick={() => {
+            originRunId.current = runId;
+            fetch.mutate();
+          }}
         >
           Fetch outcomes
         </Button>
-        <Link to={`/runs/${runId}`}>Open slate</Link>
+        <Link className={styles.pageLink} to={`/runs/${runId}`}>
+          Open slate
+        </Link>
       </div>
       <p className={styles.live} role="status">
         {live}
       </p>
       <div className={styles.kpi}>
-        <p>
-          Picks {data.run.wins}-{data.run.losses} · Shadow {data.run.shadowWins}-{data.run.shadowLosses}
-        </p>
-        <p>
-          {data.run.pushes} push · {data.run.voids} void · {data.run.pending} pending
-        </p>
-        <p>
-          Units {data.run.netUnits >= 0 ? '+' : ''}
-          {data.run.netUnits.toFixed(1)}u
-        </p>
-        <p>
-          Parlays {data.run.parlayWins}-{data.run.parlayLosses}
-        </p>
+        <div className={styles.kpiStat}>
+          <span className={styles.kpiLabel}>Grade state</span>{' '}
+          <span className={styles.kpiValue}>{gradeLabel(data.run.gradeState)}</span>
+        </div>
+        <div className={styles.kpiStat}>
+          <span className={styles.kpiLabel}>Taken</span>{' '}
+          <span className={styles.kpiValue}>
+            {data.run.wins}W–{data.run.losses}L
+          </span>
+          <div className={styles.sub}>
+            {data.run.pushes} push · {data.run.voids} void
+          </div>
+        </div>
+        <div className={styles.kpiStat}>
+          <span className={styles.kpiLabel}>Shadow</span>{' '}
+          <span className={styles.kpiValue}>
+            {data.run.shadowWins}W–{data.run.shadowLosses}L
+          </span>
+          <div className={styles.sub}>
+            Shadow: leans, passes and dropped legs, graded as if bet — kept separate from taken bets.
+          </div>
+        </div>
+        <div className={styles.kpiStat}>
+          <span className={styles.kpiLabel}>Units</span>{' '}
+          <span className={styles.kpiValue}>
+            {data.run.netUnits >= 0 ? '+' : ''}
+            {data.run.netUnits.toFixed(1)} units
+          </span>
+        </div>
+        <div className={styles.kpiStat}>
+          <span className={styles.kpiLabel}>Parlays</span>{' '}
+          <span className={styles.kpiValue}>
+            {data.run.parlayWins}W–{data.run.parlayLosses}L
+          </span>
+        </div>
+        <div className={styles.kpiStat}>
+          <span className={styles.kpiLabel}>Pending</span> <span className={styles.kpiValue}>{data.run.pending}</span>
+          {needMatch > 0 ? <div className={styles.sub}>{needMatch} need a match</div> : null}
+        </div>
       </div>
-      <p className={styles.help}>
-        Shadow = gradeable legs that were not takes (leans, passes, dropped), graded as if bet.
-      </p>
       <div className={styles.layout}>
         <div>
           <TabBar
@@ -298,9 +417,9 @@ export function RunReviewPage() {
           />
           {panel === 'legs' ? (
             <>
-              <label className={styles.field}>
+              <label className={`${styles.field} ${styles.shadowToggle}`}>
                 <input type="checkbox" checked={showShadow} onChange={(event) => setShowShadow(event.target.checked)} />{' '}
-                Show passes and dropped
+                Show passes and dropped legs
               </label>
               <div className={styles.tableWrap}>
                 <table className={styles.table}>
@@ -314,70 +433,162 @@ export function RunReviewPage() {
                       <th scope="col">Result</th>
                       <th scope="col">Actual</th>
                       <th scope="col">Tags</th>
-                      <th scope="col"></th>
+                      <th scope="col">
+                        <span className={styles.srOnly}>Actions</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
                     {legs.map((leg) => {
                       const busting = bustingIds.has(leg.legId);
+                      const badge = actionBadge(leg);
+                      const isMatchLeg = matchLegId === leg.legId;
                       return (
-                        <tr key={leg.legId} className={busting ? styles.busting : undefined}>
-                          <td data-label="Pick">
-                            <strong>{leg.player ?? leg.team}</strong>
-                            {leg.player ? <div className={styles.sub}>{leg.team}</div> : null}
-                            {busting ? <Badge tone="call">Busting leg</Badge> : null}
-                          </td>
-                          <td data-label="Line">{leg.line ?? '—'}</td>
-                          <td data-label="Market">{leg.market}</td>
-                          <td data-label="Price">
-                            {leg.americanPrice == null ? '—' : formatAmerican(leg.americanPrice) || '—'}
-                          </td>
-                          <td data-label="Fair vs Implied">{fairText(leg)}</td>
-                          <td data-label="Result">
-                            <ResultPill result={leg.result} />
-                          </td>
-                          <td data-label="Actual">{actualText(leg)}</td>
-                          <td data-label="Tags">
-                            <span className={styles.chips}>
-                              {leg.tags.map((tag) => (
-                                <Badge key={tag} tone="neutral">
-                                  {tagLabel(tag)}
-                                </Badge>
-                              ))}
-                            </span>
-                          </td>
-                          <td data-label="Actions">
-                            <span className={styles.chips}>
-                              <Button
-                                variant="ghost"
-                                className={styles.tap}
-                                onClick={(event) => {
-                                  setTrigger(event.currentTarget);
-                                  setActive(leg);
-                                  setEvents([]);
-                                }}
-                              >
-                                Set result
-                              </Button>
-                              {!leg.espnEventId && leg.result === 'pending' ? (
+                        <Fragment key={leg.legId}>
+                          <tr className={busting ? styles.busting : undefined}>
+                            <td data-label="Pick" className={styles.pickCell}>
+                              <strong>{leg.player ?? leg.team}</strong>
+                              {leg.player ? <div className={styles.sub}>{leg.team}</div> : null}
+                              <div className={styles.sub}>
+                                <span className={styles.chips}>
+                                  {badge.label ? <Badge tone={badge.tone}>{badge.label}</Badge> : null}
+                                  {busting ? <Badge tone="call">Busting leg</Badge> : null}
+                                </span>
+                              </div>
+                            </td>
+                            <td data-label="Line">{leg.line ?? '—'}</td>
+                            <td data-label="Market">{leg.market}</td>
+                            <td data-label="Price">
+                              {leg.americanPrice == null ? '—' : formatAmerican(leg.americanPrice) || '—'}
+                            </td>
+                            <td data-label="Fair vs Implied">{fairText(leg)}</td>
+                            <td data-label="Result">
+                              <ResultBadge result={leg.result} />
+                            </td>
+                            <td data-label="Actual">{actualText(leg)}</td>
+                            <td data-label="Tags">
+                              <span className={styles.chips}>
+                                {leg.tags.map((tag) => (
+                                  <Badge key={tag} tone="neutral">
+                                    {tagLabel(tag)}
+                                  </Badge>
+                                ))}
+                              </span>
+                            </td>
+                            <td data-label="Actions">
+                              <span className={styles.chips}>
                                 <Button
                                   variant="ghost"
                                   className={styles.tap}
-                                  onClick={() => {
-                                    void matchCandidates(leg.legId)
-                                      .then((body) => {
-                                        setActive(leg);
-                                        setEvents(body.events);
-                                      })
-                                      .catch(() => setLive('Not saved'));
+                                  onClick={(event) => {
+                                    setTrigger(event.currentTarget);
+                                    setSaveError(null);
+                                    setDialogLeg(leg);
                                   }}
                                 >
-                                  Match to ESPN event
+                                  Set result
                                 </Button>
-                              ) : null}
-                            </span>
-                          </td>
-                        </tr>
+                                {!leg.espnEventId && leg.result === 'pending' ? (
+                                  <Button
+                                    variant="ghost"
+                                    className={styles.tap}
+                                    onClick={() => {
+                                      // Token per click (and per run, via clearMatch):
+                                      // a slower earlier request must never overwrite
+                                      // the picker now anchored to another leg.
+                                      matchRequest.current += 1;
+                                      const token = matchRequest.current;
+                                      setMatchLegId(leg.legId);
+                                      setMatchEvents([]);
+                                      setMatchChecked(false);
+                                      setMatchError(null);
+                                      setPickedEvent('');
+                                      void matchCandidates(leg.legId)
+                                        .then((body) => {
+                                          if (token !== matchRequest.current) return;
+                                          setMatchEvents(body.events);
+                                          setMatchChecked(true);
+                                        })
+                                        .catch(() => {
+                                          if (token !== matchRequest.current) return;
+                                          setMatchChecked(true);
+                                          setMatchError(
+                                            'Couldn\u2019t load cached ESPN events. Fetch outcomes first, or set the result manually.',
+                                          );
+                                        });
+                                    }}
+                                  >
+                                    Match to ESPN event
+                                  </Button>
+                                ) : null}
+                              </span>
+                            </td>
+                          </tr>
+                          {isMatchLeg && !leg.espnEventId && leg.result === 'pending' ? (
+                            <tr>
+                              <td colSpan={9} data-label="ESPN event">
+                                <div className={styles.matchPicker}>
+                                  <strong>{leg.player ?? leg.team}</strong>
+                                  {matchError ? (
+                                    <p role="alert" className={styles.error}>
+                                      {matchError}
+                                    </p>
+                                  ) : !matchChecked ? (
+                                    <p role="status" className={styles.help}>
+                                      Checking cached ESPN events…
+                                    </p>
+                                  ) : matchEvents.length === 0 ? (
+                                    <p role="status" className={styles.help}>
+                                      No cached ESPN event matches this leg yet — fetch outcomes first, or set the
+                                      result manually.
+                                    </p>
+                                  ) : (
+                                    <>
+                                      <label className={styles.field}>
+                                        ESPN event
+                                        <select
+                                          aria-label="ESPN event"
+                                          value={pickedEvent}
+                                          onChange={(event) => setPickedEvent(event.target.value)}
+                                        >
+                                          <option value="">Choose a cached event</option>
+                                          {matchEvents.map((event) => (
+                                            <option key={event.espnEventId} value={event.espnEventId}>
+                                              {event.label}
+                                            </option>
+                                          ))}
+                                        </select>
+                                      </label>
+                                      <Button
+                                        variant="ghost"
+                                        disabled={
+                                          !pickedEvent ||
+                                          !matchEvents.some((event) => event.espnEventId === pickedEvent)
+                                        }
+                                        onClick={() => {
+                                          if (
+                                            pickedEvent &&
+                                            matchEvents.some((event) => event.espnEventId === pickedEvent)
+                                          ) {
+                                            originRunId.current = runId;
+                                            match.mutate({ legId: leg.legId, espnEventId: pickedEvent });
+                                          }
+                                        }}
+                                      >
+                                        Save match
+                                      </Button>
+                                    </>
+                                  )}
+                                  {matchError || (matchChecked && matchEvents.length === 0) ? (
+                                    <Button variant="ghost" onClick={clearMatch}>
+                                      Dismiss
+                                    </Button>
+                                  ) : null}
+                                </div>
+                              </td>
+                            </tr>
+                          ) : null}
+                        </Fragment>
                       );
                     })}
                   </tbody>
@@ -389,26 +600,36 @@ export function RunReviewPage() {
               {data.parlays.map((parlay) => {
                 const price = formatAmerican(parlay.settledAmerican ?? parlay.combinedAmerican);
                 const busting = bustingTeam(parlay, data.legs);
+                const pending = parlay.result === 'pending' || parlay.legsPending > 0;
                 return (
-                  <article key={parlay.parlayId} className={styles.card}>
+                  <article key={parlay.parlayId} className={styles.card} data-pane="">
                     <div className={styles.row}>
-                      <h3>Parlay</h3>
-                      <ResultPill result={parlay.result} />
+                      <h3>
+                        {parlay.legCount}-leg parlay · {parlay.sport}
+                        {parlay.league ? ` · ${parlay.league}` : ''}
+                      </h3>
+                      <ResultBadge result={parlay.result} />
                     </div>
                     <ul>
                       {parlay.legs.map((leg, index) => (
                         <li key={`${leg.team}-${index}`}>
-                          {leg.team} <ResultPill result={leg.result} />
+                          {leg.team} <ResultBadge result={leg.result} />
                         </li>
                       ))}
                     </ul>
+                    {pending ? (
+                      <p>{price ? `Combined price ${price} · not settled yet` : 'Not settled yet'}</p>
+                    ) : (
+                      <p>
+                        {price ? `${price} · ` : ''}
+                        {parlay.netUnits >= 0 ? '+' : ''}
+                        {parlay.netUnits.toFixed(1)} units{parlay.nearMiss ? ' · Near miss' : ''}
+                      </p>
+                    )}
                     <p>
-                      {price ? `${price} · ` : ''}
-                      {parlay.netUnits >= 0 ? '+' : ''}
-                      {parlay.netUnits.toFixed(1)}u {parlay.nearMiss ? '· Near miss' : ''}
-                    </p>
-                    <p>
-                      Legs {parlay.legsWon}W · {parlay.legsLost}L · {parlay.legsPushed}P · {parlay.legsVoid}V
+                      Legs: {parlay.legsWon} won · {parlay.legsLost} lost · {parlay.legsPushed} pushed ·{' '}
+                      {parlay.legsVoid} void
+                      {parlay.legsPending > 0 ? ` · ${parlay.legsPending} pending` : ''}
                     </p>
                     {busting ? <p>Busting leg: {busting}</p> : null}
                   </article>
@@ -417,69 +638,69 @@ export function RunReviewPage() {
             </div>
           )}
         </div>
-        <PostmortemPanel
-          layerA={data.layerA}
-          critiques={data.critiques}
-          busy={critique.isPending}
-          message=""
-          onGenerate={(provider) => critique.mutate(provider)}
-          onTrack={(title, body, category) => lesson.mutate({ title, body, category })}
-          onSaveReview={(id, patch) => reviewPatch.mutate({ id, patch })}
-          saveBusy={reviewPatch.isPending}
-        />
+        <div className={styles.sideColumn}>
+          <Suspense fallback={<Skeleton variant="form" label="Loading the postmortem panel." />}>
+            <PostmortemPanel
+              layerA={data.layerA}
+              critiques={data.critiques}
+              busy={critique.isPending}
+              message={panelMessage}
+              onGenerate={(provider) => critique.mutate(provider)}
+              onTrack={(title, body, category) => lesson.mutate({ title, body, category })}
+              onSaveReview={(id, patch) => reviewPatch.mutate({ id, patch })}
+              saveBusy={reviewPatch.isPending}
+            />
+          </Suspense>
+          <div className={styles.stack}>
+            <Field label="Your notes" hint="Saves when you leave the box, or press Save note.">
+              <textarea
+                className={fieldControlClass}
+                rows={4}
+                value={currentNote}
+                onChange={(event) => setNote(event.target.value)}
+                onBlur={(event) => saveNoteText(event.currentTarget.value)}
+              />
+            </Field>
+            <div className={styles.row}>
+              <Button
+                variant="ghost"
+                disabled={notes.isPending || currentNote === savedText}
+                onClick={() => saveNoteText(currentNote)}
+              >
+                Save note
+              </Button>
+              {notes.isSuccess || notes.isError ? <p role="status">{notes.isSuccess ? 'Saved' : 'Not saved'}</p> : null}
+            </div>
+          </div>
+        </div>
       </div>
-      {events.length && active ? (
-        <label className={styles.field}>
-          ESPN event
-          <select aria-label="ESPN event" value={pickedEvent} onChange={(event) => setPickedEvent(event.target.value)}>
-            <option value="">Choose a cached event</option>
-            {events.map((event) => (
-              <option key={event.espnEventId} value={event.espnEventId}>
-                {event.label}
-              </option>
-            ))}
-          </select>
-          <Button
-            variant="ghost"
-            disabled={!pickedEvent}
-            onClick={() => {
-              if (active && pickedEvent) match.mutate({ legId: active.legId, espnEventId: pickedEvent });
-            }}
-          >
-            Save match
-          </Button>
-        </label>
-      ) : null}
-      <label className={styles.field}>
-        Your notes
-        <textarea
-          className={styles.note}
-          value={currentNote}
-          onChange={(event) => setNote(event.target.value)}
-          onBlur={(event) => saveNoteText(event.currentTarget.value)}
-        />
-      </label>
-      <div className={styles.row}>
-        <Button
-          variant="ghost"
-          disabled={notes.isPending || currentNote === savedText}
-          onClick={() => saveNoteText(currentNote)}
-        >
-          Save note
-        </Button>
-      </div>
-      {notes.isSuccess || notes.isError ? <p role="status">{notes.isSuccess ? 'Saved' : 'Not saved'}</p> : null}
       <OutcomeDialog
-        key={active?.legId ?? 'closed'}
-        open={active != null}
-        team={active?.team ?? ''}
-        autoResult={active?.autoResult ?? null}
+        key={dialogLeg?.legId ?? 'closed'}
+        open={dialogLeg != null}
+        team={dialogLeg?.team ?? ''}
+        summary={dialogLeg ? legSummary(dialogLeg) : undefined}
+        autoResult={dialogLeg?.autoResult ?? null}
+        error={saveError}
         returnFocus={trigger}
-        onClose={() => setActive(null)}
-        onSave={(result, text) => {
-          if (active) save.mutate({ legId: active.legId, result, note: text });
+        onClose={() => {
+          setDialogLeg(null);
+          setSaveError(null);
         }}
-        onReset={active ? () => reset.mutate(active.legId) : undefined}
+        busy={save.isPending || reset.isPending}
+        onSave={(result, text) => {
+          if (dialogLeg) {
+            originRunId.current = runId;
+            save.mutate({ legId: dialogLeg.legId, result, note: text });
+          }
+        }}
+        onReset={
+          dialogLeg && dialogLeg.autoResult && ['win', 'loss', 'push', 'void'].includes(dialogLeg.autoResult)
+            ? () => {
+                originRunId.current = runId;
+                reset.mutate(dialogLeg.legId);
+              }
+            : undefined
+        }
       />
     </section>
   );

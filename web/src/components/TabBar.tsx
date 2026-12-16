@@ -1,7 +1,7 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { type CSSProperties, type KeyboardEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import styles from './tab-bar.module.css';
 
-export type TabOption = { value: string; label: string; accent?: string };
+export type TabOption = { value: string; label: string; accent?: string; panelId?: string };
 
 type Variant = 'sport' | 'league' | 'segment';
 
@@ -12,6 +12,7 @@ export function TabBar({
   onChange,
   variant,
   renderLabel,
+  semantics = 'tabs',
 }: {
   label: string;
   value: string;
@@ -19,7 +20,14 @@ export function TabBar({
   onChange: (value: string) => void;
   variant: Variant;
   renderLabel?: (option: TabOption) => ReactNode;
+  /**
+   * A11Y-06 split: sport/league/view switchers are tabs (panelId wires
+   * aria-controls); preference toggles (System/Reduced/Full, Cards/Table)
+   * are a radiogroup.
+   */
+  semantics?: 'tabs' | 'radio';
 }) {
+  const isRadio = semantics === 'radio';
   const barRef = useRef<HTMLDivElement>(null);
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
   const [box, setBox] = useState({ x: 0, y: 0, w: 0, h: 0 });
@@ -89,7 +97,7 @@ export function TabBar({
   return (
     <div
       ref={barRef}
-      role="tablist"
+      role={isRadio ? 'radiogroup' : 'tablist'}
       aria-label={label}
       className={styles[variant]}
       data-pane={variant === 'segment' ? 'sunken' : undefined}
@@ -113,8 +121,10 @@ export function TabBar({
               refs.current[index] = node;
             }}
             type="button"
-            role="tab"
-            aria-selected={selected}
+            role={isRadio ? 'radio' : 'tab'}
+            aria-checked={isRadio ? selected : undefined}
+            aria-selected={isRadio ? undefined : selected}
+            aria-controls={isRadio ? undefined : option.panelId}
             tabIndex={index === tabbable ? 0 : -1}
             className={styles.tab}
             data-glass="still"

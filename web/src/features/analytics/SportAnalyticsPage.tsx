@@ -8,20 +8,52 @@ import {
   analyticsSport,
   analyticsTrend,
 } from '../../app/api';
-import { Button } from '../../components/Button';
-import { StateView } from '../../components/StateView';
-import { SegmentedControl } from '../../components/SegmentedControl';
+import { Button, ButtonLink } from '../../components/Button';
 import { Skeleton } from '../../components/Skeleton';
 import { SportIcon } from '../../components/SportIcon';
+import { StateView } from '../../components/StateView';
 import { TabBar } from '../../components/TabBar';
 import shell from '../../styles/ui.module.css';
-import type { SportId } from '../sport-id';
 import { ResultsSwitch } from '../results/ResultsSwitch';
 import { sharedSearch } from '../results/search-params';
-import { modelLabel, pct, points, record, tierCell, units, verdictText } from './analytics-format';
-import { CalibrationPlot, LineChart } from './charts';
 import { SPORT_ACCENT } from '../sport-accent';
+import type { SportId } from '../sport-id';
+import { AnalyticsFilterBar } from './AnalyticsFilterBar';
 import styles from './analytics.module.css';
+import {
+  marketLabel,
+  pct,
+  points,
+  promptLabel,
+  record,
+  tierCell,
+  units,
+  unitsLong,
+  verdictText,
+  wilsonCiText,
+} from './analytics-format';
+import { CalibrationPlot, LineChart, LowSampleChip } from './charts';
+
+const CI_FOOTNOTE =
+  'Wilson CI is the range the true hit ratio plausibly falls in given this sample size. A wide range means few picks \u2014 check n before comparing sports.';
+
+/** One hit cell pattern (ANLY-09): pct + labelled Wilson CI + low-sample chip; `—` when n = 0. */
+function HitCell({ row }: { row: { hit: number | null; ci: [number, number] | null; n: number; lowSample: boolean } }) {
+  if (row.n === 0) return <>\u2014</>;
+  const ci = wilsonCiText(row.ci);
+  return (
+    <>
+      {pct(row.hit)}
+      {ci ? ` (${ci})` : ''}
+      {row.lowSample ? (
+        <>
+          {' '}
+          <LowSampleChip n={row.n} />
+        </>
+      ) : null}
+    </>
+  );
+}
 
 const SPORTS = [
   { value: 'football', label: 'Football' },
@@ -56,16 +88,9 @@ const RISK_LABEL: Record<string, string> = {
 };
 
 function allowedSearch(params: URLSearchParams) {
-  const next = sharedSearch(params, [
-    'promptVersion',
-    'markets',
-    'scope',
-    'minSample',
-    'groupBy',
-    'zone',
-    'risk',
-    'mergePreRisk',
-  ]);
+  // No minSample: the low-sample chip copy names the default threshold (15),
+  // so this page always uses the server default instead of a URL override.
+  const next = sharedSearch(params, ['promptVersion', 'markets', 'scope', 'groupBy', 'zone', 'risk', 'mergePreRisk']);
   // The analytics API has no `sport` query key here (the sport is in the
   // path) and 400s on unknown keys, so keep only its allowlist here.
   next.delete('sport');
@@ -82,20 +107,22 @@ function modelPromptNote(rows: { ci: [number, number] | null }[]) {
 }
 
 function gapLine(report: {
-  model: { buckets: { key: string; n: number; gap: number | null }[] };
-  market: { buckets: { key: string; n: number; gap: number | null }[] };
+  model: { buckets: { key: string; n: number; gap: number | null; lowSample: boolean }[] };
+  market: { buckets: { key: string; n: number; gap: number | null; lowSample: boolean }[] };
 }) {
+  // The server flags low-sample buckets against its own threshold; a gap is
+  // named only from buckets it did not flag.
   const rows = [
     ...report.model.buckets.map((bucket) => ({ side: 'model', ...bucket })),
     ...report.market.buckets.map((bucket) => ({ side: 'market', ...bucket })),
-  ].filter((bucket) => bucket.gap != null && bucket.n > 0);
+  ].filter((bucket) => bucket.gap != null && !bucket.lowSample);
   const top = rows.reduce<(typeof rows)[number] | null>((best, row) => {
     if (!best || Math.abs(row.gap ?? 0) > Math.abs(best.gap ?? 0)) return row;
     return best;
   }, null);
-  if (!top || top.gap == null) return 'No calibration gap in this range.';
+  if (!top || top.gap == null) return 'Not enough picks to call a calibration gap yet.';
   const sign = top.gap > 0 ? '+' : '';
-  return `Biggest gap: ${top.side} ${top.key}, ${sign}${(top.gap * 100).toFixed(1)} pts.`;
+  return `Biggest gap: ${top.side} ${top.key}, ${sign}${(top.gap * 100).toFixed(1)} pts (based on n = ${top.n} picks).`;
 }
 
 export function SportAnalyticsPage() {
@@ -113,6 +140,7 @@ export function SportAnalyticsPage() {
       : 'chart',
   );
   const [showAll, setShowAll] = useState(false);
+  const [live, setLive] = useState('');
   const known = SPORTS.some((sport) => sport.value === sportId);
   const filters = useQuery({
     queryKey: ['analytics', 'filters'],
@@ -135,11 +163,14 @@ export function SportAnalyticsPage() {
     enabled: known,
   });
 
-  function set(name: string, value: string) {
+  function update(values: Record<string, string>) {
     const next = new URLSearchParams(params);
-    if (value) next.set(name, value);
-    else next.delete(name);
+    for (const [name, value] of Object.entries(values)) {
+      if (value) next.set(name, value);
+      else next.delete(name);
+    }
     setParams(next, { replace: true });
+    setLive('Filters updated.');
   }
 
   if (!known) return <StateView kind="empty" title="That sport is not on the slate." />;
@@ -182,15 +213,60 @@ export function SportAnalyticsPage() {
   const exportHref = analyticsExportUrl(exportParams.toString());
   const trendPoints = trend.data?.points ?? [];
 
+  if (data.summary.n === 0 && data.summary.pending === 0) {
+    return (
+      <section className={styles.page}>
+        <ResultsSwitch />
+        <h1 className={shell.pageTitle}>{label}</h1>
+        <TabBar
+          label="Sports"
+          variant="sport"
+          value={sportId}
+          options={SPORTS.map((item) => ({ ...item, accent: SPORT_ACCENT[item.value as SportId] }))}
+          onChange={(value) => navigate(`/analytics/${value}?${search}`)}
+          renderLabel={(option) => (
+            <>
+              <SportIcon
+                sport={option.value as SportId}
+                style={{ color: option.accent ?? SPORT_ACCENT[option.value as SportId] }}
+              />
+              <span>{option.label}</span>
+            </>
+          )}
+        />
+        <AnalyticsFilterBar
+          from={params.get('from') ?? ''}
+          to={params.get('to') ?? ''}
+          minDay={filters.data?.minDay ?? null}
+          maxDay={filters.data?.maxDay ?? null}
+          modelOptions={modelSelectValues}
+          currentModel={currentModel}
+          promptOptions={promptSelectValues}
+          currentPrompt={currentPrompt}
+          scope={params.get('scope') ?? 'picks'}
+          risk={params.get('risk') ?? ''}
+          mergePreRisk={params.get('mergePreRisk') === '1'}
+          exportHref={exportHref}
+          exportDownload={`analytics-${sportId}.csv`}
+          onUpdate={update}
+        />
+        <StateView
+          kind="empty"
+          title={`No graded ${label} picks in this range.`}
+          action={
+            <ButtonLink to={`/analytics?${search}`} variant="ghost">
+              See all sports
+            </ButtonLink>
+          }
+        />
+      </section>
+    );
+  }
+
   return (
     <section className={styles.page}>
       <ResultsSwitch />
-      <div className={styles.titleRow}>
-        <h1 className={shell.pageTitle}>{label}</h1>
-        <a className={styles.exportLink} href={exportHref} download>
-          Export CSV
-        </a>
-      </div>
+      <h1 className={shell.pageTitle}>{label}</h1>
       <TabBar
         label="Sports"
         variant="sport"
@@ -207,99 +283,72 @@ export function SportAnalyticsPage() {
           </>
         )}
       />
-      <div className={styles.bar} data-pane="" data-sticky="">
-        <label className={styles.field}>
-          From{' '}
-          <input
-            aria-label="From"
-            type="date"
-            min={filters.data?.minDay ?? undefined}
-            max={filters.data?.maxDay ?? undefined}
-            value={params.get('from') ?? ''}
-            onChange={(event) => set('from', event.target.value)}
-          />
-        </label>
-        <label className={styles.field}>
-          To{' '}
-          <input
-            aria-label="To"
-            type="date"
-            min={filters.data?.minDay ?? undefined}
-            max={filters.data?.maxDay ?? undefined}
-            value={params.get('to') ?? ''}
-            onChange={(event) => set('to', event.target.value)}
-          />
-        </label>
-        <label className={styles.field}>
-          Model
-          <select aria-label="Model" value={currentModel} onChange={(event) => set('model', event.target.value)}>
-            <option value="">All</option>
-            {modelSelectValues.map((model) => (
-              <option key={model} value={model}>
-                {modelLabel(model)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={styles.field}>
-          Prompt version
-          <select
-            aria-label="Prompt version"
-            value={currentPrompt}
-            onChange={(event) => set('promptVersion', event.target.value)}
-          >
-            <option value="">All</option>
-            {promptSelectValues.map((version) => (
-              <option key={version} value={version}>
-                {version}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={styles.field}>
-          Scope
-          <select
-            aria-label="Scope"
-            value={params.get('scope') ?? 'picks'}
-            onChange={(event) => set('scope', event.target.value)}
-          >
-            <option value="picks">Picks only</option>
-            <option value="picks_leans">Picks + leans</option>
-            <option value="all">All actions, including passes</option>
-          </select>
-        </label>
-      </div>
+      <AnalyticsFilterBar
+        from={params.get('from') ?? ''}
+        to={params.get('to') ?? ''}
+        minDay={filters.data?.minDay ?? null}
+        maxDay={filters.data?.maxDay ?? null}
+        modelOptions={modelSelectValues}
+        currentModel={currentModel}
+        promptOptions={promptSelectValues}
+        currentPrompt={currentPrompt}
+        scope={params.get('scope') ?? 'picks'}
+        risk={params.get('risk') ?? ''}
+        mergePreRisk={params.get('mergePreRisk') === '1'}
+        exportHref={exportHref}
+        exportDownload={`analytics-${sportId}.csv`}
+        onUpdate={update}
+      />
+      <p className="sr" aria-live="polite">
+        {live
+          ? `Filters updated. Showing ${label}: record ${record(data.summary)} \u00b7 hit ratio ${pct(data.summary.hit)} \u00b7 ${verdictText(data.summary.verdict).toLowerCase()} \u00b7 ${unitsLong(data.summary.netUnits)}.`
+          : ''}
+      </p>
       <div className={styles.kpis}>
         <article className={styles.tile} data-pane="">
-          <h2>Record</h2>
+          <p className={styles.tileLabel}>Record</p>
           <p>
             {record(data.summary)} · {pct(data.summary.hit)}
+            {wilsonCiText(data.summary.ci) ? ` (${wilsonCiText(data.summary.ci)})` : ''}
           </p>
-          {data.summary.lowSample ? <p className={styles.smallNote}>Small sample (n = {data.summary.n})</p> : null}
+          {data.summary.lowSample ? (
+            <p>
+              <LowSampleChip n={data.summary.n} />
+            </p>
+          ) : null}
         </article>
         <article className={styles.tile} data-pane="">
-          <h2>Beat the market</h2>
+          <p className={styles.tileLabel}>Vs the market</p>
           <p>
             {points(data.summary.delta)} · {verdictText(data.summary.verdict)}
           </p>
         </article>
         <article className={styles.tile} data-pane="">
-          <h2>Units</h2>
+          <p className={styles.tileLabel}>Units</p>
           <p>{units(data.summary.netUnits)}</p>
         </article>
         <article className={styles.tile} data-pane="">
-          <h2>Brier</h2>
+          <p className={styles.tileLabel}>Brier score</p>
           <p>
             {data.summary.brierModel == null ? '—' : data.summary.brierModel.toFixed(3)} vs market{' '}
-            {data.summary.brierMarket == null ? '—' : data.summary.brierMarket.toFixed(3)} (lower is better)
+            {data.summary.brierMarket == null ? '—' : data.summary.brierMarket.toFixed(3)} {'\u2014'} lower is better.
           </p>
-          <p>Verify confidence is not a win probability.</p>
+          <p>
+            Verify confidence is not a win probability. The model half uses verify confidence as a probability proxy; it
+            is not a calibrated win probability.
+          </p>
         </article>
       </div>
+      <p className={styles.help}>
+        {'\u201c'}No clear edge yet{'\u201d'} means the Wilson CI includes the market{"'"}s expected hit rate
+        {'\u2014'} a points gap alone is not an edge.
+      </p>
       <section aria-labelledby="trend-title">
         <h2 id="trend-title">Rolling 20-pick hit ratio</h2>
-        <SegmentedControl
+        <TabBar
+          variant="segment"
           label="Trend view"
+          semantics="radio"
           value={chart}
           options={[
             { value: 'chart', label: 'Chart' },
@@ -318,26 +367,35 @@ export function SportAnalyticsPage() {
               </Button>
             }
           />
+        ) : trend.isPending ? (
+          <Skeleton variant="list" label="Loading trend chart." />
         ) : chart === 'chart' ? (
           <figure>
             <LineChart points={trendPoints} accent={accent} />
             <figcaption>
               {trendPoints.at(-1)
                 ? `Last window ${pct(trendPoints.at(-1)?.rollingHit ?? null)}`
-                : 'No graded picks yet.'}
+                : 'No graded picks yet.'}{' '}
+              Each point is the hit ratio of the most recent 20 graded picks.
+              {trendPoints.some((point) => point.warming)
+                ? ' Dashed = fewer than 20 picks so far (window warming up).'
+                : ''}
             </figcaption>
           </figure>
         ) : (
           <>
-            <div className={styles.scroll}>
+            <div className={styles.scroll} tabIndex={0}>
               <table className={styles.table}>
+                <caption>
+                  {showAll ? `All ${trendPoints.length} windows` : `Latest 20 of ${trendPoints.length} windows`}
+                </caption>
                 <thead>
                   <tr>
-                    <th>Day</th>
-                    <th>Pick</th>
-                    <th>Rolling hit</th>
-                    <th>Window</th>
-                    <th>Units</th>
+                    <th scope="col">Day</th>
+                    <th scope="col">Pick #</th>
+                    <th scope="col">Rolling hit</th>
+                    <th scope="col">Window</th>
+                    <th scope="col">Units</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -363,40 +421,48 @@ export function SportAnalyticsPage() {
       </section>
       <section aria-labelledby="market-title">
         <h2 id="market-title">Markets</h2>
-        <div className={styles.scroll}>
+        <div className={styles.scroll} tabIndex={0}>
           <table className={styles.table}>
+            <caption>Markets</caption>
             <thead>
               <tr>
-                <th>Market</th>
-                <th>Wins–losses–pushes</th>
-                <th>Hit</th>
-                <th>Units</th>
+                <th scope="col">Market</th>
+                <th scope="col">Record (W–L–P)</th>
+                <th scope="col">Hit</th>
+                <th scope="col">n</th>
+                <th scope="col">Units</th>
               </tr>
             </thead>
             <tbody>
               {data.markets.map((row) => (
                 <tr key={row.key}>
-                  <td>{row.label}</td>
+                  <td>{marketLabel(row.label)}</td>
                   <td>{record(row)}</td>
-                  <td>{pct(row.hit)}</td>
+                  <td>
+                    <HitCell row={row} />
+                  </td>
+                  <td>{row.n}</td>
                   <td>{units(row.netUnits)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+        <p className={styles.help}>{CI_FOOTNOTE}</p>
       </section>
       {data.riskTiers.length ? (
         <section aria-labelledby="risk-title">
           <h2 id="risk-title">Risk tiers</h2>
-          <div className={styles.scroll}>
+          <div className={styles.scroll} tabIndex={0}>
             <table className={styles.table}>
+              <caption>Risk tiers</caption>
               <thead>
                 <tr>
-                  <th>Risk tier</th>
-                  <th>Record</th>
-                  <th>Hit</th>
-                  <th>Units</th>
+                  <th scope="col">Risk tier</th>
+                  <th scope="col">Record (W–L–P)</th>
+                  <th scope="col">Hit</th>
+                  <th scope="col">n</th>
+                  <th scope="col">Units</th>
                 </tr>
               </thead>
               <tbody>
@@ -404,25 +470,32 @@ export function SportAnalyticsPage() {
                   <tr key={row.key}>
                     <td>{RISK_LABEL[row.key] ?? row.label}</td>
                     <td>{record(row)}</td>
-                    <td>{pct(row.hit)}</td>
+                    <td>
+                      <HitCell row={row} />
+                    </td>
+                    <td>{row.n}</td>
                     <td>{units(row.netUnits)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          <p className={styles.help}>{CI_FOOTNOTE}</p>
         </section>
       ) : null}
       {tiers.length ? (
         <section aria-labelledby="tier-title">
           <h2 id="tier-title">By verify confidence</h2>
-          <div className={styles.scroll}>
+          <div className={styles.scroll} tabIndex={0}>
             <table className={styles.table}>
+              <caption>By verify confidence</caption>
               <thead>
                 <tr>
-                  <th>Tier</th>
+                  <th scope="col">Tier</th>
                   {BUCKETS.map(([, name]) => (
-                    <th key={name}>{name}</th>
+                    <th key={name} scope="col">
+                      {name}
+                    </th>
                   ))}
                 </tr>
               </thead>
@@ -440,33 +513,44 @@ export function SportAnalyticsPage() {
               </tbody>
             </table>
           </div>
+          <p className={styles.help}>
+            Cell = hit ratio (picks) {'\u00b7'} points vs market. {'\u201c'}Low n{'\u201d'} = fewer than 15 picks.
+          </p>
         </section>
       ) : null}
       <section aria-labelledby="prompt-title">
         <h2 id="prompt-title">Model and prompt</h2>
         {data.modelPromptGrid.length ? (
-          <div className={styles.scroll}>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th>Model · prompt</th>
-                  <th>Record</th>
-                  <th>Hit</th>
-                  <th>Units</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.modelPromptGrid.map((row) => (
-                  <tr key={row.key}>
-                    <td>{row.label}</td>
-                    <td>{record(row)}</td>
-                    <td>{pct(row.hit)}</td>
-                    <td>{units(row.netUnits)}</td>
+          <>
+            <div className={styles.scroll} tabIndex={0}>
+              <table className={styles.table}>
+                <caption>Model and prompt</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Model · prompt</th>
+                    <th scope="col">Record (W–L–P)</th>
+                    <th scope="col">Hit</th>
+                    <th scope="col">n</th>
+                    <th scope="col">Units</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {data.modelPromptGrid.map((row) => (
+                    <tr key={row.key}>
+                      <td>{promptLabel(row.label)}</td>
+                      <td>{record(row)}</td>
+                      <td>
+                        <HitCell row={row} />
+                      </td>
+                      <td>{row.n}</td>
+                      <td>{units(row.netUnits)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className={styles.help}>{CI_FOOTNOTE}</p>
+          </>
         ) : (
           <p>No model split in this range.</p>
         )}
@@ -475,14 +559,16 @@ export function SportAnalyticsPage() {
       {data.leagues.length > 1 ? (
         <section aria-labelledby="league-title">
           <h2 id="league-title">Leagues</h2>
-          <div className={styles.scroll}>
+          <div className={styles.scroll} tabIndex={0}>
             <table className={styles.table}>
+              <caption>Leagues</caption>
               <thead>
                 <tr>
-                  <th>League</th>
-                  <th>Wins–losses–pushes</th>
-                  <th>Hit</th>
-                  <th>Units</th>
+                  <th scope="col">League</th>
+                  <th scope="col">Record (W–L–P)</th>
+                  <th scope="col">Hit</th>
+                  <th scope="col">n</th>
+                  <th scope="col">Units</th>
                 </tr>
               </thead>
               <tbody>
@@ -490,13 +576,17 @@ export function SportAnalyticsPage() {
                   <tr key={row.key}>
                     <td>{row.label}</td>
                     <td>{record(row)}</td>
-                    <td>{pct(row.hit)}</td>
+                    <td>
+                      <HitCell row={row} />
+                    </td>
+                    <td>{row.n}</td>
                     <td>{units(row.netUnits)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          <p className={styles.help}>{CI_FOOTNOTE}</p>
         </section>
       ) : null}
       <section aria-labelledby="calibration-title">
@@ -508,15 +598,15 @@ export function SportAnalyticsPage() {
               market={calibrationReport.market.buckets}
               accent={accent}
             />
-            <div className={styles.scroll}>
+            <div className={styles.scroll} tabIndex={0}>
               <table className={styles.table}>
                 <caption>Model buckets</caption>
                 <thead>
                   <tr>
-                    <th>Bucket</th>
-                    <th>Picks (n)</th>
-                    <th>Mean predicted probability</th>
-                    <th>Hit rate</th>
+                    <th scope="col">Bucket</th>
+                    <th scope="col">Picks (n)</th>
+                    <th scope="col">Mean predicted probability</th>
+                    <th scope="col">Hit rate</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -527,21 +617,29 @@ export function SportAnalyticsPage() {
                         <td>{bucket.key}</td>
                         <td>{bucket.n}</td>
                         <td>{pct(bucket.meanP)}</td>
-                        <td>{pct(bucket.hitRate)}</td>
+                        <td>
+                          {pct(bucket.hitRate)}
+                          {bucket.lowSample ? (
+                            <>
+                              {' '}
+                              <LowSampleChip n={bucket.n} />
+                            </>
+                          ) : null}
+                        </td>
                       </tr>
                     ))}
                 </tbody>
               </table>
             </div>
-            <div className={styles.scroll}>
+            <div className={styles.scroll} tabIndex={0}>
               <table className={styles.table}>
                 <caption>Market buckets</caption>
                 <thead>
                   <tr>
-                    <th>Bucket</th>
-                    <th>Picks (n)</th>
-                    <th>Mean predicted probability</th>
-                    <th>Hit rate</th>
+                    <th scope="col">Bucket</th>
+                    <th scope="col">Picks (n)</th>
+                    <th scope="col">Mean predicted probability</th>
+                    <th scope="col">Hit rate</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -552,7 +650,15 @@ export function SportAnalyticsPage() {
                         <td>{bucket.key}</td>
                         <td>{bucket.n}</td>
                         <td>{pct(bucket.meanP)}</td>
-                        <td>{pct(bucket.hitRate)}</td>
+                        <td>
+                          {pct(bucket.hitRate)}
+                          {bucket.lowSample ? (
+                            <>
+                              {' '}
+                              <LowSampleChip n={bucket.n} />
+                            </>
+                          ) : null}
+                        </td>
                       </tr>
                     ))}
                 </tbody>
@@ -583,7 +689,10 @@ export function SportAnalyticsPage() {
           {data.topTags.map((tag) => (
             <li key={tag.tag}>
               {tag.label} · {tag.severity} · {tag.legs} legs
-              <Link to={`/review?view=runs&sport=${sportId}&tag=${tag.tag}`}> Review these runs</Link>
+              <Link className={styles.pageLink} to={`/review?view=runs&sport=${sportId}&tag=${tag.tag}`}>
+                {' '}
+                Review these runs
+              </Link>
             </li>
           ))}
         </ul>

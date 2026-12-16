@@ -1,18 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useNavigationType } from 'react-router-dom';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigationType } from 'react-router-dom';
 import type { CapabilitiesDto, RunSummaryDto } from '../../../../shared/contracts.js';
+import { ApiError, cancelRun, reviewRunExists, runSummary, slate } from '../../app/api';
 import { Button, ButtonLink } from '../../components/Button';
 import { Skeleton } from '../../components/Skeleton';
 import { StateView } from '../../components/StateView';
 import shell from '../../styles/ui.module.css';
-import { ApiError, cancelRun, reviewRunExists, runSummary, slate } from '../../app/api';
 import { readTimeSetting } from '../format';
-import { SlateView } from '../SlateView';
 import { RunProgressPanel } from '../runs/RunProgress';
-import { useRunEvents, type LeagueRunState, type RunProgressSnapshot } from '../runs/use-run-events';
+import { type LeagueRunState, type RunProgressSnapshot, useRunEvents } from '../runs/use-run-events';
+import { SlateView } from '../SlateView';
 import { GROUP_SORTS, MARKET_FACETS } from './grouping';
-import { readStoredView, writeStoredView, type StoredView } from './last-view';
+import { readStoredView, rememberSlateReturn, type StoredView, writeStoredView } from './last-view';
 import { cleanedParams, paramsForSport, resolveSelection, setParam, smartSelection } from './params';
 import { useSlateParams } from './use-slate-params';
 
@@ -89,11 +89,7 @@ export function NoSlate({ caps }: { caps: CapabilitiesDto }) {
       action={<ButtonLink to="/runs/new">New run</ButtonLink>}
     >
       <p>Reading this page does not call a book or a model. Start an analysis when you want a new slate.</p>
-      {jev?.configured ? (
-        <p>Jev is configured on the server.</p>
-      ) : (
-        <p>Missing server configuration: {(jev?.missing ?? ['TYPESAFE_API_KEY']).join(', ')}.</p>
-      )}
+      {jev?.configured ? <p>Jev is configured on the server.</p> : <p>Jev isn&apos;t set up on this server yet.</p>}
       {unset.length ? <p>{unset.map((model) => `${model.label} is not set on this host`).join('. ')}.</p> : null}
     </StateView>
   );
@@ -109,7 +105,11 @@ function RunNotFound() {
       title="Run not found"
       heading="h1"
       action={<ButtonLink to="/runs">All runs</ButtonLink>}
-      secondaryAction={<ButtonLink to="/runs/new">New run</ButtonLink>}
+      secondaryAction={
+        <ButtonLink to="/runs/new" variant="ghost">
+          New run
+        </ButtonLink>
+      }
     >
       <p>No saved run uses that id.</p>
     </StateView>
@@ -131,6 +131,7 @@ export function SlateRoute({
   const queryClient = useQueryClient();
   const navigationType = useNavigationType();
   const { params, update, pendingRef } = useSlateParams();
+  const location = useLocation();
   const knownId = readableRunId(runId);
   const query = useQuery({
     queryKey: ['slate', runId],
@@ -182,7 +183,10 @@ export function SlateRoute({
     },
   });
 
-  const urlQuery = params.get('q') ?? '';
+  // FLOW-04(b): this run's stored filters fill fields the URL leaves bare.
+  const storedInitial = readStoredView();
+  const storedForRun = storedInitial && storedInitial.runId === runId ? storedInitial : null;
+  const urlQuery = params.get('q') ?? storedForRun?.q ?? '';
   const [draftQuery, setDraftQuery] = useState(urlQuery);
   const [draftRunId, setDraftRunId] = useState(runId);
   const draftRef = useRef(draftQuery);
@@ -220,6 +224,12 @@ export function SlateRoute({
     [],
   );
 
+  // FLOW-04(a): remember this slate URL (path+params) for the rail return,
+  // only while this run's board is actually present.
+  useEffect(() => {
+    if (query.data) rememberSlateReturn(runId, `${location.pathname}${location.search}`);
+  }, [query.data, runId, location.pathname, location.search]);
+
   useEffect(() => {
     if (!query.data) return;
     // A newer tab click is still in flight. Cleaning the stale router params
@@ -236,6 +246,9 @@ export function SlateRoute({
     if (queryTimer.current) clearTimeout(queryTimer.current);
     const commit = () => {
       if (draftRunRef.current !== ownedRun) return;
+      // FLOW-04(b): persist the committed query with this run's stored view.
+      const base = readStoredView();
+      if (base && base.runId === ownedRun) writeStoredView({ ...base, q: draftRef.current });
       update((current) => setParam(current, 'q', draftRef.current), { replace: true });
     };
     if (!value) {
@@ -318,7 +331,18 @@ export function SlateRoute({
   }
   if (query.isPending) return withIndex(<Skeleton variant="slate" label="Loading the saved slate." />);
   if (query.error instanceof ApiError && query.error.code === 'SAVED_DATA_INVALID') {
-    return withIndex(<StateView kind="error" title="This saved file is corrupt and was not shown as a slate." />);
+    return withIndex(
+      <StateView
+        kind="error"
+        title="This saved file is corrupt and was not shown as a slate."
+        action={<ButtonLink to="/runs">All runs</ButtonLink>}
+        secondaryAction={
+          <Button variant="ghost" onClick={() => void query.refetch()}>
+            Try again
+          </Button>
+        }
+      />,
+    );
   }
   if (runNotFound(query.error)) return <RunNotFound />;
   if (!query.data)
@@ -350,19 +374,51 @@ export function SlateRoute({
     smartRef.current = { runId, selection: smart };
   }
   const selected = resolveSelection(params, data.sports, stored, smart);
-  const sortParam = params.get('sort') ?? '';
+  const sortParam = params.get('sort') ?? stored?.sort ?? '';
   const sort = (GROUP_SORTS as readonly string[]).includes(sortParam) ? sortParam : 'kickoff';
-  const marketParam = params.get('market') ?? '';
+  const marketParam = params.get('market') ?? stored?.market ?? '';
   const market = (MARKET_FACETS as readonly string[]).includes(marketParam) ? marketParam : '';
   // Board-shaped values cannot be validated here; SlateView checks the
   // value against the markets priced on the current board.
-  const propMarket = params.get('propMarket') ?? '';
+  const propMarket = params.get('propMarket') ?? stored?.propMarket ?? '';
   const zoneLabel = local ? 'Local time, display only' : 'Eastern time';
 
   // Only a user sport/league/view choice is remembered, for this run only.
+  // FLOW-04(b): the current filter fields ride along so a bare return to
+  // this run restores them; URL params still win per field on apply.
+  const currentFilters = (): Pick<StoredView, 'q' | 'action' | 'sort' | 'market' | 'propMarket'> => ({
+    q: params.get('q') ?? stored?.q ?? '',
+    action: params.get('action') ?? stored?.action ?? '',
+    sort: params.get('sort') ?? stored?.sort ?? '',
+    market: params.get('market') ?? stored?.market ?? '',
+    propMarket: params.get('propMarket') ?? stored?.propMarket ?? '',
+  });
   const rememberView = (sportLabel: string, leagueLabel: string, viewValue: string) => {
     const view: StoredView['view'] = viewValue === 'props' || viewValue === 'tickets' ? viewValue : 'games';
-    writeStoredView({ runId, sport: sportLabel, league: leagueLabel, view });
+    writeStoredView({ runId, sport: sportLabel, league: leagueLabel, view, ...currentFilters() });
+  };
+  const rememberFilters = (patch: Partial<Pick<StoredView, 'q' | 'action' | 'sort' | 'market' | 'propMarket'>>) => {
+    // Merge against the freshest stored view: batched filter handlers (Reset
+    // calls several in one click) share this render's stale params, so each
+    // write must layer on the previous handler's stored values.
+    const baseRaw = readStoredView();
+    const base = baseRaw && baseRaw.runId === runId ? baseRaw : null;
+    const baseFilters = currentFilters();
+    const layered: Pick<StoredView, 'q' | 'action' | 'sort' | 'market' | 'propMarket'> = {
+      q: base?.q ?? baseFilters.q,
+      action: base?.action ?? baseFilters.action,
+      sort: base?.sort ?? baseFilters.sort,
+      market: base?.market ?? baseFilters.market,
+      propMarket: base?.propMarket ?? baseFilters.propMarket,
+    };
+    writeStoredView({
+      runId,
+      sport: base?.sport ?? selected.label,
+      league: base?.league ?? selected.league,
+      view: base?.view ?? selected.view,
+      ...layered,
+      ...patch,
+    });
   };
 
   return (
@@ -416,10 +472,22 @@ export function SlateRoute({
           update((current) => setParam(current, 'view', value));
         }}
         onQuery={writeQuery}
-        onAction={(value) => update((current) => setParam(current, 'action', value))}
-        onSort={(value) => update((current) => setParam(current, 'sort', value === 'kickoff' ? '' : value))}
-        onMarket={(value) => update((current) => setParam(current, 'market', value))}
-        onPropMarket={(value) => update((current) => setParam(current, 'propMarket', value))}
+        onAction={(value) => {
+          rememberFilters({ action: value });
+          update((current) => setParam(current, 'action', value));
+        }}
+        onSort={(value) => {
+          rememberFilters({ sort: value === 'kickoff' ? '' : value });
+          update((current) => setParam(current, 'sort', value === 'kickoff' ? '' : value));
+        }}
+        onMarket={(value) => {
+          rememberFilters({ market: value });
+          update((current) => setParam(current, 'market', value));
+        }}
+        onPropMarket={(value) => {
+          rememberFilters({ propMarket: value });
+          update((current) => setParam(current, 'propMarket', value));
+        }}
       />
     </section>
   );

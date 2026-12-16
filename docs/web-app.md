@@ -78,6 +78,8 @@ Saved odds lists the local cache. Opening a day fills the replay form. It does n
 
 ## Display
 
+The web app is dark-only (the night desk): there is no light theme. Transparency, density, motion, and time-zone preferences adapt the display instead.
+
 Times default to Eastern. Settings can show local time. That preference is in the browser only. It does not change the slate day, and it does not write `runs/tui-settings.json`.
 
 Settings stores one browser-only motion choice. Motion is System, Reduced, or Full (`parlay-motion`). System follows the operating system. Reduced keeps short fades and turns off spatial page motion. Full plays the short entrances. Pause, on the Settings page, stops the moving highlights for this visit. It does not stop a run, and it is not stored. Press it again to turn them back on.

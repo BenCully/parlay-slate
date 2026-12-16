@@ -44,6 +44,41 @@ export function displayActionLabel(row: RowDto, options?: { detail?: boolean }) 
   return number ? `${word} ${number}` : word;
 }
 
+/** Spread-flip copy, shown only on a row recorded as a flip (see isSpreadFlip). */
+export const SPREAD_FLIP_TEXT =
+  'Flipped pick — the model rejected the spread, so this is the other side at the opposite number.';
+
+/**
+ * Whether a row is a derived spread flip. The web DTO does not carry
+ * `derivedFrom` today, so this reads it defensively: it only fires if a save
+ * ever sends the recorded value through.
+ */
+export function isSpreadFlip(row: RowDto): boolean {
+  if (row.legacy) return false;
+  const derived = (row as Extract<RowDto, { legacy: false }> & { derivedFrom?: string | null }).derivedFrom;
+  return derived === 'spread-flip';
+}
+
+/** The badge this row shows: the action word, never a trailing score. */
+export function badgeActionLabel(row: RowDto, options?: { detail?: boolean }): string {
+  return displayActionLabel(row, options)
+    .replace(/\s+\d+(?:\.\d+)?\s*$/, '')
+    .trim();
+}
+
+/**
+ * The check reading behind a badge, built from the row's recorded check value
+ * and its recorded verify bar. Null when either was not recorded, so no bar
+ * is ever invented here.
+ */
+export function badgeCheckScore(row: RowDto): { word: string; value: string; bar: string } | null {
+  if (row.legacy) return null;
+  const check = row.chosenProbability ?? row.confidence;
+  const bar = row.gates?.verifyMin;
+  if (check == null || bar == null) return null;
+  return { word: badgeActionLabel(row), value: check.toFixed(2), bar: bar.toFixed(2) };
+}
+
 function signedPoint(point: number) {
   const text = point.toFixed(1);
   return point > 0 ? `+${text}` : text;
@@ -145,6 +180,12 @@ export function viewerTimeZone(): string {
 /** The zone clocks and kickoffs display in. Local changes the display only, never the slate day. */
 export function displayTimeZone(): string {
   return readTimeSetting() === 'local' ? viewerTimeZone() : 'America/New_York';
+}
+
+/** When a ticket leg's price was read (R24), in the display zone. Absent on older saves. */
+export function ticketQuoteTime(leg: { quoteAt?: string | null }, timeZone = displayTimeZone()): string {
+  if (!leg.quoteAt) return '';
+  return `Quoted ${savedClock(leg.quoteAt, timeZone)}`;
 }
 
 /** Kickoff on a ticket leg, in the display zone. Stored text that is not a timestamp stays as saved. */

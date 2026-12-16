@@ -124,8 +124,11 @@ describe('NewRunPage', () => {
     await user.selectOptions(screen.getByLabelText('Model'), 'tail-jev');
     expect(summary.getByText('May use Tail-Jev tokens.')).toBeTruthy();
     expect(
-      screen.getByText('Missing server configuration: AUTOJEV_URL, AUTOJEV_API_KEY. Values stay in .env.'),
+      screen.getByText(
+        /Tail-Jev isn't set up on this server yet \(missing AUTOJEV_URL, AUTOJEV_API_KEY\)\. Start is disabled until it is\./,
+      ),
     ).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Start analysis' }) as HTMLButtonElement).disabled).toBe(true);
     expect(api.startRun).not.toHaveBeenCalled();
   });
 

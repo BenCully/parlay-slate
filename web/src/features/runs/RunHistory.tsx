@@ -1,14 +1,13 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import type { RunSummaryDto } from '../../../../shared/contracts.js';
+import { reviewRunIds, runs } from '../../app/api';
 import { Badge } from '../../components/Badge';
 import { Button, ButtonLink } from '../../components/Button';
-import { Retry } from '../../components/Retry';
+import { CopyButton } from '../../components/CopyButton';
 import { Skeleton } from '../../components/Skeleton';
 import { StateView } from '../../components/StateView';
 import shell from '../../styles/ui.module.css';
-import { reviewRunIds, runs } from '../../app/api';
-import { CopyButton } from '../../components/CopyButton';
 import { dayLabel, displayTimeZone, savedClock, savedTime } from '../format';
 import { useCatalogMasonry } from '../use-catalog-masonry';
 import styles from './runs.module.css';
@@ -54,11 +53,15 @@ function countsLine(run: RunSummaryDto) {
 }
 
 function usageLine(run: RunSummaryDto) {
-  if (!run.usageKnown) return 'Usage not recorded';
+  if (!run.usageKnown) return 'Token usage not recorded for this run';
   if (run.inputTokens != null || run.outputTokens != null) {
-    return `${run.inputTokens ?? '—'} in · ${run.outputTokens ?? '—'} out tokens`;
+    return `${run.inputTokens ?? '—'} in · ${run.outputTokens ?? '—'} out (${run.modelLabel ?? 'model'} tokens)`;
   }
   return 'Usage recorded';
+}
+
+function statusLabel(status: string) {
+  return STATUS_OPTIONS.find(([value]) => value === status)?.[1] ?? status;
 }
 
 // The card names the odds day when the save has one, and always a clock when a timestamp exists.
@@ -68,11 +71,12 @@ function cardTitle(run: RunSummaryDto) {
   const source = run.sourceLabel ?? 'Source not recorded';
   const stamp = run.savedAt ?? run.startedAt;
   const when = run.savedAt ? 'saved' : 'started';
+  const suffix = ` · ${run.id.slice(-4)}`;
   if (run.oddsDay && stamp)
-    return `${dayLabel(run.oddsDay)} · ${model} · ${source} · ${when} ${savedTime(stamp, zone)}`;
-  if (run.oddsDay) return `${dayLabel(run.oddsDay)} · ${model} · ${source} · time not recorded`;
-  if (stamp) return `${savedClock(stamp, zone)} · ${model} · ${source}`;
-  return `time not recorded · ${model} · ${source}`;
+    return `${dayLabel(run.oddsDay)} · ${model} · ${source} · ${when} ${savedTime(stamp, zone)}${suffix}`;
+  if (run.oddsDay) return `${dayLabel(run.oddsDay)} · ${model} · ${source} · time not recorded${suffix}`;
+  if (stamp) return `${savedClock(stamp, zone)} · ${model} · ${source}${suffix}`;
+  return `time not recorded · ${model} · ${source}${suffix}`;
 }
 
 export function RunsPage() {
@@ -146,9 +150,13 @@ export function RunsPage() {
 
   return (
     <section className={`${shell.scrollPage} ${shell.cardPage}`}>
-      <h1 className={shell.pageTitle}>Runs</h1>
+      <div className={styles.headerRow}>
+        <h1 className={shell.pageTitle}>Runs</h1>
+        <ButtonLink to="/runs/new">New run</ButtonLink>
+      </div>
       <p className={shell.help}>
-        Immutable run ids stay after a same-day snapshot is replaced. Archived files stay in this list.
+        Every run keeps its own permanent link, even after a newer run replaces today&apos;s slate. Replaced runs stay
+        in this list.
       </p>
       <div className={styles.bar}>
         <label className={styles.field}>
@@ -195,10 +203,11 @@ export function RunsPage() {
               <article key={run.id} className={`${shell.rowCard} ${shell.runCard} ${shell.compactCard}`} data-glass="">
                 <h2 className={shell.sectionTitle}>{cardTitle(run)}</h2>
                 <p>
-                  <Badge tone="neutral">{run.status}</Badge> <span className={shell.help}>{run.scopeLabel}</span>
+                  <Badge tone="neutral">{statusLabel(run.status)}</Badge>{' '}
+                  <span className={shell.help}>{run.scopeLabel}</span>
                 </p>
                 <p className={shell.help}>
-                  {run.alias ? `Alias ${run.alias}` : 'Immutable id'} · {run.immutable ? 'kept' : 'current alias'}
+                  {run.immutable ? "Kept copy — this run's link never changes" : "Today's current run"}
                   {run.quoteAt != null ? ` · Odds ${run.quoteAge ?? 'not recorded'}` : ''}
                 </p>
                 {counts ? <p className={shell.help}>{counts}</p> : null}
@@ -211,11 +220,7 @@ export function RunsPage() {
                 {run.invalid ? <p className={shell.error}>This file is corrupt.</p> : null}
                 <div className={shell.runActions}>
                   <CopyButton text={run.id} label="Copy id" />
-                  {run.invalid ? null : (
-                    <ButtonLink variant="ghost" to={`/runs/${run.id}`}>
-                      Open
-                    </ButtonLink>
-                  )}
+                  {run.invalid ? null : <ButtonLink to={`/runs/${run.id}`}>Open</ButtonLink>}
                   {!run.invalid && indexed.data?.runIds.includes(run.id) ? (
                     <ButtonLink variant="ghost" to={`/review/runs/${run.id}`}>
                       Review
@@ -246,7 +251,7 @@ export function RunsPage() {
           </div>
         ) : null}
         {query.isFetchNextPageError ? (
-          <Retry label="Older runs could not be read." onRetry={() => void loadMore()} />
+          <StateView kind="error" heading="p" title="Older runs could not be read." onRetry={() => void loadMore()} />
         ) : null}
       </div>
     </section>

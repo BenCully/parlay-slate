@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 
 export type TransparencySetting = 'system' | 'reduced' | 'full';
 type ResolvedTransparency = 'reduced' | 'full';
@@ -9,6 +9,7 @@ const DENSITY_KEY = 'parlay-density';
 
 export type DisplayPrefsState = {
   transparencySetting: TransparencySetting;
+  resolvedTransparency: ResolvedTransparency;
   setTransparency: (value: TransparencySetting) => void;
   density: Density;
   setDensity: (value: Density) => void;
@@ -71,6 +72,7 @@ export function DisplayPrefsProvider({ children }: { children: ReactNode }) {
   const api = useMemo<DisplayPrefsState>(
     () => ({
       transparencySetting,
+      resolvedTransparency: resolved,
       setTransparency: (value) => {
         setTransparencyState(value);
         try {
@@ -89,7 +91,7 @@ export function DisplayPrefsProvider({ children }: { children: ReactNode }) {
         }
       },
     }),
-    [transparencySetting, density],
+    [transparencySetting, density, resolved],
   );
 
   return <DisplayPrefsContext.Provider value={api}>{children}</DisplayPrefsContext.Provider>;

@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ReviewPage } from './ReviewPage';
 
@@ -23,6 +23,50 @@ afterEach(() => {
   reviewPlaybook.mockReset();
   patchReviewLesson.mockReset();
   vi.restoreAllMocks();
+});
+
+function SearchProbe() {
+  const location = useLocation();
+  return <div data-testid="location-search">{location.search}</div>;
+}
+
+function renderReviewAt(path: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}>
+        {children}
+        <SearchProbe />
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+  return render(<ReviewPage />, { wrapper });
+}
+
+describe('Runs empty states', () => {
+  it('shows the import empty state only when no filters are active', async () => {
+    reviewRuns.mockResolvedValue({ runs: [], nextCursor: null });
+    renderReviewAt('/review?view=runs');
+    expect(await screen.findByText('No runs imported yet.')).toBeTruthy();
+    expect(screen.queryByText('No runs match these filters.')).toBeNull();
+  });
+
+  it('shows a filtered-empty state with Clear filters that preserves the view', async () => {
+    const user = userEvent.setup();
+    reviewRuns.mockResolvedValue({ runs: [], nextCursor: null });
+    renderReviewAt('/review?view=runs&tag=high_vig_market');
+    expect(await screen.findByText('No runs match these filters.')).toBeTruthy();
+    expect(screen.queryByText('No runs imported yet.')).toBeNull();
+    expect(screen.getByText('All grades')).toBeTruthy();
+    expect(screen.queryByText('Needs attention')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(await screen.findByText('No runs imported yet.')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Runs' })).toBeTruthy();
+    // Clear filters drops the filter keys but keeps ?view= in the URL.
+    const search = screen.getByTestId('location-search').textContent ?? '';
+    expect(search).toContain('view=runs');
+    expect(search).not.toContain('tag=');
+  });
 });
 
 describe('Playbook export', () => {

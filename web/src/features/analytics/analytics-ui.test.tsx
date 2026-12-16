@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AnalyticsPage } from './AnalyticsPage';
+import { lowSampleText, record, tierCell } from './analytics-format';
 import { SportAnalyticsPage } from './SportAnalyticsPage';
 
 const analyticsOverview = vi.hoisted(() => vi.fn());
@@ -14,6 +15,7 @@ const analyticsTrend = vi.hoisted(() => vi.fn());
 const analyticsCalibration = vi.hoisted(() => vi.fn());
 const analyticsFilters = vi.hoisted(() => vi.fn());
 const analyticsBreakdowns = vi.hoisted(() => vi.fn());
+const importReview = vi.hoisted(() => vi.fn());
 
 vi.mock('../../app/api', () => ({
   analyticsOverview,
@@ -23,6 +25,7 @@ vi.mock('../../app/api', () => ({
   analyticsCalibration,
   analyticsFilters,
   analyticsBreakdowns,
+  importReview,
   analyticsExportUrl: (search = '') => `/api/v1/analytics/export.csv${search ? `?${search}` : ''}`,
   ApiError: class ApiError extends Error {
     status = 0;
@@ -93,6 +96,38 @@ function renderAt(path: string, page: ReactNode) {
   return render(page, { wrapper });
 }
 
+function emptyOverview() {
+  return {
+    totals: slice({ key: 'all', label: 'All sports', n: 0 }),
+    sports: [],
+    leagues: [],
+    parlays: [],
+    cross: {
+      scope: 'cross',
+      sportId: null,
+      label: 'Cross-sport',
+      w: 0,
+      l: 0,
+      pv: 0,
+      pending: 0,
+      legsWon: 0,
+      legsTotal: 0,
+      nearMisses: 0,
+      netUnits: 0,
+      hit: null,
+      ci: null,
+      roi: null,
+      lowSample: true,
+      n: 0,
+      empty: true,
+    },
+    sparklines: [],
+    riskTiers: [],
+    flipTakes: slice({ key: 'spread-flip', label: 'Spread flip', w: 0, l: 0, n: 0 }),
+    graded: 0,
+  };
+}
+
 const filtersFixture = {
   models: ['jev', 'tail-jev'],
   promptVersions: ['v1', 'v2'],
@@ -117,6 +152,7 @@ afterEach(() => {
   analyticsCalibration.mockReset();
   analyticsFilters.mockReset();
   analyticsBreakdowns.mockReset();
+  importReview.mockReset();
 });
 
 describe('Analytics pages', () => {
@@ -153,7 +189,7 @@ describe('Analytics pages', () => {
       ],
       leagues: [
         {
-          ...slice({ key: 'nfl', label: 'NFL', w: 4, l: 2, p: 1, hit: 0.66, n: 7, netUnits: 1.1 }),
+          ...slice({ key: 'nfl', label: 'NFL', w: 4, l: 2, p: 1, hit: 0.66, n: 7, lowSample: true, netUnits: 1.1 }),
           sportId: 'football',
         },
       ],
@@ -202,7 +238,9 @@ describe('Analytics pages', () => {
       graded: 10,
     });
     analyticsGate.mockResolvedValue({
-      banner: "Simulation only. Verify gates 0.80, 0.85 across these runs; cutoffs follow each run's own gate.",
+      banner:
+        "Simulation only. These runs recorded verify gates of 0.80, 0.85. Each cutoff below re-scores the same picks against that run's own recorded gate \u2014 no gate is changed.",
+      recordedGates: [0.8, 0.85],
       actions: [
         slice({ key: 'take', label: 'take', w: 7, l: 3, p: 1, n: 10, netUnits: 1.2 }),
         slice({ key: 'lean', label: 'lean', w: 1, l: 1, n: 2, netUnits: -0.4 }),
@@ -225,6 +263,7 @@ describe('Analytics pages', () => {
           l: 1,
           hit: 0.75,
           n: 4,
+          lowSample: true,
           netUnits: 0.8,
         }),
         cutoff,
@@ -232,33 +271,61 @@ describe('Analytics pages', () => {
     });
     analyticsBreakdowns.mockResolvedValue({
       dimension: 'league',
-      rows: [slice({ key: 'nfl', label: 'NFL', w: 4, l: 2, p: 1, hit: 0.66, n: 7, netUnits: 1.1 })],
+      rows: [slice({ key: 'nfl', label: 'NFL', w: 4, l: 2, p: 1, hit: 0.66, n: 7, lowSample: true, netUnits: 1.1 })],
     });
     const view = renderAt('/analytics', <AnalyticsPage />);
-    expect(await screen.findByText('62\u201378%')).toBeTruthy();
+    expect(await screen.findByText('95% Wilson CI 62\u201378%')).toBeTruthy();
     expect(
-      await screen.findByText(
-        "Simulation only. Verify gates 0.80, 0.85 across these runs; cutoffs follow each run's own gate.",
+      screen.getByText(
+        'All sports: record 7W\u20133L\u20130P \u00b7 hit ratio 70.0% \u00b7 no clear edge yet \u00b7 0.0 units',
       ),
     ).toBeTruthy();
-    expect(screen.getByText('Verify confidence is not a win probability')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Football analytics \u2014 hit 70.0%, record 7-3-1' })).toBeTruthy();
+    expect(screen.getByText(/How graded picks did, by sport\./)).toBeTruthy();
+    expect(
+      await screen.findByText(
+        "Simulation only. These runs recorded verify gates of 0.80, 0.85. Each cutoff below re-scores the same picks against that run's own recorded gate \u2014 no gate is changed.",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Brier score (model vs market): 0.180 vs 0.220 \u2014 lower is better. The model half uses verify confidence as a probability proxy; it is not a calibrated win probability.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Spread flips' })).toBeNull();
     expect(screen.getByText('Average price -135')).toBeTruthy();
     expect(screen.getByText('Units trend: up 1.5 over 2 weeks')).toBeTruthy();
-    expect(screen.getByText('Small sample (n = 8)')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Low sample \u2014 n = 8 decided picks (under 15). Treat the hit ratio as a first data point, not a rate.',
+      ),
+    ).toBeTruthy();
     expect(screen.getByRole('cell', { name: 'Take' })).toBeTruthy();
-    expect(screen.getByRole('cell', { name: '0.80' })).toBeTruthy();
+    expect(screen.getByRole('cell', { name: '0.80 (recorded gate)' })).toBeTruthy();
+    expect(screen.getByRole('cell', { name: '0.85 (recorded gate)' })).toBeTruthy();
+    expect(screen.getByRole('cell', { name: '0.75' })).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Cutoffs re-score the same graded picks at different verify bars. Rows are not independent samples.',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getAllByText(
+        'Low sample \u2014 n = 4 decided picks (under 15). Treat the hit ratio as a first data point, not a rate.',
+      ).length,
+    ).toBe(4);
     expect(screen.getByRole('cell', { name: 'Pre-risk (no risk block)' })).toBeTruthy();
     expect(screen.getByRole('cell', { name: 'Flip (derived)' })).toBeTruthy();
     expect(document.querySelector('svg[width="60"]')?.getAttribute('aria-hidden')).toBe('true');
     expect(screen.getByRole('heading', { name: 'What if the verify bar were different?' })).toBeTruthy();
-    expect(document.querySelector('tr[aria-label="unchanged gate"]')).toBeTruthy();
-    expect(screen.getByText('Brier 0.180 vs market 0.220 (lower is better).')).toBeTruthy();
+    expect(document.querySelector('tr[aria-label="unchanged gate"]')).toBeNull();
+    expect(screen.getByText(/ROI 15\.0% \(net units per decided pick\)/)).toBeTruthy();
     expect(screen.getByText('Graded 42 · Pending 3 (all time)')).toBeTruthy();
     expect(screen.getByLabelText('From').getAttribute('min')).toBe('2026-01-01');
     expect(screen.getByLabelText('To').getAttribute('max')).toBe('2026-12-31');
     expect(screen.getByRole('option', { name: 'Tail-Jev' })).toBeTruthy();
     expect(screen.getByRole('option', { name: 'All actions, including passes' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Export CSV' }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: 'Export graded picks (CSV)' }).getAttribute('href')).toBe(
       '/api/v1/analytics/export.csv?groupBy=league',
     );
     const whisker = view.container.querySelector('[data-testid="whisker-bar"]');
@@ -268,12 +335,19 @@ describe('Analytics pages', () => {
     const leagueRegion = screen.getByRole('region', { name: 'Leagues' });
     expect(within(leagueRegion).getByRole('cell', { name: 'NFL' })).toBeTruthy();
     expect(within(leagueRegion).getByRole('cell', { name: 'Football' })).toBeTruthy();
-    expect(within(leagueRegion).getByRole('columnheader', { name: 'Wins\u2013losses\u2013pushes' })).toBeTruthy();
+    expect(within(leagueRegion).getByRole('columnheader', { name: 'Record (W\u2013L\u2013P)' })).toBeTruthy();
+    expect(within(leagueRegion).getByRole('columnheader', { name: 'n' })).toBeTruthy();
+    expect(
+      within(leagueRegion).getAllByText(
+        'Low sample \u2014 n = 7 decided picks (under 15). Treat the hit ratio as a first data point, not a rate.',
+      ).length,
+    ).toBeGreaterThanOrEqual(1);
     const breakdownRegion = screen.getByRole('region', { name: 'Breakdowns' });
     expect(await within(breakdownRegion).findByRole('cell', { name: 'NFL' })).toBeTruthy();
-    expect(within(breakdownRegion).getByRole('columnheader', { name: 'Picks (w+l+p)' })).toBeTruthy();
+    expect(within(breakdownRegion).getByRole('columnheader', { name: 'Record (W\u2013L\u2013P)' })).toBeTruthy();
+    expect(within(breakdownRegion).getByRole('columnheader', { name: 'n' })).toBeTruthy();
     expect(analyticsOverview).toHaveBeenCalledWith('groupBy=league');
-    expect(analyticsBreakdowns).toHaveBeenCalledWith('groupBy=league', 'league');
+    expect(analyticsBreakdowns).toHaveBeenCalledWith('groupBy=league', 'market');
   });
 
   it('renders a tier cell, the league breakdown, and calibration', async () => {
@@ -399,28 +473,43 @@ describe('Analytics pages', () => {
     });
     const view = renderAt('/analytics/football?league=NFL&sport=hockey', <SportAnalyticsPage />);
     expect(await screen.findByRole('cell', { name: '70.0% (18) +2.1' })).toBeTruthy();
-    expect(screen.getByRole('cell', { name: 'low n (2)' })).toBeTruthy();
+    expect(screen.getByRole('cell', { name: 'Low n (2 picks)' })).toBeTruthy();
     expect(screen.getByText('No clear difference')).toBeTruthy();
     expect(screen.getByRole('cell', { name: 'NFL' })).toBeTruthy();
-    expect(screen.getByText('Biggest gap: model 0.80-0.90, -25.0 pts.')).toBeTruthy();
+    expect(
+      within(screen.getByRole('region', { name: 'Leagues' })).getByRole('columnheader', { name: 'n' }),
+    ).toBeTruthy();
+    expect(screen.getByText('Biggest gap: model 0.80-0.90, -25.0 pts (based on n = 20 picks).')).toBeTruthy();
     expect(analyticsSport).toHaveBeenCalledWith('football', '');
     expect(analyticsCalibration).toHaveBeenCalledWith('sportId=football');
-    expect(screen.getByText('Conservative (0\u201334)')).toBeTruthy();
-    expect(screen.getByText('Small sample (n = 7)')).toBeTruthy();
-    expect(screen.getByText('0.200 vs market 0.210 (lower is better)')).toBeTruthy();
+    expect(screen.getByRole('cell', { name: 'Conservative (0\u201334)' })).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Low sample \u2014 n = 7 decided picks (under 15). Treat the hit ratio as a first data point, not a rate.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('0.200 vs market 0.210 \u2014 lower is better.')).toBeTruthy();
+    expect(screen.getByText('Vs the market')).toBeTruthy();
+    expect(screen.getByText('Brier score')).toBeTruthy();
+    expect(
+      screen.getByText(
+        /Cell = hit ratio \(picks\) \u00b7 points vs market\. \u201cLow n\u201d = fewer than 15 picks\./,
+      ),
+    ).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'By verify confidence' })).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: 'Heavy favorite' })).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: 'Dog (underdog)' })).toBeTruthy();
-    expect(screen.getAllByRole('columnheader', { name: 'Wins\u2013losses\u2013pushes' }).length).toBeGreaterThanOrEqual(
-      2,
-    );
-    expect(screen.getByRole('link', { name: 'Export CSV' }).getAttribute('href')).toBe(
-      '/api/v1/analytics/export.csv?sportId=football',
-    );
+    expect(screen.getAllByRole('columnheader', { name: 'Record (W\u2013L\u2013P)' }).length).toBeGreaterThanOrEqual(2);
+    const exportLink = screen.getByRole('link', { name: 'Export graded picks (CSV)' });
+    expect(exportLink.getAttribute('href')).toBe('/api/v1/analytics/export.csv?sportId=football');
+    expect(exportLink.getAttribute('download')).toBe('analytics-football.csv');
+    expect((screen.getByLabelText('Risk tier') as HTMLSelectElement).value).toBe('');
     expect(screen.getByLabelText('From').getAttribute('min')).toBe('2026-01-01');
     // LineChart smoke: focusable summary, CI band, point titles, axis labels.
     const lineChart = view.container.querySelector('[data-testid="line-chart"]');
-    expect(lineChart?.getAttribute('aria-label')).toContain('Rolling hit rate, last point 70.0% on 2026-01-08');
+    expect(lineChart?.getAttribute('aria-label')).toContain(
+      'Rolling 20-pick hit ratio. 2 graded picks. Last window 70.0% on 2026-01-08.',
+    );
     expect(lineChart?.getAttribute('tabindex')).toBe('0');
     expect(lineChart?.querySelector('polygon')).toBeTruthy();
     expect(lineChart?.textContent).toContain('100%');
@@ -488,7 +577,9 @@ describe('Analytics pages', () => {
       graded: 10,
     });
     analyticsGate.mockResolvedValue({
-      banner: 'Simulation only. The 0.80 gate is unchanged.',
+      banner:
+        "Simulation only. These runs recorded a verify gate of 0.80. Each cutoff below re-scores the same picks against that run's own recorded gate \u2014 no gate is changed.",
+      recordedGates: [0.8],
       actions: [],
       flipTakes: slice({ key: 'spread-flip', label: 'Spread flip', w: 0, l: 0, n: 0 }),
       cutoffs: [],
@@ -512,12 +603,13 @@ describe('Analytics pages', () => {
     }));
     renderAt('/analytics', <AnalyticsPage />);
     const region = await screen.findByRole('region', { name: 'Breakdowns' });
-    expect(await within(region).findByRole('cell', { name: 'NFL' })).toBeTruthy();
-    const user = userEvent.setup();
-    await user.selectOptions(screen.getByLabelText('Dimension'), 'market');
+    // Breakdowns default to the market dimension (ANLY-12), not league.
     expect(await within(region).findByRole('cell', { name: 'Moneyline' })).toBeTruthy();
-    expect(within(region).getByRole('cell', { name: '8' })).toBeTruthy();
-    expect(analyticsBreakdowns).toHaveBeenCalledWith('groupBy=league', 'market');
+    expect(within(region).getByRole('cell', { name: '6-2-0' })).toBeTruthy();
+    const user = userEvent.setup();
+    await user.selectOptions(screen.getByLabelText('Dimension'), 'league');
+    expect(await within(region).findByRole('cell', { name: 'NFL' })).toBeTruthy();
+    expect(analyticsBreakdowns).toHaveBeenCalledWith('groupBy=league', 'league');
   });
 
   it('offers the risk tier filter and leaves merge-into-Balanced off by default', async () => {
@@ -552,7 +644,9 @@ describe('Analytics pages', () => {
       graded: 2,
     });
     analyticsGate.mockResolvedValue({
-      banner: 'Simulation only. Verify gate 0.80 across these runs.',
+      banner:
+        "Simulation only. These runs recorded a verify gate of 0.80. Each cutoff below re-scores the same picks against that run's own recorded gate \u2014 no gate is changed.",
+      recordedGates: [0.8],
       actions: [],
       flipTakes: slice({ key: 'spread-flip', label: 'Spread flip', w: 0, l: 0, n: 0 }),
       cutoffs: [],
@@ -570,5 +664,177 @@ describe('Analytics pages', () => {
       const updated = screen.queryByLabelText('Merge pre-risk into Balanced') as HTMLInputElement | null;
       expect(updated?.checked).toBe(true);
     });
+  });
+
+  it('appends pending and void counts to records and dashes empty tier cells', () => {
+    expect(record({ w: 1, l: 1, p: 0 })).toBe('1-1-0');
+    expect(record({ w: 1, l: 1, p: 0, pending: 2, v: 1 })).toBe('1-1-0 (+2 pending) (+1 void)');
+    expect(record({ w: 0, l: 0, p: 0, v: 3 })).toBe('0-0-0 (+3 voids)');
+    expect(tierCell(undefined)).toBe('\u2014');
+    expect(tierCell({ hit: null, n: 0, delta: null, lowSample: true })).toBe('\u2014');
+  });
+
+  it('shows a sport empty state with Export still in the bar', async () => {
+    analyticsSport.mockResolvedValue({
+      sportId: 'hockey',
+      label: 'Hockey',
+      summary: slice({ key: 'hockey', label: 'Hockey', n: 0 }),
+      leagues: [],
+      markets: [],
+      marketKeys: [],
+      confidenceTiers: [],
+      oddsBuckets: [],
+      tierBucketGrid: [],
+      models: [],
+      promptVersions: [],
+      modelPromptGrid: [],
+      parlays: [],
+      medianAmerican: null,
+      topTags: [],
+      riskTiers: [],
+    });
+    analyticsTrend.mockResolvedValue({ points: [], downsampled: false });
+    analyticsCalibration.mockResolvedValue({
+      sportId: 'hockey',
+      model: { buckets: [], ece: null, mce: null },
+      market: { buckets: [], ece: null, mce: null },
+    });
+    renderAt('/analytics/hockey', <SportAnalyticsPage />);
+    expect(await screen.findByText('No graded Hockey picks in this range.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'See all sports' }).getAttribute('href')).toContain('/analytics');
+    expect(screen.getByRole('link', { name: 'Export graded picks (CSV)' })).toBeTruthy();
+    expect(screen.queryByText('Vs the market')).toBeNull();
+    expect(screen.getByLabelText('Risk tier')).toBeTruthy();
+  });
+
+  it('uses singular wording for a one-pick sample', () => {
+    expect(lowSampleText(1)).toBe(
+      'Low sample \u2014 n = 1 decided pick (under 15). Treat the hit ratio as a first data point, not a rate.',
+    );
+    expect(lowSampleText(2)).toBe(
+      'Low sample \u2014 n = 2 decided picks (under 15). Treat the hit ratio as a first data point, not a rate.',
+    );
+  });
+
+  it('keeps the filter bar and totals when filters match nothing', async () => {
+    const user = userEvent.setup();
+    analyticsOverview.mockResolvedValue(emptyOverview());
+    analyticsGate.mockResolvedValue({
+      banner: '',
+      recordedGates: [],
+      actions: [],
+      flipTakes: slice({ key: 'spread-flip', label: 'Spread flip', w: 0, l: 0, n: 0 }),
+      cutoffs: [],
+    });
+    renderAt('/analytics?risk=balanced&from=2099-01-01', <AnalyticsPage />);
+    expect(await screen.findByText('No graded picks match these filters.')).toBeTruthy();
+    expect(screen.getByText('Try a wider date range or clear a filter.')).toBeTruthy();
+    expect(screen.getByLabelText('From')).toBeTruthy();
+    expect((screen.getByLabelText('Risk tier') as HTMLSelectElement).value).toBe('balanced');
+    // Active-filter chips (incl. inherited Risk) + Clear all stay visible (ANLY-07).
+    expect(screen.getByRole('button', { name: 'Clear Risk filter' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Clear From filter' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Clear all' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Merge pre-risk runs' }));
+    await vi.waitFor(() =>
+      expect(analyticsOverview.mock.calls.some((call) => String(call[0]).includes('mergePreRisk=1'))).toBe(true),
+    );
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await vi.waitFor(() =>
+      expect(analyticsOverview.mock.calls.some((call) => String(call[0]) === 'groupBy=league')).toBe(true),
+    );
+  });
+
+  it('shows the import empty state only when nothing is imported, and surfaces rescan errors', async () => {
+    const user = userEvent.setup();
+    analyticsFilters.mockResolvedValue({ ...filtersFixture, graded: 0, pending: 0 });
+    analyticsOverview.mockResolvedValue(emptyOverview());
+    analyticsGate.mockResolvedValue({
+      banner: '',
+      recordedGates: [],
+      actions: [],
+      flipTakes: slice({ key: 'spread-flip', label: 'Spread flip', w: 0, l: 0, n: 0 }),
+      cutoffs: [],
+    });
+    importReview.mockRejectedValue(new Error('Import failed loudly'));
+    renderAt('/analytics?risk=balanced', <AnalyticsPage />);
+    expect(await screen.findByText('No runs have been imported for analysis yet.')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Import saved runs in Review, then return here. Rescan re-imports saved slates from disk; it does not grade games.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText('From')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Rescan' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Import failed loudly');
+  });
+
+  it('chips the totals and flips hit ratios, shades nothing without recorded gates, and skips n = 0 chips', async () => {
+    const overview = emptyOverview();
+    overview.graded = 3;
+    overview.totals = slice({ key: 'all', label: 'All sports', w: 2, l: 1, hit: 0.66, n: 3, lowSample: true });
+    overview.flipTakes = slice({
+      key: 'spread-flip',
+      label: 'Spread flip',
+      w: 1,
+      l: 1,
+      hit: 0.5,
+      n: 2,
+      lowSample: true,
+    });
+    analyticsOverview.mockResolvedValue(overview);
+    analyticsGate.mockResolvedValue({
+      banner: 'Simulation only. No verify gates were recorded in these runs, so cutoffs below are illustrative only.',
+      recordedGates: [],
+      actions: [],
+      flipTakes: slice({ key: 'spread-flip', label: 'Spread flip', w: 1, l: 1, hit: 0.5, n: 2, lowSample: true }),
+      cutoffs: [{ ...slice({ key: '0.8', label: '0.8', n: 0, lowSample: true }), cutoff: 0.8 }],
+    });
+    renderAt('/analytics', <AnalyticsPage />);
+    expect(await screen.findByRole('cell', { name: '0.80' })).toBeTruthy();
+    expect(screen.queryByText('0.80 (recorded gate)')).toBeNull();
+    expect(screen.getByText(lowSampleText(3))).toBeTruthy();
+    expect(screen.getByText(lowSampleText(2))).toBeTruthy();
+    expect(screen.queryByText(/n = 0 decided/)).toBeNull();
+  });
+
+  it('declines to name a calibration gap from low-sample buckets', async () => {
+    analyticsSport.mockResolvedValue({
+      sportId: 'football',
+      label: 'Football',
+      summary: slice({ key: 'football', label: 'Football', w: 2, l: 1, hit: 0.66, n: 3, lowSample: true }),
+      leagues: [],
+      markets: [],
+      marketKeys: [],
+      confidenceTiers: [],
+      oddsBuckets: [],
+      tierBucketGrid: [],
+      models: [],
+      promptVersions: [],
+      modelPromptGrid: [],
+      parlays: [],
+      medianAmerican: null,
+      topTags: [],
+      riskTiers: [],
+    });
+    analyticsTrend.mockResolvedValue({ points: [], downsampled: false });
+    analyticsCalibration.mockResolvedValue({
+      sportId: 'football',
+      // n = 20 with the server low-sample flag set: the refusal follows the
+      // flag, not a hardcoded 15 threshold in the page.
+      model: {
+        buckets: [{ key: '0.00-0.10', n: 20, meanP: 0.05, hitRate: 0, gap: -0.05, lowSample: true }],
+        ece: null,
+        mce: null,
+      },
+      market: {
+        buckets: [{ key: '0.00-0.10', n: 2, meanP: 0.05, hitRate: 0, gap: -0.05, lowSample: true }],
+        ece: null,
+        mce: null,
+      },
+    });
+    renderAt('/analytics/football', <SportAnalyticsPage />);
+    expect(await screen.findByText('Not enough picks to call a calibration gap yet.')).toBeTruthy();
+    expect(screen.queryByText(/Biggest gap/)).toBeNull();
   });
 });

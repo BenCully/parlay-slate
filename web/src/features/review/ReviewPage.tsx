@@ -11,8 +11,8 @@ import {
   reviewRuns,
   validateReviewLesson,
 } from '../../app/api';
+import { Badge, type BadgeTone } from '../../components/Badge';
 import { Button } from '../../components/Button';
-import { EmptyState } from '../../components/EmptyState';
 import { Skeleton } from '../../components/Skeleton';
 import { StateView } from '../../components/StateView';
 import { TabBar } from '../../components/TabBar';
@@ -20,10 +20,22 @@ import shell from '../../styles/ui.module.css';
 import { ResultsSwitch } from '../results/ResultsSwitch';
 import { sharedSearch } from '../results/search-params';
 import { LessonCard, type LessonPatch } from './LessonCard';
-import { WhatIfExplorer } from './WhatIfExplorer';
-import { ReviewRunFilters } from './ReviewRunFilters';
-import { recordTone, ResultPill } from './ResultPill';
+import { clearFilters, hasActiveReviewFilters, ReviewRunFilters } from './ReviewRunFilters';
 import styles from './review.module.css';
+import { tagLabel } from './tag-labels';
+import { WhatIfExplorer } from './WhatIfExplorer';
+
+/** Whole-run aggregate (REVIEW-08): a record word, never a leg result like Push/Pending. */
+function aggregateRecord(wins: number, losses: number): { label: string; tone: BadgeTone } {
+  if (wins === 0 && losses === 0) return { label: 'Not graded yet', tone: 'neutral' };
+  if (wins > losses) return { label: 'Ahead', tone: 'win' };
+  if (losses > wins) return { label: 'Behind', tone: 'loss' };
+  return { label: 'Even', tone: 'neutral' };
+}
+
+function titleCase(value: string) {
+  return value ? `${value.charAt(0).toUpperCase()}${value.slice(1)}` : value;
+}
 
 function apiSearch(params: URLSearchParams) {
   const next = sharedSearch(params, ['grade', 'tag']);
@@ -45,7 +57,7 @@ function playbookMarkdown(
 ) {
   const lines = ['# Playbook', ''];
   for (const status of PLAYBOOK_STATUS) {
-    lines.push(`## ${status[0]!.toUpperCase()}${status.slice(1)}`, '');
+    lines.push(`## ${titleCase(status)}`, '');
     const rows = lessons.filter((lesson) => lesson.status === status);
     if (!rows.length) {
       lines.push('None.', '');
@@ -57,7 +69,7 @@ function playbookMarkdown(
         '',
         lesson.body,
         '',
-        `Category: ${lesson.category}. Target: ${lesson.targetArea}.`,
+        `Category: ${titleCase(lesson.category)}. Target: ${lesson.targetArea}.`,
       );
       if (lesson.appliedRef) lines.push(`Applied: ${lesson.appliedRef}.`);
       lines.push('');
@@ -81,6 +93,16 @@ function reviewError(error: unknown) {
   return 'Review could not be loaded.';
 }
 
+/** REVIEW-10: the body matches the failure kind, not one copy for all three. */
+function reviewErrorBody(error: unknown) {
+  if (error instanceof ApiError && error.status === 503) return 'Review storage is off or unavailable on this server.';
+  if (error instanceof ApiError && error.status === 429)
+    return 'Wait a minute, then try again — outcome fetching is limited to one try per run a minute.';
+  if (error instanceof ApiError && (error.status === 0 || error.code === 'NETWORK'))
+    return 'Couldn’t reach the local server. Check it’s running, then try again.';
+  return 'Something went wrong while loading Review. Try again.';
+}
+
 export function ReviewPage() {
   const [params, setParams] = useSearchParams();
   const client = useQueryClient();
@@ -102,8 +124,8 @@ export function ReviewPage() {
   const rows = runs.data?.pages.flatMap((page) => page.runs) ?? [];
   const rescan = useMutation({
     mutationFn: () => importReview(),
-    onSuccess: async () => {
-      setActionNote('Rescan finished.');
+    onSuccess: async (result) => {
+      setActionNote(`Rescan finished — imported ${result.imported} run(s).`);
       await client.invalidateQueries({ queryKey: ['review'] });
       await client.invalidateQueries({ queryKey: ['analytics'] });
     },
@@ -161,7 +183,7 @@ export function ReviewPage() {
         Grade past runs against real results. Grading reads ESPN only; it never calls a book or a model.
       </p>
       <p className={styles.help}>
-        Shadow = gradeable legs that were not takes (leans, passes, dropped), graded as if bet.
+        Shadow: leans, passes and dropped legs, graded as if bet — kept separate from taken bets.
       </p>
       <TabBar
         label="Review views"
@@ -184,11 +206,21 @@ export function ReviewPage() {
           </h2>
           <ReviewRunFilters />
           <div className={styles.row}>
-            <Button variant="ghost" disabled={rescan.isPending} onClick={() => rescan.mutate()}>
-              Rescan
+            <Button
+              variant="ghost"
+              disabled={rescan.isPending}
+              aria-busy={rescan.isPending}
+              onClick={() => rescan.mutate()}
+            >
+              {rescan.isPending ? 'Rescanning…' : 'Re-import saved runs'}
             </Button>
-            <Button variant="ghost" disabled={pending.isPending} onClick={() => pending.mutate()}>
-              Fetch all pending
+            <Button
+              variant="ghost"
+              disabled={pending.isPending}
+              aria-busy={pending.isPending}
+              onClick={() => pending.mutate()}
+            >
+              {pending.isPending ? 'Fetching pending…' : 'Fetch pending results (last 7 days)'}
             </Button>
           </div>
           {actionNote ? <p role="status">{actionNote}</p> : null}
@@ -197,7 +229,7 @@ export function ReviewPage() {
             <StateView
               kind="error"
               title={reviewError(runs.error)}
-              body={<p>Start the server once to create the database, or try again.</p>}
+              body={<p>{reviewErrorBody(runs.error)}</p>}
               action={
                 <Button variant="ghost" onClick={() => void runs.refetch()}>
                   Try again
@@ -206,59 +238,111 @@ export function ReviewPage() {
             />
           ) : null}
           {runs.data && !rows.length ? (
-            <EmptyState title="No runs imported yet.">
-              <p>Run npm run review -- import or press Rescan.</p>
-              <Button variant="ghost" onClick={() => rescan.mutate()}>
-                Rescan
-              </Button>
-            </EmptyState>
+            hasActiveReviewFilters(params) ? (
+              <StateView
+                kind="empty"
+                title="No runs match these filters."
+                action={
+                  <Button onClick={() => setParams(clearFilters(params), { replace: true })}>Clear filters</Button>
+                }
+              />
+            ) : (
+              <StateView kind="empty" title="No runs imported yet.">
+                <p>Run npm run review -- import or press Re-import saved runs.</p>
+                <Button
+                  variant="ghost"
+                  disabled={rescan.isPending}
+                  aria-busy={rescan.isPending}
+                  onClick={() => rescan.mutate()}
+                >
+                  {rescan.isPending ? 'Rescanning…' : 'Re-import saved runs'}
+                </Button>
+              </StateView>
+            )
           ) : null}
           <div className={styles.stack}>
-            {rows.map((run) => (
-              <article key={run.runId} data-pane="" className={styles.catalogRow}>
-                <span>
-                  {run.slateDay ?? 'Saved run'} · {run.model ?? 'Model not recorded'}
-                </span>
-                <span>
-                  {gradeLabel(run.gradeState)} <ResultPill result={recordTone(run.wins, run.losses)} />
-                </span>
-                <span>Risk {run.riskLevel ?? 'Pre-risk'}</span>
-                <span>
-                  Picks {run.wins}-{run.losses}
-                </span>
-                <span>
-                  Shadow {run.shadowWins}-{run.shadowLosses}
-                </span>
-                {run.pending > 0 ? <span>{run.pending} pending</span> : null}
-                <span>
-                  {run.netUnits >= 0 ? '+' : ''}
-                  {run.netUnits.toFixed(1)}u
-                </span>
-                <span>
-                  parlays {run.parlayWins}-{run.parlayLosses}
-                </span>
-                <Link to={`/review/runs/${run.runId}`}>Open review</Link>
-              </article>
-            ))}
+            {rows.map((run) => {
+              const day = run.slateDay ?? 'Saved run';
+              const model =
+                run.model === 'jev'
+                  ? 'Jev'
+                  : run.model === 'tail-jev'
+                    ? 'Tail-Jev'
+                    : (run.model ?? 'Model not recorded');
+              const grade = gradeLabel(run.gradeState);
+              const record = aggregateRecord(run.wins, run.losses);
+              const topTag = run.topTags?.[0];
+              return (
+                <article key={run.runId} data-pane="" className={styles.catalogRow}>
+                  <Link to={`/review/runs/${run.runId}`} aria-label={`Open review: ${day} ${model}, ${grade}`}>
+                    {day} · {model}
+                  </Link>
+                  <span>
+                    {grade}{' '}
+                    <Badge tone={record.tone} size="sm">
+                      {record.label}
+                    </Badge>
+                  </span>
+                  {run.sports?.length ? <span>{run.sports.join(', ')}</span> : null}
+                  {topTag ? (
+                    <Badge tone="neutral" size="sm">
+                      {tagLabel(topTag)}
+                    </Badge>
+                  ) : null}
+                  <span>{run.riskLevel == null ? 'Risk: not recorded' : `Risk ${run.riskLevel}`}</span>
+                  <span>
+                    Taken {run.wins}W–{run.losses}L
+                  </span>
+                  <span>
+                    Shadow {run.shadowWins}-{run.shadowLosses}
+                  </span>
+                  <span>
+                    Parlays {run.parlayWins}W–{run.parlayLosses}L
+                  </span>
+                  <span>
+                    {run.netUnits >= 0 ? '+' : ''}
+                    {run.netUnits.toFixed(1)} units
+                  </span>
+                  {run.pending > 0 ? <span>{run.pending} pending</span> : null}
+                  {run.unmatched > 0 ? <span>{run.unmatched} need a match</span> : null}
+                </article>
+              );
+            })}
           </div>
-          {runs.hasNextPage ? (
-            <Button variant="ghost" disabled={runs.isFetchingNextPage} onClick={() => void runs.fetchNextPage()}>
-              Load more
-            </Button>
+          {rows.length ? (
+            <div className={styles.row}>
+              <span>Showing {rows.length} run(s)</span>
+              {runs.hasNextPage ? (
+                <Button variant="ghost" disabled={runs.isFetchingNextPage} onClick={() => void runs.fetchNextPage()}>
+                  Load more
+                </Button>
+              ) : null}
+            </div>
           ) : null}
         </section>
       ) : (
         <section aria-labelledby="playbook-title">
-          <h2 id="playbook-title" className={shell.sectionTitle}>
-            Playbook
-          </h2>
+          <div className={styles.row}>
+            <h2 id="playbook-title" className={shell.sectionTitle}>
+              Playbook
+            </h2>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                void exportPlaybook();
+              }}
+            >
+              Export playbook
+            </Button>
+          </div>
+          {exportNote ? <p role="status">{exportNote}</p> : null}
           {actionNote ? <p role="status">{actionNote}</p> : null}
           {lessons.isPending ? <Skeleton variant="list" label="Loading lessons." /> : null}
           {lessons.isError ? (
             <StateView
               kind="error"
-              heading="p"
               title="Lessons could not be loaded."
+              body={<p>{reviewErrorBody(lessons.error)}</p>}
               action={
                 <Button variant="ghost" onClick={() => void lessons.refetch()}>
                   Try again
@@ -273,25 +357,17 @@ export function ReviewPage() {
                 lesson={lesson}
                 onValidate={(id, holdoutDate) => validate.mutate({ id, holdoutDate })}
                 onPatch={(id, patch) => patchLesson.mutate({ id, patch })}
-                patchBusy={patchLesson.isPending}
+                patchBusy={patchLesson.isPending && patchLesson.variables?.id === lesson.lessonId}
+                validateBusy={validate.isPending && validate.variables?.id === lesson.lessonId}
               />
             ))}
           </div>
           {lessons.data && !lessons.data.lessons.length ? (
-            <EmptyState title="No lessons yet.">
+            <StateView kind="empty" title="No lessons yet.">
               <p>Track a tag from a run review.</p>
-            </EmptyState>
+            </StateView>
           ) : null}
           <WhatIfExplorer />
-          <Button
-            variant="ghost"
-            onClick={() => {
-              void exportPlaybook();
-            }}
-          >
-            Export playbook
-          </Button>
-          {exportNote ? <p>{exportNote}</p> : null}
         </section>
       )}
     </section>

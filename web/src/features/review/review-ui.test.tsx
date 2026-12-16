@@ -2,16 +2,16 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ReviewRunDto } from '../../../../shared/review-contracts.js';
+import { ResultBadge } from '../../components/Badge';
 import { MotionProvider } from '../../motion/preferences';
 import { LessonCard } from './LessonCard';
 import { OutcomeDialog } from './OutcomeDialog';
 import { PostmortemPanel } from './PostmortemPanel';
-import { ResultPill } from './ResultPill';
 import { ReviewRunFilters } from './ReviewRunFilters';
 import { WhatIfExplorer } from './WhatIfExplorer';
-import type { ReviewRunDto } from '../../../../shared/review-contracts.js';
 
 const reviewWhatIf = vi.hoisted(() => vi.fn());
 
@@ -62,7 +62,7 @@ function critiqueFixture(): ReviewRunDto['critiques'][number] {
 
 describe('Review controls', () => {
   it('prints the result, not only a color', () => {
-    render(<ResultPill result="loss" />);
+    render(<ResultBadge result="loss" />);
     expect(screen.getByText('Loss')).toBeTruthy();
     expect(screen.getByText('✕')).toBeTruthy();
   });
@@ -137,6 +137,95 @@ describe('Review controls', () => {
     expect(document.getElementById(labelledBy!)?.textContent).toBe('Set result for Coastal Ravens');
   });
 
+  it('preselects nothing and disables Save when there is no automatic result', async () => {
+    const user = userEvent.setup();
+    HTMLDialogElement.prototype.showModal = function showModal() {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function close() {
+      this.open = false;
+    };
+    render(
+      <MotionProvider>
+        <OutcomeDialog
+          open
+          team="Coastal Ravens"
+          autoResult={null}
+          onClose={() => undefined}
+          onSave={() => undefined}
+          onReset={() => undefined}
+        />
+      </MotionProvider>,
+    );
+    expect(screen.getAllByRole('radio').every((radio) => !(radio as HTMLInputElement).checked)).toBe(true);
+    expect((screen.getByRole('button', { name: 'Save result' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Reset to automatic' })).toBeNull();
+    await user.click(screen.getByRole('radio', { name: 'Win' }));
+    expect((screen.getByRole('button', { name: 'Save result' }) as HTMLButtonElement).disabled).toBe(false);
+    await user.click(screen.getByRole('button', { name: 'Save result' }));
+    expect(screen.getByText('A note is required.')).toBeTruthy();
+  });
+
+  it('moves from the focused radio with arrow keys when nothing is preselected', async () => {
+    const user = userEvent.setup();
+    HTMLDialogElement.prototype.showModal = function showModal() {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function close() {
+      this.open = false;
+    };
+    render(
+      <MotionProvider>
+        <OutcomeDialog
+          open
+          team="Coastal Ravens"
+          autoResult={null}
+          onClose={() => undefined}
+          onSave={() => undefined}
+        />
+      </MotionProvider>,
+    );
+    const win = screen.getByRole('radio', { name: 'Win' }) as HTMLInputElement;
+    win.focus();
+    await user.keyboard('{ArrowRight}');
+    expect((screen.getByRole('radio', { name: 'Loss' }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole('button', { name: 'Save result' }) as HTMLButtonElement).disabled).toBe(false);
+    await user.keyboard('{ArrowRight}');
+    expect((screen.getByRole('radio', { name: 'Push' }) as HTMLInputElement).checked).toBe(true);
+    // Wrap past the last choice back to Win, and before the first to Void.
+    screen.getByRole('radio', { name: 'Void' }).focus();
+    await user.keyboard('{ArrowRight}');
+    expect(win.checked).toBe(true);
+    win.focus();
+    await user.keyboard('{ArrowLeft}');
+    expect((screen.getByRole('radio', { name: 'Void' }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('shows the leg summary subline and a save error alert', async () => {
+    HTMLDialogElement.prototype.showModal = function showModal() {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function close() {
+      this.open = false;
+    };
+    render(
+      <MotionProvider>
+        <OutcomeDialog
+          open
+          team="Coastal Ravens"
+          summary="Jayden Star — 10.5 · prop · Coastal Ravens vs Harbor Kings · -115"
+          autoResult="loss"
+          error="Result not saved — Boom. Try again."
+          onClose={() => undefined}
+          onSave={() => undefined}
+        />
+      </MotionProvider>,
+    );
+    expect(screen.getByText('Jayden Star — 10.5 · prop · Coastal Ravens vs Harbor Kings · -115')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toBe('Result not saved — Boom. Try again.');
+    expect((screen.getByRole('radio', { name: 'Loss' }) as HTMLInputElement).checked).toBe(true);
+  });
+
   it('locks gate suggestions', () => {
     render(
       <MotionProvider>
@@ -150,10 +239,10 @@ describe('Review controls', () => {
         />
       </MotionProvider>,
     );
-    expect(screen.getByText(/Gate changes need Ben and are never applied from here/)).toBeTruthy();
+    expect(screen.getByText('Locked: gate changes are never applied from a critique.')).toBeTruthy();
   });
 
-  it('disables Jev and Tail-Jev while a critique is running', () => {
+  it('disables Jev and Tail-Jev as not configured', () => {
     render(
       <MotionProvider>
         <PostmortemPanel
@@ -166,13 +255,11 @@ describe('Review controls', () => {
         />
       </MotionProvider>,
     );
-    const jev = screen.getByRole('button', { name: 'Jev · Uses tokens' });
-    const tail = screen.getByRole('button', { name: 'Tail-Jev · Uses tokens' });
+    const jev = screen.getByRole('button', { name: 'Jev · Not configured' });
+    const tail = screen.getByRole('button', { name: 'Tail-Jev · Not configured' });
     expect((jev as HTMLButtonElement).disabled).toBe(true);
     expect((tail as HTMLButtonElement).disabled).toBe(true);
-    expect(jev.getAttribute('aria-busy')).toBe('true');
-    expect(tail.getAttribute('aria-busy')).toBe('true');
-    expect(screen.getByText('Template critique is free. Jev and Tail-Jev critiques use tokens.')).toBeTruthy();
+    expect(screen.getByText('Template critique is free.')).toBeTruthy();
   });
 
   it('saves a postmortem rating and notes through the callback', async () => {
@@ -200,7 +287,7 @@ describe('Review controls', () => {
     });
   });
 
-  it('disables Mark validated until the what-if passes', () => {
+  it('disables Validate with holdout until the what-if passes', () => {
     render(
       <LessonCard
         lesson={{
@@ -213,11 +300,11 @@ describe('Review controls', () => {
         }}
       />,
     );
-    expect((screen.getByRole('button', { name: 'Mark validated' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Validate with holdout' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText(/at least 20 legs/)).toBeTruthy();
   });
 
-  it('disables Mark validated without a holdout date and shows the hint', () => {
+  it('disables Validate with holdout without a holdout date and shows the hint', () => {
     render(
       <LessonCard
         lesson={{
@@ -231,9 +318,9 @@ describe('Review controls', () => {
         }}
       />,
     );
-    const button = screen.getByRole('button', { name: 'Mark validated' });
+    const button = screen.getByRole('button', { name: 'Validate with holdout' });
     expect((button as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText('Enter a holdout date to validate.')).toBeTruthy();
+    expect(screen.getByText('Pick a holdout date, then press Validate with holdout.')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Holdout date for Skip heavy favorites'), {
       target: { value: '2026-01-15' },
     });
@@ -286,12 +373,12 @@ describe('Review controls', () => {
     expect(screen.getByText(/Scope: sport: Football · market: moneyline/)).toBeTruthy();
     expect(screen.getByText('Evidence: 42')).toBeTruthy();
     expect(screen.getByText(/Validation: Before 50% → after 60%/)).toBeTruthy();
-    expect(screen.getByText(/holdout helped · 25 affected, 12 decided/)).toBeTruthy();
-    expect(screen.getByText('Applied: commit abc')).toBeTruthy();
-    expect(screen.getByText('Origin: human')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }).getAttribute('href')).toBe(
-      '/review/runs/run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-    );
+    expect(screen.getByText(/held up on later games · 25 changed, 12 with a result/)).toBeTruthy();
+    expect(screen.getByText('Applied in: commit abc')).toBeTruthy();
+    expect(screen.getByText('Added by you')).toBeTruthy();
+    const runLink = screen.getByRole('link', { name: 'Review run …aaaaaa' });
+    expect(runLink.getAttribute('href')).toBe('/review/runs/run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+    expect(runLink.getAttribute('title')).toBe('run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
   });
 
   it('patches a lesson status and carries the applied reference', async () => {
@@ -314,7 +401,7 @@ describe('Review controls', () => {
       </MemoryRouter>,
     );
     await user.selectOptions(screen.getByLabelText('Status'), 'applied');
-    await user.type(screen.getByLabelText('Applied reference'), 'PR 12');
+    await user.type(screen.getByLabelText('Where it was applied (PR, commit, or note)'), 'PR 12');
     await user.click(screen.getByRole('button', { name: 'Save status' }));
     expect(onPatch).toHaveBeenCalledWith('les_aaaaaaaaaaaaaaaa', {
       status: 'applied',
@@ -343,6 +430,8 @@ describe('Review controls', () => {
         </Routes>
       </MemoryRouter>,
     );
+    expect(screen.getByText('All grades')).toBeTruthy();
+    expect(screen.queryByText('Needs attention')).toBeNull();
     await user.selectOptions(screen.getByLabelText('Model'), 'jev');
     await user.selectOptions(screen.getByLabelText('Sport'), 'hockey');
     expect(screen.getByText(/model=jev/)).toBeTruthy();
@@ -390,16 +479,16 @@ describe('WhatIfExplorer', () => {
     const user = userEvent.setup();
     renderWhatIf();
     expect(screen.getByLabelText('Sport')).toBeTruthy();
-    expect(screen.getByLabelText('Implied min')).toBeTruthy();
+    expect(screen.getByLabelText('Implied chance min (0–1)')).toBeTruthy();
     await user.selectOptions(screen.getByLabelText('Rule'), 'min-confidence');
     expect(screen.queryByLabelText('Sport')).toBeNull();
-    expect(screen.getByLabelText('Minimum confidence')).toBeTruthy();
+    expect(screen.getByLabelText('Minimum confidence (0–1)')).toBeTruthy();
     await user.selectOptions(screen.getByLabelText('Rule'), 'max-legs');
     expect(screen.getByLabelText('Maximum legs')).toBeTruthy();
     await user.selectOptions(screen.getByLabelText('Rule'), 'exclude-high-vig');
-    expect(screen.getByLabelText('Hold minimum')).toBeTruthy();
+    expect(screen.getByLabelText('Minimum book hold (vig), e.g. 0.05')).toBeTruthy();
     await user.selectOptions(screen.getByLabelText('Rule'), 'require-fresh-price');
-    expect(screen.getByLabelText('Max quote age hours')).toBeTruthy();
+    expect(screen.getByLabelText('Max quote age (hours)')).toBeTruthy();
   });
 
   it('runs the rule and renders before and after', async () => {
@@ -428,12 +517,14 @@ describe('WhatIfExplorer', () => {
     });
     renderWhatIf();
     await user.click(screen.getByRole('button', { name: 'Run what-if' }));
-    expect(await screen.findByText('Simulation only — past legs re-scored; gates unchanged.')).toBeTruthy();
+    expect(
+      await screen.findByText('Simulation only — past legs are re-scored; recorded gates never change.'),
+    ).toBeTruthy();
     expect(reviewWhatIf).toHaveBeenCalledWith({ rule: { type: 'exclude-slice' } });
     expect(screen.getByText('55%')).toBeTruthy();
     expect(screen.getByText('11-9')).toBeTruthy();
     expect(screen.getByText(/3 affected/)).toBeTruthy();
     expect(screen.getByText(/Parlays before 1-2 · after 2-1/)).toBeTruthy();
-    expect(screen.getByText(/holdout helped/)).toBeTruthy();
+    expect(screen.getByText(/held up on later games/)).toBeTruthy();
   });
 });

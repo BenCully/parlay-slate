@@ -4,17 +4,20 @@ import { Badge, type BadgeTone } from '../../components/Badge';
 import { CopyButton } from '../../components/CopyButton';
 import {
   actionClass,
-  displayActionLabel,
+  badgeActionLabel,
+  badgeCheckScore,
   displayTimeZone,
+  isSpreadFlip,
   kickoffText,
   marketLine,
   printedAction,
   rowTitle,
+  SPREAD_FLIP_TEXT,
   savedClock,
 } from '../format';
 import { CrestMark } from './Crest';
 import { resolveCrest, useCrestVersion } from './crests';
-import { Meter, clamp01, percentText, twoDecimalText } from './meters';
+import { clamp01, Meter, percentText, twoDecimalText } from './meters';
 import styles from './slate.module.css';
 
 const TONE: Record<string, BadgeTone> = { take: 'take', lean: 'lean', pass: 'pass', call: 'call' };
@@ -47,9 +50,12 @@ export function DecisionTitle({
 /** The badge, the price, the book, and the copy action sit in the dialog head, under the title. */
 export function DecisionHeadMeta({ row }: { row: StructuredRow }) {
   const tone = TONE[actionClass(row.action)] ?? 'pass';
+  const checkBadge = badgeCheckScore(row);
+  const checkSuffix = checkBadge ? ` — check score ${checkBadge.value} of ${checkBadge.bar} needed` : null;
   return (
     <div className={styles.headMeta}>
-      <Badge tone={tone}>{displayActionLabel(row, { detail: true })}</Badge>
+      <Badge tone={tone}>{badgeActionLabel(row, { detail: true })}</Badge>
+      {checkSuffix ? <span className="sr">{checkSuffix}</span> : null}
       {row.priceText ? <span>{row.priceText}</span> : null}
       {row.book ? <span>{row.book}</span> : null}
       <CopyButton text={row.slip} label="Copy slip" />
@@ -70,7 +76,8 @@ function LegacyDetail({ row }: { row: Extract<RowDto, { legacy: true }> }) {
   return (
     <>
       <p>
-        <Badge>Stored</Badge> Stored legacy text. These cells were not turned into prices, confidence, or event ids.
+        <Badge>Older save</Badge> This run was saved in the older format, so this row shows its original text. Prices
+        and scores weren't recorded for it.
       </p>
       <dl className={styles.facts}>
         {cells.map((cell) => (
@@ -110,26 +117,61 @@ function titleCrests(row: RowDto, league: string, sport: string) {
 
 function StructuredDetail({ row, league, sport }: { row: StructuredRow; league: string; sport: string }) {
   useCrestVersion();
+  const checkValue = row.chosenProbability ?? row.confidence;
+  const checkBar = row.gates?.verifyMin ?? null;
+  const verdictText =
+    row.verdict === 'supported'
+      ? 'Supported — the evidence backs this pick'
+      : row.verdict === 'contradicted'
+        ? 'Contradicted — the evidence does not back this pick'
+        : row.verdict === 'unsupported'
+          ? 'Unsupported — the evidence does not back this pick'
+          : 'Not recorded';
+  const flip = isSpreadFlip(row);
   return (
     <div className={styles.detailFade}>
       <GateVisualizer row={row} />
       <dl className={styles.facts}>
         <div>
-          <dt>Verdict</dt>
-          <dd>{row.verdict ?? 'Not recorded'}</dd>
-        </div>
-        <div>
-          <dt>Confidence in the verdict</dt>
+          <dt>Slip</dt>
           <dd>
-            {row.confidence == null ? 'Not recorded' : row.confidence.toFixed(2)}. This is confidence in the verdict,
-            not a win probability.
+            <span className={styles.wrap}>{row.slip || 'Not recorded'}</span>
           </dd>
         </div>
         <div>
-          <dt>Market implied probability</dt>
+          <dt>Comment</dt>
+          <dd>{row.comment || 'Not recorded'}</dd>
+        </div>
+        <div>
+          <dt>Why</dt>
           <dd>
-            {row.implied == null ? 'Not recorded' : `${(row.implied * 100).toFixed(1)}%`}. Separate from verification
-            confidence. Posted price, vig included.
+            {row.eligibility || 'Not recorded'}
+            {flip ? (
+              <>
+                {' '}
+                <span>{SPREAD_FLIP_TEXT}</span>
+              </>
+            ) : null}
+          </dd>
+        </div>
+        <div>
+          <dt>Model's check</dt>
+          <dd>{verdictText}</dd>
+        </div>
+        <div>
+          <dt>Check score</dt>
+          <dd>
+            {checkValue == null
+              ? 'Not recorded'
+              : `${checkValue.toFixed(2)}${checkBar != null ? ` (bar: ${checkBar.toFixed(2)})` : ''}. This scores the model's verdict, not the chance of winning.`}
+          </dd>
+        </div>
+        <div>
+          <dt>Price chance</dt>
+          <dd>
+            {row.implied == null
+              ? 'Not recorded'
+              : `${(row.implied * 100).toFixed(1)}% — from the posted price, including the book's margin.`}
           </dd>
         </div>
         <div>
@@ -153,26 +195,8 @@ function StructuredDetail({ row, league, sport }: { row: StructuredRow; league: 
           <dd>{kickoffText(row)}</dd>
         </div>
         <div>
-          <dt>Eligibility</dt>
-          <dd>{row.eligibility || 'Not recorded'}</dd>
-        </div>
-        <div>
           <dt>Market</dt>
           <dd>{marketLine(row)}</dd>
-        </div>
-        <div>
-          <dt>Slip</dt>
-          <dd>
-            <span className={styles.wrap}>{row.slip || 'Not recorded'}</span>
-          </dd>
-        </div>
-        <div>
-          <dt>Rerank relevance</dt>
-          <dd>{row.relevance == null ? 'Not recorded' : row.relevance.toFixed(2)}</dd>
-        </div>
-        <div>
-          <dt>Comment</dt>
-          <dd>{row.comment || 'Not recorded'}</dd>
         </div>
       </dl>
       <Provenance row={row} />
@@ -198,7 +222,7 @@ function GateVisualizer({ row }: { row: StructuredRow }) {
     meters.push(
       <Meter
         key="implied"
-        label="Implied"
+        label="Price chance"
         value={row.implied}
         gate={row.market === 'moneyline' ? (gates?.favoriteMin ?? null) : null}
         format={percentText}
@@ -209,7 +233,7 @@ function GateVisualizer({ row }: { row: StructuredRow }) {
     meters.push(
       <Meter
         key="relevance"
-        label="Relevance"
+        label="Rank score"
         value={row.relevance}
         gate={gates?.rerankMin ?? null}
         format={twoDecimalText}
@@ -220,7 +244,7 @@ function GateVisualizer({ row }: { row: StructuredRow }) {
   const verify = row.chosenProbability ?? row.confidence;
   if (verify != null) {
     meters.push(
-      <Meter key="verify" label="Verify" value={verify} gate={gates?.verifyMin ?? null} format={twoDecimalText} />,
+      <Meter key="verify" label="Check" value={verify} gate={gates?.verifyMin ?? null} format={twoDecimalText} />,
     );
   }
   if (!meters.length) return null;
@@ -288,27 +312,32 @@ function Provenance({ row }: { row: StructuredRow }) {
           <span className={styles.provLabel}>Provider</span> {providerParts.join(' · ')}
         </p>
       ) : null}
-      {providerConfidence != null ? (
-        <p className={styles.provLine}>
-          <span
-            className={styles.provChip}
-          >{`Provider confidence ${providerConfidence.toFixed(2)} — not the verify gate`}</span>
-        </p>
-      ) : null}
       {row.evidenceObservedAt ? (
         <p className={styles.provLine}>{`Brief as of ${savedClock(row.evidenceObservedAt, zone)}`}</p>
       ) : null}
       {row.evidenceCutoff ? (
         <p className={styles.provLine}>{`Evidence cutoff ${savedClock(row.evidenceCutoff, zone)}`}</p>
       ) : null}
-      {row.evidenceHash ? (
-        <p className={`${styles.provLine} ${styles.hashLine}`}>
-          <span className={styles.provLabel}>Evidence hash</span>
-          <span className={styles.hashText}>{row.evidenceHash.slice(0, 12)}</span>
-          <CopyButton text={row.evidenceHash} label="Copy evidence hash" />
-        </p>
-      ) : null}
       {row.quoteAt ? <p className={styles.provLine}>{`Quote ${quoteParts.join(' · ')}`}</p> : null}
+      {providerConfidence != null || row.evidenceHash ? (
+        <details className={styles.technicalDetails}>
+          <summary>Technical details</summary>
+          {providerConfidence != null ? (
+            <p className={styles.provLine}>
+              <span
+                className={styles.provChip}
+              >{`Provider confidence ${providerConfidence.toFixed(2)} — not the verify gate`}</span>
+            </p>
+          ) : null}
+          {row.evidenceHash ? (
+            <p className={`${styles.provLine} ${styles.hashLine}`}>
+              <span className={styles.provLabel}>For debugging: evidence fingerprint</span>
+              <span className={styles.hashText}>{row.evidenceHash.slice(0, 12)}</span>
+              <CopyButton text={row.evidenceHash} label="Copy evidence hash" />
+            </p>
+          ) : null}
+        </details>
+      ) : null}
       <AlternativesTable alternatives={alternatives} />
     </section>
   );
@@ -332,11 +361,13 @@ function AlternativesTable({ alternatives }: { alternatives: NonNullable<Structu
   const bestIndexes = new Set(bestBySide.values());
   return (
     <table className={styles.altTable}>
+      <caption>Other books quoting this pick</caption>
       <thead>
         <tr>
           <th scope="col">Book</th>
           <th scope="col">Price</th>
           <th scope="col">Line</th>
+          <th scope="col">Side</th>
         </tr>
       </thead>
       <tbody>
@@ -355,6 +386,7 @@ function AlternativesTable({ alternatives }: { alternatives: NonNullable<Structu
               </td>
               <td>{best ? <strong>{americanText(alt.americanPrice)}</strong> : americanText(alt.americanPrice)}</td>
               <td>{alt.point ?? '—'}</td>
+              <td>{alt.side}</td>
             </tr>
           );
         })}

@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { Value } from '@sinclair/typebox/value';
-import { createApp } from '../../server/app.js';
 import { resolveDataPaths } from '../../core/paths.js';
-import { openReview } from '../../review/import.js';
 import { refreshRun } from '../../review/analytics/facts.js';
+import { openReview } from '../../review/import.js';
+import { createApp } from '../../server/app.js';
 import {
   AnalyticsFiltersSchema,
   AnalyticsOverviewSchema,
@@ -81,16 +81,19 @@ test('analytics overview honors the etag and rejects a bad sport or query', asyn
     assert.equal(csv.status, 200);
     assert.doesNotMatch(sheet, /https?:\/\//);
     assert.doesNotMatch(sheet, /apiKey=/);
-    const gate = await fetch(`${base}/api/v1/analytics/gate-lens?from=2026-01-01&to=2026-12-31`, {
-      headers,
-    });
+    const gate = await fetch(`${base}/api/v1/analytics/gate-lens?from=2026-01-01&to=2026-12-31`, { headers });
     const lens = (await gate.json()) as {
       banner: string;
+      recordedGates: number[];
       flipTakes: { key: string };
       actions: unknown[];
     };
     assert.equal(gate.status, 200);
-    assert.equal(lens.banner, 'Simulation only. No verify gates recorded in these runs.');
+    assert.equal(
+      lens.banner,
+      'Simulation only. No verify gates were recorded in these runs, so cutoffs below are illustrative only.',
+    );
+    assert.deepEqual(lens.recordedGates, []);
     assert.equal(lens.flipTakes.key, 'spread-flip');
     const filtered = await fetch(`${base}/api/v1/analytics/overview?from=2026-01-01&to=2026-12-31&risk=pre-risk`, {
       headers,

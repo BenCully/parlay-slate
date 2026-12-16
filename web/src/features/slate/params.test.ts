@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { SlateDto } from '../../../../shared/contracts.js';
-import { cleanedParams, paramsForSport, resolveSelection, setParam, smartSelection } from './params';
+import {
+  cleanedParams,
+  leagueTakeTicketCounts,
+  paramsForSport,
+  resolveSelection,
+  setParam,
+  smartSelection,
+  sportTakeTicketCounts,
+  takeTicketSuffix,
+} from './params';
 import { nextSearch } from './use-slate-params';
 
 const sports = [
@@ -202,6 +211,32 @@ describe('slate url params', () => {
     const exact = cleanedParams(new URLSearchParams(`propMarket=${'x'.repeat(40)}`), sports);
     expect(exact.changed).toBe(false);
     expect(exact.next.get('propMarket')).toBe('x'.repeat(40));
+  });
+
+  it('counts structured takes and tickets per league and sport, ignoring legacy rows', () => {
+    const league = leagueBoard('Football', 'NFL', {
+      rows: [structuredRow('take'), structuredRow('take'), structuredRow('pass'), legacyRow()],
+      tickets: [{}, {}],
+    }).leagues[0];
+    expect(leagueTakeTicketCounts(league)).toEqual({ takes: 2, tickets: 2 });
+    expect(leagueTakeTicketCounts(undefined)).toEqual({ takes: 0, tickets: 0 });
+
+    const sport = {
+      label: 'Soccer',
+      leagues: [
+        leagueBoard('Soccer', 'Premier League', { rows: [structuredRow('take')], tickets: [{}] }).leagues[0],
+        leagueBoard('Soccer', 'La Liga', { rows: [structuredRow('lean')] }).leagues[0],
+      ],
+    } as unknown as SlateDto['sports'][number];
+    expect(sportTakeTicketCounts(sport)).toEqual({ takes: 1, tickets: 1 });
+    expect(sportTakeTicketCounts(undefined)).toEqual({ takes: 0, tickets: 0 });
+  });
+
+  it('suffixes tab labels with the take and ticket counts that are present', () => {
+    expect(takeTicketSuffix({ takes: 0, tickets: 0 })).toBe('');
+    expect(takeTicketSuffix({ takes: 1, tickets: 0 })).toBe(' · 1 take');
+    expect(takeTicketSuffix({ takes: 0, tickets: 2 })).toBe(' · 2 tickets');
+    expect(takeTicketSuffix({ takes: 2, tickets: 1 })).toBe(' · 2 takes · 1 ticket');
   });
 });
 

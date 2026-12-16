@@ -1,8 +1,41 @@
 import { useEffect, useState } from 'react';
+import type { ReviewRunDto } from '../../../../shared/review-contracts.js';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
-import type { ReviewRunDto } from '../../../../shared/review-contracts.js';
 import styles from './review.module.css';
+import {
+  JEV_NOT_CONFIGURED,
+  TAIL_JEV_NOT_CONFIGURED,
+  tagLabel,
+  tagSeverityLabel,
+  varianceLabelText,
+} from './tag-labels';
+
+/**
+ * Panel-side guard for the `message` prop: if the page hands us the raw
+ * PROVIDER_NOT_CONFIGURED server text, swap it for the plain sentence so
+ * raw server error text for that code is never rendered here.
+ */
+function panelMessageText(message: string): string {
+  if (message.includes('AUTOJEV') || message.includes('Autojev does not return')) {
+    return TAIL_JEV_NOT_CONFIGURED;
+  }
+  if (
+    message.includes('PROVIDER_NOT_CONFIGURED') ||
+    message.includes('TYPESAFE_API_KEY') ||
+    message.includes('jev-recipes') ||
+    message.includes('critique is not configured')
+  ) {
+    return JEV_NOT_CONFIGURED;
+  }
+  return message;
+}
+
+/** Older stored template summaries read "Layer A flagged N pattern(s)." */
+function summaryText(summary: string): string {
+  const match = /^Layer A flagged (\d+) pattern\(s\)\.$/.exec(summary.trim());
+  return match ? `${match[1]} pattern(s) flagged in this run.` : summary;
+}
 
 export type PostmortemPatch = { humanNotes?: string; humanRating?: number };
 
@@ -10,7 +43,7 @@ export function PostmortemPanel({
   layerA,
   critiques,
   busy,
-  message,
+  message = '',
   onGenerate,
   onTrack,
   onSaveReview,
@@ -19,7 +52,7 @@ export function PostmortemPanel({
   layerA: ReviewRunDto['layerA'];
   critiques: ReviewRunDto['critiques'];
   busy: boolean;
-  message: string;
+  message?: string;
   onGenerate: (provider: 'template' | 'jev' | 'tail-jev') => void;
   onTrack: (title: string, body: string, category: string) => void;
   onSaveReview?: (id: string, patch: PostmortemPatch) => void;
@@ -33,23 +66,28 @@ export function PostmortemPanel({
     setNotes(latest?.humanNotes ?? '');
   }, [latest?.postmortemId, latest?.humanRating, latest?.humanNotes]);
   return (
-    <section aria-labelledby="postmortem-title" className={styles.card}>
+    <section aria-labelledby="postmortem-title" className={styles.card} data-pane="">
       <h2 id="postmortem-title">What the numbers say</h2>
       <ul>
-        {(layerA?.tags ?? []).map((tag) => (
-          <li key={tag.tag}>
-            <Badge tone={tag.severity === 'critical' ? 'call' : 'neutral'}>{tag.severity}</Badge>
-            <strong> {tag.label}</strong>
-            <p>{tag.evidence}</p>
-            <Button
-              variant="ghost"
-              className={styles.tap}
-              onClick={() => onTrack(tag.label, tag.evidence, tag.tag === 'gate_cost' ? 'gate-proposal' : 'other')}
-            >
-              Track as lesson
-            </Button>
-          </li>
-        ))}
+        {(layerA?.tags ?? []).map((tag) => {
+          const severityLabel = tagSeverityLabel(tag.severity);
+          return (
+            <li key={tag.tag}>
+              {severityLabel ? (
+                <Badge tone={tag.severity === 'critical' ? 'call' : 'neutral'}>{severityLabel}</Badge>
+              ) : null}
+              <strong> {tag.label}</strong>
+              <p>{tag.evidence}</p>
+              <Button
+                variant="ghost"
+                className={styles.tap}
+                onClick={() => onTrack(tag.label, tag.evidence, tag.tag === 'gate_cost' ? 'gate-proposal' : 'other')}
+              >
+                Track as lesson
+              </Button>
+            </li>
+          );
+        })}
       </ul>
       {!layerA?.tags.length ? <p>No diagnostic tags yet.</p> : null}
       <h3>How it could have been better</h3>
@@ -57,55 +95,53 @@ export function PostmortemPanel({
         <Button className={styles.tap} disabled={busy} aria-busy={busy} onClick={() => onGenerate('template')}>
           Generate critique
         </Button>
-        <Button
-          variant="ghost"
-          className={styles.tap}
-          disabled={busy}
-          aria-busy={busy}
-          onClick={() => onGenerate('jev')}
-        >
-          Jev · Uses tokens
+        <Button variant="ghost" className={styles.tap} disabled onClick={() => onGenerate('jev')}>
+          Jev · Not configured
         </Button>
-        <Button
-          variant="ghost"
-          className={styles.tap}
-          disabled={busy}
-          aria-busy={busy}
-          onClick={() => onGenerate('tail-jev')}
-        >
-          Tail-Jev · Uses tokens
+        <Button variant="ghost" className={styles.tap} disabled onClick={() => onGenerate('tail-jev')}>
+          Tail-Jev · Not configured
         </Button>
       </div>
-      {message && !message.startsWith('Settled') ? <p className={styles.live}>{message}</p> : null}
+      {message && !message.startsWith('Settled') ? (
+        <p className={styles.live} role="status">
+          {panelMessageText(message)}
+        </p>
+      ) : null}
       {latest?.critique ? (
         <div>
-          <p>{latest.critique.summary}</p>
+          <p>{summaryText(latest.critique.summary)}</p>
           <p>
-            <Badge>AI opinion — check against the numbers above.</Badge> {latest.critique.variance_vs_process}
+            <Badge>
+              {latest.provider === 'jev' || latest.provider === 'tail-jev'
+                ? 'AI-generated — check against the numbers above.'
+                : 'Template-generated from the numbers above.'}
+            </Badge>{' '}
+            {varianceLabelText(latest.critique.variance_vs_process)}
           </p>
           <ul>
-            {latest.critique.concrete_adjustments.map((item) => (
-              <li key={item.title}>
-                <strong>{item.title}</strong>
-                <p>{item.detail}</p>
-                {item.target_area === 'gates' ? (
-                  <p className={styles.lock}>
-                    <span aria-hidden="true">Lock</span> Gate changes need Ben and are never applied from here.
-                  </p>
-                ) : (
-                  <Button variant="ghost" onClick={() => onTrack(item.title, item.detail, 'other')}>
-                    Track as lesson
-                  </Button>
-                )}
-              </li>
-            ))}
+            {latest.critique.concrete_adjustments.map((item) => {
+              const titleLabel = tagLabel(item.title);
+              return (
+                <li key={item.title}>
+                  <strong>{titleLabel}</strong>
+                  <p>{item.detail}</p>
+                  {item.target_area === 'gates' ? (
+                    <p className={styles.lock}>Locked: gate changes are never applied from a critique.</p>
+                  ) : (
+                    <Button variant="ghost" onClick={() => onTrack(titleLabel, item.detail, 'other')}>
+                      Track as lesson
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
           </ul>
           {latest.critique.prompt_or_filter_diff_suggestion ? (
             <pre className={styles.pre}>{latest.critique.prompt_or_filter_diff_suggestion}</pre>
           ) : null}
         </div>
       ) : (
-        <p>Template critique is free. Jev and Tail-Jev critiques use tokens.</p>
+        <p>Template critique is free.</p>
       )}
       {latest ? (
         <div>

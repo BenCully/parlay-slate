@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Button } from './Button';
 import styles from './state-view.module.css';
 
 export function StateView({
@@ -10,6 +11,7 @@ export function StateView({
   action,
   secondaryAction,
   icon,
+  onRetry,
 }: {
   kind: 'empty' | 'error';
   title: string;
@@ -19,7 +21,15 @@ export function StateView({
   action?: ReactNode;
   secondaryAction?: ReactNode;
   icon?: ReactNode;
+  /** Error preset (formerly Retry, C-3): renders a ghost "Try again" action. */
+  onRetry?: () => void;
 }) {
+  const retryAction = onRetry ? (
+    <Button variant="ghost" onClick={onRetry}>
+      Try again
+    </Button>
+  ) : null;
+  const primaryAction = action ?? retryAction;
   const Title = heading === 'p' ? 'p' : heading;
   const hasCopy = body != null || children != null;
   return (
@@ -32,9 +42,9 @@ export function StateView({
           {children}
         </div>
       ) : null}
-      {action || secondaryAction ? (
+      {primaryAction || secondaryAction ? (
         <div className={styles.actions}>
-          {action}
+          {primaryAction}
           {secondaryAction}
         </div>
       ) : null}

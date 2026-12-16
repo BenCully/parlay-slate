@@ -24,10 +24,27 @@ export function Skeleton({
       </div>
     );
   }
+  if (variant === 'slate') {
+    // Mirrors the real board order (SLATE-18): title, context line, tabs,
+    // group head, rows — so the layout does not jump when data lands.
+    return (
+      <div className={styles.slate} aria-busy="true">
+        <p className={styles.label}>{label}</p>
+        <div className={`${styles.title} ${styles.bar}`} />
+        <div className={`${styles.bar} ${styles.mid}`} />
+        <div className={`${styles.bar} ${styles.wide} ${styles.tabs}`} />
+        <div className={`${styles.bar} ${styles.wide} ${styles.groupHead}`} />
+        <div className={styles.row} />
+        <div className={styles.row} />
+        <div className={styles.row} />
+        <div className={styles.row} />
+        <div className={styles.row} />
+      </div>
+    );
+  }
   return (
     <div className={styles[variant]} aria-busy="true">
       <p className={styles.label}>{label}</p>
-      {variant === 'slate' ? <div className={styles.scene} /> : null}
       <div className={`${styles.title} ${styles.bar}`} />
       <div className={`${styles.bar} ${styles.mid}`} />
       <div className={`${styles.bar} ${styles.wide}`} />

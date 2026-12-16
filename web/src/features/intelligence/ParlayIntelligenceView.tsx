@@ -18,6 +18,7 @@ import {
   editDrafts,
   isAnalyzed,
   type Leg,
+  pasteDrafts,
   previewHeadline,
   priced,
   readClipboard,
@@ -31,7 +32,7 @@ export function ParlayIntelligencePage() {
   const navigate = useNavigate();
   const boot = useBootstrap();
   const queryClient = useQueryClient();
-  const [text, setText] = useState('');
+  const [text, setText] = useState(() => pasteDrafts.get(slipId) ?? '');
   const [pasteOpen, setPasteOpen] = useState(true);
   const [model, setModel] = useState<'jev' | 'tail-jev'>('jev');
   const [legs, setLegs] = useState<Leg[]>([]);
@@ -46,6 +47,14 @@ export function ParlayIntelligencePage() {
   const legsBlockRef = useRef<HTMLDivElement>(null);
   const scrollNewLeg = useRef(false);
   const [deletedIds, setDeletedIds] = useState<ReadonlySet<string>>(() => new Set());
+
+  // Paste-box text lives in the module draft map keyed by the route slip id, so
+  // an in-app round-trip away and back restores a typed-but-unloaded link.
+  function updatePasteText(next: string) {
+    setText(next);
+    if (next) pasteDrafts.set(slipId, next);
+    else pasteDrafts.delete(slipId);
+  }
   const saved = useQuery({
     queryKey: ['parlay-slip', slipId],
     queryFn: () => getParlaySlip(slipId),
@@ -83,12 +92,12 @@ export function ParlayIntelligencePage() {
         return;
       const pasted = event.clipboardData?.getData('text') ?? '';
       if (!pasted || !detectBook(pasted)) return;
-      setText(pasted);
+      updatePasteText(pasted);
       setPasteOpen(true);
     }
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
-  }, []);
+  }, [slipId]);
 
   useEffect(() => {
     if (!/^slip_[a-f0-9]{16}$/.test(slipId)) {
@@ -99,6 +108,7 @@ export function ParlayIntelligencePage() {
       setLegs([]);
       setChecked({});
       setPasteOpen(true);
+      setText(pasteDrafts.get(slipId) ?? '');
       setError('');
       return;
     }
@@ -109,6 +119,7 @@ export function ParlayIntelligencePage() {
       setAnalysis(null);
       setLegs([]);
       setChecked({});
+      setText(pasteDrafts.get(slipId) ?? '');
       setError('');
       setPasteOpen(false);
     }
@@ -133,7 +144,7 @@ export function ParlayIntelligencePage() {
       setLegs(next);
       setChecked(Object.fromEntries(next.map((leg) => [leg.legId, true])));
     }
-    setText('');
+    updatePasteText('');
     setPasteOpen(false);
     setError('');
   }, [saved.data, slipId]);
@@ -144,7 +155,7 @@ export function ParlayIntelligencePage() {
       editDrafts.delete(next.slipId);
       queryClient.setQueryData(['parlay-slip', next.slipId], { slip: next, analysis: null });
       setError('');
-      setText('');
+      updatePasteText('');
       setPasteOpen(false);
       await queryClient.invalidateQueries({ queryKey: ['parlay-slips'] });
       navigate(`/parlay-intelligence/${next.slipId}`);
@@ -226,7 +237,20 @@ export function ParlayIntelligencePage() {
   )
     ? 'Hit chance, vig included'
     : 'Fair hit chance';
-  const analyzeName = analyzable ? 'Analyze parlay' : 'Analyze parlay, complete each checked leg first';
+  const modelLabel = selectedModel?.label ?? (model === 'tail-jev' ? 'Tail-Jev' : 'Jev');
+  const analyzeName = !selectedModelConfigured
+    ? `Analyze parlay, ${modelLabel} is not configured`
+    : analyzable
+      ? 'Analyze parlay'
+      : 'Analyze parlay, complete each checked leg first';
+  const analyzeDescribedBy =
+    [
+      !selectedModelConfigured ? 'intel-model-note' : null,
+      !analyzable && !analyze.isPending ? 'intel-ready-note' : null,
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined;
+  const badSlipId = slipId !== '' && !/^slip_[a-f0-9]{16}$/.test(slipId);
 
   // Book, each checked leg, the combined price, and the fair chance, as one plain-text copy.
   const summaryText = useMemo(() => {
@@ -249,7 +273,7 @@ export function ParlayIntelligencePage() {
         setError('The clipboard is empty.');
         return;
       }
-      setText(next);
+      updatePasteText(next);
       setError('');
     } catch {
       setError('The clipboard could not be read. Paste into the field instead.');
@@ -271,7 +295,7 @@ export function ParlayIntelligencePage() {
           </h1>
           <p className={shell.help}>
             Paste a share link from DraftKings, Hard Rock Bet, BetMGM, or FanDuel. Previewing the slip is free.
-            Analyzing picks uses Jev.
+            Analyzing uses the model you pick below and may use its tokens.
           </p>
         </div>
       </div>
@@ -295,7 +319,7 @@ export function ParlayIntelligencePage() {
                 className={styles.field}
                 data-glass="sunken"
                 value={text}
-                onChange={(event) => setText(event.target.value)}
+                onChange={(event) => updatePasteText(event.target.value)}
                 placeholder="Paste a share link or message"
               />
               <Button
@@ -338,6 +362,9 @@ export function ParlayIntelligencePage() {
               FanDuel
             </span>
           </p>
+          <p className={shell.help}>
+            Tip: you can paste a book link anywhere on this page — it will fill this box and open it.
+          </p>
         </form>
       ) : (
         <div className={styles.collapsed} data-pane="">
@@ -359,7 +386,12 @@ export function ParlayIntelligencePage() {
           {error}
         </p>
       ) : null}
-      {deletedIds.has(slipId) || slipNotFound(saved.error) ? (
+      {badSlipId || slipNotFound(saved.error) ? (
+        <p className={shell.error} role="alert">
+          That slip was not found — it may have been deleted.{' '}
+          <Link to="/parlay-intelligence">Back to Parlay intelligence</Link>
+        </p>
+      ) : deletedIds.has(slipId) ? (
         <p className={shell.error} role="status">
           This slip was deleted. <Link to="/parlay-intelligence">Back to Parlay intelligence</Link>
         </p>
@@ -370,17 +402,23 @@ export function ParlayIntelligencePage() {
       ) : null}
       {slip ? (
         <section className={styles.summary} data-pane="" data-book={slip.book} aria-label="Extracted slip">
-          {resolvedCount ? (
-            <div className={styles.titleRow}>
-              <h2>
-                {slip.bookLabel} · {resolvedCount === 1 ? '1-leg parlay' : `${resolvedCount}-leg parlay`}
-              </h2>
-            </div>
-          ) : null}
+          <div className={styles.titleRow}>
+            <h2>
+              {resolvedCount
+                ? `${checkedLegs.length} checked leg${checkedLegs.length === 1 ? '' : 's'}`
+                : 'No priced legs yet'}
+            </h2>
+          </div>
           <p className={styles.source}>
-            {slip.bookLabel} · {kickoffLabel(slip.createdAt, displayTimeZone()) || slip.createdAt}
+            {kickoffLabel(slip.createdAt, displayTimeZone()) || slip.createdAt} · saved from {slip.bookLabel}
           </p>
-          {slip.sourceUrl ? <p className={styles.source}>{slip.sourceUrl}</p> : null}
+          {slip.sourceUrl ? (
+            <p className={styles.source}>
+              <a className={styles.sourceUrl} href={slip.sourceUrl} title={slip.sourceUrl}>
+                {slip.sourceUrl}
+              </a>
+            </p>
+          ) : null}
           {resolvedCount ? (
             <>
               <div className={styles.metrics} aria-live="polite">
@@ -411,12 +449,12 @@ export function ParlayIntelligencePage() {
                 ) : null}
                 {quote.rawCombinedImpliedProb != null ? (
                   <span>
-                    Vig break-even <strong>{formatPercent(quote.rawCombinedImpliedProb)}</strong>
+                    Break-even chance (incl. vig) <strong>{formatPercent(quote.rawCombinedImpliedProb)}</strong>
                   </span>
                 ) : null}
                 {quote.estimatedHoldPct != null ? (
-                  <span>
-                    Hold <strong>{formatPercent(quote.estimatedHoldPct)}</strong>
+                  <span title="What the book keeps on average, before your picks are graded">
+                    Book edge (hold) <strong>{formatPercent(quote.estimatedHoldPct)}</strong>
                   </span>
                 ) : null}
               </div>
@@ -442,9 +480,10 @@ export function ParlayIntelligencePage() {
             </label>
             <Button
               className={styles.analyze}
-              variant={analyzable ? 'primary' : 'ghost'}
+              variant="primary"
               type="button"
               aria-label={analyzeName}
+              aria-describedby={analyzeDescribedBy}
               disabled={!analyzable || analyze.isPending || !selectedModelConfigured}
               onClick={() => analyze.mutate()}
             >
@@ -455,13 +494,15 @@ export function ParlayIntelligencePage() {
             </Button>
             {slip ? <CopyButton text={summaryText} label="Copy summary" /> : null}
             {selectedModel && !selectedModel.configured ? (
-              <p className={shell.help}>
+              <p className={shell.help} id="intel-model-note">
                 Set {selectedModel.missing.join(' and ')} in .env before {selectedModel.label} can analyze.
               </p>
             ) : null}
           </div>
           {!analyzable && !analyze.isPending ? (
-            <p className={shell.help}>Add a price to each checked leg before analyzing.</p>
+            <p className={shell.help} id="intel-ready-note">
+              Complete each checked leg first: selection, market, league, and American price.
+            </p>
           ) : null}
           {resolvedCount && slip.notice ? <p className={styles.note}>{slip.notice}</p> : null}
           {(display?.summary.sameGameGroups ?? slip.summary.sameGameGroups).map((group) => (

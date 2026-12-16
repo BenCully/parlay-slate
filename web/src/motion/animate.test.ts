@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EASE_IN, EASE_OUT, MOTION, cancelMotion, fadeOut, fadeRise, motionMs, staggerIn } from './animate';
+import { cancelMotion, EASE_IN, EASE_OUT, fadeOut, fadeRise, MOTION, motionMs, staggerIn } from './animate';
 
 type RecordedCall = {
   keyframes: Keyframe[];
@@ -46,7 +46,7 @@ function withoutAnimate() {
 }
 
 function framesHaveTransform(frames: Keyframe[]) {
-  return frames.some((frame) => Object.prototype.hasOwnProperty.call(frame, 'transform'));
+  return frames.some((frame) => Object.hasOwn(frame, 'transform'));
 }
 
 describe('motion timing', () => {
@@ -55,7 +55,7 @@ describe('motion timing', () => {
     expect(EASE_IN).toBe('cubic-bezier(0.55, 0, 1, 0.45)');
     expect(motionMs(MOTION.enter, 'full')).toBe(MOTION.enter);
     expect(motionMs(MOTION.enter, 'reduced')).toBe(120);
-    expect(motionMs(MOTION.press, 'reduced')).toBe(MOTION.press);
+    expect(MOTION.enter).toBe(240);
     expect(motionMs(120, 'reduced')).toBe(120);
   });
 });
