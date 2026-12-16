@@ -57,7 +57,12 @@ test('corrupt JSON is rejected and a nested save round-trips', () => {
     evidenceHash: 'aaaa1111',
     warning: null,
   };
-  const later = { ...decision, id: 'alpha-2', eventId: 'event-nov-29', kickoff: '2026-11-29T18:00:00Z' };
+  const later = {
+    ...decision,
+    id: 'alpha-2',
+    eventId: 'event-nov-29',
+    kickoff: '2026-11-29T18:00:00Z',
+  };
   const saved: SavedSlate = {
     savedAt: '2026-11-21T12:00:00.000Z',
     schemaVersion: 1,
@@ -65,37 +70,51 @@ test('corrupt JSON is rejected and a nested save round-trips', () => {
     oddsSource: 'books',
     title: 'NFL',
     groups: [],
-    sports: [{
-      label: 'Football',
-      leagues: [{
-        label: 'NFL',
-        games: { title: 'NFL', groups: [], decisions: [decision] },
-        props: { title: 'Props', groups: [] },
-      }],
-    }],
+    sports: [
+      {
+        label: 'Football',
+        leagues: [
+          {
+            label: 'NFL',
+            games: { title: 'NFL', groups: [], decisions: [decision] },
+            props: { title: 'Props', groups: [] },
+          },
+        ],
+      },
+    ],
   };
   const other: SavedSlate = {
     ...saved,
-    sports: [{
-      label: 'Football',
-      leagues: [{
-        label: 'NFL',
-        games: { title: 'NFL', groups: [], decisions: [later] },
-        props: { title: 'Props', groups: [] },
-      }],
-    }],
+    sports: [
+      {
+        label: 'Football',
+        leagues: [
+          {
+            label: 'NFL',
+            games: { title: 'NFL', groups: [], decisions: [later] },
+            props: { title: 'Props', groups: [] },
+          },
+        ],
+      },
+    ],
   };
   const left = slateDto(saved, { runId: 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' });
   const right = slateDto(other, { runId: 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' });
   assert.equal(Value.Check(SlateSchema, left), true);
   // No board recorded source coverage, so the books warning still fires.
-  assert.equal(left.warnings.some((warning) => warning.includes('Which books answered was not recorded')), true);
+  assert.equal(
+    left.warnings.some((warning) => warning.includes('Which books answered was not recorded')),
+    true,
+  );
   const compared = compareSlates(left, right, { left: 'nov21', right: 'nov29' });
   assert.equal(Value.Check(CompareSchema, compared), true);
   assert.ok(compared.rows.length > 0);
   assert.ok(compared.rows.every((row) => 'agreed' in row && typeof row.agreed === 'boolean'));
   assert.ok(compared.rows.every((row) => row.agreed === false));
-  assert.equal(compared.rows.some((row) => row.state === 'comparable' && row.left && row.right), false);
+  assert.equal(
+    compared.rows.some((row) => row.state === 'comparable' && row.left && row.right),
+    false,
+  );
   assert.ok(compared.rows.every((row) => row.state === 'one-missing' || row.state === 'ambiguous'));
 });
 
@@ -106,20 +125,35 @@ test('a v1 save with zero rows is structured with zero counts and no decision-te
     model: 'jev',
     title: 'NFL',
     groups: [],
-    sports: [{
-      label: 'Football',
-      leagues: [{
-        label: 'NFL',
-        games: { title: 'NFL', groups: [] },
-        props: { title: 'Props', groups: [] },
-      }],
-    }],
+    sports: [
+      {
+        label: 'Football',
+        leagues: [
+          {
+            label: 'NFL',
+            games: { title: 'NFL', groups: [] },
+            props: { title: 'Props', groups: [] },
+          },
+        ],
+      },
+    ],
   };
   const dto = slateDto(saved, { runId: 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' });
   assert.equal(Value.Check(SlateSchema, dto), true);
   assert.equal(dto.provenance, 'structured');
-  assert.deepEqual(dto.counts, { favorites: 0, take: 0, lean: 0, pass: 0, noCall: 0, tickets: 0, legacy: false });
-  assert.equal(dto.warnings.some((warning) => warning.includes('stores decision text')), false);
+  assert.deepEqual(dto.counts, {
+    favorites: 0,
+    take: 0,
+    lean: 0,
+    pass: 0,
+    noCall: 0,
+    tickets: 0,
+    legacy: false,
+  });
+  assert.equal(
+    dto.warnings.some((warning) => warning.includes('stores decision text')),
+    false,
+  );
 });
 
 test('an identical zero-row save without schemaVersion stays legacy with null counts and the warning', () => {
@@ -128,20 +162,35 @@ test('an identical zero-row save without schemaVersion stays legacy with null co
     model: 'jev',
     title: 'NFL',
     groups: [],
-    sports: [{
-      label: 'Football',
-      leagues: [{
-        label: 'NFL',
-        games: { title: 'NFL', groups: [] },
-        props: { title: 'Props', groups: [] },
-      }],
-    }],
+    sports: [
+      {
+        label: 'Football',
+        leagues: [
+          {
+            label: 'NFL',
+            games: { title: 'NFL', groups: [] },
+            props: { title: 'Props', groups: [] },
+          },
+        ],
+      },
+    ],
   };
   const dto = slateDto(saved, { runId: 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' });
   assert.equal(Value.Check(SlateSchema, dto), true);
   assert.equal(dto.provenance, 'legacy');
-  assert.deepEqual(dto.counts, { favorites: null, take: null, lean: null, pass: null, noCall: null, tickets: null, legacy: true });
-  assert.equal(dto.warnings.some((warning) => warning.includes('stores decision text')), true);
+  assert.deepEqual(dto.counts, {
+    favorites: null,
+    take: null,
+    lean: null,
+    pass: null,
+    noCall: null,
+    tickets: null,
+    legacy: true,
+  });
+  assert.equal(
+    dto.warnings.some((warning) => warning.includes('stores decision text')),
+    true,
+  );
 });
 
 test('a v1 save with text group rows still stays legacy', () => {
@@ -151,20 +200,38 @@ test('a v1 save with text group rows still stays legacy', () => {
     model: 'jev',
     title: 'NFL',
     groups: [],
-    sports: [{
-      label: 'Football',
-      leagues: [{
-        label: 'NFL',
-        games: { title: 'NFL', groups: [[['Chiefs', '-150', '60.0%', 'Pass', 'Take Chiefs -150', 'stored note']]] },
-        props: { title: 'Props', groups: [] },
-      }],
-    }],
+    sports: [
+      {
+        label: 'Football',
+        leagues: [
+          {
+            label: 'NFL',
+            games: {
+              title: 'NFL',
+              groups: [[['Chiefs', '-150', '60.0%', 'Pass', 'Take Chiefs -150', 'stored note']]],
+            },
+            props: { title: 'Props', groups: [] },
+          },
+        ],
+      },
+    ],
   };
   const dto = slateDto(saved, { runId: 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' });
   assert.equal(Value.Check(SlateSchema, dto), true);
   assert.equal(dto.provenance, 'legacy');
-  assert.deepEqual(dto.counts, { favorites: null, take: null, lean: null, pass: null, noCall: null, tickets: null, legacy: true });
-  assert.equal(dto.warnings.some((warning) => warning.includes('stores decision text')), true);
+  assert.deepEqual(dto.counts, {
+    favorites: null,
+    take: null,
+    lean: null,
+    pass: null,
+    noCall: null,
+    tickets: null,
+    legacy: true,
+  });
+  assert.equal(
+    dto.warnings.some((warning) => warning.includes('stores decision text')),
+    true,
+  );
 });
 
 test('provenance fields pass through to the DTO and malformed alternatives are filtered', () => {
@@ -193,7 +260,13 @@ test('provenance fields pass through to the DTO and malformed alternatives are f
     evidenceHash: 'aaaa1111',
     warning: null,
   };
-  const goodAlt = { market: 'spread' as const, side: 'Alpha -3.5', book: 'DraftKings', americanPrice: 110, point: -3.5 };
+  const goodAlt = {
+    market: 'spread' as const,
+    side: 'Alpha -3.5',
+    book: 'DraftKings',
+    americanPrice: 110,
+    point: -3.5,
+  };
   const fullDecision: SavedDecision = {
     ...baseDecision,
     marketKey: 'moneyline',
@@ -231,30 +304,39 @@ test('provenance fields pass through to the DTO and malformed alternatives are f
     oddsSource: 'books',
     title: 'NFL',
     groups: [],
-    sports: [{
-      label: 'Football',
-      leagues: [{
-        label: 'NFL',
-        games: {
-          title: 'NFL',
-          groups: [],
-          decisions: [fullDecision],
-          availability: 'ready',
-          sourceCoverage: {
-            configured: 'books',
-            used: 'books',
-            attempted: ['FanDuel', 'DraftKings', 'BetMGM', 'Caesars', 'Hard Rock'],
-            answered: ['FanDuel', 'DraftKings'],
-            empty: ['BetMGM'],
-            unsupported: ['Caesars'],
-            failed: ['Hard Rock'],
-            reason: 'BetMGM did not post a line for this league.',
-            at: '2026-11-21T12:00:00.000Z',
+    sports: [
+      {
+        label: 'Football',
+        leagues: [
+          {
+            label: 'NFL',
+            games: {
+              title: 'NFL',
+              groups: [],
+              decisions: [fullDecision],
+              availability: 'ready',
+              sourceCoverage: {
+                configured: 'books',
+                used: 'books',
+                attempted: ['FanDuel', 'DraftKings', 'BetMGM', 'Caesars', 'Hard Rock'],
+                answered: ['FanDuel', 'DraftKings'],
+                empty: ['BetMGM'],
+                unsupported: ['Caesars'],
+                failed: ['Hard Rock'],
+                reason: 'BetMGM did not post a line for this league.',
+                at: '2026-11-21T12:00:00.000Z',
+              },
+            },
+            props: {
+              title: 'Props',
+              groups: [],
+              decisions: [propsDecision],
+              availability: 'empty',
+            },
           },
-        },
-        props: { title: 'Props', groups: [], decisions: [propsDecision], availability: 'empty' },
-      }],
-    }],
+        ],
+      },
+    ],
   };
   const dto = slateDto(saved, { runId: 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' });
   // The malformed alternatives are filtered out, so the DTO still seals.
@@ -288,7 +370,10 @@ test('provenance fields pass through to the DTO and malformed alternatives are f
   assert.equal(games?.coverageReason, 'BetMGM did not post a line for this league.');
   assert.equal(games?.availability, 'ready');
   // A board recorded coverage, so the books warning does not fire.
-  assert.equal(dto.warnings.some((warning) => warning.includes('Which books answered was not recorded')), false);
+  assert.equal(
+    dto.warnings.some((warning) => warning.includes('Which books answered was not recorded')),
+    false,
+  );
 
   const props = dto.sports[0]?.leagues[0]?.props;
   const propRow = props?.rows[0];
@@ -296,7 +381,12 @@ test('provenance fields pass through to the DTO and malformed alternatives are f
     assert.fail('expected a structured props row');
     return;
   }
-  assert.deepEqual(propRow.gates, { favoriteMin: null, rerankMin: null, topK: null, verifyMin: 0.8 });
+  assert.deepEqual(propRow.gates, {
+    favoriteMin: null,
+    rerankMin: null,
+    topK: null,
+    verifyMin: 0.8,
+  });
   assert.equal(propRow.gates?.favoriteMin, null);
   // No picked probability keys and no other provenance: those fields stay absent.
   assert.equal('probabilities' in propRow, false);
@@ -354,14 +444,18 @@ test('oversized or invalid provenance strings are truncated, whitelisted, or omi
     model: 'jev',
     title: 'NFL',
     groups: [],
-    sports: [{
-      label: 'Football',
-      leagues: [{
-        label: 'NFL',
-        games: { title: 'NFL', groups: [], decisions: [decision] },
-        props: { title: 'Props', groups: [] },
-      }],
-    }],
+    sports: [
+      {
+        label: 'Football',
+        leagues: [
+          {
+            label: 'NFL',
+            games: { title: 'NFL', groups: [], decisions: [decision] },
+            props: { title: 'Props', groups: [] },
+          },
+        ],
+      },
+    ],
   };
   const dto = slateDto(saved, { runId: 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' });
   assert.equal(Value.Check(SlateSchema, dto), true);
@@ -386,30 +480,45 @@ test('source coverage lists are filtered, sliced, and truncated so the DTO seals
     oddsSource: 'books',
     title: 'NFL',
     groups: [],
-    sports: [{
-      label: 'Football',
-      leagues: [{
-        label: 'NFL',
-        games: {
-          title: 'NFL',
-          groups: [],
-          sourceCoverage: {
-            configured: 'books',
-            used: 'u'.repeat(50),
-            attempted: ['FanDuel', 'DraftKings', 'BetMGM', 'Caesars', 'Hard Rock'],
-            // A non-string entry is dropped before slicing; 9 string entries
-            // slice to 8 and the over-long label truncates to 40 chars.
-            answered: ['FanDuel', 42, 'DraftKings', longLabel, 'Book 4', 'Book 5', 'Book 6', 'Book 7', 'Book 8', 'Book 9'] as unknown as string[],
-            empty: ['BetMGM'],
-            unsupported: ['Caesars'],
-            failed: ['Hard Rock', longLabel, 'Book 3', 'Book 4', 'Book 5', 'Book 6', 'Book 7', 'Book 8', 'Book 9'],
-            reason: `BetMGM did not post a line. ${'x'.repeat(450)}`,
-            at: '2026-11-21T12:00:00.000Z',
+    sports: [
+      {
+        label: 'Football',
+        leagues: [
+          {
+            label: 'NFL',
+            games: {
+              title: 'NFL',
+              groups: [],
+              sourceCoverage: {
+                configured: 'books',
+                used: 'u'.repeat(50),
+                attempted: ['FanDuel', 'DraftKings', 'BetMGM', 'Caesars', 'Hard Rock'],
+                // A non-string entry is dropped before slicing; 9 string entries
+                // slice to 8 and the over-long label truncates to 40 chars.
+                answered: [
+                  'FanDuel',
+                  42,
+                  'DraftKings',
+                  longLabel,
+                  'Book 4',
+                  'Book 5',
+                  'Book 6',
+                  'Book 7',
+                  'Book 8',
+                  'Book 9',
+                ] as unknown as string[],
+                empty: ['BetMGM'],
+                unsupported: ['Caesars'],
+                failed: ['Hard Rock', longLabel, 'Book 3', 'Book 4', 'Book 5', 'Book 6', 'Book 7', 'Book 8', 'Book 9'],
+                reason: `BetMGM did not post a line. ${'x'.repeat(450)}`,
+                at: '2026-11-21T12:00:00.000Z',
+              },
+            },
+            props: { title: 'Props', groups: [] },
           },
-        },
-        props: { title: 'Props', groups: [] },
-      }],
-    }],
+        ],
+      },
+    ],
   };
   const dto = slateDto(saved, { runId: 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' });
   assert.equal(Value.Check(SlateSchema, dto), true);
@@ -417,12 +526,30 @@ test('source coverage lists are filtered, sliced, and truncated so the DTO seals
   assert.ok(board);
   if (!board) return;
   assert.equal(board.sourceHealth, 'recorded');
-  assert.deepEqual(board.booksAnswered, ['FanDuel', 'DraftKings', 'L'.repeat(40), 'Book 4', 'Book 5', 'Book 6', 'Book 7', 'Book 8']);
+  assert.deepEqual(board.booksAnswered, [
+    'FanDuel',
+    'DraftKings',
+    'L'.repeat(40),
+    'Book 4',
+    'Book 5',
+    'Book 6',
+    'Book 7',
+    'Book 8',
+  ]);
   assert.equal(board.booksAnswered?.length, 8);
   assert.equal(board.booksAnswered?.[2]?.length, 40);
   assert.deepEqual(board.booksEmpty, ['BetMGM']);
   assert.deepEqual(board.booksUnsupported, ['Caesars']);
-  assert.deepEqual(board.booksFailed, ['Hard Rock', 'L'.repeat(40), 'Book 3', 'Book 4', 'Book 5', 'Book 6', 'Book 7', 'Book 8']);
+  assert.deepEqual(board.booksFailed, [
+    'Hard Rock',
+    'L'.repeat(40),
+    'Book 3',
+    'Book 4',
+    'Book 5',
+    'Book 6',
+    'Book 7',
+    'Book 8',
+  ]);
   assert.equal(board.booksFailed?.length, 8);
   assert.equal(board.booksFailed?.[1]?.length, 40);
   assert.equal(board.sourceUsed, 'u'.repeat(40));
@@ -448,14 +575,18 @@ test('a board note over the DTO cap is truncated so the DTO seals', () => {
     model: 'jev',
     title: 'NFL',
     groups: [],
-    sports: [{
-      label: 'Football',
-      leagues: [{
-        label: 'NFL',
-        games: { title: 'NFL', groups: [], note: 'x'.repeat(4500) },
-        props: { title: 'Props', groups: [] },
-      }],
-    }],
+    sports: [
+      {
+        label: 'Football',
+        leagues: [
+          {
+            label: 'NFL',
+            games: { title: 'NFL', groups: [], note: 'x'.repeat(4500) },
+            props: { title: 'Props', groups: [] },
+          },
+        ],
+      },
+    ],
   };
   const dto = slateDto(saved, { runId: 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' });
   assert.equal(Value.Check(SlateSchema, dto), true);
@@ -498,47 +629,53 @@ test('providerConfidence passes through and stays absent when null, and ticket l
     model: 'jev',
     title: 'NFL',
     groups: [],
-    sports: [{
-      label: 'Football',
-      leagues: [{
-        label: 'NFL',
-        games: {
-          title: 'NFL',
-          groups: [],
-          decisions: [
-            { ...baseDecision, providerConfidence: 0.37 },
-            { ...baseDecision, id: 'beta:moneyline', team: 'Beta', providerConfidence: null },
-          ],
-          tickets: [{
-            id: 'ticket-1',
-            legs: [
-              {
-                decisionId: 'race1:sel-max:Max Verstappen',
-                eventId: 'race1:sel-max',
-                team: 'Max Verstappen',
-                book: 'FanDuel',
-                americanPrice: -150,
-                kickoff: '2026-11-21T18:00:00Z',
-                phrase: 'to win the race',
-              },
-              {
-                decisionId: null,
-                eventId: 'event-nov-21',
-                team: 'Alpha',
-                book: 'FanDuel',
-                americanPrice: -140,
-                kickoff: '2026-11-21T18:00:00Z',
-              },
-            ],
-            marketProduct: 0.35,
-            decimalProduct: 2.86,
-            assumptions: ['The market product multiplies vig-included prices.'],
-            comment: 'each cleared 0.80',
-          }],
-        },
-        props: { title: 'Props', groups: [] },
-      }],
-    }],
+    sports: [
+      {
+        label: 'Football',
+        leagues: [
+          {
+            label: 'NFL',
+            games: {
+              title: 'NFL',
+              groups: [],
+              decisions: [
+                { ...baseDecision, providerConfidence: 0.37 },
+                { ...baseDecision, id: 'beta:moneyline', team: 'Beta', providerConfidence: null },
+              ],
+              tickets: [
+                {
+                  id: 'ticket-1',
+                  legs: [
+                    {
+                      decisionId: 'race1:sel-max:Max Verstappen',
+                      eventId: 'race1:sel-max',
+                      team: 'Max Verstappen',
+                      book: 'FanDuel',
+                      americanPrice: -150,
+                      kickoff: '2026-11-21T18:00:00Z',
+                      phrase: 'to win the race',
+                    },
+                    {
+                      decisionId: null,
+                      eventId: 'event-nov-21',
+                      team: 'Alpha',
+                      book: 'FanDuel',
+                      americanPrice: -140,
+                      kickoff: '2026-11-21T18:00:00Z',
+                    },
+                  ],
+                  marketProduct: 0.35,
+                  decimalProduct: 2.86,
+                  assumptions: ['The market product multiplies vig-included prices.'],
+                  comment: 'each cleared 0.80',
+                },
+              ],
+            },
+            props: { title: 'Props', groups: [] },
+          },
+        ],
+      },
+    ],
   };
   const dto = slateDto(saved, { runId: 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' });
   assert.equal(Value.Check(SlateSchema, dto), true);

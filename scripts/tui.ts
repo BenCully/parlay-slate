@@ -9,9 +9,10 @@ if (!process.stdin.isTTY || !process.stdout.isTTY) {
 }
 
 const route = classifyStart(process.argv.slice(2));
-const opening = route.mode === 'slate'
-  ? launchTui({ splash: !process.argv.includes('--no-splash'), prefill: route.args })
-  : launchTui({ splash: route.splash, prefill: route.prefill });
+const opening =
+  route.mode === 'slate'
+    ? launchTui({ splash: !process.argv.includes('--no-splash'), prefill: route.args })
+    : launchTui({ splash: route.splash, prefill: route.prefill });
 
 opening.catch((error) => {
   console.error(scrubError(error, 'The launcher failed.'));

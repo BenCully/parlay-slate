@@ -1,5 +1,5 @@
 /** Last sport/league/view for one run, remembered per browser. */
-export const LAST_VIEW_KEY = 'parlay-slate-view';
+const LAST_VIEW_KEY = 'parlay-slate-view';
 
 export type StoredView = {
   runId: string;
@@ -12,12 +12,12 @@ function isStoredView(value: unknown): value is StoredView {
   if (value == null || typeof value !== 'object') return false;
   const view = value as Record<string, unknown>;
   return (
-    typeof view.runId === 'string'
-    && view.runId !== ''
-    && typeof view.sport === 'string'
-    && view.sport !== ''
-    && typeof view.league === 'string'
-    && (view.view === 'games' || view.view === 'props' || view.view === 'tickets')
+    typeof view.runId === 'string' &&
+    view.runId !== '' &&
+    typeof view.sport === 'string' &&
+    view.sport !== '' &&
+    typeof view.league === 'string' &&
+    (view.view === 'games' || view.view === 'props' || view.view === 'tickets')
   );
 }
 

@@ -12,7 +12,10 @@ export function beginEvidenceCapture() {
 export function noteEvidence(decisionId: string, action: string, evidence: string | null | undefined) {
   if (!capture || !evidence) return;
   if (action !== 'take' && action !== 'lean') return;
-  const text = scrubText(evidence).replace(/https?:\/\/\S+/gi, '').replace(/apiKey/gi, '').trim();
+  const text = scrubText(evidence)
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/apiKey/gi, '')
+    .trim();
   if (!text) return;
   capture.push({ decisionId, evidence: text });
 }

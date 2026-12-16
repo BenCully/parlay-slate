@@ -20,9 +20,24 @@ vi.mock('../../app/api', async () => {
 function run(id: string, notes: string) {
   return {
     run: {
-      runId: id, savedAt: '2026-12-01T00:00:00Z', slateDay: '2026-12-01', oddsDay: null, model: 'jev', oddsSource: 'books',
-      gradeState: 'graded', promptVersions: null, wins: 0, losses: 5, pushes: 0, voids: 0, pending: 0,
-      shadowWins: 0, shadowLosses: 1, netUnits: -5, parlayWins: 0, parlayLosses: 0,
+      runId: id,
+      savedAt: '2026-12-01T00:00:00Z',
+      slateDay: '2026-12-01',
+      oddsDay: null,
+      model: 'jev',
+      oddsSource: 'books',
+      gradeState: 'graded',
+      promptVersions: null,
+      wins: 0,
+      losses: 5,
+      pushes: 0,
+      voids: 0,
+      pending: 0,
+      shadowWins: 0,
+      shadowLosses: 1,
+      netUnits: -5,
+      parlayWins: 0,
+      parlayLosses: 0,
       gates: { favoriteMin: 0.6, rerankMin: 0.6, topK: 8, verifyMin: 0.8 },
     },
     legs: [],
@@ -85,7 +100,12 @@ function richRun(id: string, notes: string) {
       gates: { favoriteMin: 0.65, rerankMin: 0.65, topK: 6, verifyMin: 0.85 },
     },
     legs: [
-      leg({ player: 'Jayden Star', line: 10.5, result: 'win', tags: ['high_vig_market', 'stale_price'] }),
+      leg({
+        player: 'Jayden Star',
+        line: 10.5,
+        result: 'win',
+        tags: ['high_vig_market', 'stale_price'],
+      }),
       leg({
         legId: 'leg_bbbbbbbbbbbbbbbbbbbbbbbb',
         team: 'Harbor Kings',
@@ -123,8 +143,18 @@ function richRun(id: string, notes: string) {
         bustingLegId: 'leg_aaaaaaaaaaaaaaaaaaaaaaaa',
         comment: '',
         legs: [
-          { legId: 'leg_aaaaaaaaaaaaaaaaaaaaaaaa', team: 'Coastal Ravens', americanPrice: -150, result: 'win' },
-          { legId: 'leg_bbbbbbbbbbbbbbbbbbbbbbbb', team: 'Harbor Kings', americanPrice: 110, result: 'loss' },
+          {
+            legId: 'leg_aaaaaaaaaaaaaaaaaaaaaaaa',
+            team: 'Coastal Ravens',
+            americanPrice: -150,
+            result: 'win',
+          },
+          {
+            legId: 'leg_bbbbbbbbbbbbbbbbbbbbbbbb',
+            team: 'Harbor Kings',
+            americanPrice: 110,
+            result: 'loss',
+          },
         ],
       },
     ],
@@ -150,7 +180,11 @@ function richRun(id: string, notes: string) {
 
 function Jump({ to }: { to: string }) {
   const navigate = useNavigate();
-  return <button type="button" onClick={() => navigate(to)}>Open next run</button>;
+  return (
+    <button type="button" onClick={() => navigate(to)}>
+      Open next run
+    </button>
+  );
 }
 
 function renderAt(path: string) {
@@ -164,7 +198,15 @@ function renderAt(path: string) {
   );
   return render(
     <Routes>
-      <Route path="/review/runs/:runId" element={<><RunReviewPage /><Jump to="/review/runs/run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" /></>} />
+      <Route
+        path="/review/runs/:runId"
+        element={
+          <>
+            <RunReviewPage />
+            <Jump to="/review/runs/run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" />
+          </>
+        }
+      />
     </Routes>,
     { wrapper },
   );
@@ -214,7 +256,17 @@ describe('Run notes', () => {
     expect(await screen.findByText(/Pre-risk/)).toBeTruthy();
     reviewRun.mockResolvedValue({
       ...run(id, ''),
-      run: { ...run(id, '').run, gates: { risk: 25, policyVersion: '1', favoriteMin: 0.65, rerankMin: 0.65, topK: 7, verifyMin: 0.85 } },
+      run: {
+        ...run(id, '').run,
+        gates: {
+          risk: 25,
+          policyVersion: '1',
+          favoriteMin: 0.65,
+          rerankMin: 0.65,
+          topK: 7,
+          verifyMin: 0.85,
+        },
+      },
     });
     cleanup();
     renderAt(`/review/runs/${id}`);
@@ -248,7 +300,9 @@ describe('Leg and parlay detail', () => {
     reviewRun.mockResolvedValue(richRun(id, 'Keep this'));
     renderAt(`/review/runs/${id}`);
     expect(await screen.findByText('Favorite ≥ 65% · Rerank ≥ 0.65, top 6 · Verify ≥ 0.85 · Pre-risk')).toBeTruthy();
-    expect(screen.getByText('Shadow = gradeable legs that were not takes (leans, passes, dropped), graded as if bet.')).toBeTruthy();
+    expect(
+      screen.getByText('Shadow = gradeable legs that were not takes (leans, passes, dropped), graded as if bet.'),
+    ).toBeTruthy();
     expect(screen.getByText('Jayden Star')).toBeTruthy();
     expect(screen.getByText('Coastal Ravens')).toBeTruthy();
     expect(screen.getByText('10.5')).toBeTruthy();
@@ -305,6 +359,9 @@ describe('Postmortem actions', () => {
     await user.type(screen.getByLabelText('Review notes'), 'Checked the numbers.');
     await user.click(screen.getByRole('button', { name: 'Save review' }));
     expect(await screen.findByText('Review saved.')).toBeTruthy();
-    expect(patchPostmortem).toHaveBeenCalledWith('pm_aaaaaaaaaaaaaaaa', { humanNotes: 'Checked the numbers.', humanRating: 4 });
+    expect(patchPostmortem).toHaveBeenCalledWith('pm_aaaaaaaaaaaaaaaa', {
+      humanNotes: 'Checked the numbers.',
+      humanRating: 4,
+    });
   });
 });

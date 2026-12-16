@@ -5,12 +5,21 @@ export function DataNotice({ warnings, critical }: { warnings: readonly string[]
   if (!warnings.length && !critical.length) return null;
   return (
     <div>
-      {critical.map((warning) => <p key={warning} className={styles.critical} data-pane="" role="status">{warning}</p>)}
+      {critical.map((warning) => (
+        <p key={warning} className={styles.critical} data-pane="" role="status">
+          {warning}
+        </p>
+      ))}
       {warnings.length ? (
         <details className={styles.details} data-pane="">
-          <summary className={styles.summary}><span className={styles.chevron} aria-hidden="true" />Data notes</summary>
+          <summary className={styles.summary}>
+            <span className={styles.chevron} aria-hidden="true" />
+            Data notes
+          </summary>
           <div className={styles.body}>
-            {warnings.map((warning) => <p key={warning}>{warning}</p>)}
+            {warnings.map((warning) => (
+              <p key={warning}>{warning}</p>
+            ))}
           </div>
         </details>
       ) : null}

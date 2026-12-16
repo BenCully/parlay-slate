@@ -1,12 +1,14 @@
 // League table, expected goals, and unavailable players from FotMob's public web routes.
 // No key. A miss leaves the ESPN brief unchanged. The previous match lineup is not a projection.
+import { assertNetworkAllowed } from '../../core/network.js';
 import { linkedTimeout, rethrowIfStopped } from '../../core/progress.js';
 import { clubKey, type EvidenceLeg, type GameBrief } from '../../espn/evidence.js';
 import { registerEvidenceReset } from '../../espn/runtime.js';
 
 const EMPTY_INJURY = 'no significant injuries listed';
 const NOBODY_LISTED = 'injury report: nobody listed Out, Doubtful, Questionable, or on injured reserve.';
-const USER_AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+const USER_AGENT =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 const LIMIT = 4;
 
 type Split = { place: number; wins: number; draws: number; losses: number };
@@ -62,6 +64,7 @@ function fotmobUrl(path: string, query: Record<string, string>) {
 async function fotmobGet(url: URL, label: string): Promise<any | null> {
   await gate();
   try {
+    assertNetworkAllowed('espn');
     const res = await fetch(url, {
       headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
       redirect: 'manual',
@@ -79,7 +82,11 @@ async function fotmobGet(url: URL, label: string): Promise<any | null> {
   } catch (error) {
     rethrowIfStopped(error);
     const name = error instanceof Error ? error.name : '';
-    console.error(name === 'TimeoutError' || name === 'AbortError' ? `FotMob ${label} timed out.` : `FotMob ${label} did not answer.`);
+    console.error(
+      name === 'TimeoutError' || name === 'AbortError'
+        ? `FotMob ${label} timed out.`
+        : `FotMob ${label} did not answer.`,
+    );
     return null;
   } finally {
     release();
@@ -143,9 +150,12 @@ export function parseLeague(body: any): FotmobLeague | null {
     const table = standings(block);
     const all = table?.all;
     if (all != null && !Array.isArray(all)) return null;
-    if ((table?.home != null && !Array.isArray(table.home))
-      || (table?.away != null && !Array.isArray(table.away))
-      || (table?.xg != null && !Array.isArray(table.xg))) return null;
+    if (
+      (table?.home != null && !Array.isArray(table.home)) ||
+      (table?.away != null && !Array.isArray(table.away)) ||
+      (table?.xg != null && !Array.isArray(table.xg))
+    )
+      return null;
     const home = byId(table?.home);
     const away = byId(table?.away);
     const xg = byId(table?.xg);
@@ -189,19 +199,28 @@ export function parseLeague(body: any): FotmobLeague | null {
   return { teams, fixtures };
 }
 
-export function matchClub<T extends { name: string; shortName?: string; id?: string | number }>(rows: T[], name: string): T | undefined {
+export function matchClub<T extends { name: string; shortName?: string; id?: string | number }>(
+  rows: T[],
+  name: string,
+): T | undefined {
   const key = clubKey(name);
   if (!key) return undefined;
   const keysOf = (row: T) => [clubKey(row.name), row.shortName ? clubKey(row.shortName) : ''].filter(Boolean);
   const unique = (hits: T[]) => {
     const map = new Map<string, T>();
-    hits.forEach((row, index) => map.set(text(row.id) || String(index), row));
+    hits.forEach((row, index) => {
+      map.set(text(row.id) || String(index), row);
+    });
     return [...map.values()];
   };
   const direct = unique(rows.filter((row) => keysOf(row).includes(key)));
   if (direct.length === 1) return direct[0];
   if (key.length < 4) return undefined;
-  const hits = unique(rows.filter((row) => keysOf(row).some((teamKey) => teamKey.length >= 4 && (teamKey.includes(key) || key.includes(teamKey)))));
+  const hits = unique(
+    rows.filter((row) =>
+      keysOf(row).some((teamKey) => teamKey.length >= 4 && (teamKey.includes(key) || key.includes(teamKey))),
+    ),
+  );
   return hits.length === 1 ? hits[0] : undefined;
 }
 
@@ -218,14 +237,19 @@ function signed(value: number) {
   return value > 0 ? `+${value}` : String(value);
 }
 
-export function tableLine(team: Team, atHome: boolean, count: number) {
+function tableLine(team: Team, atHome: boolean, count: number) {
   // W-D-L is named so the order is not misread against ESPN's W-L-T (R23).
-  const parts = [`${ordinal(team.place)} of ${count}, ${team.wins}-${team.draws}-${team.losses} W-D-L, ${signed(team.gd)} GD`];
+  const parts = [
+    `${ordinal(team.place)} of ${count}, ${team.wins}-${team.draws}-${team.losses} W-D-L, ${signed(team.gd)} GD`,
+  ];
   if (team.xg != null && team.xga != null && team.played > 0) {
     parts.push(`${(team.xg / team.played).toFixed(1)} xG and ${(team.xga / team.played).toFixed(1)} xGA per game`);
   }
   const split = atHome ? team.home : team.away;
-  if (split) parts.push(`${ordinal(split.place)} ${atHome ? 'at home' : 'away'} (${split.wins}-${split.draws}-${split.losses} W-D-L)`);
+  if (split)
+    parts.push(
+      `${ordinal(split.place)} ${atHome ? 'at home' : 'away'} (${split.wins}-${split.draws}-${split.losses} W-D-L)`,
+    );
   return parts.join(', ');
 }
 
@@ -259,7 +283,12 @@ function parseAbsences(list: any): Absence[] {
     const raw = text(info.type);
     const kind = raw === 'suspension' ? 'suspended' : raw === 'injury' ? 'injured' : raw || 'unavailable';
     const until = Date.parse(info.expectedReturnDate);
-    absences.push({ name, kind, back: text(info.expectedReturn), until: Number.isFinite(until) ? until : null });
+    absences.push({
+      name,
+      kind,
+      back: text(info.expectedReturn),
+      until: Number.isFinite(until) ? until : null,
+    });
   }
   return absences;
 }
@@ -269,7 +298,11 @@ export function openAbsences(list: Absence[], kickoff: number) {
 }
 
 export function absenceText(list: Absence[]) {
-  const shown = list.slice(0, 2).map((player) => player.back ? `${player.name} ${player.kind}, back ${player.back}` : `${player.name} ${player.kind}`);
+  const shown = list
+    .slice(0, 2)
+    .map((player) =>
+      player.back ? `${player.name} ${player.kind}, back ${player.back}` : `${player.name} ${player.kind}`,
+    );
   const extra = list.length - shown.length;
   const more = extra > 0 ? `, and ${extra} other${extra === 1 ? '' : 's'}` : '';
   return `${shown.join('; ')}${more}`;
@@ -288,14 +321,19 @@ function parseMatch(body: any): MatchAbsences | null {
   };
 }
 
-export function applyFotmob(brief: GameBrief, leg: EvidenceLeg, league: FotmobLeague, absences: MatchAbsences | null): GameBrief {
+export function applyFotmob(
+  brief: GameBrief,
+  leg: EvidenceLeg,
+  league: FotmobLeague,
+  absences: MatchAbsences | null,
+): GameBrief {
   const pick = matchClub(league.teams, leg.team);
   const opponent = matchClub(league.teams, leg.opponent);
   const count = league.teams.length;
   // A kickoff already in the past has no captured table. The live table is
   // labeled as current instead of passing as kickoff-day evidence (R03).
   const historical = Date.parse(leg.commence) <= Date.now();
-  const lineOf = (line: string) => historical ? `${line} (current table, not as of kickoff)` : line;
+  const lineOf = (line: string) => (historical ? `${line} (current table, not as of kickoff)` : line);
   const pickLine = pick ? lineOf(tableLine(pick, leg.home, count)) : '';
   const opponentLine = opponent ? lineOf(tableLine(opponent, !leg.home, count)) : '';
   const kick = Date.parse(leg.commence);
@@ -344,7 +382,7 @@ export function createFotmob(leagueId: number) {
   });
 
   function loadLeague() {
-    return leaguePromise ??= (async () => {
+    leaguePromise ??= (async () => {
       try {
         const leagueUrl = fotmobUrl('/api/data/leagues', { id: String(leagueId) });
         const body = leagueUrl && Number.isInteger(leagueId) ? await fotmobGet(leagueUrl, `league ${leagueId}`) : null;
@@ -358,6 +396,7 @@ export function createFotmob(leagueId: number) {
         return null;
       }
     })();
+    return leaguePromise;
   }
 
   function loadMatch(id: string) {

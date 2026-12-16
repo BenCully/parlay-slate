@@ -58,8 +58,16 @@ describe('StateView', () => {
         <StateView
           kind="error"
           title="Failed"
-          action={<Button variant="ghost" onClick={onRetry}>Try again</Button>}
-          secondaryAction={<ButtonLink to="/runs" variant="ghost">All runs</ButtonLink>}
+          action={
+            <Button variant="ghost" onClick={onRetry}>
+              Try again
+            </Button>
+          }
+          secondaryAction={
+            <ButtonLink to="/runs" variant="ghost">
+              All runs
+            </ButtonLink>
+          }
         />
       </MemoryRouter>,
     );
@@ -72,9 +80,7 @@ describe('StateView', () => {
   it('shows the icon slot only when an icon is given', () => {
     const view = render(<StateView kind="empty" title="Plain" />);
     expect(screen.getByText('Plain').parentElement?.querySelector('svg, span')).toBeNull();
-    view.rerender(
-      <StateView kind="empty" title="Plain" icon={<span data-testid="icon-slot">★</span>} />,
-    );
+    view.rerender(<StateView kind="empty" title="Plain" icon={<span data-testid="icon-slot">★</span>} />);
     expect(screen.getByTestId('icon-slot')).toBeTruthy();
   });
 });

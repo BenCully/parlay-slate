@@ -62,13 +62,14 @@ function usageLine(run: RunSummaryDto) {
 }
 
 // The card names the odds day when the save has one, and always a clock when a timestamp exists.
-export function cardTitle(run: RunSummaryDto) {
+function cardTitle(run: RunSummaryDto) {
   const zone = displayTimeZone();
   const model = run.modelLabel ?? 'Saved';
   const source = run.sourceLabel ?? 'Source not recorded';
   const stamp = run.savedAt ?? run.startedAt;
   const when = run.savedAt ? 'saved' : 'started';
-  if (run.oddsDay && stamp) return `${dayLabel(run.oddsDay)} · ${model} · ${source} · ${when} ${savedTime(stamp, zone)}`;
+  if (run.oddsDay && stamp)
+    return `${dayLabel(run.oddsDay)} · ${model} · ${source} · ${when} ${savedTime(stamp, zone)}`;
   if (run.oddsDay) return `${dayLabel(run.oddsDay)} · ${model} · ${source} · time not recorded`;
   if (stamp) return `${savedClock(stamp, zone)} · ${model} · ${source}`;
   return `time not recorded · ${model} · ${source}`;
@@ -77,8 +78,16 @@ export function cardTitle(run: RunSummaryDto) {
 export function RunsPage() {
   const [params, setParams] = useSearchParams();
   const model = allowed(params, 'model', MODEL_FILTERS);
-  const status = allowed(params, 'status', STATUS_OPTIONS.map(([value]) => value));
-  const source = allowed(params, 'source', SOURCE_OPTIONS.map(([value]) => value));
+  const status = allowed(
+    params,
+    'status',
+    STATUS_OPTIONS.map(([value]) => value),
+  );
+  const source = allowed(
+    params,
+    'source',
+    SOURCE_OPTIONS.map(([value]) => value),
+  );
   const filters = { model, status, source };
   const filterParams = new URLSearchParams();
   if (model) filterParams.set('model', model);
@@ -122,33 +131,61 @@ export function RunsPage() {
   const items = query.data?.pages.flatMap((page) => page.runs) ?? [];
   const masonryRef = useCatalogMasonry(items.length);
   if (query.isPending) return <Skeleton variant="list" label="Loading history." />;
-  if (!query.data) return <StateView kind="error" title="Saved runs could not be read." action={<Button variant="ghost" onClick={() => void query.refetch()}>Try again</Button>} />;
+  if (!query.data)
+    return (
+      <StateView
+        kind="error"
+        title="Saved runs could not be read."
+        action={
+          <Button variant="ghost" onClick={() => void query.refetch()}>
+            Try again
+          </Button>
+        }
+      />
+    );
 
   return (
     <section className={`${shell.scrollPage} ${shell.cardPage}`}>
       <h1 className={shell.pageTitle}>Runs</h1>
-      <p className={shell.help}>Immutable run ids stay after a same-day snapshot is replaced. Archived files stay in this list.</p>
+      <p className={shell.help}>
+        Immutable run ids stay after a same-day snapshot is replaced. Archived files stay in this list.
+      </p>
       <div className={styles.bar}>
-        <label className={styles.field}>Model
+        <label className={styles.field}>
+          Model
           <select aria-label="Model" value={model} onChange={(event) => setFilter('model', event.target.value)}>
             <option value="">All models</option>
             <option value="jev">Jev</option>
             <option value="tail-jev">Tail-Jev</option>
           </select>
         </label>
-        <label className={styles.field}>Status
+        <label className={styles.field}>
+          Status
           <select aria-label="Status" value={status} onChange={(event) => setFilter('status', event.target.value)}>
             <option value="">All statuses</option>
-            {STATUS_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            {STATUS_OPTIONS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
           </select>
         </label>
-        <label className={styles.field}>Source
+        <label className={styles.field}>
+          Source
           <select aria-label="Source" value={source} onChange={(event) => setFilter('source', event.target.value)}>
             <option value="">All sources</option>
-            {SOURCE_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            {SOURCE_OPTIONS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
           </select>
         </label>
-        {hasFilters ? <Button variant="ghost" onClick={clearFilters}>Clear filters</Button> : null}
+        {hasFilters ? (
+          <Button variant="ghost" onClick={clearFilters}>
+            Clear filters
+          </Button>
+        ) : null}
       </div>
       <div className={shell.cardFrame}>
         <div ref={masonryRef} className={`${shell.catalog} ${shell.cardScroll}`}>
@@ -158,8 +195,7 @@ export function RunsPage() {
               <article key={run.id} className={`${shell.rowCard} ${shell.runCard} ${shell.compactCard}`} data-glass="">
                 <h2 className={shell.sectionTitle}>{cardTitle(run)}</h2>
                 <p>
-                  <Badge tone="neutral">{run.status}</Badge>{' '}
-                  <span className={shell.help}>{run.scopeLabel}</span>
+                  <Badge tone="neutral">{run.status}</Badge> <span className={shell.help}>{run.scopeLabel}</span>
                 </p>
                 <p className={shell.help}>
                   {run.alias ? `Alias ${run.alias}` : 'Immutable id'} · {run.immutable ? 'kept' : 'current alias'}
@@ -167,33 +203,51 @@ export function RunsPage() {
                 </p>
                 {counts ? <p className={shell.help}>{counts}</p> : null}
                 <p className={shell.idLine}>
-                  <code className={shell.idText} title={run.id}>{run.id}</code>
+                  <code className={shell.idText} title={run.id}>
+                    {run.id}
+                  </code>
                 </p>
                 <p className={shell.help}>{usageLine(run)}</p>
                 {run.invalid ? <p className={shell.error}>This file is corrupt.</p> : null}
                 <div className={shell.runActions}>
                   <CopyButton text={run.id} label="Copy id" />
                   {run.invalid ? null : (
-                    <ButtonLink variant="ghost" to={`/runs/${run.id}`}>Open</ButtonLink>
+                    <ButtonLink variant="ghost" to={`/runs/${run.id}`}>
+                      Open
+                    </ButtonLink>
                   )}
                   {!run.invalid && indexed.data?.runIds.includes(run.id) ? (
-                    <ButtonLink variant="ghost" to={`/review/runs/${run.id}`}>Review</ButtonLink>
+                    <ButtonLink variant="ghost" to={`/review/runs/${run.id}`}>
+                      Review
+                    </ButtonLink>
                   ) : null}
                   {!run.invalid ? (
-                    <ButtonLink variant="ghost" to={`/compare?left=${run.id}`}>Compare</ButtonLink>
+                    <ButtonLink variant="ghost" to={`/compare?left=${run.id}`}>
+                      Compare
+                    </ButtonLink>
                   ) : null}
                 </div>
               </article>
             );
           })}
-          {!items.length ? <StateView kind="empty" heading="p" title={hasFilters ? 'No runs match these filters.' : 'No saved runs yet.'} /> : null}
+          {!items.length ? (
+            <StateView
+              kind="empty"
+              heading="p"
+              title={hasFilters ? 'No runs match these filters.' : 'No saved runs yet.'}
+            />
+          ) : null}
         </div>
         {query.hasNextPage ? (
           <div className={shell.actions}>
-            <Button variant="ghost" onClick={() => void loadMore()} disabled={query.isFetchingNextPage}>Show more</Button>
+            <Button variant="ghost" onClick={() => void loadMore()} disabled={query.isFetchingNextPage}>
+              Show more
+            </Button>
           </div>
         ) : null}
-        {query.isFetchNextPageError ? <Retry label="Older runs could not be read." onRetry={() => void loadMore()} /> : null}
+        {query.isFetchNextPageError ? (
+          <Retry label="Older runs could not be read." onRetry={() => void loadMore()} />
+        ) : null}
       </div>
     </section>
   );

@@ -1,4 +1,4 @@
-export const SHARED_KEYS = ['from', 'to', 'model', 'sport'] as const;
+const SHARED_KEYS = ['from', 'to', 'model', 'sport'] as const;
 
 /**
  * Only the shared filter keys, plus the extras a destination allows.

@@ -11,5 +11,5 @@ test('directory bytes skip dotfiles and stop at the cap', async () => {
   await writeFile(join(root, 'keep', 'slip.json'), 'x'.repeat(50));
   await writeFile(join(root, '.hidden'), 'y'.repeat(80));
   assert.equal(await directoryBytes(root, 1000), 50);
-  assert.ok(await directoryBytes(root, 10) >= 10);
+  assert.ok((await directoryBytes(root, 10)) >= 10);
 });

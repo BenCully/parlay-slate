@@ -194,11 +194,15 @@ export function gateBanner(db: ReviewDb, filter: AnalyticsFilter): string {
      ORDER BY f.verify_min`,
     bind(filter),
   );
-  const values = rows.map((row) => Number(row.verify_min)).filter((n) => Number.isFinite(n)).sort((a, b) => a - b);
+  const values = rows
+    .map((row) => Number(row.verify_min))
+    .filter((n) => Number.isFinite(n))
+    .sort((a, b) => a - b);
   const fmt = (value: number) => value.toFixed(2);
   if (!values.length) return 'Simulation only. No verify gates recorded in these runs.';
   if (values.length === 1) return `Simulation only. Verify gate ${fmt(values[0]!)} across these runs.`;
-  if (values.length <= 3) return `Simulation only. Verify gates ${values.map(fmt).join(', ')} across these runs; cutoffs follow each run's own gate.`;
+  if (values.length <= 3)
+    return `Simulation only. Verify gates ${values.map(fmt).join(', ')} across these runs; cutoffs follow each run's own gate.`;
   return `Simulation only. Verify gates ${fmt(values[0]!)} to ${fmt(values.at(-1)!)} (${values.length} levels) across these runs; cutoffs follow each run's own gate.`;
 }
 
@@ -210,15 +214,17 @@ export function sportMatrix(db: ReviewDb, filter: AnalyticsFilter, groupBy: 'spo
   const byId = new Map(rows.map((row) => [row.sport_id, row]));
   const sports = SPORT_ROWS.map((sport) => asSlice(sport.id, sport.label, byId.get(sport.id), filter.minSample));
   if (groupBy !== 'league') return { sports, leagues: [] as (SliceSummary & { sportId: string })[] };
-  const leagues = db.all<AggRow & { sport_id: string; league: string | null }>(
-    `SELECT f.sport_id, COALESCE(f.league, '') AS league, ${AGG}
+  const leagues = db
+    .all<AggRow & { sport_id: string; league: string | null }>(
+      `SELECT f.sport_id, COALESCE(f.league, '') AS league, ${AGG}
      FROM analytics_leg_facts f WHERE ${legWhere(filter)}
      GROUP BY f.sport_id, league`,
-    bind(filter),
-  ).map((row) => ({
-    sportId: row.sport_id,
-    ...asSlice(`${row.sport_id}:${row.league ?? ''}`, row.league || 'League not recorded', row, filter.minSample),
-  }));
+      bind(filter),
+    )
+    .map((row) => ({
+      sportId: row.sport_id,
+      ...asSlice(`${row.sport_id}:${row.league ?? ''}`, row.league || 'League not recorded', row, filter.minSample),
+    }));
   return { sports, leagues };
 }
 
@@ -254,13 +260,23 @@ export function parlayMatrix(db: ReviewDb, filter: AnalyticsFilter) {
     const w = num(row.w);
     const l = num(row.l);
     const n = w + l;
-    const summary = summarizeCounts({
-      w, l, netUnits: maybe(row.net_units) ?? 0, expected: null, vigFallback: 0, avgDecimal: null, brierModel: null, brierMarket: null,
-    }, filter.minSample);
+    const summary = summarizeCounts(
+      {
+        w,
+        l,
+        netUnits: maybe(row.net_units) ?? 0,
+        expected: null,
+        vigFallback: 0,
+        avgDecimal: null,
+        brierModel: null,
+        brierMarket: null,
+      },
+      filter.minSample,
+    );
     return {
       scope: row.scope,
       sportId: row.sport_id,
-      label: row.scope === 'cross' ? 'Cross-sport' : labelForSport(row.sport_id ?? '') ?? row.scope,
+      label: row.scope === 'cross' ? 'Cross-sport' : (labelForSport(row.sport_id ?? '') ?? row.scope),
       w,
       l,
       pv: num(row.pv),
@@ -288,19 +304,32 @@ function riskTierSql(alias = 'f') {
 
 function dimensionSql(dimension: string) {
   switch (dimension) {
-    case 'market': return 'f.market';
-    case 'market_key': return "COALESCE(f.market_key, '')";
-    case 'confidence_tier': return 'f.confidence_tier';
-    case 'odds_bucket': return 'f.odds_bucket';
-    case 'league': return "COALESCE(f.league, '')";
-    case 'model': return "COALESCE(f.model, '')";
-    case 'prompt_version': return "COALESCE(f.prompt_version, '')";
-    case 'model_prompt': return "COALESCE(f.model, '') || ' · v' || COALESCE(f.prompt_version, '')";
-    case 'action': return 'f.action';
-    case 'risk_tier': return riskTierSql('f');
-    case 'risk_level': return "COALESCE(CAST(f.risk_level AS TEXT), 'pre-risk')";
-    case 'derived_from': return "COALESCE(f.derived_from, '')";
-    default: return null;
+    case 'market':
+      return 'f.market';
+    case 'market_key':
+      return "COALESCE(f.market_key, '')";
+    case 'confidence_tier':
+      return 'f.confidence_tier';
+    case 'odds_bucket':
+      return 'f.odds_bucket';
+    case 'league':
+      return "COALESCE(f.league, '')";
+    case 'model':
+      return "COALESCE(f.model, '')";
+    case 'prompt_version':
+      return "COALESCE(f.prompt_version, '')";
+    case 'model_prompt':
+      return "COALESCE(f.model, '') || ' · v' || COALESCE(f.prompt_version, '')";
+    case 'action':
+      return 'f.action';
+    case 'risk_tier':
+      return riskTierSql('f');
+    case 'risk_level':
+      return "COALESCE(CAST(f.risk_level AS TEXT), 'pre-risk')";
+    case 'derived_from':
+      return "COALESCE(f.derived_from, '')";
+    default:
+      return null;
   }
 }
 
@@ -329,11 +358,16 @@ export function tierBucketGrid(db: ReviewDb, filter: AnalyticsFilter) {
   return rows.map((row) => ({
     tier: row.confidence_tier,
     bucket: row.odds_bucket,
-    ...asSlice(`${row.confidence_tier}:${row.odds_bucket}`, `${row.confidence_tier} ${row.odds_bucket}`, row, filter.minSample),
+    ...asSlice(
+      `${row.confidence_tier}:${row.odds_bucket}`,
+      `${row.confidence_tier} ${row.odds_bucket}`,
+      row,
+      filter.minSample,
+    ),
   }));
 }
 
-export type TrendPoint = {
+type TrendPoint = {
   idx: number;
   legId: string;
   day: string;
@@ -345,7 +379,14 @@ export type TrendPoint = {
 
 export function trend(db: ReviewDb, filter: AnalyticsFilter, sportId: AnalyticsSportId | 'all') {
   const sport = sportId === 'all' ? '' : ' AND f.sport_id = :sport';
-  const rows = db.all<{ leg_id: string; kickoff_day: string; rolling_hit: number; window_n: number; cum_units: number; idx: number }>(
+  const rows = db.all<{
+    leg_id: string;
+    kickoff_day: string;
+    rolling_hit: number;
+    window_n: number;
+    cum_units: number;
+    idx: number;
+  }>(
     `WITH graded AS (
       SELECT f.leg_id, f.kickoff, f.kickoff_day, f.y, f.profit_units
       FROM analytics_leg_facts f WHERE ${legWhere(filter)}${sport} AND f.y IS NOT NULL
@@ -369,7 +410,12 @@ export function trend(db: ReviewDb, filter: AnalyticsFilter, sportId: AnalyticsS
     cumUnits: num(row.cum_units),
     warming: num(row.window_n) < 20,
   }));
-  const sampled = downsampleLttb(points, 240, (point) => point.idx, (point) => point.rollingHit);
+  const sampled = downsampleLttb(
+    points,
+    240,
+    (point) => point.idx,
+    (point) => point.rollingHit,
+  );
   return { points: sampled, downsampled: sampled.length < points.length, total: points.length };
 }
 
@@ -421,12 +467,16 @@ export function sparklines(db: ReviewDb, filter: AnalyticsFilter) {
   }
   return SPORT_ROWS.map((sport) => {
     const points = grouped.get(sport.id) ?? [];
-    const delta = points.length ? points[points.length - 1]!.cumulative - (points[0]?.cumulative ?? 0) + (points[0]?.units ?? 0) : 0;
+    const delta = points.length
+      ? points[points.length - 1]!.cumulative - (points[0]?.cumulative ?? 0) + (points[0]?.units ?? 0)
+      : 0;
     const end = points.length ? points[points.length - 1]!.cumulative : 0;
     return {
       sportId: sport.id,
       points,
-      summary: points.length ? `Units trend: ${end >= 0 ? 'up' : 'down'} ${Math.abs(end).toFixed(1)} over ${points.length} weeks` : 'No weekly units in this range',
+      summary: points.length
+        ? `Units trend: ${end >= 0 ? 'up' : 'down'} ${Math.abs(end).toFixed(1)} over ${points.length} weeks`
+        : 'No weekly units in this range',
       net: delta,
     };
   });
@@ -434,7 +484,13 @@ export function sparklines(db: ReviewDb, filter: AnalyticsFilter) {
 
 export function failureTags(db: ReviewDb, sportId: AnalyticsSportId, filter: AnalyticsFilter) {
   const risk = riskCondition(filter, 'r');
-  const rows = db.all<{ tag: string; runs: number; legs: number; worst: number; last_seen: string | null }>(
+  const rows = db.all<{
+    tag: string;
+    runs: number;
+    legs: number;
+    worst: number;
+    last_seen: string | null;
+  }>(
     `SELECT t.tag,
        COUNT(DISTINCT t.run_id) AS runs,
        COUNT(DISTINCT t.leg_id) AS legs,
@@ -448,7 +504,9 @@ export function failureTags(db: ReviewDb, sportId: AnalyticsSportId, filter: Ana
      LIMIT 8`,
     { sport: sportId, from: filter.from, to: filter.to },
   );
-  const lessons = db.all<{ scope_json: string; category: string; status: string }>('SELECT scope_json, category, status FROM improvement_lessons');
+  const lessons = db.all<{ scope_json: string; category: string; status: string }>(
+    'SELECT scope_json, category, status FROM improvement_lessons',
+  );
   const label = labelForSport(sportId);
   return rows.map((row) => {
     const category = TAG_CATEGORY[row.tag] ?? 'other';
@@ -466,7 +524,7 @@ export function failureTags(db: ReviewDb, sportId: AnalyticsSportId, filter: Ana
       label: TAG_LABEL[row.tag] ?? row.tag,
       runs: num(row.runs),
       legs: num(row.legs),
-      severity: row.worst >= 3 ? 'critical' as const : row.worst === 2 ? 'warn' as const : 'info' as const,
+      severity: row.worst >= 3 ? ('critical' as const) : row.worst === 2 ? ('warn' as const) : ('info' as const),
       lastSeen: row.last_seen,
       category,
       openLessons: open,
@@ -474,7 +532,7 @@ export function failureTags(db: ReviewDb, sportId: AnalyticsSportId, filter: Ana
   });
 }
 
-export function probabilityPairs(db: ReviewDb, filter: AnalyticsFilter) {
+function probabilityPairs(db: ReviewDb, filter: AnalyticsFilter) {
   const sport = filter.sportId ? ' AND f.sport_id = :sport' : '';
   return db.all<{ model_prob: number | null; market_prob: number | null; y: number }>(
     `SELECT f.model_prob, f.market_prob, f.y
@@ -485,9 +543,16 @@ export function probabilityPairs(db: ReviewDb, filter: AnalyticsFilter) {
 
 export function calibrationReport(db: ReviewDb, filter: AnalyticsFilter) {
   const pairs = probabilityPairs(db, filter);
-  const model = pairs.flatMap((row) => row.model_prob == null ? [] : [{ p: row.model_prob, y: (row.y === 1 ? 1 : 0) as 0 | 1 }]);
-  const market = pairs.flatMap((row) => row.market_prob == null ? [] : [{ p: row.market_prob, y: (row.y === 1 ? 1 : 0) as 0 | 1 }]);
-  return { model: calibration(model, filter.minSample), market: calibration(market, filter.minSample) };
+  const model = pairs.flatMap((row) =>
+    row.model_prob == null ? [] : [{ p: row.model_prob, y: (row.y === 1 ? 1 : 0) as 0 | 1 }],
+  );
+  const market = pairs.flatMap((row) =>
+    row.market_prob == null ? [] : [{ p: row.market_prob, y: (row.y === 1 ? 1 : 0) as 0 | 1 }],
+  );
+  return {
+    model: calibration(model, filter.minSample),
+    market: calibration(market, filter.minSample),
+  };
 }
 
 export function medianDecimal(db: ReviewDb, filter: AnalyticsFilter) {
@@ -508,14 +573,28 @@ export function medianDecimal(db: ReviewDb, filter: AnalyticsFilter) {
 }
 
 export function filterCatalog(db: ReviewDb) {
-  const models = db.all<{ model: string }>('SELECT DISTINCT model FROM analytics_leg_facts WHERE model IS NOT NULL ORDER BY model').map((row) => row.model);
-  const prompts = db.all<{ prompt_version: string }>('SELECT DISTINCT prompt_version FROM analytics_leg_facts WHERE prompt_version IS NOT NULL ORDER BY prompt_version').map((row) => row.prompt_version);
-  const bounds = db.get<{ min_day: string | null; max_day: string | null }>('SELECT MIN(kickoff_day) AS min_day, MAX(kickoff_day) AS max_day FROM analytics_leg_facts');
-  const leagues = db.all<{ sport_id: string; league: string }>('SELECT DISTINCT sport_id, league FROM analytics_leg_facts WHERE league IS NOT NULL ORDER BY sport_id, league');
+  const models = db
+    .all<{ model: string }>('SELECT DISTINCT model FROM analytics_leg_facts WHERE model IS NOT NULL ORDER BY model')
+    .map((row) => row.model);
+  const prompts = db
+    .all<{ prompt_version: string }>(
+      'SELECT DISTINCT prompt_version FROM analytics_leg_facts WHERE prompt_version IS NOT NULL ORDER BY prompt_version',
+    )
+    .map((row) => row.prompt_version);
+  const bounds = db.get<{ min_day: string | null; max_day: string | null }>(
+    'SELECT MIN(kickoff_day) AS min_day, MAX(kickoff_day) AS max_day FROM analytics_leg_facts',
+  );
+  const leagues = db.all<{ sport_id: string; league: string }>(
+    'SELECT DISTINCT sport_id, league FROM analytics_leg_facts WHERE league IS NOT NULL ORDER BY sport_id, league',
+  );
   const counts = db.get<{ graded: number | null; pending: number | null }>(
     `SELECT SUM(result IN ('win','loss','push','void')) AS graded, SUM(result = 'pending') AS pending FROM analytics_leg_facts`,
   );
-  const present = new Set(db.all<{ tier: string }>(`SELECT DISTINCT ${riskTierSql('f')} AS tier FROM analytics_leg_facts f`).map((row) => row.tier));
+  const present = new Set(
+    db
+      .all<{ tier: string }>(`SELECT DISTINCT ${riskTierSql('f')} AS tier FROM analytics_leg_facts f`)
+      .map((row) => row.tier),
+  );
   const riskTiers = ['pre-risk', 'conservative', 'balanced', 'aggressive'].filter((tier) => present.has(tier));
   return {
     models,
@@ -544,7 +623,23 @@ export function exportFactCsv(db: ReviewDb, filter: AnalyticsFilter) {
      LIMIT 20000`,
     bind(filter, filter.sportId ? { sport: filter.sportId } : {}),
   );
-  const headers = ['sport_id', 'league', 'market', 'market_key', 'action', 'result', 'kickoff_day', 'american_price', 'implied_prob', 'profit_units', 'model', 'prompt_version', 'risk_level', 'policy_version', 'derived_from'];
+  const headers = [
+    'sport_id',
+    'league',
+    'market',
+    'market_key',
+    'action',
+    'result',
+    'kickoff_day',
+    'american_price',
+    'implied_prob',
+    'profit_units',
+    'model',
+    'prompt_version',
+    'risk_level',
+    'policy_version',
+    'derived_from',
+  ];
   const lines = [headers.join(',')];
   for (const row of rows) {
     lines.push(headers.map((header) => csvCell(row[header])).join(','));
@@ -563,7 +658,12 @@ export function explainSport(db: ReviewDb, filter: AnalyticsFilter, sportId: str
 }
 
 function csvCell(value: unknown) {
-  let text = value == null ? '' : String(value).replace(/https?:\/\/\S+/gi, '').replace(/apiKey(?:=|%3D)\S*/gi, '');
+  let text =
+    value == null
+      ? ''
+      : String(value)
+          .replace(/https?:\/\/\S+/gi, '')
+          .replace(/apiKey(?:=|%3D)\S*/gi, '');
   if (/^[=+\-@]/.test(text)) text = `'${text}`;
   if (/[",\n]/.test(text)) return `"${text.replaceAll('"', '""')}"`;
   return text;
@@ -588,7 +688,7 @@ export const TAG_LABEL: Record<string, string> = {
   clean_run: 'Clean run',
 };
 
-export const TAG_CATEGORY: Record<string, string> = {
+const TAG_CATEGORY: Record<string, string> = {
   overconfident_favorite: 'calibration',
   calibration_gap: 'calibration',
   market_beat_model: 'calibration',

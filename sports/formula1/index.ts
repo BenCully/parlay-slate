@@ -4,9 +4,10 @@ import { getBrief } from './brief.js';
 
 const SCOREBOARD = 'https://site.api.espn.com/apis/site/v2/sports/racing/f1/scoreboard';
 
-const propsNote = 'Formula 1 has no player props. The Games tab is each driver FanDuel prices at 60% or better. A driver keeps the race win when that price clears 0.60, otherwise a top-2 finish, otherwise a podium. Qualifying, fastest lap, top 10, and team markets stay off this slate.';
+const propsNote =
+  'Formula 1 has no player props. The Games tab is each driver FanDuel prices at 60% or better. A driver keeps the race win when that price clears 0.60, otherwise a top-2 finish, otherwise a podium. Qualifying, fastest lap, top 10, and team markets stay off this slate.';
 
-export const f1League: LeagueDef = {
+const f1League: LeagueDef = {
   label: 'F1',
   short: 'F1',
   source: {
@@ -17,7 +18,8 @@ export const f1League: LeagueDef = {
     shortNames: true,
     outright: true,
     fanduelNote: 'Formula 1 prices come from FanDuel.',
-    window: (day) => upcomingWindow(SCOREBOARD, 'Formula 1', day, (status) => `ESPN Formula 1 scoreboard returned ${status}`),
+    window: (day) =>
+      upcomingWindow(SCOREBOARD, 'Formula 1', day, (status) => `ESPN Formula 1 scoreboard returned ${status}`),
     getBrief,
     profile: null,
     propsNote,

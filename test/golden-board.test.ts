@@ -6,7 +6,7 @@ import test from 'node:test';
 import { PROPS_PROMPT_VERSION, selectDecisionModel } from '../decisions/judge.js';
 import type { SideBrief } from '../espn/evidence.js';
 import { oddsCacheName, oddsRequestKey, setOddsFresh, setOddsReplay } from '../odds/cache.js';
-import { buildBoard } from '../slate/board.js';
+import { buildBoard } from '../slate/board/index.js';
 import { resolveRiskPolicy } from '../shared/risk.js';
 import { loadPropBoard, type PropProfile } from '../props/board.js';
 import type { BoardSource } from '../sports/types.js';
@@ -26,7 +26,11 @@ const ADDITIVE_FIELDS = new Set(['gates', 'inputHash', 'promptVersion', 'executi
 const POST_GOLDEN_MAIN_FIELDS = new Set(['chosenProbability', 'quotedAlternatives']);
 const COMPARE_FIELDS = new Set([...ADDITIVE_FIELDS, ...POST_GOLDEN_MAIN_FIELDS]);
 
-type VerifyRule = { contains: string; choice: string; probabilities: { supported: number; contradicted: number; unsupported: number } };
+type VerifyRule = {
+  contains: string;
+  choice: string;
+  probabilities: { supported: number; contradicted: number; unsupported: number };
+};
 type GoldenCase = {
   name: string;
   oddsKey: string;
@@ -65,11 +69,26 @@ type GoldenProps = {
   kickoff: string;
   oddsBody: unknown;
   checks: unknown[];
-  expected: { title: string; groups: string[][][]; note: string; availability: string; decisions: unknown[] };
+  expected: {
+    title: string;
+    groups: string[][][];
+    note: string;
+    availability: string;
+    decisions: unknown[];
+  };
 };
 
 function side(name: string): SideBrief {
-  return { name, short: name, record: '1-0', rest: 'off a bye', injury: 'no significant injuries listed', margin: null, scored: null, allowed: null };
+  return {
+    name,
+    short: name,
+    record: '1-0',
+    rest: 'off a bye',
+    injury: 'no significant injuries listed',
+    margin: null,
+    scored: null,
+    allowed: null,
+  };
 }
 
 function strip(value: unknown, fields: Set<string>): unknown {
@@ -90,7 +109,10 @@ function normalizeNote(text: string | undefined, guardNote: string | undefined) 
 
 function fixtureStub(caseInput: GoldenCase) {
   return async (_input: unknown, init?: RequestInit) => {
-    const body = JSON.parse(String(init?.body ?? '{}')) as { state?: { item?: string; claim?: string }; questions?: { answer?: { type?: string } } };
+    const body = JSON.parse(String(init?.body ?? '{}')) as {
+      state?: { item?: string; claim?: string };
+      questions?: { answer?: { type?: string } };
+    };
     if (body.questions?.answer?.type === 'noul') {
       const yes = Number(/rel=([0-9.]+)/.exec(body.state?.item ?? '')?.[1] ?? '0');
       return Response.json({ answers: { answer: { noul: yes } } });
@@ -98,7 +120,9 @@ function fixtureStub(caseInput: GoldenCase) {
     const claim = body.state?.claim ?? '';
     const rule = caseInput.verifyRules.find((row) => claim.includes(row.contains));
     const answer = rule ?? caseInput.defaultVerify;
-    return Response.json({ answers: { answer: { choice: answer.choice, probabilities: answer.probabilities } } });
+    return Response.json({
+      answers: { answer: { choice: answer.choice, probabilities: answer.probabilities } },
+    });
   };
 }
 
@@ -106,14 +130,20 @@ function propsProfile(spec: GoldenProps): PropProfile {
   return {
     sport: spec.profileSport,
     markets: spec.markets,
-    core: [{ market: spec.markets[0]!, label: 'Passing yards', phrase: 'passing yards', stat: 'passingYds' }],
+    core: [
+      {
+        market: spec.markets[0]!,
+        label: 'Passing yards',
+        phrase: 'passing yards',
+        stat: 'passingYds',
+      },
+    ],
     extra: [],
     title: 'Props',
     note: 'Props.',
     loadRosters: async () => ({
-      match: (team, player) => team === 'PropHome' && player === 'Pat Player'
-        ? { id: 'pat', name: player, pos: 'QB', team }
-        : null,
+      match: (team, player) =>
+        team === 'PropHome' && player === 'Pat Player' ? { id: 'pat', name: player, pos: 'QB', team } : null,
       failed: [],
     }),
     injuryFor: async () => ({ state: 'notListed', text: null, reason: null }),
@@ -126,7 +156,10 @@ function propsProfile(spec: GoldenProps): PropProfile {
 test('golden boards from main cc48944 match head at risk 50, with explicit intended differences', async () => {
   const fixture = JSON.parse(await readFile(join(FIXTURE, 'boards.json'), 'utf8')) as GoldenBoards;
   assert.equal(fixture.mainCommit, 'cc48944');
-  assert.deepEqual(fixture.cases.map((item) => item.name), ['nfl-mixed', 'nba', 'soccer-3way', 'f1', 'implied-tie', 'boundary']);
+  assert.deepEqual(
+    fixture.cases.map((item) => item.name),
+    ['nfl-mixed', 'nba', 'soccer-3way', 'f1', 'implied-tie', 'boundary'],
+  );
 
   const dir = await mkdtemp(`${tmpdir()}/parlay-golden-`);
   const previous = {
@@ -150,13 +183,16 @@ test('golden boards from main cc48944 match head at risk 50, with explicit inten
       const url = `https://api.the-odds-api.com/v4/sports/${caseInput.oddsKey}/odds?regions=us&markets=h2h,spreads,totals&oddsFormat=american&commenceTimeFrom=${caseInput.window.from}&commenceTimeTo=${caseInput.window.to}`;
       const key = oddsRequestKey(url);
       const fileName = caseInput.sourceName === 'fanduel' ? oddsCacheName(key.hash, 'fanduel') : `${key.hash}.json`;
-      await writeFile(join(dir, fileName), `${JSON.stringify({
-        savedAt: caseInput.savedAt,
-        remaining: null,
-        request: key.request,
-        source: caseInput.sourceName,
-        body: caseInput.oddsBody,
-      })}\n`);
+      await writeFile(
+        join(dir, fileName),
+        `${JSON.stringify({
+          savedAt: caseInput.savedAt,
+          remaining: null,
+          request: key.request,
+          source: caseInput.sourceName,
+          body: caseInput.oddsBody,
+        })}\n`,
+      );
       globalThis.fetch = fixtureStub(caseInput);
       const source: BoardSource = {
         oddsKey: caseInput.oddsKey,
@@ -174,7 +210,10 @@ test('golden boards from main cc48944 match head at risk 50, with explicit inten
         profile: null,
         propsNote: caseInput.propsNote,
       } satisfies BoardSource;
-      const board = await buildBoard(source, undefined, { includeProps: false, policy: resolveRiskPolicy(50) });
+      const board = await buildBoard(source, undefined, {
+        includeProps: false,
+        policy: resolveRiskPolicy(50),
+      });
       const head = {
         title: board.title,
         groups: board.groups,
@@ -217,18 +256,33 @@ test('golden boards from main cc48944 match head at risk 50, with explicit inten
         const f1Head = strip(head, f1Fields) as { tickets: Array<{ assumptions?: string[] }> };
         // Main slice 8 added the same-race assumption sentence after cc48944.
         for (const ticket of f1Head.tickets) {
-          ticket.assumptions = ticket.assumptions?.filter((line) => line !== 'More than one leg is from the same race. Those legs are not independent.');
+          ticket.assumptions = ticket.assumptions?.filter(
+            (line) => line !== 'More than one leg is from the same race. Those legs are not independent.',
+          );
         }
         assert.deepEqual(f1Head, strip(caseInput.expected, f1Fields));
         const ids = (head.decisions as Array<{ id?: string }>).map((decision) => decision.id);
-        assert.equal(ids.some((id) => id?.includes('to finish on the podium')), true);
-        assert.equal(ids.some((id) => id?.includes('to win the race')), true);
+        assert.equal(
+          ids.some((id) => id?.includes('to finish on the podium')),
+          true,
+        );
+        assert.equal(
+          ids.some((id) => id?.includes('to win the race')),
+          true,
+        );
         continue;
       }
       assert.deepEqual(strip(head, COMPARE_FIELDS), golden, caseInput.name);
       if (caseInput.name === 'nfl-mixed') {
-        assert.ok((board.derivedDecisions ?? []).some((decision) => decision.derivedFrom === 'spread-flip' && decision.id === 'nfl-2:FlipHome:spread-flip'));
-        assert.equal((board.decisions ?? []).some((decision) => decision.derivedFrom != null), false);
+        assert.ok(
+          (board.derivedDecisions ?? []).some(
+            (decision) => decision.derivedFrom === 'spread-flip' && decision.id === 'nfl-2:FlipHome:spread-flip',
+          ),
+        );
+        assert.equal(
+          (board.decisions ?? []).some((decision) => decision.derivedFrom != null),
+          false,
+        );
         assert.equal((board.decisions ?? []).length, board.groups.flat().length);
       }
     }
@@ -270,19 +324,36 @@ test('golden props from main cc48944 match head at risk 50', async () => {
   try {
     const url = `https://api.the-odds-api.com/v4/sports/${fixture.profileSport}/events/${fixture.eventId}/odds?regions=us&oddsFormat=american&markets=${fixture.markets.join(',')}`;
     const key = oddsRequestKey(url);
-    await writeFile(join(dir, `${key.hash}.json`), `${JSON.stringify({
-      savedAt: fixture.savedAt,
-      remaining: null,
-      request: key.request,
-      source: 'the-odds-api',
-      body: fixture.oddsBody,
-    })}\n`);
-    const loaded = await loadPropBoard([
-      { eventId: fixture.eventId, home: 'PropHome', away: 'PropAway', commence: fixture.kickoff, homeImplied: 0.7, awayImplied: 0.3 },
-    ], propsProfile(fixture), resolveRiskPolicy(50));
+    await writeFile(
+      join(dir, `${key.hash}.json`),
+      `${JSON.stringify({
+        savedAt: fixture.savedAt,
+        remaining: null,
+        request: key.request,
+        source: 'the-odds-api',
+        body: fixture.oddsBody,
+      })}\n`,
+    );
+    const loaded = await loadPropBoard(
+      [
+        {
+          eventId: fixture.eventId,
+          home: 'PropHome',
+          away: 'PropAway',
+          commence: fixture.kickoff,
+          homeImplied: 0.7,
+          awayImplied: 0.3,
+        },
+      ],
+      propsProfile(fixture),
+      resolveRiskPolicy(50),
+    );
     const board = await loaded.finish(fixture.checks as Parameters<typeof loaded.finish>[0]);
     assert.equal(PROPS_PROMPT_VERSION, '2');
-    assert.equal((board.decisions ?? []).every((decision) => decision.promptVersion === '2'), true);
+    assert.equal(
+      (board.decisions ?? []).every((decision) => decision.promptVersion === '2'),
+      true,
+    );
     const head = {
       title: board.title,
       groups: board.groups,

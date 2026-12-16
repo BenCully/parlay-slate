@@ -14,7 +14,12 @@ const core = [
   { market: 'player_points', label: 'Points', phrase: 'points', stat: 'points' },
   { market: 'player_rebounds', label: 'Rebounds', phrase: 'rebounds', stat: 'totalRebounds' },
   { market: 'player_assists', label: 'Assists', phrase: 'assists', stat: 'assists' },
-  { market: 'player_threes', label: 'Threes', phrase: 'threes', stat: 'threePointFieldGoalsMade-threePointFieldGoalsAttempted' },
+  {
+    market: 'player_threes',
+    label: 'Threes',
+    phrase: 'threes',
+    stat: 'threePointFieldGoalsMade-threePointFieldGoalsAttempted',
+  },
 ];
 
 const extra = [
@@ -40,13 +45,17 @@ function featureExtra(option: { ref: { name: string } }, featured: Set<string>) 
   return featured.has(nameKey(option.ref.name));
 }
 
-export function basketballProfile(sport: string, logLabel: string, tools: {
-  loadRosters: PropProfile['loadRosters'];
-  injuryFor: PropProfile['injuryFor'];
-  recentStat: PropProfile['recentStat'];
-  teamShort?: PropProfile['teamShort'];
-  teamMark?: PropProfile['teamMark'];
-}): PropProfile {
+export function basketballProfile(
+  sport: string,
+  logLabel: string,
+  tools: {
+    loadRosters: PropProfile['loadRosters'];
+    injuryFor: PropProfile['injuryFor'];
+    recentStat: PropProfile['recentStat'];
+    teamShort?: PropProfile['teamShort'];
+    teamMark?: PropProfile['teamMark'];
+  },
+): PropProfile {
   return {
     sport,
     markets,

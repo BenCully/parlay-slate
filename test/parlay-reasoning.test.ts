@@ -72,13 +72,23 @@ test('a take headline uses the recent log and keeps the model terms in the bulle
   const card = explainLeg(base, facts, judgement);
   assert.match(card.headline, /^Good pick —/);
   assert.equal(card.headline.includes('0.84'), false);
-  assert.equal(card.bullets.some((bullet) => bullet.tone === 'positive' && bullet.text.includes('4 of the last 5')), true);
-  assert.equal(card.bullets.some((bullet) => bullet.label === 'Availability'), true);
+  assert.equal(
+    card.bullets.some((bullet) => bullet.tone === 'positive' && bullet.text.includes('4 of the last 5')),
+    true,
+  );
+  assert.equal(
+    card.bullets.some((bullet) => bullet.label === 'Availability'),
+    true,
+  );
   const lean = explainLeg(base, facts, { ...judgement, grade: 'lean' });
   assert.match(lean.headline, /^Lean —/);
   const pass = explainLeg(base, facts, { ...judgement, grade: 'pass' });
   assert.match(pass.headline, /Coin flip/);
-  const unverified = explainLeg({ ...base, league: 'Table tennis', oddsKey: null, sport: null }, { ...facts, covered: false }, { ...judgement, grade: 'no-call' });
+  const unverified = explainLeg(
+    { ...base, league: 'Table tennis', oddsKey: null, sport: null },
+    { ...facts, covered: false },
+    { ...judgement, grade: 'no-call' },
+  );
   assert.match(unverified.headline, /Unverified/);
 });
 
@@ -99,7 +109,10 @@ test('a longshot underdog and a same-game conflict change the slip rating', () =
   const preview = explainSlip([base, dog], null, new Map(), false);
   assert.equal(preview.overallRating, 'longshot');
   const graded = explainSlip(
-    [{ ...base, grade: 'take' }, { ...dog, grade: 'fade', eventId: base.eventId, matchup: base.matchup }],
+    [
+      { ...base, grade: 'take' },
+      { ...dog, grade: 'fade', eventId: base.eventId, matchup: base.matchup },
+    ],
     null,
     new Map([['leg_reason01|leg_reason02', 'conflicting_legs']]),
     true,

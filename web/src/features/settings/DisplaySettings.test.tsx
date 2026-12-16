@@ -30,7 +30,12 @@ const caps: CapabilitiesDto = {
   serverTime: '2026-12-02T00:00:00Z',
   models: [
     { id: 'jev', label: 'Jev', configured: true, missing: [] },
-    { id: 'tail-jev', label: 'Tail-Jev', configured: false, missing: ['AUTOJEV_URL', 'AUTOJEV_API_KEY'] },
+    {
+      id: 'tail-jev',
+      label: 'Tail-Jev',
+      configured: false,
+      missing: ['AUTOJEV_URL', 'AUTOJEV_API_KEY'],
+    },
   ],
   sources: [],
   sports: [],
@@ -64,7 +69,10 @@ function installMatchMedia(transparencyReduced = false) {
   const ensure = (query: string): MediaState => {
     let state = states.get(query);
     if (!state) {
-      state = { matches: query === '(prefers-reduced-transparency: reduce)' ? transparencyReduced : false, listeners: new Set() };
+      state = {
+        matches: query === '(prefers-reduced-transparency: reduce)' ? transparencyReduced : false,
+        listeners: new Set(),
+      };
       states.set(query, state);
     }
     return state;

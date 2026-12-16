@@ -41,49 +41,89 @@ export function PostmortemPanel({
             <Badge tone={tag.severity === 'critical' ? 'call' : 'neutral'}>{tag.severity}</Badge>
             <strong> {tag.label}</strong>
             <p>{tag.evidence}</p>
-            <Button variant="ghost" className={styles.tap} onClick={() => onTrack(tag.label, tag.evidence, tag.tag === 'gate_cost' ? 'gate-proposal' : 'other')}>Track as lesson</Button>
+            <Button
+              variant="ghost"
+              className={styles.tap}
+              onClick={() => onTrack(tag.label, tag.evidence, tag.tag === 'gate_cost' ? 'gate-proposal' : 'other')}
+            >
+              Track as lesson
+            </Button>
           </li>
         ))}
       </ul>
       {!layerA?.tags.length ? <p>No diagnostic tags yet.</p> : null}
       <h3>How it could have been better</h3>
       <div className={styles.row}>
-        <Button className={styles.tap} disabled={busy} aria-busy={busy} onClick={() => onGenerate('template')}>Generate critique</Button>
-        <Button variant="ghost" className={styles.tap} disabled={busy} aria-busy={busy} onClick={() => onGenerate('jev')}>Jev · Uses tokens</Button>
-        <Button variant="ghost" className={styles.tap} disabled={busy} aria-busy={busy} onClick={() => onGenerate('tail-jev')}>Tail-Jev · Uses tokens</Button>
+        <Button className={styles.tap} disabled={busy} aria-busy={busy} onClick={() => onGenerate('template')}>
+          Generate critique
+        </Button>
+        <Button
+          variant="ghost"
+          className={styles.tap}
+          disabled={busy}
+          aria-busy={busy}
+          onClick={() => onGenerate('jev')}
+        >
+          Jev · Uses tokens
+        </Button>
+        <Button
+          variant="ghost"
+          className={styles.tap}
+          disabled={busy}
+          aria-busy={busy}
+          onClick={() => onGenerate('tail-jev')}
+        >
+          Tail-Jev · Uses tokens
+        </Button>
       </div>
       {message && !message.startsWith('Settled') ? <p className={styles.live}>{message}</p> : null}
       {latest?.critique ? (
         <div>
           <p>{latest.critique.summary}</p>
-          <p><Badge>AI opinion — check against the numbers above.</Badge> {latest.critique.variance_vs_process}</p>
+          <p>
+            <Badge>AI opinion — check against the numbers above.</Badge> {latest.critique.variance_vs_process}
+          </p>
           <ul>
             {latest.critique.concrete_adjustments.map((item) => (
               <li key={item.title}>
                 <strong>{item.title}</strong>
                 <p>{item.detail}</p>
                 {item.target_area === 'gates' ? (
-                  <p className={styles.lock}><span aria-hidden="true">Lock</span> Gate changes need Ben and are never applied from here.</p>
+                  <p className={styles.lock}>
+                    <span aria-hidden="true">Lock</span> Gate changes need Ben and are never applied from here.
+                  </p>
                 ) : (
-                  <Button variant="ghost" onClick={() => onTrack(item.title, item.detail, 'other')}>Track as lesson</Button>
+                  <Button variant="ghost" onClick={() => onTrack(item.title, item.detail, 'other')}>
+                    Track as lesson
+                  </Button>
                 )}
               </li>
             ))}
           </ul>
-          {latest.critique.prompt_or_filter_diff_suggestion ? <pre className={styles.pre}>{latest.critique.prompt_or_filter_diff_suggestion}</pre> : null}
+          {latest.critique.prompt_or_filter_diff_suggestion ? (
+            <pre className={styles.pre}>{latest.critique.prompt_or_filter_diff_suggestion}</pre>
+          ) : null}
         </div>
-      ) : <p>Template critique is free. Jev and Tail-Jev critiques use tokens.</p>}
+      ) : (
+        <p>Template critique is free. Jev and Tail-Jev critiques use tokens.</p>
+      )}
       {latest ? (
         <div>
-          <label className={styles.field}>Rating
+          <label className={styles.field}>
+            Rating
             <select aria-label="Rating" value={rating} onChange={(event) => setRating(event.target.value)}>
               {/* No empty option once a rating exists: the PATCH cannot clear
                   it (the server COALESCEs), so offering one would lie. */}
               {latest.humanRating == null ? <option value="">Rating</option> : null}
-              {[1, 2, 3, 4, 5].map((value) => <option key={value} value={value}>{value}</option>)}
+              {[1, 2, 3, 4, 5].map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
             </select>
           </label>
-          <label className={styles.field}>Review notes
+          <label className={styles.field}>
+            Review notes
             <textarea className={styles.note} value={notes} onChange={(event) => setNotes(event.target.value)} />
           </label>
           <Button

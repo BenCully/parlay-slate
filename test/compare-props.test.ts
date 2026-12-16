@@ -45,15 +45,41 @@ const slateWith = (rows: RowDto[], runId: string): SlateDto => ({
   oddsDay: '2026-12-06',
   oddsAt: '2026-12-03T12:00:00Z',
   provenance: 'structured',
-  sports: [{
-    label: 'Football',
-    leagues: [{
-      label: 'NFL',
-      short: 'NFL',
-      games: { title: 'NFL', note: null, kind: 'games', rows: [], tickets: [], quoteAt: null, quoteAge: null, cached: null, sourceHealth: 'not-recorded', booksAnswered: null },
-      props: { title: 'Props', note: null, kind: 'props', rows, tickets: [], quoteAt: null, quoteAge: null, cached: null, sourceHealth: 'not-recorded', booksAnswered: null },
-    }],
-  }],
+  sports: [
+    {
+      label: 'Football',
+      leagues: [
+        {
+          label: 'NFL',
+          short: 'NFL',
+          games: {
+            title: 'NFL',
+            note: null,
+            kind: 'games',
+            rows: [],
+            tickets: [],
+            quoteAt: null,
+            quoteAge: null,
+            cached: null,
+            sourceHealth: 'not-recorded',
+            booksAnswered: null,
+          },
+          props: {
+            title: 'Props',
+            note: null,
+            kind: 'props',
+            rows,
+            tickets: [],
+            quoteAt: null,
+            quoteAge: null,
+            cached: null,
+            sourceHealth: 'not-recorded',
+            booksAnswered: null,
+          },
+        },
+      ],
+    },
+  ],
   counts: { favorites: 0, take: 0, lean: 0, pass: 0, noCall: 0, tickets: 0, legacy: false },
   warnings: [],
 });
@@ -80,9 +106,18 @@ test('props at the same number on different stats stay separate rows', () => {
   const right = slateWith([assists], 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
   const compared = compareSlates(left, right, { left: 'a', right: 'b' });
   assert.equal(compared.rows.length, 2);
-  assert.equal(compared.rows.every((row) => row.state === 'one-missing'), true);
-  assert.equal(compared.rows.every((row) => row.agreed === false), true);
-  assert.equal(compared.rows.filter((row) => row.state === 'comparable' && row.agreed).length, compared.agreement.agreed);
+  assert.equal(
+    compared.rows.every((row) => row.state === 'one-missing'),
+    true,
+  );
+  assert.equal(
+    compared.rows.every((row) => row.agreed === false),
+    true,
+  );
+  assert.equal(
+    compared.rows.filter((row) => row.state === 'comparable' && row.agreed).length,
+    compared.agreement.agreed,
+  );
 });
 
 test('an over on one save meets an under on the other and scores a disagreement', () => {
@@ -100,7 +135,10 @@ test('an over on one save meets an under on the other and scores a disagreement'
   assert.equal(compared.agreement.agreed, 0);
   assert.equal(compared.agreement.rate, 0);
   assert.equal(compared.rows[0]?.agreed, false);
-  assert.equal(compared.rows.filter((row) => row.state === 'comparable' && row.agreed).length, compared.agreement.agreed);
+  assert.equal(
+    compared.rows.filter((row) => row.state === 'comparable' && row.agreed).length,
+    compared.agreement.agreed,
+  );
 });
 
 test('two no-line props do not collide and do not blank the agreement rate', () => {
@@ -154,16 +192,50 @@ test('a legacy save beside a structured save still shows its rows', () => {
   const legacySlate: SlateDto = {
     ...slateWith([], 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'),
     provenance: 'legacy',
-    sports: [{
-      label: 'Football',
-      leagues: [{
-        label: 'NFL',
-        short: 'NFL',
-        games: { title: 'NFL', note: null, kind: 'games', rows: [], tickets: [], quoteAt: null, quoteAge: null, cached: null, sourceHealth: 'not-recorded', booksAnswered: null },
-        props: { title: 'Props', note: null, kind: 'props', rows: [legacyRow], tickets: [], quoteAt: null, quoteAge: null, cached: null, sourceHealth: 'not-recorded', booksAnswered: null },
-      }],
-    }],
-    counts: { favorites: null, take: null, lean: null, pass: null, noCall: null, tickets: null, legacy: true },
+    sports: [
+      {
+        label: 'Football',
+        leagues: [
+          {
+            label: 'NFL',
+            short: 'NFL',
+            games: {
+              title: 'NFL',
+              note: null,
+              kind: 'games',
+              rows: [],
+              tickets: [],
+              quoteAt: null,
+              quoteAge: null,
+              cached: null,
+              sourceHealth: 'not-recorded',
+              booksAnswered: null,
+            },
+            props: {
+              title: 'Props',
+              note: null,
+              kind: 'props',
+              rows: [legacyRow],
+              tickets: [],
+              quoteAt: null,
+              quoteAge: null,
+              cached: null,
+              sourceHealth: 'not-recorded',
+              booksAnswered: null,
+            },
+          },
+        ],
+      },
+    ],
+    counts: {
+      favorites: null,
+      take: null,
+      lean: null,
+      pass: null,
+      noCall: null,
+      tickets: null,
+      legacy: true,
+    },
   };
   const left = slateWith([structured], 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
   const compared = compareSlates(left, legacySlate, { left: 'a', right: 'b' });
@@ -189,13 +261,24 @@ test('an old save with a truncated eventId pairs with a full-eventId row on the 
 
 test('different stats on composite ids stay separate', () => {
   const composite = 'fd=10,dk=20,mgm=6:44037,czr=';
-  const points: RowDto = { ...structured, id: `${composite}:player_points:jaxsondart:over`, eventId: composite };
-  const assists: RowDto = { ...structured, id: `${composite}:player_assists:jaxsondart:over`, eventId: composite };
+  const points: RowDto = {
+    ...structured,
+    id: `${composite}:player_points:jaxsondart:over`,
+    eventId: composite,
+  };
+  const assists: RowDto = {
+    ...structured,
+    id: `${composite}:player_assists:jaxsondart:over`,
+    eventId: composite,
+  };
   const left = slateWith([points], 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
   const right = slateWith([assists], 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
   const compared = compareSlates(left, right, { left: 'a', right: 'b' });
   assert.equal(compared.rows.length, 2);
-  assert.equal(compared.rows.every((row) => row.state === 'one-missing'), true);
+  assert.equal(
+    compared.rows.every((row) => row.state === 'one-missing'),
+    true,
+  );
 });
 
 test('two missing rows for one team and event with different labels stay distinct', () => {
@@ -225,7 +308,10 @@ test('two missing rows for one team and event with different labels stay distinc
   const compared = compareSlates(left, right, { left: 'a', right: 'b' });
   assert.equal(compared.rows.length, 2);
   assert.ok(compared.rows.every((row) => row.state === 'comparable'));
-  assert.equal(compared.rows.some((row) => row.state === 'ambiguous'), false);
+  assert.equal(
+    compared.rows.some((row) => row.state === 'ambiguous'),
+    false,
+  );
 });
 
 test('a comparable row with the same action on both saves is agreed', () => {
@@ -237,7 +323,10 @@ test('a comparable row with the same action on both saves is agreed', () => {
   assert.equal(compared.rows[0]?.agreed, true);
   assert.equal(compared.agreement.comparable, 1);
   assert.equal(compared.agreement.agreed, 1);
-  assert.equal(compared.rows.filter((row) => row.state === 'comparable' && row.agreed).length, compared.agreement.agreed);
+  assert.equal(
+    compared.rows.filter((row) => row.state === 'comparable' && row.agreed).length,
+    compared.agreement.agreed,
+  );
 });
 
 test('a comparable row whose actions differ is not agreed', () => {
@@ -250,7 +339,10 @@ test('a comparable row whose actions differ is not agreed', () => {
   assert.equal(compared.rows[0]?.agreed, false);
   assert.equal(compared.agreement.comparable, 1);
   assert.equal(compared.agreement.agreed, 0);
-  assert.equal(compared.rows.filter((row) => row.state === 'comparable' && row.agreed).length, compared.agreement.agreed);
+  assert.equal(
+    compared.rows.filter((row) => row.state === 'comparable' && row.agreed).length,
+    compared.agreement.agreed,
+  );
 });
 
 test('a different-line row is not agreed', () => {
@@ -261,5 +353,8 @@ test('a different-line row is not agreed', () => {
   assert.equal(compared.rows[0]?.state, 'different-line');
   assert.equal(compared.rows[0]?.agreed, false);
   assert.equal(compared.agreement.comparable, 0);
-  assert.equal(compared.rows.filter((row) => row.state === 'comparable' && row.agreed).length, compared.agreement.agreed);
+  assert.equal(
+    compared.rows.filter((row) => row.state === 'comparable' && row.agreed).length,
+    compared.agreement.agreed,
+  );
 });

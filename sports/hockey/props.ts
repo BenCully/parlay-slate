@@ -17,7 +17,13 @@ const markets = [
 ];
 
 const core = [
-  { market: 'player_goal_scorer_anytime', label: 'Anytime goal', phrase: 'goals', stat: 'goals', yes: goalYes },
+  {
+    market: 'player_goal_scorer_anytime',
+    label: 'Anytime goal',
+    phrase: 'goals',
+    stat: 'goals',
+    yes: goalYes,
+  },
   { market: 'player_points', label: 'Points', phrase: 'points', stat: 'points' },
   { market: 'player_shots_on_goal', label: 'Shots', phrase: 'shots on goal', stat: 'shotsTotal' },
   { market: 'player_assists', label: 'Assists', phrase: 'assists', stat: 'assists' },
@@ -25,7 +31,12 @@ const core = [
 
 const extra = [
   { market: 'player_total_saves', label: 'Saves', phrase: 'saves', stat: 'saves' },
-  { market: 'player_power_play_points', label: 'PP points', phrase: 'power-play points', stat: 'powerPlayPoints' },
+  {
+    market: 'player_power_play_points',
+    label: 'PP points',
+    phrase: 'power-play points',
+    stat: 'powerPlayPoints',
+  },
 ];
 
 type ExtraOption = {
@@ -47,13 +58,17 @@ function featureExtra(option: { market: string; ref: { name: string; pos: string
   return option.ref.pos === 'G' && option.market === 'player_total_saves';
 }
 
-export function hockeyProfile(sport: string, logLabel: string, tools: {
-  loadRosters: PropProfile['loadRosters'];
-  injuryFor: PropProfile['injuryFor'];
-  recentStat: PropProfile['recentStat'];
-  teamShort?: PropProfile['teamShort'];
-  teamMark?: PropProfile['teamMark'];
-}): PropProfile {
+export function hockeyProfile(
+  sport: string,
+  logLabel: string,
+  tools: {
+    loadRosters: PropProfile['loadRosters'];
+    injuryFor: PropProfile['injuryFor'];
+    recentStat: PropProfile['recentStat'];
+    teamShort?: PropProfile['teamShort'];
+    teamMark?: PropProfile['teamMark'];
+  },
+): PropProfile {
   return {
     sport,
     markets,

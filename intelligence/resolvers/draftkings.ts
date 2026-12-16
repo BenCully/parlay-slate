@@ -2,7 +2,7 @@ import { loadDraftKingsComments, loadDraftKingsPicks, type DraftKingsPick } from
 import { americanFrom, classifySelection, renderedLegs, splitMatchup, type DraftLeg } from './shape.js';
 import type { ShareFetch } from './transport.js';
 
-export type DraftKingsLeg = {
+type DraftKingsLeg = {
   outcomeId: string | null;
   eventId: string | null;
   eventName: string;
@@ -26,7 +26,10 @@ const POST_ID = /\/social\/post\/([0-9a-f-]{36})/i;
 export function draftKingsTarget(href: string) {
   const url = new URL(href);
   const postId = POST_ID.exec(url.pathname)?.[1] ?? url.searchParams.get('addToBetSlipKey');
-  const outcomes = (url.searchParams.get('outcomes') ?? '').split(',').map((id) => id.trim()).filter(Boolean);
+  const outcomes = (url.searchParams.get('outcomes') ?? '')
+    .split(',')
+    .map((id) => id.trim())
+    .filter(Boolean);
   return { postId, outcomes };
 }
 
@@ -37,7 +40,10 @@ export function legsFromDraftKings(post: DraftKingsPost): DraftLeg[] {
     const point = leg.point ?? classified.point;
     const prices = [
       ...(leg.american == null ? [] : [{ label: leg.selection, american: leg.american }]),
-      ...((leg.opposites ?? []).map((opposite) => ({ label: opposite.selection, american: opposite.american }))),
+      ...(leg.opposites ?? []).map((opposite) => ({
+        label: opposite.selection,
+        american: opposite.american,
+      })),
     ];
     return {
       selectionRef: leg.outcomeId,
@@ -59,7 +65,7 @@ export function legsFromDraftKings(post: DraftKingsPost): DraftLeg[] {
       sharedAmericanPrice: leg.american,
       liveAmericanPrice: leg.american,
       sides: prices,
-      status: leg.american == null ? 'needs-edit' as const : 'resolved' as const,
+      status: leg.american == null ? ('needs-edit' as const) : ('resolved' as const),
       note: leg.american == null ? 'DraftKings did not include a price for this leg.' : null,
       book: 'DraftKings',
     };
@@ -95,17 +101,32 @@ function emptyLeg(ref: string | null, note: string): DraftLeg {
 
 export function readDraftKingsPost(body: unknown): DraftKingsPost | null {
   if (!body || typeof body !== 'object') return null;
-  const record = body as { legs?: unknown; parlayAmerican?: unknown; posts?: unknown; data?: unknown; post?: unknown };
+  const record = body as {
+    legs?: unknown;
+    parlayAmerican?: unknown;
+    posts?: unknown;
+    data?: unknown;
+    post?: unknown;
+  };
   const posts = Array.isArray(record.posts) ? record.posts : [];
   if (posts.length) {
     const legs = posts.flatMap((post) => betLegs(post));
     const parlay = posts.map((post) => parlayPrice(post)).find((price) => price != null) ?? null;
     return { parlayAmerican: parlay, legs };
   }
-  const source = Array.isArray(record.legs) ? record : record.data && typeof record.data === 'object' ? record.data as { legs?: unknown; parlayAmerican?: unknown } : record.post && typeof record.post === 'object' ? record.post as { legs?: unknown; parlayAmerican?: unknown } : null;
+  const source = Array.isArray(record.legs)
+    ? record
+    : record.data && typeof record.data === 'object'
+      ? (record.data as { legs?: unknown; parlayAmerican?: unknown })
+      : record.post && typeof record.post === 'object'
+        ? (record.post as { legs?: unknown; parlayAmerican?: unknown })
+        : null;
   if (!source || !Array.isArray(source.legs)) return null;
   const legs = source.legs.map(readLeg).filter((leg): leg is DraftKingsLeg => leg != null);
-  return { parlayAmerican: americanFrom((source as { parlayAmerican?: unknown }).parlayAmerican), legs };
+  return {
+    parlayAmerican: americanFrom((source as { parlayAmerican?: unknown }).parlayAmerican),
+    legs,
+  };
 }
 
 function betLegs(post: unknown): DraftKingsLeg[] {
@@ -137,7 +158,9 @@ function readBetSelection(value: unknown): DraftKingsLeg | null {
     marketName: String(row.marketName ?? row.offerLabel ?? row.market ?? 'Market'),
     selection: String(row.label ?? row.outcomeLabel ?? row.name ?? ''),
     player: row.player == null ? null : String(row.player),
-    american: americanFrom(row.american ?? (row.displayOdds as { american?: unknown } | undefined)?.american ?? row.currentOddsAmerican),
+    american: americanFrom(
+      row.american ?? (row.displayOdds as { american?: unknown } | undefined)?.american ?? row.currentOddsAmerican,
+    ),
     point: typeof row.points === 'number' ? row.points : typeof row.point === 'number' ? row.point : null,
     opposites: [],
   };
@@ -182,7 +205,12 @@ export async function resolveDraftKings(
 ): Promise<{ legs: DraftLeg[]; parlayAmerican: number | null; notice: string | null }> {
   const target = draftKingsTarget(href);
   if (target.outcomes.length && !target.postId) return resolveOutcomes(target.outcomes, lookup);
-  if (!target.postId) return { legs: [], parlayAmerican: null, notice: 'That DraftKings link did not include a shared post.' };
+  if (!target.postId)
+    return {
+      legs: [],
+      parlayAmerican: null,
+      notice: 'That DraftKings link did not include a shared post.',
+    };
   let body: unknown = null;
   let missing = false;
   try {
@@ -204,7 +232,12 @@ export async function resolveDraftKings(
       const captured = await capture(href);
       if (typeof captured === 'string') {
         const visible = renderedLegs(captured, 'DraftKings');
-        if (visible.length) return { legs: visible, parlayAmerican: null, notice: 'The DraftKings page was read as text. Check each leg.' };
+        if (visible.length)
+          return {
+            legs: visible,
+            parlayAmerican: null,
+            notice: 'The DraftKings page was read as text. Check each leg.',
+          };
       } else {
         body = captured;
       }
@@ -213,18 +246,38 @@ export async function resolveDraftKings(
     }
   }
   const post = readDraftKingsPost(body);
-  if (missing) return { legs: [], parlayAmerican: null, notice: 'DraftKings did not publish that shared post.' };
-  if (!post?.legs.length) return { legs: [], parlayAmerican: null, notice: 'The DraftKings link was seen and the slip was not read.' };
-  const thin = post.legs.filter((leg) => leg.american == null || leg.eventName === 'Unknown matchup').map((leg) => leg.outcomeId).filter((id): id is string => !!id);
+  if (missing)
+    return {
+      legs: [],
+      parlayAmerican: null,
+      notice: 'DraftKings did not publish that shared post.',
+    };
+  if (!post?.legs.length)
+    return {
+      legs: [],
+      parlayAmerican: null,
+      notice: 'The DraftKings link was seen and the slip was not read.',
+    };
+  const thin = post.legs
+    .filter((leg) => leg.american == null || leg.eventName === 'Unknown matchup')
+    .map((leg) => leg.outcomeId)
+    .filter((id): id is string => !!id);
   if (thin.length) {
     const picks = await lookup(thin).catch(() => []);
     const byId = new Map(picks.map((pick) => [pick.outcomeId, pickToLeg(pick)]));
-    post.legs = post.legs.map((leg) => leg.outcomeId && byId.get(leg.outcomeId) ? byId.get(leg.outcomeId)! : leg);
+    post.legs = post.legs.map((leg) => (leg.outcomeId && byId.get(leg.outcomeId) ? byId.get(leg.outcomeId)! : leg));
   }
-  return { legs: legsFromDraftKings(post), parlayAmerican: post.parlayAmerican ?? null, notice: null };
+  return {
+    legs: legsFromDraftKings(post),
+    parlayAmerican: post.parlayAmerican ?? null,
+    notice: null,
+  };
 }
 
-async function resolveOutcomes(ids: string[], lookup: (ids: string[]) => Promise<DraftKingsPick[]>): Promise<{ legs: DraftLeg[]; parlayAmerican: number | null; notice: string | null }> {
+async function resolveOutcomes(
+  ids: string[],
+  lookup: (ids: string[]) => Promise<DraftKingsPick[]>,
+): Promise<{ legs: DraftLeg[]; parlayAmerican: number | null; notice: string | null }> {
   let picks: DraftKingsPick[] = [];
   try {
     picks = await lookup(ids);

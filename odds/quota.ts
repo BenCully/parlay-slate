@@ -4,6 +4,7 @@
 import { appendFile, mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { envValue } from '../core/env.js';
 
 export type QuotaSource = 'cached' | 'live';
 
@@ -17,7 +18,7 @@ export type QuotaEntry = {
 };
 
 function defaultQuotaFile() {
-  const root = process.env.PARLAY_DATA_ROOT?.trim();
+  const root = envValue('PARLAY_DATA_ROOT');
   if (root) return join(root, 'runs', 'quota.jsonl');
   return fileURLToPath(new URL('../runs/quota.jsonl', import.meta.url));
 }
@@ -43,7 +44,12 @@ export function easternClock(when: Date) {
 }
 
 /** Sport key, plus the event id for a prop request. The request path is not copied into the line. */
-export function quotaEntry(request: string, source: QuotaSource, remaining: number | null, when = new Date()): QuotaEntry {
+export function quotaEntry(
+  request: string,
+  source: QuotaSource,
+  remaining: number | null,
+  when = new Date(),
+): QuotaEntry {
   const path = request.split('?')[0] ?? '';
   const sport = /\/sports\/([^/]+)/.exec(path)?.[1] ?? 'unknown';
   const event = /\/events\/([^/]+)/.exec(path)?.[1];
@@ -59,7 +65,7 @@ export function quotaEntry(request: string, source: QuotaSource, remaining: numb
 
 /** `0` is off. `1` or `true` uses the default file, or `QUOTA_LOG_PATH` when that is set. A path in `QUOTA_LOG` still writes there and warns once. */
 export function quotaLogFile() {
-  const flag = process.env.QUOTA_LOG?.trim();
+  const flag = envValue('QUOTA_LOG');
   if (flag === '0') return '';
   if (flag && (flag.includes('/') || flag.endsWith('.jsonl'))) {
     if (!warnedLegacyPath) {
@@ -68,11 +74,11 @@ export function quotaLogFile() {
     }
     return flag;
   }
-  const custom = process.env.QUOTA_LOG_PATH?.trim();
+  const custom = envValue('QUOTA_LOG_PATH');
   const on = flag === '1' || flag === 'true' || flag == null || flag === '';
-  if (!on && flag) return custom || (process.env.NODE_TEST_CONTEXT ? '' : defaultQuotaFile());
+  if (!on && flag) return custom || (envValue('NODE_TEST_CONTEXT') ? '' : defaultQuotaFile());
   if (custom) return custom;
-  if (process.env.NODE_TEST_CONTEXT) return '';
+  if (envValue('NODE_TEST_CONTEXT')) return '';
   return defaultQuotaFile();
 }
 
@@ -81,12 +87,14 @@ export async function appendQuota(entry: QuotaEntry) {
   const file = quotaLogFile();
   if (!file) return;
   const line = `${JSON.stringify(entry)}\n`;
-  const run = chain.then(async () => {
-    await mkdir(dirname(file), { recursive: true });
-    await appendFile(file, line);
-  }).catch(() => {
-    console.error('Quota log was not written.');
-  });
+  const run = chain
+    .then(async () => {
+      await mkdir(dirname(file), { recursive: true });
+      await appendFile(file, line);
+    })
+    .catch(() => {
+      console.error('Quota log was not written.');
+    });
   chain = run;
   await run;
 }

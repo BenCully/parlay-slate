@@ -23,28 +23,57 @@ export function useBootstrap() {
   });
 }
 
-export const NAV_GROUPS = [
-  { id: 'slate', label: 'Slate', links: [
-    { to: '/', label: 'Slate', end: true, icon: 'slate' },
-    { to: '/parlay-intelligence', label: 'Parlay intelligence', short: 'Parlays', end: false, icon: 'parlays' },
-    { to: '/runs', label: 'Runs', end: true, icon: 'runs' },
-    { to: '/compare', label: 'Compare', end: true, icon: 'compare' },
-    { to: '/saved-odds', label: 'Saved odds', end: true, icon: 'odds' },
-  ] },
-  { id: 'results', label: 'Results', links: [
-    { to: '/analytics', label: 'Analytics', hint: 'Hit ratio by sport', end: false, icon: 'analytics' },
-    { to: '/review', label: 'Review', hint: 'Grade runs & lessons', end: false, icon: 'review' },
-  ] },
+const NAV_GROUPS = [
+  {
+    id: 'slate',
+    label: 'Slate',
+    links: [
+      { to: '/', label: 'Slate', end: true, icon: 'slate' },
+      {
+        to: '/parlay-intelligence',
+        label: 'Parlay intelligence',
+        short: 'Parlays',
+        end: false,
+        icon: 'parlays',
+      },
+      { to: '/runs', label: 'Runs', end: true, icon: 'runs' },
+      { to: '/compare', label: 'Compare', end: true, icon: 'compare' },
+      { to: '/saved-odds', label: 'Saved odds', end: true, icon: 'odds' },
+    ],
+  },
+  {
+    id: 'results',
+    label: 'Results',
+    links: [
+      {
+        to: '/analytics',
+        label: 'Analytics',
+        hint: 'Hit ratio by sport',
+        end: false,
+        icon: 'analytics',
+      },
+      { to: '/review', label: 'Review', hint: 'Grade runs & lessons', end: false, icon: 'review' },
+    ],
+  },
 ] as const;
 
-export const SETTINGS_LINK = { to: '/settings', label: 'Settings', end: true, icon: 'settings' } as const;
+const SETTINGS_LINK = {
+  to: '/settings',
+  label: 'Settings',
+  end: true,
+  icon: 'settings',
+} as const;
 
 type NavIconName = 'slate' | 'parlays' | 'runs' | 'compare' | 'odds' | 'analytics' | 'review' | 'settings';
 
-export const LINKS: { to: string; label: string; end: boolean; icon: NavIconName; hint?: string; short?: string }[] = [
-  ...NAV_GROUPS.flatMap((group) => [...group.links]),
-  SETTINGS_LINK,
-];
+const LINKS: {
+  to: string;
+  label: string;
+  end: boolean;
+  icon: NavIconName;
+  hint?: string;
+  short?: string;
+}[] = [...NAV_GROUPS.flatMap((group) => [...group.links]), SETTINGS_LINK];
 
 const SPORT_TITLE: Record<string, string> = {
   football: 'Football',
@@ -63,11 +92,12 @@ export function isBootGated(pathname: string): boolean {
 /** One line for the browser tab. A history run shows the short form of its id. */
 export function pageTitle(pathname: string): string {
   if (pathname === '/') return 'Slate';
-  if (pathname === '/parlay-intelligence' || /^\/parlay-intelligence\/[^/]+$/.test(pathname)) return 'Parlay intelligence';
+  if (pathname === '/parlay-intelligence' || /^\/parlay-intelligence\/[^/]+$/.test(pathname))
+    return 'Parlay intelligence';
   if (pathname === '/runs') return 'Runs';
   if (pathname === '/runs/new') return 'New run';
-  const run = /^\/runs\/([^/]+)$/.exec(pathname);
-  if (run) return `Run ${run[1].slice(-6)}`;
+  const runId = /^\/runs\/([^/]+)$/.exec(pathname)?.[1];
+  if (runId) return `Run ${runId.slice(-6)}`;
   if (pathname === '/compare') return 'Compare';
   if (pathname === '/saved-odds') return 'Saved odds';
   if (pathname === '/settings') return 'Settings';
@@ -195,7 +225,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <>
-      <a className={styles.skip} href="#content">Skip to content</a>
+      <a className={styles.skip} href="#content">
+        Skip to content
+      </a>
       <div className={styles.shell}>
         <nav ref={railRef} className={styles.rail} data-pane="" data-frost="" aria-label="Primary">
           <div className={styles.brandRow}>
@@ -214,46 +246,66 @@ export function AppShell({ children }: { children: ReactNode }) {
             </button>
           </div>
           <RailWidget />
-          <div id="primary-menu" ref={menuRef} className={menuOpen ? `${styles.primaryMenu} ${styles.menuOpen}` : styles.primaryMenu}>
+          <div
+            id="primary-menu"
+            ref={menuRef}
+            className={menuOpen ? `${styles.primaryMenu} ${styles.menuOpen}` : styles.primaryMenu}
+          >
             {NAV_GROUPS.map((group) => {
               const actions = boot.data?.actions ?? [];
               const reviewOff = Boolean(boot.data) && !actions.includes('review') && !actions.includes('analytics');
-              const links = group.id === 'results'
-                ? group.links.filter((link) => (link.to === '/review' ? actions.includes('review') : actions.includes('analytics')))
-                : group.links;
+              const links =
+                group.id === 'results'
+                  ? group.links.filter((link) =>
+                      link.to === '/review' ? actions.includes('review') : actions.includes('analytics'),
+                    )
+                  : group.links;
               return (
-              <div key={group.id} role="group" aria-labelledby={`nav-${group.id}`} className={group.id === 'results' ? styles.resultsGroup : styles.navGroup}>
-                <p id={`nav-${group.id}`} className={styles.navGroupLabel}>{group.label}</p>
-                <div className={group.id === 'results' ? styles.resultsLinks : styles.navLinks}>
-                  {group.id === 'results' && reviewOff ? <p className={styles.navHint}>Review database is off</p> : null}
-                  {links.map((link) => (
-                    <NavLink
-                      key={link.to}
-                      to={link.to}
-                      end={link.end}
-                      aria-label={'hint' in link ? `${link.label}. ${link.hint}` : undefined}
-                      className={({ isActive }) => `${styles.navLink} ${isActive ? styles.active : ''}`}
-                      data-glass=""
-                    >
-                      <NavIcon name={link.icon} />
-                      {link.to === '/parlay-intelligence' ? (
-                        <>
-                          <span className={styles.navFull}>{link.label}</span>
-                          <span className={styles.navShort}>Parlays</span>
-                        </>
-                      ) : <span>{link.label}</span>}
-                      {'hint' in link ? <span className={styles.navHint}>{link.hint}</span> : null}
-                    </NavLink>
-                  ))}
+                <div
+                  key={group.id}
+                  role="group"
+                  aria-labelledby={`nav-${group.id}`}
+                  className={group.id === 'results' ? styles.resultsGroup : styles.navGroup}
+                >
+                  <p id={`nav-${group.id}`} className={styles.navGroupLabel}>
+                    {group.label}
+                  </p>
+                  <div className={group.id === 'results' ? styles.resultsLinks : styles.navLinks}>
+                    {group.id === 'results' && reviewOff ? (
+                      <p className={styles.navHint}>Review database is off</p>
+                    ) : null}
+                    {links.map((link) => (
+                      <NavLink
+                        key={link.to}
+                        to={link.to}
+                        end={link.end}
+                        aria-label={'hint' in link ? `${link.label}. ${link.hint}` : undefined}
+                        className={({ isActive }) => `${styles.navLink} ${isActive ? styles.active : ''}`}
+                        data-glass=""
+                      >
+                        <NavIcon name={link.icon} />
+                        {link.to === '/parlay-intelligence' ? (
+                          <>
+                            <span className={styles.navFull}>{link.label}</span>
+                            <span className={styles.navShort}>Parlays</span>
+                          </>
+                        ) : (
+                          <span>{link.label}</span>
+                        )}
+                        {'hint' in link ? <span className={styles.navHint}>{link.hint}</span> : null}
+                      </NavLink>
+                    ))}
+                  </div>
                 </div>
-              </div>
               );
             })}
             <div className={styles.navFooter}>
               <NavLink
                 to={SETTINGS_LINK.to}
                 end={SETTINGS_LINK.end}
-                className={({ isActive }) => `${styles.navLink} ${styles.settingsLink} ${isActive ? styles.active : ''}`}
+                className={({ isActive }) =>
+                  `${styles.navLink} ${styles.settingsLink} ${isActive ? styles.active : ''}`
+                }
                 data-glass=""
               >
                 <NavIcon name={SETTINGS_LINK.icon} />
@@ -262,7 +314,15 @@ export function AppShell({ children }: { children: ReactNode }) {
               {boot.data?.accountEmail ? (
                 <div className={styles.account}>
                   <p className={styles.accountEmail}>{boot.data.accountEmail}</p>
-                  <button type="button" className={`${styles.navLink} ${styles.signOut}`} onClick={() => { void signOut(); }}>Sign out</button>
+                  <button
+                    type="button"
+                    className={`${styles.navLink} ${styles.signOut}`}
+                    onClick={() => {
+                      void signOut();
+                    }}
+                  >
+                    Sign out
+                  </button>
                 </div>
               ) : null}
             </div>
@@ -270,17 +330,25 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
         <main id="content" tabIndex={-1} className={styles.main}>
           <div className={styles.workspace}>
-            {boot.isError && !isBootGated(location.pathname) ? <p className={styles.banner} data-pane="" role="alert">The API is disconnected. Start it with npm run dev:web or npm run web.</p> : null}
+            {boot.isError && !isBootGated(location.pathname) ? (
+              <p className={styles.banner} data-pane="" role="alert">
+                The API is disconnected. Start it with npm run dev:web or npm run web.
+              </p>
+            ) : null}
             {active && !onActiveRun ? (
               <div className={`${styles.banner} ${styles.bannerRun}`} data-pane="" role="status">
                 <div>
                   <span>A run is in progress. Opening this page did not start it.</span>
                   {workingLabel ? <p className={styles.bannerSport}>{workingLabel}</p> : null}
                 </div>
-                <NavLink className={styles.navLink} data-glass="" to={`/runs/${active}`}>Attach to run</NavLink>
+                <NavLink className={styles.navLink} data-glass="" to={`/runs/${active}`}>
+                  Attach to run
+                </NavLink>
               </div>
             ) : null}
-            <div ref={regionRef} className={styles.page}>{children}</div>
+            <div ref={regionRef} className={styles.page}>
+              {children}
+            </div>
           </div>
         </main>
       </div>

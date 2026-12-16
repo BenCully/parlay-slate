@@ -28,7 +28,12 @@ test('a cancelled run is not a saved slate', () => {
     close: 'quit',
     message: 'The run was cancelled. Completed boards were kept.',
   });
-  const failed = slateRunResult({ status: 'failed', slate: null, message: 'No sport produced a board.', problems: [] });
+  const failed = slateRunResult({
+    status: 'failed',
+    slate: null,
+    message: 'No sport produced a board.',
+    problems: [],
+  });
   assert.deepEqual(failed, { built: false, close: 'quit', message: 'No sport produced a board.' });
 });
 

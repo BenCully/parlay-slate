@@ -23,7 +23,8 @@ function collegeLeague(options: {
       threeWay: false,
       shortNames: true,
       scoreboard: `${base}/scoreboard`,
-      window: (day) => upcomingWindow(`${base}/scoreboard`, options.label, day, (status) => `${options.scoreboardError} ${status}`),
+      window: (day) =>
+        upcomingWindow(`${base}/scoreboard`, options.label, day, (status) => `${options.scoreboardError} ${status}`),
       getBrief: evidence.getBrief,
       profile: null,
       propsNote: PROPS_NOTE,

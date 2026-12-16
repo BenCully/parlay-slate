@@ -18,7 +18,13 @@ const api = vi.hoisted(() => ({
 
 vi.mock('../../app/api', async () => {
   const actual = await vi.importActual<typeof import('../../app/api')>('../../app/api');
-  return { ...actual, slate: api.slate, runSummary: api.runSummary, cancelRun: api.cancelRun, reviewRunExists: api.reviewRunExists };
+  return {
+    ...actual,
+    slate: api.slate,
+    runSummary: api.runSummary,
+    cancelRun: api.cancelRun,
+    reviewRunExists: api.reviewRunExists,
+  };
 });
 
 const runId = 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -128,38 +134,42 @@ describe('SlateRoute', () => {
       oddsDay: '2026-12-01',
       oddsAt: '2026-12-01T23:00:00Z',
       provenance: 'structured' as const,
-      sports: [{
-        label: 'Soccer',
-        leagues: [{
-          label: 'Premier League',
-          short: 'EPL',
-          games: {
-            title: 'Premier League games',
-            note: null,
-            kind: 'games' as const,
-            // A fresh copy per slate, so a changed row is seen as new data.
-            rows: [{ ...row, team, matchup: `${team} @ Chelsea`, slip: `Take ${team} -150` }],
-            tickets: [],
-            quoteAt: null,
-            quoteAge: null,
-            cached: null,
-            sourceHealth: 'not-recorded' as const,
-            booksAnswered: null,
-          },
-          props: {
-            title: 'Premier League props',
-            note: 'No props.',
-            kind: 'props' as const,
-            rows: [],
-            tickets: [],
-            quoteAt: null,
-            quoteAge: null,
-            cached: null,
-            sourceHealth: 'not-recorded' as const,
-            booksAnswered: null,
-          },
-        }],
-      }],
+      sports: [
+        {
+          label: 'Soccer',
+          leagues: [
+            {
+              label: 'Premier League',
+              short: 'EPL',
+              games: {
+                title: 'Premier League games',
+                note: null,
+                kind: 'games' as const,
+                // A fresh copy per slate, so a changed row is seen as new data.
+                rows: [{ ...row, team, matchup: `${team} @ Chelsea`, slip: `Take ${team} -150` }],
+                tickets: [],
+                quoteAt: null,
+                quoteAge: null,
+                cached: null,
+                sourceHealth: 'not-recorded' as const,
+                booksAnswered: null,
+              },
+              props: {
+                title: 'Premier League props',
+                note: 'No props.',
+                kind: 'props' as const,
+                rows: [],
+                tickets: [],
+                quoteAt: null,
+                quoteAge: null,
+                cached: null,
+                sourceHealth: 'not-recorded' as const,
+                booksAnswered: null,
+              },
+            },
+          ],
+        },
+      ],
       counts: { favorites: 0, take: 1, lean: 0, pass: 0, noCall: 0, tickets: 0, legacy: false },
       warnings: [],
     };
@@ -182,7 +192,10 @@ describe('SlateRoute', () => {
     const laLigaLeague = {
       ...league,
       label: 'La Liga',
-      games: { ...league.games, rows: [{ ...passRow, id: 'r-pass-2', team: 'Sevilla', matchup: 'Sevilla @ Betis' }] },
+      games: {
+        ...league.games,
+        rows: [{ ...passRow, id: 'r-pass-2', team: 'Sevilla', matchup: 'Sevilla @ Betis' }],
+      },
     };
     return {
       ...base,
@@ -299,11 +312,13 @@ describe('SlateRoute', () => {
     expect(api.runSummary).not.toHaveBeenCalled();
   });
 
-  it('does not show another sport\'s board when the sport is not in the save', async () => {
+  it("does not show another sport's board when the sport is not in the save", async () => {
     api.slate.mockResolvedValue(oneLeagueSlate());
     renderRouteAt('?sport=Football');
     expect(await screen.findByText('Football is not in this save')).toBeTruthy();
-    expect(screen.getByText('This run did not record a Football board. Nothing here was invented to fill the gap.')).toBeTruthy();
+    expect(
+      screen.getByText('This run did not record a Football board. Nothing here was invented to fill the gap.'),
+    ).toBeTruthy();
     expect(screen.queryByText('1 shown')).toBeNull();
   });
 
@@ -344,9 +359,9 @@ describe('SlateRoute', () => {
 
   it('drops the search draft when a link opens another run', async () => {
     const user = userEvent.setup({ delay: null });
-    api.slate.mockImplementation(async (id: string) => (
-      id === runB ? oneLeagueSlate({ id: runB, team: 'Packers' }) : oneLeagueSlate({ team: 'Cowboys' })
-    ));
+    api.slate.mockImplementation(async (id: string) =>
+      id === runB ? oneLeagueSlate({ id: runB, team: 'Packers' }) : oneLeagueSlate({ team: 'Cowboys' }),
+    );
     renderSwitch('?q=Cowboys');
     const field = await screen.findByLabelText('Search');
     expect((field as HTMLInputElement).value).toBe('Cowboys');
@@ -366,11 +381,11 @@ describe('SlateRoute', () => {
     expect(screen.getByText('1 shown')).toBeTruthy();
   });
 
-  it('does not write the previous run\'s search into the next run', async () => {
+  it("does not write the previous run's search into the next run", async () => {
     const user = userEvent.setup({ delay: null });
-    api.slate.mockImplementation(async (id: string) => (
-      id === runB ? oneLeagueSlate({ id: runB, team: 'Packers' }) : oneLeagueSlate({ team: 'Cowboys' })
-    ));
+    api.slate.mockImplementation(async (id: string) =>
+      id === runB ? oneLeagueSlate({ id: runB, team: 'Packers' }) : oneLeagueSlate({ team: 'Cowboys' }),
+    );
     renderSwitch('');
     const field = await screen.findByLabelText('Search');
     await user.type(field, 'Cowboys');
@@ -383,9 +398,9 @@ describe('SlateRoute', () => {
   });
 
   it('does not reuse a pending tab click on the next run', async () => {
-    api.slate.mockImplementation(async (id: string) => (
-      id === runB ? oneLeagueSlate({ id: runB, team: 'Packers' }) : oneLeagueSlate({ team: 'Cowboys' })
-    ));
+    api.slate.mockImplementation(async (id: string) =>
+      id === runB ? oneLeagueSlate({ id: runB, team: 'Packers' }) : oneLeagueSlate({ team: 'Cowboys' }),
+    );
     renderSwitch('?sport=Football');
     expect(await screen.findByRole('heading', { level: 1, name: /Football/ })).toBeTruthy();
     fireEvent.click(screen.getByRole('tab', { name: 'Hockey' }));
@@ -415,7 +430,10 @@ describe('SlateRoute', () => {
   });
 
   it('restores the stored sport, league, and view for the same run', async () => {
-    localStorage.setItem('parlay-slate-view', JSON.stringify({ runId, sport: 'Soccer', league: 'La Liga', view: 'props' }));
+    localStorage.setItem(
+      'parlay-slate-view',
+      JSON.stringify({ runId, sport: 'Soccer', league: 'La Liga', view: 'props' }),
+    );
     api.slate.mockResolvedValue(twoBoardSlate());
     renderRouteAt('');
     expect(await screen.findByRole('heading', { level: 1, name: /Soccer · La Liga/ })).toBeTruthy();
@@ -423,7 +441,10 @@ describe('SlateRoute', () => {
   });
 
   it('lets url sport and league beat the stored view from another sport', async () => {
-    localStorage.setItem('parlay-slate-view', JSON.stringify({ runId, sport: 'Football', league: 'NFL', view: 'props' }));
+    localStorage.setItem(
+      'parlay-slate-view',
+      JSON.stringify({ runId, sport: 'Football', league: 'NFL', view: 'props' }),
+    );
     api.slate.mockResolvedValue(twoBoardSlate());
     renderRouteAt(`?sport=Soccer&league=${encodeURIComponent('La Liga')}`);
     expect(await screen.findByRole('heading', { level: 1, name: /Soccer · La Liga/ })).toBeTruthy();
@@ -445,7 +466,10 @@ describe('SlateRoute', () => {
   });
 
   it('ignores a stored view from another run and lands on the smart board', async () => {
-    localStorage.setItem('parlay-slate-view', JSON.stringify({ runId: runB, sport: 'Football', league: 'NFL', view: 'props' }));
+    localStorage.setItem(
+      'parlay-slate-view',
+      JSON.stringify({ runId: runB, sport: 'Football', league: 'NFL', view: 'props' }),
+    );
     api.slate.mockResolvedValue(twoBoardSlate());
     renderRouteAt('');
     expect(await screen.findByRole('heading', { level: 1, name: /Soccer · Premier League/ })).toBeTruthy();
@@ -580,8 +604,12 @@ describe('SlateRoute', () => {
     const rowButton = document.querySelector('[data-decision-row]') as HTMLElement | null;
     expect(rowButton).toBeTruthy();
     // jsdom has no dialog implementation.
-    HTMLDialogElement.prototype.showModal = function showModal() { this.open = true; };
-    HTMLDialogElement.prototype.close = function close() { this.open = false; };
+    HTMLDialogElement.prototype.showModal = function showModal() {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function close() {
+      this.open = false;
+    };
     await user.click(rowButton!);
     expect(await screen.findByText('Take Arsenal -150')).toBeTruthy();
     const changed = oneLeagueSlate();

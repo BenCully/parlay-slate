@@ -6,13 +6,18 @@ test('open a sport card and follow a failure tag into Review', async ({ page }) 
   await page.goto('/analytics');
   await expect(page.getByRole('heading', { level: 1, name: 'Analytics' })).toBeVisible();
   await expect(page.getByText('No cross-sport parlays yet')).toBeVisible();
-  await page.getByRole('link', { name: /Football/ }).first().click();
+  await page
+    .getByRole('link', { name: /Football/ })
+    .first()
+    .click();
   await expect(page.getByRole('heading', { level: 1, name: 'Football' })).toBeVisible();
   await page.getByRole('link', { name: 'Review these runs' }).first().click();
   await expect(page.getByRole('heading', { level: 1, name: 'Review' })).toBeVisible();
   await expect(page).toHaveURL(/tag=/);
   const wide = await new AxeBuilder({ page }).analyze();
-  expect(wide.violations.filter((item) => item.impact === 'serious' || item.impact === 'critical').map((item) => item.id)).toEqual([]);
+  expect(
+    wide.violations.filter((item) => item.impact === 'serious' || item.impact === 'critical').map((item) => item.id),
+  ).toEqual([]);
 
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto('/analytics');
@@ -24,5 +29,7 @@ test('open a sport card and follow a failure tag into Review', async ({ page }) 
   await page.goto('/analytics/football');
   await expect(page.getByRole('heading', { level: 1, name: 'Football' })).toBeVisible();
   const drill = await new AxeBuilder({ page }).analyze();
-  expect(drill.violations.filter((item) => item.impact === 'serious' || item.impact === 'critical').map((item) => item.id)).toEqual([]);
+  expect(
+    drill.violations.filter((item) => item.impact === 'serious' || item.impact === 'critical').map((item) => item.id),
+  ).toEqual([]);
 });

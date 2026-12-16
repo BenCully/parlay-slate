@@ -46,21 +46,46 @@ export function statFor(marketKey: string, player: PlayerStatLine | null, publis
   if (!spec) return { known: false, played: player?.played ?? false, value: null as number | null };
   if (!player || !player.played) return { known: true, played: false, value: null as number | null };
   if (marketKey === 'player_anytime_td') {
-    return { known: true, played: true, value: (player.stats.rushingTouchdowns ?? 0) + (player.stats.receivingTouchdowns ?? 0) };
+    return {
+      known: true,
+      played: true,
+      value: (player.stats.rushingTouchdowns ?? 0) + (player.stats.receivingTouchdowns ?? 0),
+    };
   }
   if (marketKey === 'player_to_receive_card') {
-    if (player.stats.yellowCards == null && player.stats.redCards == null && !published.has('yellowCards') && !published.has('redCards')) {
+    if (
+      player.stats.yellowCards == null &&
+      player.stats.redCards == null &&
+      !published.has('yellowCards') &&
+      !published.has('redCards')
+    ) {
       return { known: false, played: true, value: null };
     }
-    return { known: true, played: true, value: (player.stats.yellowCards ?? 0) + (player.stats.redCards ?? 0) };
+    return {
+      known: true,
+      played: true,
+      value: (player.stats.yellowCards ?? 0) + (player.stats.redCards ?? 0),
+    };
   }
-  if (marketKey === 'player_points' && player.stats.points == null && (player.stats.goals != null || player.stats.assists != null)) {
-    return { known: true, played: true, value: (player.stats.goals ?? 0) + (player.stats.assists ?? 0) };
+  if (
+    marketKey === 'player_points' &&
+    player.stats.points == null &&
+    (player.stats.goals != null || player.stats.assists != null)
+  ) {
+    return {
+      known: true,
+      played: true,
+      value: (player.stats.goals ?? 0) + (player.stats.assists ?? 0),
+    };
   }
   if (marketKey === 'player_power_play_points') {
     if (player.stats.powerPlayPoints != null) return { known: true, played: true, value: player.stats.powerPlayPoints };
     if (player.stats.powerPlayGoals != null || player.stats.powerPlayAssists != null) {
-      return { known: true, played: true, value: (player.stats.powerPlayGoals ?? 0) + (player.stats.powerPlayAssists ?? 0) };
+      return {
+        known: true,
+        played: true,
+        value: (player.stats.powerPlayGoals ?? 0) + (player.stats.powerPlayAssists ?? 0),
+      };
     }
     return { known: false, played: true, value: null };
   }

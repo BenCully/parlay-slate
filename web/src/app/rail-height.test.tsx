@@ -1,10 +1,9 @@
-import { cleanup, render } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { AppShell } from './AppShell';
 import { MotionProvider } from '../motion/preferences';
+import { AppShell } from './AppShell';
 import { observeRailHeight } from './rail-height';
 
 type Entry = { contentRect: { height: number } };
@@ -36,9 +35,13 @@ describe('rail height', () => {
     const state: { cb: Cb | null } = { cb: null };
     let disconnected = false;
     (globalThis as { ResizeObserver?: unknown }).ResizeObserver = class {
-      constructor(cb: Cb) { state.cb = cb; }
+      constructor(cb: Cb) {
+        state.cb = cb;
+      }
       observe() {}
-      disconnect() { disconnected = true; }
+      disconnect() {
+        disconnected = true;
+      }
     };
     const stop = observeRailHeight(rail);
     // jsdom reports zero, and a zero height leaves the variable unset.
@@ -56,7 +59,9 @@ describe('rail height', () => {
     installMatchMedia(true);
     const observers: Cb[] = [];
     (globalThis as { ResizeObserver?: unknown }).ResizeObserver = class {
-      constructor(cb: Cb) { observers.push(cb); }
+      constructor(cb: Cb) {
+        observers.push(cb);
+      }
       observe() {}
       disconnect() {}
     };

@@ -33,7 +33,7 @@ export function profitUnits(result: GradeName, american: number | null) {
   return decimal == null ? 0 : decimal - 1;
 }
 
-export function brierScore(pairs: { p: number; y: 0 | 1 }[]) {
+function brierScore(pairs: { p: number; y: 0 | 1 }[]) {
   if (!pairs.length) return null;
   return pairs.reduce((sum, pair) => sum + (pair.p - pair.y) ** 2, 0) / pairs.length;
 }
@@ -48,7 +48,14 @@ export function logLoss(pairs: { p: number; y: 0 | 1 }[]) {
 }
 
 export type Calibration = {
-  buckets: { key: string; n: number; meanP: number; hitRate: number | null; gap: number | null; lowSample: boolean }[];
+  buckets: {
+    key: string;
+    n: number;
+    meanP: number;
+    hitRate: number | null;
+    gap: number | null;
+    lowSample: boolean;
+  }[];
   ece: number | null;
   mce: number | null;
 };
@@ -56,7 +63,7 @@ export type Calibration = {
 // Fixed descriptive calibration buckets, not gates. They stay the same at every risk level.
 const BUCKETS = ['<0.50', '0.50-0.60', '0.60-0.70', '0.70-0.80', '0.80-0.90', '0.90-1.00'] as const;
 
-export function bucketOf(probability: number) {
+function bucketOf(probability: number) {
   if (probability < 0.5) return '<0.50';
   if (probability < 0.6) return '0.50-0.60';
   if (probability < 0.7) return '0.60-0.70';
@@ -114,17 +121,28 @@ export function scoreLegs(legs: MetricLeg[], minSample = 15): LegScore {
   const wins = decided.filter((leg) => leg.result === 'win').length;
   const losses = decided.length - wins;
   const hitRate = decided.length ? wins / decided.length : null;
-  const market = decided.map((leg) => ({
-    p: leg.fairProb ?? leg.impliedProb,
-    kind: leg.fairProb == null ? 'vig-included' as const : 'fair' as const,
-    y: (leg.result === 'win' ? 1 : 0) as 0 | 1,
-  })).filter((row): row is { p: number; kind: 'fair' | 'vig-included'; y: 0 | 1 } => row.p != null);
+  const market = decided
+    .map((leg) => ({
+      p: leg.fairProb ?? leg.impliedProb,
+      kind: leg.fairProb == null ? ('vig-included' as const) : ('fair' as const),
+      y: (leg.result === 'win' ? 1 : 0) as 0 | 1,
+    }))
+    .filter((row): row is { p: number; kind: 'fair' | 'vig-included'; y: 0 | 1 } => row.p != null);
   const expected = market.length ? market.reduce((sum, row) => sum + row.p, 0) / market.length : null;
-  const modelPairs = decided.flatMap((leg) => leg.modelProb == null ? [] : [{ p: leg.modelProb, y: (leg.result === 'win' ? 1 : 0) as 0 | 1 }]);
+  const modelPairs = decided.flatMap((leg) =>
+    leg.modelProb == null ? [] : [{ p: leg.modelProb, y: (leg.result === 'win' ? 1 : 0) as 0 | 1 }],
+  );
   const marketPairs = market.map((row) => ({ p: row.p, y: row.y }));
   const brierModel = brierScore(modelPairs);
   const brierMarket = brierScore(marketPairs);
-  const net = legs.reduce((sum, leg) => sum + (leg.result === 'win' || leg.result === 'loss' || leg.result === 'push' || leg.result === 'void' ? profitUnits(leg.result, leg.american) : 0), 0);
+  const net = legs.reduce(
+    (sum, leg) =>
+      sum +
+      (leg.result === 'win' || leg.result === 'loss' || leg.result === 'push' || leg.result === 'void'
+        ? profitUnits(leg.result, leg.american)
+        : 0),
+    0,
+  );
   const modelCal = calibration(modelPairs, minSample);
   return {
     wins,
@@ -151,11 +169,10 @@ export function scoreLegs(legs: MetricLeg[], minSample = 15): LegScore {
 }
 
 export function headlineScore(legs: MetricLeg[], minSample = 15) {
-  return scoreLegs(legs.filter((leg) => leg.action === 'take'), minSample);
-}
-
-export function shadowScore(legs: MetricLeg[], minSample = 15) {
-  return scoreLegs(legs.filter((leg) => leg.action !== 'take'), minSample);
+  return scoreLegs(
+    legs.filter((leg) => leg.action === 'take'),
+    minSample,
+  );
 }
 
 const DIMENSIONS: Record<string, string> = {
@@ -202,9 +219,9 @@ export function oddsBucket(impliedProb: number | null | undefined) {
   return 'dog' as const;
 }
 
-export type DeltaVerdict = 'beating' | 'trailing' | 'noise' | 'none';
+type DeltaVerdict = 'beating' | 'trailing' | 'noise' | 'none';
 
-export function deltaVerdict(hit: number | null, expected: number | null, wilson: Wilson | null): DeltaVerdict {
+function deltaVerdict(hit: number | null, expected: number | null, wilson: Wilson | null): DeltaVerdict {
   if (hit == null || expected == null || !wilson) return 'none';
   if (wilson.low > expected) return 'beating';
   if (wilson.high < expected) return 'trailing';
@@ -224,21 +241,27 @@ export type CountSummary = {
   expectedKind: 'fair' | 'vig-included' | null;
 };
 
-export function summarizeCounts(row: {
-  w: number;
-  l: number;
-  netUnits: number;
-  expected: number | null;
-  vigFallback: number;
-  avgDecimal: number | null;
-  brierModel: number | null;
-  brierMarket: number | null;
-}, minSample: number): CountSummary {
+export function summarizeCounts(
+  row: {
+    w: number;
+    l: number;
+    netUnits: number;
+    expected: number | null;
+    vigFallback: number;
+    avgDecimal: number | null;
+    brierModel: number | null;
+    brierMarket: number | null;
+  },
+  minSample: number,
+): CountSummary {
   const n = row.w + row.l;
   const hit = n ? row.w / n : null;
   const wilson = wilsonInterval(row.w, n);
   const delta = hit == null || row.expected == null ? null : hit - row.expected;
-  const bss = row.brierModel == null || row.brierMarket == null || row.brierMarket === 0 ? null : 1 - row.brierModel / row.brierMarket;
+  const bss =
+    row.brierModel == null || row.brierMarket == null || row.brierMarket === 0
+      ? null
+      : 1 - row.brierModel / row.brierMarket;
   return {
     hit,
     ci: wilson ? [wilson.low, wilson.high] : null,
@@ -254,7 +277,12 @@ export function summarizeCounts(row: {
 }
 
 /** Largest-triangle-three-buckets. Always keeps the first and last points. */
-export function downsampleLttb<T>(points: readonly T[], threshold: number, xOf: (point: T) => number, yOf: (point: T) => number): T[] {
+export function downsampleLttb<T>(
+  points: readonly T[],
+  threshold: number,
+  xOf: (point: T) => number,
+  yOf: (point: T) => number,
+): T[] {
   const length = points.length;
   if (threshold >= length || threshold < 3) return points.slice();
   const sampled: T[] = [points[0]!];
@@ -292,10 +320,6 @@ export function downsampleLttb<T>(points: readonly T[], threshold: number, xOf: 
   }
   sampled.push(points[length - 1]!);
   return sampled;
-}
-
-export function breakdownDimensions() {
-  return Object.keys(DIMENSIONS);
 }
 
 export function breakdown(db: ReviewDb, filter: Record<string, unknown>, dimension: string) {

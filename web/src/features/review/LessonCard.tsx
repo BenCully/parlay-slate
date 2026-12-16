@@ -14,7 +14,10 @@ function hitText(value: number | null | undefined) {
 function scopeText(scope: Record<string, unknown> | undefined) {
   if (!scope) return '';
   return Object.entries(scope)
-    .map(([key, value]) => `${key}: ${typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? String(value) : JSON.stringify(value)}`)
+    .map(
+      ([key, value]) =>
+        `${key}: ${typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? String(value) : JSON.stringify(value)}`,
+    )
     .join(' · ');
 }
 
@@ -26,7 +29,10 @@ export function LessonCard({
   onPatch,
   patchBusy,
 }: {
-  lesson: Pick<LessonDto, 'title' | 'body' | 'status' | 'category' | 'validatable' | 'validateReason'> & Partial<Pick<LessonDto, 'lessonId' | 'scope' | 'evidenceCount' | 'validation' | 'appliedRef' | 'origin' | 'runIds'>>;
+  lesson: Pick<LessonDto, 'title' | 'body' | 'status' | 'category' | 'validatable' | 'validateReason'> &
+    Partial<
+      Pick<LessonDto, 'lessonId' | 'scope' | 'evidenceCount' | 'validation' | 'appliedRef' | 'origin' | 'runIds'>
+    >;
   onValidate?: (id: string, holdoutDate: string) => void;
   onPatch?: (id: string, patch: LessonPatch) => void;
   patchBusy?: boolean;
@@ -45,14 +51,18 @@ export function LessonCard({
   return (
     <article className={styles.card}>
       <h3>{lesson.title}</h3>
-      <p>{lesson.category} · {lesson.status}</p>
+      <p>
+        {lesson.category} · {lesson.status}
+      </p>
       <p>{lesson.body}</p>
       {scope ? <p>Scope: {scope}</p> : null}
       {lesson.evidenceCount != null ? <p>Evidence: {lesson.evidenceCount}</p> : null}
       {validation ? (
         <p>
           Validation: Before {hitText(validation.before?.hitRate)} → after {hitText(validation.after?.hitRate)}
-          {validation.holdout ? ` · holdout ${validation.holdout.helped ? 'helped' : 'did not help'} · ${validation.holdout.affected} affected, ${validation.holdout.decided} decided` : ''}
+          {validation.holdout
+            ? ` · holdout ${validation.holdout.helped ? 'helped' : 'did not help'} · ${validation.holdout.affected} affected, ${validation.holdout.decided} decided`
+            : ''}
         </p>
       ) : null}
       {lesson.appliedRef ? <p className={styles.muted}>Applied: {lesson.appliedRef}</p> : null}
@@ -70,14 +80,30 @@ export function LessonCard({
       ) : null}
       {lesson.lessonId ? (
         <>
-          <label className={styles.field}>Status
-            <select aria-label="Status" value={status} onChange={(event) => setStatus(event.target.value as LessonDto['status'])}>
-              {STATUSES.map((value) => <option key={value} value={value}>{value[0]!.toUpperCase()}{value.slice(1)}</option>)}
+          <label className={styles.field}>
+            Status
+            <select
+              aria-label="Status"
+              value={status}
+              onChange={(event) => setStatus(event.target.value as LessonDto['status'])}
+            >
+              {STATUSES.map((value) => (
+                <option key={value} value={value}>
+                  {value[0]!.toUpperCase()}
+                  {value.slice(1)}
+                </option>
+              ))}
             </select>
           </label>
           {status === 'applied' ? (
-            <label className={styles.field}>Applied reference
-              <input aria-label="Applied reference" type="text" value={appliedRef} onChange={(event) => setAppliedRef(event.target.value)} />
+            <label className={styles.field}>
+              Applied reference
+              <input
+                aria-label="Applied reference"
+                type="text"
+                value={appliedRef}
+                onChange={(event) => setAppliedRef(event.target.value)}
+              />
             </label>
           ) : null}
           <Button
@@ -94,11 +120,25 @@ export function LessonCard({
         </>
       ) : null}
       {lesson.status === 'open' ? (
-        <label className={styles.field}>Holdout date
-          <input aria-label={`Holdout date for ${lesson.title}`} type="date" value={holdout} onChange={(event) => setHoldout(event.target.value)} />
+        <label className={styles.field}>
+          Holdout date
+          <input
+            aria-label={`Holdout date for ${lesson.title}`}
+            type="date"
+            value={holdout}
+            onChange={(event) => setHoldout(event.target.value)}
+          />
         </label>
       ) : null}
-      <Button variant="ghost" disabled={!holdout || !lesson.lessonId} onClick={() => { if (holdout && lesson.lessonId) onValidate?.(lesson.lessonId, holdout); }}>Mark validated</Button>
+      <Button
+        variant="ghost"
+        disabled={!holdout || !lesson.lessonId}
+        onClick={() => {
+          if (holdout && lesson.lessonId) onValidate?.(lesson.lessonId, holdout);
+        }}
+      >
+        Mark validated
+      </Button>
       {lesson.validatable && !holdout ? <p>Enter a holdout date to validate.</p> : null}
       {!lesson.validatable && lesson.validateReason ? <p>{lesson.validateReason}</p> : null}
     </article>

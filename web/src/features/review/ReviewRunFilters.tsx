@@ -12,8 +12,13 @@ export function ReviewRunFilters() {
   }
   return (
     <div className={styles.bar}>
-      <label className={styles.field}>Grade
-        <select aria-label="Grade" value={params.get('grade') ?? 'all'} onChange={(event) => set('grade', event.target.value === 'all' ? '' : event.target.value)}>
+      <label className={styles.field}>
+        Grade
+        <select
+          aria-label="Grade"
+          value={params.get('grade') ?? 'all'}
+          onChange={(event) => set('grade', event.target.value === 'all' ? '' : event.target.value)}
+        >
           <option value="all">Needs attention</option>
           <option value="ungraded">Ungraded</option>
           <option value="partial">Partial</option>
@@ -21,21 +26,43 @@ export function ReviewRunFilters() {
           <option value="not-gradeable">Not gradeable</option>
         </select>
       </label>
-      <label className={styles.field}>From
-        <input aria-label="From" type="date" value={params.get('from') ?? ''} onChange={(event) => set('from', event.target.value)} />
+      <label className={styles.field}>
+        From
+        <input
+          aria-label="From"
+          type="date"
+          value={params.get('from') ?? ''}
+          onChange={(event) => set('from', event.target.value)}
+        />
       </label>
-      <label className={styles.field}>To
-        <input aria-label="To" type="date" value={params.get('to') ?? ''} onChange={(event) => set('to', event.target.value)} />
+      <label className={styles.field}>
+        To
+        <input
+          aria-label="To"
+          type="date"
+          value={params.get('to') ?? ''}
+          onChange={(event) => set('to', event.target.value)}
+        />
       </label>
-      <label className={styles.field}>Model
-        <select aria-label="Model" value={params.get('model') ?? ''} onChange={(event) => set('model', event.target.value)}>
+      <label className={styles.field}>
+        Model
+        <select
+          aria-label="Model"
+          value={params.get('model') ?? ''}
+          onChange={(event) => set('model', event.target.value)}
+        >
           <option value="">All</option>
           <option value="jev">Jev</option>
           <option value="tail-jev">Tail-Jev</option>
         </select>
       </label>
-      <label className={styles.field}>Sport
-        <select aria-label="Sport" value={params.get('sport') ?? ''} onChange={(event) => set('sport', event.target.value)}>
+      <label className={styles.field}>
+        Sport
+        <select
+          aria-label="Sport"
+          value={params.get('sport') ?? ''}
+          onChange={(event) => set('sport', event.target.value)}
+        >
           <option value="">All sports</option>
           <option value="football">Football</option>
           <option value="soccer">Soccer</option>
@@ -45,10 +72,15 @@ export function ReviewRunFilters() {
           <option value="f1">Formula 1</option>
         </select>
       </label>
-      <label className={styles.field}>Tag
+      <label className={styles.field}>
+        Tag
         <select aria-label="Tag" value={params.get('tag') ?? ''} onChange={(event) => set('tag', event.target.value)}>
           <option value="">All tags</option>
-          {DIAGNOSTIC_TAGS.map((tag) => <option key={tag.id} value={tag.id}>{tag.label}</option>)}
+          {DIAGNOSTIC_TAGS.map((tag) => (
+            <option key={tag.id} value={tag.id}>
+              {tag.label}
+            </option>
+          ))}
         </select>
       </label>
     </div>

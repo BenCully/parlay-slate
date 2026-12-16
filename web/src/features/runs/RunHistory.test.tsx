@@ -86,7 +86,11 @@ describe('RunsPage', () => {
     expect(await screen.findByRole('link', { name: 'Open' })).toBeTruthy();
     const broken = screen.getByText('This file is corrupt.').closest('article');
     expect(broken?.querySelector('a')).toBeNull();
-    expect(within(broken ?? screen.getByText('This file is corrupt.')).queryByRole('link', { name: 'Open' })).toBeNull();
+    expect(
+      within(broken ?? screen.getByText('This file is corrupt.')).queryByRole('link', {
+        name: 'Open',
+      }),
+    ).toBeNull();
     expect(screen.getByText(/Alias 2026-12-01-jev/)).toBeTruthy();
     expect(screen.getAllByText('Usage not recorded').length).toBeGreaterThan(0);
     await user.click(screen.getByRole('button', { name: 'Show more' }));
@@ -134,9 +138,24 @@ describe('RunsPage', () => {
   it('shows token usage when the run recorded it', async () => {
     runs.mockResolvedValue({
       runs: [
-        summary({ id: 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', usageKnown: true, inputTokens: 1200, outputTokens: 300 }),
-        summary({ id: 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', usageKnown: true, inputTokens: null, outputTokens: 300 }),
-        summary({ id: 'run_cccccccccccccccccccccccccccccccc', usageKnown: true, inputTokens: null, outputTokens: null }),
+        summary({
+          id: 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+          usageKnown: true,
+          inputTokens: 1200,
+          outputTokens: 300,
+        }),
+        summary({
+          id: 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+          usageKnown: true,
+          inputTokens: null,
+          outputTokens: 300,
+        }),
+        summary({
+          id: 'run_cccccccccccccccccccccccccccccccc',
+          usageKnown: true,
+          inputTokens: null,
+          outputTokens: null,
+        }),
       ],
       nextCursor: null,
     });
@@ -182,10 +201,7 @@ describe('RunsPage', () => {
 
   it('links to compare and hides run actions on a corrupt file', async () => {
     runs.mockResolvedValue({
-      runs: [
-        summary({}),
-        summary({ id: 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', alias: null, invalid: true }),
-      ],
+      runs: [summary({}), summary({ id: 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', alias: null, invalid: true })],
       nextCursor: null,
     });
     renderPage();
@@ -193,7 +209,11 @@ describe('RunsPage', () => {
     expect(compare.getAttribute('href')).toBe('/compare?left=run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
     const card = compare.closest('article');
     expect(card).toBeTruthy();
-    expect(within(card as HTMLElement).getByRole('link', { name: 'Open' }).getAttribute('href')).toBe('/runs/run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+    expect(
+      within(card as HTMLElement)
+        .getByRole('link', { name: 'Open' })
+        .getAttribute('href'),
+    ).toBe('/runs/run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
     const broken = screen.getByText('This file is corrupt.').closest('article');
     expect(broken).toBeTruthy();
     expect(within(broken as HTMLElement).queryByRole('link', { name: 'Compare' })).toBeNull();

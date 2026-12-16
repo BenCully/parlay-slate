@@ -5,12 +5,10 @@ import type { StoredView } from './last-view';
 export type SportList = SlateDto['sports'];
 
 /** Desk order. A save can omit a sport. The tab stays, and that board stays empty. */
-export const SPORT_ORDER = ['Football', 'Soccer', 'Hockey', 'Basketball', 'Baseball', 'Formula 1'] as const;
+const SPORT_ORDER = ['Football', 'Soccer', 'Hockey', 'Basketball', 'Baseball', 'Formula 1'] as const;
 
 export function sportChoices(sports: SportList) {
-  const extra = sports
-    .map((item) => item.label)
-    .filter((label) => !(SPORT_ORDER as readonly string[]).includes(label));
+  const extra = sports.map((item) => item.label).filter((label) => !(SPORT_ORDER as readonly string[]).includes(label));
   return [...SPORT_ORDER, ...extra];
 }
 
@@ -27,7 +25,11 @@ export type SmartSelection = { label: string; league: string; view: 'games' };
  * carry stored text, not an action, so they never count here.
  */
 export function smartSelection(slate: Pick<SlateDto, 'sports'>): SmartSelection {
-  const pick = (sportLabel: string, leagueLabel: string): SmartSelection => ({ label: sportLabel, league: leagueLabel, view: 'games' });
+  const pick = (sportLabel: string, leagueLabel: string): SmartSelection => ({
+    label: sportLabel,
+    league: leagueLabel,
+    view: 'games',
+  });
   for (const sport of slate.sports) {
     for (const league of sport.leagues) {
       const hasTake = league.games.rows.some((row) => !row.legacy && row.action === 'take');
@@ -61,8 +63,8 @@ export function resolveSelection(
   const missing = Boolean(sportParam && !found && knownSport(sportParam));
   const storedSport = stored ? sports.find((item) => item.label === stored.sport) : undefined;
   const smartSport = sports.find((item) => item.label === smart.label);
-  const sport = found ?? (missing ? undefined : storedSport ?? smartSport ?? sports[0]);
-  const label = sport?.label ?? (missing ? sportParam ?? '' : smartSport?.label ?? sports[0]?.label ?? '');
+  const sport = found ?? (missing ? undefined : (storedSport ?? smartSport ?? sports[0]));
+  const label = sport?.label ?? (missing ? (sportParam ?? '') : (smartSport?.label ?? sports[0]?.label ?? ''));
   const leagueParam = params.get('league');
   let league = sport?.leagues.find((item) => item.label === leagueParam);
   if (!league && sport && storedSport === sport && stored) {
@@ -77,24 +79,13 @@ export function resolveSelection(
   // on, like the stored league above. A ?sport= link to a different sport
   // opens on Games instead of inheriting whatever view this browser last
   // left that other sport on; a same-sport link keeps the stored view.
-  const view = viewParam === 'props' || viewParam === 'tickets' || viewParam === 'games'
-    ? viewParam
-    : stored && storedSport === sport
-      ? stored.view
-      : 'games';
+  const view =
+    viewParam === 'props' || viewParam === 'tickets' || viewParam === 'games'
+      ? viewParam
+      : stored && storedSport === sport
+        ? stored.view
+        : 'games';
   return { label, league: league?.label ?? '', view };
-}
-
-export function selectionFromParams(params: URLSearchParams, sports: SportList) {
-  const requested = params.get('sport');
-  const found = sports.find((item) => item.label === requested);
-  const missing = Boolean(requested && !found && knownSport(requested));
-  const sport = found ?? (missing ? undefined : sports[0]);
-  const league = sport?.leagues.find((item) => item.label === params.get('league')) ?? sport?.leagues[0];
-  const viewParam = params.get('view');
-  const view = viewParam === 'props' || viewParam === 'tickets' ? viewParam : 'games';
-  const label = sport?.label ?? (missing ? requested ?? '' : sports[0]?.label ?? '');
-  return { sport, league, view, label };
 }
 
 /** Changing sport drops a league that does not belong to it. */

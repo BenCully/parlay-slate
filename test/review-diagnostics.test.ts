@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { diagnose, type DiagnosticInput, type DiagnosticLeg, type DiagnosticParlay, type DiagnosticTagId } from '../review/diagnostics.js';
+import {
+  diagnose,
+  type DiagnosticInput,
+  type DiagnosticLeg,
+  type DiagnosticParlay,
+  type DiagnosticTagId,
+} from '../review/diagnostics.js';
 
 const leg = (partial: Partial<DiagnosticLeg> & Pick<DiagnosticLeg, 'legId'>): DiagnosticLeg => ({
   action: 'take',
@@ -22,13 +28,55 @@ test('each diagnostic tag fires on its fixture and not on the near miss', () => 
     },
     {
       tag: 'longshot_drag',
-      fire: { legs: [], parlays: [lost([{ legId: 'weak', implied: 0.64, result: 'loss' }, { legId: 'strong', implied: 0.8, result: 'win' }])] },
-      quiet: { legs: [], parlays: [lost([{ legId: 'weak', implied: 0.65, result: 'loss' }, { legId: 'strong', implied: 0.8, result: 'win' }])] },
+      fire: {
+        legs: [],
+        parlays: [
+          lost([
+            { legId: 'weak', implied: 0.64, result: 'loss' },
+            { legId: 'strong', implied: 0.8, result: 'win' },
+          ]),
+        ],
+      },
+      quiet: {
+        legs: [],
+        parlays: [
+          lost([
+            { legId: 'weak', implied: 0.65, result: 'loss' },
+            { legId: 'strong', implied: 0.8, result: 'win' },
+          ]),
+        ],
+      },
     },
     {
       tag: 'correlated_sgp_miss',
-      fire: { legs: [], parlays: [{ parlayId: 'p', sharedEvent: true, result: 'loss', legs: [{ legId: 'a', implied: 0.7, result: 'loss' }, { legId: 'b', implied: 0.7, result: 'loss' }] }] },
-      quiet: { legs: [], parlays: [{ parlayId: 'p', sharedEvent: true, result: 'loss', legs: [{ legId: 'a', implied: 0.7, result: 'loss' }, { legId: 'b', implied: 0.7, result: 'win' }] }] },
+      fire: {
+        legs: [],
+        parlays: [
+          {
+            parlayId: 'p',
+            sharedEvent: true,
+            result: 'loss',
+            legs: [
+              { legId: 'a', implied: 0.7, result: 'loss' },
+              { legId: 'b', implied: 0.7, result: 'loss' },
+            ],
+          },
+        ],
+      },
+      quiet: {
+        legs: [],
+        parlays: [
+          {
+            parlayId: 'p',
+            sharedEvent: true,
+            result: 'loss',
+            legs: [
+              { legId: 'a', implied: 0.7, result: 'loss' },
+              { legId: 'b', implied: 0.7, result: 'win' },
+            ],
+          },
+        ],
+      },
     },
     {
       tag: 'high_vig_market',
@@ -52,18 +100,60 @@ test('each diagnostic tag fires on its fixture and not on the near miss', () => 
     },
     {
       tag: 'gate_cost',
-      fire: { legs: [leg({ legId: 'w1', action: 'pass', result: 'win', implied: 0.6, confidence: 0.5 }), leg({ legId: 'w2', action: 'dropped', result: 'win', implied: 0.62, confidence: 0.5 }), leg({ legId: 'l1', result: 'loss' }), leg({ legId: 'l2', result: 'loss' })] },
-      quiet: { legs: [leg({ legId: 'w1', action: 'pass', result: 'win', implied: 0.6, confidence: 0.5 }), leg({ legId: 'l1', result: 'loss' }), leg({ legId: 'l2', result: 'loss' })] },
+      fire: {
+        legs: [
+          leg({ legId: 'w1', action: 'pass', result: 'win', implied: 0.6, confidence: 0.5 }),
+          leg({ legId: 'w2', action: 'dropped', result: 'win', implied: 0.62, confidence: 0.5 }),
+          leg({ legId: 'l1', result: 'loss' }),
+          leg({ legId: 'l2', result: 'loss' }),
+        ],
+      },
+      quiet: {
+        legs: [
+          leg({ legId: 'w1', action: 'pass', result: 'win', implied: 0.6, confidence: 0.5 }),
+          leg({ legId: 'l1', result: 'loss' }),
+          leg({ legId: 'l2', result: 'loss' }),
+        ],
+      },
     },
     {
       tag: 'no_call_cost',
-      fire: { legs: [leg({ legId: 'n1', action: 'no-call', result: 'pending' }), leg({ legId: 'n2', action: 'no-call', result: 'pending' }), leg({ legId: 'n3', action: 'no-call', result: 'pending' })] },
-      quiet: { legs: [leg({ legId: 'n1', action: 'no-call', result: 'pending' }), leg({ legId: 'n2', action: 'no-call', result: 'pending' })] },
+      fire: {
+        legs: [
+          leg({ legId: 'n1', action: 'no-call', result: 'pending' }),
+          leg({ legId: 'n2', action: 'no-call', result: 'pending' }),
+          leg({ legId: 'n3', action: 'no-call', result: 'pending' }),
+        ],
+      },
+      quiet: {
+        legs: [
+          leg({ legId: 'n1', action: 'no-call', result: 'pending' }),
+          leg({ legId: 'n2', action: 'no-call', result: 'pending' }),
+        ],
+      },
     },
     {
       tag: 'stale_price',
-      fire: { legs: [leg({ legId: 'a', quoteState: 'cached', quoteAt: '2026-12-07T00:00:00Z', kickoff: '2026-12-07T12:00:00Z' })] },
-      quiet: { legs: [leg({ legId: 'a', quoteState: 'cached', quoteAt: '2026-12-07T01:00:00Z', kickoff: '2026-12-07T12:00:00Z' })] },
+      fire: {
+        legs: [
+          leg({
+            legId: 'a',
+            quoteState: 'cached',
+            quoteAt: '2026-12-07T00:00:00Z',
+            kickoff: '2026-12-07T12:00:00Z',
+          }),
+        ],
+      },
+      quiet: {
+        legs: [
+          leg({
+            legId: 'a',
+            quoteState: 'cached',
+            quoteAt: '2026-12-07T01:00:00Z',
+            kickoff: '2026-12-07T12:00:00Z',
+          }),
+        ],
+      },
     },
     {
       tag: 'thin_evidence',
@@ -82,8 +172,12 @@ test('each diagnostic tag fires on its fixture and not on the near miss', () => 
     },
     {
       tag: 'key_number_push',
-      fire: { legs: [leg({ legId: 'a', sport: 'Football', market: 'spread', result: 'push', line: -3 })] },
-      quiet: { legs: [leg({ legId: 'a', sport: 'Football', market: 'spread', result: 'push', line: -4 })] },
+      fire: {
+        legs: [leg({ legId: 'a', sport: 'Football', market: 'spread', result: 'push', line: -3 })],
+      },
+      quiet: {
+        legs: [leg({ legId: 'a', sport: 'Football', market: 'spread', result: 'push', line: -4 })],
+      },
     },
     {
       tag: 'market_beat_model',
@@ -97,8 +191,16 @@ test('each diagnostic tag fires on its fixture and not on the near miss', () => 
     },
   ];
   for (const item of cases) {
-    assert.equal(diagnose(item.fire).some((tag) => tag.tag === item.tag), true, item.tag);
-    assert.equal(diagnose(item.quiet).some((tag) => tag.tag === item.tag), false, `${item.tag} twin`);
+    assert.equal(
+      diagnose(item.fire).some((tag) => tag.tag === item.tag),
+      true,
+      item.tag,
+    );
+    assert.equal(
+      diagnose(item.quiet).some((tag) => tag.tag === item.tag),
+      false,
+      `${item.tag} twin`,
+    );
   }
 });
 
@@ -113,7 +215,10 @@ test('regenerateLayerA fires a draw and a market-beat tag from an imported slate
   const root = await mkdtemp(join(tmpdir(), 'parlay-layer-a-'));
   const runDir = join(root, 'runs', 'history', 'run_11111111111111111111111111111111');
   await mkdir(runDir, { recursive: true });
-  await writeFile(join(runDir, 'slate.json'), await readFile(join(process.cwd(), 'test', 'fixtures', 'review', 'structured.json')));
+  await writeFile(
+    join(runDir, 'slate.json'),
+    await readFile(join(process.cwd(), 'test', 'fixtures', 'review', 'structured.json')),
+  );
   const previous = process.env.PARLAY_REVIEW_DB;
   delete process.env.PARLAY_REVIEW_DB;
   const paths = resolveDataPaths(root);
@@ -128,15 +233,23 @@ test('regenerateLayerA fires a draw and a market-beat tag from an imported slate
     );
     assert.ok(takes.length >= 8, `gradeable ${takes.length}`);
     const graded = gradeLeg({
-      market: 'moneyline', sport: 'Soccer', threeWay: true, state: 'post', completed: true,
-      statusName: 'STATUS_FULL_TIME', teamScore: 1, opponentScore: 1,
+      market: 'moneyline',
+      sport: 'Soccer',
+      threeWay: true,
+      state: 'post',
+      completed: true,
+      statusName: 'STATUS_FULL_TIME',
+      teamScore: 1,
+      opponentScore: 1,
     });
     assert.equal(graded.result, 'loss');
     assert.equal(graded.actualValue, 0);
     const now = '2026-12-08T00:00:00Z';
     for (const [index, leg] of takes.slice(0, 8).entries()) {
       const draw = leg.sport === 'Soccer' && leg.market === 'moneyline';
-      db.run('UPDATE predicted_legs SET model_prob = 0.95, fair_prob = 0.35, implied_prob = 0.35 WHERE leg_id = ?', [leg.leg_id]);
+      db.run('UPDATE predicted_legs SET model_prob = 0.95, fair_prob = 0.35, implied_prob = 0.35 WHERE leg_id = ?', [
+        leg.leg_id,
+      ]);
       db.run(
         `INSERT INTO leg_outcomes (leg_id, result, actual_value, source, auto_result, grader_version, updated_at)
          VALUES (?, 'loss', ?, 'auto_api', 'loss', 'grade-v1', ?)`,
@@ -148,7 +261,9 @@ test('regenerateLayerA fires a draw and a market-beat tag from an imported slate
       }
     }
     regenerateLayerA(db, runId);
-    const tags = db.all<{ tag: string }>('SELECT DISTINCT tag FROM diagnostic_tag_legs WHERE run_id = ?', [runId]).map((row) => row.tag);
+    const tags = db
+      .all<{ tag: string }>('SELECT DISTINCT tag FROM diagnostic_tag_legs WHERE run_id = ?', [runId])
+      .map((row) => row.tag);
     assert.ok(tags.includes('draw_killed_moneyline'), tags.join(','));
     assert.ok(tags.includes('market_beat_model'), tags.join(','));
   } finally {
@@ -171,14 +286,21 @@ function lost(legs: DiagnosticParlay['legs']): DiagnosticParlay {
 }
 
 function onlyLoss(parlayId: string, legId: string): DiagnosticParlay {
-  return { parlayId, result: 'loss', legs: [{ legId, implied: 0.7, result: 'loss' }, { legId: `${legId}-win`, implied: 0.8, result: 'win' }] };
+  return {
+    parlayId,
+    result: 'loss',
+    legs: [
+      { legId, implied: 0.7, result: 'loss' },
+      { legId: `${legId}-win`, implied: 0.8, result: 'win' },
+    ],
+  };
 }
 
 async function walk(dir: string): Promise<string[]> {
   const found: string[] = [];
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
-    if (entry.isDirectory()) found.push(...await walk(path));
+    if (entry.isDirectory()) found.push(...(await walk(path)));
     else if (entry.name.endsWith('.ts')) found.push(path);
   }
   return found;

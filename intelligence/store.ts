@@ -49,7 +49,10 @@ export async function deleteSlip(dir: string, slipId: string) {
   }
 }
 
-export async function listSlips(dir: string, limit = 100): Promise<{ slip: ParlaySlipDto; analysis: ParlayAnalysisDto | null }[]> {
+export async function listSlips(
+  dir: string,
+  limit = 100,
+): Promise<{ slip: ParlaySlipDto; analysis: ParlayAnalysisDto | null }[]> {
   let names: string[];
   try {
     names = await readdir(dir);

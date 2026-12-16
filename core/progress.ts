@@ -1,4 +1,4 @@
-export class RunCancelled extends Error {
+class RunCancelled extends Error {
   constructor() {
     super('The run was cancelled.');
     this.name = 'RunCancelled';

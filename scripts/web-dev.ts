@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
+import { envSnapshot, envValue } from '../core/env.js';
 
-const apiPort = process.env.PORT ?? '8787';
+const apiPort = envValue('PORT') ?? '8787';
 const webPort = '5173';
 const children: ChildProcess[] = [];
 let stopping = false;
@@ -8,7 +9,7 @@ let stopping = false;
 function start(args: string[], extra: NodeJS.ProcessEnv = {}) {
   const child = spawn(process.execPath, args, {
     stdio: 'inherit',
-    env: { ...process.env, ...extra },
+    env: { ...envSnapshot(), ...extra },
   });
   children.push(child);
   child.on('exit', (code, signal) => {
@@ -29,7 +30,16 @@ start(['--import', 'tsx', 'server/index.ts'], {
   PARLAY_DEV_ORIGIN: `http://127.0.0.1:${webPort}`,
   PARLAY_RUNTIME: 'tsx',
 });
-start(['node_modules/vite/bin/vite.js', '--config', 'web/vite.config.ts', '--host', '127.0.0.1', '--port', webPort, '--strictPort']);
+start([
+  'node_modules/vite/bin/vite.js',
+  '--config',
+  'web/vite.config.ts',
+  '--host',
+  '127.0.0.1',
+  '--port',
+  webPort,
+  '--strictPort',
+]);
 console.log(`Parlay Slate dev is at http://127.0.0.1:${webPort}`);
 
 function stop() {

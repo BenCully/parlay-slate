@@ -40,14 +40,16 @@ export function wilson(ci: [number, number] | null) {
   return `${Math.round(ci[0] * 100)}\u2013${Math.round(ci[1] * 100)}%`;
 }
 
-export function signedPoints(delta: number | null) {
+function signedPoints(delta: number | null) {
   if (delta == null) return '\u2014';
   const pts = delta * 100;
   const sign = pts > 0 ? '+' : '';
   return `${sign}${pts.toFixed(1)}`;
 }
 
-export function tierCell(row: { hit: number | null; n: number; delta: number | null; lowSample: boolean } | undefined): ReactNode {
+export function tierCell(
+  row: { hit: number | null; n: number; delta: number | null; lowSample: boolean } | undefined,
+): ReactNode {
   if (!row) return '\u2014';
   if (row.lowSample) return createElement('span', { style: { color: 'var(--muted)' } }, `low n (${row.n})`);
   return `${pct(row.hit)} (${row.n}) ${signedPoints(row.delta)}`;

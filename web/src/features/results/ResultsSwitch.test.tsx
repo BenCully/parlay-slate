@@ -10,6 +10,8 @@ describe('Results switch', () => {
         <ResultsSwitch />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('link', { name: 'Review' }).getAttribute('href')).toBe('/review?from=2026-01-01&to=2026-02-01&model=jev&sport=hockey');
+    expect(screen.getByRole('link', { name: 'Review' }).getAttribute('href')).toBe(
+      '/review?from=2026-01-01&to=2026-02-01&model=jev&sport=hockey',
+    );
   });
 });

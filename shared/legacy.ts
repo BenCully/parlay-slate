@@ -1,5 +1,4 @@
 import type { BoardDto, LegacyRowDto, RowDto, SlateDto, StructuredRowDto, TicketDto } from './contracts.js';
-import { textHash } from './hash.js';
 import type { SavedBoard, SavedDecision, SavedSlate, SavedSport, SavedTicket, SourceCoverage } from './saved-slate.js';
 import { rowsHaveDate, sportsOf } from './saved-slate.js';
 import { easternDay, kickoffLabel, quoteAge } from './time.js';
@@ -10,9 +9,7 @@ const PROP_DATED = ['Team', 'Date', 'Player', 'Line', 'Decision', 'Slip', 'Comme
 const PROP_PLAIN = ['Team', 'Player', 'Line', 'Decision', 'Slip', 'Comment'];
 const TICKET_COLUMNS = ['Hit', 'Payout', 'Ticket', 'Comment'];
 
-export type SavedLoad =
-  | { ok: true; slate: SavedSlate }
-  | { ok: false; message: string };
+export type SavedLoad = { ok: true; slate: SavedSlate } | { ok: false; message: string };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -20,9 +17,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isGroups(value: unknown): value is string[][][] {
   if (!Array.isArray(value)) return false;
-  return value.every((group) => Array.isArray(group) && group.every((row) => (
-    Array.isArray(row) && row.every((cell) => typeof cell === 'string')
-  )));
+  return value.every(
+    (group) =>
+      Array.isArray(group) && group.every((row) => Array.isArray(row) && row.every((cell) => typeof cell === 'string')),
+  );
 }
 
 function isDecisionList(value: unknown): value is SavedDecision[] {
@@ -57,15 +55,26 @@ function isBoard(value: unknown): value is SavedBoard {
 
 function isDecision(value: unknown): value is SavedDecision {
   if (!isRecord(value)) return false;
-  if (typeof value.id !== 'string'
-    || typeof value.eventId !== 'string'
-    || typeof value.market !== 'string'
-    || typeof value.team !== 'string'
-    || typeof value.action !== 'string'
-    || typeof value.slip !== 'string') return false;
+  if (
+    typeof value.id !== 'string' ||
+    typeof value.eventId !== 'string' ||
+    typeof value.market !== 'string' ||
+    typeof value.team !== 'string' ||
+    typeof value.action !== 'string' ||
+    typeof value.slip !== 'string'
+  )
+    return false;
   // Provenance numbers have to stay numbers: a string or a NaN that slipped in
   // would fail grading later, so the whole file is rejected here (R13).
-  for (const field of ['relevance', 'confidence', 'implied', 'americanPrice', 'chosenProbability', 'providerConfidence', 'executionMs'] as const) {
+  for (const field of [
+    'relevance',
+    'confidence',
+    'implied',
+    'americanPrice',
+    'chosenProbability',
+    'providerConfidence',
+    'executionMs',
+  ] as const) {
     const raw = value[field];
     if (raw != null && (typeof raw !== 'number' || !Number.isFinite(raw))) return false;
   }
@@ -78,13 +87,15 @@ function isDecision(value: unknown): value is SavedDecision {
     }
   }
   if (value.gates != null) {
-    if (!isRecord(value.gates) || typeof value.gates.verifyMin !== 'number' || !Number.isFinite(value.gates.verifyMin)) return false;
+    if (!isRecord(value.gates) || typeof value.gates.verifyMin !== 'number' || !Number.isFinite(value.gates.verifyMin))
+      return false;
     for (const field of ['favoriteMin', 'rerankMin', 'topK', 'maxTickets', 'propMinSampleGames'] as const) {
       const raw = value.gates[field];
       if (raw != null && (typeof raw !== 'number' || !Number.isFinite(raw))) return false;
     }
     const sizes = value.gates.ticketSizes;
-    if (sizes != null && (!Array.isArray(sizes) || sizes.some((n) => typeof n !== 'number' || !Number.isFinite(n)))) return false;
+    if (sizes != null && (!Array.isArray(sizes) || sizes.some((n) => typeof n !== 'number' || !Number.isFinite(n))))
+      return false;
   }
   if (value.usage != null) {
     if (!isRecord(value.usage)) return false;
@@ -96,12 +107,26 @@ function isDecision(value: unknown): value is SavedDecision {
   if (value.quotedAlternatives != null) {
     if (!Array.isArray(value.quotedAlternatives)) return false;
     for (const alt of value.quotedAlternatives) {
-      if (!isRecord(alt) || typeof alt.book !== 'string' || typeof alt.americanPrice !== 'number'
-        || !Number.isFinite(alt.americanPrice)
-        || (alt.point != null && (typeof alt.point !== 'number' || !Number.isFinite(alt.point)))) return false;
+      if (
+        !isRecord(alt) ||
+        typeof alt.book !== 'string' ||
+        typeof alt.americanPrice !== 'number' ||
+        !Number.isFinite(alt.americanPrice) ||
+        (alt.point != null && (typeof alt.point !== 'number' || !Number.isFinite(alt.point)))
+      )
+        return false;
     }
   }
-  for (const field of ['quoteAt', 'evidenceObservedAt', 'evidenceCutoff', 'provider', 'providerModel', 'promptVersion', 'inputHash', 'derivedFrom'] as const) {
+  for (const field of [
+    'quoteAt',
+    'evidenceObservedAt',
+    'evidenceCutoff',
+    'provider',
+    'providerModel',
+    'promptVersion',
+    'inputHash',
+    'derivedFrom',
+  ] as const) {
     const raw = value[field];
     if (raw != null && typeof raw !== 'string') return false;
   }
@@ -114,34 +139,68 @@ function isDecision(value: unknown): value is SavedDecision {
  */
 export function loadSavedSlate(value: unknown): SavedLoad {
   if (!isRecord(value)) return { ok: false, message: 'Invalid saved slate: this file is not a slate object.' };
-  if (value.savedAt != null && typeof value.savedAt !== 'string') return { ok: false, message: 'Invalid saved slate: savedAt is unreadable.' };
-  if (value.groups != null && !isGroups(value.groups)) return { ok: false, message: 'Invalid saved slate: the game rows are unreadable.' };
-  if (value.ticketGroups != null && !isGroups(value.ticketGroups)) return { ok: false, message: 'Invalid saved slate: the tickets are unreadable.' };
+  if (value.savedAt != null && typeof value.savedAt !== 'string')
+    return { ok: false, message: 'Invalid saved slate: savedAt is unreadable.' };
+  if (value.groups != null && !isGroups(value.groups))
+    return { ok: false, message: 'Invalid saved slate: the game rows are unreadable.' };
+  if (value.ticketGroups != null && !isGroups(value.ticketGroups))
+    return { ok: false, message: 'Invalid saved slate: the tickets are unreadable.' };
   if (value.sports != null) {
-    if (!Array.isArray(value.sports)) return { ok: false, message: 'Invalid saved slate: the sports list is unreadable.' };
+    if (!Array.isArray(value.sports))
+      return { ok: false, message: 'Invalid saved slate: the sports list is unreadable.' };
     for (const sport of value.sports) {
-      if (!isRecord(sport) || typeof sport.label !== 'string') return { ok: false, message: 'Invalid saved slate: a sport is unreadable.' };
+      if (!isRecord(sport) || typeof sport.label !== 'string')
+        return { ok: false, message: 'Invalid saved slate: a sport is unreadable.' };
       if (sport.leagues != null) {
-        if (!Array.isArray(sport.leagues)) return { ok: false, message: 'Invalid saved slate: the league list is unreadable.' };
+        if (!Array.isArray(sport.leagues))
+          return { ok: false, message: 'Invalid saved slate: the league list is unreadable.' };
         for (const league of sport.leagues) {
-          if (!isRecord(league) || typeof league.label !== 'string' || !isBoard(league.games) || !isBoard(league.props)) {
-            return { ok: false, message: 'Invalid saved slate: a league board or one of its decision rows is unreadable.' };
+          if (
+            !isRecord(league) ||
+            typeof league.label !== 'string' ||
+            !isBoard(league.games) ||
+            !isBoard(league.props)
+          ) {
+            return {
+              ok: false,
+              message: 'Invalid saved slate: a league board or one of its decision rows is unreadable.',
+            };
           }
         }
       }
-      if (sport.games != null && !isBoard(sport.games)) return { ok: false, message: 'Invalid saved slate: a games board or one of its decision rows is unreadable.' };
-      if (sport.props != null && !isBoard(sport.props)) return { ok: false, message: 'Invalid saved slate: a props board or one of its decision rows is unreadable.' };
+      if (sport.games != null && !isBoard(sport.games))
+        return {
+          ok: false,
+          message: 'Invalid saved slate: a games board or one of its decision rows is unreadable.',
+        };
+      if (sport.props != null && !isBoard(sport.props))
+        return {
+          ok: false,
+          message: 'Invalid saved slate: a props board or one of its decision rows is unreadable.',
+        };
     }
   }
-  if (value.groups == null && value.sports == null) return { ok: false, message: 'Invalid saved slate: this file has no board.' };
+  if (value.groups == null && value.sports == null)
+    return { ok: false, message: 'Invalid saved slate: this file has no board.' };
   if (value.risk != null) {
-    if (!isRecord(value.risk) || !isRecord(value.risk.gates)) return { ok: false, message: 'Invalid saved slate: the risk block is unreadable.' };
-    if (typeof value.risk.level !== 'number' || !Number.isFinite(value.risk.level)) return { ok: false, message: 'Invalid saved slate: the risk level is unreadable.' };
-    if (typeof value.risk.policyVersion !== 'string') return { ok: false, message: 'Invalid saved slate: the risk policy version is unreadable.' };
+    if (!isRecord(value.risk) || !isRecord(value.risk.gates))
+      return { ok: false, message: 'Invalid saved slate: the risk block is unreadable.' };
+    if (typeof value.risk.level !== 'number' || !Number.isFinite(value.risk.level))
+      return { ok: false, message: 'Invalid saved slate: the risk level is unreadable.' };
+    if (typeof value.risk.policyVersion !== 'string')
+      return { ok: false, message: 'Invalid saved slate: the risk policy version is unreadable.' };
     const gates = value.risk.gates;
-    for (const field of ['minImplied', 'rerankMin', 'rerankTopK', 'verifyMin', 'maxTickets', 'propMinSampleGames'] as const) {
+    for (const field of [
+      'minImplied',
+      'rerankMin',
+      'rerankTopK',
+      'verifyMin',
+      'maxTickets',
+      'propMinSampleGames',
+    ] as const) {
       const raw = gates[field];
-      if (typeof raw !== 'number' || !Number.isFinite(raw)) return { ok: false, message: 'Invalid saved slate: a risk gate value is unreadable.' };
+      if (typeof raw !== 'number' || !Number.isFinite(raw))
+        return { ok: false, message: 'Invalid saved slate: a risk gate value is unreadable.' };
     }
     const sizes = gates.ticketSizes;
     if (!Array.isArray(sizes) || sizes.some((n) => typeof n !== 'number' || !Number.isFinite(n))) {
@@ -223,19 +282,24 @@ function structuredRow(decision: SavedDecision, timeZone: string): StructuredRow
   }
   // The loader does not validate an alternative's market or side, so filter
   // here: a malformed alternative is dropped instead of failing the seal.
-  const quotedAlternatives = decision.quotedAlternatives != null
-    ? decision.quotedAlternatives
-      .filter((alt) => (alt.market === 'moneyline' || alt.market === 'spread' || alt.market === 'total')
-        && typeof alt.side === 'string' && typeof alt.book === 'string')
-      .slice(0, 12)
-      .map((alt) => ({
-        market: alt.market,
-        side: alt.side.slice(0, 120),
-        book: alt.book.slice(0, 80),
-        americanPrice: alt.americanPrice,
-        point: typeof alt.point === 'number' && Number.isFinite(alt.point) ? alt.point : null,
-      }))
-    : null;
+  const quotedAlternatives =
+    decision.quotedAlternatives != null
+      ? decision.quotedAlternatives
+          .filter(
+            (alt) =>
+              (alt.market === 'moneyline' || alt.market === 'spread' || alt.market === 'total') &&
+              typeof alt.side === 'string' &&
+              typeof alt.book === 'string',
+          )
+          .slice(0, 12)
+          .map((alt) => ({
+            market: alt.market,
+            side: alt.side.slice(0, 120),
+            book: alt.book.slice(0, 80),
+            americanPrice: alt.americanPrice,
+            point: typeof alt.point === 'number' && Number.isFinite(alt.point) ? alt.point : null,
+          }))
+      : null;
   return {
     legacy: false,
     id: decision.id,
@@ -268,23 +332,31 @@ function structuredRow(decision: SavedDecision, timeZone: string): StructuredRow
     ...(decision.opponentMark ? { opponentMark: decision.opponentMark } : {}),
     ...(Object.keys(pickedProbabilities).length ? { probabilities: pickedProbabilities } : {}),
     ...(decision.chosenProbability != null ? { chosenProbability: decision.chosenProbability } : {}),
-    ...(typeof decision.providerConfidence === 'number' && Number.isFinite(decision.providerConfidence) ? { providerConfidence: decision.providerConfidence } : {}),
-    ...(decision.gates != null ? {
-      gates: {
-        favoriteMin: decision.gates.favoriteMin ?? null,
-        rerankMin: decision.gates.rerankMin ?? null,
-        topK: decision.gates.topK ?? null,
-        verifyMin: decision.gates.verifyMin,
-      },
-    } : {}),
+    ...(typeof decision.providerConfidence === 'number' && Number.isFinite(decision.providerConfidence)
+      ? { providerConfidence: decision.providerConfidence }
+      : {}),
+    ...(decision.gates != null
+      ? {
+          gates: {
+            favoriteMin: decision.gates.favoriteMin ?? null,
+            rerankMin: decision.gates.rerankMin ?? null,
+            topK: decision.gates.topK ?? null,
+            verifyMin: decision.gates.verifyMin,
+          },
+        }
+      : {}),
     // Union/string provenance is producer-shaped but not loader-validated to
     // the DTO caps, so whitelist or truncate here instead of failing the seal.
     ...(decision.dropReason === 'gate' || decision.dropReason === 'cap' ? { dropReason: decision.dropReason } : {}),
     ...(typeof decision.quoteAt === 'string' && decision.quoteAt.length <= 40 ? { quoteAt: decision.quoteAt } : {}),
     ...(decision.quoteState === 'cached' || decision.quoteState === 'live' ? { quoteState: decision.quoteState } : {}),
     ...(quotedAlternatives != null ? { quotedAlternatives } : {}),
-    ...(typeof decision.evidenceObservedAt === 'string' && decision.evidenceObservedAt.length <= 40 ? { evidenceObservedAt: decision.evidenceObservedAt } : {}),
-    ...(typeof decision.evidenceCutoff === 'string' && decision.evidenceCutoff.length <= 40 ? { evidenceCutoff: decision.evidenceCutoff } : {}),
+    ...(typeof decision.evidenceObservedAt === 'string' && decision.evidenceObservedAt.length <= 40
+      ? { evidenceObservedAt: decision.evidenceObservedAt }
+      : {}),
+    ...(typeof decision.evidenceCutoff === 'string' && decision.evidenceCutoff.length <= 40
+      ? { evidenceCutoff: decision.evidenceCutoff }
+      : {}),
     ...(typeof decision.provider === 'string' ? { provider: decision.provider.slice(0, 120) } : {}),
     ...(typeof decision.providerModel === 'string' ? { providerModel: decision.providerModel.slice(0, 120) } : {}),
     ...(typeof decision.promptVersion === 'string' ? { promptVersion: decision.promptVersion.slice(0, 40) } : {}),
@@ -310,18 +382,19 @@ function legacyTicket(group: string[][], index: number): TicketDto {
 }
 
 function structuredTicket(ticket: SavedTicket): TicketDto {
-  const legPhrase = (leg: SavedTicket['legs'][number]) => (
-    typeof leg.phrase === 'string' && leg.phrase ? leg.phrase.slice(0, 120) : null
-  );
+  const legPhrase = (leg: SavedTicket['legs'][number]) =>
+    typeof leg.phrase === 'string' && leg.phrase ? leg.phrase.slice(0, 120) : null;
   return {
     legacy: false,
     id: ticket.id,
-    summary: ticket.legs.map((leg) => {
-      const price = priceText(leg.americanPrice);
-      const phrase = legPhrase(leg);
-      const label = phrase ? `${leg.team} ${phrase}` : leg.team;
-      return price ? `${label} ${price}` : label;
-    }).join(' + '),
+    summary: ticket.legs
+      .map((leg) => {
+        const price = priceText(leg.americanPrice);
+        const phrase = legPhrase(leg);
+        const label = phrase ? `${leg.team} ${phrase}` : leg.team;
+        return price ? `${label} ${price}` : label;
+      })
+      .join(' + '),
     legs: ticket.legs.map((leg) => {
       const phrase = legPhrase(leg);
       return {
@@ -346,10 +419,12 @@ function boardRows(board: SavedBoard, kind: 'games' | 'props', prefix: string, t
   const decisions = (board.decisions ?? []).filter(isDecision);
   if (decisions.length) return decisions.map((decision) => structuredRow(decision, timeZone));
   const dated = rowsHaveDate(board.groups);
-  return board.groups.flatMap((group, groupIndex) => group.map((row, rowIndex) => {
-    const id = `${prefix}-${groupIndex + 1}-${rowIndex + 1}`;
-    return kind === 'props' ? legacyPropRow(row, dated, id) : legacyGameRow(row, dated, id);
-  }));
+  return board.groups.flatMap((group, groupIndex) =>
+    group.map((row, rowIndex) => {
+      const id = `${prefix}-${groupIndex + 1}-${rowIndex + 1}`;
+      return kind === 'props' ? legacyPropRow(row, dated, id) : legacyGameRow(row, dated, id);
+    }),
+  );
 }
 
 /** A relative age frozen into an old cache sentence, such as `(4m ago)`. */
@@ -357,22 +432,30 @@ export function stripFrozenAge(note: string) {
   return note.replace(/\s\((?:\d+m ago|\d+h ago|\d+d ago)\)/g, '');
 }
 
-function boardDto(board: SavedBoard | undefined, kind: 'games' | 'props', prefix: string, timeZone: string, now: number): BoardDto {
+function boardDto(
+  board: SavedBoard | undefined,
+  kind: 'games' | 'props',
+  prefix: string,
+  timeZone: string,
+  now: number,
+): BoardDto {
   const source = board ?? { title: kind === 'props' ? 'Props' : 'Games', groups: [] };
   const decisions = (source.decisions ?? []).filter(isDecision);
-  const tickets = kind === 'games'
-    ? (source.tickets?.length
-      ? source.tickets.map(structuredTicket)
-      : (source.ticketGroups ?? []).map(legacyTicket))
-    : [];
+  const tickets =
+    kind === 'games'
+      ? source.tickets?.length
+        ? source.tickets.map(structuredTicket)
+        : (source.ticketGroups ?? []).map(legacyTicket)
+      : [];
   // The loader checks string-ness only, so a >40-char label would fail the
   // seal. Filter non-string entries (corrupt saves), slice, then truncate.
-  const bookLabels = (labels: unknown): string[] | null => (Array.isArray(labels)
-    ? labels
-      .filter((label): label is string => typeof label === 'string')
-      .slice(0, 8)
-      .map((label) => label.slice(0, 40))
-    : null);
+  const bookLabels = (labels: unknown): string[] | null =>
+    Array.isArray(labels)
+      ? labels
+          .filter((label): label is string => typeof label === 'string')
+          .slice(0, 8)
+          .map((label) => label.slice(0, 40))
+      : null;
   const coverage = source.sourceCoverage;
   const strippedNote = source.note ? stripFrozenAge(source.note) : null;
   const note = strippedNote && strippedNote.length > 4000 ? `${strippedNote.slice(0, 3999)}…` : strippedNote;
@@ -389,12 +472,12 @@ function boardDto(board: SavedBoard | undefined, kind: 'games' | 'props', prefix
     booksAnswered: coverage ? bookLabels(coverage.answered) : null,
     ...(coverage
       ? {
-        booksEmpty: bookLabels(coverage.empty),
-        booksUnsupported: bookLabels(coverage.unsupported),
-        booksFailed: bookLabels(coverage.failed),
-        sourceUsed: typeof coverage.used === 'string' ? coverage.used.slice(0, 40) : null,
-        coverageReason: typeof coverage.reason === 'string' ? coverage.reason.slice(0, 400) : null,
-      }
+          booksEmpty: bookLabels(coverage.empty),
+          booksUnsupported: bookLabels(coverage.unsupported),
+          booksFailed: bookLabels(coverage.failed),
+          sourceUsed: typeof coverage.used === 'string' ? coverage.used.slice(0, 40) : null,
+          coverageReason: typeof coverage.reason === 'string' ? coverage.reason.slice(0, 400) : null,
+        }
       : {}),
     ...(source.availability === 'ready' || source.availability === 'empty' || source.availability === 'failed'
       ? { availability: source.availability }
@@ -438,7 +521,15 @@ function provenanceOf(sports: SavedSport[], dtoSports: SlateDto['sports'], schem
 
 function countsOf(slate: SlateDto): SlateDto['counts'] {
   if (slate.provenance !== 'structured') {
-    return { favorites: null, take: null, lean: null, pass: null, noCall: null, tickets: null, legacy: true };
+    return {
+      favorites: null,
+      take: null,
+      lean: null,
+      pass: null,
+      noCall: null,
+      tickets: null,
+      legacy: true,
+    };
   }
   const counts = { favorites: 0, take: 0, lean: 0, pass: 0, noCall: 0, tickets: 0, legacy: false };
   for (const sport of slate.sports) {
@@ -471,12 +562,16 @@ export function slateDto(saved: SavedSlate, options: SlateViewOptions): SlateDto
   const sports = sportsOf(saved);
   const dtoSports = sports.map((sport) => ({
     label: sport.label,
-    leagues: (sport.leagues ?? [{
-      label: sport.label,
-      short: undefined,
-      games: sport.games ?? { title: sport.label, groups: [] },
-      props: sport.props ?? { title: 'Props', groups: [] },
-    }]).map((league) => ({
+    leagues: (
+      sport.leagues ?? [
+        {
+          label: sport.label,
+          short: undefined,
+          games: sport.games ?? { title: sport.label, groups: [] },
+          props: sport.props ?? { title: 'Props', groups: [] },
+        },
+      ]
+    ).map((league) => ({
       label: league.label,
       short: league.short ?? null,
       games: boardDto(league.games, 'games', `${sport.label}-${league.label}-games`, timeZone, now),
@@ -486,16 +581,22 @@ export function slateDto(saved: SavedSlate, options: SlateViewOptions): SlateDto
   const provenance = provenanceOf(sports, dtoSports, saved.schemaVersion);
   const warnings: string[] = [];
   if (provenance !== 'structured') {
-    warnings.push('This save stores decision text. Relevance, verification confidence, and book quotes were not recorded as numbers.');
+    warnings.push(
+      'This save stores decision text. Relevance, verification confidence, and book quotes were not recorded as numbers.',
+    );
   }
-  const anySourceCoverage = dtoSports.some((sport) => sport.leagues.some(
-    (league) => league.games.sourceHealth === 'recorded' || league.props.sourceHealth === 'recorded',
-  ));
+  const anySourceCoverage = dtoSports.some((sport) =>
+    sport.leagues.some(
+      (league) => league.games.sourceHealth === 'recorded' || league.props.sourceHealth === 'recorded',
+    ),
+  );
   if (saved.oddsSource === 'books' && !anySourceCoverage) {
     warnings.push('The configured source is all books. Which books answered was not recorded on this save.');
   }
   if (saved.oddsDay) {
-    warnings.push(`Prices are the odds saved on ${saved.oddsDay} (Eastern). Evidence may be current. This is not a frozen backtest.`);
+    warnings.push(
+      `Prices are the odds saved on ${saved.oddsDay} (Eastern). Evidence may be current. This is not a frozen backtest.`,
+    );
   }
   const slate: SlateDto = {
     runId: options.runId,
@@ -510,7 +611,15 @@ export function slateDto(saved: SavedSlate, options: SlateViewOptions): SlateDto
     oddsAt: saved.oddsAt ?? null,
     provenance,
     sports: dtoSports,
-    counts: { favorites: null, take: null, lean: null, pass: null, noCall: null, tickets: null, legacy: true },
+    counts: {
+      favorites: null,
+      take: null,
+      lean: null,
+      pass: null,
+      noCall: null,
+      tickets: null,
+      legacy: true,
+    },
     warnings,
   };
   slate.counts = countsOf(slate);
@@ -557,12 +666,11 @@ export function decisionKey(row: RowDto) {
 }
 
 export function legacyKey(row: LegacyRowDto) {
-  return [row.dateText ?? '', row.team.trim().toLowerCase(), row.player ?? '', row.marketText ?? '', row.lineText ?? ''].join('|');
+  return [
+    row.dateText ?? '',
+    row.team.trim().toLowerCase(),
+    row.player ?? '',
+    row.marketText ?? '',
+    row.lineText ?? '',
+  ].join('|');
 }
-
-export function evidenceIdentity(row: RowDto) {
-  if (row.legacy) return null;
-  return row.evidenceHash;
-}
-
-export { textHash };

@@ -10,12 +10,23 @@ import { resolveRiskPolicy } from '../../shared/risk.js';
 const SECRET = 'synthetic-typesafe-key-do-not-leak';
 
 const ALL_SCOPE = [
-  'Football/NFL', 'Football/NCAA',
-  'Soccer/Premier League', 'Soccer/Champions League', 'Soccer/La Liga', 'Soccer/Serie A',
-  'Soccer/Bundesliga', 'Soccer/Ligue 1', 'Soccer/MLS',
-  'Hockey/NHL', 'Hockey/NCAA Men', 'Hockey/NCAA Women',
-  'Basketball/NBA', 'Basketball/NCAA Men', 'Basketball/NCAA Women',
-  'Baseball/MLB', 'Formula 1/F1',
+  'Football/NFL',
+  'Football/NCAA',
+  'Soccer/Premier League',
+  'Soccer/Champions League',
+  'Soccer/La Liga',
+  'Soccer/Serie A',
+  'Soccer/Bundesliga',
+  'Soccer/Ligue 1',
+  'Soccer/MLS',
+  'Hockey/NHL',
+  'Hockey/NCAA Men',
+  'Hockey/NCAA Women',
+  'Basketball/NBA',
+  'Basketball/NCAA Men',
+  'Basketball/NCAA Women',
+  'Baseball/MLB',
+  'Formula 1/F1',
 ];
 
 async function listen() {
@@ -53,12 +64,18 @@ async function listen() {
 }
 
 async function session(base: string) {
-  const response = await fetch(`${base}/api/v1/bootstrap`, { headers: { host: new URL(base).host } });
-  const body = await response.json() as {
+  const response = await fetch(`${base}/api/v1/bootstrap`, {
+    headers: { host: new URL(base).host },
+  });
+  const body = (await response.json()) as {
     csrfToken: string;
     latestRunId: string | null;
     accountEmail: string | null;
-    diagnostics?: { dataRootName: string; oddsCacheNewestAt: string | null; espnCacheNewestAt: string | null };
+    diagnostics?: {
+      dataRootName: string;
+      oddsCacheNewestAt: string | null;
+      espnCacheNewestAt: string | null;
+    };
   };
   const cookie = (response.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
   return { token: body.csrfToken, cookie, body };
@@ -107,84 +124,105 @@ test('reads do not call the network and legacy text is not parsed into a price',
     throw new Error('external fetch');
   };
   try {
-    await writeFile(join(server.root, 'runs', 'last-run.json'), JSON.stringify({
-      savedAt: '2026-11-15T18:00:00.000Z',
-      model: 'jev',
-      oddsSource: 'books',
-      title: 'NFL',
-      groups: [[['Chiefs', '-150', '60.0%', 'Pass', 'Take Chiefs -150', 'stored']]],
-    }));
+    await writeFile(
+      join(server.root, 'runs', 'last-run.json'),
+      JSON.stringify({
+        savedAt: '2026-11-15T18:00:00.000Z',
+        model: 'jev',
+        oddsSource: 'books',
+        title: 'NFL',
+        groups: [[['Chiefs', '-150', '60.0%', 'Pass', 'Take Chiefs -150', 'stored']]],
+      }),
+    );
     const opened = await session(server.base);
     assert.equal(calls.length, 0);
     assert.equal(opened.body.latestRunId?.startsWith('file_'), true);
     assert.equal(opened.body.accountEmail, null);
-    const slate = await original(`${server.base}/api/v1/runs/${opened.body.latestRunId}/slate`, { headers: { host: new URL(server.base).host } });
+    const slate = await original(`${server.base}/api/v1/runs/${opened.body.latestRunId}/slate`, {
+      headers: { host: new URL(server.base).host },
+    });
     const text = await slate.text();
     assert.equal(text.includes(SECRET), false);
     assert.equal(text.includes('americanPrice'), false);
     assert.match(text, /Take Chiefs -150/);
     assert.match(text, /not recorded|Stored decision text|configured source is all books/i);
-    const hostile = await original(`${server.base}/api/v1/runs/..%2F..%2F.env`, { headers: { host: new URL(server.base).host } });
+    const hostile = await original(`${server.base}/api/v1/runs/..%2F..%2F.env`, {
+      headers: { host: new URL(server.base).host },
+    });
     assert.equal(hostile.status, 404);
     const badHost = await new Promise<number>((resolve, reject) => {
-      const req = http.request({
-        hostname: '127.0.0.1',
-        port: new URL(server.base).port,
-        path: '/api/v1/health',
-        headers: { host: 'evil.example' },
-      }, (res) => {
-        res.resume();
-        resolve(res.statusCode ?? 0);
-      });
+      const req = http.request(
+        {
+          hostname: '127.0.0.1',
+          port: new URL(server.base).port,
+          path: '/api/v1/health',
+          headers: { host: 'evil.example' },
+        },
+        (res) => {
+          res.resume();
+          resolve(res.statusCode ?? 0);
+        },
+      );
       req.on('error', reject);
       req.end();
     });
     assert.equal(badHost, 400);
     const tunnel = await new Promise<number>((resolve, reject) => {
-      const req = http.request({
-        hostname: '127.0.0.1',
-        port: new URL(server.base).port,
-        path: '/api/v1/health',
-        headers: { host: 'slate.ngrok-free.app' },
-      }, (res) => {
-        res.resume();
-        resolve(res.statusCode ?? 0);
-      });
+      const req = http.request(
+        {
+          hostname: '127.0.0.1',
+          port: new URL(server.base).port,
+          path: '/api/v1/health',
+          headers: { host: 'slate.ngrok-free.app' },
+        },
+        (res) => {
+          res.resume();
+          resolve(res.statusCode ?? 0);
+        },
+      );
       req.on('error', reject);
       req.end();
     });
     assert.equal(tunnel, 400);
     process.env.PARLAY_TUNNEL = '1';
     const openedTunnel = await new Promise<number>((resolve, reject) => {
-      const req = http.request({
-        hostname: '127.0.0.1',
-        port: new URL(server.base).port,
-        path: '/api/v1/health',
-        headers: { host: 'slate.ngrok-free.app' },
-      }, (res) => {
-        res.resume();
-        resolve(res.statusCode ?? 0);
-      });
+      const req = http.request(
+        {
+          hostname: '127.0.0.1',
+          port: new URL(server.base).port,
+          path: '/api/v1/health',
+          headers: { host: 'slate.ngrok-free.app' },
+        },
+        (res) => {
+          res.resume();
+          resolve(res.statusCode ?? 0);
+        },
+      );
       req.on('error', reject);
       req.end();
     });
     assert.equal(openedTunnel, 200);
     const lookalike = await new Promise<number>((resolve, reject) => {
-      const req = http.request({
-        hostname: '127.0.0.1',
-        port: new URL(server.base).port,
-        path: '/api/v1/health',
-        headers: { host: 'slate.ngrok-free.app.evil.example' },
-      }, (res) => {
-        res.resume();
-        resolve(res.statusCode ?? 0);
-      });
+      const req = http.request(
+        {
+          hostname: '127.0.0.1',
+          port: new URL(server.base).port,
+          path: '/api/v1/health',
+          headers: { host: 'slate.ngrok-free.app.evil.example' },
+        },
+        (res) => {
+          res.resume();
+          resolve(res.statusCode ?? 0);
+        },
+      );
       req.on('error', reject);
       req.end();
     });
     assert.equal(lookalike, 400);
-    const tunnelBoot = await original(`${server.base}/api/v1/bootstrap`, { headers: { host: 'slate.ngrok-free.app' } });
-    const boot = await tunnelBoot.json() as { csrfToken: string };
+    const tunnelBoot = await original(`${server.base}/api/v1/bootstrap`, {
+      headers: { host: 'slate.ngrok-free.app' },
+    });
+    const boot = (await tunnelBoot.json()) as { csrfToken: string };
     const tunnelCookie = (tunnelBoot.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
     const posted = await original(`${server.base}/api/v1/parlay-intelligence/resolve`, {
       method: 'POST',
@@ -197,7 +235,7 @@ test('reads do not call the network and legacy text is not parsed into a price',
       },
       body: JSON.stringify({ text: 'https://example.com/not-a-book' }),
     });
-    const postedBody = await posted.json() as { code: string };
+    const postedBody = (await posted.json()) as { code: string };
     assert.equal(posted.status, 400);
     assert.equal(postedBody.code, 'BAD_LINK');
   } finally {
@@ -255,7 +293,9 @@ test('a missing page is 404 html and the favicon is served', async () => {
     const review = await fetch(`${base}/review`, { headers });
     assert.equal(review.status, 200);
     assert.match(review.headers.get('content-type') ?? '', /text\/html/);
-    const reviewRun = await fetch(`${base}/review/runs/run_abcdef0123456789abcdef0123456789`, { headers });
+    const reviewRun = await fetch(`${base}/review/runs/run_abcdef0123456789abcdef0123456789`, {
+      headers,
+    });
     assert.equal(reviewRun.status, 200);
     assert.match(await reviewRun.text(), /Parlay Slate/);
     const analytics = await fetch(`${base}/analytics`, { headers });
@@ -284,34 +324,48 @@ test('a submission key starts one fake run and a repeat does not start another',
   try {
     const opened = await session(server.base);
     const key = `t${Date.now()}.abcDEF123456`;
-    const body = { mode: 'current', model: 'jev', source: 'books', scope: { type: 'all' }, includeProps: false, fresh: false };
-    const post = () => fetch(`${server.base}/api/v1/runs`, {
+    const body = {
+      mode: 'current',
+      model: 'jev',
+      source: 'books',
+      scope: { type: 'all' },
+      includeProps: false,
+      fresh: false,
+    };
+    const post = () =>
+      fetch(`${server.base}/api/v1/runs`, {
+        method: 'POST',
+        headers: {
+          host: new URL(server.base).host,
+          origin: server.base,
+          'content-type': 'application/json',
+          'x-csrf-token': opened.token,
+          cookie: opened.cookie,
+          'idempotency-key': key,
+        },
+        body: JSON.stringify(body),
+      });
+    const denied = await fetch(`${server.base}/api/v1/runs`, {
       method: 'POST',
       headers: {
         host: new URL(server.base).host,
-        origin: server.base,
+        origin: 'https://evil.example',
         'content-type': 'application/json',
-        'x-csrf-token': opened.token,
-        cookie: opened.cookie,
-        'idempotency-key': key,
       },
-      body: JSON.stringify(body),
-    });
-    const denied = await fetch(`${server.base}/api/v1/runs`, {
-      method: 'POST',
-      headers: { host: new URL(server.base).host, origin: 'https://evil.example', 'content-type': 'application/json' },
       body: JSON.stringify(body),
     });
     assert.equal(denied.status, 403);
     const first = await post();
     assert.equal(first.status, 202);
-    const started = await first.json() as { runId: string };
-    const early = await fetch(`${server.base}/api/v1/runs/${started.runId}/slate`, { headers: { host: new URL(server.base).host } });
-    const earlyBody = await early.json() as { code: string };
+    const started = (await first.json()) as { runId: string };
+    const early = await fetch(`${server.base}/api/v1/runs/${started.runId}/slate`, {
+      headers: { host: new URL(server.base).host },
+    });
+    const earlyBody = (await early.json()) as { code: string };
     assert.equal(early.status, 404);
     assert.equal(earlyBody.code, 'SLATE_NOT_READY');
     const second = await post();
-    const again = await second.json() as { runId: string };
+    const again = (await second.json()) as { runId: string };
     assert.equal(again.runId, started.runId);
     const text = JSON.stringify(again);
     assert.equal(text.includes(SECRET), false);
@@ -341,22 +395,30 @@ test('a run request carries its chosen risk, the server default, and rejects abo
   const previousMax = process.env.PARLAY_RISK_MAX;
   try {
     const opened = await session(server.base);
-    const sendRun = (key: string, body: unknown) => fetch(`${server.base}/api/v1/runs`, {
-      method: 'POST',
-      headers: {
-        host: new URL(server.base).host,
-        origin: server.base,
-        'content-type': 'application/json',
-        'x-csrf-token': opened.token,
-        cookie: opened.cookie,
-        'idempotency-key': key,
-      },
-      body: JSON.stringify(body),
-    });
-    const base = { mode: 'current', model: 'jev', source: 'books', scope: { type: 'all' }, includeProps: false, fresh: false };
+    const sendRun = (key: string, body: unknown) =>
+      fetch(`${server.base}/api/v1/runs`, {
+        method: 'POST',
+        headers: {
+          host: new URL(server.base).host,
+          origin: server.base,
+          'content-type': 'application/json',
+          'x-csrf-token': opened.token,
+          cookie: opened.cookie,
+          'idempotency-key': key,
+        },
+        body: JSON.stringify(body),
+      });
+    const base = {
+      mode: 'current',
+      model: 'jev',
+      source: 'books',
+      scope: { type: 'all' },
+      includeProps: false,
+      fresh: false,
+    };
     const explicit = await sendRun(`t${Date.now()}.riskExplicit01`, { ...base, risk: 90 });
     assert.equal(explicit.status, 202);
-    const explicitRun = await explicit.json() as { runId: string };
+    const explicitRun = (await explicit.json()) as { runId: string };
     const manifest = await waitSaved(server.root, explicitRun.runId);
     const policy = resolveRiskPolicy(90);
     assert.equal((manifest.options as { risk: number }).risk, 90);
@@ -365,14 +427,16 @@ test('a run request carries its chosen risk, the server default, and rejects abo
     assert.equal(risk.gates.minImplied, policy.minImplied);
     assert.equal(risk.gates.rerankTopK, policy.rerankTopK);
     assert.equal(risk.gates.verifyMin, policy.verifyMin);
-    const saved = JSON.parse(await readFile(join(server.root, 'runs', 'history', explicitRun.runId, 'slate.json'), 'utf8')) as { risk: { level: number } };
+    const saved = JSON.parse(
+      await readFile(join(server.root, 'runs', 'history', explicitRun.runId, 'slate.json'), 'utf8'),
+    ) as { risk: { level: number } };
     assert.equal(saved.risk.level, 90);
 
     await new Promise((resolve) => setTimeout(resolve, 150));
     process.env.PARLAY_RISK_DEFAULT = '70';
     const defaulted = await sendRun(`t${Date.now()}.riskDefault02`, base);
     assert.equal(defaulted.status, 202);
-    const defaultRun = await defaulted.json() as { runId: string };
+    const defaultRun = (await defaulted.json()) as { runId: string };
     const defaultManifest = await waitSaved(server.root, defaultRun.runId);
     assert.equal((defaultManifest.options as { risk: number }).risk, 70);
     assert.equal((defaultManifest.risk as { level: number }).level, 70);
@@ -381,7 +445,7 @@ test('a run request carries its chosen risk, the server default, and rejects abo
     process.env.PARLAY_RISK_MAX = '60';
     const rejected = await sendRun(`t${Date.now()}.riskCeiling03`, { ...base, risk: 70 });
     assert.equal(rejected.status, 400);
-    const error = await rejected.json() as { code: string; message: string };
+    const error = (await rejected.json()) as { code: string; message: string };
     assert.equal(error.code, 'INVALID_OPTIONS');
     assert.match(error.message, /above the limit of 60/);
   } finally {
@@ -438,7 +502,11 @@ test('runs list filters by source and a terminal job defers to the catalog summa
     warning: null,
     usage,
   });
-  const structuredFile = (savedAt: string, usage: { inputTokens: number; outputTokens: number }, extra: Record<string, unknown> = {}) => ({
+  const structuredFile = (
+    savedAt: string,
+    usage: { inputTokens: number; outputTokens: number },
+    extra: Record<string, unknown> = {},
+  ) => ({
     schemaVersion: 1,
     savedAt,
     status: 'succeeded',
@@ -446,15 +514,19 @@ test('runs list filters by source and a terminal job defers to the catalog summa
     oddsSource: 'books',
     title: 'Games',
     groups: [],
-    sports: [{
-      label: 'Football',
-      leagues: [{
-        label: 'NFL',
-        short: 'NFL',
-        games: { title: 'Games', groups: [], decisions: [decision(usage)] },
-        props: { title: 'Props', groups: [], decisions: [] },
-      }],
-    }],
+    sports: [
+      {
+        label: 'Football',
+        leagues: [
+          {
+            label: 'NFL',
+            short: 'NFL',
+            games: { title: 'Games', groups: [], decisions: [decision(usage)] },
+            props: { title: 'Props', groups: [], decisions: [] },
+          },
+        ],
+      },
+    ],
     ...extra,
   });
   const writeSnapshot = async (name: string, value: unknown) => {
@@ -463,26 +535,39 @@ test('runs list filters by source and a terminal job defers to the catalog summa
   };
   const writeJob = async (id: string, status: string, scope: unknown = { type: 'all' }) => {
     await mkdir(join(server.root, 'runs', 'web', 'jobs'), { recursive: true });
-    await writeFile(join(server.root, 'runs', 'web', 'jobs', `${id}.json`), JSON.stringify({
-      id,
-      status,
-      request: { mode: 'current', model: 'tail-jev', source: 'fanduel', scope, includeProps: false, fresh: false },
-      createdAt: '2026-11-15T17:00:00.000Z',
-      startedAt: '2026-11-15T17:00:00.000Z',
-      finishedAt: status === 'running' ? null : '2026-11-15T20:00:00.000Z',
-      pid: null,
-      ownerStart: null,
-      warnings: [],
-      revision: 0,
-      sequence: 1,
-      message: null,
-      usageKnown: false,
-      inputTokens: null,
-      outputTokens: null,
-    }));
+    await writeFile(
+      join(server.root, 'runs', 'web', 'jobs', `${id}.json`),
+      JSON.stringify({
+        id,
+        status,
+        request: {
+          mode: 'current',
+          model: 'tail-jev',
+          source: 'fanduel',
+          scope,
+          includeProps: false,
+          fresh: false,
+        },
+        createdAt: '2026-11-15T17:00:00.000Z',
+        startedAt: '2026-11-15T17:00:00.000Z',
+        finishedAt: status === 'running' ? null : '2026-11-15T20:00:00.000Z',
+        pid: null,
+        ownerStart: null,
+        warnings: [],
+        revision: 0,
+        sequence: 1,
+        message: null,
+        usageKnown: false,
+        inputTokens: null,
+        outputTokens: null,
+      }),
+    );
   };
   try {
-    await writeSnapshot('jev-books.json', structuredFile('2026-11-15T19:00:00.000Z', { inputTokens: 100, outputTokens: 40 }));
+    await writeSnapshot(
+      'jev-books.json',
+      structuredFile('2026-11-15T19:00:00.000Z', { inputTokens: 100, outputTokens: 40 }),
+    );
     await writeSnapshot('tail-fanduel.json', {
       savedAt: '2026-11-15T18:00:00.000Z',
       status: 'succeeded',
@@ -491,25 +576,38 @@ test('runs list filters by source and a terminal job defers to the catalog summa
       title: 'NFL',
       groups: [[['Chiefs', '-150', '60.0%', 'Pass', 'Take Chiefs -150', 'stored']]],
     });
-    await writeSnapshot('terminal.json', structuredFile('2026-11-15T20:00:00.000Z', { inputTokens: 7, outputTokens: 3 }, { runId: terminalId }));
-    await writeSnapshot('live.json', structuredFile('2026-11-15T21:00:00.000Z', { inputTokens: 99, outputTokens: 99 }, {
-      runId: liveId,
-      status: 'running',
-      model: 'tail-jev',
-      oddsSource: 'fanduel',
-    }));
+    await writeSnapshot(
+      'terminal.json',
+      structuredFile('2026-11-15T20:00:00.000Z', { inputTokens: 7, outputTokens: 3 }, { runId: terminalId }),
+    );
+    await writeSnapshot(
+      'live.json',
+      structuredFile(
+        '2026-11-15T21:00:00.000Z',
+        { inputTokens: 99, outputTokens: 99 },
+        {
+          runId: liveId,
+          status: 'running',
+          model: 'tail-jev',
+          oddsSource: 'fanduel',
+        },
+      ),
+    );
     await writeJob(terminalId, 'succeeded');
     await writeJob(liveId, 'running');
     await writeJob(scopedId, 'running', {
       type: 'leagues',
-      leagues: [{ sport: 'Soccer', league: 'MLS' }, { sport: 'Baseball', league: 'MLB' }],
+      leagues: [
+        { sport: 'Soccer', league: 'MLS' },
+        { sport: 'Baseball', league: 'MLB' },
+      ],
     });
 
     const headers = { host: new URL(server.base).host };
     const getRuns = async (query: string) => {
       const response = await fetch(`${server.base}/api/v1/runs${query}`, { headers });
       assert.equal(response.status, 200);
-      return await response.json() as { runs: RunBody[]; nextCursor: string | null };
+      return (await response.json()) as { runs: RunBody[]; nextCursor: string | null };
     };
 
     const all = await getRuns('?limit=50');
@@ -539,7 +637,7 @@ test('runs list filters by source and a terminal job defers to the catalog summa
     // slate model) wins over the job record, which said tail-jev/fanduel.
     const terminalResponse = await fetch(`${server.base}/api/v1/runs/${terminalId}`, { headers });
     assert.equal(terminalResponse.status, 200);
-    const terminal = await terminalResponse.json() as RunBody;
+    const terminal = (await terminalResponse.json()) as RunBody;
     assert.equal(terminal.model, 'jev');
     assert.equal(terminal.alias, 'terminal');
     assert.equal(terminal.scopeLabel, 'Football');
@@ -553,7 +651,7 @@ test('runs list filters by source and a terminal job defers to the catalog summa
     // Live job: jobSummary still wins, so the slate's usage stays hidden.
     const liveResponse = await fetch(`${server.base}/api/v1/runs/${liveId}`, { headers });
     assert.equal(liveResponse.status, 200);
-    const live = await liveResponse.json() as RunBody;
+    const live = (await liveResponse.json()) as RunBody;
     assert.equal(live.status, 'running');
     assert.equal(live.alias, null);
     assert.equal(live.scopeLabel, 'All sports');
@@ -565,7 +663,7 @@ test('runs list filters by source and a terminal job defers to the catalog summa
     // A live job with an explicit league scope carries just those keys.
     const scopedResponse = await fetch(`${server.base}/api/v1/runs/${scopedId}`, { headers });
     assert.equal(scopedResponse.status, 200);
-    const scoped = await scopedResponse.json() as RunBody;
+    const scoped = (await scopedResponse.json()) as RunBody;
     assert.equal(scoped.status, 'running');
     assert.deepEqual(scoped.scope, ['Soccer/MLS', 'Baseball/MLB']);
   } finally {
@@ -619,15 +717,22 @@ test('a live fake run summary carries its scope keys and stored events carry lev
       const response = await fetch(`${server.base}/api/v1/runs`, {
         method: 'POST',
         headers: { ...mutation, 'idempotency-key': `t${Date.now()}.${suffix}` },
-        body: JSON.stringify({ mode: 'current', model: 'jev', source: 'books', scope, includeProps: false, fresh: false }),
+        body: JSON.stringify({
+          mode: 'current',
+          model: 'jev',
+          source: 'books',
+          scope,
+          includeProps: false,
+          fresh: false,
+        }),
       });
       assert.equal(response.status, 202);
-      return (await response.json() as { runId: string }).runId;
+      return ((await response.json()) as { runId: string }).runId;
     };
     const getSummary = async (runId: string) => {
       const response = await fetch(`${server.base}/api/v1/runs/${runId}`, { headers });
       assert.equal(response.status, 200);
-      return await response.json() as SummaryBody;
+      return (await response.json()) as SummaryBody;
     };
     const waitTerminal = async (runId: string) => {
       const terminal = new Set(['succeeded', 'partial', 'failed', 'cancelled', 'interrupted']);
@@ -645,7 +750,11 @@ test('a live fake run summary carries its scope keys and stored events carry lev
     // Let the worker release the run lock before the next admission.
     await new Promise((resolve) => setTimeout(resolve, 300));
 
-    const stored = JSON.parse(await readFile(join(server.root, 'runs', 'web', 'events', `${allId}.json`), 'utf8')) as { stage: string; level?: string; terminal: boolean }[];
+    const stored = JSON.parse(await readFile(join(server.root, 'runs', 'web', 'events', `${allId}.json`), 'utf8')) as {
+      stage: string;
+      level?: string;
+      terminal: boolean;
+    }[];
     const started = stored.find((event) => event.stage === 'running');
     assert.equal(started?.level, 'info');
     const terminalEvent = stored.find((event) => event.terminal);
@@ -654,7 +763,10 @@ test('a live fake run summary carries its scope keys and stored events carry lev
 
     const scopedId = await postRun('scopeLeagues1', {
       type: 'leagues',
-      leagues: [{ sport: 'Soccer', league: 'MLS' }, { sport: 'Baseball', league: 'MLB' }],
+      leagues: [
+        { sport: 'Soccer', league: 'MLS' },
+        { sport: 'Baseball', league: 'MLB' },
+      ],
     });
     assert.deepEqual((await getSummary(scopedId)).scope, ['Soccer/MLS', 'Baseball/MLB']);
     assert.equal((await waitTerminal(scopedId)).status, 'succeeded');

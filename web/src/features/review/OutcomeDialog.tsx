@@ -77,20 +77,39 @@ export function OutcomeDialog({
       {autoResult ? <p>Automatic result: {autoResult}</p> : null}
       <label className={styles.field}>
         Note, required
-        <textarea className={styles.note} value={note} maxLength={400} aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined} onChange={(event) => setNote(event.target.value)} />
+        <textarea
+          className={styles.note}
+          value={note}
+          maxLength={400}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
+          onChange={(event) => setNote(event.target.value)}
+        />
         <span>{note.length}/400</span>
       </label>
-      {error ? <p id={errorId} className={styles.error}>{error}</p> : null}
+      {error ? (
+        <p id={errorId} className={styles.error}>
+          {error}
+        </p>
+      ) : null}
       <div className={styles.row}>
-        <Button onClick={() => {
-          if (note.trim().length < 1) {
-            setError('A note is required.');
-            return;
-          }
-          setError('');
-          onSave(result, note.trim());
-        }}>Save result</Button>
-        {onReset ? <Button variant="ghost" onClick={onReset}>Reset to automatic</Button> : null}
+        <Button
+          onClick={() => {
+            if (note.trim().length < 1) {
+              setError('A note is required.');
+              return;
+            }
+            setError('');
+            onSave(result, note.trim());
+          }}
+        >
+          Save result
+        </Button>
+        {onReset ? (
+          <Button variant="ghost" onClick={onReset}>
+            Reset to automatic
+          </Button>
+        ) : null}
       </div>
     </DetailDialog>
   );

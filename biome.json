@@ -1,0 +1,55 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
+  "formatter": {
+    "enabled": true,
+    "includes": ["**/*.{ts,tsx}"],
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 120
+  },
+  "javascript": {
+    "formatter": { "quoteStyle": "single" }
+  },
+  "linter": {
+    "enabled": true,
+    "includes": ["**/*.{ts,tsx}"],
+    "rules": { "preset": "recommended" }
+  },
+  "overrides": [
+    {
+      "includes": ["web/**/*.{ts,tsx}"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "useSemanticElements": "warn",
+            "useAriaPropsSupportedByRole": "warn",
+            "useKeyWithClickEvents": "warn",
+            "noSvgWithoutTitle": "warn",
+            "noNoninteractiveTabindex": "warn"
+          },
+          "correctness": { "useExhaustiveDependencies": "warn" },
+          "suspicious": { "noArrayIndexKey": "warn" }
+        }
+      }
+    },
+    {
+      "includes": ["ui/**/*.ts"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noFocusedTests": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["**/*.test.{ts,tsx}", "web/e2e/**/*.ts"],
+      "linter": {
+        "rules": {
+          "style": { "noNonNullAssertion": "off" },
+          "correctness": { "noComponentHookFactories": "off" }
+        }
+      }
+    }
+  ]
+}

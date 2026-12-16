@@ -21,11 +21,11 @@ const LIVE = new Set(['starting', 'running', 'cancelling']);
 const RUN_ID = /^run_[0-9a-f]{32}$/;
 const FILE_ID = /^file_[0-9a-f]{24}$/;
 
-export function slateNotReady(error: unknown) {
+function slateNotReady(error: unknown) {
   return error instanceof ApiError && error.code === 'SLATE_NOT_READY';
 }
 
-export function runNotFound(error: unknown) {
+function runNotFound(error: unknown) {
   return error instanceof ApiError && error.code === 'RUN_NOT_FOUND';
 }
 
@@ -82,9 +82,18 @@ export function NoSlate({ caps }: { caps: CapabilitiesDto }) {
   const jev = caps.models.find((model) => model.id === 'jev');
   const unset = caps.models.filter((model) => model.id !== 'jev' && model.missing.length > 0);
   return (
-    <StateView kind="empty" title="No slate saved yet" heading="h1" action={<ButtonLink to="/runs/new">New run</ButtonLink>}>
+    <StateView
+      kind="empty"
+      title="No slate saved yet"
+      heading="h1"
+      action={<ButtonLink to="/runs/new">New run</ButtonLink>}
+    >
       <p>Reading this page does not call a book or a model. Start an analysis when you want a new slate.</p>
-      {jev?.configured ? <p>Jev is configured on the server.</p> : <p>Missing server configuration: {(jev?.missing ?? ['TYPESAFE_API_KEY']).join(', ')}.</p>}
+      {jev?.configured ? (
+        <p>Jev is configured on the server.</p>
+      ) : (
+        <p>Missing server configuration: {(jev?.missing ?? ['TYPESAFE_API_KEY']).join(', ')}.</p>
+      )}
       {unset.length ? <p>{unset.map((model) => `${model.label} is not set on this host`).join('. ')}.</p> : null}
     </StateView>
   );
@@ -107,7 +116,15 @@ function RunNotFound() {
   );
 }
 
-export function SlateRoute({ runId, serverTime, showAllRuns = false }: { runId: string; serverTime?: string; showAllRuns?: boolean }) {
+export function SlateRoute({
+  runId,
+  serverTime,
+  showAllRuns = false,
+}: {
+  runId: string;
+  serverTime?: string;
+  showAllRuns?: boolean;
+}) {
   // Kickoffs are fetched Eastern and formatted in the browser, so the viewer's
   // zone is the browser's, not the server process zone.
   const local = readTimeSetting() === 'local';
@@ -146,7 +163,8 @@ export function SlateRoute({ runId, serverTime, showAllRuns = false }: { runId: 
   // checklist shows only the leagues seen over the event stream.
   const summaryRoster = summary.data?.scope;
   const summaryStartedAt = summary.data?.startedAt ?? null;
-  const slateLive = query.data?.status === 'starting' || query.data?.status === 'running' || query.data?.status === 'cancelling';
+  const slateLive =
+    query.data?.status === 'starting' || query.data?.status === 'running' || query.data?.status === 'cancelling';
   const hardSlateError = query.error instanceof ApiError && !slateNotReady(query.error);
   const terminal = Boolean(summary.data && !LIVE.has(summary.data.status));
   // A refetch clears the slate error until it settles, so the wait reads the run
@@ -195,9 +213,12 @@ export function SlateRoute({ runId, serverTime, showAllRuns = false }: { runId: 
     draftRef.current = urlQuery;
     setDraftQuery(urlQuery);
   }, [navigationType, urlQuery]);
-  useEffect(() => () => {
-    if (queryTimer.current) clearTimeout(queryTimer.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (queryTimer.current) clearTimeout(queryTimer.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!query.data) return;
@@ -234,8 +255,16 @@ export function SlateRoute({ runId, serverTime, showAllRuns = false }: { runId: 
     staleTime: 60_000,
     refetchOnWindowFocus: false,
   });
-  const reviewLink = review.data?.exists ? <ButtonLink to={`/review/runs/${runId}`} variant="ghost">Review outcomes</ButtonLink> : null;
-  const allRuns = showAllRuns ? <ButtonLink to="/runs" variant="ghost">All runs</ButtonLink> : null;
+  const reviewLink = review.data?.exists ? (
+    <ButtonLink to={`/review/runs/${runId}`} variant="ghost">
+      Review outcomes
+    </ButtonLink>
+  ) : null;
+  const allRuns = showAllRuns ? (
+    <ButtonLink to="/runs" variant="ghost">
+      All runs
+    </ButtonLink>
+  ) : null;
   const withIndex = (node: ReactNode) => {
     if (!allRuns) return node;
     return (
@@ -248,20 +277,24 @@ export function SlateRoute({ runId, serverTime, showAllRuns = false }: { runId: 
 
   if (!knownId) return <RunNotFound />;
   if (pendingBoard && summary.data && !LIVE.has(summary.data.status)) {
-    const statusNote = summary.data.status === 'cancelled'
-      ? 'The run was cancelled.'
-      : `The run ${summary.data.status}.`;
-    const note = summary.data.status === 'cancelled'
-      ? statusNote
-      : events.progress.message && events.progress.message !== 'Waiting for progress.'
-        ? events.progress.message
-        : statusNote;
+    const statusNote =
+      summary.data.status === 'cancelled' ? 'The run was cancelled.' : `The run ${summary.data.status}.`;
+    const note =
+      summary.data.status === 'cancelled'
+        ? statusNote
+        : events.progress.message && events.progress.message !== 'Waiting for progress.'
+          ? events.progress.message
+          : statusNote;
     return withIndex(
       <StateView
         kind="empty"
         title="This run finished without a board."
         heading="h1"
-        action={<Button variant="ghost" onClick={() => void query.refetch()}>Try again</Button>}
+        action={
+          <Button variant="ghost" onClick={() => void query.refetch()}>
+            Try again
+          </Button>
+        }
         secondaryAction={<ButtonLink to="/runs/new">New run</ButtonLink>}
       >
         <p>{note}</p>
@@ -288,7 +321,18 @@ export function SlateRoute({ runId, serverTime, showAllRuns = false }: { runId: 
     return withIndex(<StateView kind="error" title="This saved file is corrupt and was not shown as a slate." />);
   }
   if (runNotFound(query.error)) return <RunNotFound />;
-  if (!query.data) return withIndex(<StateView kind="error" title="The slate could not be read." action={<Button variant="ghost" onClick={() => void query.refetch()}>Try again</Button>} />);
+  if (!query.data)
+    return withIndex(
+      <StateView
+        kind="error"
+        title="The slate could not be read."
+        action={
+          <Button variant="ghost" onClick={() => void query.refetch()}>
+            Try again
+          </Button>
+        }
+      />,
+    );
 
   const data = query.data;
   // Per-field precedence (resolveSelection): each URL param wins its own
@@ -348,16 +392,18 @@ export function SlateRoute({ runId, serverTime, showAllRuns = false }: { runId: 
         propMarket={propMarket}
         zoneLabel={zoneLabel}
         serverTime={serverTime}
-        actions={(
+        actions={
           <>
             {allRuns}
             {reviewLink}
             <ButtonLink to="/runs/new">New run</ButtonLink>
           </>
-        )}
+        }
         onSport={(value) => {
           const leagues = data.sports.find((item) => item.label === value)?.leagues ?? [];
-          const leagueLabel = leagues.some((item) => item.label === selected.league) ? selected.league : leagues[0]?.label ?? '';
+          const leagueLabel = leagues.some((item) => item.label === selected.league)
+            ? selected.league
+            : (leagues[0]?.label ?? '');
           rememberView(value, leagueLabel, selected.view);
           update((current) => paramsForSport(current, data.sports, value));
         }}

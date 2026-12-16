@@ -53,11 +53,14 @@ export function useSlateParams() {
     if (pendingRef.current != null && pendingRef.current === paramsKey) pendingRef.current = null;
   }, [navigationType, paramsKey, location.pathname]);
 
-  const update = useCallback((mutator: ParamUpdate, options?: { replace?: boolean }) => {
-    const nextKey = nextSearch(pendingRef.current, fallbackSearch(), mutator);
-    pendingRef.current = nextKey;
-    setParams(new URLSearchParams(nextKey), options);
-  }, [fallbackSearch, setParams]);
+  const update = useCallback(
+    (mutator: ParamUpdate, options?: { replace?: boolean }) => {
+      const nextKey = nextSearch(pendingRef.current, fallbackSearch(), mutator);
+      pendingRef.current = nextKey;
+      setParams(new URLSearchParams(nextKey), options);
+    },
+    [fallbackSearch, setParams],
+  );
 
   return { params, update, pendingRef };
 }

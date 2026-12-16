@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 
 const LINKS = {
-  hardrock: 'https://share.hardrock.bet/Pt0T/bet?deep_link_value=hardrock://betslip/8524803380690944416,1445395385322439065',
+  hardrock:
+    'https://share.hardrock.bet/Pt0T/bet?deep_link_value=hardrock://betslip/8524803380690944416,1445395385322439065',
   draftkings: 'https://sportsbook.draftkings.com/event/mem-grizzlies-phi-76ers/35109943?outcomes=0ML87502421_3',
   fanduel: 'https://sportsbook.fanduel.com/addToBetslip?marketId[0]=717.200097614&selectionId[0]=237471',
   betmgm: 'https://www.il.betmgm.com/en/sports?options=20132093-1583664361-2364869887',
@@ -49,5 +50,7 @@ test('load a fixture slip from each book, then uncheck and analyze Hard Rock', a
   const card = page.locator('article').first();
   const titleBox = await title.boundingBox();
   const cardBox = await card.boundingBox();
-  expect(titleBox && cardBox && titleBox.x >= cardBox.x && titleBox.x + titleBox.width <= cardBox.x + cardBox.width + 1).toBeTruthy();
+  expect(
+    titleBox && cardBox && titleBox.x >= cardBox.x && titleBox.x + titleBox.width <= cardBox.x + cardBox.width + 1,
+  ).toBeTruthy();
 });

@@ -1,128 +1,77 @@
 # Parlays
 
-Parlay finder for football, soccer, hockey, basketball, baseball, and Formula 1. Football is NFL and NCAA. Soccer is seven leagues. Hockey is the NHL plus NCAA men's and women's hockey. Basketball is the NBA plus NCAA men's and women's basketball. Baseball is MLB. Formula 1 is the FanDuel race board (`motorsport_f1`). Private ESM package in this directory. Node `>=22.23.4`. Keys live in gitignored `.env`: `TYPESAFE_API_KEY`, and, for `model=tail-jev`, `AUTOJEV_URL` and `AUTOJEV_API_KEY`. `npm start` checks those keys before it walks a sport. Prices come from the books. `ODDS_API_KEY` is not read. An `odds=` replay of a day saved by The Odds API still opens those files when `ODDS_SOURCE=the-odds-api`, and does not call The Odds API. Cache settings are in gitignored `.env.settings` (`ODDS_CACHE_HOURS`, `ODDS_CACHE`, `ODDS_CACHE_DIR`). See `.env.settings.example`. Live prices do not come from The Odds API. `.env` is loaded after `.env.settings`, so a duplicate name in `.env` wins. The shell wins over both files.
+Parlay finder for football, soccer, hockey, basketball, baseball, and
+Formula 1. Private ESM package; Node per `engines` in `package.json`.
+Prices come from the books, never from a paid odds feed.
+
+## Hard rules
+
+- **No paid runs, ever.** No `npm run slate`, dated `npm start`, real-engine
+  web run, or `npm run review -- fetch`. `PARLAY_OFFLINE=1` blocks paid
+  calls in code (`core/network.ts`); check, demo, and tests set it.
+- Do not start a paid run to check the look. Browse a saved run that has boards. The home slate can open on an empty NFL tab.
+- **Gates change only through risk.** `shared/risk.ts` is the only place gate numbers live. Never move,
+  copy, or round a gate number, and never change the level, table, bounds, or default to force a ticket.
+  Only the user's chosen level may move a gate: an agent, a default, an env var, a remembered value, or a
+  suggestion must not move one to force a ticket or make a check pass.
+- **No secrets in output.** Never print `.env`, a key, or a URL containing
+  a key. Odds failures report status and the API message only.
+- **Changelog in the same change.** One entry per change, CST heading
+  (see Changelog below and the `changelog-entry` skill).
+- Never use `--no-verify` on a commit. Do not commit or push unless asked. Pre-push runs `npm run check`;
+  `LEFTHOOK=0 git push` is the documented local opt-out (CI still gates).
+- Imports are NodeNext with `.js` suffixes; `verbatimModuleSyntax` is on.
 
 ## Commands
 
 ```bash
-npm start                  # terminal: launcher. Pipe: current slate, no launcher
-npm start -- --no-splash   # launcher, skip the logo
-npm run tui                # launcher. Exits 1 when stdout is not a terminal
-npm run slate              # current slate, skip games that already kicked off
-npm run slate -- YYYY-MM-DD            # one America/New_York calendar day
-npm start -- YYYY-MM-DD                # same dated run; a slate arg bypasses the launcher
-npm start -- YYYY-MM-DD model=jev      # TypeSafe through jev-recipes (also the default)
-npm start -- YYYY-MM-DD model=tail-jev # Autojev on the tailnet; model=autojev is the same
-npm start -- YYYY-MM-DD risk=75        # risk level 0 to 100; default 50
-npm start -- odds=YYYY-MM-DD model=jev # replay odds saved that Eastern day; no live fetch
-npm start -- --fresh       # ignore the odds cache and read the books again
-npm start -- --tui 2026-11-15          # launcher with that date filled in
-npm start -- --slate       # force a direct run; wins over --tui
-npm run odds               # list saved odds days, no API calls
-npm run compare -- YYYY-MM-DD  # jev beside tail-jev for that day, no API calls
-npm run clear-snapshots    # delete snapshots/, leave runs/ and odds-cache/
-npm run view               # replay runs/last-run.json, no API calls
-npm run view -- YYYY-MM-DD-jev  # open one snapshot
-npm test                   # node:test, no network
-npm run typecheck          # engine, server, and browser projects
-npm run dev:web            # local API plus Vite at http://127.0.0.1:5173
-npm run build:web          # compile the API and build the browser assets
-npm run web                # serve the built app on http://127.0.0.1:8787
-npm run test:api           # offline API and worker tests
-npm run test:web           # browser component tests
-npm run test:e2e           # Playwright against the local API
-npm run review             # import, fetch, report, backup, or playbook. No book or model call
+npm run check       # typecheck + unit + API tests, offline (~35s). After every change
+npm run check:full  # check + web tests + build + gzip budgets + e2e. Before a PR
+npm run demo        # seeded saved runs on the fake engine, offline (127.0.0.1:5173)
+npm test -- --test-name-pattern=<name>  # one unit test by name pattern
+
+npm start                     # terminal: launcher. Pipe: current slate, no launcher
+npm start -- --no-splash      # launcher, skip the logo
+npm start -- --fresh          # ignore the odds cache, read the books again
+npm start -- --slate          # force a direct run, skip the launcher
+npm start -- --tui [date]     # launcher with that date filled in
+npm run tui                   # launcher only; exits 1 without a terminal
+npm start -- YYYY-MM-DD       # one America/New_York day (model=/risk= may sit anywhere)
+npm start -- odds=YYYY-MM-DD  # replay prices saved that Eastern day; no live fetch
+npm run slate                 # current slate, skip games already kicked off
+npm run view                  # replay runs/last-run.json (or snapshots/<name>.json)
+npm run compare -- YYYY-MM-DD # jev beside tail-jev snapshots; no API calls
+npm run odds                  # list saved odds days; no API calls
+npm run clear-snapshots       # delete snapshots/, leave runs/ and odds-cache/
+npm run review -- import|report|backup|playbook  # local Review DB (fetch grades finished games)
+npm run dev:web               # local API + Vite (5173/8787)
+npm run build:web             # compile API and build browser assets
+npm run web                   # serve the built app (8787)
 ```
 
-Bare `npm start` in a terminal plays the Parlay Slate logo, then the options screen. `PARLAY_SLATE_NO_ANIM` set to anything but `0` holds a still logo. `--no-splash` skips it. After a slate, compare, or saved-odds list closes, the options screen comes back. `q` on that screen returns to the options. `q`, Esc with no dialog open, Quit, or the x button leaves the launcher. Ctrl-C restores the terminal and exits. The options screen does not hold `runs/slate.lock`. Last-used options are `runs/tui-settings.json`. A direct `npm run slate` still closes the slate and exits. A pipe running `npm start` with no slate args runs the current slate and prints text. `npm run tui` with no terminal prints one line and exits 1. `npm run tui -- path.json` fills View snapshot with that file. The path is not written to `runs/tui-settings.json`.
-
-`model=` can sit before or after the date. `risk=` is a whole number from 0 to 100 and can sit anywhere; a run without it uses `PARLAY_RISK_DEFAULT`. `odds=` is the America/New_York day the prices were saved, not the kickoff day. `npm run odds` lists those days. When the saved source differs from `ODDS_SOURCE`, the printed command sets `ODDS_SOURCE=` so a value in `.env` does not hide that day. A replay reads `odds-cache/` even after `ODDS_CACHE_HOURS`, keeps games that have since kicked off, and throws instead of fetching when that day has no save for the active source. The error names that source, and names the other source when that day was saved there. Do not combine `odds=` with a slate date or with `--fresh`. `model=tail-jev` does not call TypeSafe. `AUTOJEV_URL` in `.env` is the `/v1` base. The client posts one `noul` or `choice` to `systemone` on that base and sends `AUTOJEV_API_KEY` as a bearer token. `assertTailnetBase` accepts that URL only when it is http or https with no username and the host is loopback, link-local, RFC 1918, `100.64.0.0/10`, or unique-local IPv6. An IPv4-mapped host counts only when the embedded IPv4 is one of those. NAT64 and 6to4 are rejected, including when lookup returns them. The share-fetch denylist is not this allowlist. A `.ts.net` name that does not resolve yet is kept. Do not put that address in the repo, and do not print it or a key. A choice response can include a separate confidence. The verify gate reads the chosen option's probability, not that field. Relevance is the yes probability. Gates are set only by the run's risk level (see Risk level).
-
-`npm start` rewrites `runs/last-run.json` after each sport once a board exists, writes `snapshots/<day>-<model>.json` when the run finishes, then opens the screen. The snapshot day is `odds=`, or the slate date, or today's Eastern date. A later run of the same day and model copies the previous file to `snapshots/archive/<day>-<model>-<savedAt>.json`, then replaces `snapshots/<day>-<model>.json`. Compare still reads that current name. An identical rewrite does not add another archive file. `npm run compare` reads the jev and tail-jev snapshots and does not call the Odds API, ESPN, TypeSafe, or Autojev. `npm run clear-snapshots` deletes every entry in `snapshots/`, including `snapshots/archive/`, and leaves the folder. It does not touch `runs/` or `odds-cache/`. A non-TTY prints every sport, league, and page as text and exits. That is expected in an agent shell. Do not treat that as a mouse test.
-
-Run and Debug configs are in `.vscode/launch.json`: Start slate (the launcher, `scripts/start.ts`), Run slate (`scripts/parlays.ts`), Open TUI (`scripts/tui.ts`), Start slate for an Eastern day, Replay saved odds, Compare decision snapshots, and View saved slate. Configs that pass a date, `odds=`, or `model=` stay direct runs. They launch `node` with `--import tsx`, same as the npm scripts. Keep `console` set to `integratedTerminal`. The Debug Console is not a TTY, so the screen, mouse, and x button will not work there. `.npmrc` sets `engine-strict=true`.
-
-## Files
-
-`scripts/` holds the npm entry files. Saved output stays outside that folder.
-
-- `scripts/start.ts` is `npm start`. It opens the launcher, or calls `runSlate` when the arguments are a slate run or stdout is not a terminal. `scripts/tui.ts` is `npm run tui` and always opens the launcher. `scripts/parlays.ts` exports `runSlate` and is the `npm run slate` entry. It walks `sports/index.ts`. Once any board has been built, it rewrites `runs/last-run.json` after each sport, by writing a temp file and renaming it. `runs/slate.lock` holds the process id for the whole CLI run, including the screen. A second slate run exits and names that pid. A lock whose process is gone, or whose start time is more than 12 hours ago, is taken over. A lock file with no process id is left in place for two seconds, then taken over. Release deletes the file only when the ownership token matches. The browser worker holds the same lock only while it executes, then exits. The lock is removed when the process finishes. The snapshot is written when the run finishes, so a kill mid-run keeps the finished sports and leaves the previous snapshot in place. It then opens the screen. A failed decision call leaves that row as `No call` and keeps the board. The error is in the board note. Tail-jev stops after three failures in a row. ESPN reads time out after 10 seconds. A failed team, injury, or schedule read becomes "no recent games" and "no significant injuries listed". A failed scoreboard uses the empty-board window. The Odds API times out after 30 seconds. `scripts/view.ts` reads `runs/last-run.json`, or `snapshots/<name>.json` when given a name. `scripts/compare.ts` reads the jev and tail-jev snapshots for one day. `scripts/clear-snapshots.ts` empties `snapshots/`. `scripts/odds-days.ts` lists saved odds days. None of those four call an API. `runs/last-run.json` is the latest slate. `runs/tui-settings.json` is the launcher's last options. It is not the saved slate.
-- `slate/board.ts` builds one Games board: moneylines, spreads, totals, and moneyline tickets. `slate/window.ts` is the Eastern day and the scoreboard fetch.
-- `decisions/judge.ts` is `model=jev` or `model=tail-jev`. It parses those args and runs rerank and verify.
-- `props/board.ts` builds a Props tab from a `PropProfile`.
-- `espn/evidence.ts` is `createEvidence(base, style)`. `NFL_EVIDENCE`, `NCAA_EVIDENCE`, `SOCCER_EVIDENCE`, `HOCKEY_EVIDENCE`, `COLLEGE_HOCKEY_EVIDENCE`, `BASKETBALL_EVIDENCE`, `COLLEGE_BASKETBALL_EVIDENCE`, and `BASEBALL_EVIDENCE` are the styles in use. Copy the closer one for a new sport and change the fields that differ. Do not add a sport branch in the middle of the client. `espn/players.ts` is `createPlayers` for one competition. `espn/cache.ts` stores successful ESPN JSON in gitignored `espn-cache/`. Teams, schedules, rosters, and gamelogs are reused for 18 hours on the same Eastern day. Injuries are reused for 3 hours. A page from a previous Eastern day is a miss. Failures are not stored. The scoreboard is fetched on every run. Only `site.api.espn.com` and `site.web.api.espn.com` are stored.
-- `odds/cache.ts` stores successful odds responses in gitignored `odds-cache/` at the package root. The cache key is the path and query with `apiKey` removed. The Odds API file is that hash. A FanDuel file is `fanduel-` plus the hash. DraftKings, BetMGM, Caesars, and the merged read use `draftkings-`, `betmgm-`, `caesars-`, and `books-`. None of those replace a paid save. A save with no source is The Odds API. `npm run odds` prints `ODDS_SOURCE=` when the saved source differs from the active one. A slate for the same sport and markets is reused until `ODDS_CACHE_HOURS` when the saved window covers the request, and only for the games that fall in the new window. An empty slate does not win that lookup while another fresh file for the same sport and markets still has games. The empty file is used when it is the only fresh one. A hit on the exact request hash still returns that file. `oddsGet` parses the body before it returns. A slate is an array of events. A prop response is one event. Each event has `id`, `commence_time`, `home_team`, `away_team`, and `bookmakers`. A different shape throws. The cache still stores the raw response. The lifetime is 168 hours if unset. `--fresh` or `ODDS_CACHE=0` fetches again. `odds=YYYY-MM-DD` reads saves from that Eastern day after the lifetime and does not fetch. Do not log or store the key. Each odds response also appends one JSON line to gitignored `runs/quota.jsonl`: Eastern time, sport, event id for a prop, `cached` or `live`, and credits remaining. The line has no URL and no key. `QUOTA_LOG=0` turns that log off. `QUOTA_LOG=1` writes the default file. `QUOTA_LOG_PATH` chooses another file. A `QUOTA_LOG` value that is a path warns once and is still used. Prefer `QUOTA_LOG_PATH`. `odds/books.ts` is the book order. `plan files/complete/DIRECT-BOOKS.md` is the build spec for reading DraftKings, Caesars, and BetMGM directly. Those clients and the merged read have landed. An unset `ODDS_SOURCE` is that merged read. The live Odds API call is gone.
-- `ui/screen.ts` turns a `SavedSlate` into tabs. `ui/table.ts` is the live screen: layout, scroll, mouse, tabs, black background.
-- `core/run.ts` is the headless walk used by the CLI and the web worker. `shared/` is the browser-safe saved slate and API contract. `server/` is the local Fastify API. `web/` is the Vite app. `docs/web-app.md` is the browser guide. The saved types moved to `shared/saved-slate.ts` and are re-exported from `ui/screen.ts`.
-- `review/` is the local SQLite index of saved slates, grades, lessons, and analytics facts. The file is `runs/review/parlay-review.sqlite`. `npm run review -- import` reads saved JSON into it. `npm run review -- fetch` grades finished games from ESPN. `npm run review -- report` prints the scorecard. `npm run review -- backup` writes a consistent copy under `runs/review/backups/` and keeps the newest 14. `npm run review -- playbook` writes `runs/review/PLAYBOOK.md`. `npm run review -- rebuild-analytics` rebuilds the hit-ratio facts. `PARLAY_REVIEW_DB=0` turns the database off. The forked slate worker always gets that value. Review does not import `decisions/judge.ts`, and it never changes a gate. It reads the gates each run recorded.
-
-A parent tab is a folder under `sports/`:
-
-- `sports/index.ts` is the list. Append a sport there. Screen order is that list. `sports/types.ts` is `Sport` and `BoardSource`.
-- `sports/football/` is the Football parent. `nfl.ts` and `ncaa.ts` are its children, each with Games and Props. `props.ts` is the shared football prop list. NCAA is `americanfootball_ncaaf` (FBS), not the FCS key.
-- `sports/soccer/` is seven leagues, each with Games and Props. `fotmob.ts` adds the league table, expected goals, and unavailable players to the ESPN brief.
-- `sports/hockey/` is the NHL (`icehockey_nhl`), NCAA men's hockey (`icehockey_ncaah`), and NCAA women's hockey (`icehockey_wncaah`). `sports/basketball/` is the NBA (`basketball_nba`), NCAA men's basketball (`basketball_ncaab`), and NCAA women's basketball (`basketball_wncaab`). `sports/baseball/` is MLB (`baseball_mlb`). A parent with one league still shows that league tab. College hockey props are a note. College basketball uses the NBA prop list.
-- `sports/formula1/` is Formula 1 (`motorsport_f1`). Prices always come from FanDuel, including when `ODDS_SOURCE` is The Odds API. The Games tab is one moneyline per driver. The Props tab is a note.
-
-Imports are NodeNext. Local imports use a `.js` suffix. `verbatimModuleSyntax` is on. The root `tsconfig.json` typechecks the engine and excludes `web/` and `build/`. `web/tsconfig.json` typechecks the browser and `shared/`.
-
-## Adding a sport
-
-Add `sports/<name>.ts` that exports a `Sport`, then append it in `sports/index.ts`.
-
-- `kind: 'board'` is one parent tab with Games and Props. Use it for a single Odds API sport key.
-- `kind: 'leagues'` is a parent tab whose children are leagues. Each league has its own odds key, window, brief, and props.
-- `BoardSource.profile` is the prop markets. `null` shows `propsNote` and makes no prop request.
-- `shortNames` uses the ESPN short name in slips. Leave it false when the last word of the team name is already unique.
-- A dated run is one Eastern day for every sport. Build that with `easternRange`. The no-date window belongs in the sport file.
-- A thrown board becomes an error tab and the run continues with the next sport or league. `runs/last-run.json` is left unchanged when every board throws.
-- The NFL league is copied to the top-level fields of `runs/last-run.json` so an old reader still opens. If there is no NFL league, the first board is copied.
-
-## Do not change these rules unless asked
-
-- Football is the parent of NFL (`americanfootball_nfl`) and NCAA (`americanfootball_ncaaf`). Soccer is Premier League (`soccer_epl`), Champions League (`soccer_uefa_champs_league`), La Liga (`soccer_spain_la_liga`), Serie A (`soccer_italy_serie_a`), Bundesliga (`soccer_germany_bundesliga`), Ligue 1 (`soccer_france_ligue_one`, ESPN `fra.1`), and MLS (`soccer_usa_mls`, ESPN `usa.1`). Hockey is the NHL (`icehockey_nhl`), NCAA men's hockey (`icehockey_ncaah`), and NCAA women's hockey (`icehockey_wncaah`). Basketball is the NBA (`basketball_nba`), NCAA men's basketball (`basketball_ncaab`), and NCAA women's basketball (`basketball_wncaab`). Baseball is MLB (`baseball_mlb`). Book order is FanDuel, DraftKings, BetMGM, Caesars (`williamhill_us`), then the first book that posted the market. The Games and Props comments name that book.
-- NCAA uses the same prop markets as the NFL. Slips use the ESPN short name, so Tigers and Bulldogs stay distinct. The no-date window is the ESPN college scoreboard, from one hour before the first kickoff still ahead to six hours after the last. A finished game does not set that window. A date argument is still one Eastern day.
-- Soccer moneylines are 3-way. Skip Draw and Tie. The favorite gate still applies, 0.60 at the default risk level. Spread and total copy says goals. A date argument is still one Eastern day for every sport. With no date, each soccer league uses its ESPN scoreboard, from one hour before the first game still ahead to four days past the last of those, so the rest of that matchweek is included. A scoreboard with nothing still ahead uses four Eastern days. Each brief also asks FotMob for that league's table, home or away place, expected goals per game, and players still unavailable at kickoff. FotMob ids are 47, 42, 87, 55, 54, 53, and 130. MLS uses the overall table when FotMob also posts a conference table. There is no key. A miss leaves the ESPN brief. The previous match lineup is not used as a projected team. Player props still use the ESPN game log.
-- Soccer props are anytime goal, shots, shots on target, assists, and one card. US books do not post player props for the Champions League, so that props tab is a note and makes no prop request.
-- NHL props are anytime goal, points, shots on goal, assists, and one extra of goalie saves or power-play points. The puck line and the total are goals. NBA props are points, rebounds, assists, threes, and one extra of blocks or steals. MLB props are hits, home runs, RBIs, pitcher strikeouts, and one extra of total bases or stolen bases. The run line and the total are runs. Slips use the ESPN short name so Red Sox and White Sox stay distinct. Moneylines are 2-way, including overtime for the NHL. With no date, each of these uses the ESPN scoreboard, from one hour before the first game still ahead to six hours after the last. A finished game does not set that window. A scoreboard with nothing still ahead uses one Eastern day. A date argument is still one Eastern day.
-- NCAA men's basketball is `basketball_ncaab`. NCAA women's basketball is `basketball_wncaab`. Both use the NBA prop list, the ESPN short name, and the same no-date window as the NBA. NCAA men's hockey is `icehockey_ncaah`. NCAA women's hockey is `icehockey_wncaah`. Both use the same no-date window as the NHL. Moneylines stay 2-way. US books are not posting college hockey player props, so those tabs are a note and make no prop request. FanDuel has no NCAA hockey game competition, and the other books are not posting women's college hockey games, so that league is empty until a book posts one. The same gates apply, at the run's risk level.
-- Formula 1 (`motorsport_f1`) is FanDuel only. `oddsGet` reads FanDuel for that key even when `ODDS_SOURCE` is The Odds API or `books`, and the cache file stays a FanDuel file. FanDuel's cached body carries every posted driver bet, so the cache stays independent of the run's risk level; the board keeps the hardest posted bet that still clears the favorite floor (0.60 at the default risk level): the race win, then a top-2 finish, then a podium. Each driver keeps one moneyline. Two drivers from the same race can share a ticket. The Games page has no spread and no total. The brief is the ESPN driver standing and the points from the last five races. The query asks which driver is very likely to win the race, finish top 2, or finish on the podium. The Props tab is a note and makes no prop request. Qualifying, fastest lap, top 10, and team markets stay off the slate. With no date, the window is the ESPN Formula 1 scoreboard, from one hour before the first race still ahead to six hours after the last. A finished race does not set that window. A date argument is still one Eastern day. The same gates apply, at the run's risk level.
-- Odds API spells the Canadiens as Montréal. ESPN does not. `norm` folds accents before it matches. Odds API says Los Angeles Clippers. ESPN says LA Clippers. Books say Los Angeles FC where ESPN says LAFC, New York Red Bulls where ESPN says Red Bull New York, and DC United where ESPN says D.C. United. Those aliases live with the other name aliases.
-- A moneyline favorite needs implied probability `>= minImplied`. The favorite gate reads the posted price, vig included. `rerank` uses `minRelevance` and `topK`. A favorite that clears the favorite floor and misses the top count says so, and the Decision cell includes the relevance. A missing score or a missing verify result is `No call`, not a failed gate. The NFL query is "which NFL team is very likely to win". NCAA asks which college football team is very likely to win. Soccer asks which team is very likely to win this match. NHL, NBA, and MLB ask which team in that league is very likely to win this game. NCAA men's and women's basketball, and NCAA men's and women's hockey, ask which college team in that league is very likely to win this game. `verify` uses `minConfidence`. `model=jev` and `model=tail-jev` both use the same numbers and both gate on the chosen option's probability. The Risk level table below gives the gate numbers at each anchor. `shared/risk.ts` is the only place they live (see Risk level).
-- Never move a gate, a bound, or the risk level to force a ticket. A day with no qualifying ticket prints `No parlay`. Spread, total, and prop rows are decisions, not parlay legs. Tickets are moneylines, one leg per game, ranked by the product of the market implied probabilities. At risk 50 they are 2- and 3-leg tickets and the top 10 are kept. The risk level sets the sizes and the count (see Risk level).
-- Slip text is `Take ...` when verify verdict is `supported` and the confidence clears the verify gate (0.80 at risk 50). A supported verdict under the gate is `Lean ...`. A contradicted spread flips to the opponent's opposite number, as `Take` when that side clears the verify gate and `Lean` when it does not. The flip is saved as its own derived decision, `derivedFrom: 'spread-flip'`, in the board's `derivedDecisions` sibling list, so Review grades the bet the slip shows while ordinary `decisions` stay row-aligned one-to-one with text rows. Anything else is `Pass`.
-- `verify` rejects an empty `claims` array and rejects more than 100 claims. Games verify sends one game per request; props chunk at 50. Claim ids must be unique. Run the game check before the prop check so the two calls do not overlap.
-- Odds API timestamps are `YYYY-MM-DDTHH:MM:SSZ` with no milliseconds (`oddsStamp`). A date argument is Eastern midnight to the next Eastern midnight, so Sunday night is in and Monday night is out.
-- Props are one request per game on `/events/{id}/odds`. Cost is one credit per market returned. Ask before adding markets. Do not add a paid source or a new key. ESPN's public site API is the free evidence source. Repeat runs must use `odds/cache.ts` instead of calling The Odds API again.
-- If a book did not post a star, show the best line that was posted for that team. Do not invent a player. The extra prop stays on a player already in that team's block, or the kicker, and it skips a tiny under such as a backup under 1.5 receptions. The extra stays on a featured player or the kicker. It prefers a price of 0.60 or better and can be lower when none is.
-- Anytime-touchdown evidence is rushing plus receiving touchdowns. Passing touchdowns are not scores for the passer. Drop healthy scratches (`Out` plus coach's decision, rest, or not injury related).
-
-## Screen
-
-`presentScreen` owns the alt screen. Keep every rendered line at or under the content width (`columns - 1`). A wider line soft-wraps and breaks the box. Narrow terminals use the stacked layout.
-
-The background stays black. The top row is the sport (Football, Soccer, Hockey, Basketball, Baseball, Formula 1), the model name, the odds source, the odds date, and the x button. The model label is `Model: Jev` or `Model: Tail-Jev`, from the `model` on the save. Next to it is `Odds Source:` and the name for `oddsSource` on the save: FanDuel, DraftKings, BetMGM, Caesars, The Odds API, or the books that answered a merged read. Two spaces sit between the model and the odds source. Just left of the x button is `Odds:` and the Eastern day the prices were saved. A replay uses `oddsDay`. A live save uses the latest games-odds read, stored as `oddsAt`. An older save uses the Eastern day of `savedAt`. A compare screen shows both model names, both source names, and both odds days when the saves differ, and the compare header line names each save's risk level or `pre-risk`. A save with no `model` or no `oddsSource` leaves that spot blank. Clicking the model, the odds source, or the odds date does not close the screen. When the odds source or the odds date would hide a sport, the source drops first, then the date, and the model stays. When the sport names still do not fit, they shorten to FB, Soc, Hockey, Bask, Base, and F1. Football then shows NFL and NCAA, and each of those shows Games and Props. Soccer shows the league row, then Games and Props. Hockey shows NHL, NCAA Men, and NCAA Women. Basketball shows NBA, NCAA Men, and NCAA Women. Baseball shows MLB, and Formula 1 shows F1, and each of those shows Games and Props. A parent with one league still shows that league. Tab, Shift-Tab, Left, Right, 1, and 2 move Games and Props. `[` and `]` move the sport. `,` and `.` move the league when that row has more than one league. The wheel scrolls three lines. A click or drag on the bar jumps. `q` and the x button close the screen. Ctrl-C still restores the terminal. Parse stdin as a `Buffer`. Do not set stdin to utf8, or mouse bytes get corrupted. On exit, reset color and turn mouse tracking off.
-
-`SavedSlate` in `screen.ts` is the `runs/last-run.json` contract. `oddsSource` is `fanduel`, `draftkings`, `betmgm`, `caesars`, `books`, or `the-odds-api`. An older save leaves it off, and that spot on the header stays blank. An unknown id also leaves it blank. `sports` holds Football (NFL and NCAA) plus the soccer leagues. An old file with a direct NFL board opens as Football, with that board under NFL, and an NCAA tab that says to run `npm start`. A file with no `sports` does the same from its top-level NFL board. The Games page stays first under each league. Games columns are Team, Date, Price, Market, Decision, Slip, and Comment. Props columns are Team, Date, Player, Line, Decision, Slip, and Comment. Date is the Eastern kickoff, with the weekday and the time. Spread and total rows repeat that kickoff. An old save whose rows have no date cell keeps the previous columns.
-
-## Secrets and git
-
-Never print `.env`, a key, or a request URL that contains a key. Odds failures should report status and the API message only.
-
-`origin` is `gh:BenCully/parlay-slate.git` (https://github.com/BenCully/parlay-slate) and `main` tracks `origin/main`. Pull requests get labels from `.github/labeler.yml` through `.github/workflows/label.yml`. That workflow reads the config from `main` and does not check out the pull request. Do not commit or push unless asked. `runs/`, `snapshots/`, `odds-cache/`, `espn-cache/`, `local-scratch/`, `.env`, and `.env.settings` stay gitignored. A root `last-run.json` stays ignored too. `.env.example` and `.env.settings.example` stay in git.
+- `model=jev` (default, TypeSafe) or `model=tail-jev` (Autojev). `risk=` is
+  a whole number 0-100; omitted uses `PARLAY_RISK_DEFAULT`, never a
+  remembered value. Keys live in gitignored `.env` (`TYPESAFE_API_KEY`;
+  `AUTOJEV_URL`, `AUTOJEV_API_KEY` for tail-jev); cache settings in
+  `.env.settings` (see the `.example` files). `.env` loads after
+  `.env.settings`; the shell wins over both.
+- `PARLAY_E2E_PORT` / `PARLAY_E2E_API_PORT` move demo/e2e off 5173/8787
+  when another checkout's dev server holds them.
+- Do not combine `odds=` with a slate date or `--fresh`. A replay throws
+  instead of fetching when that day has no save for the active source.
+- `PARLAY_SLATE_NO_ANIM` set to anything but `0` holds the launcher logo still. The options screen does not
+  hold `runs/slate.lock`; last-used options live in `runs/tui-settings.json`, and no risk choice is saved
+  there. `runs/slate.lock` holds the run pid with token-checked release: a lock with no pid gets two seconds
+  of grace before takeover, and a dead pid or a start over 12 hours old is taken over at once.
 
 ## Risk level
 
-Each run has a risk level, a whole number from 0 to 100. The default is 50, and 50 gives exactly the gates in this file: favorite 0.60, rerank 0.60 and top 8, verify 0.80, 2- and 3-leg tickets, top 10 tickets, and a 3-game prop sample.
-
-- Only the user's chosen level may move a gate. The level comes from the user's run request: `risk=` on the command line, the Risk row in the TUI, or the Risk field on the web New run form. An agent, a default, an environment variable, a setting the user cannot see, a suggestion, or the result of an earlier run must not change a gate or the level. Never change the level, a default, a bound, or the table to force a ticket or to make a check pass. A run request without a level uses `PARLAY_RISK_DEFAULT`, never a remembered value from an earlier run.
-- `shared/risk.ts` is the only place the numbers live. `resolveRiskPolicy(level)` returns them and `assertPolicyWithinBounds` rejects anything outside the bounds, including ticket sizes that do not match the level's edges. Do not copy a gate number into another file.
-- The bounds are fixed: favorite and rerank floors 0.50 to 0.70, rerank top 6 to 12, verify gate 0.70 to 0.90, tickets of 2 to 4 legs (2 only below 20, 4 only from 70), 4 to 20 tickets, and a prop sample of 3 to 5 games. Every pick is still a market favorite.
-- Do not change the table, the bounds, the default of 50, or `PARLAY_RISK_MAX` without the user's approval. A change also bumps `RISK_POLICY_VERSION` and updates `test/fixtures/risk-table.json` and this section in the same change.
-- Every run records its level and resolved gates on the slate (`risk`), in the manifest, and in each decision's `gates`. Review stores the level, policy version, saved gates, and each leg's `derived_from`. A slate with no `risk` block ran before levels existed, with the gates of level 50; Review records it as risk `null` and shows `Pre-risk`. Analytics keeps pre-risk runs in their own tier, apart from Balanced unless its merge toggle is on (off by default), and reads each run's saved verify gate for the cutoff lens and banner. Derived spread flips are shown separately and stay out of ordinary Take counts.
-- A level changes gates only. It never changes the Jev questions, the evidence, or the meaning of `DECISION_PROMPT_VERSION`; a prompt version bump is for a question, criteria, evidence, or request-shape change, not for a level. Version 3 changes only the Games verify request shape; props keep prompt version 2 because their request shape is unchanged.
-- Intelligence keeps its own fixed 0.80 take bar.
-- `PARLAY_RISK_DEFAULT` sets the level the forms start on (default 50). `PARLAY_RISK_MAX` is the highest level this machine accepts (default 100); a malformed value throws instead of silently lowering the ceiling. Only `core/risk-env.ts` reads them, and the server and TUI validate them once at startup. Scheduled and API runs use the level they are given, or the default, and never a remembered value. The TUI and web form start at the default and do not persist a risk choice.
+Each run carries a level 0-100 (default 50) chosen by the user in the run request: `risk=` on the CLI, the
+TUI Risk row, or the web New run form. `resolveRiskPolicy(level)` in `shared/risk.ts` returns the gates;
+`assertPolicyWithinBounds` rejects anything outside the fixed bounds (floors 0.50-0.70, rerank top 6-12,
+verify 0.70-0.90, 2-4 leg tickets, 4-20 tickets, prop sample 3-5; ticket edges: 2 legs only below 20, 4 legs
+only from 70). Level 50 gives the documented defaults: favorite and rerank floors 0.60 with rerank top 8,
+verify gate 0.80, 2- and 3-leg tickets (top 10), 3-game prop sample. Every pick stays a market favorite.
 
 | Level | Favorite | Rerank | Rerank top | Verify | Ticket legs | Tickets | Prop sample |
 |---|---|---|---|---|---|---|---|
@@ -132,27 +81,63 @@ Each run has a risk level, a whole number from 0 to 100. The default is 50, and 
 | 75 | 0.55 | 0.55 | 10 | 0.75 | 2-4 | 15 | 3 |
 | 100 | 0.50 | 0.50 | 12 | 0.70 | 2-4 | 20 | 3 |
 
+A level changes gates only, never questions, evidence, or prompt-version meaning. Intelligence keeps its own
+fixed 0.80 take bar. Every run records its level and resolved gates on the slate, in the manifest, and per
+decision; slates with no `risk` block are pre-risk (Review shows `Pre-risk`, its own tier). Changing the
+table, bounds, default, or `PARLAY_RISK_MAX` needs the user's approval, and bumps `RISK_POLICY_VERSION` plus
+`test/fixtures/risk-table.json`. Only `core/risk-env.ts` reads `PARLAY_RISK_DEFAULT` / `PARLAY_RISK_MAX`;
+server and TUI validate them once at startup. `PARLAY_RISK_DEFAULT` defaults to 50 and `PARLAY_RISK_MAX` to
+100; a malformed MAX throws at startup instead of silently lowering the ceiling. The TUI and web form start
+at the default and persist no risk choice. Details: `review/AGENTS.md`.
+
+## Board rules (do not drift)
+
+- A day with no qualifying ticket prints `No parlay`. The Decision cell shows the relevance score; a favorite
+  that clears the floor but misses the rerank top count says so.
+- Props: if a book did not post a star, show the best line it did post; never invent a player. The extra prop
+  stays on a featured player or the kicker, never a tiny under (such as a backup under 1.5 receptions), and
+  prefers a price of 0.60 or better when one is posted.
+- Anytime-touchdown evidence is rushing plus receiving touchdowns only; passing touchdowns are not scores for
+  the passer. Healthy scratches (`Out` plus coach's decision, rest, or not injury related) are dropped.
+- Soccer briefs add FotMob (league ids 47, 42, 87, 55, 54, 53, 130; MLS uses the overall table when FotMob
+  also posts a conference table). A FotMob miss leaves the ESPN brief unchanged.
+
+## Where to look
+
+| Need | Go to |
+|---|---|
+| Architecture, codemap, pipeline, invariants | `docs/ARCHITECTURE.md` |
+| Why a decision was made | `docs/adr/` (MADR 4) |
+| Repeatable procedures | `.agents/skills/` (add-sport, browse-ui-offline, risk-parity-check, changelog-entry) |
+| Odds, books, cache, credits | `odds/AGENTS.md` |
+| Jev/Tail-Jev contract, prompts, tailnet guard | `decisions/AGENTS.md` |
+| Review DB, migrations, analytics tiers | `review/AGENTS.md` |
+| Local API, auth, worker, fake engine | `server/AGENTS.md` |
+| Terminal screen contract | `ui/AGENTS.md` |
+| Web UI polish, budgets, screenshots | `web/AGENTS.md` |
+| Active plans and refactor baseline | `docs/plans/` |
+| Full history of changes | `CHANGELOG.md` |
+
+Nearest `AGENTS.md` wins for its directory; do not repeat these root rules
+in nested files. There is no `CLAUDE.md` or `.cursor/rules` duplicate.
+
 ## Changelog
 
-`changelog.md` is the log of changes that have landed. After you implement a change, add an entry at the top. The heading is the UTC time the change landed, `YYYY-MM-DDTHH:MM:SSZ`, with no milliseconds.
+`CHANGELOG.md` is the single change log, newest first, one entry per
+phase or change. Headings are America/Chicago ISO with offset:
+`## YYYY-MM-DDTHH:MM:SS-06:00` (`-05:00` in daylight time); older UTC
+headings stay as written, and entries older than 60 days move to
+`docs/changelog/YYYY-MM.md`. State what changed, any behavior change,
+that risk-50 output is unchanged (or how it changed), and real test
+counts. No secrets or key-containing URLs. Docs-only, typecheck-only, or
+comment edits get no entry. The `changelog-entry` skill has the format.
+Once per clone, run `git config blame.ignoreRevsFile .git-blame-ignore-revs` so the formatter stays out of blame.
 
-- Say what changed and anything a later session needs, including a behavior change.
-- Keep one entry per change. A docs-only tweak, a typecheck, or a comment edit does not get its own entry.
-- Keep secrets, keys, and request URLs out of the log.
-- The `2026-11-15T19:52:50Z` sport-module entry is the first one. Later work goes above it.
+## Done means
 
-## Checks
-
-Run `npm test` and `npm run typecheck` after a code change. `npm test` includes `test/screen.test.ts`, which drives the alt screen in a PTY. Those tests open `test/fixtures/slate.json` and do not call the network. `.github/workflows/check.yml` runs those two, plus `npm run test:api`, `npm run test:web`, and `npm audit --omit=dev --audit-level=high`, after `npm ci` on a pull request and on a push to `main`. That workflow does not call The Odds API, TypeSafe, or Autojev. `.github/dependabot.yml` schedules version updates for npm, GitHub Actions, and the Dockerfile on Monday at 09:00 America/New_York. Minor and patch npm updates are grouped into one production pull request and one development pull request. Actions updates in those bands are one pull request. Major updates are separate pull requests. Security updates are not waiting on that weekly batch. npm majors wait seven days. `semver-major-days` is not valid for GitHub Actions or Docker, so those two keep the default three-day cooldown. Dependabot alerts and security updates are enabled on the repo. The `dependencies` label includes `Dockerfile`. `npm run test:e2e` is the local Playwright check. `.github/workflows/secrets.yml` runs gitleaks on a pull request and on a push to `main`. A finding fails the check. The report is redacted and is not uploaded. This repo is a personal account, so the action does not need a license. An organization account needs a `GITLEAKS_LICENSE` secret. For a layout change, render at a few widths and confirm no line is longer than the width. Use `npm run view` for a screen change. Run `npm start` only when the saved slate itself must change. Update `changelog.md` in the same turn as the change.
-
-## UI improvements
-
-`ui-improvements-plan.md` is the finished glass pass. `ui-polish-plan.md` is the active list: room light, the specular rim, and the shorter hover.
-
-When you work on the polish plan, update `ui-polish-plan.md` in the same turn, before you move on. Mark the row you touched. `In progress` means it is started and names what is left. `Done` names the date and what landed. Leave the next open row clear. Do not delete an open note. A status edit in that plan does not get a changelog entry. A visual change still gets `changelog.md`.
-
-Take the time. The standard is in `ui-polish-plan.md` under "Standard". A row is done when a still shot shows a light a person would notice. If the first pass still looks like a faint wash, stay on it and tune it. Watch the live page as you go. Do not rush the list.
-
-Keep the decision colors, the default-risk gates (0.60 and 0.80), and the slip words.
-
-Do not start a paid run to check the look. Browse a saved run that has boards. The home slate can open on an empty NFL tab.
+- `npm run check` green (and `check:full` before a PR or phase end).
+- Golden parity green (`test/golden-board.test.ts`,
+  `test/risk-parity.test.ts`) after any engine-touching change; risk-50
+  output identical unless the change itself is the point.
+- Changelog entry added; plan boxes ticked in the same commit as the work.
+- No paid call was made to verify anything.

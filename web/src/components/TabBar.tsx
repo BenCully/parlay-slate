@@ -84,7 +84,8 @@ export function TabBar({
     }
   }
 
-  const markerClass = variant === 'league' ? styles.leagueMarker : variant === 'segment' ? styles.segmentMarker : styles.sportMarker;
+  const markerClass =
+    variant === 'league' ? styles.leagueMarker : variant === 'segment' ? styles.segmentMarker : styles.sportMarker;
   return (
     <div
       ref={barRef}
@@ -92,13 +93,15 @@ export function TabBar({
       aria-label={label}
       className={styles[variant]}
       data-pane={variant === 'segment' ? 'sunken' : undefined}
-      style={{
-        ['--x' as string]: `${box.x}px`,
-        ['--y' as string]: `${box.y}px`,
-        ['--w' as string]: `${box.w}px`,
-        ['--h' as string]: `${box.h}px`,
-        ...(selectedOption?.accent ? { ['--sport-accent' as string]: selectedOption.accent } : {}),
-      } as CSSProperties}
+      style={
+        {
+          ['--x' as string]: `${box.x}px`,
+          ['--y' as string]: `${box.y}px`,
+          ['--w' as string]: `${box.w}px`,
+          ['--h' as string]: `${box.h}px`,
+          ...(selectedOption?.accent ? { ['--sport-accent' as string]: selectedOption.accent } : {}),
+        } as CSSProperties
+      }
     >
       {variant === 'league' ? null : <span className={markerClass} aria-hidden="true" />}
       {options.map((option, index) => {
@@ -106,7 +109,9 @@ export function TabBar({
         return (
           <button
             key={option.value}
-            ref={(node) => { refs.current[index] = node; }}
+            ref={(node) => {
+              refs.current[index] = node;
+            }}
             type="button"
             role="tab"
             aria-selected={selected}
@@ -116,7 +121,9 @@ export function TabBar({
             onClick={() => onChange(option.value)}
             onKeyDown={(event) => onKey(event, index)}
           >
-            <span className={styles.face} style={{ ['--i' as string]: index }}>{renderLabel ? renderLabel(option) : option.label}</span>
+            <span className={styles.face} style={{ ['--i' as string]: index }}>
+              {renderLabel ? renderLabel(option) : option.label}
+            </span>
           </button>
         );
       })}

@@ -1,11 +1,11 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 
 export type TransparencySetting = 'system' | 'reduced' | 'full';
-export type ResolvedTransparency = 'reduced' | 'full';
+type ResolvedTransparency = 'reduced' | 'full';
 export type Density = 'comfortable' | 'compact';
 
-export const TRANSPARENCY_KEY = 'parlay-transparency';
-export const DENSITY_KEY = 'parlay-density';
+const TRANSPARENCY_KEY = 'parlay-transparency';
+const DENSITY_KEY = 'parlay-density';
 
 export type DisplayPrefsState = {
   transparencySetting: TransparencySetting;
@@ -54,39 +54,43 @@ export function DisplayPrefsProvider({ children }: { children: ReactNode }) {
     return () => media.removeEventListener('change', onChange);
   }, []);
 
-  const resolved: ResolvedTransparency = transparencySetting === 'reduced'
-    ? 'reduced'
-    : transparencySetting === 'full'
-      ? 'full'
-      : systemReduced
-        ? 'reduced'
-        : 'full';
+  const resolved: ResolvedTransparency =
+    transparencySetting === 'reduced'
+      ? 'reduced'
+      : transparencySetting === 'full'
+        ? 'full'
+        : systemReduced
+          ? 'reduced'
+          : 'full';
 
   useLayoutEffect(() => {
     document.documentElement.dataset.transparency = resolved;
     document.documentElement.dataset.density = density;
   }, [resolved, density]);
 
-  const api = useMemo<DisplayPrefsState>(() => ({
-    transparencySetting,
-    setTransparency: (value) => {
-      setTransparencyState(value);
-      try {
-        localStorage.setItem(TRANSPARENCY_KEY, value);
-      } catch {
-        /* The in-memory choice still applies for this session. */
-      }
-    },
-    density,
-    setDensity: (value) => {
-      setDensityState(value);
-      try {
-        localStorage.setItem(DENSITY_KEY, value);
-      } catch {
-        /* The in-memory choice still applies for this session. */
-      }
-    },
-  }), [transparencySetting, density]);
+  const api = useMemo<DisplayPrefsState>(
+    () => ({
+      transparencySetting,
+      setTransparency: (value) => {
+        setTransparencyState(value);
+        try {
+          localStorage.setItem(TRANSPARENCY_KEY, value);
+        } catch {
+          /* The in-memory choice still applies for this session. */
+        }
+      },
+      density,
+      setDensity: (value) => {
+        setDensityState(value);
+        try {
+          localStorage.setItem(DENSITY_KEY, value);
+        } catch {
+          /* The in-memory choice still applies for this session. */
+        }
+      },
+    }),
+    [transparencySetting, density],
+  );
 
   return <DisplayPrefsContext.Provider value={api}>{children}</DisplayPrefsContext.Provider>;
 }

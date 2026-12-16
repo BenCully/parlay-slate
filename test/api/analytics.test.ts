@@ -8,7 +8,12 @@ import { createApp } from '../../server/app.js';
 import { resolveDataPaths } from '../../core/paths.js';
 import { openReview } from '../../review/import.js';
 import { refreshRun } from '../../review/analytics/facts.js';
-import { AnalyticsFiltersSchema, AnalyticsOverviewSchema, AnalyticsSportSchema, AnalyticsTrendSchema } from '../../shared/analytics-contracts.js';
+import {
+  AnalyticsFiltersSchema,
+  AnalyticsOverviewSchema,
+  AnalyticsSportSchema,
+  AnalyticsTrendSchema,
+} from '../../shared/analytics-contracts.js';
 
 test('analytics overview honors the etag and rejects a bad sport or query', async () => {
   const previous = process.env.PARLAY_REVIEW_DB;
@@ -33,7 +38,9 @@ test('analytics overview honors the etag and rejects a bad sport or query', asyn
     ) VALUES ('leg_aaaaaaaaaaaaaaaaaaaaaaaa', ?, 'd', 'games', 'Hockey', 'NHL', 'e', '2026-06-01T18:00:00Z', 'm', 'Home', 'Away', 'moneyline', 'Home', 'take', 'ge90', 'Take', '', '', 1, 0.62, -150, 0.91)`,
     [runId],
   );
-  db.run(`INSERT INTO leg_outcomes (leg_id, result, source, auto_result, grader_version, updated_at) VALUES ('leg_aaaaaaaaaaaaaaaaaaaaaaaa', 'win', 'auto_api', 'win', 'grade-v1', '2026-06-02T00:00:00Z')`);
+  db.run(
+    `INSERT INTO leg_outcomes (leg_id, result, source, auto_result, grader_version, updated_at) VALUES ('leg_aaaaaaaaaaaaaaaaaaaaaaaa', 'win', 'auto_api', 'win', 'grade-v1', '2026-06-02T00:00:00Z')`,
+  );
   refreshRun(db, runId);
   await app.listen({ host: '127.0.0.1', port: 0 });
   const address = app.server.address();
@@ -46,14 +53,20 @@ test('analytics overview honors the etag and rejects a bad sport or query', asyn
     assert.match(overview.headers.get('cache-control') ?? '', /private, max-age=0, must-revalidate/);
     const etag = overview.headers.get('etag');
     assert.ok(etag);
-    const body = await overview.json() as {
+    const body = (await overview.json()) as {
       cross: { empty: boolean; label: string };
       sports: unknown[];
     };
-    assert.equal(Value.Check(AnalyticsOverviewSchema, body), true, JSON.stringify([...Value.Errors(AnalyticsOverviewSchema, body)].slice(0, 3)).slice(0, 800));
+    assert.equal(
+      Value.Check(AnalyticsOverviewSchema, body),
+      true,
+      JSON.stringify([...Value.Errors(AnalyticsOverviewSchema, body)].slice(0, 3)).slice(0, 800),
+    );
     assert.equal(body.cross.empty, true);
     assert.equal(body.cross.label, 'Cross-sport');
-    const cached = await fetch(`${base}/api/v1/analytics/overview?from=2026-01-01&to=2026-12-31`, { headers: { ...headers, 'if-none-match': etag ?? '' } });
+    const cached = await fetch(`${base}/api/v1/analytics/overview?from=2026-01-01&to=2026-12-31`, {
+      headers: { ...headers, 'if-none-match': etag ?? '' },
+    });
     assert.equal(cached.status, 304);
     const unknown = await fetch(`${base}/api/v1/analytics/overview?color=blue`, { headers });
     assert.equal(unknown.status, 400);
@@ -61,29 +74,46 @@ test('analytics overview honors the etag and rejects a bad sport or query', asyn
     assert.equal(sport.status, 404);
     const hockey = await fetch(`${base}/api/v1/analytics/sports/hockey?from=2026-01-01&to=2026-12-31`, { headers });
     assert.equal(hockey.status, 200, await hockey.clone().text());
-    const csv = await fetch(`${base}/api/v1/analytics/export.csv?from=2026-01-01&to=2026-12-31`, { headers });
+    const csv = await fetch(`${base}/api/v1/analytics/export.csv?from=2026-01-01&to=2026-12-31`, {
+      headers,
+    });
     const sheet = await csv.text();
     assert.equal(csv.status, 200);
     assert.doesNotMatch(sheet, /https?:\/\//);
     assert.doesNotMatch(sheet, /apiKey=/);
-    const gate = await fetch(`${base}/api/v1/analytics/gate-lens?from=2026-01-01&to=2026-12-31`, { headers });
-    const lens = await gate.json() as { banner: string; flipTakes: { key: string }; actions: unknown[] };
+    const gate = await fetch(`${base}/api/v1/analytics/gate-lens?from=2026-01-01&to=2026-12-31`, {
+      headers,
+    });
+    const lens = (await gate.json()) as {
+      banner: string;
+      flipTakes: { key: string };
+      actions: unknown[];
+    };
     assert.equal(gate.status, 200);
     assert.equal(lens.banner, 'Simulation only. No verify gates recorded in these runs.');
     assert.equal(lens.flipTakes.key, 'spread-flip');
-    const filtered = await fetch(`${base}/api/v1/analytics/overview?from=2026-01-01&to=2026-12-31&risk=pre-risk`, { headers });
+    const filtered = await fetch(`${base}/api/v1/analytics/overview?from=2026-01-01&to=2026-12-31&risk=pre-risk`, {
+      headers,
+    });
     assert.equal(filtered.status, 200);
     const filteredBody = await filtered.json();
     assert.equal(Value.Check(AnalyticsOverviewSchema, filteredBody), true);
-    const merged = await fetch(`${base}/api/v1/analytics/overview?from=2026-01-01&to=2026-12-31&risk=balanced&mergePreRisk=1`, { headers });
+    const merged = await fetch(
+      `${base}/api/v1/analytics/overview?from=2026-01-01&to=2026-12-31&risk=balanced&mergePreRisk=1`,
+      { headers },
+    );
     assert.equal(merged.status, 200);
     const badRisk = await fetch(`${base}/api/v1/analytics/overview?risk=unknown`, { headers });
     assert.equal(badRisk.status, 400);
-    const badMerge = await fetch(`${base}/api/v1/analytics/overview?mergePreRisk=maybe`, { headers });
+    const badMerge = await fetch(`${base}/api/v1/analytics/overview?mergePreRisk=maybe`, {
+      headers,
+    });
     assert.equal(badMerge.status, 400);
-    const filters = await fetch(`${base}/api/v1/analytics/filters?from=2026-01-01&to=2026-12-31`, { headers });
+    const filters = await fetch(`${base}/api/v1/analytics/filters?from=2026-01-01&to=2026-12-31`, {
+      headers,
+    });
     assert.equal(filters.status, 200);
-    const filterBody = await filters.json() as { riskTiers: string[] };
+    const filterBody = (await filters.json()) as { riskTiers: string[] };
     assert.equal(Value.Check(AnalyticsFiltersSchema, filterBody), true);
     assert.deepEqual(filterBody.riskTiers, ['pre-risk']);
   } finally {
@@ -110,7 +140,14 @@ test('analytics sport summary is sport-scoped and trend points carry a wilson ci
     ) VALUES (?, 'h', 'history', 'h', 'structured', 'succeeded', '2026-06-02T00:00:00Z', '2026-06-01', 'jev', 'fp', '[]', '2026-06-02T00:00:00Z', '2026-06-02T00:00:00Z')`,
     [runId],
   );
-  const seed = (legId: string, sport: string, league: string, kickoff: string, result: 'win' | 'loss' | 'push', american: number) => {
+  const seed = (
+    legId: string,
+    sport: string,
+    league: string,
+    kickoff: string,
+    result: 'win' | 'loss' | 'push',
+    american: number,
+  ) => {
     db.run(
       `INSERT INTO predicted_legs (
         leg_id, run_id, decision_id, board_kind, sport, league, event_id, kickoff, matchup, team, opponent,
@@ -153,15 +190,27 @@ test('analytics sport summary is sport-scoped and trend points carry a wilson ci
   const base = `http://127.0.0.1:${port}`;
   const headers = { host: new URL(base).host };
   type SliceLike = {
-    key: string; label: string; w: number; l: number; p: number; v: number; pending: number;
-    hit: number | null; netUnits: number; n: number;
+    key: string;
+    label: string;
+    w: number;
+    l: number;
+    p: number;
+    v: number;
+    pending: number;
+    hit: number | null;
+    netUnits: number;
+    n: number;
   };
   try {
     const range = 'from=2026-01-01&to=2026-12-31';
     const overview = await fetch(`${base}/api/v1/analytics/overview?${range}`, { headers });
     assert.equal(overview.status, 200);
-    const overviewBody = await overview.json() as { totals: SliceLike; sports: SliceLike[] };
-    assert.equal(Value.Check(AnalyticsOverviewSchema, overviewBody), true, JSON.stringify([...Value.Errors(AnalyticsOverviewSchema, overviewBody)].slice(0, 3)).slice(0, 800));
+    const overviewBody = (await overview.json()) as { totals: SliceLike; sports: SliceLike[] };
+    assert.equal(
+      Value.Check(AnalyticsOverviewSchema, overviewBody),
+      true,
+      JSON.stringify([...Value.Errors(AnalyticsOverviewSchema, overviewBody)].slice(0, 3)).slice(0, 800),
+    );
     const hockeyNet = 13 * (100 / 150) - 12;
     const footballNet = 100 / 110 - 3;
     assert.equal(overviewBody.totals.key, 'all');
@@ -175,8 +224,12 @@ test('analytics sport summary is sport-scoped and trend points carry a wilson ci
 
     const hockey = await fetch(`${base}/api/v1/analytics/sports/hockey?${range}`, { headers });
     assert.equal(hockey.status, 200);
-    const hockeyBody = await hockey.json() as { label: string; summary: SliceLike };
-    assert.equal(Value.Check(AnalyticsSportSchema, hockeyBody), true, JSON.stringify([...Value.Errors(AnalyticsSportSchema, hockeyBody)].slice(0, 3)).slice(0, 800));
+    const hockeyBody = (await hockey.json()) as { label: string; summary: SliceLike };
+    assert.equal(
+      Value.Check(AnalyticsSportSchema, hockeyBody),
+      true,
+      JSON.stringify([...Value.Errors(AnalyticsSportSchema, hockeyBody)].slice(0, 3)).slice(0, 800),
+    );
     assert.equal(hockeyBody.label, 'Hockey');
     assert.equal(hockeyBody.summary.key, 'hockey');
     assert.equal(hockeyBody.summary.label, 'Hockey');
@@ -194,13 +247,27 @@ test('analytics sport summary is sport-scoped and trend points carry a wilson ci
     assert.equal(hockeyBody.summary.l, hockeyRow.l);
     assert.ok(Math.abs(hockeyBody.summary.netUnits - hockeyRow.netUnits) < 1e-9);
 
-    const trendResponse = await fetch(`${base}/api/v1/analytics/sports/hockey/trend?${range}`, { headers });
+    const trendResponse = await fetch(`${base}/api/v1/analytics/sports/hockey/trend?${range}`, {
+      headers,
+    });
     assert.equal(trendResponse.status, 200, await trendResponse.clone().text());
-    const trendBody = await trendResponse.json() as {
-      points: { idx: number; day: string; rollingHit: number; ci: [number, number] | null; windowN: number; cumUnits: number; warming: boolean }[];
+    const trendBody = (await trendResponse.json()) as {
+      points: {
+        idx: number;
+        day: string;
+        rollingHit: number;
+        ci: [number, number] | null;
+        windowN: number;
+        cumUnits: number;
+        warming: boolean;
+      }[];
       downsampled: boolean;
     };
-    assert.equal(Value.Check(AnalyticsTrendSchema, trendBody), true, JSON.stringify([...Value.Errors(AnalyticsTrendSchema, trendBody)].slice(0, 3)).slice(0, 800));
+    assert.equal(
+      Value.Check(AnalyticsTrendSchema, trendBody),
+      true,
+      JSON.stringify([...Value.Errors(AnalyticsTrendSchema, trendBody)].slice(0, 3)).slice(0, 800),
+    );
     assert.equal(trendBody.downsampled, false);
     assert.equal(trendBody.points.length, 25);
     for (const point of trendBody.points) {
@@ -208,8 +275,14 @@ test('analytics sport summary is sport-scoped and trend points carry a wilson ci
         assert.equal(point.ci, null, `warming idx ${point.idx} carries no ci`);
       } else {
         assert.ok(point.ci, `idx ${point.idx} carries a ci`);
-        assert.ok(point.ci[0] >= 0 && point.ci[1] <= 1 && point.ci[0] <= point.ci[1], `idx ${point.idx} ci within [0, 1]`);
-        assert.ok(point.ci[0] - 1e-9 <= point.rollingHit && point.rollingHit <= point.ci[1] + 1e-9, `idx ${point.idx} ci covers rollingHit`);
+        assert.ok(
+          point.ci[0] >= 0 && point.ci[1] <= 1 && point.ci[0] <= point.ci[1],
+          `idx ${point.idx} ci within [0, 1]`,
+        );
+        assert.ok(
+          point.ci[0] - 1e-9 <= point.rollingHit && point.rollingHit <= point.ci[1] + 1e-9,
+          `idx ${point.idx} ci covers rollingHit`,
+        );
       }
     }
     const first = trendBody.points.find((point) => point.idx === 1);
@@ -224,9 +297,11 @@ test('analytics sport summary is sport-scoped and trend points carry a wilson ci
     assert.ok(Math.abs(fullWindow.rollingHit - 0.5) < 1e-12);
     assert.ok(fullWindow.ci);
 
-    const empty = await fetch(`${base}/api/v1/analytics/sports/baseball/trend?${range}`, { headers });
+    const empty = await fetch(`${base}/api/v1/analytics/sports/baseball/trend?${range}`, {
+      headers,
+    });
     assert.equal(empty.status, 200);
-    const emptyBody = await empty.json() as { points: unknown[]; downsampled: boolean };
+    const emptyBody = (await empty.json()) as { points: unknown[]; downsampled: boolean };
     assert.equal(Value.Check(AnalyticsTrendSchema, emptyBody), true);
     assert.equal(emptyBody.points.length, 0);
   } finally {

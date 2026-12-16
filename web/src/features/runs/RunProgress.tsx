@@ -4,7 +4,7 @@ import shell from '../../styles/ui.module.css';
 import type { LeagueRunState, RunProgressSnapshot } from './use-run-events';
 import styles from './runs.module.css';
 
-export function progressPercent(progress: Pick<RunProgressSnapshot, 'completed' | 'total'>) {
+function progressPercent(progress: Pick<RunProgressSnapshot, 'completed' | 'total'>) {
   if (typeof progress.completed !== 'number' || typeof progress.total !== 'number' || progress.total <= 0) return null;
   return Math.round((progress.completed / progress.total) * 100);
 }
@@ -71,10 +71,7 @@ export function RunProgressPanel({
   }, [startedMs]);
 
   const seen = leagues ?? new Map<string, LeagueRunState>();
-  const orderedKeys = [
-    ...(roster ?? []),
-    ...[...seen.keys()].filter((key) => !(roster ?? []).includes(key)),
-  ];
+  const orderedKeys = [...(roster ?? []), ...[...seen.keys()].filter((key) => !(roster ?? []).includes(key))];
   const total = roster?.length || seen.size;
   const done = orderedKeys.filter((key) => {
     const state = seen.get(key);
@@ -83,7 +80,10 @@ export function RunProgressPanel({
   const valueNow = Math.min(done, total);
   const percent = total > 0 ? Math.round((valueNow / total) * 100) : null;
 
-  const groups: Array<{ sport: string; items: Array<{ key: string; league: string; state: LeagueRunState | 'queued' }> }> = [];
+  const groups: Array<{
+    sport: string;
+    items: Array<{ key: string; league: string; state: LeagueRunState | 'queued' }>;
+  }> = [];
   for (const key of orderedKeys) {
     const { sport, league } = splitLeagueKey(key);
     const state = seen.get(key) ?? 'queued';
@@ -113,9 +113,7 @@ export function RunProgressPanel({
             <span className={styles.progressPercent}>{percent}%</span>
           </div>
         ) : null}
-        {!Number.isNaN(startedMs) ? (
-          <p className={shell.help}>Elapsed {formatElapsed(now - startedMs)}</p>
-        ) : null}
+        {!Number.isNaN(startedMs) ? <p className={shell.help}>Elapsed {formatElapsed(now - startedMs)}</p> : null}
         {groups.length ? (
           <ul className={styles.checklist}>
             {groups.map((group) => (
@@ -135,10 +133,16 @@ export function RunProgressPanel({
         {disconnected ? (
           <p className={shell.error}>The browser lost the event stream. Reload this page to attach again.</p>
         ) : null}
-        {cancelError ? <p className={shell.error} role="alert">{cancelError}</p> : null}
+        {cancelError ? (
+          <p className={shell.error} role="alert">
+            {cancelError}
+          </p>
+        ) : null}
       </div>
       <div className={styles.cancelStack}>
-        <Button variant="ghost" onClick={onCancel} disabled={cancelPending}>Cancel run</Button>
+        <Button variant="ghost" onClick={onCancel} disabled={cancelPending}>
+          Cancel run
+        </Button>
         <p className={shell.help}>A model request that already started can still be charged. Completed boards stay.</p>
       </div>
     </div>

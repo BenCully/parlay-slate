@@ -70,7 +70,14 @@ export function diffSideTokens(
   left: CompareSideData | null | undefined,
   right: CompareSideData | null | undefined,
 ): SideDiff {
-  const none: SideDiff = { action: false, priceText: false, confidence: false, lineText: false, linePrefix: false, lineNumber: false };
+  const none: SideDiff = {
+    action: false,
+    priceText: false,
+    confidence: false,
+    lineText: false,
+    linePrefix: false,
+    lineNumber: false,
+  };
   if (!left || !right) return none;
   let lineText = false;
   let linePrefix = false;
@@ -192,7 +199,11 @@ export function ComparePage() {
     { id: 'all', label: 'All', count: totalRows },
     { id: 'agree', label: 'Agree', count: agreedCount },
     { id: 'different-line', label: 'Different line', count: stateCounts['different-line'] },
-    { id: 'different-evidence', label: 'Different evidence', count: stateCounts['different-evidence'] },
+    {
+      id: 'different-evidence',
+      label: 'Different evidence',
+      count: stateCounts['different-evidence'],
+    },
     { id: 'one-missing', label: 'One missing', count: stateCounts['one-missing'] },
     { id: 'ambiguous', label: 'Ambiguous', count: stateCounts.ambiguous },
     { id: 'incomparable', label: 'Incomparable', count: stateCounts.incomparable },
@@ -200,12 +211,42 @@ export function ComparePage() {
 
   const partition = [
     { id: 'agreed', label: 'Agreed', count: agreedCount, className: styles.segAgreed },
-    { id: 'comparable-disagreed', label: 'Comparable, disagreed', count: comparableDisagreedCount, className: styles.segDisagreed },
-    { id: 'different-line', label: 'Different line', count: stateCounts['different-line'], className: styles.segDifferentLine },
-    { id: 'different-evidence', label: 'Different evidence', count: stateCounts['different-evidence'], className: styles.segDifferentEvidence },
-    { id: 'one-missing', label: 'One missing', count: stateCounts['one-missing'], className: styles.segOneMissing },
-    { id: 'ambiguous', label: 'Ambiguous', count: stateCounts.ambiguous, className: styles.segAmbiguous },
-    { id: 'incomparable', label: 'Incomparable', count: stateCounts.incomparable, className: styles.segIncomparable },
+    {
+      id: 'comparable-disagreed',
+      label: 'Comparable, disagreed',
+      count: comparableDisagreedCount,
+      className: styles.segDisagreed,
+    },
+    {
+      id: 'different-line',
+      label: 'Different line',
+      count: stateCounts['different-line'],
+      className: styles.segDifferentLine,
+    },
+    {
+      id: 'different-evidence',
+      label: 'Different evidence',
+      count: stateCounts['different-evidence'],
+      className: styles.segDifferentEvidence,
+    },
+    {
+      id: 'one-missing',
+      label: 'One missing',
+      count: stateCounts['one-missing'],
+      className: styles.segOneMissing,
+    },
+    {
+      id: 'ambiguous',
+      label: 'Ambiguous',
+      count: stateCounts.ambiguous,
+      className: styles.segAmbiguous,
+    },
+    {
+      id: 'incomparable',
+      label: 'Incomparable',
+      count: stateCounts.incomparable,
+      className: styles.segIncomparable,
+    },
   ];
 
   const filteredRows = useMemo(() => {
@@ -273,15 +314,19 @@ export function ComparePage() {
   return (
     <section className={shell.scrollPage}>
       <h1 className={shell.pageTitle}>Compare</h1>
-      <p className={shell.help}>Comparing saved runs is free. Agreement is shown only when the selection, line, and stored evidence identity match.</p>
+      <p className={shell.help}>
+        Comparing saved runs is free. Agreement is shown only when the selection, line, and stored evidence identity
+        match.
+      </p>
       {list.isPending ? <Skeleton variant="form" label="Loading history." /> : null}
       {list.isError ? <Retry label="Saved runs could not be read." onRetry={() => void list.refetch()} /> : null}
-      {list.isFetchNextPageError ? <Retry label="Older runs could not be read." onRetry={() => void list.fetchNextPage()} /> : null}
-      {allRuns.length && (!left || !right || left === right) ? <p className={shell.help}>Choose a left run and a right run.</p> : null}
-      <form
-        className={styles.filters}
-        onSubmit={(event) => event.preventDefault()}
-      >
+      {list.isFetchNextPageError ? (
+        <Retry label="Older runs could not be read." onRetry={() => void list.fetchNextPage()} />
+      ) : null}
+      {allRuns.length && (!left || !right || left === right) ? (
+        <p className={shell.help}>Choose a left run and a right run.</p>
+      ) : null}
+      <form className={styles.filters} onSubmit={(event) => event.preventDefault()}>
         <label className={styles.runFilter}>
           Filter runs
           <input
@@ -293,20 +338,34 @@ export function ComparePage() {
             onChange={(event) => setRunFilter(event.target.value)}
           />
         </label>
-        <label>Left
-          <select data-glass="sunken" value={left} onChange={(event) => setLeft(event.target.value)} aria-label="Left run">
+        <label>
+          Left
+          <select
+            data-glass="sunken"
+            value={left}
+            onChange={(event) => setLeft(event.target.value)}
+            aria-label="Left run"
+          >
             <option value="">Choose</option>
             {runOptions(right)}
           </select>
         </label>
-        <label>Right
-          <select data-glass="sunken" value={right} onChange={(event) => setRight(event.target.value)} aria-label="Right run">
+        <label>
+          Right
+          <select
+            data-glass="sunken"
+            value={right}
+            onChange={(event) => setRight(event.target.value)}
+            aria-label="Right run"
+          >
             <option value="">Choose</option>
             {runOptions(left)}
           </select>
         </label>
       </form>
-      {query.isPending && left && right && left !== right ? <Skeleton variant="compare" label="Loading the comparison." /> : null}
+      {query.isPending && left && right && left !== right ? (
+        <Skeleton variant="compare" label="Loading the comparison." />
+      ) : null}
       {query.isError ? <Retry label="The comparison could not be read." onRetry={() => void query.refetch()} /> : null}
       {query.data ? (
         <div
@@ -314,7 +373,9 @@ export function ComparePage() {
           className={`${shell.scrollBody} ${styles.region} ${query.isFetching ? styles.dim : ''}`}
           aria-busy={query.isFetching}
         >
-          {query.data.inputMismatch.map((line) => <p key={line}>{line}</p>)}
+          {query.data.inputMismatch.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
           <p className={styles.agreement}>{agreementText(query.data.agreement)}</p>
           {rows.length > 0 ? (
             <>
@@ -374,19 +435,26 @@ export function ComparePage() {
                         setShown(PAGE);
                       }}
                     >
-                      <Badge>{chip.label}</Badge>{' '}
-                      <span>{chip.count}</span>
+                      <Badge>{chip.label}</Badge> <span>{chip.count}</span>
                     </button>
                   </li>
                 );
               })}
             </ul>
           ) : null}
-          {showConfidenceCaption ? <p className={styles.confidenceCaption}>Confidence is confidence in the verdict, not a win probability.</p> : null}
+          {showConfidenceCaption ? (
+            <p className={styles.confidenceCaption}>Confidence is confidence in the verdict, not a win probability.</p>
+          ) : null}
           <div className={styles.list}>
             {visible.map((group) => (
-              <section key={`${group.sport}\u0000${group.league}`} className={styles.group} aria-label={`${group.sport} · ${group.league}`}>
-                <h2 className={styles.groupHead}>{group.sport} · {group.league}</h2>
+              <section
+                key={`${group.sport}\u0000${group.league}`}
+                className={styles.group}
+                aria-label={`${group.sport} · ${group.league}`}
+              >
+                <h2 className={styles.groupHead}>
+                  {group.sport} · {group.league}
+                </h2>
                 {group.rows.map((row) => {
                   const diff = diffSideTokens(row.left, row.right);
                   return (
@@ -409,7 +477,11 @@ export function ComparePage() {
                 ? `Showing ${visibleRows} of ${filteredTotal} (filtered from ${totalRows} total).`
                 : `Showing ${visibleRows} of ${totalRows}.`}
             </p>
-            {visibleRows < filteredTotal ? <Button variant="ghost" onClick={() => setShown((value) => value + PAGE)}>Show more</Button> : null}
+            {visibleRows < filteredTotal ? (
+              <Button variant="ghost" onClick={() => setShown((value) => value + PAGE)}>
+                Show more
+              </Button>
+            ) : null}
           </div>
         </div>
       ) : null}
@@ -452,8 +524,12 @@ function CompareSide({ title, side, diff }: { title: string; side: CompareRow['l
       <p className={styles.line}>
         {side?.label ? <CrestMark crests={crestsInLabel(side.label)} small /> : null}
         <span>{text}</span>
-        {side?.action ? <span>{diff.action ? <mark className={styles.diff}>{side.action}</mark> : side.action}</span> : null}
-        {side?.priceText ? <span>{diff.priceText ? <mark className={styles.diff}>{side.priceText}</mark> : side.priceText}</span> : null}
+        {side?.action ? (
+          <span>{diff.action ? <mark className={styles.diff}>{side.action}</mark> : side.action}</span>
+        ) : null}
+        {side?.priceText ? (
+          <span>{diff.priceText ? <mark className={styles.diff}>{side.priceText}</mark> : side.priceText}</span>
+        ) : null}
         {side?.lineText ? (
           <span>
             {diff.lineText ? (
@@ -461,10 +537,7 @@ function CompareSide({ title, side, diff }: { title: string; side: CompareRow['l
             ) : split ? (
               <>
                 {split.prefix ? (
-                  <>
-                    {diff.linePrefix ? <mark className={styles.diff}>{split.prefix}</mark> : split.prefix}
-                    {' '}
-                  </>
+                  <>{diff.linePrefix ? <mark className={styles.diff}>{split.prefix}</mark> : split.prefix} </>
                 ) : null}
                 {diff.lineNumber ? <mark className={styles.diff}>{split.numeric}</mark> : split.numeric}
               </>
@@ -475,8 +548,7 @@ function CompareSide({ title, side, diff }: { title: string; side: CompareRow['l
         ) : null}
         {showConfidence(side) ? (
           <span>
-            <span className={styles.confidenceLabel}>Confidence</span>
-            {' '}
+            <span className={styles.confidenceLabel}>Confidence</span>{' '}
             {diff.confidence ? <mark className={styles.diff}>{confText}</mark> : <span>{confText}</span>}
           </span>
         ) : null}

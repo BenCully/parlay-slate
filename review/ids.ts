@@ -12,7 +12,7 @@ export function parlayIdFor(runId: string, league: string, ticketId: string) {
   return `par_${sha256(`${runId}|${league}|${ticketId}`).slice(0, 24)}`;
 }
 
-export function postmortemId() {
+function postmortemId() {
   return `pm_${sha256(randomUUID()).slice(0, 16)}`;
 }
 

@@ -3,7 +3,11 @@ import { expect, test } from '@playwright/test';
 const RUN = '/runs/run_e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e0';
 
 test('three widths hold the board, the dialog, and the phone bar', async ({ page }) => {
-  for (const [width, height] of [[390, 844], [750, 340], [820, 1100]] as const) {
+  for (const [width, height] of [
+    [390, 844],
+    [750, 340],
+    [820, 1100],
+  ] as const) {
     await page.setViewportSize({ width, height });
     await page.goto(RUN);
     await expect(page.getByRole('heading', { level: 1, name: /Slate/ })).toBeVisible();

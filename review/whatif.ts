@@ -2,7 +2,14 @@ import type { MetricLeg } from './metrics.js';
 import { scoreLegs } from './metrics.js';
 
 export type WhatIfRule =
-  | { type: 'exclude-slice'; sport?: string; league?: string; market?: string; impliedMin?: number; impliedMax?: number }
+  | {
+      type: 'exclude-slice';
+      sport?: string;
+      league?: string;
+      market?: string;
+      impliedMin?: number;
+      impliedMax?: number;
+    }
   | { type: 'min-confidence'; min: number }
   | { type: 'max-legs'; max: number }
   | { type: 'exclude-high-vig'; holdMin: number }
@@ -21,7 +28,12 @@ export type WhatIfLeg = MetricLeg & {
   parlayId?: string | null;
 };
 
-export type WhatIfParlay = { parlayId: string; legIds: string[]; result: 'win' | 'loss' | 'push' | 'void' | 'pending'; legCount: number };
+export type WhatIfParlay = {
+  parlayId: string;
+  legIds: string[];
+  result: 'win' | 'loss' | 'push' | 'void' | 'pending';
+  legCount: number;
+};
 
 export const HOLDOUT_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const HOLDOUT_MIN_AFFECTED = 5;
@@ -58,10 +70,20 @@ export function whatIf(legs: WhatIfLeg[], parlays: WhatIfParlay[], rule: WhatIfR
   };
 }
 
-function holdoutOf(takes: WhatIfLeg[], kept: WhatIfLeg[], affected: WhatIfLeg[], holdoutDate: string | null): HoldoutScore | null {
+function holdoutOf(
+  takes: WhatIfLeg[],
+  kept: WhatIfLeg[],
+  affected: WhatIfLeg[],
+  holdoutDate: string | null,
+): HoldoutScore | null {
   if (!holdoutDate) return null;
-  const graded = takes.filter((leg) => leg.result === 'win' || leg.result === 'loss' || leg.result === 'push' || leg.result === 'void');
-  const days = graded.map((leg) => leg.day).filter((day): day is string => typeof day === 'string' && HOLDOUT_DAY.test(day)).sort();
+  const graded = takes.filter(
+    (leg) => leg.result === 'win' || leg.result === 'loss' || leg.result === 'push' || leg.result === 'void',
+  );
+  const days = graded
+    .map((leg) => leg.day)
+    .filter((day): day is string => typeof day === 'string' && HOLDOUT_DAY.test(day))
+    .sort();
   const first = days[0];
   const last = days[days.length - 1];
   const empty = side([]);
@@ -76,10 +98,11 @@ function holdoutOf(takes: WhatIfLeg[], kept: WhatIfLeg[], affected: WhatIfLeg[],
   const before = side(windowTakes);
   const after = side(windowKept);
   const gain = after.netUnits - before.netUnits;
-  const helped = windowAffected.length >= HOLDOUT_MIN_AFFECTED
-    && decided.length >= HOLDOUT_MIN_DECIDED
-    && gain >= HOLDOUT_MIN_GAIN
-    && after.netUnits > before.netUnits;
+  const helped =
+    windowAffected.length >= HOLDOUT_MIN_AFFECTED &&
+    decided.length >= HOLDOUT_MIN_DECIDED &&
+    gain >= HOLDOUT_MIN_GAIN &&
+    after.netUnits > before.netUnits;
   return { before, after, helped, affected: windowAffected.length, decided: decided.length };
 }
 
@@ -106,7 +129,14 @@ function passesParlay(parlay: WhatIfParlay, rule: WhatIfRule, affected: WhatIfLe
 
 function side(legs: WhatIfLeg[]) {
   const score = scoreLegs(legs);
-  return { hitRate: score.hitRate, netUnits: score.netUnits, roi: score.roi, brierModel: score.brierModel, wins: score.wins, losses: score.losses };
+  return {
+    hitRate: score.hitRate,
+    netUnits: score.netUnits,
+    roi: score.roi,
+    brierModel: score.brierModel,
+    wins: score.wins,
+    losses: score.losses,
+  };
 }
 
 function parlayRecord(parlays: WhatIfParlay[]) {

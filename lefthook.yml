@@ -1,0 +1,12 @@
+# Git hooks (Phase 4 of docs/plans/agent-friendly-repo-plan.md).
+# Installed by the `prepare` script on npm ci. Never use --no-verify.
+pre-commit:
+  jobs:
+    - name: biome
+      run: npx biome check --staged
+    - name: agents-guard
+      run: node --import ./test/setup/offline.mjs --import tsx --test --test-concurrency=1 test/agents-guard.test.ts
+pre-push:
+  jobs:
+    - name: check
+      run: npm run check

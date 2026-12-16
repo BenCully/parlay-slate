@@ -1,20 +1,22 @@
 import { mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { beginEvidenceCapture, takeEvidenceCapture, type EvidenceLine } from './evidence-sink.js';
 import { requireRunKeys, resetDecisionBreaker, selectDecisionModel } from '../decisions/judge.js';
 import { resetEvidenceCaches } from '../espn/runtime.js';
 import { oddsSource, setOddsFresh, setOddsReplay } from '../odds/cache.js';
 import { resetBookReads } from '../odds/direct.js';
 import { scrubError } from '../scripts/scrub.js';
 import { saveDecisionSnapshot, writeAtomic } from '../scripts/snapshot.js';
-import { buildBoard, type BuiltBoard } from '../slate/board.js';
-import { todayEastern } from '../slate/window.js';
-import { SPORTS, type LeagueDef, type Sport } from '../sports/index.js';
-import { resolveRiskPolicy, riskBlockOf, type GatePolicy } from '../shared/risk.js';
-import { assertRiskAllowed } from './risk-env.js';
+import { type GatePolicy, resolveRiskPolicy, riskBlockOf } from '../shared/risk.js';
 import type { SavedBoard, SavedLeague, SavedSlate, SavedSport } from '../shared/saved-slate.js';
+import { type BuiltBoard, buildBoard } from '../slate/board/index.js';
+import { todayEastern } from '../slate/window.js';
+import { type LeagueDef, SPORTS, type Sport } from '../sports/index.js';
 import type { RunContext, RunOutcome, RunScope, ValidatedRunOptions } from './context.js';
+import { deleteEnv, envIs, envRaw, setEnv } from './env.js';
+import { beginEvidenceCapture, type EvidenceLine, takeEvidenceCapture } from './evidence-sink.js';
+import { assertNetworkAllowed } from './network.js';
 import { configureRun, info, isCancelled, problem, resetRun, throwIfStopped } from './progress.js';
+import { assertRiskAllowed } from './risk-env.js';
 
 export type { RunContext, RunOutcome, ValidatedRunOptions } from './context.js';
 
@@ -45,15 +47,30 @@ function sportWanted(scope: RunScope, sport: Sport) {
   return sport.leagues.some((league) => wanted(scope, sport.label, league.label));
 }
 
-async function runLeague(league: LeagueDef, slateDay: string | undefined, includeProps: boolean, sport: string, policy: GatePolicy): Promise<{ league: SavedLeague; built: boolean }> {
+async function runLeague(
+  league: LeagueDef,
+  slateDay: string | undefined,
+  includeProps: boolean,
+  sport: string,
+  policy: GatePolicy,
+): Promise<{ league: SavedLeague; built: boolean }> {
   throwIfStopped();
   info(league.label, { stage: 'league', sport, league: league.label });
   try {
-    const board = await buildBoard(league.source, slateDay, { includeProps, league: league.label, policy });
+    const board = await buildBoard(league.source, slateDay, {
+      includeProps,
+      league: league.label,
+      policy,
+    });
     info(`${league.label} saved.`, { stage: 'league-saved', sport, league: league.label });
     return {
       built: true,
-      league: { label: league.label, short: league.short, games: gamesOf(board), props: board.props },
+      league: {
+        label: league.label,
+        short: league.short,
+        games: gamesOf(board),
+        props: board.props,
+      },
     };
   } catch (error) {
     if (isCancelled(error)) throw error;
@@ -73,7 +90,9 @@ async function runLeague(league: LeagueDef, slateDay: string | undefined, includ
 
 function latestOddsAt(sports: SavedSport[]) {
   let latest = '';
-  const boards = sports.flatMap((sport) => sport.leagues?.map((league) => league.games) ?? (sport.games ? [sport.games] : []));
+  const boards = sports.flatMap(
+    (sport) => sport.leagues?.map((league) => league.games) ?? (sport.games ? [sport.games] : []),
+  );
   for (const board of boards) {
     const stamp = board.oddsAt;
     if (!stamp || !Number.isFinite(Date.parse(stamp))) continue;
@@ -91,7 +110,15 @@ function openedBoard(sports: SavedSport[]) {
   return undefined;
 }
 
-function currentSlate(sports: SavedSport[], options: ValidatedRunOptions, runId: string, startedAt: string, status: SavedSlate['status'], source: string, policy: GatePolicy): SavedSlate {
+function currentSlate(
+  sports: SavedSport[],
+  options: ValidatedRunOptions,
+  runId: string,
+  startedAt: string,
+  status: SavedSlate['status'],
+  source: string,
+  policy: GatePolicy,
+): SavedSlate {
   const first = openedBoard(sports);
   const oddsAt = latestOddsAt(sports);
   return {
@@ -116,7 +143,7 @@ function currentSlate(sports: SavedSport[], options: ValidatedRunOptions, runId:
 
 /** Index the slate after the snapshot. A database failure must not fail the run. */
 export async function ingestBestEffort(paths: RunContext['paths']) {
-  if (process.env.PARLAY_REVIEW_DB === '0') return;
+  if (envIs('PARLAY_REVIEW_DB', '0')) return;
   const { ingestAfterSnapshot } = await import('../review/ingest.js');
   await ingestAfterSnapshot(paths);
 }
@@ -137,9 +164,9 @@ async function writeJson(path: string, value: unknown) {
  * Walk the sports and save the boards. Does not open a screen, set an exit code, or own the process lock.
  */
 export async function executeSlate(options: ValidatedRunOptions, context: RunContext): Promise<RunOutcome> {
-  const previousSource = process.env.ODDS_SOURCE;
+  const previousSource = envRaw('ODDS_SOURCE');
   const sourceSet = options.source !== '';
-  if (sourceSet) process.env.ODDS_SOURCE = options.source;
+  if (sourceSet) setEnv('ODDS_SOURCE', options.source);
   setOddsFresh(options.fresh);
   resetBookReads();
   if (options.oddsDay) setOddsReplay(options.oddsDay);
@@ -159,6 +186,12 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
   let failed = false;
   let source = options.source;
   assertRiskAllowed(options.risk);
+  // Offline fail-fast for every caller. The CLI asserts earlier, before the
+  // run lock; the web worker reaches only this point. An odds= replay reads
+  // saved prices only, so it is exempt, as is an already-cancelled run.
+  if (!options.oddsDay && !context.signal?.aborted) {
+    assertNetworkAllowed(options.model === 'tail-jev' ? 'autojev' : 'typesafe');
+  }
   const policy = resolveRiskPolicy(options.risk);
   const remember = async (status: SavedSlate['status'], sport?: string) => {
     if (!built) return;
@@ -177,7 +210,10 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
     // A cancelled run's partial save is not a checkpoint covering everything
     // built so far; give it its own stage so progress consumers do not mark
     // in-flight leagues saved.
-    info('Checkpoint saved.', { stage: status === 'cancelled' ? 'cancelled' : 'checkpoint', ...(sport ? { sport } : {}) });
+    info('Checkpoint saved.', {
+      stage: status === 'cancelled' ? 'cancelled' : 'checkpoint',
+      ...(sport ? { sport } : {}),
+    });
   };
   try {
     source = oddsSource();
@@ -190,7 +226,12 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
     resetEvidenceCaches();
     resetDecisionBreaker();
     // The replay freezes prices only; evidence is still read now (R03).
-    info(options.oddsDay ? `Decisions: ${chosen}. Odds-only replay of prices saved on ${options.oddsDay}; evidence is read now, not as of that day.` : `Decisions: ${chosen}.`, { stage: 'starting' });
+    info(
+      options.oddsDay
+        ? `Decisions: ${chosen}. Odds-only replay of prices saved on ${options.oddsDay}; evidence is read now, not as of that day.`
+        : `Decisions: ${chosen}.`,
+      { stage: 'starting' },
+    );
     const label = options.oddsDay ?? options.day ?? todayEastern();
     for (const sport of SPORTS) {
       throwIfStopped();
@@ -199,16 +240,28 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
         if (!wanted(options.scope, sport.label, sport.label)) continue;
         try {
           info(sport.label, { stage: 'league', sport: sport.label, league: sport.label });
-          const board = await buildBoard(sport.source, options.oddsDay ?? options.day, { includeProps: options.includeProps, league: sport.label, policy });
+          const board = await buildBoard(sport.source, options.oddsDay ?? options.day, {
+            includeProps: options.includeProps,
+            league: sport.label,
+            policy,
+          });
           built = true;
-          info(`${sport.label} saved.`, { stage: 'league-saved', sport: sport.label, league: sport.label });
+          info(`${sport.label} saved.`, {
+            stage: 'league-saved',
+            sport: sport.label,
+            league: sport.label,
+          });
           sports.push({ label: sport.label, games: gamesOf(board), props: board.props });
         } catch (error) {
           if (isCancelled(error)) throw error;
           failed = true;
           const safe = scrubError(error, 'This sport failed.');
           problems.push(safe);
-          problem(`${sport.label}: ${safe}`, { stage: 'league', sport: sport.label, league: sport.label });
+          problem(`${sport.label}: ${safe}`, {
+            stage: 'league',
+            sport: sport.label,
+            league: sport.label,
+          });
           sports.push({
             label: sport.label,
             games: { title: sport.label, groups: [], note: safe, availability: 'failed' },
@@ -221,7 +274,13 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
       const leagues: SavedLeague[] = [];
       for (const league of sport.leagues) {
         if (!wanted(options.scope, sport.label, league.label)) continue;
-        const result = await runLeague(league, options.oddsDay ?? options.day, options.includeProps, sport.label, policy);
+        const result = await runLeague(
+          league,
+          options.oddsDay ?? options.day,
+          options.includeProps,
+          sport.label,
+          policy,
+        );
         built = built || result.built;
         if (!result.built) {
           failed = true;
@@ -252,7 +311,12 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
     const message = 'The run was cancelled. Completed boards were kept.';
     if (built) await remember('cancelled');
     info(message, { stage: 'cancelled' });
-    return { status: 'cancelled', slate: built ? currentSlate(sports, options, context.runId, startedAt, 'cancelled', source, policy) : null, message, problems };
+    return {
+      status: 'cancelled',
+      slate: built ? currentSlate(sports, options, context.runId, startedAt, 'cancelled', source, policy) : null,
+      message,
+      problems,
+    };
   } finally {
     const evidence = takeEvidenceCapture();
     try {
@@ -265,8 +329,8 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
     setOddsFresh(false);
     setOddsReplay(null);
     if (sourceSet) {
-      if (previousSource === undefined) delete process.env.ODDS_SOURCE;
-      else process.env.ODDS_SOURCE = previousSource;
+      if (previousSource === undefined) deleteEnv('ODDS_SOURCE');
+      else setEnv('ODDS_SOURCE', previousSource);
     }
   }
 }

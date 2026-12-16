@@ -27,8 +27,10 @@ async function listen() {
 }
 
 async function session(base: string) {
-  const response = await fetch(`${base}/api/v1/bootstrap`, { headers: { host: new URL(base).host } });
-  const body = await response.json() as { csrfToken: string; playwright: string };
+  const response = await fetch(`${base}/api/v1/bootstrap`, {
+    headers: { host: new URL(base).host },
+  });
+  const body = (await response.json()) as { csrfToken: string; playwright: string };
   const cookie = (response.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
   return { token: body.csrfToken, cookie, playwright: body.playwright };
 }
@@ -47,7 +49,8 @@ function post(base: string, opened: { token: string; cookie: string }, path: str
   });
 }
 
-const LINK = 'Check this Hard Rock bet https://share.hardrock.bet/Pt0T/bet?deep_link_value=hardrock://betslip/8524803380690944416,1445395385322439065&utm_source=sms';
+const LINK =
+  'Check this Hard Rock bet https://share.hardrock.bet/Pt0T/bet?deep_link_value=hardrock://betslip/8524803380690944416,1445395385322439065&utm_source=sms';
 
 test('analyze keeps a leg the request marked excluded', async () => {
   const server = await listen();
@@ -59,9 +62,11 @@ test('analyze keeps a leg the request marked excluded', async () => {
   };
   try {
     const opened = await session(server.base);
-    const resolved = await post(server.base, opened, '/api/v1/parlay-intelligence/resolve', { text: LINK });
+    const resolved = await post(server.base, opened, '/api/v1/parlay-intelligence/resolve', {
+      text: LINK,
+    });
     assert.equal(resolved.status, 200);
-    const slip = await resolved.json() as { slipId: string; legs: { legId: string }[] };
+    const slip = (await resolved.json()) as { slipId: string; legs: { legId: string }[] };
     assert.equal(slip.legs.length, 2);
     const [kept, dropped] = slip.legs;
     const analyzed = await post(server.base, opened, '/api/v1/parlay-intelligence/analyze', {
@@ -73,13 +78,18 @@ test('analyze keeps a leg the request marked excluded', async () => {
       ],
     });
     assert.equal(analyzed.status, 200);
-    const analysis = await analyzed.json() as { legs: { legId: string }[] };
+    const analysis = (await analyzed.json()) as { legs: { legId: string }[] };
     assert.equal(analysis.legs.length, 1);
     assert.equal(analysis.legs[0]?.legId, kept!.legId);
-    const saved = await original(`${server.base}/api/v1/parlay-intelligence/${slip.slipId}`, { headers: { host: new URL(server.base).host } });
-    const record = await saved.json() as { slip: { legs: { legId: string }[] } };
+    const saved = await original(`${server.base}/api/v1/parlay-intelligence/${slip.slipId}`, {
+      headers: { host: new URL(server.base).host },
+    });
+    const record = (await saved.json()) as { slip: { legs: { legId: string }[] } };
     assert.equal(record.slip.legs.length, 2);
-    assert.equal(record.slip.legs.some((leg) => leg.legId === dropped!.legId), true);
+    assert.equal(
+      record.slip.legs.some((leg) => leg.legId === dropped!.legId),
+      true,
+    );
   } finally {
     globalThis.fetch = original;
     await server.close();
@@ -99,29 +109,56 @@ test('resolve previews a slip without a model call, then analyze stores it', asy
   try {
     const opened = await session(server.base);
     assert.equal(opened.playwright === 'present' || opened.playwright === 'missing', true);
-    const denied = await post(server.base, opened, '/api/v1/parlay-intelligence/resolve', { text: LINK }, 'https://evil.example');
+    const denied = await post(
+      server.base,
+      opened,
+      '/api/v1/parlay-intelligence/resolve',
+      { text: LINK },
+      'https://evil.example',
+    );
     assert.equal(denied.status, 403);
     for (const text of ['http://127.0.0.1/slip-link', 'https://evil.example/not-a-book']) {
-      const rejected = await post(server.base, opened, '/api/v1/parlay-intelligence/resolve', { text });
+      const rejected = await post(server.base, opened, '/api/v1/parlay-intelligence/resolve', {
+        text,
+      });
       assert.equal(rejected.status, 400);
     }
-    const resolved = await post(server.base, opened, '/api/v1/parlay-intelligence/resolve', { text: LINK });
+    const resolved = await post(server.base, opened, '/api/v1/parlay-intelligence/resolve', {
+      text: LINK,
+    });
     assert.equal(resolved.status, 200);
-    const slip = await resolved.json() as { slipId: string; legs: { selectionLabel: string }[]; sourceUrl: string };
+    const slip = (await resolved.json()) as {
+      slipId: string;
+      legs: { selectionLabel: string }[];
+      sourceUrl: string;
+    };
     assert.equal(calls.length, 0);
     assert.equal(slip.legs.length, 2);
-    assert.equal(slip.legs.some((leg) => leg.selectionLabel.includes('New Jersey Devils')), true);
+    assert.equal(
+      slip.legs.some((leg) => leg.selectionLabel.includes('New Jersey Devils')),
+      true,
+    );
     assert.equal(slip.sourceUrl.includes('utm_source'), false);
-    const analyzed = await post(server.base, opened, '/api/v1/parlay-intelligence/analyze', { slipId: slip.slipId, model: 'jev' });
+    const analyzed = await post(server.base, opened, '/api/v1/parlay-intelligence/analyze', {
+      slipId: slip.slipId,
+      model: 'jev',
+    });
     assert.equal(analyzed.status, 200);
-    const analysis = await analyzed.json() as { legs: { grade: string; headline: string }[] };
-    assert.equal(analysis.legs.some((leg) => leg.grade === 'lean' || leg.grade === 'pass'), true);
+    const analysis = (await analyzed.json()) as { legs: { grade: string; headline: string }[] };
+    assert.equal(
+      analysis.legs.some((leg) => leg.grade === 'lean' || leg.grade === 'pass'),
+      true,
+    );
     assert.equal(calls.length, 0);
-    const saved = await original(`${server.base}/api/v1/parlay-intelligence/${slip.slipId}`, { headers: { host: new URL(server.base).host } });
-    const record = await saved.json() as { analysis: { model: string } };
+    const saved = await original(`${server.base}/api/v1/parlay-intelligence/${slip.slipId}`, {
+      headers: { host: new URL(server.base).host },
+    });
+    const record = (await saved.json()) as { analysis: { model: string } };
     assert.equal(record.analysis.model, 'jev');
-    const list = await original(`${server.base}/api/v1/parlay-intelligence`, { headers: { host: new URL(server.base).host } });
-    const rows = await list.json() as { slips: { slipId: string }[] };
+    const list = await original(`${server.base}/api/v1/parlay-intelligence`, {
+      headers: { host: new URL(server.base).host },
+    });
+    const rows = (await list.json()) as { slips: { slipId: string }[] };
     assert.equal(rows.slips[0]?.slipId, slip.slipId);
     const removed = await fetch(`${server.base}/api/v1/parlay-intelligence/${slip.slipId}`, {
       method: 'DELETE',
@@ -135,9 +172,14 @@ test('resolve previews a slip without a model call, then analyze stores it', asy
       body: '{}',
     });
     assert.equal(removed.status, 204);
-    const after = await original(`${server.base}/api/v1/parlay-intelligence`, { headers: { host: new URL(server.base).host } });
-    const left = await after.json() as { slips: { slipId: string }[] };
-    assert.equal(left.slips.some((item) => item.slipId === slip.slipId), false);
+    const after = await original(`${server.base}/api/v1/parlay-intelligence`, {
+      headers: { host: new URL(server.base).host },
+    });
+    const left = (await after.json()) as { slips: { slipId: string }[] };
+    assert.equal(
+      left.slips.some((item) => item.slipId === slip.slipId),
+      false,
+    );
   } finally {
     globalThis.fetch = original;
     await server.close();

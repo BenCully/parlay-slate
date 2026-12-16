@@ -56,7 +56,7 @@ export function revisionOf(db: ReviewDb) {
   return row ? Number(row.value) : 0;
 }
 
-export function bumpRevision(db: ReviewDb) {
+function bumpRevision(db: ReviewDb) {
   const current = revisionOf(db);
   db.run(
     `INSERT INTO analytics_meta (key, value) VALUES ('revision', ?)
@@ -93,7 +93,9 @@ export function refreshLegFacts(db: ReviewDb, legIds: string[]) {
 
 export function refreshParlayFacts(db: ReviewDb, parlayIds: string[]) {
   if (!parlayIds.length) return;
-  db.run('DELETE FROM analytics_parlay_facts WHERE parlay_id IN (SELECT value FROM json_each(?))', [JSON.stringify(parlayIds)]);
+  db.run('DELETE FROM analytics_parlay_facts WHERE parlay_id IN (SELECT value FROM json_each(?))', [
+    JSON.stringify(parlayIds),
+  ]);
   const rows = db.all<ParlaySource>(
     `SELECT p.parlay_id, p.run_id, p.sport, p.league, p.leg_count, r.model, r.risk_level, r.policy_version,
             (SELECT l.prompt_version FROM parlay_legs pl JOIN predicted_legs l ON l.leg_id = pl.leg_id
@@ -108,7 +110,7 @@ export function refreshParlayFacts(db: ReviewDb, parlayIds: string[]) {
   for (const row of rows) insertParlay(db, row);
 }
 
-export function refreshDaily(db: ReviewDb, days: string[], sportIds: string[]) {
+function refreshDaily(db: ReviewDb, days: string[], sportIds: string[]) {
   const cleanDays = [...new Set(days.filter(Boolean))];
   const cleanSports = [...new Set(sportIds.filter(Boolean))];
   if (!cleanDays.length || !cleanSports.length) return;
@@ -151,8 +153,12 @@ export function refreshRun(db: ReviewDb, runId: string) {
      WHERE run_id = ? AND leg_id NOT IN (SELECT leg_id FROM predicted_legs WHERE run_id = ? AND removed_at IS NULL)`,
     [runId, runId],
   );
-  const legIds = db.all<{ leg_id: string }>('SELECT leg_id FROM predicted_legs WHERE run_id = ? AND removed_at IS NULL', [runId]).map((row) => row.leg_id);
-  const parlayIds = db.all<{ parlay_id: string }>('SELECT parlay_id FROM predicted_parlays WHERE run_id = ?', [runId]).map((row) => row.parlay_id);
+  const legIds = db
+    .all<{ leg_id: string }>('SELECT leg_id FROM predicted_legs WHERE run_id = ? AND removed_at IS NULL', [runId])
+    .map((row) => row.leg_id);
+  const parlayIds = db
+    .all<{ parlay_id: string }>('SELECT parlay_id FROM predicted_parlays WHERE run_id = ?', [runId])
+    .map((row) => row.parlay_id);
   refreshLegFacts(db, legIds);
   refreshParlayFacts(db, parlayIds);
   const after = db.all<{ kickoff_day: string; sport_id: string }>(
@@ -167,14 +173,22 @@ export function refreshRun(db: ReviewDb, runId: string) {
 
 export function rebuildAll(db: ReviewDb) {
   const legIds = db.all<{ leg_id: string }>('SELECT leg_id FROM predicted_legs').map((row) => row.leg_id);
-  const parlayIds = db.all<{ parlay_id: string }>('SELECT parlay_id FROM predicted_parlays').map((row) => row.parlay_id);
+  const parlayIds = db
+    .all<{ parlay_id: string }>('SELECT parlay_id FROM predicted_parlays')
+    .map((row) => row.parlay_id);
   db.exec('DELETE FROM analytics_leg_facts');
   db.exec('DELETE FROM analytics_parlay_facts');
   db.exec('DELETE FROM analytics_daily');
   refreshLegFacts(db, legIds);
   refreshParlayFacts(db, parlayIds);
-  const slices = db.all<{ kickoff_day: string; sport_id: string }>('SELECT DISTINCT kickoff_day, sport_id FROM analytics_leg_facts');
-  refreshDaily(db, slices.map((row) => row.kickoff_day), slices.map((row) => row.sport_id));
+  const slices = db.all<{ kickoff_day: string; sport_id: string }>(
+    'SELECT DISTINCT kickoff_day, sport_id FROM analytics_leg_facts',
+  );
+  refreshDaily(
+    db,
+    slices.map((row) => row.kickoff_day),
+    slices.map((row) => row.sport_id),
+  );
   bumpRevision(db);
 }
 
@@ -249,17 +263,26 @@ function insertParlay(db: ReviewDb, row: ParlaySource) {
      WHERE pl.parlay_id = ?`,
     [row.parlay_id],
   );
-  const sportIds = [...new Set(members.flatMap((member) => {
-    const id = member.sport ? sportIdForLabel(member.sport) : null;
-    return id ? [id] : [];
-  }))];
+  const sportIds = [
+    ...new Set(
+      members.flatMap((member) => {
+        const id = member.sport ? sportIdForLabel(member.sport) : null;
+        return id ? [id] : [];
+      }),
+    ),
+  ];
   const fallback = sportIdForLabel(row.sport);
   const ids: AnalyticsSportId[] = sportIds.length ? sportIds : fallback ? [fallback] : [];
   const scope = ids.length === 1 ? `single:${ids[0]}` : 'cross';
   const sportId = ids.length === 1 ? ids[0]! : null;
-  const leagues = [...new Set(members.map((member) => member.league).filter((league): league is string => Boolean(league)))];
+  const leagues = [
+    ...new Set(members.map((member) => member.league).filter((league): league is string => Boolean(league))),
+  ];
   const league = leagues.length === 1 ? leagues[0]! : null;
-  const days = members.map((member) => (member.kickoff ? easternDay(member.kickoff) : '')).filter(Boolean).sort();
+  const days = members
+    .map((member) => (member.kickoff ? easternDay(member.kickoff) : ''))
+    .filter(Boolean)
+    .sort();
   const kickoffDay = days[0] || '1970-01-01';
   const params: Record<string, SqlValue> = {
     parlay_id: row.parlay_id,

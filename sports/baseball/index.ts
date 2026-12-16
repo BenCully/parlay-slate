@@ -1,8 +1,8 @@
-import { createEvidence, BASEBALL_EVIDENCE, nameKey } from '../../espn/evidence.js';
+import { BASEBALL_EVIDENCE, createEvidence, nameKey } from '../../espn/evidence.js';
 import { createPlayers } from '../../espn/players.js';
 import type { PropProfile } from '../../props/board.js';
-import type { LeagueDef, Sport } from '../types.js';
 import { upcomingWindow } from '../../slate/window.js';
+import type { LeagueDef, Sport } from '../types.js';
 
 const BASE = 'https://site.api.espn.com/apis/site/v2/sports/baseball/mlb';
 const SCOREBOARD = `${BASE}/scoreboard`;
@@ -50,11 +50,21 @@ const profile: PropProfile = {
     { market: 'pitcher_strikeouts', label: 'Strikeouts', phrase: 'strikeouts', stat: 'strikeouts' },
   ],
   extra: [
-    { market: 'batter_total_bases', label: 'Total bases', phrase: 'total bases', stat: 'totalBases' },
+    {
+      market: 'batter_total_bases',
+      label: 'Total bases',
+      phrase: 'total bases',
+      stat: 'totalBases',
+    },
     { market: 'batter_stolen_bases', label: 'Steals', phrase: 'stolen bases', stat: 'stolenBases' },
   ],
   title: 'Player props for every team still to play. The last row on each team is a likely extra stat.',
-  note: 'Each team has hits, home runs, RBIs, and pitcher strikeouts. The last row is total bases or stolen bases, chosen from the short prices and kept on a player already in that team block. It skips a tiny under such as a bench player staying under 0.5 stolen bases. Verify reads that player’s ESPN game log. A slip is filled in only when the log supports the side. These rows are not parlay legs.',
+  note:
+    'Each team has hits, home runs, RBIs, and pitcher strikeouts. The last row is total bases ' +
+    'or stolen bases, chosen from the short prices and kept on a player already in that team ' +
+    'block. It skips a tiny under such as a bench player staying under 0.5 stolen bases. ' +
+    'Verify reads that player’s ESPN game log. A slip is filled in only when the log supports ' +
+    'the side. These rows are not parlay legs.',
   logLabel: 'MLB',
   allowOneSide: true,
   teamShort: evidence.teamShort,
@@ -66,7 +76,7 @@ const profile: PropProfile = {
   featureExtra,
 };
 
-export const mlbLeague: LeagueDef = {
+const mlbLeague: LeagueDef = {
   label: 'MLB',
   short: 'MLB',
   source: {

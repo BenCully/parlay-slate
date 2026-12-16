@@ -37,5 +37,4 @@ export type LeagueDef = {
 
 /** A parent tab. board is one Games and Props pair. leagues is a row of those pairs. */
 export type Sport =
-  | { label: string; kind: 'board'; source: BoardSource }
-  | { label: string; kind: 'leagues'; leagues: LeagueDef[] };
+  { label: string; kind: 'board'; source: BoardSource } | { label: string; kind: 'leagues'; leagues: LeagueDef[] };

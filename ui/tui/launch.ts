@@ -59,7 +59,14 @@ export async function launchTui(input: { splash: boolean; prefill: string[] }) {
     const result = await perform(outcome.state);
     process.exitCode = undefined;
     if (result.interrupt) process.exit(130);
-    state = { ...outcome.state, message: result.message, picker: false, confirm: false, list: false, scroll: 0 };
+    state = {
+      ...outcome.state,
+      message: result.message,
+      picker: false,
+      confirm: false,
+      list: false,
+      scroll: 0,
+    };
     if (result.ok && persistsForm(state)) await saveTuiSettings(settingsFromForm(state));
   }
 }

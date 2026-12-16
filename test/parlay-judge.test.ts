@@ -2,7 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { resetDecisionBreaker, selectDecisionModel, verify } from '../decisions/judge.js';
 import { factsText, judgeState, type LegFacts } from '../intelligence/evidence.js';
-import { judgeLeg, judgePair, judgementFrom, legQuestions, type JudgeAnswer, type JudgeClient } from '../intelligence/judge.js';
+import {
+  judgeLeg,
+  judgePair,
+  judgementFrom,
+  legQuestions,
+  type JudgeAnswer,
+  type JudgeClient,
+} from '../intelligence/judge.js';
 import { explainLeg } from '../intelligence/reasoning.js';
 import type { ResolvedLegDto } from '../shared/contracts.js';
 
@@ -28,22 +35,53 @@ function answer(choice: string, confidence: number, factor = 'helps_pick'): Judg
   const other = (1 - confidence) / 2;
   return {
     answers: {
-      verdict: { type: 'choice', choice, confidence, probabilities: { supported: choice === 'supported' ? confidence : other, contradicted: choice === 'contradicted' ? confidence : other, unsupported: choice === 'unsupported' ? confidence : other } },
-      strength: { type: 'score', score: 3, probabilities: { 0: 0.02, 1: 0.04, 2: 0.1, 3: 0.7, 4: 0.14 } },
-      formFactor: { type: 'choice', choice: factor, probabilities: { helps_pick: factor === 'helps_pick' ? 0.8 : 0.1, neutral: 0.1, hurts_pick: factor === 'hurts_pick' ? 0.8 : 0.1 } },
-      matchupFactor: { type: 'choice', choice: factor, probabilities: { helps_pick: 0.7, neutral: 0.2, hurts_pick: 0.1 } },
-      availabilityFactor: { type: 'choice', choice: 'neutral', probabilities: { helps_pick: 0.2, neutral: 0.6, hurts_pick: 0.2 } },
+      verdict: {
+        type: 'choice',
+        choice,
+        confidence,
+        probabilities: {
+          supported: choice === 'supported' ? confidence : other,
+          contradicted: choice === 'contradicted' ? confidence : other,
+          unsupported: choice === 'unsupported' ? confidence : other,
+        },
+      },
+      strength: {
+        type: 'score',
+        score: 3,
+        probabilities: { 0: 0.02, 1: 0.04, 2: 0.1, 3: 0.7, 4: 0.14 },
+      },
+      formFactor: {
+        type: 'choice',
+        choice: factor,
+        probabilities: {
+          helps_pick: factor === 'helps_pick' ? 0.8 : 0.1,
+          neutral: 0.1,
+          hurts_pick: factor === 'hurts_pick' ? 0.8 : 0.1,
+        },
+      },
+      matchupFactor: {
+        type: 'choice',
+        choice: factor,
+        probabilities: { helps_pick: 0.7, neutral: 0.2, hurts_pick: 0.1 },
+      },
+      availabilityFactor: {
+        type: 'choice',
+        choice: 'neutral',
+        probabilities: { helps_pick: 0.2, neutral: 0.6, hurts_pick: 0.2 },
+      },
     },
     usage: { input_tokens: 20, output_tokens: 8 },
   };
 }
 
 function client(response: JudgeAnswer): JudgeClient {
-  return { ask: async (state) => {
-    assert.equal(state.factualEvidence.includes(state.claim), false);
-    assert.equal(state.factualEvidence.includes('very likely'), false);
-    return response;
-  } };
+  return {
+    ask: async (state) => {
+      assert.equal(state.factualEvidence.includes(state.claim), false);
+      assert.equal(state.factualEvidence.includes('very likely'), false);
+      return response;
+    },
+  };
 }
 
 const leg = {
@@ -91,32 +129,58 @@ test('supported at 0.80 is a take and a lower support is a lean', async () => {
   assert.equal(take.grade, 'take');
   const lean = await judgeLeg('Kansas City Chiefs covers -3.5', facts, 'spread', client(answer('supported', 0.72)));
   assert.equal(lean.grade, 'lean');
-  const pass = await judgeLeg('Kansas City Chiefs covers -3.5', facts, 'spread', client(answer('unsupported', 0.6, 'neutral')));
+  const pass = await judgeLeg(
+    'Kansas City Chiefs covers -3.5',
+    facts,
+    'spread',
+    client(answer('unsupported', 0.6, 'neutral')),
+  );
   assert.equal(pass.grade, 'pass');
   const fade = judgementFrom(answer('contradicted', 0.88, 'hurts_pick'));
   assert.equal(fade.grade, 'fade');
   const card = explainLeg(leg, facts, fade);
   assert.match(card.headline, /Risky leg/);
-  assert.equal(card.bullets.some((bullet) => bullet.label === 'Recent form'), true);
+  assert.equal(
+    card.bullets.some((bullet) => bullet.label === 'Recent form'),
+    true,
+  );
 });
 
 test('an unsupported sport does not call Jev', async () => {
   let called = false;
-  const result = await judgeLeg('Player wins', { ...facts, covered: false }, 'other', { ask: async () => { called = true; return answer('supported', 0.9); } });
+  const result = await judgeLeg('Player wins', { ...facts, covered: false }, 'other', {
+    ask: async () => {
+      called = true;
+      return answer('supported', 0.9);
+    },
+  });
   assert.equal(called, false);
   assert.equal(result.grade, 'no-call');
 });
 
 test('a same-game pair can be marked conflicting', async () => {
   const relation = await judgePair('Over 46.5', 'Under 1.5 passing touchdowns', {
-    ask: async () => ({ answers: { pairRelation: { choice: 'conflicting_legs', probabilities: { conflicting_legs: 0.8, independent: 0.1, correlated_boost: 0.1 } } } }),
+    ask: async () => ({
+      answers: {
+        pairRelation: {
+          choice: 'conflicting_legs',
+          probabilities: { conflicting_legs: 0.8, independent: 0.1, correlated_boost: 0.1 },
+        },
+      },
+    }),
   });
   assert.equal(relation, 'conflicting_legs');
 });
 
-const verifyClaim = { claims: [{ id: 'c1', claim: 'Chiefs win.', evidence: 'Chiefs are 9-2.' }], minConfidence: 0.8 };
+const verifyClaim = {
+  claims: [{ id: 'c1', claim: 'Chiefs win.', evidence: 'Chiefs are 9-2.' }],
+  minConfidence: 0.8,
+};
 
-function jevChoiceClient(confidence: number, probabilities: { supported: number; contradicted: number; unsupported: number }) {
+function jevChoiceClient(
+  confidence: number,
+  probabilities: { supported: number; contradicted: number; unsupported: number },
+) {
   return {
     systemOne: async () => ({
       model: 'jev-test',

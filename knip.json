@@ -1,0 +1,12 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "scripts/*.ts",
+    "server/index.ts",
+    "server/worker.ts",
+    "web/src/main.tsx",
+    "test/**/*.test.ts",
+    "web/src/**/*.test.{ts,tsx}",
+    "web/e2e/**/*.spec.ts"
+  ]
+}

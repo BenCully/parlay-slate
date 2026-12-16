@@ -44,7 +44,10 @@ export function fadeRise(el: Element, resolved: ResolvedMotion, delayMs = 0, pau
     });
   }
   return el.animate(
-    [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'translateY(0)' }],
+    [
+      { opacity: 0, transform: 'translateY(8px)' },
+      { opacity: 1, transform: 'translateY(0)' },
+    ],
     { duration: MOTION.enter, delay: delayMs, easing: EASE_OUT, fill: 'backwards' },
   );
 }

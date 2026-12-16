@@ -154,13 +154,26 @@ const analysis = {
   summary: { ...summary, overallHeadline: 'Mixed bag — one leg is weak.' },
   legs: slip.legs.map((leg, index) => ({
     ...leg,
-    grade: index === 0 ? 'take' as const : 'fade' as const,
+    grade: index === 0 ? ('take' as const) : ('fade' as const),
     gradeLabel: index === 0 ? 'Good pick' : 'Fade',
-    headline: index === 0 ? 'Good pick — Kansas City is 9-2 with a +8.4 recent margin.' : 'Risky leg — Milwaukee recent form cuts against Chicago.',
-    bullets: [{ tone: index === 0 ? 'positive' as const : 'negative' as const, label: 'Recent form', text: index === 0 ? '9-2, +8.4 margin.' : '1-4 in the last 5.' }],
-    verdict: index === 0 ? 'supported' as const : 'contradicted' as const,
+    headline:
+      index === 0
+        ? 'Good pick — Kansas City is 9-2 with a +8.4 recent margin.'
+        : 'Risky leg — Milwaukee recent form cuts against Chicago.',
+    bullets: [
+      {
+        tone: index === 0 ? ('positive' as const) : ('negative' as const),
+        label: 'Recent form',
+        text: index === 0 ? '9-2, +8.4 margin.' : '1-4 in the last 5.',
+      },
+    ],
+    verdict: index === 0 ? ('supported' as const) : ('contradicted' as const),
     confidence: index === 0 ? 0.91 : 0.86,
-    probabilities: { supported: index === 0 ? 0.91 : 0.07, contradicted: index === 0 ? 0.04 : 0.86, unsupported: 0.05 },
+    probabilities: {
+      supported: index === 0 ? 0.91 : 0.07,
+      contradicted: index === 0 ? 0.04 : 0.86,
+      unsupported: 0.05,
+    },
     evidenceStrength: 'strong' as const,
     rawEvidenceBrief: 'Stored brief.',
   })),
@@ -203,7 +216,9 @@ describe('Parlay intelligence', () => {
     expect(await screen.findByRole('heading', { name: 'Parlay intelligence' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Paste' }));
     expect(readText).toHaveBeenCalled();
-    expect((screen.getByLabelText('Share link') as HTMLTextAreaElement).value).toBe('https://sportsbook.fanduel.com/addToBetslip?marketId=1');
+    expect((screen.getByLabelText('Share link') as HTMLTextAreaElement).value).toBe(
+      'https://sportsbook.fanduel.com/addToBetslip?marketId=1',
+    );
   });
 
   it('shows the extracted lines before analysis and recomputes when a leg is unchecked', async () => {
@@ -219,7 +234,10 @@ describe('Parlay intelligence', () => {
     }));
     renderPage();
     expect(await screen.findByRole('heading', { name: 'Parlay intelligence' })).toBeTruthy();
-    await user.type(screen.getByLabelText('Share link'), 'https://share.hardrock.bet/Pt0T/bet?deep_link_value=hardrock://betslip/1');
+    await user.type(
+      screen.getByLabelText('Share link'),
+      'https://share.hardrock.bet/Pt0T/bet?deep_link_value=hardrock://betslip/1',
+    );
     expect(screen.getByText('Hard Rock Bet', { selector: 'span' }).getAttribute('data-detected')).toBe('true');
     await user.click(screen.getByRole('button', { name: 'Load slip' }));
     expect((await screen.findAllByText(/Kansas City Chiefs/)).length).toBeGreaterThan(0);
@@ -237,7 +255,10 @@ describe('Parlay intelligence', () => {
     expect(screen.getByRole('checkbox', { name: /Leg 2/ })).toBeTruthy();
     expect((screen.getByRole('checkbox', { name: /Leg 2/ }) as HTMLInputElement).checked).toBe(false);
     expect(api.analyzeParlaySlip).toHaveBeenCalledTimes(1);
-    const posted = api.analyzeParlaySlip.mock.calls[0]?.[0] as { slipId: string; legs: { legId: string; included: boolean }[] };
+    const posted = api.analyzeParlaySlip.mock.calls[0]?.[0] as {
+      slipId: string;
+      legs: { legId: string; included: boolean }[];
+    };
     expect(posted.slipId).toBe(slip.slipId);
     expect(posted.legs.find((edit) => edit.legId === 'leg_aaaaaaaa')?.included).toBe(true);
     expect(posted.legs.find((edit) => edit.legId === 'leg_bbbbbbbb')?.included).toBe(false);
@@ -274,7 +295,9 @@ describe('Parlay intelligence', () => {
     await user.type(side, 'Milwaukee Bucks');
     await user.click(screen.getByRole('button', { name: 'Analyze parlay' }));
     expect(await screen.findByText(/Good pick —/)).toBeTruthy();
-    const posted = api.analyzeParlaySlip.mock.calls[0]?.[0] as { legs: { legId: string; team: string | null; side: string | null }[] };
+    const posted = api.analyzeParlaySlip.mock.calls[0]?.[0] as {
+      legs: { legId: string; team: string | null; side: string | null }[];
+    };
     const second = posted.legs.find((edit) => edit.legId === 'leg_bbbbbbbb');
     expect(second?.side).toBe('Milwaukee Bucks');
     expect(second?.team).toBe('Milwaukee Bucks');
@@ -294,7 +317,7 @@ describe('Parlay intelligence', () => {
     expect(line.value).toBe('');
     await user.type(line, '-3.5');
     expect(line.value).toBe('-3.5');
-    expect((screen.getAllByText(/spread -3\.5/).length)).toBeGreaterThan(0);
+    expect(screen.getAllByText(/spread -3\.5/).length).toBeGreaterThan(0);
   });
 
   it('clears the editor when another slip id is opened before that slip loads', async () => {
@@ -322,20 +345,35 @@ describe('Parlay intelligence', () => {
       ...slip,
       legs: [],
       notice: '0 of 4 selections came back from Hard Rock Bet.',
-      summary: { ...summary, legCount: 0, activeLegCount: 0, fairCombinedWinProb: null, overallHeadline: 'The link did not include a readable line.' },
+      summary: {
+        ...summary,
+        legCount: 0,
+        activeLegCount: 0,
+        fairCombinedWinProb: null,
+        overallHeadline: 'The link did not include a readable line.',
+      },
     });
     api.getParlaySlip.mockResolvedValue({
       slip: {
         ...slip,
         legs: [],
         notice: '0 of 4 selections came back from Hard Rock Bet.',
-        summary: { ...summary, legCount: 0, activeLegCount: 0, fairCombinedWinProb: null, overallHeadline: 'The link did not include a readable line.' },
+        summary: {
+          ...summary,
+          legCount: 0,
+          activeLegCount: 0,
+          fairCombinedWinProb: null,
+          overallHeadline: 'The link did not include a readable line.',
+        },
       },
       analysis: null,
     });
     const user = userEvent.setup();
     renderPage();
-    await user.type(screen.getByLabelText('Share link'), 'https://share.hardrock.bet/Pt0T/bet?deep_link_value=hardrock://betslip/1');
+    await user.type(
+      screen.getByLabelText('Share link'),
+      'https://share.hardrock.bet/Pt0T/bet?deep_link_value=hardrock://betslip/1',
+    );
     await user.click(screen.getByRole('button', { name: 'Load slip' }));
     expect(await screen.findByText('0 of 4 selections came back from Hard Rock Bet.')).toBeTruthy();
     expect(screen.queryByText(/4-leg parlay/)).toBeNull();
@@ -388,17 +426,52 @@ describe('Parlay intelligence', () => {
     api.bootstrap.mockResolvedValue(caps);
     api.listParlaySlips.mockResolvedValue({
       slips: [
-        { slipId: slip.slipId, book: 'hardrock', bookLabel: 'Hard Rock Bet', legCount: 1, pricedCount: 1, createdAt: slip.createdAt, updatedAt: slip.updatedAt, analyzed: false, headline: 'One priced leg.' },
-        { slipId: 'slip_fedcba9876543210', book: 'draftkings', bookLabel: 'DraftKings', legCount: 4, pricedCount: 4, createdAt: '2026-12-01T22:00:00.000Z', updatedAt: '2026-12-01T22:00:00.000Z', analyzed: true, headline: 'Four legs analyzed.' },
-        { slipId: 'slip_0011223344556677', book: 'fanduel', bookLabel: 'FanDuel', legCount: 0, pricedCount: 0, createdAt: '2026-12-01T22:05:00.000Z', updatedAt: '2026-12-01T22:05:00.000Z', analyzed: false, headline: '0 of 2 selections came back from FanDuel.' },
+        {
+          slipId: slip.slipId,
+          book: 'hardrock',
+          bookLabel: 'Hard Rock Bet',
+          legCount: 1,
+          pricedCount: 1,
+          createdAt: slip.createdAt,
+          updatedAt: slip.updatedAt,
+          analyzed: false,
+          headline: 'One priced leg.',
+        },
+        {
+          slipId: 'slip_fedcba9876543210',
+          book: 'draftkings',
+          bookLabel: 'DraftKings',
+          legCount: 4,
+          pricedCount: 4,
+          createdAt: '2026-12-01T22:00:00.000Z',
+          updatedAt: '2026-12-01T22:00:00.000Z',
+          analyzed: true,
+          headline: 'Four legs analyzed.',
+        },
+        {
+          slipId: 'slip_0011223344556677',
+          book: 'fanduel',
+          bookLabel: 'FanDuel',
+          legCount: 0,
+          pricedCount: 0,
+          createdAt: '2026-12-01T22:05:00.000Z',
+          updatedAt: '2026-12-01T22:05:00.000Z',
+          analyzed: false,
+          headline: '0 of 2 selections came back from FanDuel.',
+        },
       ],
     });
     api.resolveParlayLink.mockResolvedValueOnce(slip);
-    api.resolveParlayLink.mockRejectedValueOnce(new Error('Paste a DraftKings, Hard Rock Bet, BetMGM, or FanDuel link.'));
+    api.resolveParlayLink.mockRejectedValueOnce(
+      new Error('Paste a DraftKings, Hard Rock Bet, BetMGM, or FanDuel link.'),
+    );
     api.getParlaySlip.mockResolvedValue({ slip, analysis: null });
     const user = userEvent.setup();
     renderPage();
-    await user.type(screen.getByLabelText('Share link'), 'https://share.hardrock.bet/Pt0T/bet?deep_link_value=hardrock://betslip/1');
+    await user.type(
+      screen.getByLabelText('Share link'),
+      'https://share.hardrock.bet/Pt0T/bet?deep_link_value=hardrock://betslip/1',
+    );
     await user.click(screen.getByRole('button', { name: 'Load slip' }));
     expect(await screen.findByText(/spread -3\.5/)).toBeTruthy();
     expect(screen.getByText(/1 leg/)).toBeTruthy();
@@ -430,7 +503,17 @@ describe('Parlay intelligence', () => {
     api.bootstrap.mockResolvedValue(caps);
     api.listParlaySlips.mockResolvedValue({
       slips: [
-        { slipId: slip.slipId, book: 'hardrock', bookLabel: 'Hard Rock Bet', legCount: 1, pricedCount: 1, createdAt: slip.createdAt, updatedAt: slip.updatedAt, analyzed: false, headline: 'One priced leg.' },
+        {
+          slipId: slip.slipId,
+          book: 'hardrock',
+          bookLabel: 'Hard Rock Bet',
+          legCount: 1,
+          pricedCount: 1,
+          createdAt: slip.createdAt,
+          updatedAt: slip.updatedAt,
+          analyzed: false,
+          headline: 'One priced leg.',
+        },
       ],
     });
     api.getParlaySlip.mockResolvedValue({ slip, analysis: null });
@@ -451,7 +534,9 @@ describe('Parlay intelligence', () => {
     api.getParlaySlip.mockRejectedValue(Object.assign(new Error('missing'), { code: 'SLIP_NOT_FOUND', status: 404 }));
     renderPage(`/parlay-intelligence/${slip.slipId}`);
     expect(await screen.findByText(/This slip was deleted/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Back to Parlay intelligence' }).getAttribute('href')).toBe('/parlay-intelligence');
+    expect(screen.getByRole('link', { name: 'Back to Parlay intelligence' }).getAttribute('href')).toBe(
+      '/parlay-intelligence',
+    );
     expect(screen.queryByText('That saved slip could not be opened.')).toBeNull();
   });
 
@@ -460,9 +545,39 @@ describe('Parlay intelligence', () => {
     api.bootstrap.mockResolvedValue(caps);
     api.listParlaySlips.mockResolvedValue({
       slips: [
-        { slipId: slip.slipId, book: 'hardrock', bookLabel: 'Hard Rock Bet', legCount: 1, pricedCount: 1, createdAt: slip.createdAt, updatedAt: slip.updatedAt, analyzed: false, headline: 'One priced leg.' },
-        { slipId: 'slip_1111111111111111', book: 'draftkings', bookLabel: 'DraftKings', legCount: 0, pricedCount: 0, createdAt: '2026-12-01T22:00:00.000Z', updatedAt: '2026-12-01T22:00:00.000Z', analyzed: false, headline: 'The DraftKings link was seen and the slip was not read.' },
-        { slipId: 'slip_2222222222222222', book: 'fanduel', bookLabel: 'FanDuel', legCount: 0, pricedCount: 0, createdAt: '2026-12-01T21:00:00.000Z', updatedAt: '2026-12-01T21:00:00.000Z', analyzed: false, headline: 'The FanDuel link was seen and the slip was not read.' },
+        {
+          slipId: slip.slipId,
+          book: 'hardrock',
+          bookLabel: 'Hard Rock Bet',
+          legCount: 1,
+          pricedCount: 1,
+          createdAt: slip.createdAt,
+          updatedAt: slip.updatedAt,
+          analyzed: false,
+          headline: 'One priced leg.',
+        },
+        {
+          slipId: 'slip_1111111111111111',
+          book: 'draftkings',
+          bookLabel: 'DraftKings',
+          legCount: 0,
+          pricedCount: 0,
+          createdAt: '2026-12-01T22:00:00.000Z',
+          updatedAt: '2026-12-01T22:00:00.000Z',
+          analyzed: false,
+          headline: 'The DraftKings link was seen and the slip was not read.',
+        },
+        {
+          slipId: 'slip_2222222222222222',
+          book: 'fanduel',
+          bookLabel: 'FanDuel',
+          legCount: 0,
+          pricedCount: 0,
+          createdAt: '2026-12-01T21:00:00.000Z',
+          updatedAt: '2026-12-01T21:00:00.000Z',
+          analyzed: false,
+          headline: 'The FanDuel link was seen and the slip was not read.',
+        },
       ],
     });
     renderPage();
@@ -484,12 +599,39 @@ describe('Parlay intelligence', () => {
     api.bootstrap.mockResolvedValue(caps);
     api.listParlaySlips.mockResolvedValue({
       slips: [
-        { slipId: slip.slipId, book: 'hardrock', bookLabel: 'Hard Rock Bet', legCount: 1, pricedCount: 1, createdAt: slip.createdAt, updatedAt: slip.updatedAt, analyzed: false, headline: 'One priced leg.' },
-        { slipId: 'slip_3333333333333333', book: 'draftkings', bookLabel: 'DraftKings', legCount: 0, pricedCount: 0, createdAt: '2026-12-01T22:00:00.000Z', updatedAt: '2026-12-01T22:00:00.000Z', analyzed: false, headline: 'The DraftKings link was seen and the slip was not read.' },
+        {
+          slipId: slip.slipId,
+          book: 'hardrock',
+          bookLabel: 'Hard Rock Bet',
+          legCount: 1,
+          pricedCount: 1,
+          createdAt: slip.createdAt,
+          updatedAt: slip.updatedAt,
+          analyzed: false,
+          headline: 'One priced leg.',
+        },
+        {
+          slipId: 'slip_3333333333333333',
+          book: 'draftkings',
+          bookLabel: 'DraftKings',
+          legCount: 0,
+          pricedCount: 0,
+          createdAt: '2026-12-01T22:00:00.000Z',
+          updatedAt: '2026-12-01T22:00:00.000Z',
+          analyzed: false,
+          headline: 'The DraftKings link was seen and the slip was not read.',
+        },
       ],
     });
     api.getParlaySlip.mockResolvedValue({
-      slip: { ...slip, slipId: 'slip_3333333333333333', book: 'draftkings', bookLabel: 'DraftKings', legs: [], notice: 'The DraftKings link was seen and the slip was not read.' },
+      slip: {
+        ...slip,
+        slipId: 'slip_3333333333333333',
+        book: 'draftkings',
+        bookLabel: 'DraftKings',
+        legs: [],
+        notice: 'The DraftKings link was seen and the slip was not read.',
+      },
       analysis: null,
     });
     renderPage('/parlay-intelligence/slip_3333333333333333');
@@ -574,7 +716,9 @@ describe('Parlay intelligence', () => {
     expect(await screen.findByRole('heading', { name: 'Parlay intelligence' })).toBeTruthy();
     const area = screen.getByLabelText('Share link') as HTMLTextAreaElement;
     area.focus();
-    fireEvent.paste(area, { clipboardData: { getData: () => 'https://sportsbook.fanduel.com/addToBetslip?marketId=1' } });
+    fireEvent.paste(area, {
+      clipboardData: { getData: () => 'https://sportsbook.fanduel.com/addToBetslip?marketId=1' },
+    });
     expect(area.value).toBe('');
   });
 
@@ -583,7 +727,17 @@ describe('Parlay intelligence', () => {
     api.bootstrap.mockResolvedValue(caps);
     api.listParlaySlips.mockResolvedValue({
       slips: [
-        { slipId: slip.slipId, book: 'hardrock', bookLabel: 'Hard Rock Bet', legCount: 1, pricedCount: 1, createdAt: slip.createdAt, updatedAt: slip.updatedAt, analyzed: false, headline: 'One priced leg.' },
+        {
+          slipId: slip.slipId,
+          book: 'hardrock',
+          bookLabel: 'Hard Rock Bet',
+          legCount: 1,
+          pricedCount: 1,
+          createdAt: slip.createdAt,
+          updatedAt: slip.updatedAt,
+          analyzed: false,
+          headline: 'One priced leg.',
+        },
       ],
     });
     renderPage();

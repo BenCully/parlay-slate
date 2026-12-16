@@ -22,10 +22,16 @@ describe('slate url params', () => {
 
   it('chains a sport click and a league click from the same base', () => {
     const football = 'sport=Football&league=NFL';
-    const soccer = nextSearch(null, football, (params) => paramsForSport(params, [
-      { label: 'Football', leagues: [{ label: 'NFL' }] },
-      { label: 'Soccer', leagues: [{ label: 'La Liga' }, { label: 'Premier League' }] },
-    ] as SlateDto['sports'], 'Soccer'));
+    const soccer = nextSearch(null, football, (params) =>
+      paramsForSport(
+        params,
+        [
+          { label: 'Football', leagues: [{ label: 'NFL' }] },
+          { label: 'Soccer', leagues: [{ label: 'La Liga' }, { label: 'Premier League' }] },
+        ] as SlateDto['sports'],
+        'Soccer',
+      ),
+    );
     const liga = nextSearch(soccer, football, (params) => setParam(params, 'league', 'La Liga'));
     const next = new URLSearchParams(liga);
     expect(next.get('sport')).toBe('Soccer');
@@ -37,7 +43,11 @@ describe('slate url params', () => {
       leagueBoard('Football', 'NFL', { rows: [structuredRow('pass')] }),
       leagueBoard('Soccer', 'Premier League', { rows: [structuredRow('take')] }),
     ]);
-    expect(smartSelection(slate)).toEqual({ label: 'Soccer', league: 'Premier League', view: 'games' });
+    expect(smartSelection(slate)).toEqual({
+      label: 'Soccer',
+      league: 'Premier League',
+      view: 'games',
+    });
   });
 
   it('counts a ticket league in the same first pass as a take', () => {
@@ -51,7 +61,9 @@ describe('slate url params', () => {
   it('prefers a later take or ticket league over an earlier lean', () => {
     const slate = smartSlate([
       leagueBoard('Football', 'NFL', { rows: [structuredRow('lean')] }),
-      leagueBoard('Soccer', 'Premier League', { rows: [structuredRow('pass'), structuredRow('take')] }),
+      leagueBoard('Soccer', 'Premier League', {
+        rows: [structuredRow('pass'), structuredRow('take')],
+      }),
     ]);
     expect(smartSelection(slate).label).toBe('Soccer');
   });
@@ -61,7 +73,11 @@ describe('slate url params', () => {
       leagueBoard('Football', 'NFL', { rows: [structuredRow('pass')] }),
       leagueBoard('Soccer', 'Premier League', { rows: [structuredRow('lean')] }),
     ]);
-    expect(smartSelection(lean)).toEqual({ label: 'Soccer', league: 'Premier League', view: 'games' });
+    expect(smartSelection(lean)).toEqual({
+      label: 'Soccer',
+      league: 'Premier League',
+      view: 'games',
+    });
 
     const plain = smartSlate([
       leagueBoard('Football', 'NFL', { rows: [structuredRow('pass')] }),
@@ -77,9 +93,7 @@ describe('slate url params', () => {
     ]);
     expect(smartSelection(slate).label).toBe('Soccer');
 
-    const legacyOnly = smartSlate([
-      leagueBoard('Football', 'NFL', { rows: [legacyRow()] }),
-    ]);
+    const legacyOnly = smartSlate([leagueBoard('Football', 'NFL', { rows: [legacyRow()] })]);
     expect(smartSelection(legacyOnly)).toEqual({ label: 'Football', league: 'NFL', view: 'games' });
   });
 
@@ -89,34 +103,66 @@ describe('slate url params', () => {
       { label: 'Soccer', leagues: [{ label: 'Premier League' }, { label: 'La Liga' }] },
     ] as SlateDto['sports'];
     const smart = { label: 'Football', league: 'NFL', view: 'games' as const };
-    const stored = { runId: 'run_x', sport: 'Soccer', league: 'Premier League', view: 'games' as const };
+    const stored = {
+      runId: 'run_x',
+      sport: 'Soccer',
+      league: 'Premier League',
+      view: 'games' as const,
+    };
     // League click from a bare stored landing: only the league param is set.
-    expect(resolveSelection(new URLSearchParams('league=La+Liga'), twoLeagues, stored, smart))
-      .toEqual({ label: 'Soccer', league: 'La Liga', view: 'games' });
+    expect(resolveSelection(new URLSearchParams('league=La+Liga'), twoLeagues, stored, smart)).toEqual({
+      label: 'Soccer',
+      league: 'La Liga',
+      view: 'games',
+    });
     // View click from the same landing keeps sport and league.
-    expect(resolveSelection(new URLSearchParams('view=props'), twoLeagues, stored, smart))
-      .toEqual({ label: 'Soccer', league: 'Premier League', view: 'props' });
+    expect(resolveSelection(new URLSearchParams('view=props'), twoLeagues, stored, smart)).toEqual({
+      label: 'Soccer',
+      league: 'Premier League',
+      view: 'props',
+    });
     // Stored fills every field when no param is present.
-    expect(resolveSelection(new URLSearchParams(''), twoLeagues, stored, smart))
-      .toEqual({ label: 'Soccer', league: 'Premier League', view: 'games' });
+    expect(resolveSelection(new URLSearchParams(''), twoLeagues, stored, smart)).toEqual({
+      label: 'Soccer',
+      league: 'Premier League',
+      view: 'games',
+    });
     // No stored view: the smart pick fills, per field.
-    expect(resolveSelection(new URLSearchParams('view=props'), twoLeagues, null, smart))
-      .toEqual({ label: 'Football', league: 'NFL', view: 'props' });
+    expect(resolveSelection(new URLSearchParams('view=props'), twoLeagues, null, smart)).toEqual({
+      label: 'Football',
+      league: 'NFL',
+      view: 'props',
+    });
     // A known sport this save lacks keeps its empty state over stored/smart.
-    expect(resolveSelection(new URLSearchParams('sport=Hockey'), twoLeagues, stored, smart))
-      .toEqual({ label: 'Hockey', league: '', view: 'games' });
+    expect(resolveSelection(new URLSearchParams('sport=Hockey'), twoLeagues, stored, smart)).toEqual({
+      label: 'Hockey',
+      league: '',
+      view: 'games',
+    });
     // A sport param wins its field; the stored league does not cross sports.
-    expect(resolveSelection(new URLSearchParams('sport=Football'), twoLeagues, stored, smart))
-      .toEqual({ label: 'Football', league: 'NFL', view: 'games' });
+    expect(resolveSelection(new URLSearchParams('sport=Football'), twoLeagues, stored, smart)).toEqual({
+      label: 'Football',
+      league: 'NFL',
+      view: 'games',
+    });
     // The stored view follows its sport: a link to a different sport opens
     // on Games, while a same-sport link (or a bare landing) keeps it.
     const storedProps = { ...stored, view: 'props' as const };
-    expect(resolveSelection(new URLSearchParams('sport=Football'), twoLeagues, storedProps, smart))
-      .toEqual({ label: 'Football', league: 'NFL', view: 'games' });
-    expect(resolveSelection(new URLSearchParams('sport=Soccer'), twoLeagues, storedProps, smart))
-      .toEqual({ label: 'Soccer', league: 'Premier League', view: 'props' });
-    expect(resolveSelection(new URLSearchParams(''), twoLeagues, storedProps, smart))
-      .toEqual({ label: 'Soccer', league: 'Premier League', view: 'props' });
+    expect(resolveSelection(new URLSearchParams('sport=Football'), twoLeagues, storedProps, smart)).toEqual({
+      label: 'Football',
+      league: 'NFL',
+      view: 'games',
+    });
+    expect(resolveSelection(new URLSearchParams('sport=Soccer'), twoLeagues, storedProps, smart)).toEqual({
+      label: 'Soccer',
+      league: 'Premier League',
+      view: 'props',
+    });
+    expect(resolveSelection(new URLSearchParams(''), twoLeagues, storedProps, smart)).toEqual({
+      label: 'Soccer',
+      league: 'Premier League',
+      view: 'props',
+    });
   });
 
   it('clears an invalid league and view already in the url', () => {

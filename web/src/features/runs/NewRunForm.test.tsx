@@ -29,14 +29,22 @@ const caps: CapabilitiesDto = {
   serverTime: '2026-12-01T00:00:00Z',
   models: [
     { id: 'jev', label: 'Jev', configured: true, missing: [] },
-    { id: 'tail-jev', label: 'Tail-Jev', configured: false, missing: ['AUTOJEV_URL', 'AUTOJEV_API_KEY'] },
+    {
+      id: 'tail-jev',
+      label: 'Tail-Jev',
+      configured: false,
+      missing: ['AUTOJEV_URL', 'AUTOJEV_API_KEY'],
+    },
   ],
   sources: [
     { id: 'books', label: 'All books', live: true },
     { id: 'the-odds-api', label: 'The Odds API', live: false },
   ],
   sports: [
-    { label: 'Football', leagues: [{ label: 'NFL', short: 'NFL', props: true, fanduelOnly: false }] },
+    {
+      label: 'Football',
+      leagues: [{ label: 'NFL', short: 'NFL', props: true, fanduelOnly: false }],
+    },
     {
       label: 'Soccer',
       leagues: [
@@ -115,7 +123,9 @@ describe('NewRunPage', () => {
     expect((screen.getByLabelText('Eastern day') as HTMLInputElement).value).toBe('2026-12-01');
     await user.selectOptions(screen.getByLabelText('Model'), 'tail-jev');
     expect(summary.getByText('May use Tail-Jev tokens.')).toBeTruthy();
-    expect(screen.getByText('Missing server configuration: AUTOJEV_URL, AUTOJEV_API_KEY. Values stay in .env.')).toBeTruthy();
+    expect(
+      screen.getByText('Missing server configuration: AUTOJEV_URL, AUTOJEV_API_KEY. Values stay in .env.'),
+    ).toBeTruthy();
     expect(api.startRun).not.toHaveBeenCalled();
   });
 
@@ -131,7 +141,12 @@ describe('NewRunPage', () => {
   it('posts the all scope when no league is picked', async () => {
     const user = userEvent.setup();
     api.bootstrap.mockResolvedValue(caps);
-    api.startRun.mockResolvedValue({ runId: 'run_new0001', status: 'started', eventsUrl: '/events', slateUrl: '/slate' });
+    api.startRun.mockResolvedValue({
+      runId: 'run_new0001',
+      status: 'started',
+      eventsUrl: '/events',
+      slateUrl: '/slate',
+    });
     renderPage();
     await screen.findByRole('heading', { name: 'New run' });
     await user.click(screen.getByRole('button', { name: 'Start analysis' }));
@@ -143,7 +158,12 @@ describe('NewRunPage', () => {
   it('filters leagues by search and posts the picked leagues in capabilities order', async () => {
     const user = userEvent.setup();
     api.bootstrap.mockResolvedValue(caps);
-    api.startRun.mockResolvedValue({ runId: 'run_new0001', status: 'started', eventsUrl: '/events', slateUrl: '/slate' });
+    api.startRun.mockResolvedValue({
+      runId: 'run_new0001',
+      status: 'started',
+      eventsUrl: '/events',
+      slateUrl: '/slate',
+    });
     renderPage();
     await screen.findByRole('heading', { name: 'New run' });
 
@@ -172,7 +192,12 @@ describe('NewRunPage', () => {
   it('invalidates bootstrap when a run is accepted', async () => {
     const user = userEvent.setup();
     api.bootstrap.mockResolvedValue(caps);
-    api.startRun.mockResolvedValue({ runId: 'run_new0001', status: 'started', eventsUrl: '/events', slateUrl: '/slate' });
+    api.startRun.mockResolvedValue({
+      runId: 'run_new0001',
+      status: 'started',
+      eventsUrl: '/events',
+      slateUrl: '/slate',
+    });
     const queryClient = renderPage();
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
     await screen.findByRole('heading', { name: 'New run' });
@@ -185,7 +210,12 @@ describe('NewRunPage', () => {
   it('passes the chosen risk level to the start request', async () => {
     const user = userEvent.setup();
     api.bootstrap.mockResolvedValue(caps);
-    api.startRun.mockResolvedValue({ runId: 'run_new0001', status: 'started', eventsUrl: '/events', slateUrl: '/slate' });
+    api.startRun.mockResolvedValue({
+      runId: 'run_new0001',
+      status: 'started',
+      eventsUrl: '/events',
+      slateUrl: '/slate',
+    });
     renderPage();
     await screen.findByRole('heading', { name: 'New run' });
     const risk = screen.getByLabelText('Risk') as HTMLInputElement;

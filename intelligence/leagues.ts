@@ -9,12 +9,11 @@ export type LeagueHit = {
   source: BoardSource;
 };
 
-export function leagueCatalog(): LeagueHit[] {
+function leagueCatalog(): LeagueHit[] {
   const rows: LeagueHit[] = [];
   for (const sport of SPORTS) {
-    const leagues = sport.kind === 'leagues'
-      ? sport.leagues
-      : [{ label: sport.label, short: sport.label, source: sport.source }];
+    const leagues =
+      sport.kind === 'leagues' ? sport.leagues : [{ label: sport.label, short: sport.label, source: sport.source }];
     for (const league of leagues) {
       rows.push({
         sport: sport.label,
@@ -57,11 +56,19 @@ const ALIASES: Record<string, { sport: string; league: string }> = {
 };
 
 function fold(value: string) {
-  return value.trim().toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
 }
 
 /** Match a book league label to a slate league. NCAA Men needs the sport so hockey and basketball stay apart. */
-export function identifyLeague(input: { sport?: string | null; league?: string | null; oddsKey?: string | null }): LeagueHit | null {
+export function identifyLeague(input: {
+  sport?: string | null;
+  league?: string | null;
+  oddsKey?: string | null;
+}): LeagueHit | null {
   const rows = leagueCatalog();
   if (input.oddsKey) {
     const hit = rows.find((row) => row.oddsKey === input.oddsKey);
@@ -74,12 +81,23 @@ export function identifyLeague(input: { sport?: string | null; league?: string |
     const hit = rows.find((row) => row.sport === alias.sport && row.league === alias.league);
     if (hit) return hit;
   }
-  const sportHint = sport.includes('hockey') ? 'Hockey' : sport.includes('basket') ? 'Basketball' : sport.includes('football') ? 'Football' : sport.includes('soccer') ? 'Soccer' : sport.includes('baseball') ? 'Baseball' : '';
+  const sportHint = sport.includes('hockey')
+    ? 'Hockey'
+    : sport.includes('basket')
+      ? 'Basketball'
+      : sport.includes('football')
+        ? 'Football'
+        : sport.includes('soccer')
+          ? 'Soccer'
+          : sport.includes('baseball')
+            ? 'Baseball'
+            : '';
   const matches = rows.filter((row) => {
     const names = [fold(row.league), fold(row.short), fold(row.sport)];
     const leagueHit = league && names.includes(league);
     const sportHit = !sportHint || row.sport === sportHint;
     return leagueHit && sportHit;
   });
-  return matches.length === 1 ? matches[0]! : null;
+  if (matches.length !== 1) return null;
+  return matches[0] ?? null;
 }

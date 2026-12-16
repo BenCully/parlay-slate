@@ -23,7 +23,7 @@ export type CritiquePacket = {
   lessons: { title: string; status: string }[];
 };
 
-export function scrubPacketText(text: string) {
+function scrubPacketText(text: string) {
   return scrubText(text)
     .replace(/https?:\/\/\S+/gi, '')
     .replace(/apiKey/gi, '')
