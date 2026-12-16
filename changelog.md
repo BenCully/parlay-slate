@@ -1,6 +1,22 @@
 # Changelog
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
+Entries added from 2026-12-15 on use America/Chicago time with offset
+(`## YYYY-MM-DDTHH:MM:SS-06:00`, `-05:00` during daylight time); older UTC
+headings stay as written.
+
+## 2026-12-15T21:47:43-06:00
+
+Baseline for the agent-friendly repo refactor (plan:
+`docs/plans/agent-friendly-repo-plan.md`); no behavior change. PR #35 is merged
+on `main` (7fc7bf3), so the refactor proceeds past the baseline. Recorded in
+`docs/plans/agent-friendly-baseline.md`: `npm test` 340 pass (~19 s),
+typecheck pass, `test:api` 26 pass, `test:web` 287 pass, `build:web` pass;
+e2e not run because ports 5173/8787 were held by another agent's dev server.
+Root `AGENTS.md` is 34,704 bytes / 158 lines / longest line 2,015 chars;
+tracked bytes 32,549,238 across 564 files. The PR #35 golden parity tests
+(`test/golden-board.test.ts`, `test/risk-parity.test.ts`) pass. Risk-50
+output is unchanged.
 
 ## 2026-12-16T03:40:31Z
 
