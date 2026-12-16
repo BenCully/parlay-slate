@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AnalyticsPage } from './AnalyticsPage';
 import { SportAnalyticsPage } from './SportAnalyticsPage';
 
@@ -11,6 +12,8 @@ const analyticsGate = vi.hoisted(() => vi.fn());
 const analyticsSport = vi.hoisted(() => vi.fn());
 const analyticsTrend = vi.hoisted(() => vi.fn());
 const analyticsCalibration = vi.hoisted(() => vi.fn());
+const analyticsFilters = vi.hoisted(() => vi.fn());
+const analyticsBreakdowns = vi.hoisted(() => vi.fn());
 
 vi.mock('../../app/api', () => ({
   analyticsOverview,
@@ -18,6 +21,9 @@ vi.mock('../../app/api', () => ({
   analyticsSport,
   analyticsTrend,
   analyticsCalibration,
+  analyticsFilters,
+  analyticsBreakdowns,
+  analyticsExportUrl: (search = '') => `/api/v1/analytics/export.csv${search ? `?${search}` : ''}`,
   ApiError: class ApiError extends Error {
     status = 0;
   },
@@ -87,6 +93,21 @@ function renderAt(path: string, page: ReactNode) {
   return render(page, { wrapper });
 }
 
+const filtersFixture = {
+  models: ['jev', 'tail-jev'],
+  promptVersions: ['v1', 'v2'],
+  minDay: '2026-01-01',
+  maxDay: '2026-12-31',
+  leagues: [],
+  graded: 42,
+  pending: 3,
+};
+
+beforeEach(() => {
+  analyticsFilters.mockResolvedValue(filtersFixture);
+  analyticsBreakdowns.mockResolvedValue({ dimension: 'league', rows: [] });
+});
+
 afterEach(() => {
   cleanup();
   analyticsOverview.mockReset();
@@ -94,6 +115,8 @@ afterEach(() => {
   analyticsSport.mockReset();
   analyticsTrend.mockReset();
   analyticsCalibration.mockReset();
+  analyticsFilters.mockReset();
+  analyticsBreakdowns.mockReset();
 });
 
 describe('Analytics pages', () => {
@@ -120,7 +143,7 @@ describe('Analytics pages', () => {
           roi: 0.15,
         }),
       ],
-      leagues: [],
+      leagues: [{ ...slice({ key: 'nfl', label: 'NFL', w: 4, l: 2, p: 1, hit: 0.66, n: 7, netUnits: 1.1 }), sportId: 'football' }],
       parlays: [],
       cross: {
         scope: 'cross', sportId: null, label: 'Cross-sport', w: 0, l: 0, pv: 0, pending: 0,
@@ -150,23 +173,49 @@ describe('Analytics pages', () => {
         cutoff,
       })),
     });
-    renderAt('/analytics', <AnalyticsPage />);
+    analyticsBreakdowns.mockResolvedValue({
+      dimension: 'league',
+      rows: [slice({ key: 'nfl', label: 'NFL', w: 4, l: 2, p: 1, hit: 0.66, n: 7, netUnits: 1.1 })],
+    });
+    const view = renderAt('/analytics', <AnalyticsPage />);
     expect(await screen.findByText('62\u201378%')).toBeTruthy();
     expect(await screen.findByText('Simulation only. The 0.80 gate is unchanged.')).toBeTruthy();
-    expect(screen.getByText('verify confidence is not a win probability')).toBeTruthy();
+    expect(screen.getByText('Verify confidence is not a win probability')).toBeTruthy();
     expect(screen.getByText('Average price -135')).toBeTruthy();
     expect(screen.getByText('Units trend: up 1.5 over 2 weeks')).toBeTruthy();
     expect(screen.getByText('Small sample (n = 8)')).toBeTruthy();
     expect(screen.getByRole('cell', { name: 'Take' })).toBeTruthy();
     expect(screen.getByRole('cell', { name: '0.80' })).toBeTruthy();
     expect(document.querySelector('svg[width="60"]')?.getAttribute('aria-hidden')).toBe('true');
+    expect(screen.getByRole('heading', { name: 'What if the verify bar were different?' })).toBeTruthy();
+    expect(document.querySelector('tr[aria-label="unchanged gate"]')).toBeTruthy();
+    expect(screen.getByText('Brier 0.180 vs market 0.220 (lower is better).')).toBeTruthy();
+    expect(screen.getByText('Graded 42 · Pending 3 (all time)')).toBeTruthy();
+    expect(screen.getByLabelText('From').getAttribute('min')).toBe('2026-01-01');
+    expect(screen.getByLabelText('To').getAttribute('max')).toBe('2026-12-31');
+    expect(screen.getByRole('option', { name: 'Tail-Jev' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'All actions, including passes' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Export CSV' }).getAttribute('href')).toBe('/api/v1/analytics/export.csv?groupBy=league');
+    const whisker = view.container.querySelector('[data-testid="whisker-bar"]');
+    expect(whisker).toBeTruthy();
+    expect(whisker?.getAttribute('aria-hidden')).toBe('true');
+    // League table (groupBy=league) and the breakdowns explorer both render.
+    const leagueRegion = screen.getByRole('region', { name: 'Leagues' });
+    expect(within(leagueRegion).getByRole('cell', { name: 'NFL' })).toBeTruthy();
+    expect(within(leagueRegion).getByRole('cell', { name: 'Football' })).toBeTruthy();
+    expect(within(leagueRegion).getByRole('columnheader', { name: 'Wins\u2013losses\u2013pushes' })).toBeTruthy();
+    const breakdownRegion = screen.getByRole('region', { name: 'Breakdowns' });
+    expect(await within(breakdownRegion).findByRole('cell', { name: 'NFL' })).toBeTruthy();
+    expect(within(breakdownRegion).getByRole('columnheader', { name: 'Picks (w+l+p)' })).toBeTruthy();
+    expect(analyticsOverview).toHaveBeenCalledWith('groupBy=league');
+    expect(analyticsBreakdowns).toHaveBeenCalledWith('groupBy=league', 'league');
   });
 
   it('renders a tier cell, the league breakdown, and calibration', async () => {
     analyticsSport.mockResolvedValue({
       sportId: 'football',
       label: 'Football',
-      summary: slice({ key: 'football', label: 'Football', w: 5, l: 2, hit: 0.7, n: 7, brierModel: 0.2, brierMarket: 0.21 }),
+      summary: slice({ key: 'football', label: 'Football', w: 5, l: 2, hit: 0.7, n: 7, lowSample: true, brierModel: 0.2, brierMarket: 0.21 }),
       leagues: [
         slice({ key: 'nfl', label: 'NFL', w: 3, l: 1, hit: 0.75, n: 4 }),
         slice({ key: 'ncaa', label: 'NCAA', w: 2, l: 1, hit: 0.66, n: 3 }),
@@ -189,19 +238,89 @@ describe('Analytics pages', () => {
       medianAmerican: null,
       topTags: [],
     });
-    analyticsTrend.mockResolvedValue({ points: [], downsampled: false });
+    analyticsTrend.mockResolvedValue({
+      points: [
+        { idx: 1, day: '2026-01-01', rollingHit: 0.5, windowN: 5, cumUnits: 0.5, warming: true, ci: [0.3, 0.7] },
+        { idx: 2, day: '2026-01-08', rollingHit: 0.7, windowN: 20, cumUnits: 1.5, warming: false, ci: [0.55, 0.85] },
+      ],
+      downsampled: false,
+    });
     analyticsCalibration.mockResolvedValue({
       sportId: 'football',
-      model: { buckets: [{ key: '0.80-0.90', n: 20, meanP: 0.85, hitRate: 0.6, gap: -0.25, lowSample: false }], ece: 0.25, mce: 0.25 },
+      model: {
+        buckets: [
+          { key: '0.80-0.90', n: 20, meanP: 0.85, hitRate: 0.6, gap: -0.25, lowSample: false },
+          { key: '0.00-0.10', n: 0, meanP: 0.05, hitRate: null, gap: null, lowSample: true },
+        ],
+        ece: 0.25, mce: 0.25,
+      },
       market: { buckets: [{ key: '0.80-0.90', n: 20, meanP: 0.84, hitRate: 0.8, gap: -0.04, lowSample: false }], ece: 0.04, mce: 0.04 },
     });
-    renderAt('/analytics/football?league=NFL&sport=hockey', <SportAnalyticsPage />);
+    const view = renderAt('/analytics/football?league=NFL&sport=hockey', <SportAnalyticsPage />);
     expect(await screen.findByRole('cell', { name: '70.0% (18) +2.1' })).toBeTruthy();
-    expect(screen.getByRole('cell', { name: 'few' })).toBeTruthy();
+    expect(screen.getByRole('cell', { name: 'low n (2)' })).toBeTruthy();
     expect(screen.getByText('No clear difference')).toBeTruthy();
     expect(screen.getByRole('cell', { name: 'NFL' })).toBeTruthy();
     expect(screen.getByText('Biggest gap: model 0.80-0.90, -25.0 pts.')).toBeTruthy();
     expect(analyticsSport).toHaveBeenCalledWith('football', '');
     expect(analyticsCalibration).toHaveBeenCalledWith('sportId=football');
+    expect(screen.getByText('Small sample (n = 7)')).toBeTruthy();
+    expect(screen.getByText('0.200 vs market 0.210 (lower is better)')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'By verify confidence' })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'Heavy favorite' })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'Dog (underdog)' })).toBeTruthy();
+    expect(screen.getAllByRole('columnheader', { name: 'Wins\u2013losses\u2013pushes' }).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByRole('link', { name: 'Export CSV' }).getAttribute('href')).toBe('/api/v1/analytics/export.csv?sportId=football');
+    expect(screen.getByLabelText('From').getAttribute('min')).toBe('2026-01-01');
+    // LineChart smoke: focusable summary, CI band, point titles, axis labels.
+    const lineChart = view.container.querySelector('[data-testid="line-chart"]');
+    expect(lineChart?.getAttribute('aria-label')).toContain('Rolling hit rate, last point 70.0% on 2026-01-08');
+    expect(lineChart?.getAttribute('tabindex')).toBe('0');
+    expect(lineChart?.querySelector('polygon')).toBeTruthy();
+    expect(lineChart?.textContent).toContain('100%');
+    expect(lineChart?.querySelector('title')?.textContent).toContain('2026-01-01: 50.0% rolling hit (5 picks)');
+    // CalibrationPlot smoke: focusable points, spelled tables, zero rows hidden.
+    expect(view.container.querySelector('[aria-label^="Model bucket 0.80-0.90"]')).toBeTruthy();
+    expect(view.container.querySelector('[aria-label^="Model bucket 0.80-0.90"]')?.getAttribute('tabindex')).toBe('0');
+    expect(view.container.querySelector('[aria-label^="Market bucket 0.80-0.90"]')).toBeTruthy();
+    expect(screen.getAllByRole('columnheader', { name: 'Mean predicted probability' }).length).toBe(2);
+    expect(screen.getAllByRole('columnheader', { name: 'Picks (n)' }).length).toBe(2);
+    expect(screen.queryByText('0.00-0.10')).toBeNull();
+    // Sport switcher is a TabBar that navigates by sport id.
+    expect(screen.getByRole('tablist', { name: 'Sports' })).toBeTruthy();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('tab', { name: /Soccer/ }));
+    await vi.waitFor(() => expect(analyticsSport).toHaveBeenCalledWith('soccer', ''));
+  });
+
+  it('reloads the breakdown explorer when the dimension changes', async () => {
+    analyticsOverview.mockResolvedValue({
+      totals: slice({ key: 'all', label: 'All sports', w: 7, l: 3, hit: 0.7, n: 10, verdict: 'noise' }),
+      sports: [slice({ key: 'football', label: 'Football', w: 7, l: 3, hit: 0.7, ci: [0.62, 0.78], n: 10 })],
+      leagues: [],
+      parlays: [],
+      cross: {
+        scope: 'cross', sportId: null, label: 'Cross-sport', w: 0, l: 0, pv: 0, pending: 0,
+        legsWon: 0, legsTotal: 0, nearMisses: 0, netUnits: 0, hit: null, ci: null, roi: null,
+        lowSample: true, n: 0, empty: true,
+      },
+      sparklines: [],
+      graded: 10,
+    });
+    analyticsGate.mockResolvedValue({ banner: 'Simulation only. The 0.80 gate is unchanged.', actions: [], cutoffs: [] });
+    analyticsBreakdowns.mockImplementation(async (_search: string, dimension: string) => ({
+      dimension,
+      rows: dimension === 'market'
+        ? [slice({ key: 'moneyline', label: 'Moneyline', w: 6, l: 2, hit: 0.75, n: 8, netUnits: 2 })]
+        : [slice({ key: 'nfl', label: 'NFL', w: 4, l: 2, hit: 0.66, n: 6, netUnits: 1 })],
+    }));
+    renderAt('/analytics', <AnalyticsPage />);
+    const region = await screen.findByRole('region', { name: 'Breakdowns' });
+    expect(await within(region).findByRole('cell', { name: 'NFL' })).toBeTruthy();
+    const user = userEvent.setup();
+    await user.selectOptions(screen.getByLabelText('Dimension'), 'market');
+    expect(await within(region).findByRole('cell', { name: 'Moneyline' })).toBeTruthy();
+    expect(within(region).getByRole('cell', { name: '8' })).toBeTruthy();
+    expect(analyticsBreakdowns).toHaveBeenCalledWith('groupBy=league', 'market');
   });
 });

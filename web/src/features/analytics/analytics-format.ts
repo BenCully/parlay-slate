@@ -1,3 +1,11 @@
+import { createElement, type ReactNode } from 'react';
+
+export function modelLabel(model: string) {
+  if (model === 'jev') return 'Jev';
+  if (model === 'tail-jev') return 'Tail-Jev';
+  return model;
+}
+
 export function pct(value: number | null) {
   if (value == null) return '—';
   return `${(value * 100).toFixed(1)}%`;
@@ -39,8 +47,8 @@ export function signedPoints(delta: number | null) {
   return `${sign}${pts.toFixed(1)}`;
 }
 
-export function tierCell(row: { hit: number | null; n: number; delta: number | null; lowSample: boolean } | undefined) {
+export function tierCell(row: { hit: number | null; n: number; delta: number | null; lowSample: boolean } | undefined): ReactNode {
   if (!row) return '\u2014';
-  if (row.lowSample) return 'few';
+  if (row.lowSample) return createElement('span', { style: { color: 'var(--muted)' } }, `low n (${row.n})`);
   return `${pct(row.hit)} (${row.n}) ${signedPoints(row.delta)}`;
 }

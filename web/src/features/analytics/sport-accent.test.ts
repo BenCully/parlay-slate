@@ -41,4 +41,12 @@ describe('Sport accents', () => {
   it('keeps --faint at least 4.5:1 on the worst-case reduced-hover glass', () => {
     expect(contrast('#93a5ba', reducedHoverGlassOnBg())).toBeGreaterThanOrEqual(4.5);
   });
+
+  it('keeps every accent at least 4.5:1 on the panel and on the worst-case glass', () => {
+    const worstGlass = reducedHoverGlassOnBg();
+    for (const color of Object.values(SPORT_ACCENT)) {
+      expect(contrast(color, PANEL)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(color, worstGlass)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
 });

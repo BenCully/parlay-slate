@@ -1,5 +1,5 @@
 import type { AnalyzeSlipRequest, CapabilitiesDto, CompareDto, ParlayAnalysisDto, ParlayListDto, ParlayRecordDto, ParlaySlipDto, RunRequest, RunSummaryDto, SavedOddsDto, SlateDto } from '../../../shared/contracts.js';
-import type { AnalyticsOverviewDto, AnalyticsSportDto } from '../../../shared/analytics-contracts.js';
+import type { AnalyticsBreakdownDto, AnalyticsFiltersDto, AnalyticsOverviewDto, AnalyticsSportDto, AnalyticsTrendDto } from '../../../shared/analytics-contracts.js';
 import type { FetchOutcomesResultDto, LegOutcomeDto, LessonDto, PostmortemDto, ReviewRunDto, ReviewRunListDto, WhatIfDto } from '../../../shared/review-contracts.js';
 
 export class ApiError extends Error {
@@ -288,7 +288,21 @@ export function analyticsSport(sportId: string, search: string) {
 }
 
 export function analyticsTrend(sportId: string, search: string) {
-  return apiGet<{ points: { idx: number; day: string; rollingHit: number; windowN: number; cumUnits: number; warming: boolean }[]; downsampled: boolean }>(`/api/v1/analytics/sports/${sportId}/trend?${search}`);
+  return apiGet<AnalyticsTrendDto>(`/api/v1/analytics/sports/${sportId}/trend?${search}`);
+}
+
+export function analyticsFilters() {
+  return apiGet<AnalyticsFiltersDto>('/api/v1/analytics/filters');
+}
+
+export function analyticsBreakdowns(search: string, dimension: string) {
+  const query = new URLSearchParams(search);
+  query.set('dimension', dimension);
+  return apiGet<AnalyticsBreakdownDto>(`/api/v1/analytics/breakdowns?${query.toString()}`);
+}
+
+export function analyticsExportUrl(search: string) {
+  return `/api/v1/analytics/export.csv${search ? `?${search}` : ''}`;
 }
 
 export function analyticsCalibration(search: string) {

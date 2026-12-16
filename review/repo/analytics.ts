@@ -119,8 +119,14 @@ function asSlice(key: string, label: string, row: AggRow | undefined, minSample:
 }
 
 export function headline(db: ReviewDb, filter: AnalyticsFilter) {
-  const row = db.get<AggRow>(`SELECT ${AGG} FROM analytics_leg_facts f ${WHERE}`, bind(filter));
-  return asSlice('all', 'All sports', row, filter.minSample);
+  const sport = filter.sportId ? ' AND f.sport_id = :sport' : '';
+  const row = db.get<AggRow>(
+    `SELECT ${AGG} FROM analytics_leg_facts f ${WHERE}${sport}`,
+    bind(filter, filter.sportId ? { sport: filter.sportId } : {}),
+  );
+  return filter.sportId
+    ? asSlice(filter.sportId, labelForSport(filter.sportId) ?? filter.sportId, row, filter.minSample)
+    : asSlice('all', 'All sports', row, filter.minSample);
 }
 
 export function cutoffRecord(db: ReviewDb, filter: AnalyticsFilter, cutoff: number) {
