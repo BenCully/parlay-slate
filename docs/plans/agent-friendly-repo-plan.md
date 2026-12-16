@@ -311,6 +311,7 @@ Every phase:
   - **Claude Code** (`.claude/settings.json`): a `PreToolUse` Bash hook that denies `npm run slate`, `npm start -- <date>`, `npm run review -- fetch` and `PARLAY_OFFLINE=0` [17].
   - **Cursor:** use the equivalent hooks or permissions if supported. Otherwise rely on the code gate from Phase 1.
   - Document the result in ADR 0006.
+  - [x] Follow-up (2026-12-15, `agent-friendly-followups` branch): Cursor output-schema fix. `.cursor/hooks/block-paid.sh` translates the shared Claude script's deny into Cursor's `preToolUse` `{permission, user_message, agent_message}` schema with an explicit allow otherwise (the Claude script alone emitted the wrong schema for Cursor); pinned by `test/hook-paid.test.ts`. Live verification in a Cursor agent session is still outstanding — the installed `cursor agent` CLI reports itself outdated with no headless hook test mode — and is recorded in ADR 0006, not claimed here.
 - [x] Optional; decide at implementation from Lefthook's current docs: wire Lefthook's beta `ai:` "Stop → check" hook [18]. Skip it if it is still beta-only.
 - [x] CHANGELOG entry (CST).
 

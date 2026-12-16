@@ -52,3 +52,16 @@ Lefthook's beta `ai:` wiring was checked the same day and skipped: it
 is still labelled beta. `.devcontainer/` pins the Node 26 environment
 with `PARLAY_OFFLINE=1` so a fresh container runs the full check suite
 with no paid network reachability required.
+
+Follow-up 2026-12-15: the Cursor mirror now runs through
+`.cursor/hooks/block-paid.sh`, which translates the shared script's
+Claude-format deny into Cursor's `preToolUse` output schema
+(`permission`/`user_message`/`agent_message`, with an explicit `allow`
+otherwise) — the shared Claude script alone emitted the wrong schema
+for Cursor and nothing at all for allowed commands. Verified offline
+against the current Cursor hooks docs and `test/hook-paid.test.ts`;
+still not live-verified in a Cursor agent session: the installed
+`cursor agent` CLI reports itself outdated and offers no headless hook
+test mode, so the live check remains outstanding. Lefthook's `ai:`
+docs were rechecked the same day and are still labelled beta, so the
+skip stands.
