@@ -41,3 +41,14 @@ this change).
   targets); a Windows clone without `core.symlinks` gets text stubs.
 - Follow-up: never add `CLAUDE.md`, `.cursor/rules`, or Copilot copies.
   When a harness drops a path, remove its symlink in the same change.
+
+Addendum 2026-12-15 (Phase 6): deterministic agent hooks now back the
+prose rules. `.claude/hooks/block-paid.sh` (wired in
+`.claude/settings.json`, mirrored for Cursor in `.cursor/hooks.json`)
+denies paid entrypoints (`npm run slate`, dated `npm start`,
+`review -- fetch`, `PARLAY_OFFLINE=0`) before Claude/Cursor Bash runs;
+the `core/network.ts` gate remains the backstop everywhere else.
+Lefthook's beta `ai:` wiring was checked the same day and skipped: it
+is still labelled beta. `.devcontainer/` pins the Node 26 environment
+with `PARLAY_OFFLINE=1` so a fresh container runs the full check suite
+with no paid network reachability required.

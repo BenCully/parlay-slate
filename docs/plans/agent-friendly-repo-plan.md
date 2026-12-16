@@ -301,18 +301,18 @@ Every phase:
 - `check:full` is green.
 
 ### Phase 6: Reproducible environment and agent hooks
-- [ ] Add `.devcontainer/devcontainer.json`:
+- [x] Add `.devcontainer/devcontainer.json`:
   - image `mcr.microsoft.com/devcontainers/typescript-node` on Node 26, or `node:26-bookworm`
   - `postCreateCommand: npm ci && npx playwright install --with-deps chromium`
   - `containerEnv: { "PARLAY_OFFLINE": "1" }`
   - forward port 5173
   - commit `devcontainer-lock.json` if features are used [15][16]
-- [ ] Add deterministic agent hooks that block paid entrypoints unless Ben approves in the session:
+- [x] Add deterministic agent hooks that block paid entrypoints unless Ben approves in the session:
   - **Claude Code** (`.claude/settings.json`): a `PreToolUse` Bash hook that denies `npm run slate`, `npm start -- <date>`, `npm run review -- fetch` and `PARLAY_OFFLINE=0` [17].
   - **Cursor:** use the equivalent hooks or permissions if supported. Otherwise rely on the code gate from Phase 1.
   - Document the result in ADR 0006.
-- [ ] Optional; decide at implementation from Lefthook's current docs: wire Lefthook's beta `ai:` "Stop → check" hook [18]. Skip it if it is still beta-only.
-- [ ] CHANGELOG entry (CST).
+- [x] Optional; decide at implementation from Lefthook's current docs: wire Lefthook's beta `ai:` "Stop → check" hook [18]. Skip it if it is still beta-only.
+- [x] CHANGELOG entry (CST).
 
 **Acceptance:**
 - In a fresh devcontainer, `npm run check:full` is green without network to TypeSafe, Autojev or Odds.
