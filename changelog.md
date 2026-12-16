@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-16T00:24:53Z
+
+Saved-odds replay now honors the saved window (swarm E4). `odds=` replays filter each same-day candidate record to the requested one-day window before choosing, and pick by the live path's freshness rule (newest record with games beats a newer empty one); when every record filters out, the replay is an honest empty board rather than a miss, and a corrupt save still reports the corrupt-cache error. A four-day soccer save replayed under a one-day title now shows only that day's games. Prop replays are unchanged (prop requests carry no window). Live reads are untouched. The 0.60 and 0.80 gates are unchanged. `npm run typecheck` and `npm test` (293) pass.
+
 ## 2026-12-16T00:17:21Z
 
 Compare v2 (UI upgrade plan slice 10). Run pickers are searchable over the full catalog and grouped by model, with Left≠Right enforced in the selects and the query (both `?left=` and `?right=` preselect). Each compared row now carries an `agreed` verdict from the join, so the page can sort disagreements first within each league (different-evidence, different-line, comparable-but-disagreed, one-missing, ambiguous, incomparable, agreed) and filter by state chips with counts — comparable rows whose actions differ no longer wear an "Agree" badge. Sides render their line text and verdict confidence (previously dropped), with changed action/price/line/confidence tokens marked by weight and underline. The agreement headline keeps its one-decimal rate, now joined by a segmented partition bar with a counted legend and a per-sport comparable/agreed table. Loading uses a compare-shaped skeleton. The compare chunk is renamed to match its ComparePage component, which also removes it from the review bundle budget it was accidentally counted in (review sum 6,526 of 12,000 bytes; main 135,249 of 175,000). The 0.60 and 0.80 gates are unchanged. `npm run typecheck`, `npm test` (286), `npm run test:api` (21), `npm run test:web` (218), and `npm run test:e2e` (16) pass.

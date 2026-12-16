@@ -2456,6 +2456,241 @@ test('a replay miss names every other source that saved that day', async () => {
   }
 });
 
+test('a replay narrows a multi-day save to the requested day window', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-odds-`);
+  const previousDir = process.env.ODDS_CACHE_DIR;
+  const previousSource = process.env.ODDS_SOURCE;
+  const previousCache = process.env.ODDS_CACHE;
+  process.env.ODDS_CACHE_DIR = dir;
+  process.env.ODDS_CACHE = '1';
+  process.env.ODDS_SOURCE = 'the-odds-api';
+  setOddsReplay(null);
+  try {
+    const savedUrl = 'https://api.the-odds-api.com/v4/sports/icehockey_nhl/odds?apiKey=secret&regions=us&markets=h2h,spreads,totals&oddsFormat=american&commenceTimeFrom=2026-11-15T05:00:00Z&commenceTimeTo=2026-11-20T05:00:00Z';
+    const askUrl = 'https://api.the-odds-api.com/v4/sports/icehockey_nhl/odds?apiKey=secret&regions=us&markets=h2h,spreads,totals&oddsFormat=american&commenceTimeFrom=2026-11-15T05:00:00Z&commenceTimeTo=2026-11-16T05:00:00Z';
+    const day = (id: string, commence_time: string) => ({ ...oddsGame(id), commence_time });
+    await writeOdds(dir, savedUrl, '2026-11-15T15:00:00.000Z', [
+      day('nov-15', '2026-11-15T18:00:00Z'),
+      day('nov-16', '2026-11-16T18:00:00Z'),
+      day('nov-17', '2026-11-17T18:00:00Z'),
+      day('nov-19', '2026-11-19T18:00:00Z'),
+    ]);
+    setOddsReplay('2026-11-15');
+    const replay = await oddsGet(askUrl);
+    assert.equal(replay.cached, true);
+    assert.deepEqual(Array.isArray(replay.body) ? replay.body.map((event) => event.id) : [], ['nov-15']);
+  } finally {
+    setOddsReplay(null);
+    if (previousDir == null) delete process.env.ODDS_CACHE_DIR;
+    else process.env.ODDS_CACHE_DIR = previousDir;
+    if (previousSource == null) delete process.env.ODDS_SOURCE;
+    else process.env.ODDS_SOURCE = previousSource;
+    if (previousCache == null) delete process.env.ODDS_CACHE;
+    else process.env.ODDS_CACHE = previousCache;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a replay skips a newer save that filters out and uses the older in-window one', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-odds-`);
+  const previousDir = process.env.ODDS_CACHE_DIR;
+  const previousSource = process.env.ODDS_SOURCE;
+  const previousCache = process.env.ODDS_CACHE;
+  process.env.ODDS_CACHE_DIR = dir;
+  process.env.ODDS_CACHE = '1';
+  process.env.ODDS_SOURCE = 'the-odds-api';
+  setOddsReplay(null);
+  try {
+    const olderUrl = 'https://api.the-odds-api.com/v4/sports/icehockey_nhl/odds?apiKey=secret&regions=us&markets=h2h,spreads,totals&oddsFormat=american&commenceTimeFrom=2026-11-15T05:00:00Z&commenceTimeTo=2026-11-20T05:00:00Z';
+    const newerUrl = 'https://api.the-odds-api.com/v4/sports/icehockey_nhl/odds?apiKey=secret&regions=us&markets=h2h,spreads,totals&oddsFormat=american&commenceTimeFrom=2026-11-15T05:00:00Z&commenceTimeTo=2026-11-19T05:00:00Z';
+    const askUrl = 'https://api.the-odds-api.com/v4/sports/icehockey_nhl/odds?apiKey=secret&regions=us&markets=h2h,spreads,totals&oddsFormat=american&commenceTimeFrom=2026-11-15T05:00:00Z&commenceTimeTo=2026-11-16T05:00:00Z';
+    await writeOdds(dir, olderUrl, '2026-11-15T14:00:00.000Z', [oddsGame('older-in')]);
+    await writeOdds(dir, newerUrl, '2026-11-15T16:00:00.000Z', [
+      { ...oddsGame('newer-out'), commence_time: '2026-11-17T18:00:00Z' },
+    ]);
+    setOddsReplay('2026-11-15');
+    const replay = await oddsGet(askUrl);
+    assert.equal(replay.cached, true);
+    assert.equal(replay.savedAt, '2026-11-15T14:00:00.000Z');
+    assert.deepEqual(Array.isArray(replay.body) ? replay.body.map((event) => event.id) : [], ['older-in']);
+  } finally {
+    setOddsReplay(null);
+    if (previousDir == null) delete process.env.ODDS_CACHE_DIR;
+    else process.env.ODDS_CACHE_DIR = previousDir;
+    if (previousSource == null) delete process.env.ODDS_SOURCE;
+    else process.env.ODDS_SOURCE = previousSource;
+    if (previousCache == null) delete process.env.ODDS_CACHE;
+    else process.env.ODDS_CACHE = previousCache;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a replay picks the newest save that still has in-window games', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-odds-`);
+  const previousDir = process.env.ODDS_CACHE_DIR;
+  const previousSource = process.env.ODDS_SOURCE;
+  const previousCache = process.env.ODDS_CACHE;
+  process.env.ODDS_CACHE_DIR = dir;
+  process.env.ODDS_CACHE = '1';
+  process.env.ODDS_SOURCE = 'the-odds-api';
+  setOddsReplay(null);
+  try {
+    const olderUrl = 'https://api.the-odds-api.com/v4/sports/icehockey_nhl/odds?apiKey=secret&regions=us&markets=h2h,spreads,totals&oddsFormat=american&commenceTimeFrom=2026-11-15T05:00:00Z&commenceTimeTo=2026-11-20T05:00:00Z';
+    const newerUrl = 'https://api.the-odds-api.com/v4/sports/icehockey_nhl/odds?apiKey=secret&regions=us&markets=h2h,spreads,totals&oddsFormat=american&commenceTimeFrom=2026-11-15T05:00:00Z&commenceTimeTo=2026-11-19T05:00:00Z';
+    const askUrl = 'https://api.the-odds-api.com/v4/sports/icehockey_nhl/odds?apiKey=secret&regions=us&markets=h2h,spreads,totals&oddsFormat=american&commenceTimeFrom=2026-11-15T05:00:00Z&commenceTimeTo=2026-11-16T05:00:00Z';
+    await writeOdds(dir, olderUrl, '2026-11-15T14:00:00.000Z', [oddsGame('older-in')]);
+    await writeOdds(dir, newerUrl, '2026-11-15T16:00:00.000Z', [oddsGame('newer-in')]);
+    setOddsReplay('2026-11-15');
+    const replay = await oddsGet(askUrl);
+    assert.equal(replay.cached, true);
+    assert.equal(replay.savedAt, '2026-11-15T16:00:00.000Z');
+    assert.deepEqual(Array.isArray(replay.body) ? replay.body.map((event) => event.id) : [], ['newer-in']);
+  } finally {
+    setOddsReplay(null);
+    if (previousDir == null) delete process.env.ODDS_CACHE_DIR;
+    else process.env.ODDS_CACHE_DIR = previousDir;
+    if (previousSource == null) delete process.env.ODDS_SOURCE;
+    else process.env.ODDS_SOURCE = previousSource;
+    if (previousCache == null) delete process.env.ODDS_CACHE;
+    else process.env.ODDS_CACHE = previousCache;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a replay prefers an older save with games over a newer empty one', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-odds-`);
+  const previousDir = process.env.ODDS_CACHE_DIR;
+  const previousSource = process.env.ODDS_SOURCE;
+  const previousCache = process.env.ODDS_CACHE;
+  process.env.ODDS_CACHE_DIR = dir;
+  process.env.ODDS_CACHE = '1';
+  process.env.ODDS_SOURCE = 'the-odds-api';
+  setOddsReplay(null);
+  try {
+    const olderUrl = 'https://api.the-odds-api.com/v4/sports/icehockey_nhl/odds?apiKey=secret&regions=us&markets=h2h,spreads,totals&oddsFormat=american&commenceTimeFrom=2026-11-15T05:00:00Z&commenceTimeTo=2026-11-20T05:00:00Z';
+    const newerUrl = 'https://api.the-odds-api.com/v4/sports/icehockey_nhl/odds?apiKey=secret&regions=us&markets=h2h,spreads,totals&oddsFormat=american&commenceTimeFrom=2026-11-15T05:00:00Z&commenceTimeTo=2026-11-19T05:00:00Z';
+    const askUrl = 'https://api.the-odds-api.com/v4/sports/icehockey_nhl/odds?apiKey=secret&regions=us&markets=h2h,spreads,totals&oddsFormat=american&commenceTimeFrom=2026-11-15T05:00:00Z&commenceTimeTo=2026-11-16T05:00:00Z';
+    await writeOdds(dir, olderUrl, '2026-11-15T14:00:00.000Z', [oddsGame('older-in')]);
+    await writeOdds(dir, newerUrl, '2026-11-15T16:00:00.000Z', []);
+    setOddsReplay('2026-11-15');
+    const replay = await oddsGet(askUrl);
+    assert.equal(replay.cached, true);
+    assert.equal(replay.savedAt, '2026-11-15T14:00:00.000Z');
+    assert.deepEqual(Array.isArray(replay.body) ? replay.body.map((event) => event.id) : [], ['older-in']);
+  } finally {
+    setOddsReplay(null);
+    if (previousDir == null) delete process.env.ODDS_CACHE_DIR;
+    else process.env.ODDS_CACHE_DIR = previousDir;
+    if (previousSource == null) delete process.env.ODDS_SOURCE;
+    else process.env.ODDS_SOURCE = previousSource;
+    if (previousCache == null) delete process.env.ODDS_CACHE;
+    else process.env.ODDS_CACHE = previousCache;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a replay window keeps the from edge and drops the to edge', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-odds-`);
+  const previousDir = process.env.ODDS_CACHE_DIR;
+  const previousSource = process.env.ODDS_SOURCE;
+  const previousCache = process.env.ODDS_CACHE;
+  process.env.ODDS_CACHE_DIR = dir;
+  process.env.ODDS_CACHE = '1';
+  process.env.ODDS_SOURCE = 'the-odds-api';
+  setOddsReplay(null);
+  try {
+    const savedUrl = 'https://api.the-odds-api.com/v4/sports/icehockey_nhl/odds?apiKey=secret&regions=us&markets=h2h,spreads,totals&oddsFormat=american&commenceTimeFrom=2026-11-14T05:00:00Z&commenceTimeTo=2026-11-20T05:00:00Z';
+    const askUrl = 'https://api.the-odds-api.com/v4/sports/icehockey_nhl/odds?apiKey=secret&regions=us&markets=h2h,spreads,totals&oddsFormat=american&commenceTimeFrom=2026-11-15T05:00:00Z&commenceTimeTo=2026-11-16T05:00:00Z';
+    const at = (id: string, commence_time: string) => ({ ...oddsGame(id), commence_time });
+    await writeOdds(dir, savedUrl, '2026-11-15T15:00:00.000Z', [
+      at('before-from', '2026-11-15T04:00:00Z'),
+      at('at-from', '2026-11-15T05:00:00Z'),
+      at('inside', '2026-11-15T18:00:00Z'),
+      at('at-to', '2026-11-16T05:00:00Z'),
+    ]);
+    setOddsReplay('2026-11-15');
+    const replay = await oddsGet(askUrl);
+    assert.equal(replay.cached, true);
+    assert.deepEqual(Array.isArray(replay.body) ? replay.body.map((event) => event.id) : [], ['at-from', 'inside']);
+  } finally {
+    setOddsReplay(null);
+    if (previousDir == null) delete process.env.ODDS_CACHE_DIR;
+    else process.env.ODDS_CACHE_DIR = previousDir;
+    if (previousSource == null) delete process.env.ODDS_SOURCE;
+    else process.env.ODDS_SOURCE = previousSource;
+    if (previousCache == null) delete process.env.ODDS_CACHE;
+    else process.env.ODDS_CACHE = previousCache;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a replay whose slate filters out entirely is an empty hit, not a miss', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-odds-`);
+  const previousDir = process.env.ODDS_CACHE_DIR;
+  const previousSource = process.env.ODDS_SOURCE;
+  const previousCache = process.env.ODDS_CACHE;
+  process.env.ODDS_CACHE_DIR = dir;
+  process.env.ODDS_CACHE = '1';
+  process.env.ODDS_SOURCE = 'the-odds-api';
+  setOddsReplay(null);
+  try {
+    const savedUrl = 'https://api.the-odds-api.com/v4/sports/icehockey_nhl/odds?apiKey=secret&regions=us&markets=h2h,spreads,totals&oddsFormat=american&commenceTimeFrom=2026-11-15T05:00:00Z&commenceTimeTo=2026-11-20T05:00:00Z';
+    const askUrl = 'https://api.the-odds-api.com/v4/sports/icehockey_nhl/odds?apiKey=secret&regions=us&markets=h2h,spreads,totals&oddsFormat=american&commenceTimeFrom=2026-11-15T05:00:00Z&commenceTimeTo=2026-11-16T05:00:00Z';
+    const day = (id: string, commence_time: string) => ({ ...oddsGame(id), commence_time });
+    await writeOdds(dir, savedUrl, '2026-11-15T15:00:00.000Z', [
+      day('nov-17', '2026-11-17T18:00:00Z'),
+      day('nov-18', '2026-11-18T18:00:00Z'),
+    ]);
+    setOddsReplay('2026-11-15');
+    const replay = await oddsGet(askUrl);
+    assert.equal(replay.cached, true);
+    assert.equal(replay.savedAt, '2026-11-15T15:00:00.000Z');
+    assert.deepEqual(replay.body, []);
+  } finally {
+    setOddsReplay(null);
+    if (previousDir == null) delete process.env.ODDS_CACHE_DIR;
+    else process.env.ODDS_CACHE_DIR = previousDir;
+    if (previousSource == null) delete process.env.ODDS_SOURCE;
+    else process.env.ODDS_SOURCE = previousSource;
+    if (previousCache == null) delete process.env.ODDS_CACHE;
+    else process.env.ODDS_CACHE = previousCache;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a replay leaves a prop event unchanged', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-odds-`);
+  const previousDir = process.env.ODDS_CACHE_DIR;
+  const previousSource = process.env.ODDS_SOURCE;
+  const previousCache = process.env.ODDS_CACHE;
+  process.env.ODDS_CACHE_DIR = dir;
+  process.env.ODDS_CACHE = '1';
+  process.env.ODDS_SOURCE = 'the-odds-api';
+  setOddsReplay(null);
+  try {
+    const propUrl = 'https://api.the-odds-api.com/v4/sports/icehockey_nhl/events/evt-9/odds?apiKey=secret&regions=us&markets=player_goal_scorer_anytime';
+    await writeOdds(dir, propUrl, '2026-11-15T15:00:00.000Z', {
+      ...oddsGame('evt-9'),
+      commence_time: '2026-11-25T18:00:00Z',
+    });
+    setOddsReplay('2026-11-15');
+    const replay = await oddsGet(propUrl);
+    assert.equal(replay.cached, true);
+    assert.equal(Array.isArray(replay.body), false);
+    assert.equal(replay.body && !Array.isArray(replay.body) ? replay.body.id : null, 'evt-9');
+    assert.equal(replay.body && !Array.isArray(replay.body) ? replay.body.commence_time : null, '2026-11-25T18:00:00Z');
+  } finally {
+    setOddsReplay(null);
+    if (previousDir == null) delete process.env.ODDS_CACHE_DIR;
+    else process.env.ODDS_CACHE_DIR = previousDir;
+    if (previousSource == null) delete process.env.ODDS_SOURCE;
+    else process.env.ODDS_SOURCE = previousSource;
+    if (previousCache == null) delete process.env.ODDS_CACHE;
+    else process.env.ODDS_CACHE = previousCache;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('a replay and a cache hit still name the hard-empty books unsupported', async () => {
   const dir = await mkdtemp(`${tmpdir()}/parlay-odds-`);
   const previousDir = process.env.ODDS_CACHE_DIR;

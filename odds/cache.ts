@@ -418,18 +418,40 @@ async function readAll(): Promise<CacheRecord[]> {
 
 async function readReplay(request: string, source: string): Promise<CacheRecord | null> {
   if (!replayDay) return null;
-  let best: CacheRecord | null = null;
-  let bestSaved = -Infinity;
+  const candidates: CacheRecord[] = [];
+  let newest: CacheRecord | null = null;
+  let newestSaved = -Infinity;
   for (const record of await readCatalog()) {
     if (easternDay(record.savedAt) !== replayDay) continue;
     if (recordedSource(record) !== source) continue;
     if (!sameSavedRequest(record.request, request)) continue;
+    candidates.push(record);
     const saved = Date.parse(record.savedAt);
-    if (saved <= bestSaved) continue;
-    best = record;
-    bestSaved = saved;
+    if (saved > newestSaved) {
+      newest = record;
+      newestSaved = saved;
+    }
   }
-  return best;
+  if (!candidates.length) return null;
+  const narrowed: CacheRecord[] = [];
+  for (const record of candidates) {
+    const body = familyBody(record.body, request);
+    if (body === null) continue;
+    narrowed.push({ ...record, body });
+  }
+  const chosen = preferFreshRecord(narrowed);
+  if (chosen) return chosen;
+  if (!newest || !Array.isArray(newest.body)) {
+    // A non-array body with no readable kickoff never reached the window
+    // check, so it stays for the corrupt-cache error. A valid prop event
+    // filtered out by a window is a miss: props carry no window params.
+    if (newest && newest.body && typeof newest.body === 'object') {
+      const kickoff = (newest.body as { commence_time?: unknown }).commence_time;
+      if (typeof kickoff !== 'string' || !Number.isFinite(Date.parse(kickoff))) return newest;
+    }
+    return null;
+  }
+  return { ...newest, body: [] };
 }
 
 function windowOf(request: string) {
