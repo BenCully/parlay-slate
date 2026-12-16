@@ -6,6 +6,34 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-15T23:35:48-06:00
+
+Agent-friendly follow-up (after PR #38): fix the Cursor paid-command
+hook's output schema and verify the devcontainer as the non-root
+`node` user. `.cursor/hooks.json` previously ran the shared Claude
+script directly, which emits Claude's `hookSpecificOutput` deny JSON
+and nothing at all for allowed commands; Cursor's `preToolUse` schema
+is `{permission, user_message, agent_message}`. New
+`.cursor/hooks/block-paid.sh` translates the shared script's decision
+(deny with the same reason, explicit allow otherwise; the decision
+logic is unchanged in `.claude/hooks/block-paid.sh`), and
+`test/hook-paid.test.ts` pins both translations plus the wiring
+(suite now 4 tests). Live Cursor verification is still outstanding —
+the installed `cursor agent` CLI reports itself outdated and has no
+headless hook test mode — recorded in ADR 0006, which also records
+that Lefthook's `ai:` docs were rechecked 2026-12-15 and are still
+beta, so that skip stands. Devcontainer verified: in
+`mcr.microsoft.com/devcontainers/typescript-node:26-bookworm` as
+`node`, `npm ci`, the Playwright chromium install, and
+`npm run check:full` all pass (351 unit, 26 API, 287 web, e2e 16/16);
+`devcontainer.json` needed no change. The web Biome `warn` inventory
+(exhaustive-deps 16, index-key 5, a11y 9 under `web/**`) is recorded
+in the baseline only — no UI semantics changed. Verified:
+`npm run check` 351 unit + 26 API pass in 35 s, `check:full` green,
+e2e on ports 5199/8899, golden/risk-50 parity unchanged, offline
+slate smoke exits 1 with the offline message. Risk-50 output
+unchanged; no gate, prompt, question, evidence, or UI change.
+
 ## 2026-12-15T23:05:49-06:00
 
 PR #38 review fix: restore load-bearing rules the AGENTS.md slimming

@@ -1,9 +1,13 @@
 // The agent paid-command hook (.claude/hooks/block-paid.sh, shared with
-// Cursor) must deny every paid slate/start form an agent Bash call can take:
-// in a pipe even a bare `npm start` runs a paid slate. Allowed: offline
-// forms the code gate blocks itself, and non-paid commands.
+// Cursor via the .cursor/hooks/block-paid.sh schema translator) must deny
+// every paid slate/start form an agent Bash call can take: in a pipe even a
+// bare `npm start` runs a paid slate. Allowed: offline forms the code gate
+// blocks itself, and non-paid commands. Cursor's preToolUse schema is
+// {permission, user_message, agent_message} — an explicit allow, never the
+// empty/Claude-form output the shared script produces for Claude Code.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 const root = new URL('..', import.meta.url).pathname;
@@ -59,4 +63,42 @@ test('hook allows offline-gated and non-paid commands', () => {
     const out = hookOutput(command);
     assert.equal(out.trim(), '', `expected allow for: ${command} (got: ${out})`);
   }
+});
+
+function cursorHookOutput(command: string): { permission: string; user_message?: string; agent_message?: string } {
+  const result = spawnSync('sh', ['.cursor/hooks/block-paid.sh'], {
+    cwd: root,
+    // Cursor preToolUse input shape (tool_name + tool_input.command).
+    input: JSON.stringify({ tool_name: 'Shell', tool_input: { command } }),
+    encoding: 'utf8',
+  });
+  assert.equal(result.status, 0, `cursor hook exited ${result.status} for: ${command}`);
+  return JSON.parse(result.stdout) as { permission: string };
+}
+
+test('cursor wrapper translates denies to the Cursor permission schema', () => {
+  for (const command of [
+    'npm run slate -- 2026-12-20',
+    'npm start',
+    'npm run review -- fetch',
+    'PARLAY_OFFLINE=0 npm run slate',
+  ]) {
+    const out = cursorHookOutput(command);
+    assert.equal(out.permission, 'deny', `expected cursor deny for: ${command}`);
+    assert.ok(
+      out.user_message && out.agent_message,
+      `expected reason messages for: ${command} (got: ${JSON.stringify(out)})`,
+    );
+  }
+});
+
+test('cursor wrapper explicitly allows allowed commands', () => {
+  for (const command of ALLOWED) {
+    const out = cursorHookOutput(command);
+    assert.equal(out.permission, 'allow', `expected cursor allow for: ${command} (got: ${JSON.stringify(out)})`);
+  }
+  const hooks = JSON.parse(readFileSync(new URL('../.cursor/hooks.json', import.meta.url), 'utf8')) as {
+    hooks: { preToolUse: { command: string }[] };
+  };
+  assert.equal(hooks.hooks.preToolUse[0]?.command, 'bash .cursor/hooks/block-paid.sh');
 });
