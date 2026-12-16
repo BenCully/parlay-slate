@@ -271,8 +271,8 @@ Every phase:
   - Add `knip` to `check:full`.
 - [x] Merge the four implied-probability helpers into `shared/parlay-math.ts` `implied()` and delete the copies in `slate/board.ts:60`, `props/board.ts:162` and `odds/fanduel.ts:429`. Golden parity must stay green.
 - [x] Turn on `noImplicitOverride` and `noFallthroughCasesInSwitch` (0 errors measured), then `noUncheckedIndexedAccess` in root and web (fix the 56 + 3 errors with real guards, not `!`, where the value can actually be missing).
-- [ ] Add `scripts/ci/size-budget.mjs`, run in `check`. It warns for source files over 600 lines, fails over 900 lines, fails for test files over 1,500 lines, and fails for code lines over 400 characters. There is an allow-list with a phase-5 removal date for today's offenders.
-- [ ] Add `lefthook.yml`:
+- [x] Add `scripts/ci/size-budget.mjs`, run in `check`. It warns for source files over 600 lines, fails over 900 lines, fails for test files over 1,500 lines, and fails for code lines over 400 characters. There is an allow-list with a phase-5 removal date for today's offenders.
+- [x] Add `lefthook.yml`:
   - `pre-commit`: `biome check --staged` and the AGENTS guard test
   - `pre-push`: `npm run check`
   - Add a `prepare` script running `lefthook install`.

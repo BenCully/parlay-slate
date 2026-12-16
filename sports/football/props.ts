@@ -109,7 +109,13 @@ export function footballProfile(
     core,
     extra,
     title: 'Player props for every team still to kick off. The last row on each team is a likely extra stat.',
-    note: 'Each team has an anytime touchdown, passing yards, receiving yards, and rushing yards. The last row is another stat with a short price, chosen for that team from receptions, passing touchdowns, completions, rush attempts, kicking points, and field goals. It stays on a player already in the team block, or the kicker, and skips tiny unders such as a backup staying under 1.5 receptions. Verify reads that player’s ESPN game log. A slip is filled in only when the log supports the side. These rows are not parlay legs.',
+    note:
+      'Each team has an anytime touchdown, passing yards, receiving yards, and rushing yards. ' +
+      'The last row is another stat with a short price, chosen for that team from receptions, ' +
+      'passing touchdowns, completions, rush attempts, kicking points, and field goals. ' +
+      'It stays on a player already in the team block, or the kicker, and skips tiny unders ' +
+      'such as a backup staying under 1.5 receptions. Verify reads that player’s ESPN game log. ' +
+      'A slip is filled in only when the log supports the side. These rows are not parlay legs.',
     loadRosters: tools.loadRosters,
     injuryFor: tools.injuryFor,
     recentStat: tools.recentStat,

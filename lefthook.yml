@@ -1,42 +1,12 @@
-# EXAMPLE USAGE:
-#
-#   Refer for explanation to following link:
-#   https://lefthook.dev/configuration/
-#
-# pre-push:
-#   jobs:
-#     - name: packages audit
-#       tags:
-#         - frontend
-#         - security
-#       run: yarn audit
-#
-#     - name: gems audit
-#       tags:
-#         - backend
-#         - security
-#       run: bundle audit
-#
-# pre-commit:
-#   parallel: true
-#   jobs:
-#     - run: yarn eslint {staged_files}
-#       glob: "*.{js,ts,jsx,tsx}"
-#
-#     - name: rubocop
-#       glob: "*.rb"
-#       exclude:
-#         - config/application.rb
-#         - config/routes.rb
-#       run: bundle exec rubocop --force-exclusion -- {all_files}
-#
-#     - name: govet
-#       files: git ls-files -m
-#       glob: "*.go"
-#       run: go vet -- {files}
-#
-#     - script: "hello.js"
-#       runner: node
-#
-#     - script: "hello.go"
-#       runner: go run
+# Git hooks (Phase 4 of docs/plans/agent-friendly-repo-plan.md).
+# Installed by the `prepare` script on npm ci. Never use --no-verify.
+pre-commit:
+  jobs:
+    - name: biome
+      run: npx biome check --staged
+    - name: agents-guard
+      run: node --import ./test/setup/offline.mjs --import tsx --test --test-concurrency=1 test/agents-guard.test.ts
+pre-push:
+  jobs:
+    - name: check
+      run: npm run check
