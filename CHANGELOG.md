@@ -61,6 +61,30 @@ seeded slate on the alternate port), and `PARLAY_OFFLINE=1 npm run slate --
 2026-12-20` exits 1 with the offline message before any network call.
 Golden parity is green inside `npm test`.
 
+## 2026-12-15T22:38:04-06:00
+
+Phase 6 of the agent-friendly refactor: reproducible environment and
+agent hooks. `.devcontainer/devcontainer.json` pins the
+typescript-node Node 26 image with `npm ci` + Playwright chromium as
+the post-create step, `PARLAY_OFFLINE=1` in the container env, and
+ports 5173/8787 forwarded (no features, so no devcontainer-lock.json).
+`.claude/hooks/block-paid.sh`, wired through `.claude/settings.json`
+PreToolUse and mirrored in `.cursor/hooks.json`, denies
+`npm run slate`, slate-argument `npm start`, `review -- fetch`, and
+`PARLAY_OFFLINE=0` before Claude/Cursor Bash executes them; the
+`core/network.ts` offline gate remains the backstop. Lefthook's beta
+`ai:` wiring was checked and skipped (still beta on 2026-12-15), as
+the plan allows. ADR 0006 gained the addendum. The container smoke
+test also caught a real bug: `prepare` (`lefthook install`) failed
+`npm ci` outside a git checkout (Docker build stage, tarballs), so it
+now warns and continues there. Verified in a clean `node:26-bookworm`
+container from a git archive (`npm ci`, Playwright chromium, then
+`npm run check:full` as the non-root `node` user): all green —
+347 unit, 26 API, 287 web, build/gzip, e2e 16/16, knip 0 — with no
+paid network reachability needed. (Run as root, one pre-existing lock
+test that expects EACCES from a read-only directory cannot pass; the
+devcontainer's non-root user is unaffected.) Risk-50 output unchanged.
+
 ## 2026-12-15T22:30:25-06:00
 
 Phase 5 of the agent-friendly refactor: context-friendly modules, all
