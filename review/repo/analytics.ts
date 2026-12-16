@@ -204,7 +204,11 @@ export function gateBanner(db: ReviewDb, filter: AnalyticsFilter): string {
   if (!values.length) return 'Simulation only. No verify gates were recorded in these runs, so cutoffs below are illustrative only.';
   const suffix = `Each cutoff below re-scores the same picks against that run's own recorded gate \u2014 no gate is changed.`;
   if (values.length === 1) return `Simulation only. These runs recorded a verify gate of ${fmt(values[0]!)}. ${suffix}`;
-  if (values.length <= 3) return `Simulation only. These runs recorded verify gates of ${values.map(fmt).join(', ')}. ${suffix}`;
+  const listed = `Simulation only. These runs recorded verify gates of ${values.map(fmt).join(', ')}. ${suffix}`;
+  // The seal caps the banner at 320 chars; distinct recorded gates come from
+  // the risk policy (at most ~21), so listing fits. The range form is only a
+  // defensive fallback for arbitrary legacy values beyond that.
+  if (listed.length <= 320) return listed;
   return `Simulation only. These runs recorded verify gates of ${fmt(values[0]!)} to ${fmt(values.at(-1)!)} (${values.length} levels). ${suffix}`;
 }
 

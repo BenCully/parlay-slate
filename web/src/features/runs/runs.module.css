@@ -195,7 +195,21 @@
 .state-failed { color: var(--danger); }
 
 /* Live-run header: percent + elapsed + Cancel first, charge warning directly
-   under it, so Cancel never sits below the checklist (SLATE-07). */
+   under it, so Cancel never sits below the checklist (SLATE-07). The header
+   block sticks under the rail while the panel body scrolls beneath it; the
+   solid panel background keeps rows passing underneath legible. */
+.progressSticky {
+  position: sticky;
+  top: calc(var(--rail-h, 0px) + 8px);
+  z-index: 6;
+  flex: 1 1 100%;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  padding-bottom: 8px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
 .progressHeader {
   display: flex;
   flex-wrap: wrap;

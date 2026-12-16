@@ -96,19 +96,21 @@ export function RunProgressPanel({
 
   return (
     <div className={shell.banner} data-pane="">
-      <div className={styles.progressHeader}>
-        <div className={styles.progressHeaderMain}>
-          <strong>Run progress</strong>
-          {percent != null && total > 0 ? (
-            <span className={styles.progressPercent}>{percent}%</span>
-          ) : null}
-          {!Number.isNaN(startedMs) ? (
-            <span className={shell.help} aria-hidden="true">Elapsed {formatElapsed(now - startedMs)}</span>
-          ) : null}
+      <div className={styles.progressSticky}>
+        <div className={styles.progressHeader}>
+          <div className={styles.progressHeaderMain}>
+            <strong>Run progress</strong>
+            {percent != null && total > 0 ? (
+              <span className={styles.progressPercent}>{percent}%</span>
+            ) : null}
+            {!Number.isNaN(startedMs) ? (
+              <span className={shell.help} aria-hidden="true">Elapsed {formatElapsed(now - startedMs)}</span>
+            ) : null}
+          </div>
+          <Button variant="ghost" onClick={onCancel} disabled={cancelPending}>Cancel run</Button>
         </div>
-        <Button variant="ghost" onClick={onCancel} disabled={cancelPending}>Cancel run</Button>
+        <p className={`${shell.help} ${styles.chargeWarning}`}>A model request that already started can still be charged. Completed boards stay.</p>
       </div>
-      <p className={`${shell.help} ${styles.chargeWarning}`}>A model request that already started can still be charged. Completed boards stay.</p>
       <div className={styles.progressBody}>
         <p className={shell.help}>{progressLabel(status, progress)}</p>
         <p className={shell.help} role="status" aria-live="polite" aria-atomic="true">{progress.message}</p>

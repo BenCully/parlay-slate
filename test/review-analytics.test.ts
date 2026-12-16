@@ -328,6 +328,29 @@ test('cutoff lens reads each run saved verify gate, and banner follows the data'
   }
 });
 
+test('gate banner lists every recorded gate when more than three runs gates are present', () => {
+  const opened = db();
+  try {
+    const gates = (verifyMin: number) => JSON.stringify({ favoriteMin: 0.6, rerankMin: 0.6, topK: 8, verifyMin, ticketSizes: [2, 3], maxTickets: 10, propMinSampleGames: 3 });
+    const seeds: Array<[string, number, number]> = [
+      ['run_f0000000000000000000000000000001', 0, 0.9],
+      ['run_f0000000000000000000000000000002', 25, 0.85],
+      ['run_f0000000000000000000000000000003', 50, 0.8],
+      ['run_f0000000000000000000000000000004', 75, 0.75],
+    ];
+    for (const [runId, riskLevel, verifyMin] of seeds) {
+      run(opened.handle, runId, 'jev', { riskLevel, policyVersion: '1', gatesJson: gates(verifyMin) });
+      leg(opened.handle, { id: `leg_${runId.slice(4)}a`, runId, action: 'take', confidence: 0.9, result: 'win', decision: `${runId}-take` });
+      refreshRun(opened.handle, runId);
+    }
+    const wide = { ...FILTER, actions: ['take', 'lean', 'pass', 'dropped'] };
+    assert.deepEqual(recordedGates(opened.handle, wide), [0.75, 0.8, 0.85, 0.9]);
+    assert.match(gateBanner(opened.handle, wide), /These runs recorded verify gates of 0\.75, 0\.80, 0\.85, 0\.90\. Each cutoff below re-scores/);
+  } finally {
+    opened.restore();
+  }
+});
+
 test('spread flips stay out of ordinary Take counts and appear in their own slice', () => {
   const opened = db();
   try {
