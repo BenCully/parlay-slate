@@ -91,7 +91,10 @@
 }
 
 @media (max-width: 720px) {
-  .sport .tab { flex: 1 1 30%; }
+  /* SLATE-09 suffixes (counts / "not in this run") make tabs wider than a
+     third of the phone row: scroll horizontally instead of clipping. */
+  .sport { flex-wrap: nowrap; }
+  .sport .tab { flex: 0 0 auto; }
 }
 
 @media (min-width: 730px) and (max-width: 799px) {

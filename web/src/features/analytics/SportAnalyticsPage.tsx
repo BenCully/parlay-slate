@@ -348,6 +348,7 @@ export function SportAnalyticsPage() {
         <TabBar
           variant="segment"
           label="Trend view"
+          semantics="radio"
           value={chart}
           options={[
             { value: 'chart', label: 'Chart' },
@@ -688,7 +689,10 @@ export function SportAnalyticsPage() {
           {data.topTags.map((tag) => (
             <li key={tag.tag}>
               {tag.label} · {tag.severity} · {tag.legs} legs
-              <Link to={`/review?view=runs&sport=${sportId}&tag=${tag.tag}`}> Review these runs</Link>
+              <Link className={styles.pageLink} to={`/review?view=runs&sport=${sportId}&tag=${tag.tag}`}>
+                {' '}
+                Review these runs
+              </Link>
             </li>
           ))}
         </ul>

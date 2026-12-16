@@ -1,6 +1,12 @@
 .page { display: grid; gap: var(--space-4); max-width: 100%; min-width: 0; }
 /* ANLY-08: anchored sections clear the sticky filter bar. */
 .page > section { scroll-margin-top: calc(var(--rail-h, 0px) + 76px); }
+/* A11Y-04: standalone text links keep a 44px target. */
+.pageLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-min);
+}
 .tileLabel {
   margin: 0;
   color: var(--faint);

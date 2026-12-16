@@ -47,6 +47,12 @@
 .busting { background: var(--glass-sunken); box-shadow: inset 3px 0 0 var(--call); }
 .sub { color: var(--muted); font-size: var(--fs-label); }
 .chips { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); align-items: center; }
+/* A11Y-04: standalone text links keep a 44px target. */
+.pageLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-min);
+}
 .catalogRow a {
   display: inline-flex;
   align-items: center;

@@ -4,8 +4,8 @@ import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SavedOddsDto } from '../../../../shared/contracts.js';
-import { OddsPage } from './SavedOddsView';
 import styles from './odds.module.css';
+import { OddsPage } from './SavedOddsView';
 
 const api = vi.hoisted(() => ({
   savedOdds: vi.fn(),
@@ -76,25 +76,32 @@ describe('OddsPage', () => {
       'FanDuel',
     ]);
 
-    // Day-only card headings, server order kept inside each section.
+    // Human day headings (ISO in title + sr-only), server order kept inside each section.
     expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual([
-      '2026-11-22',
-      '2026-11-21',
-      '2026-11-20',
+      'Nov 22 (2026-11-22)',
+      'Nov 21 (2026-11-21)',
+      'Nov 20 (2026-11-20)',
     ]);
+    expect(screen.getAllByRole('heading', { level: 3 })[0]?.getAttribute('title')).toBe('2026-11-22');
+    expect(screen.getByText('7 prop slates saved')).toBeTruthy();
+    expect(screen.queryByText('0 prop slates saved')).toBeNull();
 
-    // One F1 note per section, not one per card.
-    expect(screen.getAllByText(F1_NOTE)).toHaveLength(2);
+    // F1 note once per page (ODDS-03).
+    expect(screen.getAllByText(F1_NOTE)).toHaveLength(1);
 
     expect(
       screen.getByText(
-        'Opening a day fills the replay form and fetches nothing. Reading this page does not call a book.',
+        "Replay fills the New run form with this day's saved prices. Nothing is fetched or called until you start a run.",
       ),
     ).toBeTruthy();
+    // ODDS-06: sticky source jump-chips with two groups.
+    expect(screen.getByRole('navigation', { name: 'Saved odds sources' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'FanDuel' }).getAttribute('href')).toBe('#saved-odds-fanduel');
 
     // Zero-game league chip is dimmed; the title and count stay.
     const emptyChip = screen.getByTitle('motorsport_f1');
-    expect(emptyChip.textContent).toBe('F1 · 0');
+    expect(emptyChip.textContent).toBe('F1 · no games');
+    expect(emptyChip.getAttribute('tabindex')).toBeNull();
     expect(emptyChip.className).toContain(styles.keyEmpty);
     for (const chip of screen.getAllByTitle('americanfootball_nfl')) {
       expect(chip.className).not.toContain(styles.keyEmpty);

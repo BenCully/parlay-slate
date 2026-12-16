@@ -1,13 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
+import type { SavedOddsDto } from '../../../../shared/contracts.js';
+import { savedOdds } from '../../app/api';
+import { Button, ButtonLink } from '../../components/Button';
 import { Skeleton } from '../../components/Skeleton';
 import { StateView } from '../../components/StateView';
-import { Button, ButtonLink } from '../../components/Button';
 import shell from '../../styles/ui.module.css';
-import { savedOdds } from '../../app/api';
+import { dayLabel } from '../format';
 import { useCatalogMasonry } from '../use-catalog-masonry';
 import { leagueLabel } from './league-label';
 import styles from './odds.module.css';
-import type { SavedOddsDto } from '../../../../shared/contracts.js';
 
 type SavedOddsDay = SavedOddsDto['days'][number];
 
@@ -50,13 +51,14 @@ function groupBySource(days: SavedOddsDay[]): SourceGroup[] {
 function SourceSection({ group }: { group: SourceGroup }) {
   const masonryRef = useCatalogMasonry(group.days.length);
   return (
-    <section className={styles.sourceSection}>
+    <section className={styles.sourceSection} id={`saved-odds-${group.source}`} aria-label={group.sourceLabel}>
       <h2 className={shell.sectionTitle}>{group.sourceLabel}</h2>
-      <p className={shell.help}>{group.f1Note}</p>
       <div ref={masonryRef} className={`${shell.catalog} ${shell.cardScroll}`}>
         {group.days.map((day) => (
           <article key={`${day.day}-${day.source}`} className={`${shell.rowCard} ${shell.compactCard}`} data-glass="">
-            <h3 className={shell.sectionTitle}>{day.day}</h3>
+            <h3 className={shell.sectionTitle} title={day.day}>
+              {dayLabel(day.day)} <span className="sr">({day.day})</span>
+            </h3>
             <ul className={styles.keys}>
               {day.slates.length ? (
                 day.slates.map((slate) => (
@@ -64,16 +66,15 @@ function SourceSection({ group }: { group: SourceGroup }) {
                     key={slate.sport}
                     className={slate.games === 0 ? `${styles.key} ${styles.keyEmpty}` : styles.key}
                     title={slate.sport}
-                    tabIndex={0}
                   >
-                    {leagueLabel(slate.sport)} · {slate.games}
+                    {leagueLabel(slate.sport)} · {slate.games > 0 ? `${slate.games} games` : 'no games'}
                   </li>
                 ))
               ) : (
                 <li className={styles.key}>No slate files</li>
               )}
             </ul>
-            <p className={shell.help}>{day.props} prop files.</p>
+            {day.props > 0 ? <p className={shell.help}>{day.props} prop slates saved</p> : null}
             <div className={styles.replay}>
               <ButtonLink to={`/runs/new?mode=odds-replay&oddsDay=${day.day}&source=${day.source}`} variant="ghost">
                 Replay
@@ -112,8 +113,19 @@ export function OddsPage() {
     <section className={`${shell.scrollPage} ${shell.cardPage}`}>
       <h1 className={shell.pageTitle}>Saved odds</h1>
       <p className={shell.help}>
-        Opening a day fills the replay form and fetches nothing. Reading this page does not call a book.
+        Replay fills the New run form with this day&apos;s saved prices. Nothing is fetched or called until you start a
+        run.
       </p>
+      {groups.length > 1 ? (
+        <nav className={styles.jumpChips} aria-label="Saved odds sources">
+          {groups.map((group) => (
+            <span key={group.source} className={styles.key}>
+              <a href={`#saved-odds-${group.source}`}>{group.sourceLabel}</a>
+            </span>
+          ))}
+        </nav>
+      ) : null}
+      {query.data.days[0]?.f1Note ? <p className={shell.help}>{query.data.days[0].f1Note}</p> : null}
       <div className={shell.cardFrame}>
         {groups.map((group) => (
           <SourceSection key={group.source} group={group} />

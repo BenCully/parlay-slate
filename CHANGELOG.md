@@ -6,6 +6,53 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-16T00:02:59-06:00
+
+UI refinement Phase 7 (polish tail): saved odds get human day headings
+(ISO in title/sr-only), non-focusable league chips with games/no-games
+words, the F1 note once per page, prop-slate counts hidden at zero, the
+verbatim Replay help line, and sticky source jump-chips (ODDS-01–06).
+Dark-only is documented in `docs/web-app.md` with a consolidated
+forced-colors block for glass surfaces and Badge tones (DS-13); the
+copied intelligence glow, the dead ui `.critical`, the wrong `#7ce3c8`
+fallback, and the slate `.status` (now DataNotice) are gone (DS-16/18);
+analytics `.muted` (opacity) is renamed `.empty`. Phone fixes: the sport
+tab band scrolls instead of clipping SLATE-09 suffixes, and the slate
+summary stacks so count chips wrap. Final fake-engine sweep at
+1440/834/390 for slate, runs, new-run, compare, saved-odds, analytics,
+analytics-football, review, settings, and intelligence (plus a
+dialog-open shot) is committed under `docs/ui-audit/shots/after-phases-2-7/`
+with no horizontal overflow. No gate value, risk bound, ticket rule,
+book order, market, or slip-word changes; `shared/risk.ts` untouched and
+risk-50 output unchanged. Verified offline: `npm run check` green
+(352 unit, 26 API), `npm run test:web` (316).
+
+## 2026-12-16T00:02:59-06:00
+
+UI refinement Phase 6 (memory + speed + semantics): compare Left/Right
+live in the URL with stale-pick validation and zero-comparable scaffolding
+hidden behind one reason block (FLOW-01, COMP-01–06); analytics
+dimension/mode are URL-backed (FLOW-05); the new-run form syncs non-risk
+fields to the URL with an honest "Risk starts at Balanced 50" hint, a
+runtime risk consequence line from `resolveRiskPolicy()`, pressed preset
+rings, scope in a closed details, Start inside Summary (sticky bottom
+bar on phones), and an explained disabled Start for unconfigured models
+(FLOW-02, RUNS-08–13); the runs catalog gains the header New run action,
+id-suffixed titles, kept-copy/current-run lines, filter-label status
+pills, and a filled Open (RUNS-01–06). TabBar gains the A11Y-06 split —
+wired tabpanels for switchers, radiogroup for preference toggles —
+standalone text links keep 44px targets (A11Y-04), the rail returns to
+the remembered slate URL and stored filters (FLOW-04, landed with the
+Phase 3 shared-file edits), DetailDialog traps Tab explicitly with
+title/first-control initial focus (A11Y-01/07), ResultsSwitch preserves
+`?view=` (REVIEW-19), and lazy chunks preload on rail hover/focus after
+a measured ~890ms cold heading on the demo server (PERF-01; h1-outside-
+Suspense and a PERF-03 timing assertion remain follow-ups, annotated in
+the plan). No gate value, risk bound, ticket rule, book order, market,
+or slip-word changes; `shared/risk.ts` untouched and risk-50 output
+unchanged. Verified offline: `npm run check` green (352 unit, 26 API),
+`npm run test:web` (316).
+
 ## 2026-12-16T00:02:43-06:00
 
 UI refinement Phase 5 (analytics + settings honesty): ANLY-04 records now

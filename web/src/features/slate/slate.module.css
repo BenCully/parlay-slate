@@ -87,7 +87,7 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .countChip:hover { background: color-mix(in oklab, var(--accent, #7ce3c8) 12%, transparent); }
+  .countChip:hover { background: color-mix(in oklab, var(--accent) 12%, transparent); }
 }
 
 .unknown { margin: 0; color: var(--muted); font-size: var(--fs-body); }
@@ -144,7 +144,11 @@
   background: color-mix(in srgb, var(--glass-fill) 72%, transparent);
 }
 
-.sportBand { padding: var(--space-2) var(--space-2) var(--space-06); }
+.sportBand {
+  padding: var(--space-2) var(--space-2) var(--space-06);
+  min-width: 0;
+  overflow-x: auto;
+}
 
 .boardBand {
   display: grid;
@@ -241,15 +245,6 @@
 .noteFold[open] .noteClamp { white-space: normal; }
 .noteMore::before { content: "More"; color: var(--ice); font-weight: var(--fw); }
 .noteFold[open] .noteMore::before { content: "Less"; }
-.status {
-  margin: 0 0 var(--space-3);
-  padding: var(--space-3) var(--space-14);
-  border: 1px solid var(--danger);
-  border-radius: var(--radius-md);
-  background: var(--glass-fill);
-  color: var(--text);
-  backdrop-filter: var(--glass-blur);
-}
 
 .head {
   display: grid;
@@ -590,6 +585,18 @@
 }
 
 @media (max-width: 720px) {
+  .summary {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "title"
+      "aside";
+  }
+  .summaryAside {
+    align-items: flex-start;
+  }
+  .summaryAside .counts {
+    justify-content: flex-start;
+  }
   .summaryAside .tools {
     flex-wrap: nowrap;
     justify-content: flex-start;

@@ -298,9 +298,10 @@ export function SlateView({
         </header>
         <SourceStrip slate={slate} board={sourceBoard} />
         {CRITICAL_STATUS.has(slate.status) ? (
-          <p className={styles.status} role="status">
-            This run is {slate.status}. Completed boards stay visible. It was not marked complete.
-          </p>
+          <DataNotice
+            warnings={[]}
+            critical={[`This run is ${slate.status}. Completed boards stay visible. It was not marked complete.`]}
+          />
         ) : null}
       </div>
       <div className={styles.contextBar} data-pane="" data-sticky="" aria-label="Run context">
@@ -380,8 +381,8 @@ export function SlateView({
                 label="View"
                 value={view === 'props' || view === 'tickets' ? view : 'games'}
                 options={[
-                  { value: 'games', label: 'Games' },
-                  { value: 'props', label: 'Props' },
+                  { value: 'games', label: 'Games', panelId: 'slate-board' },
+                  { value: 'props', label: 'Props', panelId: propsListId },
                   { value: 'tickets', label: 'Tickets' },
                 ]}
                 onChange={onView}
@@ -567,7 +568,7 @@ export function SlateView({
               </div>
             ) : null}
             <DecisionList
-              id={onProps ? propsListId : undefined}
+              id={onProps ? propsListId : 'slate-board'}
               label={view === 'props' ? 'Props' : 'Games'}
               rows={rows}
               groups={groups}

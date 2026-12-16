@@ -329,7 +329,9 @@ export function RunReviewPage() {
     <section className={styles.page}>
       <ResultsSwitch />
       <p>
-        <Link to="/review">All reviews</Link>
+        <Link className={styles.pageLink} to="/review">
+          All reviews
+        </Link>
       </p>
       <h1 className={shell.pageTitle}>
         {data.run.slateDay ?? 'Run'} · {modelLabel(data.run.model ?? 'Saved')}
@@ -347,7 +349,9 @@ export function RunReviewPage() {
         >
           Fetch outcomes
         </Button>
-        <Link to={`/runs/${runId}`}>Open slate</Link>
+        <Link className={styles.pageLink} to={`/runs/${runId}`}>
+          Open slate
+        </Link>
       </div>
       <p className={styles.live} role="status">
         {live}

@@ -141,6 +141,7 @@ export function SettingsPage() {
             <TabBar
               variant="segment"
               label="Transparency"
+              semantics="radio"
               value={display.transparencySetting}
               options={[
                 { value: 'system', label: 'System' },
@@ -159,6 +160,7 @@ export function SettingsPage() {
             <TabBar
               variant="segment"
               label="Density"
+              semantics="radio"
               value={display.density}
               options={[
                 { value: 'comfortable', label: 'Comfortable' },
@@ -174,6 +176,7 @@ export function SettingsPage() {
           <TabBar
             variant="segment"
             label="Motion"
+            semantics="radio"
             value={motion.setting}
             options={[
               { value: 'system', label: 'System' },

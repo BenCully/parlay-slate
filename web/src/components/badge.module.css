@@ -30,3 +30,11 @@
   color: var(--text);
 }
 .call { border-color: transparent; background: var(--call); color: var(--call-ink); }
+
+@media (forced-colors: active) {
+  .badge {
+    background: ButtonFace;
+    color: ButtonText;
+    border-color: ButtonText;
+  }
+}

@@ -1,4 +1,10 @@
 /* Dark-only night desk (ui-polish-plan.md): no light theme by decision. */
+/* Reduced-motion/Pause pattern (DS-15): components repeat
+   :root[data-motion='reduced'] <sel>, :root[data-paused='on'] <sel>, and
+   @media (prefers-reduced-motion: reduce) :root:not([data-motion='full']) <sel>
+   to kill motion (never via a global * rule: JS fadeRise already checks
+   paused/resolved in motion/animate.ts). Pilot nesting stays in button and
+   tab-bar modules; new components copy this three-selector incantation. */
 :root {
   color-scheme: dark;
   --bg: #0b0f14;
@@ -385,6 +391,16 @@ textarea[data-glass='sunken'] {
     background-image:
       linear-gradient(var(--glass-fill), var(--glass-fill)),
       linear-gradient(rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.62));
+  }
+}
+
+/* DS-13: one forced-colors home for glass surfaces. Feature blocks that
+   target non-glass elements (chart whiskers, what-if panels) stay local. */
+@media (forced-colors: active) {
+  [data-pane],
+  [data-glass] {
+    border-color: CanvasText;
+    forced-color-adjust: none;
   }
 }
 

@@ -1,6 +1,5 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignoreFiles": ["web/src/components/Chip.tsx"],
   "entry": [
     "scripts/*.ts",
     "server/index.ts",
