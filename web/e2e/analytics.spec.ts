@@ -5,7 +5,7 @@ test('open a sport card and follow a failure tag into Review', async ({ page }) 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/analytics');
   await expect(page.getByRole('heading', { level: 1, name: 'Analytics' })).toBeVisible();
-  await expect(page.getByText('No cross-sport parlays yet')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Parlays' })).toBeVisible();
   await page
     .getByRole('link', { name: /Football/ })
     .first()

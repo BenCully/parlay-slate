@@ -93,7 +93,7 @@
 @media (max-width: 720px) {
   /* SLATE-09 suffixes (counts / "not in this run") make tabs wider than a
      third of the phone row: scroll horizontally instead of clipping. */
-  .sport { flex-wrap: nowrap; }
+  .sport { flex-wrap: nowrap; overflow-x: auto; }
   .sport .tab { flex: 0 0 auto; }
 }
 
