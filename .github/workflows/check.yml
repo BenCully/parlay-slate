@@ -30,6 +30,7 @@ jobs:
       - run: test -f build/review/db.js
       - name: Gzip budgets
         run: node scripts/ci/gzip-budget.mjs
+      - run: npx --no-install knip
       - run: npm audit --omit=dev --audit-level=high
 
   e2e:

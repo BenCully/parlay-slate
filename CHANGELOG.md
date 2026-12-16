@@ -6,6 +6,23 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-15T23:02:39-06:00
+
+PR #38 review fix: the paid-command agent hook denies every paid form.
+`.claude/hooks/block-paid.sh` now parses the tool JSON with node (the old
+`sed` extraction stopped at the first inner quote, hiding later commands)
+and denies all `npm start` forms (bare or with flags; in a pipe even a bare
+`npm start` runs a paid slate), `slate`/`start` under npm/pnpm/yarn/bun,
+direct `node`/`tsx`/`npx` runs of `scripts/parlays.ts`/`scripts/start.ts`,
+and `review -- fetch`. `PARLAY_OFFLINE=1` forms pass through to the code
+gate; `PARLAY_OFFLINE_ESPN=1` does the same for review fetch.
+`test/hook-paid.test.ts` pins 16 denied and 7 allowed command forms. CI now
+runs `npx --no-install knip` in the check job (it previously ran only in
+`check:full`), and `check:full` uses `--no-install` too. The `prepare`
+message no longer claims a non-git cause. The review-routes shim comment
+now records the one inert registration-order move (run-notes PUT). Verified:
+hook tests pass, typecheck pass, knip 0 issues. No behavior change.
+
 ## 2026-12-15T23:01:47-06:00
 
 PR #38 review fix: close the offline-gate bypasses found in review. The
