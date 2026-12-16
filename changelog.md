@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-16T03:31:04Z
+
+`.DS_Store` is gitignored and the two tracked copies (repo root and `plan files/`) are removed from the index, so Finder metadata no longer shows as a modified file. The gates are unchanged.
+
 ## 2026-12-16T03:28:43Z
 
 Merged `origin/main` (the UI upgrade, PR #36; 37 commits) into `dynamic-gates` and resolved the 20 conflicting files by keeping both sides: the risk policy stays threaded through `buildBoard`/`loadPropBoard`, decision gates, Review, and Analytics (risk tiers, spread-flip slice, saved-gate cutoff lens), and the new-run form keeps its Risk field and 25/50/75 presets inside main's mode-cards and scope-picker layout and summary. Main's pieces kept include the sport-scoped analytics headline, the breakdowns explorer and CSV export, StateView empty/error surfaces, props boards stamping `oddsAt`/`cached` only beside a real quoted read, and failed props boards marked `availability: 'failed'` (with this branch's short board-note errors). The golden-board test now normalizes the two fields main changed after `cc48944` (`chosenProbability` from each decision's own check, `quotedAlternatives` filtered to the requested market) and the F1 ticket-leg phrase and same-race assumption sentence; both fields stay pinned by `test/board.test.ts`. Newer main test fixtures gained the required `riskDefault`/`riskMax` capabilities and a `risk: 50` run option. `jev-recipes` stays pinned exactly to `0.9.17`. Risk 50 gates are unchanged. `npm run typecheck`, `npm test` (340 pass), `npm run test:api` (26 pass), `npm run test:web` (287 pass, 39 files), and `npm run build:web` pass; gzip budgets main 140,535 B, analytics 7,856 B, review 9,876 B, compare 4,346 B.

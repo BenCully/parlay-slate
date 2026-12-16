@@ -9,3 +9,4 @@ odds-cache/
 espn-cache/
 snapshots/
 local-scratch/
+.DS_Store
