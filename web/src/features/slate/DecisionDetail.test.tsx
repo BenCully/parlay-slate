@@ -403,6 +403,7 @@ describe('TicketPanel legs', () => {
                   priceText: '-150',
                   book: 'FanDuel',
                   kickoff: '2026-11-22T18:00:00Z',
+                  quoteAt: '2026-11-22T22:00:00Z',
                   eventId: 'e1',
                   decisionId: 'r-leg-1',
                 },
@@ -426,7 +427,7 @@ describe('TicketPanel legs', () => {
     expect(writeText).toHaveBeenCalledWith(
       [
         'Arsenal -150 + Chelsea +120',
-        'Leg 1: Arsenal -150 · FanDuel · Sun Nov 22, 1:00 PM',
+        'Leg 1: Arsenal -150 · FanDuel · Sun Nov 22, 1:00 PM · Quoted Nov 22, 5:00 PM EST',
         'Leg 2: Chelsea +120 · DraftKings',
         "Combined chance from the prices: 36%. This is not the model's win chance.",
         "At these prices you'd get about 2.78× your stake if every leg wins. Your book's parlay price may differ.",

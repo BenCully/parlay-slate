@@ -182,6 +182,12 @@ export function displayTimeZone(): string {
   return readTimeSetting() === 'local' ? viewerTimeZone() : 'America/New_York';
 }
 
+/** When a ticket leg's price was read (R24), in the display zone. Absent on older saves. */
+export function ticketQuoteTime(leg: { quoteAt?: string | null }, timeZone = displayTimeZone()): string {
+  if (!leg.quoteAt) return '';
+  return `Quoted ${savedClock(leg.quoteAt, timeZone)}`;
+}
+
 /** Kickoff on a ticket leg, in the display zone. Stored text that is not a timestamp stays as saved. */
 export function ticketKickoff(leg: { kickoff: string | null }, timeZone = displayTimeZone()): string {
   if (!leg.kickoff) return '';

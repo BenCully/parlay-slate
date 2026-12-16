@@ -6,7 +6,7 @@ import { CopyButton } from '../../components/CopyButton';
 import { StateView } from '../../components/StateView';
 import { fadeRise } from '../../motion/animate';
 import { useMotion } from '../../motion/preferences';
-import { ticketKickoff } from '../format';
+import { ticketKickoff, ticketQuoteTime } from '../format';
 import { CrestMark } from './Crest';
 import { resolveCrest, useCrestVersion } from './crests';
 import styles from './tickets.module.css';
@@ -16,6 +16,7 @@ import { useMinWidth } from './use-min-width';
 type LegExtras = {
   decisionId?: string | null;
   phrase?: string | null;
+  quoteAt?: string | null;
 };
 
 export function TicketPanel({
@@ -123,8 +124,9 @@ export function TicketPanel({
                       <span className={styles.team}>{phrase ? `${leg.team} ${phrase}` : leg.team}</span>
                     </span>
                     <span>
-                      {[leg.priceText, leg.book, ticketKickoff(leg)].filter(Boolean).join(' · ') ||
-                        'Quote not recorded'}
+                      {[leg.priceText, leg.book, ticketKickoff(leg), ticketQuoteTime(extras)]
+                        .filter(Boolean)
+                        .join(' · ') || 'Quote not recorded'}
                     </span>
                   </>
                 );
@@ -198,7 +200,7 @@ function ticketCopyText(ticket: TicketDto): string {
     const extras = leg as typeof leg & LegExtras;
     const label = extras.phrase ? `${leg.team} ${extras.phrase}` : leg.team;
     const lead = leg.priceText ? `${label} ${leg.priceText}` : label;
-    const tail = [leg.book, ticketKickoff(leg)].filter(Boolean).join(' · ');
+    const tail = [leg.book, ticketKickoff(leg), ticketQuoteTime(extras)].filter(Boolean).join(' · ');
     lines.push(`Leg ${index + 1}: ${tail ? `${lead} · ${tail}` : lead}`);
   });
   const combined = combinedChanceLine(ticket.marketProduct);

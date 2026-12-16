@@ -6,6 +6,29 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-16T01:04:46-06:00
+
+PR #42 review fix: merge `origin/main` (reliability R17–R26, PRs #41
+and #43) into `ui-refinement-phases-2-7`. The only textual conflict
+was this changelog; both sides' entries are interleaved newest-first
+with none dropped. One semantic finding from the merge is fixed:
+R24 saved ticket legs carry `quoteAt` and terminal tickets name each
+leg's book and quote time, but the web ticket DTO dropped `quoteAt`
+and the ticket card showed kickoff only. The ticket-leg DTO now
+carries the optional `quoteAt` (`shared/contracts.ts`, passthrough in
+`shared/legacy.ts` `structuredTicket`), and `TicketPanel` shows
+`Quoted <time>` on the card and in Copy ticket via the new
+`ticketQuoteTime` helper (`web/src/features/format.ts`), absent on
+older saves; the contract test and the web copy test pin both the
+passthrough and the rendered segment. Display only: no gate value,
+risk bound, ticket rule, book order, market, or slip-word changes;
+`shared/risk.ts` is untouched (`git diff origin/main` empty for it)
+and risk-50 output is unchanged, golden-board and risk-parity suites
+included. Verified offline on the fake engine only (no paid run):
+`npm run check:full` exits 0 — 439 unit (golden/risk-parity green),
+26 API, 317 web tests (39 files), web build with gzip budgets, 16
+e2e, and knip clean, all after the merge and the quote-time fix.
+
 ## 2026-12-16T00:44:50-06:00
 
 R17: the terminal screen is scannable at common widths and gains a
