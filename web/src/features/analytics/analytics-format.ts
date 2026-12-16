@@ -44,7 +44,7 @@ export function record(row: { w: number; l: number; p: number; v?: number; pendi
 }
 
 /** Wilson interval as whole percents, for example 62–78%. */
-export function wilson(ci: [number, number] | null) {
+function wilson(ci: [number, number] | null) {
   if (!ci) return null;
   return `${Math.round(ci[0] * 100)}\u2013${Math.round(ci[1] * 100)}%`;
 }
