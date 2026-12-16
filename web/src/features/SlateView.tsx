@@ -193,11 +193,13 @@ export function SlateView({
   const lookupRows = view === 'tickets' ? (selectedLeague?.games.rows ?? []) : boardRows;
   const selected = selectedId == null ? null : (lookupRows.find((row) => row.id === selectedId) ?? null);
   // A new board starts with placeholders collapsed again.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: sport/league/view are the board-change triggers for the reset
   useEffect(() => {
     setPlaceholdersOpen(false);
   }, [sport, league, view]);
   // A filter, a sport, a league, or a shorter tab can leave the scroller parked
   // below the new rows, so the board looks empty. Start it at the top again.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the listed filters are the scroll-reset triggers on board changes
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
     window.scrollTo(0, 0);
@@ -236,7 +238,7 @@ export function SlateView({
       const target = event.target as HTMLElement | null;
       const nodes = Array.from(boardRef.current?.querySelectorAll<HTMLElement>('[data-decision-row]') ?? []);
       if (!nodes.length) return;
-      const fromRow = target ? nodes.findIndex((node) => node === target) : -1;
+      const fromRow = target ? nodes.indexOf(target) : -1;
       // On another control, such as a tab, the control keeps its own arrow keys.
       if (fromRow < 0 && target && (target.tagName === 'BUTTON' || target.tagName === 'A')) return;
       const next = (() => {
@@ -264,12 +266,12 @@ export function SlateView({
   // The board the source-health strip and the sticky bar describe: props on
   // the Props view, games otherwise (Tickets read the games board).
   const sourceBoard = view === 'props' ? selectedLeague?.props : selectedLeague?.games;
-  const contextBits = [
-    slate.modelLabel ? `Model ${slate.modelLabel}` : 'Model not recorded',
-    slate.oddsSourceLabel ?? 'Source not recorded',
-    slate.oddsDay ? `${slate.oddsDay} Eastern` : 'Odds day not recorded',
-    `Odds captured: ${sourceBoard?.quoteAge ?? 'not recorded'}`,
-    slate.status,
+  const contextItems = [
+    { id: 'model', text: slate.modelLabel ? `Model ${slate.modelLabel}` : 'Model not recorded' },
+    { id: 'source', text: slate.oddsSourceLabel ?? 'Source not recorded' },
+    { id: 'day', text: slate.oddsDay ? `${slate.oddsDay} Eastern` : 'Odds day not recorded' },
+    { id: 'captured', text: `Odds captured: ${sourceBoard?.quoteAge ?? 'not recorded'}` },
+    { id: 'status', text: slate.status },
   ];
 
   return (
@@ -304,18 +306,18 @@ export function SlateView({
           />
         ) : null}
       </div>
-      <div className={styles.contextBar} data-pane="" data-sticky="" aria-label="Run context">
-        {contextBits.map((bit, index) => (
-          <Fragment key={`${index}-${bit}`}>
+      <section className={styles.contextBar} data-pane="" data-sticky="" aria-label="Run context">
+        {contextItems.map((item, index) => (
+          <Fragment key={item.id}>
             {index > 0 ? (
               <span className={styles.contextSep} aria-hidden="true">
                 ·
               </span>
             ) : null}
-            <span className={styles.contextBit}>{bit}</span>
+            <span className={styles.contextBit}>{item.text}</span>
           </Fragment>
         ))}
-      </div>
+      </section>
       <div className={styles.mast}>
         <div className={styles.notice}>
           <DataNotice warnings={notices.all} critical={notices.critical} />
@@ -391,6 +393,7 @@ export function SlateView({
           ) : null}
         </nav>
         {selectedSport ? (
+          // biome-ignore lint/a11y/useSemanticElements: the form carries the submit handler; role="search" on it is the search landmark
           <form className={styles.filters} role="search" onSubmit={(event) => event.preventDefault()}>
             <label htmlFor={searchId}>
               Search
@@ -614,7 +617,7 @@ function FailedBookChips({ books }: { books: readonly string[] }) {
 
 /** Which books answered this board. Hidden until the save recorded coverage. */
 function SourceStrip({ slate, board }: { slate: SlateDto; board: BoardDto | undefined }) {
-  if (!board || board.sourceHealth !== 'recorded') return null;
+  if (board?.sourceHealth !== 'recorded') return null;
   const answered = board.booksAnswered ?? [];
   const failed = board.booksFailed ?? [];
   const empty = board.booksEmpty ?? [];

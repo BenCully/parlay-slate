@@ -33,8 +33,9 @@ export function TabBar({
   const [box, setBox] = useState({ x: 0, y: 0, w: 0, h: 0 });
   const selectedIndex = options.findIndex((option) => option.value === value);
   const selectedOption = options[selectedIndex];
-  const tabbable = selectedIndex >= 0 ? selectedIndex : 0;
+  const tabbable = Math.max(selectedIndex, 0);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: options is an intentional re-measure trigger when the option list is replaced
   useLayoutEffect(() => {
     const bar = barRef.current;
     if (!bar) return undefined;
@@ -95,6 +96,7 @@ export function TabBar({
   const markerClass =
     variant === 'league' ? styles.leagueMarker : variant === 'segment' ? styles.segmentMarker : styles.sportMarker;
   return (
+    // biome-ignore lint/a11y/useAriaPropsSupportedByRole: role is tablist/radiogroup (dynamic), and aria-label is supported on both
     <div
       ref={barRef}
       role={isRadio ? 'radiogroup' : 'tablist'}
@@ -115,6 +117,7 @@ export function TabBar({
       {options.map((option, index) => {
         const selected = option.value === value;
         return (
+          // biome-ignore lint/a11y/useAriaPropsSupportedByRole: role is radio in radio semantics, where aria-checked is supported (tab semantics use aria-selected)
           <button
             key={option.value}
             ref={(node) => {

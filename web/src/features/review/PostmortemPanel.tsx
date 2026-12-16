@@ -61,6 +61,7 @@ export function PostmortemPanel({
   const latest = critiques[0];
   const [rating, setRating] = useState(latest?.humanRating ? String(latest.humanRating) : '');
   const [notes, setNotes] = useState(latest?.humanNotes ?? '');
+  // biome-ignore lint/correctness/useExhaustiveDependencies: postmortemId is the reset trigger when a newer critique lands
   useEffect(() => {
     setRating(latest?.humanRating ? String(latest.humanRating) : '');
     setNotes(latest?.humanNotes ?? '');

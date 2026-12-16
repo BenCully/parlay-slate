@@ -570,14 +570,16 @@ const SOCCER_SPREAD_CODES = ['HOME', 'AWAY'].flatMap((side) =>
 function parseSoccerRunner(name: string): { label: string; point: number } | null {
   const total = /^(Over|Under)\s+(\d+(?:\.\d+)?)\b/i.exec(name.trim());
   if (total) {
+    const [, side = '', point = ''] = total;
     return {
-      label: total[1]!.toLowerCase() === 'over' ? 'Over' : 'Under',
-      point: Number(total[2]),
+      label: side.toLowerCase() === 'over' ? 'Over' : 'Under',
+      point: Number(point),
     };
   }
   const spread = /^(.*?)\s+([+-]\d+(?:\.\d+)?)\s+Goals$/i.exec(name.trim());
   if (!spread) return null;
-  return { label: spread[1]!.trim(), point: Number(spread[2]) };
+  const [, label = '', spreadPoint = ''] = spread;
+  return { label: label.trim(), point: Number(spreadPoint) };
 }
 
 export function soccerQuotes(market: FdMarket, price: FdPrice | undefined) {
@@ -651,9 +653,15 @@ export async function loadSoccerLines(eventIds: string[]) {
 
 export function sidesFromName(name: string) {
   const at = name.split(' @ ');
-  if (at.length === 2) return { away: at[0]!.trim(), home: at[1]!.trim() };
+  if (at.length === 2) {
+    const [away = '', home = ''] = at.map((part) => part.trim());
+    return { away, home };
+  }
   const vs = name.split(' v ');
-  if (vs.length === 2) return { home: vs[0]!.trim(), away: vs[1]!.trim() };
+  if (vs.length === 2) {
+    const [home = '', away = ''] = vs.map((part) => part.trim());
+    return { home, away };
+  }
   return { away: 'Away', home: 'Home' };
 }
 

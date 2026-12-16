@@ -144,6 +144,7 @@ export function RunReviewPage() {
   const [savedNote, setSavedNote] = useState<string | null>(null);
   const [pickedEvent, setPickedEvent] = useState('');
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: matchLegId is the reset trigger when the matched leg changes
   useEffect(() => {
     setPickedEvent('');
   }, [matchLegId]);
@@ -265,6 +266,7 @@ export function RunReviewPage() {
       if (fromCurrentRun()) setLive('Not saved');
     },
   });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runId is the reset trigger; clearMatch/notes.reset are stable actions read at switch time
   useEffect(() => {
     setNote(null);
     setSavedNote(null);
@@ -611,8 +613,8 @@ export function RunReviewPage() {
                       <ResultBadge result={parlay.result} />
                     </div>
                     <ul>
-                      {parlay.legs.map((leg, index) => (
-                        <li key={`${leg.team}-${index}`}>
+                      {parlay.legs.map((leg) => (
+                        <li key={leg.legId}>
                           {leg.team} <ResultBadge result={leg.result} />
                         </li>
                       ))}
@@ -694,7 +696,7 @@ export function RunReviewPage() {
           }
         }}
         onReset={
-          dialogLeg && dialogLeg.autoResult && ['win', 'loss', 'push', 'void'].includes(dialogLeg.autoResult)
+          dialogLeg?.autoResult && ['win', 'loss', 'push', 'void'].includes(dialogLeg.autoResult)
             ? () => {
                 originRunId.current = runId;
                 reset.mutate(dialogLeg.legId);

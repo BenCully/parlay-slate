@@ -37,6 +37,7 @@ function MotionPreview({
   const previewRef = useRef<HTMLDivElement | null>(null);
   const [replays, setReplays] = useState(0);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: replays is the replay trigger incremented by the Replay preview button
   useEffect(() => {
     if (previewRef.current) fadeRise(previewRef.current, resolved, 0, paused);
   }, [resolved, paused, replays]);

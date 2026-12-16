@@ -15,7 +15,6 @@ const GAME_DATED = ['Team', 'Date', 'Price', 'Market', 'Decision', 'Slip', 'Comm
 const GAME_PLAIN = ['Team', 'Price', 'Market', 'Decision', 'Slip', 'Comment'];
 const PROP_DATED = ['Team', 'Date', 'Player', 'Line', 'Decision', 'Slip', 'Comment'];
 const PROP_PLAIN = ['Team', 'Player', 'Line', 'Decision', 'Slip', 'Comment'];
-const TICKET_COLUMNS = ['Hit', 'Payout', 'Ticket', 'Comment'];
 
 export type SavedLoad = { ok: true; slate: SavedSlate } | { ok: false; message: string };
 
@@ -527,7 +526,6 @@ function boardDto(
   now: number,
 ): BoardDto {
   const source = board ?? { title: kind === 'props' ? 'Props' : 'Games', groups: [] };
-  const decisions = (source.decisions ?? []).filter(isDecision);
   const tickets =
     kind === 'games'
       ? source.tickets?.length

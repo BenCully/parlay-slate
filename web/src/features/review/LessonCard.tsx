@@ -64,8 +64,10 @@ export function LessonCard({
   const [holdout, setHoldout] = useState('');
   const [status, setStatus] = useState<LessonDto['status']>(lesson.status);
   const [appliedRef, setAppliedRef] = useState(lesson.appliedRef ?? '');
+  const lessonId = lesson.lessonId;
   // A refetch after Save/Validate brings the server's status back through
   // props; without this the select keeps showing (and re-saving) the old one.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: lessonId is the reset trigger when a different lesson is shown
   useEffect(() => {
     setStatus(lesson.status);
     setAppliedRef(lesson.appliedRef ?? '');
@@ -112,7 +114,7 @@ export function LessonCard({
           ))}
         </p>
       ) : null}
-      {lesson.lessonId ? (
+      {lessonId ? (
         <>
           <label className={styles.field}>
             Status
@@ -123,7 +125,7 @@ export function LessonCard({
             >
               {STATUSES.map((value) => (
                 <option key={value} value={value}>
-                  {value[0]!.toUpperCase()}
+                  {value.charAt(0).toUpperCase()}
                   {value.slice(1)}
                 </option>
               ))}
@@ -150,7 +152,7 @@ export function LessonCard({
             onClick={() => {
               const patch: LessonPatch = { status };
               if (status === 'applied' && appliedRef.trim()) patch.appliedRef = appliedRef.trim();
-              onPatch?.(lesson.lessonId!, patch);
+              onPatch?.(lessonId, patch);
             }}
           >
             {patchBusy ? 'Saving status…' : 'Save status'}

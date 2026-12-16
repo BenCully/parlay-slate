@@ -128,9 +128,10 @@ export function quoteSlip(legs: QuoteLeg[]): SlipQuote {
   const active = legs.filter(
     (leg) => leg.included && leg.american != null && (leg.fairWinProb != null || leg.rawImpliedProb != null),
   );
-  const decimals = active
-    .map((leg) => toDecimal(leg.american!))
-    .filter((decimal): decimal is number => decimal != null);
+  const decimals = active.flatMap((leg) => {
+    const decimal = leg.american == null ? null : toDecimal(leg.american);
+    return decimal == null ? [] : [decimal];
+  });
   const calculatedDecimal = decimals.length === active.length && active.length ? product(decimals) : null;
   const calculatedAmerican = calculatedDecimal == null ? null : decimalToAmerican(calculatedDecimal);
   const rawCombinedImpliedProb = calculatedDecimal == null ? null : 1 / calculatedDecimal;

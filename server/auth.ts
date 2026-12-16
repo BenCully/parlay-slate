@@ -1,9 +1,10 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import '@fastify/cookie';
-import { verifyCognitoIdToken, type IdTokenCheck } from './id-token.js';
+import { type IdTokenCheck, verifyCognitoIdToken } from './id-token.js';
 
 export type { CognitoConfig } from './exposure.js';
+
 import type { CognitoConfig } from './exposure.js';
 
 export type AuthSession = { csrf: string; email?: string; createdAt: number };
@@ -183,7 +184,7 @@ export function registerAuth(
     if (OPEN_PATHS.has(path)) return;
     const id = request.cookies[cookieName];
     const session = id ? sessions.get(id) : undefined;
-    if (session && !sessionLive(session)) sessions.delete(id!);
+    if (id && session && !sessionLive(session)) sessions.delete(id);
     if (sessionLive(session) && session?.email) return;
     if (path.startsWith('/api/')) {
       return reply.code(401).send({

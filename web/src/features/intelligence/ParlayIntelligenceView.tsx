@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { ParlayAnalysisDto, ParlaySlipDto } from '../../../../shared/contracts.js';
 import { formatAmerican, formatMoney, formatPercent, gradeRank, quoteSlip } from '../../../../shared/parlay-math.js';
@@ -50,11 +50,14 @@ export function ParlayIntelligencePage() {
 
   // Paste-box text lives in the module draft map keyed by the route slip id, so
   // an in-app round-trip away and back restores a typed-but-unloaded link.
-  function updatePasteText(next: string) {
-    setText(next);
-    if (next) pasteDrafts.set(slipId, next);
-    else pasteDrafts.delete(slipId);
-  }
+  const updatePasteText = useCallback(
+    (next: string) => {
+      setText(next);
+      if (next) pasteDrafts.set(slipId, next);
+      else pasteDrafts.delete(slipId);
+    },
+    [slipId],
+  );
   const saved = useQuery({
     queryKey: ['parlay-slip', slipId],
     queryFn: () => getParlaySlip(slipId),
@@ -69,6 +72,7 @@ export function ParlayIntelligencePage() {
     refetchOnWindowFocus: false,
   });
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: legs is the trigger; scrollNewLeg (a ref) gates the scroll itself
   useEffect(() => {
     if (!scrollNewLeg.current) return;
     scrollNewLeg.current = false;
@@ -97,7 +101,7 @@ export function ParlayIntelligencePage() {
     }
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
-  }, [slipId]);
+  }, [updatePasteText]);
 
   useEffect(() => {
     if (!/^slip_[a-f0-9]{16}$/.test(slipId)) {
@@ -147,7 +151,7 @@ export function ParlayIntelligencePage() {
     updatePasteText('');
     setPasteOpen(false);
     setError('');
-  }, [saved.data, slipId]);
+  }, [saved.data, slipId, updatePasteText]);
 
   const resolve = useMutation({
     mutationFn: () => resolveParlayLink(text),

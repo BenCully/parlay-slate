@@ -55,6 +55,7 @@ export function DecisionList({
   const crestVersion = useCrestVersion();
   const ref = useRef<HTMLElement>(null);
   const { resolved, paused } = useMotion();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: staggerKey is the entrance trigger; search/action filters must not replay it
   useEffect(() => {
     const root = ref.current;
     if (!root) return;
@@ -216,6 +217,7 @@ const DecisionRow = memo(function DecisionRow({
       aria-labelledby={labelledBy}
       onClick={(event) => onOpen(row, event.currentTarget)}
     >
+      {/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-labelledby target; this label is part of the row button's accessible name */}
       <span className={styles.selection} id={`${row.id}-sel`} aria-label={selectionAriaLabel}>
         {groupedStructured && propsMode ? (
           <span className={styles.selectionText}>
@@ -276,6 +278,7 @@ const DecisionRow = memo(function DecisionRow({
       <span className={styles.price} id={`${row.id}-price`}>
         {priceText}
       </span>
+      {/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-labelledby target; this label is part of the row button's accessible name */}
       <span className={styles.action} id={`${row.id}-act`} aria-label={flip ? undefined : checkAria}>
         <Badge tone={tone}>{badgeActionLabel(row)}</Badge>
         {checkSuffix ? <span className="sr">{checkSuffix}</span> : null}

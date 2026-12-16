@@ -1,5 +1,5 @@
-import { loadDraftKingsComments, loadDraftKingsPicks, type DraftKingsPick } from '../../odds/draftkings.js';
-import { americanFrom, classifySelection, renderedLegs, splitMatchup, type DraftLeg } from './shape.js';
+import { type DraftKingsPick, loadDraftKingsComments, loadDraftKingsPicks } from '../../odds/draftkings.js';
+import { americanFrom, classifySelection, type DraftLeg, renderedLegs, splitMatchup } from './shape.js';
 import type { ShareFetch } from './transport.js';
 
 type DraftKingsLeg = {
@@ -265,7 +265,10 @@ export async function resolveDraftKings(
   if (thin.length) {
     const picks = await lookup(thin).catch(() => []);
     const byId = new Map(picks.map((pick) => [pick.outcomeId, pickToLeg(pick)]));
-    post.legs = post.legs.map((leg) => (leg.outcomeId && byId.get(leg.outcomeId) ? byId.get(leg.outcomeId)! : leg));
+    post.legs = post.legs.map((leg) => {
+      const picked = leg.outcomeId ? byId.get(leg.outcomeId) : undefined;
+      return picked ?? leg;
+    });
   }
   return {
     legs: legsFromDraftKings(post),
@@ -288,7 +291,8 @@ async function resolveOutcomes(
   const legs = ids.map((id) => {
     const pick = byId.get(id);
     if (!pick) return emptyLeg(id, 'DraftKings did not return that outcome. Add the team, line, and price.');
-    return legsFromDraftKings({ legs: [pickToLeg(pick)] })[0]!;
+    const [resolvedLeg] = legsFromDraftKings({ legs: [pickToLeg(pick)] });
+    return resolvedLeg ?? emptyLeg(id, 'DraftKings did not return that outcome. Add the team, line, and price.');
   });
   const resolved = legs.filter((leg) => leg.status === 'resolved').length;
   const notice = resolved === ids.length ? null : `${resolved} of ${ids.length} selections came back from DraftKings.`;

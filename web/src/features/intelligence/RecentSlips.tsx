@@ -242,8 +242,9 @@ function deadReadReason(headline: string): string | null {
 }
 
 function sharedDeadReason(items: SlipRow[]): string | null {
-  if (!items.length) return null;
-  const reason = deadReadReason(items[0]!.headline);
+  const [first] = items;
+  if (!first) return null;
+  const reason = deadReadReason(first.headline);
   if (!reason) return null;
   return items.every((item) => deadReadReason(item.headline) === reason) ? reason : null;
 }

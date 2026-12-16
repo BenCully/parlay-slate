@@ -216,7 +216,7 @@ export function shrinkRate(history: PaceSeasonValues[], current: number[] | null
     s2 / B2_FLOOR_DIVISOR,
   );
   // Game-weighted mean of the season means.
-  const m_hist = history.reduce((sum, season, index) => sum + means[index]! * season.values.length, 0) / n_hist;
+  const m_hist = history.reduce((sum, season, index) => sum + (means[index] ?? 0) * season.values.length, 0) / n_hist;
 
   const n = current ? current.length : 0;
   if (n === 0 || !current) {
@@ -294,7 +294,8 @@ function leagueSharesOf(games: PaceGameRow[]): [number, number, number, number] 
   }
   const total = sums.reduce((sum, value) => sum + value, 0);
   if (counted === 0 || total <= 0) return null;
-  return [sums[0]! / total, sums[1]! / total, sums[2]! / total, sums[3]! / total];
+  const [sum0 = 0, sum1 = 0, sum2 = 0, sum3 = 0] = sums;
+  return [sum0 / total, sum1 / total, sum2 / total, sum3 / total];
 }
 
 /** A team's regulation share of each quarter, shrunk toward the league. Current
@@ -312,13 +313,13 @@ function teamSharesOf(
     if (game.home !== key && game.away !== key) continue;
     const ours = game.home === key ? game.homeQuarters : game.awayQuarters;
     if (!ours) continue;
-    counts = counts.map((sum, index) => sum + ours[index]!);
+    counts = counts.map((sum, index) => sum + (ours[index] ?? 0));
     n += 1;
   }
   const regulation = counts.reduce((sum, value) => sum + value, 0);
   if (n === 0 || regulation <= 0) return null;
   const shrunk = counts.map(
-    (count, index) => (n * (count / regulation) + SHRINK_GAMES * league[index]!) / (n + SHRINK_GAMES),
+    (count, index) => (n * (count / regulation) + SHRINK_GAMES * (league[index] ?? 0)) / (n + SHRINK_GAMES),
   );
   const total = shrunk.reduce((sum, value) => sum + value, 0);
   if (total <= 0) return null;
@@ -355,7 +356,7 @@ type PaceGameInput = {
  *  the table cannot price the game at all. A missing history, a failed read,
  *  or a non-NFL leg leaves the caller with null: pace is an annotation. */
 function buildPaceGame(table: PaceTable | null, input: PaceGameInput): PaceGame | null {
-  if (!table || !table.games.length) return null;
+  if (!table?.games.length) return null;
   const seasonYear = seasonYearOf(input.kickoff);
   const kickoff = Date.parse(input.kickoff);
   if (seasonYear == null || !Number.isFinite(kickoff)) return null;
@@ -396,10 +397,12 @@ function buildPaceGame(table: PaceTable | null, input: PaceGameInput): PaceGame 
   const sigmaScaled = shifted && sigmaTotal != null;
 
   // No invented indexes: a team without history does not price that side.
-  const priced = home.off != null && home.def != null && away.off != null && away.def != null;
-  const points = priced
-    ? matchupPoints(mu, home.off!, away.def!, away.off!, home.def!, homeEdge)
-    : { home: null, away: null };
+  const { off: homeOff, def: homeDef } = home;
+  const { off: awayOff, def: awayDef } = away;
+  const points =
+    homeOff != null && homeDef != null && awayOff != null && awayDef != null
+      ? matchupPoints(mu, homeOff, awayDef, awayOff, homeDef, homeEdge)
+      : { home: null, away: null };
   const ph = points.home;
   const pa = points.away;
 
@@ -639,11 +642,11 @@ function conditionOnState(
   if (!finite(homePoints) || !finite(awayPoints) || homePoints < 0 || awayPoints < 0) return null;
   const fraction = secondsLeft / QUARTER_SECONDS;
   const remainingShare =
-    game.shares[quarter - 1]! * fraction + game.shares.slice(quarter).reduce((sum, value) => sum + value, 0);
+    (game.shares[quarter - 1] ?? 0) * fraction + game.shares.slice(quarter).reduce((sum, value) => sum + value, 0);
   if (remainingShare <= 0) return null;
 
   const remainingMean = (shares: [number, number, number, number], projected: number) =>
-    projected * (shares[quarter - 1]! * fraction + shares.slice(quarter).reduce((sum, value) => sum + value, 0));
+    projected * ((shares[quarter - 1] ?? 0) * fraction + shares.slice(quarter).reduce((sum, value) => sum + value, 0));
   // Each team's own projected final points are split by that team's shares.
   const homeProjected = game.homePoints;
   const awayProjected = game.awayPoints;
@@ -756,8 +759,10 @@ export function slipPaceCost(
   if (legs.some((leg) => leg.edge != null && leg.edge <= -PACE_EDGE)) return 'expensive';
   const rawProduct = legs.reduce((product, leg) => product * (toDecimal(leg.american) ?? 1), 1);
   if (rawProduct - postedDecimal > 0.01) return 'singles-better';
-  const priced = legs.every((leg) => leg.fairWinProb != null && leg.fairWinProb > 0);
-  const noVigProduct = priced ? legs.reduce((product, leg) => product * (1 / leg.fairWinProb!), 1) : null;
+  const noVigProduct = legs.reduce<number | null>((product, leg) => {
+    if (product == null || leg.fairWinProb == null || leg.fairWinProb <= 0) return null;
+    return product * (1 / leg.fairWinProb);
+  }, 1);
   const edgesClear = legs.every((leg) => leg.edge != null && leg.edge >= PACE_EDGE);
   const confident = legs.every((leg) => leg.confidence != null && leg.confidence >= CONFIDENCE_FLOOR);
   if (noVigProduct != null && postedDecimal + 0.01 >= noVigProduct && edgesClear && confident) return 'optimal';

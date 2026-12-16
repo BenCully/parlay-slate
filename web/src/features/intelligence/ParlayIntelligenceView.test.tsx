@@ -344,7 +344,6 @@ describe('Parlay intelligence', () => {
   });
 
   it('clears the editor when another slip id is opened before that slip loads', async () => {
-    const user = userEvent.setup();
     api.bootstrap.mockResolvedValue(caps);
     api.listParlaySlips.mockResolvedValue({ slips: [] });
     api.getParlaySlip.mockResolvedValueOnce({ slip, analysis: null });

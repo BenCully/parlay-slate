@@ -1,14 +1,15 @@
 // Merged read of FanDuel, DraftKings, BetMGM, and Caesars.
 // Games match on the two team names and the America/New_York date. A book that throws is left off.
+
+import { scrubText } from '../scripts/scrub.js';
+import { aliasTarget, matchKey as foldedName } from '../shared/names.js';
+import { easternDay } from '../slate/window.js';
 import { betMgmCacheSize, betmgmFetch, hardEmptyBetMgm, resetBetMgm } from './betmgm.js';
-import { parseOddsBody, resetMergedBooks, type BookRead, type OddsEvent } from './cache.js';
+import { type BookRead, type OddsEvent, parseOddsBody, resetMergedBooks } from './cache.js';
 import { caesarsFetch, hardEmptyCaesars, resetCaesars } from './caesars.js';
-import { bookEvent } from './shape.js';
 import { draftKingsCacheSize, draftkingsFetch, hardEmptyDraftKings, resetDraftKings } from './draftkings.js';
 import { fanduelFetch, hardEmptyFanDuel } from './fanduel/index.js';
-import { scrubText } from '../scripts/scrub.js';
-import { easternDay } from '../slate/window.js';
-import { aliasTarget, matchKey as foldedName } from '../shared/names.js';
+import { bookEvent } from './shape.js';
 
 export type BookId = 'fd' | 'dk' | 'mgm' | 'czr';
 
@@ -171,7 +172,9 @@ function clustersOf(list: { source: string; event: OddsEvent }[]) {
 /** One row per book. A second listing in the same cluster keeps the time closest to FanDuel. */
 function onePerBook(rows: { source: string; event: OddsEvent }[]) {
   const fanduel = rows.find((row) => row.source === 'fanduel');
-  const anchor = Date.parse((fanduel ?? rows[0])!.event.commence_time);
+  const anchorRow = fanduel ?? rows[0];
+  if (!anchorRow) return [];
+  const anchor = Date.parse(anchorRow.event.commence_time);
   const bySource = new Map<string, { source: string; event: OddsEvent }>();
   for (const row of rows) {
     const held = bySource.get(row.source);

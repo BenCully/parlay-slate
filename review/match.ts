@@ -39,12 +39,14 @@ export function sameTeam(left: string, right: string) {
 export function matchLeg(leg: MatchCandidate, events: EventResult[]): MatchHit {
   if (leg.sport === 'Formula 1' || leg.marketKey === 'win' || leg.marketKey === 'top2' || leg.marketKey === 'podium') {
     const races = events.filter((event) => withinDays(leg.kickoff, event.startAt, 1));
-    if (races.length !== 1) return { method: null, event: null };
-    return { method: 'name-alias', event: races[0]! };
+    const [race] = races;
+    if (races.length !== 1 || !race) return { method: null, event: null };
+    return { method: 'name-alias', event: race };
   }
   if (leg.teamEspnId && leg.opponentEspnId) {
     const hits = events.filter((event) => withinDays(leg.kickoff, event.startAt, 1) && sameIds(leg, event));
-    if (hits.length === 1) return { method: 'espn-id', event: hits[0]! };
+    const [hit] = hits;
+    if (hits.length === 1 && hit) return { method: 'espn-id', event: hit };
     if (hits.length > 1) return { method: null, event: null };
   }
   const named = events.filter(
@@ -53,7 +55,8 @@ export function matchLeg(leg: MatchCandidate, events: EventResult[]): MatchHit {
       Math.abs(Date.parse(event.startAt) - Date.parse(leg.kickoff)) <= SIX_HOURS &&
       samePair(leg, event),
   );
-  if (named.length === 1) return { method: 'name-alias', event: named[0]! };
+  const [namedHit] = named;
+  if (named.length === 1 && namedHit) return { method: 'name-alias', event: namedHit };
   return { method: null, event: null };
 }
 

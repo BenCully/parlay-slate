@@ -40,7 +40,7 @@ test('the terminal compare joins on shared decision keys, shows both prices, and
     title: 'NFL',
     groups: [[['Chiefs', 'Sat Nov 21, 6:00 PM', `${price}`, '60.0%', 'Ready 0.82', `Take Chiefs ${price}`, 'note']]],
     decisions: [decision('ev1', 'Chiefs', price, hash)],
-    ticketGroups: [legOrder.map(([eventId, team]) => `${team} -110`).join(' + ')].map((text) => [
+    ticketGroups: [legOrder.map(([, team]) => `${team} -110`).join(' + ')].map((text) => [
       ['55.0%', '2.20x', text, 'note'],
     ]),
     tickets: [

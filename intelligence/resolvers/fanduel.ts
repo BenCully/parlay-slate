@@ -1,5 +1,5 @@
 import { fanduelDecodeShare, fanduelShareQuote } from '../../odds/fanduel/index.js';
-import { americanFrom, classifySelection, splitMatchup, type DraftLeg } from './shape.js';
+import { americanFrom, classifySelection, type DraftLeg, splitMatchup } from './shape.js';
 import { pairsFromQuery, type ShareFetch } from './transport.js';
 
 type FanDuelRunner = {
@@ -264,7 +264,7 @@ export async function resolveFanDuel(
   load = loadFanDuelMarkets,
 ): Promise<{ legs: DraftLeg[]; notice: string | null }> {
   let current = href;
-  let parsed = fanduelPairs(current);
+  const parsed = fanduelPairs(current);
   let pairs = parsed.pairs;
   if (!pairs.length && parsed.shareCode) {
     try {

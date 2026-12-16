@@ -25,7 +25,6 @@ import type { BoardSource } from '../sports/types.js';
 
 const UNIT_KICKOFF = '2026-10-15T23:00:00Z';
 const UNIT_SEASON = seasonYearOf(UNIT_KICKOFF)!;
-const FIT_SEASONS = [UNIT_SEASON - 4, UNIT_SEASON - 3, UNIT_SEASON - 2];
 const HOLDOUT_SEASON = UNIT_SEASON - 1;
 const UNIT_KICKOFF_MS = Date.parse(UNIT_KICKOFF);
 
@@ -764,7 +763,7 @@ test('an NFL board carries the pace sentence, and a board without the hook stays
   };
   const seasonYear = seasonYearOf(kickoff.toISOString())!;
   const table = paceTableFixture(seasonYear);
-  const brief = (abbr: string) => async (leg: { team: string; opponent: string }) =>
+  const brief = (_abbr: string) => async (leg: { team: string; opponent: string }) =>
     ({
       text: 'rel=0.99',
       pick: side(leg.team, abbrOf(leg.team, leg)),

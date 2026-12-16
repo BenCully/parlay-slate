@@ -446,7 +446,7 @@ export function normalizeBetMgm(
     const markets =
       options.mode === 'props'
         ? propMarkets(fixture, options.soccer, options.wanted)
-        : gameMarkets(fixture, named.home, named.away, options.resolve, options.soccer);
+        : gameMarkets(fixture, options.resolve, options.soccer);
     if (!markets.some((market) => market.outcomes.length)) continue;
     const home = named.home || (options.mode === 'props' ? 'Home' : '');
     const away = named.away || (options.mode === 'props' ? 'Away' : '');
@@ -504,13 +504,7 @@ function pushNamedLine(
   }
 }
 
-function gameMarkets(
-  fixture: BetMgmFixture,
-  home: string,
-  away: string,
-  resolve: (name: string) => string,
-  soccer: boolean,
-): Market[] {
+function gameMarkets(fixture: BetMgmFixture, resolve: (name: string) => string, soccer: boolean): Market[] {
   const h2h: Outcome[] = [];
   const spreads: LineQuote[][] = [];
   const totals: LineQuote[][] = [];

@@ -356,7 +356,8 @@ function AlternativesTable({ alternatives }: { alternatives: NonNullable<Structu
     // save can carry several, and "best" must not cross markets.
     const key = `${alt.market}|${alt.side}`;
     const best = bestBySide.get(key);
-    if (best == null || alt.americanPrice > alternatives[best]!.americanPrice) bestBySide.set(key, index);
+    const bestAlt = best == null ? undefined : alternatives[best];
+    if (best == null || !bestAlt || alt.americanPrice > bestAlt.americanPrice) bestBySide.set(key, index);
   });
   const bestIndexes = new Set(bestBySide.values());
   return (
@@ -374,6 +375,7 @@ function AlternativesTable({ alternatives }: { alternatives: NonNullable<Structu
         {alternatives.map((alt, index) => {
           const best = bestIndexes.has(index);
           return (
+            // biome-ignore lint/suspicious/noArrayIndexKey: alternatives are positional save records; identical book/side rows can repeat
             <tr key={`${alt.book}-${alt.side}-${index}`} className={best ? styles.altBest : undefined}>
               <td>
                 {best ? (

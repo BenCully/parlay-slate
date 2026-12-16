@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, writeFile, rm, mkdir } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { easternDay, easternRange, oddsStamp } from '../slate/window.js';
-import { oddsCacheName, oddsRequestKey, parseOddsBody, setOddsFresh, setOddsReplay } from '../odds/cache.js';
+import type { GameBrief } from '../espn/evidence.js';
 import { postedMarket } from '../odds/books.js';
+import { oddsCacheName, oddsRequestKey, parseOddsBody, setOddsFresh, setOddsReplay } from '../odds/cache.js';
 import { fanduelSlate } from '../odds/fanduel/index.js';
 import { buildBoard } from '../slate/board/index.js';
+import { easternDay, easternRange } from '../slate/window.js';
 import type { BoardSource } from '../sports/types.js';
-import type { GameBrief } from '../espn/evidence.js';
 
 function side(name: string) {
   return {
@@ -35,7 +35,6 @@ test('FanDuel keeps the soccer draw in the canonical market and the board still 
   const original = globalThis.fetch;
   const kickoff = new Date(Date.now() + 24 * 60 * 60 * 1000);
   const { from, to } = easternRange(easternDay(kickoff));
-  const commence = oddsStamp(kickoff.toISOString());
   process.env.ODDS_CACHE_DIR = dir;
   process.env.ESPN_CACHE_DIR = join(dir, 'espn-cache');
   process.env.ODDS_SOURCE = 'fanduel';

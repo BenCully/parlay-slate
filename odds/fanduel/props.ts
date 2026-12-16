@@ -94,7 +94,8 @@ function ouSide(runner: PropRunner): 'Over' | 'Under' | null {
   if (type === 'OVER' || type === 'UNDER') return type === 'OVER' ? 'Over' : 'Under';
   const match = /(?:\s+-\s+|\s+)(Over|Under)$/i.exec(runner.runnerName.trim());
   if (!match) return null;
-  return match[1]!.toLowerCase() === 'over' ? 'Over' : 'Under';
+  const [, side = ''] = match;
+  return side.toLowerCase() === 'over' ? 'Over' : 'Under';
 }
 
 function playerFromOu(name: string) {

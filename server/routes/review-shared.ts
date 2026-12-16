@@ -679,9 +679,9 @@ export function fetchUntil() {
 export function neighborDays(kickoff: string) {
   const day = easternDay(kickoff);
   if (!day) return [];
-  const [year, month, date] = day.split('-').map(Number);
+  const [year = 1970, month = 1, date = 1] = day.split('-').map(Number);
   return [-1, 0, 1].map((shift) => {
-    const next = new Date(Date.UTC(year!, (month ?? 1) - 1, (date ?? 1) + shift));
+    const next = new Date(Date.UTC(year, month - 1, date + shift));
     return next.toISOString().slice(0, 10).replaceAll('-', '');
   });
 }

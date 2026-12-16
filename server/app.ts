@@ -44,6 +44,18 @@ import { seal } from './seal.js';
 
 const execFileAsync = promisify(execFile);
 
+type CookieReply = {
+  setCookie: (
+    name: string,
+    value: string,
+    options: { httpOnly: boolean; sameSite: 'lax'; path: string; secure: boolean; maxAge: number },
+  ) => unknown;
+};
+
+type MutationReply = CookieReply & {
+  code: (status: number) => { send: (body: unknown) => unknown };
+};
+
 /** Paths the browser app renders. One segment, matching web/src/app/App.tsx. */
 const CLIENT_EXACT = new Set([
   '/',
@@ -369,7 +381,7 @@ export async function createApp(options: AppOptions = {}) {
     reply.code(status).send(apiError(code, message, request.id, false, null));
   });
 
-  function sessionFor(request: { cookies: Record<string, string | undefined> }, reply: { setCookie: Function }) {
+  function sessionFor(request: { cookies: Record<string, string | undefined> }, reply: CookieReply) {
     const current = readSession(request, sessions, secureCookie);
     if (current) return current;
     if (cognito) return null;
@@ -414,7 +426,7 @@ export async function createApp(options: AppOptions = {}) {
       cookies: Record<string, string | undefined>;
       id: string;
     },
-    reply: { code: Function; send: Function; setCookie: Function },
+    reply: MutationReply,
   ) {
     const origin = typeof request.headers.origin === 'string' ? request.headers.origin : '';
     const tunnelOrigin = tunnelOpen() && isTunnelOrigin(origin);

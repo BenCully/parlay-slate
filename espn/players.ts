@@ -6,6 +6,21 @@ import { readEspnCache, writeEspnCache } from './cache.js';
 import { nameKey } from './evidence.js';
 import { registerEvidenceReset } from './runtime.js';
 
+/** ESPN payload fields the roster and gamelog reads use; values stay unknown
+ *  until the readers convert them. */
+type RosterAthlete = {
+  displayName?: unknown;
+  id?: unknown;
+  position?: { abbreviation?: unknown } | null;
+  items?: RosterAthlete[];
+};
+type RosterBody = { athletes?: RosterAthlete[] };
+type GamelogBody = {
+  names?: unknown[];
+  seasonTypes?: { displayName?: unknown; categories?: { events?: { eventId?: unknown; stats?: unknown[] }[] }[] }[];
+  events?: Record<string, { gameDate?: unknown }>;
+};
+
 export type PlayerRef = {
   id: string;
   name: string;
@@ -57,16 +72,16 @@ export function createPlayers(options: {
     logs.clear();
   });
 
-  async function readJson(url: string): Promise<any | null> {
+  async function readJson<T>(url: string): Promise<T | null> {
     const cached = await readEspnCache(url, 'day');
-    if (cached !== undefined) return cached;
+    if (cached !== undefined) return cached as T;
     try {
       assertNetworkAllowed('espn');
       const res = await fetch(url, { signal: linkedTimeout(10_000) });
       if (!res.ok) return null;
-      const body = await res.json();
+      const body: unknown = await res.json();
       await writeEspnCache(url, body);
-      return body;
+      return body as T;
     } catch (error) {
       rethrowIfStopped(error);
       return null;
@@ -79,7 +94,7 @@ export function createPlayers(options: {
     const next = (async () => {
       const path = await options.teamPath(teamName);
       if (!path) return [];
-      const body = await readJson(`${options.rosterBase}/teams/${path}/roster`);
+      const body = await readJson<RosterBody>(`${options.rosterBase}/teams/${path}/roster`);
       const players: PlayerRef[] = [];
       for (const group of body?.athletes ?? []) {
         const list = Array.isArray(group?.items) ? group.items : group?.displayName ? [group] : [];
@@ -119,7 +134,7 @@ export function createPlayers(options: {
       return byLast.length === 1 ? (byLast[0] ?? null) : null;
     };
 
-    return { match, failed: teamNames.filter((team, index) => (lists[index] ?? []).length === 0) };
+    return { match, failed: teamNames.filter((_team, index) => (lists[index] ?? []).length === 0) };
   }
 
   function statNumber(raw: string | undefined): number | null {
@@ -136,10 +151,10 @@ export function createPlayers(options: {
     const pending = logs.get(id);
     if (pending) return pending;
     const next = (async (): Promise<Log | null> => {
-      const body = await readJson(`${options.gamelogBase}/${id}/gamelog`);
+      const body = await readJson<GamelogBody>(`${options.gamelogBase}/${id}/gamelog`);
       if (!body) return null;
       const names = (body.names ?? []).map((name: unknown) => String(name));
-      const seasons = (body.seasonTypes ?? []).filter((season: any) =>
+      const seasons = (body.seasonTypes ?? []).filter((season) =>
         /regular season/i.test(String(season.displayName ?? '')),
       );
       const season = seasons[0] ?? body.seasonTypes?.[0];
@@ -167,7 +182,7 @@ export function createPlayers(options: {
           const info = meta[id] ?? {};
           const stats = (event.stats ?? []).map((stat: unknown) => String(stat));
           seen.set(id, {
-            date: Date.parse(info.gameDate) || 0,
+            date: Date.parse(String(info.gameDate ?? '')) || 0,
             stats,
             full: stats.length === names.length,
           });

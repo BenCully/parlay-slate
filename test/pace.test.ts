@@ -133,7 +133,6 @@ test('the matchup uses the square root: 24.2 and 19.8, total 44', () => {
 
 const UNIT_KICKOFF = '2026-10-15T23:00:00Z';
 const UNIT_SEASON = seasonYearOf(UNIT_KICKOFF)!;
-const FIT_SEASONS = [UNIT_SEASON - 4, UNIT_SEASON - 3, UNIT_SEASON - 2];
 const HOLDOUT_SEASON = UNIT_SEASON - 1;
 const UNIT_KICKOFF_MS = Date.parse(UNIT_KICKOFF);
 

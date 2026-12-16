@@ -78,15 +78,6 @@ const SETTINGS_LINK = {
 
 type NavIconName = 'slate' | 'parlays' | 'runs' | 'compare' | 'odds' | 'analytics' | 'review' | 'settings';
 
-const LINKS: {
-  to: string;
-  label: string;
-  end: boolean;
-  icon: NavIconName;
-  hint?: string;
-  short?: string;
-}[] = [...NAV_GROUPS.flatMap((group) => [...group.links]), SETTINGS_LINK];
-
 const SPORT_TITLE: Record<string, string> = {
   football: 'Football',
   soccer: 'Soccer',
@@ -145,6 +136,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     document.title = `${pageTitle(location.pathname)} · Parlay Slate`;
   }, [location.pathname]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: location.pathname is the trigger; the effect resets menu and scroll on navigation
   useEffect(() => {
     setMenuOpen(false);
     window.scrollTo(0, 0);
@@ -197,6 +189,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     };
   }, [menuOpen]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: location.pathname replays the page entrance on navigation
   useEffect(() => {
     if (regionRef.current) fadeRise(regionRef.current, resolved, 0, paused);
   }, [location.pathname, resolved, paused]);
@@ -231,6 +224,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   // The busy banner reads activeRunId from bootstrap. While a run is active, a
   // route change refetches so the banner appears or clears right away.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: location.pathname is the refetch trigger on navigation
   useEffect(() => {
     if (active) void boot.refetch();
   }, [location.pathname, active, boot.refetch]);
@@ -273,6 +267,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     )
                   : group.links;
               return (
+                // biome-ignore lint/a11y/useSemanticElements: nav link grouping is not a form control group; fieldset would need UA style resets (see web polish plan)
                 <div
                   key={group.id}
                   role="group"

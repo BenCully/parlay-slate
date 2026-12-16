@@ -1,10 +1,10 @@
 // Deterministic slips for the offline API and browser tests. No book and no model call.
 // Legs come from the captured share fixtures, through the same readers the live resolvers use.
 import { readFileSync } from 'node:fs';
-import type { ParlayAnalysisDto, ParlaySlipDto, ResolvedLegDto } from '../shared/contracts.js';
+import type { BetMgmFixture } from '../odds/betmgm.js';
 import { picksFromDraftKings } from '../odds/draftkings.js';
 import { hardRockSelectionIds, readHardRockSelections } from '../odds/hardrock.js';
-import type { BetMgmFixture } from '../odds/betmgm.js';
+import type { ParlayAnalysisDto, ParlaySlipDto, ResolvedLegDto } from '../shared/contracts.js';
 import type { LegFacts } from './evidence.js';
 import type { LegJudgement } from './judge.js';
 import { explainLeg, explainSlip, pairKey } from './reasoning.js';
@@ -12,7 +12,7 @@ import { legsFromBetMgm } from './resolvers/betmgm.js';
 import { legsFromDraftKings } from './resolvers/draftkings.js';
 import { legsFromFanDuelMarkets, mergeFanDuel } from './resolvers/fanduel.js';
 import { legsFromHardRock } from './resolvers/hardrock.js';
-import { finishLeg, type DraftLeg } from './resolvers/shape.js';
+import { type DraftLeg, finishLeg } from './resolvers/shape.js';
 import { newSlipId } from './store.js';
 import { targetFromPaste } from './url-guard.js';
 
@@ -112,9 +112,9 @@ export async function fakeAnalyze(slip: ParlaySlipDto, model: 'jev' | 'tail-jev'
       rawEvidenceBrief: facts.brief,
     };
   });
-  for (let left = 0; left < legs.length; left += 1) {
-    for (let right = left + 1; right < legs.length; right += 1) {
-      relations.set(pairKey(legs[left]!.legId, legs[right]!.legId), fakePair(legs[left]!, legs[right]!));
+  for (const [leftIndex, left] of legs.entries()) {
+    for (const right of legs.slice(leftIndex + 1)) {
+      relations.set(pairKey(left.legId, right.legId), fakePair(left, right));
     }
   }
   return {

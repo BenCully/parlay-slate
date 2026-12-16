@@ -465,8 +465,10 @@ async function buildBoardInner(
 
   const keep = verified.checks
     .filter((check) => check.status === 'ready' && check.verdict === 'supported')
-    .map((check) => legs.find((leg) => leg.id === check.id)!)
-    .filter(Boolean);
+    .flatMap((check) => {
+      const leg = legs.find((item) => item.id === check.id);
+      return leg ? [leg] : [];
+    });
   const props = propBoard
     ? await propTab(propBoard, policy, { league, sportLabel, sport: source.oddsKey })
     : skippedProps;

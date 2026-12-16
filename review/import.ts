@@ -1,33 +1,33 @@
 import { listSlateFiles, readContained, runIdOf } from '../core/catalog-files.js';
+import { envIs } from '../core/env.js';
 import type { DataPaths } from '../core/paths.js';
-import { decimalToAmerican, implied } from '../shared/parlay-math.js';
 import { loadSavedSlate } from '../shared/legacy.js';
+import { decimalToAmerican, implied } from '../shared/parlay-math.js';
+import { LEGACY_POLICY } from '../shared/risk.js';
 import type { SavedBoard, SavedDecision, SavedSlate, SavedSport, SavedTicket } from '../shared/saved-slate.js';
 import { sportsOf } from '../shared/saved-slate.js';
 import { easternDay } from '../slate/window.js';
-import { SPORTS } from '../sports/index.js';
 import { f1MarketKey } from '../sports/formula1/market.js';
-import { LEGACY_POLICY } from '../shared/risk.js';
+import { SPORTS } from '../sports/index.js';
+import { refreshRun } from './analytics/facts.js';
 import type { ReviewDb } from './db.js';
 import { openReviewDb, withTx } from './db.js';
-import { fairQuotes, type FairSide } from './fair.js';
+import { type FairSide, fairQuotes } from './fair.js';
 import { legIdFor, parlayIdFor, sha256 } from './ids.js';
 import { migrate } from './migrations.js';
 import {
   deleteMissingLegs,
   deleteMissingParlays,
   gradeableSummary,
-  replaceParlayLegs,
-  upsertLeg,
-  upsertParlay,
   type LegInsert,
   type ParlayInsert,
   type ParlayLegInsert,
+  replaceParlayLegs,
+  upsertLeg,
+  upsertParlay,
 } from './repo/legs.js';
-import { getRun, getSource, setGradeState, touchSource, upsertRun, type RunRow } from './repo/runs.js';
-import { refreshRun } from './analytics/facts.js';
+import { getRun, getSource, type RunRow, setGradeState, touchSource, upsertRun } from './repo/runs.js';
 import { stampIso } from './time.js';
-import { envIs } from '../core/env.js';
 
 const ACTIONS = new Set(['take', 'lean', 'pass', 'no-call', 'no-line', 'dropped']);
 const VERDICTS = new Set(['supported', 'contradicted', 'unsupported']);
@@ -110,7 +110,7 @@ export async function importAll(paths: DataPaths, db: ReviewDb, options: ImportO
         continue;
       }
       const evidence = await readEvidence(paths.root, relativePath);
-      const outcome = importOne(db, paths, relativePath, text, loaded.slate, evidence, options.dryRun === true);
+      const outcome = importOne(db, relativePath, text, loaded.slate, evidence, options.dryRun === true);
       report.imported += outcome.imported;
       report.unchanged += outcome.unchanged;
       report.legacyOnly += outcome.legacyOnly;
@@ -133,7 +133,6 @@ export function openReview(paths: DataPaths): ReviewDb | null {
 
 function importOne(
   db: ReviewDb,
-  paths: DataPaths,
   relativePath: string,
   text: string,
   slate: SavedSlate,

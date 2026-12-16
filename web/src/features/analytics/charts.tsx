@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import styles from './analytics.module.css';
 import { lowSampleText, pct } from './analytics-format';
 
@@ -6,6 +6,19 @@ import { lowSampleText, pct } from './analytics-format';
 export function LowSampleChip({ n }: { n: number }) {
   if (n <= 0) return null;
   return <span className={styles.lowChip}>{lowSampleText(n)}</span>;
+}
+
+/**
+ * Keyboard-focusable scroll container for wide tables. A scrollable region
+ * needs a tab stop so keyboard users can scroll it sideways.
+ */
+export function ScrollRegion({ children }: { children: ReactNode }) {
+  return (
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable regions must stay keyboard-focusable
+    <div className={styles.scroll} tabIndex={0}>
+      {children}
+    </div>
+  );
 }
 
 function clamp01(value: number) {
@@ -94,29 +107,34 @@ export function LineChart({ points, accent }: LineChartProps) {
 
   const coords = points.map((point, index) => `${lineX(index, points.length)},${lineY(point.rollingHit)}`).join(' ');
 
-  const bandPoints = points.map((point, index) => ({ point, index })).filter((row) => row.point.ci != null);
+  const bandPoints = points
+    .map((point, index) => ({ point, index }))
+    .filter(
+      (row): row is { point: LineChartPoint & { ci: readonly [number, number] }; index: number } =>
+        row.point.ci != null,
+    );
   const band =
     bandPoints.length >= 2
       ? [
-          ...bandPoints.map((row) => `${lineX(row.index, points.length)},${lineY(row.point.ci![1])}`),
-          ...[...bandPoints].reverse().map((row) => `${lineX(row.index, points.length)},${lineY(row.point.ci![0])}`),
+          ...bandPoints.map((row) => `${lineX(row.index, points.length)},${lineY(row.point.ci[1])}`),
+          ...[...bandPoints].reverse().map((row) => `${lineX(row.index, points.length)},${lineY(row.point.ci[0])}`),
         ].join(' ')
       : null;
 
   const warmingSegments: string[] = [];
-  let runIndexes: number[] = [];
+  let warmingRun: { point: LineChartPoint; index: number }[] = [];
+  const flushWarmingRun = () => {
+    if (warmingRun.length >= 2)
+      warmingSegments.push(
+        warmingRun.map((row) => `${lineX(row.index, points.length)},${lineY(row.point.rollingHit)}`).join(' '),
+      );
+    warmingRun = [];
+  };
   points.forEach((point, index) => {
-    if (point.warming) runIndexes.push(index);
-    else {
-      if (runIndexes.length >= 2)
-        warmingSegments.push(
-          runIndexes.map((i) => `${lineX(i, points.length)},${lineY(points[i]!.rollingHit)}`).join(' '),
-        );
-      runIndexes = [];
-    }
+    if (point.warming) warmingRun.push({ point, index });
+    else flushWarmingRun();
   });
-  if (runIndexes.length >= 2)
-    warmingSegments.push(runIndexes.map((i) => `${lineX(i, points.length)},${lineY(points[i]!.rollingHit)}`).join(' '));
+  flushWarmingRun();
 
   const lastX = last ? lineX(points.length - 1, points.length) : 0;
   const lastY = last ? lineY(last.rollingHit) : 0;
@@ -128,6 +146,7 @@ export function LineChart({ points, accent }: LineChartProps) {
         viewBox="0 0 240 80"
         role="img"
         aria-label={ariaLabel}
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: focusable chart summary (pinned by the analytics UI test) so keyboard users can reach the aria-label
         tabIndex={0}
         data-testid="line-chart"
       >
@@ -184,7 +203,11 @@ export function LineChart({ points, accent }: LineChartProps) {
         ))}
         {points.map((point, index) => (
           <circle
-            key={`${point.day}-${index}`}
+            key={
+              point.idx != null
+                ? `${point.day}-${point.idx}`
+                : `${point.day}-${point.rollingHit}-${point.cumUnits ?? ''}-${point.windowN ?? ''}`
+            }
             cx={lineX(index, points.length)}
             cy={lineY(point.rollingHit)}
             r={point.warming ? 2.4 : 1.8}

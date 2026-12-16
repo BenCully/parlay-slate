@@ -58,7 +58,7 @@ export function nameKey(name: string) {
 
 /** A trailing women's mark posted by a book, such as `Iowa (W)` or `Maryland [W]`. */
 function withoutWomenMark(name: string) {
-  return name.replace(/\s*[\[(]w[\])]\s*$/i, '');
+  return name.replace(/\s*[[(]w[\])]\s*$/i, '');
 }
 
 /** Folded team name that keeps spaces. Apostrophes and punctuation become spaces. */

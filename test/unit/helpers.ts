@@ -209,8 +209,8 @@ export function collegeTeam(
   return { id, displayName, shortDisplayName: short, location, abbreviation, name };
 }
 
-export async function fixture(name: string) {
-  return JSON.parse(await readFile(new URL(`../fixtures/${name}`, import.meta.url), 'utf8')) as any;
+export async function fixture<T>(name: string): Promise<T> {
+  return JSON.parse(await readFile(new URL(`../fixtures/${name}`, import.meta.url), 'utf8')) as T;
 }
 
 export function same(name: string) {

@@ -815,7 +815,7 @@ export async function oddsGet(
     const exact = await readHit(file, source);
     const family = exact ? null : await readFamily(identity.request, source);
     const narrowed = family ? familyBody(family.body, identity.request) : undefined;
-    const hit = exact ?? (narrowed == null ? null : { ...family!, body: narrowed });
+    const hit = exact ?? (narrowed == null || family == null ? null : { ...family, body: narrowed });
     if (hit) {
       await appendQuota(quotaEntry(identity.request, 'cached', null));
       return {

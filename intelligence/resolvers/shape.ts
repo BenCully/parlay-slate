@@ -1,8 +1,8 @@
 import type { ResolvedLegDto } from '../../shared/contracts.js';
 import { fairFromSides, formatAmerican, type ProbMethod } from '../../shared/parlay-math.js';
 import { kickoffLabel } from '../../shared/time.js';
-import { newLegId } from '../store.js';
 import { identifyLeague } from '../leagues.js';
+import { newLegId } from '../store.js';
 
 type MarketKind = ResolvedLegDto['market'];
 
@@ -75,12 +75,10 @@ export function renderedLegs(text: string, book: string): DraftLeg[] {
 export function splitMatchup(name: string) {
   const text = name.trim();
   const at = text.split(/\s+@\s+/);
-  if (at.length === 2)
-    return {
-      away: at[0]!.trim(),
-      home: at[1]!.trim(),
-      matchup: `${at[0]!.trim()} @ ${at[1]!.trim()}`,
-    };
+  if (at.length === 2) {
+    const [away = '', home = ''] = at.map((part) => part.trim());
+    return { away, home, matchup: `${away} @ ${home}` };
+  }
   const atWord = text.split(/\s+at\s+/i);
   if (atWord.length === 2 && atWord[0] && atWord[1]) {
     return {
@@ -90,12 +88,10 @@ export function splitMatchup(name: string) {
     };
   }
   const vs = text.split(/\s+(?:vs\.?|v)\s+/i);
-  if (vs.length === 2)
-    return {
-      home: vs[0]!.trim(),
-      away: vs[1]!.trim(),
-      matchup: `${vs[1]!.trim()} @ ${vs[0]!.trim()}`,
-    };
+  if (vs.length === 2) {
+    const [home = '', away = ''] = vs.map((part) => part.trim());
+    return { home, away, matchup: `${away} @ ${home}` };
+  }
   const dash = text.split(/\s+-\s+/);
   if (dash.length === 2 && dash[0] && dash[1] && !/^over|under/i.test(dash[0])) {
     return {

@@ -285,7 +285,8 @@ function choiceResult(options: string[], answer: { choice?: unknown; probabiliti
   if (typeof answer.choice !== 'string' || !options.includes(answer.choice)) {
     throw new Error('Autojev decide returned a choice outside the options.');
   }
-  const chosen = probabilities[options.indexOf(answer.choice)]!;
+  const chosen = probabilities[options.indexOf(answer.choice)];
+  if (chosen == null) throw new Error('Autojev decide returned a choice outside the options.');
   const best = Math.max(...probabilities);
   // The choice must agree with the highest probability, ties allowed.
   if (chosen + 1e-6 < best) {
@@ -297,12 +298,14 @@ function choiceResult(options: string[], answer: { choice?: unknown; probabiliti
 export function yesProbability(result: DecideResponse) {
   const index = result.options.indexOf('true');
   if (index < 0) throw new Error('Autojev noul response did not include true.');
-  return result.probabilities[index]!;
+  const value = result.probabilities[index];
+  if (value == null) throw new Error('Autojev noul response did not include a probability for true.');
+  return value;
 }
 
 export function probabilityMap<V extends string>(result: DecideResponse, verdicts: readonly V[]): Record<V, number> {
   return Object.fromEntries(
-    verdicts.map((verdict) => [verdict, result.probabilities[result.options.indexOf(verdict)]!]),
+    verdicts.map((verdict) => [verdict, result.probabilities[result.options.indexOf(verdict)]]),
   ) as Record<V, number>;
 }
 

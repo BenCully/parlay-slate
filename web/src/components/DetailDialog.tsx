@@ -140,6 +140,7 @@ export function DetailDialog({
 
   if (!open) return null;
   return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: backdrop click only; Esc (native dialog cancel) and the close button cover keyboard users
     <dialog
       ref={ref}
       className={styles.dialog}

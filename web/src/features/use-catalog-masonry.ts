@@ -14,6 +14,7 @@ export function masonrySpan(height: number, row: number, gap: number) {
  */
 export function useCatalogMasonry(itemCount: number) {
   const ref = useRef<HTMLDivElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: itemCount re-attaches the observer when catalog children are replaced
   useLayoutEffect(() => {
     const root = ref.current;
     if (!root || typeof ResizeObserver === 'undefined') return undefined;
