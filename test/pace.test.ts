@@ -18,7 +18,7 @@ import {
 } from '../espn/nfl-quarters.js';
 import { resetEvidenceCaches } from '../espn/runtime.js';
 import { oddsRequestKey, setOddsFresh, setOddsReplay } from '../odds/cache.js';
-import { buildBoard } from '../slate/board.js';
+import { buildBoard } from '../slate/board/index.js';
 import { easternDay, easternRange, oddsStamp } from '../slate/window.js';
 import {
   matchupPoints,

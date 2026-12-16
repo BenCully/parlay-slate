@@ -6,7 +6,7 @@ import { resetDecisionBreaker, selectDecisionModel, verify } from '../decisions/
 import type { GameBrief, SideBrief } from '../espn/evidence.js';
 import { configureRun, resetRun } from '../core/progress.js';
 import { oddsRequestKey, setOddsFresh, setOddsReplay } from '../odds/cache.js';
-import { buildBoard, VERIFY_WORKERS } from '../slate/board.js';
+import { buildBoard, VERIFY_WORKERS } from '../slate/board/index.js';
 import { resolveRiskPolicy } from '../shared/risk.js';
 import { easternDay, easternRange, oddsStamp } from '../slate/window.js';
 import type { BoardSource } from '../sports/types.js';

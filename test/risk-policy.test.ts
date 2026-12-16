@@ -18,7 +18,7 @@ import {
   type GatePolicy,
 } from '../shared/risk.js';
 import { assertRiskAllowed, defaultRisk, riskCeiling } from '../core/risk-env.js';
-import { buildBoard } from '../slate/board.js';
+import { buildBoard } from '../slate/board/index.js';
 import { formatAtGate } from '../slate/gate-copy.js';
 import type { BoardSource } from '../sports/types.js';
 

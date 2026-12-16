@@ -8,7 +8,7 @@ import { oddsCacheName, oddsRequestKey, setOddsFresh, setOddsReplay } from '../o
 import { loadSavedSlate, slateDto, stripFrozenAge } from '../shared/legacy.js';
 import { resolveRiskPolicy } from '../shared/risk.js';
 import type { SavedSlate } from '../shared/saved-slate.js';
-import { buildBoard, cacheSentence } from '../slate/board.js';
+import { buildBoard, cacheSentence } from '../slate/board/index.js';
 import { easternDay, easternRange, oddsStamp } from '../slate/window.js';
 import type { BoardSource } from '../sports/types.js';
 

@@ -7,7 +7,7 @@ import { easternDay, easternRange, oddsStamp } from '../slate/window.js';
 import { oddsCacheName, oddsRequestKey, parseOddsBody, setOddsFresh, setOddsReplay } from '../odds/cache.js';
 import { postedMarket } from '../odds/books.js';
 import { fanduelSlate } from '../odds/fanduel.js';
-import { buildBoard } from '../slate/board.js';
+import { buildBoard } from '../slate/board/index.js';
 import type { BoardSource } from '../sports/types.js';
 import type { GameBrief } from '../espn/evidence.js';
 

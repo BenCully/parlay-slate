@@ -7,7 +7,6 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 const ALLOW = new Map([
-  ['slate/board.ts', 'Phase 5'],
   ['props/board.ts', 'Phase 5'],
   ['odds/fanduel.ts', 'Phase 5'],
   ['server/review-routes.ts', 'Phase 5'],

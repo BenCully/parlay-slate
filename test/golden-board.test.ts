@@ -6,7 +6,7 @@ import test from 'node:test';
 import { PROPS_PROMPT_VERSION, selectDecisionModel } from '../decisions/judge.js';
 import type { SideBrief } from '../espn/evidence.js';
 import { oddsCacheName, oddsRequestKey, setOddsFresh, setOddsReplay } from '../odds/cache.js';
-import { buildBoard } from '../slate/board.js';
+import { buildBoard } from '../slate/board/index.js';
 import { resolveRiskPolicy } from '../shared/risk.js';
 import { loadPropBoard, type PropProfile } from '../props/board.js';
 import type { BoardSource } from '../sports/types.js';

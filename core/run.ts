@@ -7,7 +7,7 @@ import { oddsSource, setOddsFresh, setOddsReplay } from '../odds/cache.js';
 import { resetBookReads } from '../odds/direct.js';
 import { scrubError } from '../scripts/scrub.js';
 import { saveDecisionSnapshot, writeAtomic } from '../scripts/snapshot.js';
-import { buildBoard, type BuiltBoard } from '../slate/board.js';
+import { buildBoard, type BuiltBoard } from '../slate/board/index.js';
 import { todayEastern } from '../slate/window.js';
 import { SPORTS, type LeagueDef, type Sport } from '../sports/index.js';
 import { resolveRiskPolicy, riskBlockOf, type GatePolicy } from '../shared/risk.js';

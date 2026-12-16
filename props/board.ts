@@ -18,7 +18,7 @@ import {
 } from '../odds/cache.js';
 import { scrubText } from '../scripts/scrub.js';
 import { mapPool } from '../slate/pool.js';
-import { formatConfidence } from '../slate/board.js';
+import { formatConfidence } from '../slate/board/index.js';
 import { actionFromVerdict, decisionRecord } from '../slate/records.js';
 import { PROPS_PROMPT_VERSION, decisionModel } from '../decisions/judge.js';
 import type { DecisionAction, SavedDecision, SavedTeamMark, SourceCoverage } from '../shared/saved-slate.js';

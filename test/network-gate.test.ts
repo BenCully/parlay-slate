@@ -29,7 +29,7 @@ const PATTERNS: Record<string, Record<string, string>> = {
   'the-odds-api.com': {
     'odds/cache.ts': 'cache-identity base URL; live reads delegate to the gated book clients',
     'props/board.ts': 'builds the URL handed to oddsGet',
-    'slate/board.ts': 'builds the URL handed to oddsGet',
+    'slate/board/legs.ts': 'builds the URL handed to oddsGet',
   },
   'systemOne(': {
     'intelligence/judge.ts': 'inside jevClient, gated before TypeSafeClient construction',
@@ -80,7 +80,7 @@ test('paid endpoints appear only in allow-listed, gated files', () => {
     ['intelligence/judge.ts', "assertNetworkAllowed('autojev')"],
     ['odds/http.ts', "assertNetworkAllowed('odds')"],
     ['odds/draftkings.ts', "assertNetworkAllowed('odds')"],
-    ['slate/board.ts', 'oddsGet('],
+    ['slate/board/legs.ts', 'oddsGet('],
     ['props/board.ts', 'oddsGet('],
   ];
   for (const [file, needle] of mustContain) {

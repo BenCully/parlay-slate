@@ -132,7 +132,7 @@ import {
   spreadSlip,
   toDecimal,
   totalSlip,
-} from '../../slate/board.js';
+} from '../../slate/board/index.js';
 import { decisionRecord } from '../../slate/records.js';
 import {
   easternDay,

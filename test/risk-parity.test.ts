@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { groupClaimsByBatch } from '../slate/board.js';
+import { groupClaimsByBatch } from '../slate/board/index.js';
 
 test('game claims share one verify group and props stay in slices of 50', () => {
   const games = groupClaimsByBatch([
