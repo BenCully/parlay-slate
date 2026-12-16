@@ -14,9 +14,9 @@ things live, how a run flows, and the invariants that must not break.
    replays, or a live read: merged direct books (default), one named book,
    or FanDuel for Formula 1. Live reads pass the offline gate
    (`core/network.ts`, `odds/http.ts`).
-3. **Favorites.** `slate/board.ts` keeps moneyline favorites at or above
+3. **Favorites.** `slate/board/index.ts` (modules in `slate/board/`) keeps moneyline favorites at or above
    the run's favorite floor (posted price, vig included), then builds
-   spread/total rows beside them. `props/board.ts` builds prop rows from
+   spread/total rows beside them. `props/board.ts` (+ `props/lines|rows|decisions|types.ts`) builds prop rows from
    ESPN game logs.
 4. **Briefs.** `espn/evidence.ts` (`createEvidence(base, style)`) builds the
    facts text. Soccer adds FotMob table/xG/unavailable players; F1 adds
@@ -52,8 +52,8 @@ things live, how a run flows, and the invariants that must not break.
 | `server/` | Local Fastify API + forked worker | `index.ts`, `app.ts`, `jobs.ts` (worker env allow-list), `fake-engine.ts`, `auth.ts` |
 | `ui/` | Terminal screen | `screen.ts` (`SavedSlate` -> tabs), `table.ts` (alt screen) |
 | `web/` | Vite/React app | `src/main.tsx`, `e2e/` (Playwright against `scripts/demo.ts`) |
-| `review/` | SQLite index, grading, analytics | `db.ts`, `migrations.ts`, `import.ts`, routes under `server/review-routes.ts` |
-| `test/` | `node:test` suites + fixtures | `pure.test.ts`, `board.test.ts`, `golden-board.test.ts`, `risk-parity.test.ts`, `setup/offline.mjs` preload |
+| `review/` | SQLite index, grading, analytics | `db.ts`, `migrations.ts`, `import.ts`, routes under `server/routes/` (composed by `server/review-routes.ts`) |
+| `test/` | `node:test` suites + fixtures | `board.test.ts`, `unit/*.test.ts` topic suites, `golden-board.test.ts`, `risk-parity.test.ts`, `setup/offline.mjs` preload |
 
 ## Sports
 

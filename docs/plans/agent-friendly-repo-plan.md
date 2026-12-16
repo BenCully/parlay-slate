@@ -289,9 +289,9 @@ Every phase:
 - [x] Split `test/pure.test.ts` (5,116 lines) into `test/unit/<area>.test.ts` files of 1,500 lines or fewer, grouped by the module they test. Test count must equal the Phase 0 baseline plus any added since.
 - [x] Split `slate/board.ts` into `slate/board/legs.ts`, `verify.ts`, `favorites.ts`, `tickets.ts`, `decisions.ts` and `index.ts` (public API unchanged). Golden parity at risk 0/50/100 must be byte-identical.
 - [x] Split `server/review-routes.ts` (985) and `server/app.ts` (847) by route group (`server/routes/<group>.ts`), keeping registration order.
-- [ ] Split `odds/fanduel.ts` (1,024) into parse, outright and props modules. `props/board.ts` (1,025) and `ParlayIntelligenceView.tsx` (784) get the same treatment.
-- [ ] Remove the size-budget allow-list entries as each file drops under budget.
-- [ ] Update `docs/ARCHITECTURE.md`'s codemap.
+- [x] Split `odds/fanduel.ts` (1,024) into parse, outright and props modules. `props/board.ts` (1,025) and `ParlayIntelligenceView.tsx` (784) get the same treatment.
+- [x] Remove the size-budget allow-list entries as each file drops under budget.
+- [x] Update `docs/ARCHITECTURE.md`'s codemap.
 - [ ] CHANGELOG entry (CST).
 
 **Acceptance:**

@@ -8,7 +8,6 @@ import { join, relative } from 'node:path';
 
 const ALLOW = new Map([
   ['odds/fanduel.ts', 'Phase 5'],
-  ['web/src/features/intelligence/ParlayIntelligenceView.tsx', 'Phase 5'],
 ]);
 
 const SKIP = new Set(['node_modules', '.git', 'build', 'runs', 'snapshots', 'odds-cache', 'espn-cache', 'local-scratch', 'test-results']);
