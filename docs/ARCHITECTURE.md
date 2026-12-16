@@ -42,16 +42,16 @@ things live, how a run flows, and the invariants that must not break.
 | `scripts/` | npm entry files | `start.ts` (launcher or `runSlate`), `parlays.ts` (`runSlate`), `tui.ts`, `view.ts`, `compare.ts`, `odds-days.ts`, `clear-snapshots.ts`, `review.ts`, `demo.ts` (fake-engine seeded server) |
 | `core/` | Headless run, paths, progress, risk env, offline gate | `run.ts` (`executeSlate`, `RunOutcome`), `network.ts` (`assertNetworkAllowed`), `risk-env.ts` (only reader of `PARLAY_RISK_*`) |
 | `sports/` | Sport/league definitions in screen order | `index.ts` (the list), `types.ts` (`Sport`, `BoardSource`); one folder per parent sport |
-| `slate/` | Games board construction | `board.ts` (`buildBoard`), `window.ts` (Eastern windows, scoreboard fetch) |
-| `props/` | Props boards | `board.ts` (`loadPropBoard`, `PropProfile`) |
+| `slate/` | Games board construction | `board/index.ts` (`buildBoard`; `legs|favorites|verify|decisions|tickets.ts` modules), `window.ts` (Eastern windows, scoreboard fetch) |
+| `props/` | Props boards | `board.ts` (`loadPropBoard`; `lines|rows|decisions|types.ts` modules) |
 | `decisions/` | Jev / Tail-Jev rerank and verify | `judge.ts` (`rerank`, `verify`, `assertTailnetBase`, prompt versions) |
 | `intelligence/` | Pasted-slip analysis (own fixed take bar) | `judge.ts` (`jevClient`, `tailClient`, `clientFor`), `url-guard.ts` (share-link SSRF guard) |
-| `odds/` | Books, cache, quota | `cache.ts` (`oddsGet`), `books.ts` (order), `http.ts` (`fetchJson`, gated) |
+| `odds/` | Books, cache, quota | `cache.ts` (`oddsGet`), `books.ts` (order), `http.ts` (`fetchJson`, gated), `fanduel/` (parse/props/outright/index) |
 | `espn/` | ESPN evidence, players, caches | `evidence.ts` (`createEvidence` + per-sport styles), `players.ts`, `cache.ts` (18h / injuries 3h) |
 | `shared/` | Browser-safe contracts (no Node imports) | `saved-slate.ts` (`SavedSlate`), `contracts.ts` (API DTOs), `risk.ts` (only gate numbers), `parlay-math.ts` |
-| `server/` | Local Fastify API + forked worker | `index.ts`, `app.ts`, `jobs.ts` (worker env allow-list), `fake-engine.ts`, `auth.ts` |
+| `server/` | Local Fastify API + forked worker | `index.ts`, `app.ts`, `routes/` (runs/saved/review groups), `jobs.ts` (worker env allow-list), `fake-engine.ts`, `auth.ts` |
 | `ui/` | Terminal screen | `screen.ts` (`SavedSlate` -> tabs), `table.ts` (alt screen) |
-| `web/` | Vite/React app | `src/main.tsx`, `e2e/` (Playwright against `scripts/demo.ts`) |
+| `web/` | Vite/React app | `src/main.tsx`, `features/intelligence/` (page + leg-model/RecentSlips/LegEditor), `e2e/` (Playwright against `scripts/demo.ts`) |
 | `review/` | SQLite index, grading, analytics | `db.ts`, `migrations.ts`, `import.ts`, routes under `server/routes/` (composed by `server/review-routes.ts`) |
 | `test/` | `node:test` suites + fixtures | `board.test.ts`, `unit/*.test.ts` topic suites, `golden-board.test.ts`, `risk-parity.test.ts`, `setup/offline.mjs` preload |
 

@@ -76,13 +76,30 @@ PARLAY_RISK_MAX, PARLAY_TUNNEL, PORT, QUOTA_LOG, QUOTA_LOG_PATH,
 TYPESAFE_API_KEY, plus PARLAY_COGNITO_TEST_DOMAIN in tests. `.env.example`
 and `.env.settings.example` list only part of this set.
 
-## After (filled in at the end, §9 of the plan)
+## After (measured 2026-12-15, branch `agent-friendly-repo` final commit series)
 
-- `npm run check` time: TBD
-- `npm run check:full` time: TBD
-- Root `AGENTS.md` bytes/lines/longest line: TBD
-- Tracked bytes: TBD
-- Files over 500 / 600 / 900 lines: TBD
-- knip issues: TBD
-- Env names vs documented: TBD
-- Test counts per suite: TBD
+Measured on this machine (Node v26 via `.nvmrc`), same method as the
+baseline above. `npm run check:full` also passed in a clean
+`node:26-bookworm` container (see the Phase 6 CHANGELOG entry); CI was
+not run from here.
+
+| Metric | Before (baseline) | After |
+|---|---|---|
+| `npm test` | 340 pass, ~19 s | 347 pass (in `npm run check`, ~33 s total) |
+| `npm run test:api` | 26 pass, ~11 s | 26 pass |
+| `npm run typecheck` | pass, ~1 s | pass (stricter: `noUncheckedIndexedAccess` etc.) |
+| `npm run test:web` | 287 pass, ~7 s | 287 pass |
+| `npm run build:web` | pass | pass; gzip main 132,747 B (was 132,810 B) |
+| `npm run test:e2e` | not run (ports held) | 16/16 pass |
+| `npm run check` | did not exist | green in ~33 s (<= 45 s budget) |
+| `npm run check:full` | did not exist | green locally in ~69 s; green in clean container |
+| Root `AGENTS.md` | 34,704 bytes, 158 lines, longest 2,015 chars | 6184 bytes, 113 lines, longest 125 chars |
+| Tracked files / bytes | 564 files, 32,549,238 bytes | 540 files, 5242333 bytes |
+| Source files > 500 / 600 / 900 lines | 22 non-test > 500 (plan audit); 4 over 900 | 28 / 21 / 0 |
+| Test files > 1,500 lines | 3 (`pure` 5,255, `board` 1,543+) | 0 (largest 1245) |
+| knip issues | 147 unused exports + 1 unlisted + 1 unused devDep (unconfigured) | 0 |
+| Env names vs documented | 28 read, 16 listed in examples | 43 registered in `core/env.ts`; env/settings/runtime groups all covered by examples (guard test) |
+| Golden risk-50 parity | green (3 tests) | green, unchanged fixtures |
+
+Size-budget allow-list is empty; `npm run check` enforces
+600 warn / 900 fail (source), 1,500 fail (tests), 400-char lines.

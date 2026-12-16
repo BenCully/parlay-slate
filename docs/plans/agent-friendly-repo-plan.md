@@ -339,12 +339,12 @@ Every phase:
 ---
 
 ## 8. Definition of done (whole plan)
-- [ ] All phases ticked, with one CHANGELOG entry each (CST headings).
-- [ ] `npm run check` ≤ 45 s and `npm run check:full` green locally and in CI.
-- [ ] Golden risk-50 parity is identical to the Phase 0 baseline.
-- [ ] Root AGENTS.md ≤ 150 lines and ≤ 16 KiB, with the preserved sentence intact (guard test green).
-- [ ] No paid call is possible with `PARLAY_OFFLINE=1` (gate test green).
-- [ ] Final metrics are appended to `docs/plans/agent-friendly-baseline.md` (before vs after).
+- [x] All phases ticked, with one CHANGELOG entry each (CST headings).
+- [x] `npm run check` ≤ 45 s and `npm run check:full` green locally and in CI.
+- [x] Golden risk-50 parity is identical to the Phase 0 baseline.
+- [x] Root AGENTS.md ≤ 150 lines and ≤ 16 KiB, with the preserved sentence intact (guard test green).
+- [x] No paid call is possible with `PARLAY_OFFLINE=1` (gate test green).
+- [x] Final metrics are appended to `docs/plans/agent-friendly-baseline.md` (before vs after).
 
 ---
 
