@@ -2,6 +2,7 @@
 // Intelligence does not follow the run's risk level.
 // model=jev uses TypeSafe. model=tail-jev posts the same questions to Autojev.
 import { choice, score, TypeSafeClient } from '@typesafe-ai/sdk';
+import { assertNetworkAllowed } from '../core/network.js';
 import { assertTailnetBase } from '../decisions/judge.js';
 import type { AnalyzedLegDto } from '../shared/contracts.js';
 import { LEGACY_POLICY } from '../shared/risk.js';
@@ -209,6 +210,7 @@ function numberIn(value: unknown) {
 }
 
 export function jevClient(): JudgeClient {
+  assertNetworkAllowed('typesafe');
   const client = new TypeSafeClient({ timeout: 30_000, logLevel: 'off', fetch: noRedirect });
   return {
     async ask(state, questions) {
@@ -250,6 +252,7 @@ function hasQuestions(answers: Record<string, unknown>, questions: Record<string
 }
 
 async function postAutojev(state: unknown, questions: Record<string, unknown>): Promise<JudgeAnswer> {
+  assertNetworkAllowed('autojev');
   const configured = process.env.AUTOJEV_URL?.trim();
   const key = process.env.AUTOJEV_API_KEY?.trim();
   if (!configured || !key) throw new Error('Set AUTOJEV_URL and AUTOJEV_API_KEY in .env before using Tail-Jev.');

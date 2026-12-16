@@ -18,6 +18,48 @@ tracked bytes 32,549,238 across 564 files. The PR #35 golden parity tests
 (`test/golden-board.test.ts`, `test/risk-parity.test.ts`) pass. Risk-50
 output is unchanged.
 
+## 2026-12-15T21:53:40-06:00
+
+Phase 1 of the agent-friendly refactor: one offline gate and one check
+entrypoint. `core/network.ts` (`assertNetworkAllowed`) throws `OfflineError`
+("Offline: paid calls are disabled (PARLAY_OFFLINE=1).") for TypeSafe,
+Autojev, and book reads when `PARLAY_OFFLINE=1`; ESPN stays allowed unless
+`PARLAY_OFFLINE_ESPN=1`. Routed call sites: TypeSafe client construction in
+`decisions/judge.ts` (`jevCall`) and `intelligence/judge.ts` (`jevClient`),
+the Autojev fetches in both judges, the book fetchers through
+`odds/http.ts` `fetchJson` (props and slate boards reach the books only via
+`oddsGet`, whose live reads funnel into that gated fetch), and the direct
+DraftKings comments fetch. `runSlate` fails fast offline on a live run
+before any network call; cache hits and `odds=` replays still read saved
+prices. `test/network-gate.test.ts` greps for paid endpoints
+(`api.typesafe`, `the-odds-api.com`, `systemOne(`, `new TypeSafeClient`,
+`createClient(`) outside an allow-list and pins the gate behavior.
+`test/setup/offline.mjs` preloads `test`/`test:api`: it sets
+`PARLAY_OFFLINE=1`, resolves single-label DNS names (the Autojev `stub`
+base) to loopback, and traps unstubbed non-loopback fetch. Under the
+preload a test's own replaced `globalThis.fetch` stub is allowed through
+the gate (it never reaches a real endpoint); the preload trap counts as
+real network. `decisions/judge.ts` and `intelligence/url-guard.ts` now call
+`dnsPromises.lookup` dynamically so the preload stub takes effect. F4
+proof: with `test/setup/resolve-all.mjs` (a resolver that answers every
+name with a public IP) `test/board.test.ts` fails 8 tests without the
+preload and passes 13/13 with it; CI runs that proof as its own step.
+Scripts: `npm run check` (typecheck + unit + API, ~30 s here), `check:full`
+(adds web tests, build, gzip budgets, e2e), and `demo` (renamed
+`scripts/e2e-server.ts`, fake engine, seeded runs; `PARLAY_E2E_PORT` /
+`PARLAY_E2E_API_PORT` override 5173/8787). The CI gzip heredoc moved to
+`scripts/ci/gzip-budget.mjs`; CI runs `check` plus the remaining
+check:full steps in the check job and e2e in its own job. Server startup
+now logs `Offline mode: on/off`. Risk-50 output is unchanged (gate is
+opt-in; production does not set it). Verified: `npm run check` green
+(342 unit + 26 API in ~30 s), `test:web` 287 pass, `build:web`
+pass, gzip budgets main 132,810 B / analytics 7,661 B / review 9,667 B /
+compare 4,018 B, e2e 16/16 on alternate ports (5173/8787 were held by
+another agent's dev server; standalone `npm run demo` also served the
+seeded slate on the alternate port), and `PARLAY_OFFLINE=1 npm run slate --
+2026-12-20` exits 1 with the offline message before any network call.
+Golden parity is green inside `npm test`.
+
 ## 2026-12-16T03:40:31Z
 
 Landed every outstanding Dependabot update in one change. Production: `fastify` 5.12.9 to 5.12.10. Development: `@types/react` to 19.3.4, `@microsoft/tui-test` to 0.1.2 (the exact pin is kept), and `vite` 6.4.6 to 8.4.4 together with `@vitejs/plugin-react` 4.7.0 to 6.3.1 — the two majors that were each closed in PRs #27 and #28 because either one alone breaks the other, so they move in the same install. `@types/node` goes from 24 to 26.6.12 (PR #25 was closed because 26 removes the top-level `JsonWebKey` export from `node:crypto`); `server/id-token.ts` and `test/api/id-token.test.ts` now use `webcrypto.JsonWebKey`, and typecheck passes. The deploy workflow pins `aws-actions/configure-aws-credentials` v6.3.3 (was v6.3.2); the other actions (`checkout` v7.0.1, `setup-node` v7.2.0, `labeler` v7.0.0, `gitleaks-action` v3.0.0) and the `node:26-bookworm` Docker image were already at their latest. `.nvmrc` stays on 24, so CI still runs Node 24 and `engines` stays `>=22.23.4`; the Docker runtime already runs Node 26. No gate, board, or slip behavior changes. Verified from a clean `npm ci`: `npm test` (340 pass), `npm run typecheck`, `npm run test:api` (26 pass), `npm run test:web` (287 pass), `npm run build:web`, and `npm run test:e2e` (16 pass) pass; gzip budgets main 132,810 B, analytics 7,661 B, review 9,667 B, compare 4,018 B; `npm audit` reports 0 vulnerabilities and `npm outdated` is empty.

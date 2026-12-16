@@ -781,6 +781,9 @@ export async function oddsGet(url: string, _init?: RequestInit, options?: { cach
     }
   }
   if (options?.cacheOnly) return { body: null, remaining: null, cached: false, savedAt: '', skipped: true };
+  // No gate here: a cache miss on a hard-empty league fetches nothing by
+  // design. The live fetch points gate instead (odds/http.ts fetchJson,
+  // odds/draftkings.ts comments), so offline never reaches the network.
   if (source !== 'the-odds-api') {
     const fetched = await readDirect(source, url);
     let body: OddsEvent[] | OddsEvent;

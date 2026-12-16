@@ -31,8 +31,13 @@ npm run web                # serve the built app on http://127.0.0.1:8787
 npm run test:api           # offline API and worker tests
 npm run test:web           # browser component tests
 npm run test:e2e           # Playwright against the local API
+npm run check              # typecheck + unit + API tests, offline (~35s). Run after every change
+npm run check:full         # check + web tests + build + gzip budgets + e2e. Run before a PR
+npm run demo               # browse seeded saved runs on the fake engine, offline (127.0.0.1:5173)
 npm run review             # import, fetch, report, backup, or playbook. No book or model call
 ```
+
+`PARLAY_OFFLINE=1` blocks paid calls (TypeSafe, Autojev, book reads) in code (`core/network.ts`); `check`, `check:full`, `demo`, and the test preload set it. `PARLAY_E2E_PORT` and `PARLAY_E2E_API_PORT` move the demo/e2e ports when 5173/8787 are already taken.
 
 Bare `npm start` in a terminal plays the Parlay Slate logo, then the options screen. `PARLAY_SLATE_NO_ANIM` set to anything but `0` holds a still logo. `--no-splash` skips it. After a slate, compare, or saved-odds list closes, the options screen comes back. `q` on that screen returns to the options. `q`, Esc with no dialog open, Quit, or the x button leaves the launcher. Ctrl-C restores the terminal and exits. The options screen does not hold `runs/slate.lock`. Last-used options are `runs/tui-settings.json`. A direct `npm run slate` still closes the slate and exits. A pipe running `npm start` with no slate args runs the current slate and prints text. `npm run tui` with no terminal prints one line and exits 1. `npm run tui -- path.json` fills View snapshot with that file. The path is not written to `runs/tui-settings.json`.
 

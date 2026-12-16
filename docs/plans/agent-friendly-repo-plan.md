@@ -179,23 +179,23 @@ Every phase:
 **Acceptance:** the baseline file exists, the golden parity test is green on main, and nothing else changed.
 
 ### Phase 1: Safety and one entrypoint (highest impact)
-- [ ] Add `core/network.ts` with `assertNetworkAllowed(kind: 'typesafe' | 'autojev' | 'odds' | 'espn')`. When `PARLAY_OFFLINE=1`, throw `OfflineError` for typesafe, autojev and odds. ESPN stays allowed only when `PARLAY_OFFLINE_ESPN!=1`.
-- [ ] Route every paid call through the gate:
+- [x] Add `core/network.ts` with `assertNetworkAllowed(kind: 'typesafe' | 'autojev' | 'odds' | 'espn')`. When `PARLAY_OFFLINE=1`, throw `OfflineError` for typesafe, autojev and odds. ESPN stays allowed only when `PARLAY_OFFLINE_ESPN!=1`.
+- [x] Route every paid call through the gate:
   - the TypeSafe client construction in `decisions/judge.ts` and `intelligence/judge.ts`
   - `fetch` to Autojev
   - the Odds API and book fetchers in `odds/*.ts`
   - `props/board.ts`
-- [ ] Add a test that greps for `api.typesafe`, `the-odds-api.com`, `systemOne(` and `new TypeSafeClient` outside an allow-list and fails if they bypass the gate.
-- [ ] Add `test/setup/offline.mjs`, preloaded by `test` and `test:api`. It sets `PARLAY_OFFLINE=1`, stubs `dns.lookup` for single-label hosts (fixes F4), and makes any un-stubbed `fetch` to a non-loopback host throw with the URL.
-- [ ] Prove F4 is fixed: run `npm test` with a resolver that resolves everything, and it must still pass. Add this as a CI step or a test.
-- [ ] Add these scripts:
+- [x] Add a test that greps for `api.typesafe`, `the-odds-api.com`, `systemOne(` and `new TypeSafeClient` outside an allow-list and fails if they bypass the gate.
+- [x] Add `test/setup/offline.mjs`, preloaded by `test` and `test:api`. It sets `PARLAY_OFFLINE=1`, stubs `dns.lookup` for single-label hosts (fixes F4), and makes any un-stubbed `fetch` to a non-loopback host throw with the URL.
+- [x] Prove F4 is fixed: run `npm test` with a resolver that resolves everything, and it must still pass. Add this as a CI step or a test.
+- [x] Add these scripts:
   - `check` = `typecheck && test && test:api`; lint joins in Phase 4
   - `check:full` = `check && test:web && build:web && node scripts/ci/gzip-budget.mjs && test:e2e`
   - `demo` = `node --import tsx scripts/demo.ts` (rename `scripts/e2e-server.ts`, and update `web/playwright.config.ts:13`)
-- [ ] Set `PARLAY_OFFLINE=1` in `check`, `check:full` and `demo`. Production scripts (`web`, `start`, `slate`, `review`) don't set it.
-- [ ] Move the gzip heredoc into `scripts/ci/gzip-budget.mjs`. CI's `check` job runs `npm ci && npm run check:full` minus e2e; the e2e job stays separate but runs the same script.
-- [ ] In AGENTS.md Commands, add `npm run check` (≈35 s, run after every change), `npm run check:full` (before a PR) and `npm run demo` (look at the UI with fixtures). Keep the preserved sentence verbatim.
-- [ ] CHANGELOG entry (CST heading): what the gate blocks, the new scripts, "risk-50 unchanged", and test counts.
+- [x] Set `PARLAY_OFFLINE=1` in `check`, `check:full` and `demo`. Production scripts (`web`, `start`, `slate`, `review`) don't set it.
+- [x] Move the gzip heredoc into `scripts/ci/gzip-budget.mjs`. CI's `check` job runs `npm ci && npm run check:full` minus e2e; the e2e job stays separate but runs the same script.
+- [x] In AGENTS.md Commands, add `npm run check` (≈35 s, run after every change), `npm run check:full` (before a PR) and `npm run demo` (look at the UI with fixtures). Keep the preserved sentence verbatim.
+- [x] CHANGELOG entry (CST heading): what the gate blocks, the new scripts, "risk-50 unchanged", and test counts.
 
 **Acceptance:**
 - With `PARLAY_OFFLINE=1`, `npm run slate -- 2026-12-20` exits non-zero before any network call, with the message "Offline: paid calls are disabled (PARLAY_OFFLINE=1)".

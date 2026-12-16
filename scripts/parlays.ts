@@ -7,6 +7,7 @@
 //      npm run slate -- odds=2026-11-15 model=jev prices saved that Eastern day, no live fetch
 // npm start with those same arguments does this too. Bare npm start opens the launcher.
 import { randomBytes } from 'node:crypto';
+import { assertNetworkAllowed } from '../core/network.js';
 import { executeSlate, type RunOutcome } from '../core/run.js';
 import { resolveDataPaths } from '../core/paths.js';
 import { assertRiskAllowed, defaultRisk } from '../core/risk-env.js';
@@ -48,6 +49,10 @@ export function slateRunResult(outcome: RunOutcome, close: ScreenClose = 'quit')
 export async function runSlate(options: RunSlateOptions = {}): Promise<SlateRunResult> {
   const paths = resolveDataPaths();
   const model = normalizeModelName(options.model ?? 'jev') ?? selectDecisionModel(options.model ?? 'jev');
+  // A live run under PARLAY_OFFLINE=1 fails here, before any network call.
+  // An odds= replay reads only saved prices; its decision calls still hit
+  // the per-call gate in decisions/judge.ts.
+  if (!options.odds && !options.signal?.aborted) assertNetworkAllowed(model === 'tail-jev' ? 'autojev' : 'typesafe');
   requireRunKeys(model);
   let release: (() => Promise<void>) | undefined;
   // The signal ends the run: executeSlate writes its cancelled checkpoint and

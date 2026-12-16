@@ -1,5 +1,6 @@
 // DraftKings Illinois sportsbook JSON, normalized into the event shape the boards already read.
 // No login and no client id. Node fetch with a browser User-Agent. A 403 stops. There is no paid fallback.
+import { assertNetworkAllowed } from '../core/network.js';
 import { bookEventId, decodedEventId, placeholderEvent } from './direct.js';
 import { teamResolver } from './fanduel.js';
 import { americanPrice, fetchJson, inWindow, trimStamp, BROWSER } from './http.js';
@@ -511,6 +512,7 @@ const COMMENTS = 'https://api.draftkings.com/comments/posts/';
 
 /** The public comments post. A missing post is null. An empty success body is returned as-is. */
 export async function loadDraftKingsComments(postId: string): Promise<unknown | null> {
+  assertNetworkAllowed('odds');
   const response = await fetch(`${COMMENTS}${encodeURIComponent(postId)}.json?limit=20`, {
     headers: {
       'User-Agent': BROWSER,

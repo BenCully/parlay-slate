@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { offlineMode } from '../core/network.js';
 import { assertTailnetBase } from '../decisions/judge.js';
 import { createApp } from './app.js';
 import { assertExposure } from './exposure.js';
@@ -30,6 +31,7 @@ await app.listen({ host, port });
 const shown = app.server.address();
 const actual = shown && typeof shown === 'object' ? shown.port : port;
 console.log(`Parlay Slate is at http://${host}:${actual}`);
+console.log(`Offline mode: ${offlineMode() ? 'on' : 'off'}`);
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {

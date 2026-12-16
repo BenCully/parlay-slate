@@ -15,13 +15,16 @@
     "clear-snapshots": "node --import tsx scripts/clear-snapshots.ts",
     "review": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env.settings --env-file-if-exists=.env --import tsx scripts/review.ts",
     "typecheck": "tsc --noEmit && tsc -p server/tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit",
-    "test": "node --import tsx --test --test-concurrency=1 test/*.test.ts",
+    "test": "node --import ./test/setup/offline.mjs --import tsx --test --test-concurrency=1 test/*.test.ts",
     "dev:web": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env.settings --env-file-if-exists=.env --import tsx scripts/web-dev.ts",
     "build:web": "tsc -p server/tsconfig.build.json && vite build --config web/vite.config.ts",
     "web": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env.settings --env-file-if-exists=.env build/server/index.js",
-    "test:api": "node --import tsx --test --test-concurrency=1 test/api/*.test.ts",
+    "test:api": "node --import ./test/setup/offline.mjs --import tsx --test --test-concurrency=1 test/api/*.test.ts",
     "test:web": "vitest run --config web/vitest.config.ts",
-    "test:e2e": "playwright test --config web/playwright.config.ts"
+    "test:e2e": "playwright test --config web/playwright.config.ts",
+    "check": "PARLAY_OFFLINE=1 npm run typecheck && PARLAY_OFFLINE=1 npm test && PARLAY_OFFLINE=1 npm run test:api",
+    "check:full": "PARLAY_OFFLINE=1 npm run check && PARLAY_OFFLINE=1 npm run test:web && PARLAY_OFFLINE=1 npm run build:web && node scripts/ci/gzip-budget.mjs && PARLAY_OFFLINE=1 npm run test:e2e",
+    "demo": "PARLAY_OFFLINE=1 node --disable-warning=ExperimentalWarning --import tsx scripts/demo.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",

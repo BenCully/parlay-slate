@@ -1,3 +1,4 @@
+import { assertNetworkAllowed } from '../core/network.js';
 import { linkedTimeout, rethrowIfStopped } from '../core/progress.js';
 
 // Shared HTTP for the direct sportsbook clients. Illinois only.
@@ -63,6 +64,7 @@ export { mapPool } from '../slate/pool.js';
 type JsonInit = { method?: string; body?: string };
 
 async function once(url: string, headers: Record<string, string>, book: string, init?: JsonInit): Promise<unknown> {
+  assertNetworkAllowed('odds');
   let res: Response;
   try {
     res = await fetch(url, {

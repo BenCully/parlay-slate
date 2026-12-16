@@ -1,5 +1,5 @@
 // User-supplied share links are fetched on the local server. Every hop stays on an allowlisted book host.
-import { lookup } from 'node:dns/promises';
+import dnsPromises from 'node:dns/promises';
 import https from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
 import type { LookupAddress } from 'node:dns';
@@ -24,7 +24,7 @@ export const SHARE_LINK_HINT = 'Paste a DraftKings, Hard Rock Bet, BetMGM, or Fa
 export type LookupFn = (hostname: string) => Promise<string[]>;
 
 export function publicLookup(hostname: string): Promise<string[]> {
-  return lookup(hostname, { all: true, verbatim: true }).then((rows) => rows.map((row) => row.address));
+  return dnsPromises.lookup(hostname, { all: true, verbatim: true }).then((rows) => rows.map((row) => row.address));
 }
 
 function normalizeIp(address: string) {

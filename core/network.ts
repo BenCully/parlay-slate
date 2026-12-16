@@ -1,0 +1,40 @@
+// Offline gate (Phase 1 of docs/plans/agent-friendly-repo-plan.md).
+// When PARLAY_OFFLINE=1, paid calls (TypeSafe, Autojev, book/Odds reads)
+// throw OfflineError before any network traffic. ESPN is free evidence and
+// stays allowed unless PARLAY_OFFLINE_ESPN=1. Production never sets either
+// variable, so production behavior is unchanged.
+export type NetworkKind = 'typesafe' | 'autojev' | 'odds' | 'espn';
+
+export class OfflineError extends Error {
+  constructor(kind: NetworkKind) {
+    super(kind === 'espn'
+      ? 'Offline: ESPN reads are disabled (PARLAY_OFFLINE_ESPN=1).'
+      : 'Offline: paid calls are disabled (PARLAY_OFFLINE=1).');
+    this.name = 'OfflineError';
+  }
+}
+
+export function offlineMode(): boolean {
+  return process.env.PARLAY_OFFLINE?.trim() === '1';
+}
+
+type FetchFn = typeof fetch & { __parlayOfflineTrap?: unknown };
+
+/** Under the test preload (test/setup/offline.mjs), a test that replaces
+ *  globalThis.fetch with its own stub has already taken the network off
+ *  the real endpoints, so the gate lets the call reach that stub. The
+ *  preload's own trap wrapper counts as the real network and stays
+ *  blocked. Outside tests there is no preload flag and the gate is exact. */
+function fetchIsTestStubbed(): boolean {
+  const host = globalThis as { __parlayOfflinePreload?: unknown };
+  if (!host.__parlayOfflinePreload) return false;
+  return (globalThis.fetch as FetchFn).__parlayOfflineTrap !== true;
+}
+
+export function assertNetworkAllowed(kind: NetworkKind): void {
+  if (kind === 'espn') {
+    if (process.env.PARLAY_OFFLINE_ESPN?.trim() === '1') throw new OfflineError(kind);
+    return;
+  }
+  if (offlineMode() && !fetchIsTestStubbed()) throw new OfflineError(kind);
+}

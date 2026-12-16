@@ -1,8 +1,17 @@
+// Offline demo/e2e server (was scripts/e2e-server.ts): seeds saved runs in
+// a temp data root and serves them on the fake engine. The playwright
+// config spawns this file; `npm run demo` runs it for a person.
+// PARLAY_E2E_PORT / PARLAY_E2E_API_PORT override the defaults (5173/8787)
+// so a second server can run beside another checkout's dev server.
 import { spawn } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { SavedDecision, SavedSlate } from '../shared/saved-slate.js';
+
+process.env.PARLAY_OFFLINE = '1';
+const vitePort = process.env.PARLAY_E2E_PORT?.trim() || '5173';
+const apiPort = process.env.PARLAY_E2E_API_PORT?.trim() || '8787';
 
 const root = join(tmpdir(), `parlay-e2e-${process.pid}`);
 await mkdir(join(root, 'runs'), { recursive: true });
@@ -225,10 +234,11 @@ if (review) {
 
 const env = {
   ...process.env,
-  PORT: '8787',
+  PORT: apiPort,
   PARLAY_DATA_ROOT: root,
   PARLAY_REVIEW_DB: reviewDb,
-  PARLAY_DEV_ORIGIN: 'http://127.0.0.1:5173',
+  PARLAY_DEV_ORIGIN: `http://127.0.0.1:${vitePort}`,
+  PARLAY_API_ORIGIN: `http://127.0.0.1:${apiPort}`,
   PARLAY_ENGINE: 'fake',
   PARLAY_FAKE_MS: '4000',
   PARLAY_E2E: '1',
@@ -238,7 +248,7 @@ const env = {
 };
 
 const api = spawn(process.execPath, ['--import', 'tsx', 'server/index.ts'], { env, stdio: 'inherit' });
-const vite = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--config', 'web/vite.config.ts', '--host', '127.0.0.1', '--port', '5173', '--strictPort'], { env, stdio: 'inherit' });
+const vite = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--config', 'web/vite.config.ts', '--host', '127.0.0.1', '--port', vitePort, '--strictPort'], { env, stdio: 'inherit' });
 
 function stop() {
   api.kill('SIGTERM');

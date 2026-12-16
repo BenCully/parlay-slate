@@ -4,8 +4,9 @@
 // A noul answer is the yes probability. Both models gate on probabilities[verdict],
 // the chosen option's probability. The provider's own confidence is stored as
 // providerConfidence and is not the gate.
-import { lookup } from 'node:dns/promises';
+import dnsPromises from 'node:dns/promises';
 import { isIP } from 'node:net';
+import { assertNetworkAllowed } from '../core/network.js';
 import { info, linkedTimeout, problem as reportProblem, rethrowIfStopped, throwIfStopped } from '../core/progress.js';
 import { assertRiskAllowed } from '../core/risk-env.js';
 import { isTailnetAddress } from '../intelligence/url-guard.js';
@@ -20,6 +21,7 @@ function noRedirect(input: string, init?: RequestInit) {
 }
 
 function jevCall() {
+  assertNetworkAllowed('typesafe');
   return { client: createClient({ fetch: noRedirect }) };
 }
 
@@ -28,7 +30,7 @@ const TAILNET_REJECTED = 'AUTOJEV_URL must be an http(s) tailnet address with no
 type TailnetLookup = (hostname: string) => Promise<ReadonlyArray<{ address: string }>>;
 
 /** Reject a public address, including IPv4-mapped and NAT64 forms. A Tailscale name that does not resolve yet is kept. The URL is not included in the error. */
-export async function assertTailnetBase(raw: string, resolve: TailnetLookup = (host) => lookup(host, { all: true, verbatim: true })) {
+export async function assertTailnetBase(raw: string, resolve: TailnetLookup = (host) => dnsPromises.lookup(host, { all: true, verbatim: true })) {
   let url: URL;
   try {
     url = new URL(raw);
@@ -498,6 +500,7 @@ function chosenVerdictProbability(probabilities: Partial<Record<string, number>>
 }
 
 async function autojevConfig() {
+  assertNetworkAllowed('autojev');
   const configured = process.env.AUTOJEV_URL?.trim();
   if (!configured) throw new Error('Set AUTOJEV_URL in .env before using model=tail-jev.');
   const key = process.env.AUTOJEV_API_KEY?.trim();
