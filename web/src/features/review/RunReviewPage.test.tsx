@@ -88,4 +88,18 @@ describe('Run notes', () => {
     box.blur();
     expect(await screen.findByText('Not saved')).toBeTruthy();
   });
+
+  it('shows Pre-risk for a slate with no risk block and Risk for a numbered run', async () => {
+    const id = 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    reviewRun.mockResolvedValue(run(id, ''));
+    renderAt(`/review/runs/${id}`);
+    expect(await screen.findByText(/Pre-risk/)).toBeTruthy();
+    reviewRun.mockResolvedValue({
+      ...run(id, ''),
+      run: { ...run(id, '').run, gates: { risk: 25, policyVersion: '1', favoriteMin: 0.65, rerankMin: 0.65, topK: 7, verifyMin: 0.85 } },
+    });
+    cleanup();
+    renderAt(`/review/runs/${id}`);
+    expect(await screen.findByText(/Risk 25/)).toBeTruthy();
+  });
 });

@@ -110,6 +110,8 @@ export const ReviewRunListSchema = Type.Object({
     oddsSource: nul(Short),
     gradeState: GradeState,
     provenance: Short,
+    riskLevel: nul(Type.Integer({ minimum: 0, maximum: 100 })),
+    policyVersion: nul(Short),
     wins: Type.Integer({ minimum: 0 }),
     losses: Type.Integer({ minimum: 0 }),
     pushes: Type.Integer({ minimum: 0 }),
@@ -240,7 +242,8 @@ export const ReviewRunSchema = Type.Object({
     parlayWins: Type.Integer({ minimum: 0 }),
     parlayLosses: Type.Integer({ minimum: 0 }),
     gates: Type.Object({
-      risk: Type.Optional(Type.Integer({ minimum: 0, maximum: 100 })),
+      risk: Type.Optional(nul(Type.Integer({ minimum: 0, maximum: 100 }))),
+      policyVersion: Type.Optional(nul(Short)),
       favoriteMin: Type.Number(),
       rerankMin: Type.Number(),
       topK: Type.Integer(),

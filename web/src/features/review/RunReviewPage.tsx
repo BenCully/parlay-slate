@@ -116,7 +116,7 @@ export function RunReviewPage() {
       <ResultsSwitch />
       <p><Link to="/review">All reviews</Link></p>
       <h1 className={shell.pageTitle}>{data.run.slateDay ?? 'Run'} · {data.run.model ?? 'Saved'}</h1>
-      <p className={styles.help}>Favorite ≥ {Math.round(data.run.gates.favoriteMin * 100)}% · Rerank ≥ {data.run.gates.rerankMin.toFixed(2)}, top {data.run.gates.topK} · Verify ≥ {data.run.gates.verifyMin.toFixed(2)}{data.run.gates.risk != null ? ` · Risk ${data.run.gates.risk}` : ''}</p>
+      <p className={styles.help}>Favorite ≥ {Math.round(data.run.gates.favoriteMin * 100)}% · Rerank ≥ {data.run.gates.rerankMin.toFixed(2)}, top {data.run.gates.topK} · Verify ≥ {data.run.gates.verifyMin.toFixed(2)} · {data.run.gates.risk != null ? `Risk ${data.run.gates.risk}` : 'Pre-risk'}</p>
       <div className={styles.row}>
         <Button className={styles.tap} aria-busy={fetch.isPending} disabled={fetch.isPending} onClick={() => fetch.mutate()}>Fetch outcomes</Button>
         <Link to={`/runs/${runId}`}>Open slate</Link>

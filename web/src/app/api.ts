@@ -258,7 +258,7 @@ export function analyticsCalibration(search: string) {
 }
 
 export function analyticsGate(search: string) {
-  return apiGet<{ banner: string; actions: AnalyticsOverviewDto['sports']; cutoffs: (AnalyticsOverviewDto['sports'][number] & { cutoff: number })[] }>(`/api/v1/analytics/gate-lens?${search}`);
+  return apiGet<{ banner: string; actions: AnalyticsOverviewDto['sports']; flipTakes: AnalyticsOverviewDto['sports'][number]; cutoffs: (AnalyticsOverviewDto['sports'][number] & { cutoff: number })[] }>(`/api/v1/analytics/gate-lens?${search}`);
 }
 
 export async function deleteParlaySlip(slipId: string) {

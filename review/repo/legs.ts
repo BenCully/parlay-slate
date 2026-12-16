@@ -53,6 +53,11 @@ export type LegInsert = {
   alternatives_json: string | null;
   gradeable: number;
   not_gradeable_reason: string | null;
+  risk_level: number | null;
+  policy_version: string | null;
+  derived_from: string | null;
+  favorite_min: number | null;
+  verify_min: number | null;
 };
 
 const LEG_COLUMNS = Object.keys({
@@ -64,7 +69,8 @@ const LEG_COLUMNS = Object.keys({
   probabilities_json: '', action: '', confidence_tier: '', drop_reason: '', slip: '', rationale: '',
   eligibility: '', warning: '', evidence_hash: '', evidence_text: '', input_hash: '', provider: '',
   provider_model: '', prompt_version: '', quote_at: '', quote_state: '', alternatives_json: '',
-  gradeable: '', not_gradeable_reason: '',
+  gradeable: '', not_gradeable_reason: '', risk_level: '', policy_version: '', derived_from: '',
+  favorite_min: '', verify_min: '',
 } satisfies Record<keyof LegInsert, string>) as (keyof LegInsert)[];
 
 export type ParlayInsert = {

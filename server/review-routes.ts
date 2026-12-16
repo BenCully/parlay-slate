@@ -197,6 +197,8 @@ export function registerReviewRoutes(
         oddsSource: row.odds_source == null ? null : text(row.odds_source, 40),
         gradeState: gradeState(row.grade_state),
         provenance: text(row.provenance, 40),
+        riskLevel: riskLevelOrNull(row.risk_level),
+        policyVersion: row.policy_version == null ? null : text(row.policy_version, 40),
         wins: int(row.wins),
         losses: int(row.losses),
         pushes: int(row.pushes),
@@ -907,7 +909,8 @@ function parseTags(raw: string | undefined): DiagnosticTag[] {
 
 function gatesOf(raw: unknown) {
   let parsed: {
-    risk?: number;
+    risk?: number | null;
+    policyVersion?: string | null;
     favoriteMin?: number;
     rerankMin?: number;
     topK?: number;
@@ -924,7 +927,8 @@ function gatesOf(raw: unknown) {
     }
   }
   return {
-    risk: typeof parsed.risk === 'number' && Number.isFinite(parsed.risk) ? parsed.risk : LEGACY_POLICY.riskPct,
+    risk: typeof parsed.risk === 'number' && Number.isFinite(parsed.risk) ? parsed.risk : null,
+    policyVersion: typeof parsed.policyVersion === 'string' ? parsed.policyVersion : null,
     favoriteMin: typeof parsed.favoriteMin === 'number' && Number.isFinite(parsed.favoriteMin) ? parsed.favoriteMin : LEGACY_POLICY.minImplied,
     rerankMin: typeof parsed.rerankMin === 'number' && Number.isFinite(parsed.rerankMin) ? parsed.rerankMin : LEGACY_POLICY.rerankMin,
     topK: typeof parsed.topK === 'number' && Number.isFinite(parsed.topK) ? parsed.topK : LEGACY_POLICY.rerankTopK,
@@ -933,6 +937,12 @@ function gatesOf(raw: unknown) {
     maxTickets: typeof parsed.maxTickets === 'number' && Number.isFinite(parsed.maxTickets) ? parsed.maxTickets : LEGACY_POLICY.maxTickets,
     propMinSampleGames: typeof parsed.propMinSampleGames === 'number' && Number.isFinite(parsed.propMinSampleGames) ? parsed.propMinSampleGames : LEGACY_POLICY.propMinSampleGames,
   };
+}
+
+function riskLevelOrNull(value: unknown) {
+  if (value == null) return null;
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 0 && n <= 100 ? n : null;
 }
 
 function gradeState(value: unknown) {

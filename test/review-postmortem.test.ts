@@ -56,7 +56,7 @@ test('an unknown leg id is stripped and invalid JSON is stored without throwing'
     run_id: 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', source_path: 'runs/last-run.json', source_kind: 'last-run',
     content_hash: 'h', schema_version: 1, provenance: 'structured', status: 'succeeded', started_at: now, saved_at: now,
     slate_day: null, odds_day: null, odds_at: null, mode: null, model: 'jev', provider_models: '[]', prompt_versions: '[]',
-    odds_source: 'books', gates_json: '{}', config_fingerprint: 'fp', sports_json: '[]', leg_count: 0, parlay_count: 0,
+    odds_source: 'books', gates_json: '{}', risk_level: null, policy_version: null, config_fingerprint: 'fp', sports_json: '[]', leg_count: 0, parlay_count: 0,
     input_tokens: null, output_tokens: null, raw_snapshot: null, grade_state: 'ungraded', graded_at: null, imported_at: now, updated_at: now,
   });
   assert.doesNotThrow(() => storeCritique(db, 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'fake', 'not json', known));

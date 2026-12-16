@@ -23,6 +23,8 @@ import {
   exportFactCsv,
   failureTags,
   filterCatalog,
+  flipRecord,
+  gateBanner,
   headline,
   medianDecimal,
   parlayMatrix,
@@ -43,7 +45,7 @@ type Reply = {
 };
 
 const MARKETS = ['moneyline', 'spread', 'total', 'prop'] as const;
-const OVERVIEW_KEYS = new Set(['from', 'to', 'model', 'promptVersion', 'markets', 'scope', 'minSample', 'groupBy', 'zone']);
+const OVERVIEW_KEYS = new Set(['from', 'to', 'model', 'promptVersion', 'markets', 'scope', 'minSample', 'groupBy', 'zone', 'risk', 'mergePreRisk']);
 const SPORT_KEYS = new Set([...OVERVIEW_KEYS, 'sportId']);
 
 export function registerAnalyticsRoutes(
@@ -110,6 +112,8 @@ export function registerAnalyticsRoutes(
         points: row.points.slice(0, 60),
         summary: row.summary.slice(0, 160),
       })),
+      riskTiers: breakdownBy(db, parsed.filter, 'risk_tier').map(sliceDto),
+      flipTakes: sliceDto(flipRecord(db, parsed.filter)),
       graded: matrix.sports.reduce((sum, sport) => sum + sport.w + sport.l + sport.p + sport.v, 0),
     }, 'analytics-overview');
   });
@@ -140,6 +144,7 @@ export function registerAnalyticsRoutes(
       models: breakdownBy(db, filter, 'model').map(sliceDto),
       promptVersions: breakdownBy(db, filter, 'prompt_version').map(sliceDto),
       modelPromptGrid: breakdownBy(db, filter, 'model_prompt').map(sliceDto),
+      riskTiers: breakdownBy(db, filter, 'risk_tier').map(sliceDto),
       parlays: parlayMatrix(db, filter).filter((row) => row.sportId === sportId),
       medianAmerican: median == null ? null : decimalToAmerican(median),
       topTags: failureTags(db, sportId, filter),
@@ -220,8 +225,9 @@ export function registerAnalyticsRoutes(
     if (!cached(reply as Reply, request, 'gate', parsed, db)) return;
     const wide = { ...parsed.filter, sportId: parsed.sportId, actions: ['take', 'lean', 'pass', 'dropped'] };
     return seal(AnalyticsGateSchema, {
-      banner: 'Simulation only. The 0.80 gate is unchanged.',
+      banner: gateBanner(db, wide),
       actions: breakdownBy(db, wide, 'action').map(sliceDto),
+      flipTakes: sliceDto(flipRecord(db, wide)),
       cutoffs: [0.75, 0.8, 0.85, 0.9].map((cutoff) => ({ ...sliceDto(cutoffRecord(db, wide, cutoff)), cutoff })),
     }, 'analytics-gate');
   });
@@ -327,7 +333,20 @@ function parseAnalyticsQuery(raw: Record<string, unknown>, allowed: Set<string>)
   const sportId: AnalyticsSportId | null = sportRaw && isSportId(sportRaw) ? sportRaw : null;
   if (sportRaw && !sportId) return { ok: false as const, error: 'Unknown sport.' };
   const dimension = typeof raw.dimension === 'string' ? raw.dimension : null;
+  let risk: string | null = null;
+  if (raw.risk != null && raw.risk !== '') {
+    if (raw.risk !== 'conservative' && raw.risk !== 'balanced' && raw.risk !== 'aggressive' && raw.risk !== 'pre-risk' && raw.risk !== 'all') {
+      return { ok: false as const, error: 'risk must be conservative, balanced, aggressive, pre-risk, or all.' };
+    }
+    risk = raw.risk === 'all' ? null : raw.risk;
+  }
+  let mergePreRisk = false;
+  if (raw.mergePreRisk != null && raw.mergePreRisk !== '') {
+    const flag = String(raw.mergePreRisk);
+    if (flag === '1' || flag === 'true') mergePreRisk = true;
+    else if (flag !== '0' && flag !== 'false') return { ok: false as const, error: 'mergePreRisk must be 0 or 1.' };
+  }
   const actions = scope === 'picks' ? ['take'] : scope === 'picks_leans' ? ['take', 'lean'] : ['take', 'lean', 'pass', 'dropped'];
-  const filter: AnalyticsFilter = { from, to, model, prompt, markets, actions, league: null, minSample, sportId };
+  const filter: AnalyticsFilter = { from, to, model, prompt, markets, actions, league: null, minSample, sportId, risk, mergePreRisk };
   return { ok: true as const, filter, groupBy: groupBy as 'sport' | 'league', sportId, dimension };
 }

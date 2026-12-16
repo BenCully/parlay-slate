@@ -24,6 +24,11 @@ type LegSource = {
   prompt_version: string | null;
   kickoff: string;
   model: string | null;
+  risk_level: number | null;
+  policy_version: string | null;
+  derived_from: string | null;
+  favorite_min: number | null;
+  verify_min: number | null;
   result: GradeName | null;
   settled_at: string | null;
 };
@@ -36,6 +41,8 @@ type ParlaySource = {
   leg_count: number;
   model: string | null;
   prompt_version: string | null;
+  risk_level: number | null;
+  policy_version: string | null;
   result: string | null;
   effective_leg_count: number | null;
   legs_won: number | null;
@@ -64,7 +71,15 @@ export function refreshLegFacts(db: ReviewDb, legIds: string[]) {
   const rows = db.all<LegSource>(
     `SELECT l.leg_id, l.run_id, l.sport, l.league, l.market, l.market_key, l.action, l.american_price,
             l.implied_prob, l.fair_prob, l.model_prob, l.confidence, l.provider_model, l.prompt_version, l.kickoff,
-            r.model, o.result, o.settled_at
+            r.model, r.risk_level, r.policy_version,
+            l.derived_from,
+            COALESCE(l.favorite_min, CASE
+              WHEN r.gates_json IS NOT NULL AND json_valid(r.gates_json)
+                THEN json_extract(r.gates_json, '$.favoriteMin') ELSE NULL END) AS favorite_min,
+            COALESCE(l.verify_min, CASE
+              WHEN r.gates_json IS NOT NULL AND json_valid(r.gates_json)
+                THEN json_extract(r.gates_json, '$.verifyMin') ELSE NULL END) AS verify_min,
+            o.result, o.settled_at
      FROM predicted_legs l
      JOIN runs r ON r.run_id = l.run_id
      LEFT JOIN leg_outcomes o ON o.leg_id = l.leg_id
@@ -80,7 +95,7 @@ export function refreshParlayFacts(db: ReviewDb, parlayIds: string[]) {
   if (!parlayIds.length) return;
   db.run('DELETE FROM analytics_parlay_facts WHERE parlay_id IN (SELECT value FROM json_each(?))', [JSON.stringify(parlayIds)]);
   const rows = db.all<ParlaySource>(
-    `SELECT p.parlay_id, p.run_id, p.sport, p.league, p.leg_count, r.model,
+    `SELECT p.parlay_id, p.run_id, p.sport, p.league, p.leg_count, r.model, r.risk_level, r.policy_version,
             (SELECT l.prompt_version FROM parlay_legs pl JOIN predicted_legs l ON l.leg_id = pl.leg_id
               WHERE pl.parlay_id = p.parlay_id AND l.prompt_version IS NOT NULL LIMIT 1) AS prompt_version,
             o.result, o.effective_leg_count, o.legs_won, o.near_miss, o.net_units, o.settled_decimal
@@ -106,10 +121,11 @@ export function refreshDaily(db: ReviewDb, days: string[], sportIds: string[]) {
   );
   db.run(
     `INSERT INTO analytics_daily (
-      day, sport_id, league, market, action, model, prompt_version,
+      day, sport_id, league, market, action, model, prompt_version, risk_level,
       w, l, p, v, pending, units, sum_market_p, sum_brier_model, n_brier_model, sum_brier_market, sum_decimal
     )
     SELECT kickoff_day, sport_id, COALESCE(league, ''), market, action, COALESCE(model, ''), COALESCE(prompt_version, ''),
+      COALESCE(risk_level, -1),
       SUM(result = 'win'), SUM(result = 'loss'), SUM(result = 'push'), SUM(result = 'void'), SUM(result = 'pending'),
       SUM(CASE WHEN y IS NOT NULL THEN profit_units ELSE 0 END),
       SUM(CASE WHEN y IS NOT NULL AND market_prob IS NOT NULL THEN market_prob ELSE 0 END),
@@ -120,7 +136,7 @@ export function refreshDaily(db: ReviewDb, days: string[], sportIds: string[]) {
     FROM analytics_leg_facts
     WHERE kickoff_day IN (SELECT value FROM json_each(:days))
       AND sport_id IN (SELECT value FROM json_each(:sports))
-    GROUP BY kickoff_day, sport_id, COALESCE(league, ''), market, action, COALESCE(model, ''), COALESCE(prompt_version, '')`,
+    GROUP BY kickoff_day, sport_id, COALESCE(league, ''), market, action, COALESCE(model, ''), COALESCE(prompt_version, ''), COALESCE(risk_level, -1)`,
     params,
   );
 }
@@ -203,16 +219,23 @@ function insertLeg(db: ReviewDb, row: LegSource) {
     kickoff: row.kickoff,
     kickoff_day: day,
     settled_at: row.settled_at,
+    risk_level: row.risk_level,
+    policy_version: row.policy_version,
+    derived_from: row.derived_from,
+    favorite_min: row.favorite_min,
+    verify_min: row.verify_min,
   };
   db.run(
     `INSERT INTO analytics_leg_facts (
       leg_id, run_id, sport_id, sport, league, market, market_key, action, result, y, profit_units,
       decimal_price, american_price, implied_prob, market_prob, market_prob_kind, model_prob, confidence,
-      confidence_tier, odds_bucket, model, provider_model, prompt_version, kickoff, kickoff_day, settled_at
+      confidence_tier, odds_bucket, model, provider_model, prompt_version, kickoff, kickoff_day, settled_at,
+      risk_level, policy_version, derived_from, favorite_min, verify_min
     ) VALUES (
       :leg_id, :run_id, :sport_id, :sport, :league, :market, :market_key, :action, :result, :y, :profit_units,
       :decimal_price, :american_price, :implied_prob, :market_prob, :market_prob_kind, :model_prob, :confidence,
-      :confidence_tier, :odds_bucket, :model, :provider_model, :prompt_version, :kickoff, :kickoff_day, :settled_at
+      :confidence_tier, :odds_bucket, :model, :provider_model, :prompt_version, :kickoff, :kickoff_day, :settled_at,
+      :risk_level, :policy_version, :derived_from, :favorite_min, :verify_min
     )`,
     params,
   );
@@ -254,14 +277,16 @@ function insertParlay(db: ReviewDb, row: ParlaySource) {
     model: row.model,
     prompt_version: row.prompt_version,
     kickoff_day: kickoffDay,
+    risk_level: row.risk_level,
+    policy_version: row.policy_version,
   };
   db.run(
     `INSERT INTO analytics_parlay_facts (
       parlay_id, run_id, scope, sport_id, league, leg_count, effective_leg_count, legs_won, result,
-      near_miss, net_units, settled_decimal, model, prompt_version, kickoff_day
+      near_miss, net_units, settled_decimal, model, prompt_version, kickoff_day, risk_level, policy_version
     ) VALUES (
       :parlay_id, :run_id, :scope, :sport_id, :league, :leg_count, :effective_leg_count, :legs_won, :result,
-      :near_miss, :net_units, :settled_decimal, :model, :prompt_version, :kickoff_day
+      :near_miss, :net_units, :settled_decimal, :model, :prompt_version, :kickoff_day, :risk_level, :policy_version
     )`,
     params,
   );

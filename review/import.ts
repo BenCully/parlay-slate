@@ -21,29 +21,47 @@ import { stampIso } from './time.js';
 const ACTIONS = new Set(['take', 'lean', 'pass', 'no-call', 'no-line', 'dropped']);
 const VERDICTS = new Set(['supported', 'contradicted', 'unsupported']);
 
-function gatesPayload(slate: SavedSlate) {
-  const risk = slate.risk ?? {
-    level: LEGACY_POLICY.riskPct,
-    policyVersion: LEGACY_POLICY.policyVersion,
-    gates: {
-      minImplied: LEGACY_POLICY.minImplied,
-      rerankMin: LEGACY_POLICY.rerankMin,
-      rerankTopK: LEGACY_POLICY.rerankTopK,
-      verifyMin: LEGACY_POLICY.verifyMin,
-      ticketSizes: LEGACY_POLICY.ticketSizes,
-      maxTickets: LEGACY_POLICY.maxTickets,
-      propMinSampleGames: LEGACY_POLICY.propMinSampleGames,
-    },
+type RunGates = {
+  riskLevel: number | null;
+  policyVersion: string | null;
+  gates: {
+    minImplied: number;
+    rerankMin: number;
+    rerankTopK: number;
+    verifyMin: number;
+    ticketSizes: number[];
+    maxTickets: number;
+    propMinSampleGames: number;
   };
+};
+
+/** Pre-risk slates (no risk block) keep legacy gates but record risk: null, not 50 (D6). */
+function slateGates(slate: SavedSlate): RunGates {
+  const risk = slate.risk ?? null;
+  const gates = risk?.gates ?? {
+    minImplied: LEGACY_POLICY.minImplied,
+    rerankMin: LEGACY_POLICY.rerankMin,
+    rerankTopK: LEGACY_POLICY.rerankTopK,
+    verifyMin: LEGACY_POLICY.verifyMin,
+    ticketSizes: LEGACY_POLICY.ticketSizes,
+    maxTickets: LEGACY_POLICY.maxTickets,
+    propMinSampleGames: LEGACY_POLICY.propMinSampleGames,
+  };
+  return { riskLevel: risk ? risk.level : null, policyVersion: risk ? risk.policyVersion : null, gates };
+}
+
+function gatesPayload(slate: SavedSlate) {
+  const info = slateGates(slate);
   return JSON.stringify({
-    risk: risk.level,
-    favoriteMin: risk.gates.minImplied,
-    rerankMin: risk.gates.rerankMin,
-    topK: risk.gates.rerankTopK,
-    verifyMin: risk.gates.verifyMin,
-    ticketSizes: risk.gates.ticketSizes,
-    maxTickets: risk.gates.maxTickets,
-    propMinSampleGames: risk.gates.propMinSampleGames,
+    risk: info.riskLevel,
+    policyVersion: info.policyVersion,
+    favoriteMin: info.gates.minImplied,
+    rerankMin: info.gates.rerankMin,
+    topK: info.gates.rerankTopK,
+    verifyMin: info.gates.verifyMin,
+    ticketSizes: info.gates.ticketSizes,
+    maxTickets: info.gates.maxTickets,
+    propMinSampleGames: info.gates.propMinSampleGames,
   });
 }
 
@@ -111,13 +129,33 @@ function importOne(
   const hash = sha256(text);
   const savedAt = slate.savedAt || stampIso();
   const existingSource = getSource(db, runId, relativePath);
-  if (existingSource?.content_hash === hash) return { imported: 0, unchanged: 1, legacyOnly: 0, orphans: 0 };
+  const mapped = mapSlate(runId, relativePath, hash, slate, evidence);
+  if (existingSource?.content_hash === hash) {
+    if (!dryRun) {
+      const existingRun = getRun(db, runId);
+      const stale = existingRun && (
+        existingRun.gates_json !== mapped.run.gates_json
+        || existingRun.risk_level !== mapped.run.risk_level
+        || existingRun.policy_version !== mapped.run.policy_version
+        || existingRun.provider_models !== mapped.run.provider_models
+        || existingRun.prompt_versions !== mapped.run.prompt_versions
+        || existingRun.config_fingerprint !== mapped.run.config_fingerprint
+      );
+      if (stale) {
+        withTx(db, () => {
+          upsertRun(db, mapped.run);
+          for (const leg of mapped.legs) upsertLeg(db, leg);
+          refreshRun(db, runId);
+        });
+      }
+    }
+    return { imported: 0, unchanged: 1, legacyOnly: 0, orphans: 0 };
+  }
   const existing = getRun(db, runId);
   if (existing && existing.saved_at > savedAt) {
     if (!dryRun) touchSource(db, runId, relativePath, hash, stampIso());
     return { imported: 0, unchanged: 1, legacyOnly: 0, orphans: 0 };
   }
-  const mapped = mapSlate(runId, relativePath, hash, slate, evidence);
   if (dryRun) {
     return { imported: 1, unchanged: 0, legacyOnly: mapped.run.provenance === 'legacy' ? 1 : 0, orphans: 0 };
   }
@@ -158,16 +196,19 @@ function mapSlate(runId: string, relativePath: string, hash: string, slate: Save
   let sawTokens = false;
   const models = new Set<string>();
   const prompts = new Set<string>();
+  const gatesInfo = slateGates(slate);
   for (const sport of sports) {
     for (const board of boardsOf(sport)) {
       const games = board.games.decisions ?? [];
+      const derived = board.games.derivedDecisions ?? [];
       const props = board.props.decisions ?? [];
-      if (games.length || props.length) sawDecision = true;
+      if (games.length || derived.length || props.length) sawDecision = true;
       else if (hasRows(board.games) || hasRows(board.props)) sawLegacy = true;
-      const chunk = [...games, ...props];
+      const chunk = [...games, ...derived, ...props];
       const fair = fairQuotes(chunk.map((decision) => fairSide(decision, sport.label, board.league)));
-      for (const decision of games) legs.push(legFrom(runId, sport.label, board.league, 'games', decision, fair, evidence));
-      for (const decision of props) legs.push(legFrom(runId, sport.label, board.league, 'props', decision, fair, evidence));
+      for (const decision of games) legs.push(legFrom(runId, sport.label, board.league, 'games', decision, fair, evidence, gatesInfo));
+      for (const decision of derived) legs.push(legFrom(runId, sport.label, board.league, 'games', decision, fair, evidence, gatesInfo));
+      for (const decision of props) legs.push(legFrom(runId, sport.label, board.league, 'props', decision, fair, evidence, gatesInfo));
       for (const [index, ticket] of (board.games.tickets ?? []).entries()) {
         const built = parlayFrom(runId, sport.label, board.league, ticket, index, legs);
         if (built) parlays.push(built);
@@ -204,6 +245,8 @@ function mapSlate(runId: string, relativePath: string, hash: string, slate: Save
     prompt_versions: JSON.stringify(promptList),
     odds_source: slate.oddsSource ?? null,
     gates_json: gates,
+    risk_level: gatesInfo.riskLevel,
+    policy_version: gatesInfo.policyVersion,
     config_fingerprint: sha256([slate.model ?? '', promptList.join(','), gates, slate.oddsSource ?? ''].join('|')),
     sports_json: JSON.stringify(sports.map((sport) => sport.label)),
     leg_count: legs.length,
@@ -258,6 +301,7 @@ function legFrom(
   decision: SavedDecision,
   fair: Map<string, { fair: number | null; method: string | null; hold: number | null }>,
   evidence: Map<string, string>,
+  gatesInfo: RunGates,
 ): LegInsert {
   const marketKey = marketKeyOf(decision, sport);
   const grade = gradeableOf(decision, sport, marketKey);
@@ -321,6 +365,11 @@ function legFrom(
     alternatives_json: JSON.stringify(decision.quotedAlternatives ?? []),
     gradeable: grade.gradeable,
     not_gradeable_reason: grade.reason,
+    risk_level: gatesInfo.riskLevel,
+    policy_version: gatesInfo.policyVersion,
+    derived_from: decision.derivedFrom ?? null,
+    favorite_min: decision.gates?.favoriteMin ?? gatesInfo.gates.minImplied,
+    verify_min: decision.gates?.verifyMin ?? gatesInfo.gates.verifyMin,
   };
 }
 
@@ -397,8 +446,10 @@ function modelOf(decision: SavedDecision): { prob: number | null; basis: 'verify
   return { prob: null, basis: 'none' };
 }
 
+/** Fixed descriptive confidence buckets, not the run's verify gate. */
 function tierOf(confidence: number | null | undefined) {
   if (confidence == null || !Number.isFinite(confidence)) return 'none';
+  // Fixed descriptive confidence bucket, not a gate.
   if (confidence < 0.8) return 'lt80';
   if (confidence < 0.85) return '80to85';
   if (confidence < 0.9) return '85to90';

@@ -494,11 +494,97 @@ LEFT JOIN leg_outcomes o ON o.leg_id = l.leg_id
 GROUP BY r.run_id;
 `;
 
+const RUN_RISK_SQL = `
+ALTER TABLE runs ADD COLUMN risk_level INTEGER;
+ALTER TABLE runs ADD COLUMN policy_version TEXT;
+ALTER TABLE predicted_legs ADD COLUMN risk_level INTEGER;
+ALTER TABLE predicted_legs ADD COLUMN policy_version TEXT;
+ALTER TABLE predicted_legs ADD COLUMN derived_from TEXT;
+ALTER TABLE predicted_legs ADD COLUMN favorite_min REAL;
+ALTER TABLE predicted_legs ADD COLUMN verify_min REAL;
+ALTER TABLE analytics_leg_facts ADD COLUMN risk_level INTEGER;
+ALTER TABLE analytics_leg_facts ADD COLUMN policy_version TEXT;
+ALTER TABLE analytics_leg_facts ADD COLUMN derived_from TEXT;
+ALTER TABLE analytics_leg_facts ADD COLUMN favorite_min REAL;
+ALTER TABLE analytics_leg_facts ADD COLUMN verify_min REAL;
+ALTER TABLE analytics_parlay_facts ADD COLUMN risk_level INTEGER;
+ALTER TABLE analytics_parlay_facts ADD COLUMN policy_version TEXT;
+
+DROP TABLE analytics_daily;
+CREATE TABLE analytics_daily (
+  day TEXT NOT NULL,
+  sport_id TEXT NOT NULL,
+  league TEXT NOT NULL DEFAULT '',
+  market TEXT NOT NULL,
+  action TEXT NOT NULL,
+  model TEXT NOT NULL DEFAULT '',
+  prompt_version TEXT NOT NULL DEFAULT '',
+  risk_level INTEGER NOT NULL DEFAULT -1,
+  w INTEGER NOT NULL,
+  l INTEGER NOT NULL,
+  p INTEGER NOT NULL,
+  v INTEGER NOT NULL,
+  pending INTEGER NOT NULL,
+  units REAL NOT NULL,
+  sum_market_p REAL NOT NULL,
+  sum_brier_model REAL NOT NULL,
+  n_brier_model INTEGER NOT NULL,
+  sum_brier_market REAL NOT NULL,
+  sum_decimal REAL NOT NULL,
+  PRIMARY KEY (day, sport_id, league, market, action, model, prompt_version, risk_level)
+);
+
+UPDATE runs SET
+  policy_version = CASE
+    WHEN gates_json IS NOT NULL AND json_valid(gates_json) AND json_extract(gates_json, '$.policyVersion') IS NOT NULL
+      THEN json_extract(gates_json, '$.policyVersion')
+    ELSE NULL END,
+  risk_level = CASE
+    WHEN gates_json IS NOT NULL AND json_valid(gates_json) AND json_extract(gates_json, '$.policyVersion') IS NOT NULL
+      THEN json_extract(gates_json, '$.risk')
+    WHEN gates_json IS NOT NULL AND json_valid(gates_json) AND json_extract(gates_json, '$.risk') IS NOT NULL
+      AND json_extract(gates_json, '$.risk') != 50
+      THEN json_extract(gates_json, '$.risk')
+    ELSE NULL END;
+
+UPDATE runs SET gates_json = json_set(gates_json, '$.risk', json('null'), '$.policyVersion', json('null'))
+  WHERE gates_json IS NOT NULL AND json_valid(gates_json) AND risk_level IS NULL;
+
+UPDATE predicted_legs SET
+  risk_level = (SELECT risk_level FROM runs WHERE run_id = predicted_legs.run_id),
+  policy_version = (SELECT policy_version FROM runs WHERE run_id = predicted_legs.run_id),
+  derived_from = CASE WHEN decision_id LIKE '%:spread-flip' THEN 'spread-flip' ELSE derived_from END,
+  favorite_min = CASE
+    WHEN (SELECT gates_json FROM runs WHERE run_id = predicted_legs.run_id) IS NOT NULL
+      AND json_valid((SELECT gates_json FROM runs WHERE run_id = predicted_legs.run_id))
+      THEN json_extract((SELECT gates_json FROM runs WHERE run_id = predicted_legs.run_id), '$.favoriteMin')
+    ELSE NULL END,
+  verify_min = CASE
+    WHEN (SELECT gates_json FROM runs WHERE run_id = predicted_legs.run_id) IS NOT NULL
+      AND json_valid((SELECT gates_json FROM runs WHERE run_id = predicted_legs.run_id))
+      THEN json_extract((SELECT gates_json FROM runs WHERE run_id = predicted_legs.run_id), '$.verifyMin')
+    ELSE NULL END;
+
+UPDATE analytics_leg_facts SET
+  risk_level = (SELECT risk_level FROM runs WHERE run_id = analytics_leg_facts.run_id),
+  policy_version = (SELECT policy_version FROM runs WHERE run_id = analytics_leg_facts.run_id),
+  derived_from = (SELECT derived_from FROM predicted_legs WHERE leg_id = analytics_leg_facts.leg_id),
+  favorite_min = (SELECT favorite_min FROM predicted_legs WHERE leg_id = analytics_leg_facts.leg_id),
+  verify_min = (SELECT verify_min FROM predicted_legs WHERE leg_id = analytics_leg_facts.leg_id);
+
+UPDATE analytics_parlay_facts SET
+  risk_level = (SELECT risk_level FROM runs WHERE run_id = analytics_parlay_facts.run_id),
+  policy_version = (SELECT policy_version FROM runs WHERE run_id = analytics_parlay_facts.run_id);
+
+DELETE FROM analytics_meta WHERE key = 'revision';
+`;
+
 export const MIGRATIONS: readonly Migration[] = [
   { id: 1, name: '1_review_core', sql: CORE_SQL },
   { id: 2, name: '2_review_views', sql: VIEWS_SQL },
   { id: 3, name: '3_analytics', sql: ANALYTICS_SQL },
   { id: 4, name: '4_scorecard_take_only', sql: SCORECARD_SQL },
+  { id: 5, name: '5_run_risk', sql: RUN_RISK_SQL },
 ];
 
 export function migrate(db: ReviewDb) {

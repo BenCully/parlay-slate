@@ -148,7 +148,7 @@ export function ReviewPage() {
             {rows.map((run) => (
               <article key={run.runId} className={styles.card}>
                 <h3>{run.slateDay ?? 'Saved run'} · {run.model ?? 'Model not recorded'}</h3>
-                <p>{gradeLabel(run.gradeState)} · <ResultPill result={recordTone(run.wins, run.losses)} /> Picks {run.wins}-{run.losses} · Shadow {run.shadowWins}-{run.shadowLosses}</p>
+                <p>{gradeLabel(run.gradeState)} · Risk {run.riskLevel ?? 'Pre-risk'} · <ResultPill result={recordTone(run.wins, run.losses)} /> Picks {run.wins}-{run.losses} · Shadow {run.shadowWins}-{run.shadowLosses}</p>
                 <p>{run.netUnits >= 0 ? '+' : ''}{run.netUnits.toFixed(1)}u · parlays {run.parlayWins}-{run.parlayLosses}</p>
                 <Link to={`/review/runs/${run.runId}`}>Open review</Link>
               </article>
