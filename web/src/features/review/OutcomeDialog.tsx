@@ -13,7 +13,11 @@ const CHOICES = [
 export function OutcomeDialog({
   open,
   team,
+  summary,
+  legSummary,
+  subline,
   autoResult,
+  error,
   onClose,
   onSave,
   onReset,
@@ -21,7 +25,11 @@ export function OutcomeDialog({
 }: {
   open: boolean;
   team: string;
+  summary?: string;
+  legSummary?: string;
+  subline?: string;
   autoResult: string | null;
+  error?: string | null;
   onClose: () => void;
   onSave: (result: string, note: string) => void;
   onReset?: () => void;
@@ -30,39 +38,54 @@ export function OutcomeDialog({
   const titleId = useId();
   const errorId = useId();
   const graded = CHOICES.find((choice) => choice.value === autoResult);
-  const initial = graded?.value ?? 'loss';
-  const [result, setResult] = useState(initial);
+  const initial = graded?.value ?? '';
+  const [result, setResult] = useState<string>(initial);
   const [note, setNote] = useState('');
-  const [error, setError] = useState('');
+  const [noteError, setNoteError] = useState('');
   const groupRef = useRef<HTMLDivElement>(null);
+  const legSubline = summary ?? legSummary ?? subline;
+  const saveError = error
+    ? (error.startsWith('Result not saved') ? error : `Result not saved — ${error.replace(/\.$/, '')}. Try again.`)
+    : null;
 
   useEffect(() => {
     if (!open && returnFocus) returnFocus.focus();
   }, [open, returnFocus]);
 
   function move(next: number) {
-    const choice = CHOICES[(next + CHOICES.length) % CHOICES.length];
+    const choice = CHOICES[((next % CHOICES.length) + CHOICES.length) % CHOICES.length];
     if (!choice) return;
     setResult(choice.value);
     groupRef.current?.querySelector<HTMLInputElement>(`input[value="${choice.value}"]`)?.focus();
   }
 
   function onKey(event: React.KeyboardEvent) {
-    const index = CHOICES.findIndex((choice) => choice.value === result);
+    // Move from the focused radio, not the checked state: with nothing
+    // preselected, focus can sit on an unchecked radio whose neighbours
+    // are the arrow-key targets.
+    const focused = (event.target as HTMLElement).closest('input')?.getAttribute('value');
+    const focusedIndex = CHOICES.findIndex((choice) => choice.value === focused);
+    const index = focusedIndex >= 0 ? focusedIndex : CHOICES.findIndex((choice) => choice.value === result);
     if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
       event.preventDefault();
-      move(index + 1);
+      move(index < 0 ? 0 : index + 1);
     } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
       event.preventDefault();
-      move(index - 1);
+      move(index < 0 ? CHOICES.length - 1 : index - 1);
     }
   }
 
   return (
-    <DetailDialog open={open} titleId={titleId} title={<h2 id={titleId}>Set result for {team}</h2>} onClose={onClose}>
+    <DetailDialog
+      open={open}
+      titleId={titleId}
+      title={<h2 id={titleId}>Set result for {team}</h2>}
+      meta={legSubline ? <p className={styles.help}>{legSubline}</p> : undefined}
+      onClose={onClose}
+    >
       <div ref={groupRef} role="radiogroup" aria-label="Result" onKeyDown={onKey}>
         {CHOICES.map((choice) => (
-          <label key={choice.value} className={styles.field}>
+          <label key={choice.value} className={styles.radioRow}>
             <input
               type="radio"
               name="result"
@@ -77,20 +100,22 @@ export function OutcomeDialog({
       {autoResult ? <p>Automatic result: {autoResult}</p> : null}
       <label className={styles.field}>
         Note, required
-        <textarea className={styles.note} value={note} maxLength={400} aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined} onChange={(event) => setNote(event.target.value)} />
+        <textarea className={styles.note} value={note} maxLength={400} aria-invalid={noteError ? true : undefined} aria-describedby={noteError ? errorId : undefined} onChange={(event) => setNote(event.target.value)} />
         <span>{note.length}/400</span>
       </label>
-      {error ? <p id={errorId} className={styles.error}>{error}</p> : null}
+      {noteError ? <p id={errorId} className={styles.error}>{noteError}</p> : null}
+      {saveError ? <p role="alert" className={styles.error}>{saveError}</p> : null}
       <div className={styles.row}>
-        <Button onClick={() => {
+        <Button disabled={!result} onClick={() => {
+          if (!result) return;
           if (note.trim().length < 1) {
-            setError('A note is required.');
+            setNoteError('A note is required.');
             return;
           }
-          setError('');
+          setNoteError('');
           onSave(result, note.trim());
         }}>Save result</Button>
-        {onReset ? <Button variant="ghost" onClick={onReset}>Reset to automatic</Button> : null}
+        {onReset && graded ? <Button variant="ghost" onClick={onReset}>Reset to automatic</Button> : null}
       </div>
     </DetailDialog>
   );

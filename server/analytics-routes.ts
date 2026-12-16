@@ -29,6 +29,7 @@ import {
   headline,
   medianDecimal,
   parlayMatrix,
+  recordedGates,
   sparklines,
   sportMatrix,
   tierBucketGrid,
@@ -233,6 +234,7 @@ export function registerAnalyticsRoutes(
     const wide = { ...parsed.filter, sportId: parsed.sportId, actions: ['take', 'lean', 'pass', 'dropped'] };
     return seal(AnalyticsGateSchema, {
       banner: gateBanner(db, wide),
+      recordedGates: recordedGates(db, wide),
       actions: breakdownBy(db, wide, 'action').map(sliceDto),
       flipTakes: sliceDto(flipRecord(db, wide)),
       cutoffs: [0.75, 0.8, 0.85, 0.9].map((cutoff) => ({ ...sliceDto(cutoffRecord(db, wide, cutoff)), cutoff })),

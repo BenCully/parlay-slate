@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../../app/api';
 import { MotionProvider } from '../../motion/preferences';
 import { RunReviewPage } from './RunReviewPage';
 
@@ -11,10 +12,13 @@ const reviewRun = vi.hoisted(() => vi.fn());
 const saveRunNotes = vi.hoisted(() => vi.fn(async () => ({ notes: '', updatedAt: '2026-12-13T00:00:00Z' })));
 const generateCritique = vi.hoisted(() => vi.fn());
 const patchPostmortem = vi.hoisted(() => vi.fn());
+const matchCandidates = vi.hoisted(() => vi.fn());
+const matchLeg = vi.hoisted(() => vi.fn());
+const saveLegOutcome = vi.hoisted(() => vi.fn());
 
 vi.mock('../../app/api', async () => {
   const actual = await vi.importActual<typeof import('../../app/api')>('../../app/api');
-  return { ...actual, reviewRun, saveRunNotes, generateCritique, patchPostmortem };
+  return { ...actual, reviewRun, saveRunNotes, generateCritique, patchPostmortem, matchCandidates, matchLeg, saveLegOutcome };
 });
 
 function run(id: string, notes: string) {
@@ -176,7 +180,15 @@ afterEach(() => {
   saveRunNotes.mockClear();
   generateCritique.mockReset();
   patchPostmortem.mockReset();
+  matchCandidates.mockReset();
+  matchLeg.mockReset();
+  saveLegOutcome.mockReset();
 });
+
+function mockDialog() {
+  HTMLDialogElement.prototype.showModal = function showModal() { this.open = true; };
+  HTMLDialogElement.prototype.close = function close() { this.open = false; };
+}
 
 describe('Run notes', () => {
   it('clears a note, reports Saved, and does not keep it on the next run', async () => {
@@ -261,12 +273,111 @@ describe('Leg and parlay detail', () => {
     expect(screen.getByText('Busting leg')).toBeTruthy();
     const row = screen.getByText('Jayden Star').closest('tr');
     expect(row?.className).toContain('busting');
+    expect(row?.textContent).toContain('Take');
     expect(screen.getAllByRole('button', { name: 'Match to ESPN event' })).toHaveLength(1);
     await user.click(screen.getByRole('tab', { name: 'Parlays' }));
     expect(screen.getByText(/\+250/)).toBeTruthy();
     expect(screen.getByText(/Near miss/)).toBeTruthy();
     expect(screen.getByText('Legs 1W · 1L · 0P · 0V')).toBeTruthy();
     expect(screen.getByText('Busting leg: Coastal Ravens')).toBeTruthy();
+  });
+});
+
+describe('Match to ESPN event and outcome dialog', () => {
+  it('shows an inline no-candidates message and does not open the result dialog', async () => {
+    const user = userEvent.setup();
+    const id = 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    reviewRun.mockResolvedValue(richRun(id, ''));
+    matchCandidates.mockResolvedValue({ events: [] });
+    renderAt(`/review/runs/${id}`);
+    await user.click(await screen.findByRole('button', { name: 'Match to ESPN event' }));
+    expect(await screen.findByText('No cached ESPN event matches this leg yet — fetch outcomes first, or set the result manually.')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText(/Set result for/)).toBeNull();
+  });
+
+  it('anchors the ESPN picker to the leg row and saves the match without opening the dialog', async () => {
+    const user = userEvent.setup();
+    const id = 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    reviewRun.mockResolvedValue(richRun(id, ''));
+    matchCandidates.mockResolvedValue({ events: [{ espnEventId: '401000002', label: 'Harbor Kings at Coastal Ravens' }] });
+    matchLeg.mockResolvedValue({});
+    renderAt(`/review/runs/${id}`);
+    await user.click(await screen.findByRole('button', { name: 'Match to ESPN event' }));
+    const select = await screen.findByLabelText('ESPN event');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(select.closest('tr')?.textContent).toContain('Harbor Kings');
+    await user.selectOptions(select, '401000002');
+    await user.click(screen.getByRole('button', { name: 'Save match' }));
+    expect(await screen.findByText('Matched to the ESPN event.')).toBeTruthy();
+    expect(matchLeg).toHaveBeenCalledWith('leg_bbbbbbbbbbbbbbbbbbbbbbbb', '401000002');
+  });
+
+  it('shows the action badge in the pick cell, including passes and dropped legs when shown', async () => {
+    const user = userEvent.setup();
+    const id = 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    const data = richRun(id, '');
+    data.legs = data.legs.map((item, index) => ({ ...item, action: index === 0 ? 'lean' : 'dropped' }));
+    reviewRun.mockResolvedValue(data);
+    renderAt(`/review/runs/${id}`);
+    const row = (await screen.findByText('Jayden Star')).closest('tr');
+    expect(row?.textContent).toContain('Lean');
+    expect(screen.queryByText('Dropped')).toBeNull();
+    await user.click(screen.getByRole('checkbox'));
+    expect(await screen.findByText('Dropped')).toBeTruthy();
+  });
+
+  it('names the leg in the dialog, preselects nothing for a pending leg, and closes on a successful save', async () => {
+    const user = userEvent.setup();
+    mockDialog();
+    const id = 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    const data = {
+      ...richRun(id, ''),
+      parlays: [],
+      legs: [leg({
+        legId: 'leg_bbbbbbbbbbbbbbbbbbbbbbbb',
+        player: 'Jayden Star',
+        line: 10.5,
+        market: 'prop',
+        team: 'Coastal Ravens',
+        opponent: 'Harbor Kings',
+        americanPrice: -115,
+        action: 'lean',
+        result: 'pending',
+        autoResult: null,
+        espnEventId: null,
+      })],
+    };
+    reviewRun.mockResolvedValue(data);
+    saveLegOutcome.mockResolvedValue({});
+    renderAt(`/review/runs/${id}`);
+    await user.click(await screen.findByRole('button', { name: 'Set result' }));
+    expect(await screen.findByText('Jayden Star — 10.5 · prop · Coastal Ravens vs Harbor Kings · -115')).toBeTruthy();
+    expect(screen.getAllByRole('radio').every((radio) => !(radio as HTMLInputElement).checked)).toBe(true);
+    expect((screen.getByRole('button', { name: 'Save result' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Reset to automatic' })).toBeNull();
+    await user.click(screen.getByRole('radio', { name: 'Win' }));
+    await user.type(screen.getByLabelText(/Note, required/), 'Checked the score.');
+    await user.click(screen.getByRole('button', { name: 'Save result' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(saveLegOutcome).toHaveBeenCalledWith('leg_bbbbbbbbbbbbbbbbbbbbbbbb', { result: 'win', note: 'Checked the score.' });
+  });
+
+  it('keeps the dialog open with an alert and a page status when the save fails', async () => {
+    const user = userEvent.setup();
+    mockDialog();
+    const id = 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    reviewRun.mockResolvedValue(richRun(id, ''));
+    saveLegOutcome.mockRejectedValue(new ApiError(500, 'BOOM', 'Boom.', null));
+    renderAt(`/review/runs/${id}`);
+    const setResultButtons = await screen.findAllByRole('button', { name: 'Set result' });
+    await user.click(setResultButtons[0]!);
+    await user.type(await screen.findByLabelText(/Note, required/), 'Checked the score.');
+    await user.click(screen.getByRole('button', { name: 'Save result' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('Result not saved — Boom. Try again.');
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.getByText('Result not saved.')).toBeTruthy();
   });
 });
 

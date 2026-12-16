@@ -1,6 +1,11 @@
 import { Fragment } from 'react';
-import { pct } from './analytics-format';
+import { lowSampleText, pct } from './analytics-format';
 import styles from './analytics.module.css';
+
+/** Adjacent low-sample caveat for a hit ratio built on fewer than 15 decided picks. */
+export function LowSampleChip({ n }: { n: number }) {
+  return <span className={styles.lowChip}>{lowSampleText(n)}</span>;
+}
 
 function clamp01(value: number) {
   return Math.min(1, Math.max(0, value));
@@ -272,7 +277,7 @@ export function CalibrationPlot({ model, market, accent }: CalibrationPlotProps)
           <svg width="12" height="12" aria-hidden="true" focusable="false">
             <circle cx="6" cy="6" r="3.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
           </svg>
-          Hollow = low sample
+          Hollow marker = low sample (fewer than 15 picks)
         </span>
       </div>
     </>

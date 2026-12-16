@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { formatAmerican } from '../../../../shared/parlay-math.js';
 import { ApiError, createReviewLesson, fetchReviewOutcomes, generateCritique, matchCandidates, matchLeg, patchPostmortem, resetLegOutcome, reviewRun, saveLegOutcome, saveRunNotes } from '../../app/api';
@@ -47,6 +47,27 @@ function actualText(leg: Leg) {
   return '—';
 }
 
+const ACTION_BADGES: Record<string, { label: string; tone: 'take' | 'lean' | 'pass' | 'call' | 'neutral' }> = {
+  take: { label: 'Take', tone: 'take' },
+  lean: { label: 'Lean', tone: 'lean' },
+  pass: { label: 'Pass', tone: 'pass' },
+  dropped: { label: 'Dropped', tone: 'pass' },
+  'no-call': { label: 'No call', tone: 'call' },
+  'no-line': { label: 'No call', tone: 'call' },
+};
+
+function actionBadge(leg: Leg) {
+  return ACTION_BADGES[leg.action] ?? { label: leg.action, tone: 'neutral' as const };
+}
+
+function legSummary(leg: Leg) {
+  const lead = leg.player ?? leg.team;
+  const head = leg.line != null ? `${lead} — ${leg.line}` : lead;
+  const matchup = leg.opponent ? `${leg.team} vs ${leg.opponent}` : leg.team;
+  const price = leg.americanPrice == null ? '' : formatAmerican(leg.americanPrice);
+  return [head, leg.market, matchup, price].filter(Boolean).join(' · ');
+}
+
 function bustingTeam(parlay: Parlay, legs: Leg[]) {
   if (!parlay.bustingLegId) return null;
   const inParlay = parlay.legs.find((leg) => leg.legId === parlay.bustingLegId);
@@ -61,13 +82,20 @@ export function RunReviewPage() {
   const query = useQuery({ queryKey: ['review', 'run', runId], queryFn: () => reviewRun(runId), retry: false });
   const [panel, setPanel] = useState<'legs' | 'parlays'>('legs');
   const [showShadow, setShowShadow] = useState(false);
-  const [active, setActive] = useState<Leg | null>(null);
+  const [dialogLeg, setDialogLeg] = useState<Leg | null>(null);
+  const [matchLegId, setMatchLegId] = useState<string | null>(null);
+  const [matchEvents, setMatchEvents] = useState<{ espnEventId: string; label: string }[]>([]);
+  const [matchChecked, setMatchChecked] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [trigger, setTrigger] = useState<HTMLElement | null>(null);
   const [live, setLive] = useState('');
   const [note, setNote] = useState<string | null>(null);
   const [savedNote, setSavedNote] = useState<string | null>(null);
-  const [events, setEvents] = useState<{ espnEventId: string; label: string }[]>([]);
   const [pickedEvent, setPickedEvent] = useState('');
+
+  useEffect(() => {
+    setPickedEvent('');
+  }, [matchLegId]);
   const fetch = useMutation({
     mutationFn: () => fetchReviewOutcomes(runId),
     onSuccess: async (result) => {
@@ -77,8 +105,13 @@ export function RunReviewPage() {
     },
   });
   const save = useMutation({
-    mutationFn: (body: { legId: string; result: string; note: string }) => saveLegOutcome(body.legId, body),
+    mutationFn: (body: { legId: string; result: string; note: string }) => saveLegOutcome(body.legId, { result: body.result, note: body.note }),
+    onSuccess: () => {
+      setSaveError(null);
+      setDialogLeg(null);
+    },
     onMutate: async (body) => {
+      setSaveError(null);
       await client.cancelQueries({ queryKey: ['review', 'run', runId] });
       const previous = client.getQueryData<ReviewRunDto>(['review', 'run', runId]);
       if (previous) {
@@ -89,11 +122,13 @@ export function RunReviewPage() {
       }
       return { previous };
     },
-    onError: (_error, _body, context) => {
+    onError: (error, _body, context) => {
       if (context?.previous) client.setQueryData(['review', 'run', runId], context.previous);
+      const reason = error instanceof ApiError ? error.message.replace(/\.+$/, '').trim() : '';
+      setSaveError(`Result not saved — ${reason || 'something went wrong'}. Try again.`);
+      setLive('Result not saved.');
     },
     onSettled: async () => {
-      setActive(null);
       await client.invalidateQueries({ queryKey: ['review', 'run', runId] });
       await client.invalidateQueries({ queryKey: ['analytics'] });
     },
@@ -130,7 +165,8 @@ export function RunReviewPage() {
   const reset = useMutation({
     mutationFn: (legId: string) => resetLegOutcome(legId),
     onSuccess: async () => {
-      setActive(null);
+      setSaveError(null);
+      setDialogLeg(null);
       setLive('Reset to the automatic result.');
       await client.invalidateQueries({ queryKey: ['review', 'run', runId] });
     },
@@ -140,7 +176,9 @@ export function RunReviewPage() {
     mutationFn: (body: { legId: string; espnEventId: string }) => matchLeg(body.legId, body.espnEventId),
     onSuccess: async () => {
       setLive('Matched to the ESPN event.');
-      setEvents([]);
+      setMatchEvents([]);
+      setMatchChecked(false);
+      setMatchLegId(null);
       await client.invalidateQueries({ queryKey: ['review', 'run', runId] });
     },
     onError: () => setLive('Not saved'),
@@ -148,11 +186,15 @@ export function RunReviewPage() {
   useEffect(() => {
     setNote(null);
     setSavedNote(null);
-    setActive(null);
+    setDialogLeg(null);
+    setMatchLegId(null);
+    setMatchEvents([]);
+    setMatchChecked(false);
+    setSaveError(null);
+    setPickedEvent('');
     setLive('');
     setShowShadow(false);
     setPanel('legs');
-    setEvents([]);
     noteSaving.current = false;
     notes.reset();
   }, [runId]);
@@ -222,31 +264,78 @@ export function RunReviewPage() {
                   <tbody>
                     {legs.map((leg) => {
                       const busting = bustingIds.has(leg.legId);
+                      const badge = actionBadge(leg);
+                      const isMatchLeg = matchLegId === leg.legId;
                       return (
-                        <tr key={leg.legId} className={busting ? styles.busting : undefined}>
-                          <td data-label="Pick">
-                            <strong>{leg.player ?? leg.team}</strong>
-                            {leg.player ? <div className={styles.sub}>{leg.team}</div> : null}
-                            {busting ? <Badge tone="call">Busting leg</Badge> : null}
-                          </td>
-                          <td data-label="Line">{leg.line ?? '—'}</td>
-                          <td data-label="Market">{leg.market}</td>
-                          <td data-label="Price">{leg.americanPrice == null ? '—' : formatAmerican(leg.americanPrice) || '—'}</td>
-                          <td data-label="Fair vs Implied">{fairText(leg)}</td>
-                          <td data-label="Result"><ResultPill result={leg.result} /></td>
-                          <td data-label="Actual">{actualText(leg)}</td>
-                          <td data-label="Tags">
-                            <span className={styles.chips}>
-                              {leg.tags.map((tag) => <Badge key={tag} tone="neutral">{tagLabel(tag)}</Badge>)}
-                            </span>
-                          </td>
-                          <td data-label="Actions">
-                            <span className={styles.chips}>
-                              <Button variant="ghost" className={styles.tap} onClick={(event) => { setTrigger(event.currentTarget); setActive(leg); setEvents([]); }}>Set result</Button>
-                              {!leg.espnEventId && leg.result === 'pending' ? <Button variant="ghost" className={styles.tap} onClick={() => { void matchCandidates(leg.legId).then((body) => { setActive(leg); setEvents(body.events); }).catch(() => setLive('Not saved')); }}>Match to ESPN event</Button> : null}
-                            </span>
-                          </td>
-                        </tr>
+                        <Fragment key={leg.legId}>
+                          <tr className={busting ? styles.busting : undefined}>
+                            <td data-label="Pick" className={styles.pickCell}>
+                              <strong>{leg.player ?? leg.team}</strong>
+                              {leg.player ? <div className={styles.sub}>{leg.team}</div> : null}
+                              <div className={styles.sub}>
+                                <span className={styles.chips}>
+                                  <Badge tone={badge.tone}>{badge.label}</Badge>
+                                  {busting ? <Badge tone="call">Busting leg</Badge> : null}
+                                </span>
+                              </div>
+                            </td>
+                            <td data-label="Line">{leg.line ?? '—'}</td>
+                            <td data-label="Market">{leg.market}</td>
+                            <td data-label="Price">{leg.americanPrice == null ? '—' : formatAmerican(leg.americanPrice) || '—'}</td>
+                            <td data-label="Fair vs Implied">{fairText(leg)}</td>
+                            <td data-label="Result"><ResultPill result={leg.result} /></td>
+                            <td data-label="Actual">{actualText(leg)}</td>
+                            <td data-label="Tags">
+                              <span className={styles.chips}>
+                                {leg.tags.map((tag) => <Badge key={tag} tone="neutral">{tagLabel(tag)}</Badge>)}
+                              </span>
+                            </td>
+                            <td data-label="Actions">
+                              <span className={styles.chips}>
+                                <Button variant="ghost" className={styles.tap} onClick={(event) => { setTrigger(event.currentTarget); setSaveError(null); setDialogLeg(leg); }}>Set result</Button>
+                                {!leg.espnEventId && leg.result === 'pending' ? (
+                                  <Button
+                                    variant="ghost"
+                                    className={styles.tap}
+                                    onClick={() => {
+                                      setMatchLegId(leg.legId);
+                                      setMatchEvents([]);
+                                      setMatchChecked(false);
+                                      setPickedEvent('');
+                                      void matchCandidates(leg.legId)
+                                        .then((body) => { setMatchEvents(body.events); setMatchChecked(true); })
+                                        .catch(() => { setMatchLegId(null); setMatchEvents([]); setMatchChecked(false); setLive('Not saved'); });
+                                    }}
+                                  >
+                                    Match to ESPN event
+                                  </Button>
+                                ) : null}
+                              </span>
+                            </td>
+                          </tr>
+                          {isMatchLeg ? (
+                            <tr>
+                              <td colSpan={9} data-label="ESPN event">
+                                <div className={styles.matchPicker}>
+                                  <strong>{leg.player ?? leg.team}</strong>
+                                  {matchChecked && matchEvents.length === 0 ? (
+                                    <p className={styles.help}>No cached ESPN event matches this leg yet — fetch outcomes first, or set the result manually.</p>
+                                  ) : matchEvents.length ? (
+                                    <>
+                                      <label className={styles.field}>ESPN event
+                                        <select aria-label="ESPN event" value={pickedEvent} onChange={(event) => setPickedEvent(event.target.value)}>
+                                          <option value="">Choose a cached event</option>
+                                          {matchEvents.map((event) => <option key={event.espnEventId} value={event.espnEventId}>{event.label}</option>)}
+                                        </select>
+                                      </label>
+                                      <Button variant="ghost" disabled={!pickedEvent} onClick={() => { if (pickedEvent) match.mutate({ legId: leg.legId, espnEventId: pickedEvent }); }}>Save match</Button>
+                                    </>
+                                  ) : null}
+                                </div>
+                              </td>
+                            </tr>
+                          ) : null}
+                        </Fragment>
                       );
                     })}
                   </tbody>
@@ -282,15 +371,6 @@ export function RunReviewPage() {
           saveBusy={reviewPatch.isPending}
         />
       </div>
-      {events.length && active ? (
-        <label className={styles.field}>ESPN event
-          <select aria-label="ESPN event" value={pickedEvent} onChange={(event) => setPickedEvent(event.target.value)}>
-            <option value="">Choose a cached event</option>
-            {events.map((event) => <option key={event.espnEventId} value={event.espnEventId}>{event.label}</option>)}
-          </select>
-          <Button variant="ghost" disabled={!pickedEvent} onClick={() => { if (active && pickedEvent) match.mutate({ legId: active.legId, espnEventId: pickedEvent }); }}>Save match</Button>
-        </label>
-      ) : null}
       <label className={styles.field}>Your notes
         <textarea className={styles.note} value={currentNote} onChange={(event) => setNote(event.target.value)} onBlur={(event) => saveNoteText(event.currentTarget.value)} />
       </label>
@@ -299,14 +379,16 @@ export function RunReviewPage() {
       </div>
       {notes.isSuccess || notes.isError ? <p role="status">{notes.isSuccess ? 'Saved' : 'Not saved'}</p> : null}
       <OutcomeDialog
-        key={active?.legId ?? 'closed'}
-        open={active != null}
-        team={active?.team ?? ''}
-        autoResult={active?.autoResult ?? null}
+        key={dialogLeg?.legId ?? 'closed'}
+        open={dialogLeg != null}
+        team={dialogLeg?.team ?? ''}
+        summary={dialogLeg ? legSummary(dialogLeg) : undefined}
+        autoResult={dialogLeg?.autoResult ?? null}
+        error={saveError}
         returnFocus={trigger}
-        onClose={() => setActive(null)}
-        onSave={(result, text) => { if (active) save.mutate({ legId: active.legId, result, note: text }); }}
-        onReset={active ? () => reset.mutate(active.legId) : undefined}
+        onClose={() => { setDialogLeg(null); setSaveError(null); }}
+        onSave={(result, text) => { if (dialogLeg) save.mutate({ legId: dialogLeg.legId, result, note: text }); }}
+        onReset={dialogLeg && dialogLeg.autoResult && ['win', 'loss', 'push', 'void'].includes(dialogLeg.autoResult) ? () => reset.mutate(dialogLeg.legId) : undefined}
       />
     </section>
   );

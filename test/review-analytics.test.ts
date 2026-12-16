@@ -5,7 +5,7 @@ import { refreshParlayFacts, refreshRun, rebuildAll } from '../review/analytics/
 import { closeReviewHandle, openReviewDb } from '../review/db.js';
 import { migrate } from '../review/migrations.js';
 import { confidenceTier, downsampleLttb, oddsBucket, wilsonInterval } from '../review/metrics.js';
-import { breakdownBy, cutoffRecord, filterCatalog, flipRecord, gateBanner, headline, parlayMatrix, sportMatrix, trend } from '../review/repo/analytics.js';
+import { breakdownBy, cutoffRecord, filterCatalog, flipRecord, gateBanner, headline, parlayMatrix, recordedGates, sportMatrix, trend } from '../review/repo/analytics.js';
 import type { ReviewDb } from '../review/db.js';
 
 const FILTER = {
@@ -318,10 +318,11 @@ test('cutoff lens reads each run saved verify gate, and banner follows the data'
     assert.equal(at75Balanced.l, 1);
     assert.equal(at75Balanced.n, 2);
     const banner = gateBanner(opened.handle, wide);
-    assert.match(banner, /Verify gates 0\.80, 0\.85 across these runs/);
+    assert.deepEqual(recordedGates(opened.handle, wide), [0.8, 0.85]);
+    assert.match(banner, /These runs recorded verify gates of 0\.80, 0\.85\. Each cutoff below re-scores the same picks against that run's own recorded gate/);
     assert.equal(banner.includes('0.80 gate is unchanged'), false);
-    assert.match(gateBanner(opened.handle, { ...wide, risk: 'balanced' }), /Verify gate 0\.80 across these runs\./);
-    assert.equal(gateBanner(opened.handle, { ...wide, from: '2030-01-01', to: '2030-12-31' }), 'Simulation only. No verify gates recorded in these runs.');
+    assert.match(gateBanner(opened.handle, { ...wide, risk: 'balanced' }), /These runs recorded a verify gate of 0\.80\. Each cutoff below re-scores/);
+    assert.equal(gateBanner(opened.handle, { ...wide, from: '2030-01-01', to: '2030-12-31' }), 'Simulation only. No verify gates were recorded in these runs, so cutoffs below are illustrative only.');
   } finally {
     opened.restore();
   }

@@ -158,7 +158,8 @@ export const AnalyticsBreakdownSchema = Type.Object({
 }, { additionalProperties: false });
 
 export const AnalyticsGateSchema = Type.Object({
-  banner: Type.String({ maxLength: 120 }),
+  banner: Type.String({ maxLength: 320 }),
+  recordedGates: Type.Array(Type.Number(), { maxItems: 128 }),
   actions: Type.Array(SliceSchema, { maxItems: 4 }),
   flipTakes: SliceSchema,
   cutoffs: Type.Array(Type.Composite([SliceSchema, Type.Object({ cutoff: Type.Number() })]), { maxItems: 4 }),

@@ -86,8 +86,12 @@ describe('RunProgressPanel', () => {
         onCancel={onCancel}
       />,
     );
-    expect(screen.getByRole('status').textContent).not.toContain('%');
-    expect(screen.getByRole('status').textContent).toContain('running');
+    // SLATE-08: the live region is the message <p> only, never the whole
+    // panel (which would announce the elapsed clock every second).
+    const statuses = screen.getAllByRole('status');
+    expect(statuses).toHaveLength(1);
+    expect(statuses[0]!.textContent).toBe('Waiting for progress.');
+    expect(screen.getByText('running').textContent).not.toContain('%');
 
     rerender(
       <RunProgressPanel
@@ -139,6 +143,9 @@ describe('RunProgressPanel', () => {
       />,
     );
     expect(screen.getByText('Test engine started.')).toBeTruthy();
+    // SLATE-07: the checklist collapses to a saved-count summary with an expand.
+    expect(screen.getByText('1 of 4 leagues saved')).toBeTruthy();
+    await user.click(screen.getByText('1 of 4 leagues saved'));
     expect(screen.getByText('Football')).toBeTruthy();
     expect(screen.getByText('NFL — Saved')).toBeTruthy();
     expect(screen.getByText('NCAA — Building')).toBeTruthy();
@@ -148,7 +155,8 @@ describe('RunProgressPanel', () => {
     expect(bar.getAttribute('aria-valuemin')).toBe('0');
     expect(bar.getAttribute('aria-valuemax')).toBe('4');
     expect(bar.getAttribute('aria-valuenow')).toBe('2');
-    expect(screen.getByText('50%')).toBeTruthy();
+    // Percent appears in the header row and beside the bar.
+    expect(screen.getAllByText('50%')).toHaveLength(2);
     await user.click(screen.getByRole('button', { name: 'Cancel run' }));
     expect(onCancel).toHaveBeenCalledOnce();
   });

@@ -25,6 +25,38 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+function renderReviewAt(path: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}>{children}</MemoryRouter>
+    </QueryClientProvider>
+  );
+  return render(<ReviewPage />, { wrapper });
+}
+
+describe('Runs empty states', () => {
+  it('shows the import empty state only when no filters are active', async () => {
+    reviewRuns.mockResolvedValue({ runs: [], nextCursor: null });
+    renderReviewAt('/review?view=runs');
+    expect(await screen.findByText('No runs imported yet.')).toBeTruthy();
+    expect(screen.queryByText('No runs match these filters.')).toBeNull();
+  });
+
+  it('shows a filtered-empty state with Clear filters that preserves the view', async () => {
+    const user = userEvent.setup();
+    reviewRuns.mockResolvedValue({ runs: [], nextCursor: null });
+    renderReviewAt('/review?view=runs&tag=high_vig_market');
+    expect(await screen.findByText('No runs match these filters.')).toBeTruthy();
+    expect(screen.queryByText('No runs imported yet.')).toBeNull();
+    expect(screen.getByText('All grades')).toBeTruthy();
+    expect(screen.queryByText('Needs attention')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(await screen.findByText('No runs imported yet.')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Runs' })).toBeTruthy();
+  });
+});
+
 describe('Playbook export', () => {
   it('downloads the playbook markdown', async () => {
     const user = userEvent.setup();

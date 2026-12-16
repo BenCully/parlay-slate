@@ -13,7 +13,7 @@ import { sportId, type SportId } from '../sport-id';
 import { ResultsSwitch } from '../results/ResultsSwitch';
 import { sharedSearch } from '../results/search-params';
 import { modelLabel, pct, points, record, units, verdictText, wilson } from './analytics-format';
-import { WhiskerBar } from './charts';
+import { LowSampleChip, WhiskerBar } from './charts';
 import { SPORT_ACCENT } from '../sport-accent';
 import styles from './analytics.module.css';
 
@@ -85,8 +85,9 @@ function AnalyticsEmpty({ onDone }: { onDone: () => void }) {
     <section className={styles.page}>
       <ResultsSwitch />
       <h1 className={shell.pageTitle}>Analytics</h1>
-      <StateView kind="empty" title="Import saved runs from Review." action={<Button variant="ghost" disabled={rescan.isPending} onClick={() => rescan.mutate()}>Rescan</Button>}>
-        <p>Use Review, then Rescan.</p>
+      <StateView kind="empty" title="No runs have been imported for analysis yet." action={<Button variant="ghost" disabled={rescan.isPending} onClick={() => rescan.mutate()}>Rescan</Button>}>
+        <p>Import saved runs in Review, then return here. Rescan re-imports saved slates from disk; it does not grade games.</p>
+        {rescan.isError ? <p className={shell.error} role="alert">{rescan.error instanceof Error ? rescan.error.message : 'Rescan could not be completed.'}</p> : null}
       </StateView>
     </section>
   );
@@ -127,7 +128,12 @@ export function AnalyticsPage() {
   }
   if (!overview.data) return <StateView kind="error" title="Analytics could not be loaded." action={<Button variant="ghost" onClick={() => void overview.refetch()}>Try again</Button>} />;
   const data = overview.data;
-  if (data.graded === 0 && data.totals.pending === 0) {
+  // Import empty only when the unfiltered totals are empty — a filtered zero
+  // keeps the chrome so the user can clear filters or merge pre-risk runs.
+  // While the unfiltered totals are loading, show neither empty state.
+  const filteredEmpty = data.graded === 0 && data.totals.pending === 0;
+  if (filteredEmpty && filters.isPending) return <Skeleton variant="list" label="Loading analytics." />;
+  if (filters.data && filters.data.graded === 0 && filters.data.pending === 0) {
     return <AnalyticsEmpty onDone={() => void overview.refetch()} />;
   }
 
@@ -188,6 +194,16 @@ export function AnalyticsPage() {
       </div>
       {filters.data ? <p className={styles.help}>Graded {filters.data.graded} · Pending {filters.data.pending} (all time)</p> : null}
       <p className={styles.live} aria-live="polite">{live || `All sports · ${record(data.totals)} · ${pct(data.totals.hit)} · ${verdictText(data.totals.verdict)} · ${units(data.totals.netUnits)}`}</p>
+      {filteredEmpty ? (
+        <StateView
+          kind="empty"
+          title="No graded picks match these filters."
+          body={<p>Try a wider date range or clear a filter.</p>}
+          action={<Button onClick={() => update({ from: '', to: '', model: '', promptVersion: '', scope: '', risk: '', mergePreRisk: '' })}>Clear filters</Button>}
+          secondaryAction={params.get('risk') === 'balanced' ? <Button variant="ghost" onClick={() => update({ mergePreRisk: '1' })}>Merge pre-risk runs</Button> : undefined}
+        />
+      ) : (
+        <>
       <SegmentedControl label="Layout" value={mode} options={[{ value: 'cards', label: 'Cards' }, { value: 'table', label: 'Table' }]} onChange={setMode} />
       {mode === 'cards' ? (
         <div className={styles.cards}>
@@ -209,7 +225,8 @@ export function AnalyticsPage() {
                   </>
                 ) : (
                   <>
-                    <p className={styles.hit}>{pct(sport.hit)}{interval ? <span className={styles.ci}> {interval}</span> : null}</p>
+                    <p className={`${styles.hit} ${sport.lowSample ? styles.hitLow : ''}`}>{pct(sport.hit)}{interval ? <span className={styles.ci}> {interval}</span> : null}</p>
+                    {sport.lowSample ? <p><LowSampleChip n={sport.n} /></p> : null}
                     <WhiskerBar hit={sport.hit} ci={sport.ci} lowSample={sport.lowSample} />
                     <p>{record(sport)}</p>
                     <p>{points(sport.delta)} · {verdictText(sport.verdict)}</p>
@@ -218,7 +235,6 @@ export function AnalyticsPage() {
                     <p>Brier {modelBrier} vs market {marketBrier} (lower is better).</p>
                     <p>Verify confidence is not a win probability</p>
                     {spark ? <p>{trend ? <Sparkline values={trend} /> : null}<span>{spark.summary}</span></p> : null}
-                    {sport.lowSample ? <p>Small sample (n = {sport.n})</p> : null}
                     <span className="sr">Open {sport.label} analytics.</span>
                   </>
                 )}
@@ -227,12 +243,12 @@ export function AnalyticsPage() {
           })}
         </div>
       ) : (
-        <div className={styles.scroll}>
+        <div className={styles.scroll} tabIndex={0}>
           <table className={styles.table}>
             <thead><tr><th>Sport</th><th>Wins–losses–pushes</th><th>Hit</th><th>Units</th></tr></thead>
             <tbody>
               {data.sports.map((sport) => (
-                <tr key={sport.key}><td><Link to={`/analytics/${sport.key}?${search}`}>{sport.label}</Link></td><td>{record(sport)}</td><td>{pct(sport.hit)}{wilson(sport.ci) ? ` ${wilson(sport.ci)}` : ''}</td><td>{units(sport.netUnits)}</td></tr>
+                <tr key={sport.key}><td><Link to={`/analytics/${sport.key}?${search}`}>{sport.label}</Link></td><td>{record(sport)}</td><td>{pct(sport.hit)}{wilson(sport.ci) ? ` ${wilson(sport.ci)}` : ''}{sport.lowSample ? <>{' '}<LowSampleChip n={sport.n} /></> : null}</td><td>{units(sport.netUnits)}</td></tr>
               ))}
             </tbody>
           </table>
@@ -241,16 +257,17 @@ export function AnalyticsPage() {
       {data.leagues.length > 0 ? (
         <section aria-labelledby="league-table-title">
           <h2 id="league-table-title">Leagues</h2>
-          <div className={styles.scroll}>
+          <div className={styles.scroll} tabIndex={0}>
             <table className={styles.table}>
-              <thead><tr><th>League</th><th>Sport</th><th>Wins–losses–pushes</th><th>Hit</th><th>Units</th></tr></thead>
+              <thead><tr><th>League</th><th>Sport</th><th>Wins–losses–pushes</th><th>Hit</th><th>n</th><th>Units</th></tr></thead>
               <tbody>
                 {data.leagues.map((league) => (
                   <tr key={`${league.sportId}-${league.key}`}>
                     <td>{league.label}</td>
                     <td>{data.sports.find((sport) => sport.key === league.sportId)?.label ?? league.sportId}</td>
                     <td>{record(league)}</td>
-                    <td>{pct(league.hit)}</td>
+                    <td>{pct(league.hit)}{league.lowSample ? <>{' '}<LowSampleChip n={league.n} /></> : null}</td>
+                    <td>{league.n}</td>
                     <td>{units(league.netUnits)}</td>
                   </tr>
                 ))}
@@ -271,7 +288,7 @@ export function AnalyticsPage() {
         <section aria-labelledby="gate-title">
           <h2 id="gate-title">What if the verify bar were different?</h2>
           <p className={styles.banner}>{gate.data.banner}</p>
-          <div className={styles.scroll}>
+          <div className={styles.scroll} tabIndex={0}>
             <table className={styles.table}>
               <caption>Actions</caption>
               <thead><tr><th>Action</th><th>Record</th><th>Units</th></tr></thead>
@@ -294,23 +311,23 @@ export function AnalyticsPage() {
               </tbody>
             </table>
           </div>
-          <div className={styles.scroll}>
+          <div className={styles.scroll} tabIndex={0}>
             <table className={styles.table}>
-              <caption>Cutoffs</caption>
-              <thead><tr><th>Cutoff</th><th>Record</th><th>Hit</th><th>Units</th></tr></thead>
+              <caption>Cutoffs re-score the same graded picks at different verify bars. Rows are not independent samples.</caption>
+              <thead><tr><th>Cutoff</th><th>Record</th><th>Hit</th><th>n</th><th>Units</th></tr></thead>
               <tbody>
-                {gate.data.cutoffs.map((row) => (
-                  <tr
-                    key={row.cutoff}
-                    className={row.cutoff === 0.8 ? styles.gateCurrent : undefined}
-                    aria-label={row.cutoff === 0.8 ? 'unchanged gate' : undefined}
-                  >
-                    <td>{row.cutoff.toFixed(2)}</td>
-                    <td>{record(row)}</td>
-                    <td>{pct(row.hit)}</td>
-                    <td>{units(row.netUnits)}</td>
-                  </tr>
-                ))}
+                {gate.data.cutoffs.map((row) => {
+                  const recorded = (gate.data?.recordedGates ?? []).some((value) => value.toFixed(2) === row.cutoff.toFixed(2));
+                  return (
+                    <tr key={row.cutoff} className={recorded ? styles.gateCurrent : undefined}>
+                      <td>{recorded ? `${row.cutoff.toFixed(2)} (recorded gate)` : row.cutoff.toFixed(2)}</td>
+                      <td>{record(row)}</td>
+                      <td>{pct(row.hit)}{row.lowSample ? <>{' '}<LowSampleChip n={row.n} /></> : null}</td>
+                      <td>{row.n}</td>
+                      <td>{units(row.netUnits)}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -326,15 +343,16 @@ export function AnalyticsPage() {
         {breakdowns.isPending ? <p>Loading breakdown.</p> : null}
         {breakdowns.isError ? <StateView kind="error" heading="p" title="Breakdown could not be loaded." action={<Button variant="ghost" onClick={() => void breakdowns.refetch()}>Try again</Button>} /> : null}
         {breakdownRows.length ? (
-          <div className={styles.scroll}>
+          <div className={styles.scroll} tabIndex={0}>
             <table className={styles.table}>
-              <thead><tr><th>{dimensionLabel}</th><th>Picks (w+l+p)</th><th>Hit</th><th>Units</th></tr></thead>
+              <thead><tr><th>{dimensionLabel}</th><th>Picks (w+l+p)</th><th>Hit</th><th>n</th><th>Units</th></tr></thead>
               <tbody>
                 {breakdownRows.map((row) => (
-                  <tr key={row.key} className={row.lowSample ? styles.muted : undefined}>
+                  <tr key={row.key}>
                     <td>{row.label}</td>
                     <td>{row.w + row.l + row.p}</td>
-                    <td>{pct(row.hit)}</td>
+                    <td>{pct(row.hit)}{row.lowSample ? <>{' '}<LowSampleChip n={row.n} /></> : null}</td>
+                    <td>{row.n}</td>
                     <td>{units(row.netUnits)}</td>
                   </tr>
                 ))}
@@ -347,7 +365,7 @@ export function AnalyticsPage() {
         <h2 id="risk-title">Risk tiers</h2>
         <p className={styles.help}>Pre-risk runs have no risk block and stay apart from Balanced unless you merge them.</p>
         {data.riskTiers.length ? (
-          <div className={styles.scroll}>
+          <div className={styles.scroll} tabIndex={0}>
             <table className={styles.table}>
               <caption>Risk tiers</caption>
               <thead><tr><th>Risk tier</th><th>Record</th><th>Hit</th><th>Units</th></tr></thead>
@@ -356,7 +374,7 @@ export function AnalyticsPage() {
                   <tr key={row.key}>
                     <td>{RISK_LABEL[row.key] ?? row.label}</td>
                     <td>{record(row)}</td>
-                    <td>{pct(row.hit)}</td>
+                    <td>{pct(row.hit)}{row.lowSample ? <>{' '}<LowSampleChip n={row.n} /></> : null}</td>
                     <td>{units(row.netUnits)}</td>
                   </tr>
                 ))}
@@ -370,6 +388,8 @@ export function AnalyticsPage() {
         <p className={styles.help}>Derived spread flips are shown separately and stay out of ordinary Take counts.</p>
         <p>{record(data.flipTakes)} · {pct(data.flipTakes.hit)} · {units(data.flipTakes.netUnits)}</p>
       </section>
+        </>
+      )}
     </section>
   );
 }

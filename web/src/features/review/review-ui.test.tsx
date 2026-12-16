@@ -107,6 +107,45 @@ describe('Review controls', () => {
     expect(document.getElementById(labelledBy!)?.textContent).toBe('Set result for Coastal Ravens');
   });
 
+  it('preselects nothing and disables Save when there is no automatic result', async () => {
+    const user = userEvent.setup();
+    HTMLDialogElement.prototype.showModal = function showModal() { this.open = true; };
+    HTMLDialogElement.prototype.close = function close() { this.open = false; };
+    render(
+      <MotionProvider>
+        <OutcomeDialog open team="Coastal Ravens" autoResult={null} onClose={() => undefined} onSave={() => undefined} onReset={() => undefined} />
+      </MotionProvider>,
+    );
+    expect(screen.getAllByRole('radio').every((radio) => !(radio as HTMLInputElement).checked)).toBe(true);
+    expect((screen.getByRole('button', { name: 'Save result' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Reset to automatic' })).toBeNull();
+    await user.click(screen.getByRole('radio', { name: 'Win' }));
+    expect((screen.getByRole('button', { name: 'Save result' }) as HTMLButtonElement).disabled).toBe(false);
+    await user.click(screen.getByRole('button', { name: 'Save result' }));
+    expect(screen.getByText('A note is required.')).toBeTruthy();
+  });
+
+  it('shows the leg summary subline and a save error alert', async () => {
+    HTMLDialogElement.prototype.showModal = function showModal() { this.open = true; };
+    HTMLDialogElement.prototype.close = function close() { this.open = false; };
+    render(
+      <MotionProvider>
+        <OutcomeDialog
+          open
+          team="Coastal Ravens"
+          summary="Jayden Star — 10.5 · prop · Coastal Ravens vs Harbor Kings · -115"
+          autoResult="loss"
+          error="Result not saved — Boom. Try again."
+          onClose={() => undefined}
+          onSave={() => undefined}
+        />
+      </MotionProvider>,
+    );
+    expect(screen.getByText('Jayden Star — 10.5 · prop · Coastal Ravens vs Harbor Kings · -115')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toBe('Result not saved — Boom. Try again.');
+    expect((screen.getByRole('radio', { name: 'Loss' }) as HTMLInputElement).checked).toBe(true);
+  });
+
   it('locks gate suggestions', () => {
     render(
       <MotionProvider><PostmortemPanel
@@ -245,6 +284,8 @@ describe('Review controls', () => {
         </Routes>
       </MemoryRouter>,
     );
+    expect(screen.getByText('All grades')).toBeTruthy();
+    expect(screen.queryByText('Needs attention')).toBeNull();
     await user.selectOptions(screen.getByLabelText('Model'), 'jev');
     await user.selectOptions(screen.getByLabelText('Sport'), 'hockey');
     expect(screen.getByText(/model=jev/)).toBeTruthy();

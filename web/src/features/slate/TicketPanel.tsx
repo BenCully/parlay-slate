@@ -47,6 +47,10 @@ export function TicketPanel({
     if (cardRef.current) fadeRise(cardRef.current, resolved, 0, paused);
   }, [selected?.id, resolved, paused]);
 
+  const legCountHeading = selected && !selected.legacy && selected.legs.length > 0
+    ? `${selected.legs.length}-leg ticket`
+    : null;
+
   const emblem = showEmblem ? (
     <figure className={styles.emblemSlot} data-pane="" data-scene="">
       <TicketEmblem ticket={selected ? toArt(selected) : null} />
@@ -86,7 +90,10 @@ export function TicketPanel({
           </ul>
         ) : null}
         <article ref={cardRef} className={styles.card} data-pane="">
-          <h2>{selected.summary || 'Saved ticket'}</h2>
+          <h2>{legCountHeading ?? (selected.summary || 'Saved ticket')}</h2>
+          {legCountHeading && selected.summary && selected.summary !== legCountHeading ? (
+            <p>{selected.summary}</p>
+          ) : null}
           {selected.legacy ? (
             <p>Stored ticket text. Legs were not recorded on this save, so none are shown.</p>
           ) : (
@@ -122,6 +129,7 @@ export function TicketPanel({
                     ) : (
                       <div className={`${styles.leg} ${styles.legStatic}`} data-glass="">
                         {content}
+                        {decisionId ? null : <span className={styles.legStaticNote}>No detailed pick recorded</span>}
                       </div>
                     )}
                   </li>
@@ -133,12 +141,39 @@ export function TicketPanel({
           <p>{selected.decimalProduct == null ? 'Decimal product was not recorded.' : `Quoted decimal product ${selected.decimalProduct.toFixed(2)}x. Not a sportsbook parlay price.`}</p>
           {selected.assumptions.map((line) => <p key={line}>{line}</p>)}
           {selected.comment ? <p>{selected.comment}</p> : null}
-          <CopyButton text={[selected.summary, ...selected.assumptions].join('\n')} />
+          <CopyButton label="Copy ticket" text={ticketCopyText(selected)} />
         </article>
       </div>
       {emblem}
     </div>
   );
+}
+
+/**
+ * Share text for one ticket (SLATE-06): summary, one line per leg, the
+ * combined chance from the posted prices, assumptions, then the comment.
+ * Legacy tickets recorded no legs, so their copy stays summary +
+ * assumptions — no legs are invented. The DTO leg carries priceText only
+ * (shared/contracts.ts TicketSchema); there is no numeric price to fall
+ * back to, priceText already being the formatted American price.
+ */
+function ticketCopyText(ticket: TicketDto): string {
+  if (ticket.legacy) return [ticket.summary, ...ticket.assumptions].join('\n');
+  const lines: string[] = [];
+  if (ticket.summary) lines.push(ticket.summary);
+  ticket.legs.forEach((leg, index) => {
+    const extras = leg as typeof leg & LegExtras;
+    const label = extras.phrase ? `${leg.team} ${extras.phrase}` : leg.team;
+    const lead = leg.priceText ? `${label} ${leg.priceText}` : label;
+    const tail = [leg.book, ticketKickoff(leg)].filter(Boolean).join(' · ');
+    lines.push(`Leg ${index + 1}: ${tail ? `${lead} · ${tail}` : lead}`);
+  });
+  if (ticket.marketProduct != null) {
+    lines.push(`Combined chance from the prices: ${Math.round(ticket.marketProduct * 100)}%. This is not the model's win chance.`);
+  }
+  lines.push(...ticket.assumptions);
+  if (ticket.comment) lines.push(ticket.comment);
+  return lines.join('\n');
 }
 
 function toArt(ticket: TicketDto): TicketArtData {
