@@ -3,18 +3,19 @@ import { offlineMode } from '../core/network.js';
 import { assertTailnetBase } from '../decisions/judge.js';
 import { createApp } from './app.js';
 import { assertExposure } from './exposure.js';
+import { envValue } from '../core/env.js';
 
-const port = Number(process.env.PORT ?? 8787);
-const host = process.env.HOST?.trim() || '127.0.0.1';
-const publicHost = process.env.PARLAY_PUBLIC_HOST?.trim() ?? '';
+const port = Number(envValue('PORT') ?? 8787);
+const host = envValue('HOST') || '127.0.0.1';
+const publicHost = envValue('PARLAY_PUBLIC_HOST') ?? '';
 const exposure = assertExposure({ host, publicHost });
 if (!exposure.ok) {
   console.error(exposure.message);
   process.exit(1);
 }
-if (process.env.AUTOJEV_URL?.trim()) {
+if (envValue('AUTOJEV_URL')) {
   try {
-    await assertTailnetBase(process.env.AUTOJEV_URL.trim());
+    await assertTailnetBase(envValue('AUTOJEV_URL') ?? '');
   } catch (error) {
     console.error(error instanceof Error ? error.message : 'AUTOJEV_URL was rejected.');
     process.exit(1);

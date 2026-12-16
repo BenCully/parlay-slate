@@ -11,6 +11,7 @@ import { scrubError, scrubText } from '../scripts/scrub.js';
 import { writeAtomic } from '../scripts/snapshot.js';
 import type { ProgressDto, RunStatus } from '../shared/contracts.js';
 import type { SavedSlate } from '../shared/saved-slate.js';
+import { envIs, envRaw } from '../core/env.js';
 
 export const SUBMISSION_TTL_MS = 15 * 60 * 1000;
 export const CLOCK_SKEW_MS = 2 * 60 * 1000;
@@ -392,7 +393,7 @@ export class JobSupervisor {
     try {
       await this.markHistorySlate(job, status);
       if (status !== 'succeeded' && status !== 'partial' && status !== 'cancelled') return;
-      if (process.env.PARLAY_REVIEW_DB === '0') return;
+      if (envIs('PARLAY_REVIEW_DB', '0')) return;
       const { ingestAfterSnapshot } = await import('../review/ingest.js');
       await ingestAfterSnapshot(this.paths);
     } catch (error) {
@@ -529,7 +530,7 @@ const WORKER_ENV = [
 function workerEnv(dataRoot: string, engine: 'real' | 'fake') {
   const env: NodeJS.ProcessEnv = {};
   for (const name of WORKER_ENV) {
-    const value = process.env[name];
+    const value = envRaw(name);
     if (value !== undefined) env[name] = value;
   }
   env.PARLAY_DATA_ROOT = dataRoot;

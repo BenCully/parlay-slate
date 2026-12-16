@@ -8,10 +8,11 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { SavedDecision, SavedSlate } from '../shared/saved-slate.js';
+import { envSnapshot, envValue, setEnv } from '../core/env.js';
 
-process.env.PARLAY_OFFLINE = '1';
-const vitePort = process.env.PARLAY_E2E_PORT?.trim() || '5173';
-const apiPort = process.env.PARLAY_E2E_API_PORT?.trim() || '8787';
+setEnv('PARLAY_OFFLINE', '1');
+const vitePort = envValue('PARLAY_E2E_PORT') || '5173';
+const apiPort = envValue('PARLAY_E2E_API_PORT') || '8787';
 
 const root = join(tmpdir(), `parlay-e2e-${process.pid}`);
 await mkdir(join(root, 'runs'), { recursive: true });
@@ -210,8 +211,8 @@ await writeFile(join(root, 'runs', 'history', STRUCTURED_ID, 'manifest.json'), `
 }, null, 2)}\n`);
 
 const reviewDb = join(root, 'runs', 'review', 'parlay-review.sqlite');
-process.env.PARLAY_REVIEW_DB = reviewDb;
-process.env.PARLAY_DATA_ROOT = root;
+setEnv('PARLAY_REVIEW_DB', reviewDb);
+setEnv('PARLAY_DATA_ROOT', root);
 const { importAll, openReview } = await import('../review/import.js');
 const { overrideLeg } = await import('../review/service.js');
 const { resolveDataPaths } = await import('../core/paths.js');
@@ -233,7 +234,7 @@ if (review) {
 }
 
 const env = {
-  ...process.env,
+  ...envSnapshot(),
   PORT: apiPort,
   PARLAY_DATA_ROOT: root,
   PARLAY_REVIEW_DB: reviewDb,

@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { envValue } from './env.js';
 
 export type DataPaths = {
   root: string;
@@ -39,7 +40,7 @@ function packageRoot(start: string) {
 
 /** Repository root, or PARLAY_DATA_ROOT when a run asks for another directory. */
 export function defaultDataRoot() {
-  const configured = process.env.PARLAY_DATA_ROOT?.trim();
+  const configured = envValue('PARLAY_DATA_ROOT');
   if (configured) return resolve(configured);
   return packageRoot(process.cwd());
 }
@@ -48,15 +49,15 @@ export function resolveDataPaths(root = defaultDataRoot()): DataPaths {
   const runs = join(root, 'runs');
   const web = join(runs, 'web');
   const review = join(runs, 'review');
-  const configured = process.env.PARLAY_REVIEW_DB?.trim();
+  const configured = envValue('PARLAY_REVIEW_DB');
   const reviewDb = configured && configured !== '0' ? configured : join(review, 'parlay-review.sqlite');
   return {
     root,
     runs,
     lastRun: join(runs, 'last-run.json'),
     snapshots: join(root, 'snapshots'),
-    oddsCache: process.env.ODDS_CACHE_DIR?.trim() || join(root, 'odds-cache'),
-    espnCache: process.env.ESPN_CACHE_DIR?.trim() || join(root, 'espn-cache'),
+    oddsCache: envValue('ODDS_CACHE_DIR') || join(root, 'odds-cache'),
+    espnCache: envValue('ESPN_CACHE_DIR') || join(root, 'espn-cache'),
     jobs: join(web, 'jobs'),
     events: join(web, 'events'),
     idempotency: join(web, 'idempotency'),

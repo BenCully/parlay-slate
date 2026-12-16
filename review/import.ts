@@ -17,6 +17,7 @@ import { deleteMissingLegs, deleteMissingParlays, gradeableSummary, replaceParla
 import { getRun, getSource, setGradeState, touchSource, upsertRun, type RunRow } from './repo/runs.js';
 import { refreshRun } from './analytics/facts.js';
 import { stampIso } from './time.js';
+import { envIs } from '../core/env.js';
 
 const ACTIONS = new Set(['take', 'lean', 'pass', 'no-call', 'no-line', 'dropped']);
 const VERDICTS = new Set(['supported', 'contradicted', 'unsupported']);
@@ -253,7 +254,7 @@ function mapSlate(runId: string, relativePath: string, hash: string, slate: Save
     parlay_count: parlays.length,
     input_tokens: sawTokens ? inputTokens : null,
     output_tokens: sawTokens ? outputTokens : null,
-    raw_snapshot: process.env.PARLAY_REVIEW_KEEP_RAW === '1' ? JSON.stringify(slate) : null,
+    raw_snapshot: envIs('PARLAY_REVIEW_KEEP_RAW', '1') ? JSON.stringify(slate) : null,
     grade_state: provenance === 'legacy' ? 'not-gradeable' : 'ungraded',
     graded_at: null,
     imported_at: now,

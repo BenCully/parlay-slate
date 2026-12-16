@@ -15,6 +15,7 @@ import { assertRiskAllowed } from './risk-env.js';
 import type { SavedBoard, SavedLeague, SavedSlate, SavedSport } from '../shared/saved-slate.js';
 import type { RunContext, RunOutcome, RunScope, ValidatedRunOptions } from './context.js';
 import { configureRun, info, isCancelled, problem, resetRun, throwIfStopped } from './progress.js';
+import { deleteEnv, envIs, envRaw, setEnv } from './env.js';
 
 export type { RunContext, RunOutcome, ValidatedRunOptions } from './context.js';
 
@@ -116,7 +117,7 @@ function currentSlate(sports: SavedSport[], options: ValidatedRunOptions, runId:
 
 /** Index the slate after the snapshot. A database failure must not fail the run. */
 export async function ingestBestEffort(paths: RunContext['paths']) {
-  if (process.env.PARLAY_REVIEW_DB === '0') return;
+  if (envIs('PARLAY_REVIEW_DB', '0')) return;
   const { ingestAfterSnapshot } = await import('../review/ingest.js');
   await ingestAfterSnapshot(paths);
 }
@@ -137,9 +138,9 @@ async function writeJson(path: string, value: unknown) {
  * Walk the sports and save the boards. Does not open a screen, set an exit code, or own the process lock.
  */
 export async function executeSlate(options: ValidatedRunOptions, context: RunContext): Promise<RunOutcome> {
-  const previousSource = process.env.ODDS_SOURCE;
+  const previousSource = envRaw('ODDS_SOURCE');
   const sourceSet = options.source !== '';
-  if (sourceSet) process.env.ODDS_SOURCE = options.source;
+  if (sourceSet) setEnv('ODDS_SOURCE', options.source);
   setOddsFresh(options.fresh);
   resetBookReads();
   if (options.oddsDay) setOddsReplay(options.oddsDay);
@@ -265,8 +266,8 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
     setOddsFresh(false);
     setOddsReplay(null);
     if (sourceSet) {
-      if (previousSource === undefined) delete process.env.ODDS_SOURCE;
-      else process.env.ODDS_SOURCE = previousSource;
+      if (previousSource === undefined) deleteEnv('ODDS_SOURCE');
+      else setEnv('ODDS_SOURCE', previousSource);
     }
   }
 }

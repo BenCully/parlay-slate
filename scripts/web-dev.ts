@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
+import { envSnapshot, envValue } from '../core/env.js';
 
-const apiPort = process.env.PORT ?? '8787';
+const apiPort = envValue('PORT') ?? '8787';
 const webPort = '5173';
 const children: ChildProcess[] = [];
 let stopping = false;
@@ -8,7 +9,7 @@ let stopping = false;
 function start(args: string[], extra: NodeJS.ProcessEnv = {}) {
   const child = spawn(process.execPath, args, {
     stdio: 'inherit',
-    env: { ...process.env, ...extra },
+    env: { ...envSnapshot(), ...extra },
   });
   children.push(child);
   child.on('exit', (code, signal) => {

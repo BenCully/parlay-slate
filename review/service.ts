@@ -14,6 +14,7 @@ import { appendHistory, eventsForDay, getEvent, getOutcome, setLegEvent, setSumm
 import { setGradeState } from './repo/runs.js';
 import { settleTicket, type TicketOneLegRule } from './settle.js';
 import { stampIso } from './time.js';
+import { envIs } from '../core/env.js';
 
 const HOUR = 60 * 60 * 1000;
 
@@ -514,7 +515,7 @@ export function kickoffDue(kickoff: string, now = Date.now()) {
 }
 
 export function startOutcomeAutoFetch(options: { paths: DataPaths; activeRun?: () => boolean; intervalMs?: number }) {
-  if (process.env.PARLAY_REVIEW_AUTOFETCH === '0') return () => {};
+  if (envIs('PARLAY_REVIEW_AUTOFETCH', '0')) return () => {};
   const timer = setInterval(() => {
     if (options.activeRun?.()) return;
     void fetchDue(options.paths);

@@ -38,6 +38,7 @@ import { registerReviewRoutes } from './review-routes.js';
 import type { ReviewDb } from '../review/db.js';
 import { readSession, registerAuth, sameToken, sessionCookieName, SESSION_CAP, SESSION_MAX_AGE_MS, type AuthSession, type VerifyIdToken } from './auth.js';
 import { seal } from './seal.js';
+import { envIs, envSnapshot, envValue, setEnv } from '../core/env.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -103,7 +104,7 @@ function isTunnelOrigin(origin: string) {
 
 function configuredCognito(options: AppOptions, publicHost: string): CognitoConfig | null {
   if (options.cognito === null) return null;
-  const fields = cognitoFields(process.env);
+  const fields = cognitoFields(envSnapshot());
   const cognito = options.cognito === undefined
     ? (fields.COGNITO_DOMAIN && fields.COGNITO_CLIENT_ID && fields.COGNITO_CLIENT_SECRET && fields.COGNITO_REDIRECT_URI
       ? {
@@ -133,9 +134,9 @@ function configuredCognito(options: AppOptions, publicHost: string): CognitoConf
 /** A leftover PARLAY_ENGINE=fake on a public host must not skip the books and the model. */
 function selectEngine(options: AppOptions, publicHost: string): 'real' | 'fake' {
   if (options.engine) return options.engine;
-  if (process.env.PARLAY_ENGINE !== 'fake') return 'real';
-  const loopback = isLoopbackHost(process.env.HOST?.trim() || '127.0.0.1');
-  const test = process.env.PARLAY_E2E === '1' || isNodeTest();
+  if (!envIs('PARLAY_ENGINE', 'fake')) return 'real';
+  const loopback = isLoopbackHost(envValue('HOST') || '127.0.0.1');
+  const test = envIs('PARLAY_E2E', '1') || isNodeTest();
   if (!publicHost && loopback && test) return 'fake';
   console.error('Ignoring PARLAY_ENGINE=fake. The fake engine runs only in a local test.');
   return 'real';
@@ -146,10 +147,10 @@ function apiError(code: string, message: string, requestId: string, retryable = 
 }
 
 function modelChoices() {
-  const jevMissing = process.env.TYPESAFE_API_KEY?.trim() ? [] : ['TYPESAFE_API_KEY'];
+  const jevMissing = envValue('TYPESAFE_API_KEY') ? [] : ['TYPESAFE_API_KEY'];
   const tailMissing = [
-    process.env.AUTOJEV_URL?.trim() ? '' : 'AUTOJEV_URL',
-    process.env.AUTOJEV_API_KEY?.trim() ? '' : 'AUTOJEV_API_KEY',
+    envValue('AUTOJEV_URL') ? '' : 'AUTOJEV_URL',
+    envValue('AUTOJEV_API_KEY') ? '' : 'AUTOJEV_API_KEY',
   ].filter(Boolean);
   return [
     { id: 'jev' as const, label: 'Jev', configured: jevMissing.length === 0, missing: jevMissing },
@@ -312,18 +313,18 @@ export async function createApp(options: AppOptions = {}) {
   const startupRiskDefault = defaultRisk();
   const startupRiskMax = riskCeiling();
   const paths: DataPaths = resolveDataPaths(options.dataRoot);
-  process.env.PARLAY_DATA_ROOT = paths.root;
-  if (!process.env.ODDS_CACHE_DIR) process.env.ODDS_CACHE_DIR = paths.oddsCache;
-  if (!process.env.ESPN_CACHE_DIR) process.env.ESPN_CACHE_DIR = paths.espnCache;
-  const devOrigin = options.devOrigin ?? process.env.PARLAY_DEV_ORIGIN?.trim() ?? null;
-  const publicHost = (options.publicHost ?? process.env.PARLAY_PUBLIC_HOST?.trim() ?? '').replace(/:\d+$/, '');
+  setEnv('PARLAY_DATA_ROOT', paths.root);
+  if (!envValue('ODDS_CACHE_DIR')) setEnv('ODDS_CACHE_DIR', paths.oddsCache);
+  if (!envValue('ESPN_CACHE_DIR')) setEnv('ESPN_CACHE_DIR', paths.espnCache);
+  const devOrigin = options.devOrigin ?? envValue('PARLAY_DEV_ORIGIN') ?? null;
+  const publicHost = (options.publicHost ?? envValue('PARLAY_PUBLIC_HOST') ?? '').replace(/:\d+$/, '');
   const cognito = configuredCognito(options, publicHost);
   if (publicHost && !cognito && !options.allowPublicHostWithoutAuth) {
     throw new Error('Refusing to start. A public host requires Cognito authentication, but no Cognito config is set. Configure Cognito before serving on a public host.');
   }
   const accountEmails = options.accountEmails
     ? parseAccountEmails(options.accountEmails.join(','))
-    : parseAccountEmails(options.accountEmail ?? cognitoFields(process.env).PARLAY_ACCOUNT_EMAIL);
+    : parseAccountEmails(options.accountEmail ?? cognitoFields(envSnapshot()).PARLAY_ACCOUNT_EMAIL);
   if (cognito && !accountEmails.length) throw new Error('Refusing to start. Missing PARLAY_ACCOUNT_EMAIL.');
   const engine = selectEngine(options, publicHost);
   const jobs = new JobSupervisor(paths, engine);
@@ -339,7 +340,7 @@ export async function createApp(options: AppOptions = {}) {
   let reviewReady = false;
   let reviewDb: ReviewDb | null = null;
   let stopReview = () => {};
-  if (process.env.PARLAY_REVIEW_DB !== '0') {
+  if (!envIs('PARLAY_REVIEW_DB', '0')) {
     try {
       const { openReview } = await import('../review/import.js');
       reviewDb = openReview(paths);
@@ -398,12 +399,12 @@ export async function createApp(options: AppOptions = {}) {
   };
 
   const tunnelOpen = () => {
-    if (process.env.PARLAY_TUNNEL !== '1' || cognito) return false;
+    if (!envIs('PARLAY_TUNNEL', '1') || cognito) return false;
     const address = app.server.address();
     if (address && typeof address === 'object') {
       return address.address === '127.0.0.1' || address.address === '::1' || address.address === '::ffff:127.0.0.1';
     }
-    return isLoopbackHost(process.env.HOST?.trim() || '127.0.0.1');
+    return isLoopbackHost(envValue('HOST') || '127.0.0.1');
   };
 
   app.addHook('onRequest', async (request, reply) => {

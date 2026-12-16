@@ -61,6 +61,35 @@ seeded slate on the alternate port), and `PARLAY_OFFLINE=1 npm run slate --
 2026-12-20` exits 1 with the offline message before any network call.
 Golden parity is green inside `npm test`.
 
+## 2026-12-15T22:03:45-06:00
+
+Phase 3 of the agent-friendly refactor: hygiene and single sources.
+Tracked bytes fall from 32,549,238 to 4,954,459 (down 27.6 MB): the
+`plan files/` screenshots (25 MB) and `docs/screenshots/web-redesign/`
+leave the tree (git history keeps them), `test-results/.last-run.json`
+is untracked, and `.gitignore` gains `test-results/` and
+`playwright-report/`. All plan markdown (the three root `ui-*-plan.md`
+files plus every `plan files/` markdown file, screenshots excluded)
+moves to `docs/plans/`; references updated in `web/AGENTS.md`,
+`odds/AGENTS.md`, `sports/football/pace.ts`, and `test/pace.test.ts`.
+`test/docs-screenshots.test.ts` fails on any PNG under `docs/` that no
+doc references. `changelog.md` renames to `CHANGELOG.md` (`git mv`) with
+CST headings; nothing is older than 60 days (earliest entry 2026-11-15),
+so `docs/changelog/` archival starts empty. New `core/env.ts` is the
+typed registry of env vars (name, description, secret flag, example
+group); every `process.env` read outside `core/env.ts` and
+`core/risk-env.ts` (which keeps sole ownership of the `PARLAY_RISK_*`
+vars) now goes through `envValue`/`envRaw`/`envIs`/`setEnv`/`envSnapshot`,
+and `test/env-registry.test.ts` enforces that plus example coverage.
+`.env.example` now documents the runtime group (HOST, PORT, data root,
+engine, offline, Review switches) as commented keys with empty secret
+values. One Node major everywhere: `.nvmrc` 26 and `engines.node >=26`
+(aligning CI with the `node:26-bookworm` Docker image). Risk-50 output
+unchanged. Verified on Node v26.10.0 after a clean `npm ci`:
+`npm run check` green (347 unit + 26 API in ~29 s), `test:web` 287 pass,
+build pass, gzip budgets unchanged (main 132,810 B, analytics 7,661 B,
+review 9,667 B, compare 4,018 B), e2e 16/16 on alternate ports.
+
 ## 2026-12-15T21:59:20-06:00
 
 Phase 2 of the agent-friendly refactor: instruction architecture. Root

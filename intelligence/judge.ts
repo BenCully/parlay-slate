@@ -7,6 +7,7 @@ import { assertTailnetBase } from '../decisions/judge.js';
 import type { AnalyzedLegDto } from '../shared/contracts.js';
 import { LEGACY_POLICY } from '../shared/risk.js';
 import { judgeState, type LegFacts } from './evidence.js';
+import { envValue } from '../core/env.js';
 
 function noRedirect(input: string, init?: RequestInit) {
   return fetch(input, { ...init, redirect: 'error' });
@@ -253,8 +254,8 @@ function hasQuestions(answers: Record<string, unknown>, questions: Record<string
 
 async function postAutojev(state: unknown, questions: Record<string, unknown>): Promise<JudgeAnswer> {
   assertNetworkAllowed('autojev');
-  const configured = process.env.AUTOJEV_URL?.trim();
-  const key = process.env.AUTOJEV_API_KEY?.trim();
+  const configured = envValue('AUTOJEV_URL');
+  const key = envValue('AUTOJEV_API_KEY');
   if (!configured || !key) throw new Error('Set AUTOJEV_URL and AUTOJEV_API_KEY in .env before using Tail-Jev.');
   const base = await assertTailnetBase(configured);
   const url = base.endsWith('/systemone') ? base : `${base}/systemone`;

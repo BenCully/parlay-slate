@@ -1,5 +1,6 @@
 import { withAltScreen, type MouseEvent } from '../term.js';
 import { pickLogo } from './logo.js';
+import { envRaw, envSnapshot } from '../../core/env.js';
 
 export const REVEAL_MS = 1200;
 export const HOLD_MS = 300;
@@ -29,7 +30,7 @@ export function splashOrigin(columns: number, rows: number, width: number, heigh
   };
 }
 
-export function noMotion(env: NodeJS.ProcessEnv = process.env) {
+export function noMotion(env: NodeJS.ProcessEnv = envSnapshot()) {
   const value = env.PARLAY_SLATE_NO_ANIM;
   return value != null && value !== '' && value !== '0';
 }
@@ -88,7 +89,7 @@ export function splashKeyAction(key: string): 'interrupt' | 'skip' {
 /** Column wipe, then a short hold. Any key or a left click skips. Ctrl-C exits. Keeps the alt screen up for the options screen. */
 export function playSplash(): Promise<'done' | 'interrupt'> {
   const noAnim = noMotion();
-  const noColor = process.env.NO_COLOR != null;
+  const noColor = envRaw('NO_COLOR') !== undefined;
   let interrupted = false;
   return withAltScreen((session) => {
     const started = performance.now();

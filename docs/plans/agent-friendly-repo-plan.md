@@ -248,12 +248,12 @@ Every phase:
 - [x] Rename `changelog.md` to `CHANGELOG.md` (`git mv`). Move entries older than 60 days into `docs/changelog/YYYY-MM.md`.
 - [x] Switch new headings to `## YYYY-MM-DDTHH:MM:SS-06:00` (America/Chicago with offset). Leave old UTC headings as they are, and add a format note at the top.
 - [x] Update the changelog section of AGENTS.md to match.
-- [ ] Add `core/env.ts`: one typed registry of all env vars (name, default, secret?, which process reads it, description).
+- [x] Add `core/env.ts`: one typed registry of all env vars (name, default, secret?, which process reads it, description).
   - All `process.env.X` reads go through it, except in `core/env.ts` itself and `core/risk-env.ts`, which keeps its PR #35 ownership.
   - Add a test that greps for `process.env.` outside allowed files.
   - Generate or verify `.env.example` and `.env.settings.example` from the registry, so all 28+ names are listed (secrets with empty values).
-- [ ] Use one Node major everywhere. Set `.nvmrc` to `26` (prod is `node:26-bookworm`) and `engines.node` to `">=26"`. Run `check:full` on Node 26 locally and in CI; if anything fails, fix it, don't pin back.
-- [ ] CHANGELOG entry in the new `CHANGELOG.md`.
+- [x] Use one Node major everywhere. Set `.nvmrc` to `26` (prod is `node:26-bookworm`) and `engines.node` to `">=26"`. Run `check:full` on Node 26 locally and in CI; if anything fails, fix it, don't pin back.
+- [x] CHANGELOG entry in the new `CHANGELOG.md`.
 
 **Acceptance:**
 - Tracked bytes are down by ≥ 25 MB versus the baseline.

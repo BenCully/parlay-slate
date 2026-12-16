@@ -15,6 +15,7 @@ import { isCalendarDay } from '../slate/window.js';
 import { createClient } from 'jev-recipes/client';
 import { rerank as jevRerank } from 'jev-recipes/rerank';
 import { verify as jevVerify } from 'jev-recipes/verify';
+import { envValue } from '../core/env.js';
 
 function noRedirect(input: string, init?: RequestInit) {
   return fetch(input, { ...init, redirect: 'error' });
@@ -187,10 +188,10 @@ export function decisionModel() {
 /** Fail before any sport is walked. Prices come from the books, so ODDS_API_KEY is not required. */
 export function requireRunKeys(model: DecisionModel) {
   const missing: string[] = [];
-  if (model === 'jev' && !process.env.TYPESAFE_API_KEY?.trim()) missing.push('TYPESAFE_API_KEY');
+  if (model === 'jev' && !envValue('TYPESAFE_API_KEY')) missing.push('TYPESAFE_API_KEY');
   if (model === 'tail-jev') {
-    if (!process.env.AUTOJEV_URL?.trim()) missing.push('AUTOJEV_URL');
-    if (!process.env.AUTOJEV_API_KEY?.trim()) missing.push('AUTOJEV_API_KEY');
+    if (!envValue('AUTOJEV_URL')) missing.push('AUTOJEV_URL');
+    if (!envValue('AUTOJEV_API_KEY')) missing.push('AUTOJEV_API_KEY');
   }
   if (!missing.length) return;
   const names = missing.length === 1
@@ -501,9 +502,9 @@ function chosenVerdictProbability(probabilities: Partial<Record<string, number>>
 
 async function autojevConfig() {
   assertNetworkAllowed('autojev');
-  const configured = process.env.AUTOJEV_URL?.trim();
+  const configured = envValue('AUTOJEV_URL');
   if (!configured) throw new Error('Set AUTOJEV_URL in .env before using model=tail-jev.');
-  const key = process.env.AUTOJEV_API_KEY?.trim();
+  const key = envValue('AUTOJEV_API_KEY');
   if (!key) throw new Error('Set AUTOJEV_API_KEY in .env before using model=tail-jev.');
   const base = await assertTailnetBase(configured);
   const url = base.endsWith('/systemone') ? base : `${base}/systemone`;

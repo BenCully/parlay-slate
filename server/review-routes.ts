@@ -58,6 +58,7 @@ import { createLesson, patchLesson, setLessonStatus } from '../review/lessons.js
 import { easternDay } from '../slate/window.js';
 import { holdoutDateAllowed, HOLDOUT_DAY, whatIf, type WhatIfRule } from '../review/whatif.js';
 import { seal } from './seal.js';
+import { envIs } from '../core/env.js';
 import { DIAGNOSTIC_TAG_IDS, type DiagnosticTag } from '../review/diagnostics.js';
 
 type Reply = { code: (status: number) => { send: (body: unknown) => unknown }; header: (name: string, value: string) => unknown; send: (body: unknown) => unknown };
@@ -609,7 +610,7 @@ export function registerReviewRoutes(
 }
 
 function provider(engine: 'real' | 'fake') {
-  if (engine === 'fake' || isNodeTest() || process.env.PARLAY_ENGINE === 'fake') return createFakeProvider();
+  if (engine === 'fake' || isNodeTest() || envIs('PARLAY_ENGINE', 'fake')) return createFakeProvider();
   return createEspnProvider();
 }
 

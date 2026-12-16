@@ -19,6 +19,7 @@ import { booksFetch, sportKeyOf } from './direct.js';
 import { draftkingsFetch, hardEmptyDraftKings } from './draftkings.js';
 import { fanduelFetch, hardEmptyFanDuel } from './fanduel.js';
 import type { SourceCoverage } from '../shared/saved-slate.js';
+import { envIs, envRaw, envValue } from '../core/env.js';
 
 const DEFAULT_HOURS = 24 * 7;
 
@@ -93,7 +94,7 @@ export function resetMergedBooks() {
 
 /** Which price source fills a live run. Unset is the four books. `the-odds-api` only reads old saves. */
 export function oddsSource() {
-  const value = process.env.ODDS_SOURCE?.trim() ?? '';
+  const value = envValue('ODDS_SOURCE') ?? '';
   if (!value) return 'books';
   if (DIRECT_SOURCES.has(value) || value === 'the-odds-api') return value;
   throw new Error(`Unknown ODDS_SOURCE "${value}". Use books, fanduel, draftkings, betmgm, or caesars.`);
@@ -290,18 +291,19 @@ export function setOddsFresh(fresh: boolean) {
 }
 
 function cacheDir() {
-  if (process.env.ODDS_CACHE_DIR) return process.env.ODDS_CACHE_DIR;
-  const root = process.env.PARLAY_DATA_ROOT?.trim();
+  const cachedDir = envValue('ODDS_CACHE_DIR');
+  if (cachedDir) return cachedDir;
+  const root = envValue('PARLAY_DATA_ROOT');
   if (root) return `${root.replace(/\/$/, '')}/odds-cache`;
   return fileURLToPath(new URL('../odds-cache/', import.meta.url));
 }
 
 export function cacheBypass() {
-  return oddsFresh || process.argv.includes('--fresh') || process.env.ODDS_CACHE === '0';
+  return oddsFresh || process.argv.includes('--fresh') || envIs('ODDS_CACHE', '0');
 }
 
 function maxAgeMs() {
-  const raw = process.env.ODDS_CACHE_HOURS;
+  const raw = envRaw('ODDS_CACHE_HOURS');
   if (raw == null || raw === '') return DEFAULT_HOURS * 3_600_000;
   const hours = Number(raw);
   if (!Number.isFinite(hours) || hours < 0) return DEFAULT_HOURS * 3_600_000;

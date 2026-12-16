@@ -5,6 +5,7 @@ import type { RunNote } from '../core/progress.js';
 import { acquireRunLock } from '../scripts/lock.js';
 import { scrubError } from '../scripts/scrub.js';
 import { runFake } from './fake-engine.js';
+import { setEnv } from '../core/env.js';
 
 type Init = {
   type: 'init';
@@ -46,7 +47,7 @@ process.on('message', (message: Init | { type: 'go' } | { type: 'cancel' }) => {
 });
 
 async function start(message: Init) {
-  process.env.PARLAY_DATA_ROOT = message.dataRoot;
+  setEnv('PARLAY_DATA_ROOT', message.dataRoot);
   const paths = resolveDataPaths(message.dataRoot);
   try {
     release = await acquireRunLock(paths.runs);

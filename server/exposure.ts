@@ -1,3 +1,4 @@
+import { envSnapshot, envValue } from '../core/env.js';
 // Decides whether this process may listen. A public bind with a partial Cognito
 // setup used to serve the API with no login. That path now refuses to start.
 
@@ -20,11 +21,11 @@ export function isLoopbackHost(host: string) {
 export function isNodeTest() {
   if (process.execArgv.includes('--test') || process.argv.includes('--test')) return true;
   // The test runner's child process does not keep --test. It sets this instead.
-  return Boolean(process.env.NODE_TEST_CONTEXT);
+  return Boolean(envValue('NODE_TEST_CONTEXT'));
 }
 
 /** The public-host tests use auth.example.test. Production never honors this flag. */
-export function allowTestCognitoDomain(env: NodeJS.ProcessEnv = process.env) {
+export function allowTestCognitoDomain(env: NodeJS.ProcessEnv = envSnapshot()) {
   return env.PARLAY_COGNITO_TEST_DOMAIN === '1' && isNodeTest();
 }
 
@@ -68,7 +69,7 @@ function httpsOrigin(raw: string): { url: URL } | { error: string } {
   return { url };
 }
 
-export function cognitoDomainError(raw: string, env: NodeJS.ProcessEnv = process.env) {
+export function cognitoDomainError(raw: string, env: NodeJS.ProcessEnv = envSnapshot()) {
   const parsed = httpsOrigin(raw);
   if ('error' in parsed) return 'COGNITO_DOMAIN must be https on one tenant under amazoncognito.com.';
   const host = parsed.url.hostname.toLowerCase();
@@ -96,7 +97,7 @@ export type Exposure =
 
 /** Refuse a non-loopback bind, or any public host, until Cognito and the account email are complete. */
 export function assertExposure(input: { host: string; publicHost: string; env?: NodeJS.ProcessEnv }): Exposure {
-  const env = input.env ?? process.env;
+  const env = input.env ?? envSnapshot();
   const fields = cognitoFields(env);
   const accountEmails = parseAccountEmails(fields.PARLAY_ACCOUNT_EMAIL);
   const publicHost = input.publicHost.trim().replace(/:\d+$/, '');

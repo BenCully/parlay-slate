@@ -13,6 +13,7 @@ import {
   type TuiAction,
   type TuiSettings,
 } from './settings.js';
+import { envValue } from '../../core/env.js';
 
 
 export const SOURCE_LABELS: Record<OddsSourceId, string> = {
@@ -118,13 +119,13 @@ export function persistsForm(form: SlateForm) {
 
 export function keyStatus(model: 'jev' | 'tail-jev') {
   if (model === 'jev') {
-    return process.env.TYPESAFE_API_KEY?.trim()
+    return envValue('TYPESAFE_API_KEY')
       ? 'Keys: TYPESAFE_API_KEY ok.'
       : 'Set TYPESAFE_API_KEY in .env before a Jev run.';
   }
   const missing = [
-    !process.env.AUTOJEV_URL?.trim() ? 'AUTOJEV_URL' : '',
-    !process.env.AUTOJEV_API_KEY?.trim() ? 'AUTOJEV_API_KEY' : '',
+    !envValue('AUTOJEV_URL') ? 'AUTOJEV_URL' : '',
+    !envValue('AUTOJEV_API_KEY') ? 'AUTOJEV_API_KEY' : '',
   ].filter(Boolean);
   if (!missing.length) return 'Keys: AUTOJEV_URL ok. AUTOJEV_API_KEY ok.';
   const names = missing.length === 1 ? missing[0] : `${missing[0]} and ${missing[1]}`;

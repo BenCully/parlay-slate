@@ -1,3 +1,4 @@
+import { envValue } from './env.js';
 // Offline gate (Phase 1 of docs/plans/agent-friendly-repo-plan.md).
 // When PARLAY_OFFLINE=1, paid calls (TypeSafe, Autojev, book/Odds reads)
 // throw OfflineError before any network traffic. ESPN is free evidence and
@@ -15,7 +16,7 @@ export class OfflineError extends Error {
 }
 
 export function offlineMode(): boolean {
-  return process.env.PARLAY_OFFLINE?.trim() === '1';
+  return envValue('PARLAY_OFFLINE') === '1';
 }
 
 type FetchFn = typeof fetch & { __parlayOfflineTrap?: unknown };
@@ -33,7 +34,7 @@ function fetchIsTestStubbed(): boolean {
 
 export function assertNetworkAllowed(kind: NetworkKind): void {
   if (kind === 'espn') {
-    if (process.env.PARLAY_OFFLINE_ESPN?.trim() === '1') throw new OfflineError(kind);
+    if (envValue('PARLAY_OFFLINE_ESPN') === '1') throw new OfflineError(kind);
     return;
   }
   if (offlineMode() && !fetchIsTestStubbed()) throw new OfflineError(kind);

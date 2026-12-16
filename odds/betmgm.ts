@@ -8,6 +8,7 @@ import { bookEventId, decodedEventId, placeholderEvent } from './direct.js';
 import { pickBalanced, teamResolver, type LineQuote } from './fanduel.js';
 import { americanPrice, BookError, fetchJson, inWindow, mapPool, textValue, BROWSER } from './http.js';
 import { bookEvent, outcome, type Market, type Outcome } from './shape.js';
+import { envRaw } from '../core/env.js';
 
 const CONFIG = 'https://www.il.betmgm.com/en/api/clientconfig?browserUrl=http%3A%2F%2Fwww.il.betmgm.com%2Fen%2Fsports';
 
@@ -158,9 +159,9 @@ function runCurl(args: string[], input: string): Promise<string> {
       maxBuffer: 8 * 1024 * 1024,
       timeout: 35_000,
       env: {
-        PATH: process.env.PATH ?? '',
-        LANG: process.env.LANG ?? 'C.UTF-8',
-        ...(process.env.SSL_CERT_FILE ? { SSL_CERT_FILE: process.env.SSL_CERT_FILE } : {}),
+        PATH: envRaw('PATH') ?? '',
+        LANG: envRaw('LANG') ?? 'C.UTF-8',
+        ...(envRaw('SSL_CERT_FILE') ? { SSL_CERT_FILE: envRaw('SSL_CERT_FILE') } : {}),
       },
     }, (error, stdout) => {
       if (settled) return;

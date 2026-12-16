@@ -12,6 +12,7 @@ import { mapPool } from '../slate/pool.js';
 import { readEspnCache, writeEspnCache } from './cache.js';
 import { registerEvidenceReset } from './runtime.js';
 import type { PaceGameRow, PaceGameState, PaceTable } from '../sports/football/pace.js';
+import { envValue } from '../core/env.js';
 
 const NFL_BASE = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 const TEAM_LIMIT = 32;
@@ -21,7 +22,7 @@ const ESPN_TIMEOUT_MS = 10_000;
 const REGULAR_SEASON_TYPE = 2;
 
 function paceCacheFile() {
-  const root = process.env.PARLAY_DATA_ROOT?.trim();
+  const root = envValue('PARLAY_DATA_ROOT');
   if (root) return join(root.replace(/\/$/, ''), 'runs', 'nfl-pace-seasons.json');
   return join(resolveDataPaths().runs, 'nfl-pace-seasons.json');
 }

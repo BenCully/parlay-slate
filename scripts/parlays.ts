@@ -17,6 +17,7 @@ import type { ScreenClose } from '../ui/term.js';
 import { isDirectRun } from './entry.js';
 import { acquireRunLock } from './lock.js';
 import { scrubError } from './scrub.js';
+import { envValue } from '../core/env.js';
 
 export type RunSlateOptions = {
   day?: string;
@@ -84,7 +85,7 @@ export async function runSlate(options: RunSlateOptions = {}): Promise<SlateRunR
       ...(options.day ? { day: options.day } : {}),
       ...(options.odds ? { oddsDay: options.odds } : {}),
       model,
-      source: options.source ?? (process.env.ODDS_SOURCE?.trim() || 'books'),
+      source: options.source ?? (envValue('ODDS_SOURCE') || 'books'),
       scope: { type: 'all' },
       includeProps: true,
       fresh: Boolean(options.fresh),
