@@ -5,12 +5,29 @@ import { type PaceMoneylineCall, slatePaceCost } from '../../sports/football/pac
 import { PACE_TICKET_ASSUMPTION, paceTicketSentence } from '../../sports/football/pace-copy.js';
 import { formatGate } from '../gate-copy.js';
 import { ticketRecord } from '../records.js';
+import { kickoffCell } from '../window.js';
 
 // The gates live in shared/risk.ts. Do not copy a number here.
 
 import { savedMark } from './decisions.js';
 import type { Leg, Nick } from './legs.js';
 import { listNames, priceText, toDecimal } from './legs.js';
+
+// Leg carries no quote timestamp today: getLegs returns the board-level
+// oddsAt (legs.ts) without stamping each leg. Read oddsAt when a caller
+// stamps one, and omit the time (never invent one) when it does not.
+type LegWithQuoteAt = Leg & { oddsAt?: string | null };
+
+function quoteAtOf(leg: Leg): string | null {
+  const raw = (leg as LegWithQuoteAt).oddsAt;
+  return typeof raw === 'string' && raw ? raw : null;
+}
+
+function legText(leg: Leg, nick: Nick) {
+  const quotedAt = quoteAtOf(leg);
+  const quoted = quotedAt ? kickoffCell(quotedAt) : '';
+  return `${nick(leg.team)}${leg.phrase ? ` ${leg.phrase}` : ''} ${priceText(leg.price)} @ ${leg.book}${quoted ? ` (${quoted})` : ''}`;
+}
 
 export function buildTickets(args: {
   keep: Leg[];
@@ -46,7 +63,9 @@ export function buildTickets(args: {
 
   // The pace cost verdict rides on the ticket comment, and the independence
   // assumption joins the ticket's other assumptions, only when pace priced
-  // every leg.
+  // every leg. The execution disclosures below mirror ticketRecord's
+  // structured assumptions (records.ts) in the rendered comment; the pace
+  // assumption stays only in the structured record, so it is not repeated.
   const ticketText = tickets.map(({ parlay }) => {
     const cost = slatePaceCost(
       parlay.map((leg) => {
@@ -54,20 +73,33 @@ export function buildTickets(args: {
         return { edge: call?.edge ?? null, confidence: call?.game.confidence ?? null };
       }),
     );
-    const base = `${listNames(parlay.map((leg) => nick(leg.team)))} each cleared ${formatGate(policy.verifyMin)}. The hit rate multiplies their market prices. It is not a separate prediction.`;
+    const gate = formatGate(policy.verifyMin);
+    const base = `${listNames(parlay.map((leg) => nick(leg.team)))} each cleared ${gate}. The hit rate multiplies their market prices. It is not a separate forecast: clearing ${gate} is verification confidence, not a win probability.`;
+    const books = [...new Set(parlay.map((leg) => leg.book).filter(Boolean))];
+    const sharedEvent =
+      new Set(parlay.map((leg) => (outright || leg.phrase ? leg.eventId.split(':')[0] : leg.eventId))).size <
+      parlay.length;
+    const disclosures = [
+      books.length > 1
+        ? `Legs are at ${listNames(books)}. A single book may not offer this combination.`
+        : books.length === 1
+          ? `All legs at ${books[0]}.`
+          : null,
+      sharedEvent ? 'Legs from the same race are not independent.' : null,
+      'The market product multiplies vig-included prices. It is not a calibrated hit probability.',
+      "The decimal product multiplies each leg's own price. It is not a sportsbook parlay quote.",
+    ].filter(Boolean);
     return {
       cost,
-      text: cost ? `${base} ${paceTicketSentence(cost)}` : base,
+      text: [base, cost ? paceTicketSentence(cost) : null, ...disclosures].filter(Boolean).join(' '),
     };
   });
 
   const ticketGroups = tickets.map(({ hitProb, payout }, index) => [
     [
-      `${(hitProb * 100).toFixed(1)}%`,
-      `${payout.toFixed(2)}x`,
-      tickets[index]!.parlay.map(
-        (leg) => `${nick(leg.team)}${leg.phrase ? ` ${leg.phrase}` : ''} ${priceText(leg.price)}`,
-      ).join(' + '),
+      `${(hitProb * 100).toFixed(1)}% market product`,
+      `${payout.toFixed(2)}x product`,
+      tickets[index]!.parlay.map((leg) => legText(leg, nick)).join(' + '),
       ticketText[index]!.text,
     ],
   ]);
@@ -83,6 +115,7 @@ export function buildTickets(args: {
       extraAssumptions: ticketText[index]!.cost ? [PACE_TICKET_ASSUMPTION] : [],
       legs: parlay.map((leg) => {
         const teamMark = savedMark(briefs.find((item) => item.leg.id === leg.id)?.brief.pick.mark);
+        const quotedAt = quoteAtOf(leg);
         return {
           decisionId: leg.id,
           eventId: leg.eventId,
@@ -90,6 +123,7 @@ export function buildTickets(args: {
           book: leg.book,
           americanPrice: leg.price,
           kickoff: leg.commence,
+          ...(quotedAt ? { quoteAt: quotedAt } : {}),
           ...(leg.phrase ? { phrase: leg.phrase } : {}),
           ...(teamMark ? { teamMark } : {}),
         };

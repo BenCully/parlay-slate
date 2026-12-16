@@ -91,7 +91,7 @@ The build spec is `plan files/complete/DIRECT-BOOKS.md`. DraftKings, Caesars, an
 
 ## Later
 
-**Decision cache, then SQLite.** JSON files keyed by model and state hash give replay for free and match the odds cache. The empty-body rule has landed. The in-memory catalog is not the index: it still parses every body, and `readFamily` ignores it. SQLite is the step after a source-aware index is in place, using the tables above. Do not migrate `odds-cache/` until `odds=YYYY-MM-DD` and `npm run odds` read the same rows the file cache reads now, including the FanDuel prefix.
+**Decision cache, then SQLite.** JSON files keyed by model and state hash give replay for free and match the odds cache. The decision-cache half is Done 2026-12-16 on `close-reliability-security` (R19, 24h TTL, `decisions=fresh`); the SQLite half remains future work. The empty-body rule has landed. The in-memory catalog is not the index: it still parses every body, and `readFamily` ignores it. SQLite is the step after a source-aware index is in place, using the tables above. Do not migrate `odds-cache/` until `odds=YYYY-MM-DD` and `npm run odds` read the same rows the file cache reads now, including the FanDuel prefix.
 
 **A small pool for tail-jev.** Claims are strictly one at a time, so a slate is as slow as the sum of the tailnet calls. `props/board.ts` already has `mapPool`. A pool of 2 or 3 against one box is the useful range. Unbounded parallelism will time the box out and then, once retries exist, multiply the load. Cache hits skip the pool.
 

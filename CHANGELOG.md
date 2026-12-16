@@ -6,6 +6,42 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-16T00:34:26-06:00
+
+R24: tickets and spread flips disclose their assumptions. Rendered
+tickets now label the ranking number `market product` and the payout
+`product`, name each leg's book and quote time (`Team -110 @ FanDuel
+(Sat Dec 13, 7:00 AM)`), and state mixed-book, single-book,
+shared-race, and not-a-quote assumptions in the comment itself; saved
+ticket legs carry an optional `quoteAt` (old saves still load). A
+contradicted whole-number spread flip now notes that the exact
+margin pushes both sides. Ticket eligibility, ranking, sizes, F1
+same-race combinations, and payout math are unchanged, so risk-50
+output changes only in this disclosure text (golden fixtures updated
+text-only, products pinned). Two policy questions remain Ben's:
+whether tickets must be placeable at one common book, and whether a
+flip needs an independently verified opposite-side claim — neither
+was changed. Tests: 6 new in `test/r24-tickets.test.ts`.
+
+## 2026-12-16T00:33:26-06:00
+
+R19: exact decision cache. Provider responses (jev rerank/verify and
+tail-jev decide) cache atomically under `runs/decision-cache/`, keyed
+by provider, prompt version, exact question/criteria/state or claims
+(in order), gate options, and request kind, with a 24-hour bounded
+lifetime for provider-alias safety. Hits replay the identical raw
+payload through the same validation and gates — conclusions are
+byte-identical, only usage/execution provenance differs (hits are
+telemetry `cacheState: hit`, never chargeable requests) — and
+failures, invalid payloads, corrupt entries, and cancellations never
+produce entries. `decisions=fresh` bypasses and overwrites entries,
+independently of the price `--fresh`; the cache stays off under
+`PARLAY_OFFLINE=1` unless a directory is pinned. The Tail-Jev client
+moved verbatim to `decisions/autojev.ts` to meet the size budget;
+`decisions/judge.ts` re-exports what importers used. Risk-50
+conclusions unchanged; golden parity green. Tests: 11 new in
+`test/r19-decision-cache.test.ts`.
+
 ## 2026-12-16T00:21:21-06:00
 
 R26: `npm run doctor`, book-fixture capture tooling, operations docs.

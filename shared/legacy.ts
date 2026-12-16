@@ -95,13 +95,29 @@ function isUsageSummary(value: unknown): value is SavedUsageSummary {
   return true;
 }
 
+/** Ticket legs: `quoteAt` is optional on older saves, and a string date or null when present. */
+function isTicketList(value: unknown): value is SavedTicket[] {
+  if (!Array.isArray(value)) return false;
+  return value.every(
+    (ticket) =>
+      isRecord(ticket) &&
+      Array.isArray(ticket.legs) &&
+      ticket.legs.every(
+        (leg) =>
+          isRecord(leg) &&
+          (leg.quoteAt == null ||
+            (typeof leg.quoteAt === 'string' && leg.quoteAt.length > 0 && !Number.isNaN(Date.parse(leg.quoteAt)))),
+      ),
+  );
+}
+
 function isBoard(value: unknown): value is SavedBoard {
   if (!isRecord(value) || typeof value.title !== 'string' || !isGroups(value.groups)) return false;
   if (value.note != null && typeof value.note !== 'string') return false;
   if (value.ticketGroups != null && !isGroups(value.ticketGroups)) return false;
   if (value.decisions != null && !isDecisionList(value.decisions)) return false;
   if (value.derivedDecisions != null && !isDecisionList(value.derivedDecisions)) return false;
-  if (value.tickets != null && !Array.isArray(value.tickets)) return false;
+  if (value.tickets != null && !isTicketList(value.tickets)) return false;
   if (value.sourceCoverage != null && !isSourceCoverage(value.sourceCoverage)) return false;
   return true;
 }

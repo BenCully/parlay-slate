@@ -211,11 +211,21 @@ export function spreadComment(
   policy: GatePolicy = LEGACY_POLICY,
 ) {
   const quote = leg.spread!;
+  // A contradicted verdict flips the slip to the opposite point. On a whole
+  // number that flip can push instead of win, so say so; a fractional line
+  // has no exact-margin push and gets no note. Disclosure only: the slip,
+  // action, and eligibility above are unchanged.
+  const flipPoint = -quote.point;
+  const pushNote =
+    check.verdict === 'contradicted' && flipPoint === Math.trunc(flipPoint)
+      ? `Whole-number flip: a margin of exactly ${Math.abs(flipPoint)} pushes both sides, so the opposite side does not win by that margin.`
+      : '';
   return [
     atBook(`${nick(leg.team)} ${signed(quote.point)} (${priceText(quote.price)})`, leg.spreadBook),
     `Last 5 margin: ${nick(brief.pick.name)} ${marginText(brief.pick)}; ${nick(brief.opponent.name)} ${marginText(brief.opponent)}.`,
     tableClause(brief, nick),
     gateSentence(check, 'cover', policy),
+    pushNote,
   ]
     .filter(Boolean)
     .join(' ');

@@ -15,7 +15,7 @@ Not started. Update this table in the same turn as the work. A status edit in th
 | 1 | `review.md` (O-L4 only) | `finish-plans-12-03-26` | Done 2026-12-03T15:53:16Z, branch `finish-plans-12-03-26`, tip f7dd010 |
 | 2 | `APP-BUG-PLAN.md` | `finish-plans-12-03-26` | Done 2026-12-03T18:10:03Z, branch `finish-plans-12-03-26`, tip 4aed0da |
 | 3 | `WEB-UI-IMPROVEMENTS-PLAN.md` (rows 6, 7, 15, 21) | `finish-plans-12-03-26` | Done 2026-12-03T18:45:12Z, branch `finish-plans-12-03-26`, tip 24eda2a |
-| 4 | `PARLAY-SLATE-RELIABILITY-AND-DECISION-QUALITY-PLAN.md` | `finish-plans-12-03-26` | Batch 2 done 2026-12-03: R13, R02, R03, R04, R07, R08 at tip 993c0df (plus earlier R08 commit) on `finish-plans-12-03-26`, pushed. Batch 1 (R01, R05, R09, R10, R11, R16, tip 3c09091) done earlier. R18 + FUTURE-IDEAS 8 done 2026-12-16 on `close-reliability-security`; R20, R25, R26 also done 2026-12-16 there; R17, R19, R24 remain. |
+| 4 | `PARLAY-SLATE-RELIABILITY-AND-DECISION-QUALITY-PLAN.md` | `finish-plans-12-03-26` | Batch 2 done 2026-12-03: R13, R02, R03, R04, R07, R08 at tip 993c0df (plus earlier R08 commit) on `finish-plans-12-03-26`, pushed. Batch 1 (R01, R05, R09, R10, R11, R16, tip 3c09091) done earlier. R18 + FUTURE-IDEAS 8 done 2026-12-16 on `close-reliability-security`; R20, R25, R26, R19, R24 also done 2026-12-16 there (R24 compatible fixes; single-book/flip-claim policy decisions open); R17 remains. |
 | 5 | `FUTURE-IDEAS.md` (the remainder) | `future-ideas` | Not started |
 | 6 | `SECURITY-PLAN.md` (live checks only) | `close-reliability-security` | Done 2026-12-16, branch `close-reliability-security`: 4 live read-only checks recorded in SECURITY-PLAN progress (8787 loopback-only with 80+443 internet-facing; `parlay-deploy` verified; Cognito confidential + admin-only creation; no live `--no-sandbox`). |
 | 7 | `REACT-WEB-APP-MIGRATION-PLAN.md` (W18 only) | `close-reliability-security` | Done 2026-12-16, branch `close-reliability-security`: shipped Cognito satisfies W18 (see migration-plan tracker for evidence and Ben-only remainders); G1 public-host test assertions added, 4/4 pass. |
@@ -65,7 +65,7 @@ The reliability plan says to reuse the future-ideas designs instead of inventing
 | Scoped sports | 7 | R20 | `close-reliability-security` (Done 2026-12-16) |
 | Model usage and claim progress | — | R18 | `close-reliability-security` (Done 2026-12-16) |
 | Stage timing log and `npm run timing` | 8 | R18 records duration, not this report | `close-reliability-security` (Done 2026-12-16 with R18; `runs/timing.jsonl` + `npm run timing` exist) |
-| Decision cache | Later, the decision-cache half | R19 | `reliability-and-decision-quality-plan` |
+| Decision cache | Later, the decision-cache half | R19 | `close-reliability-security` (Done 2026-12-16) |
 | Odds index, then SQLite | Database for the cache, and the SQLite half of Later | — | `future-ideas` |
 | Doctor and book fixtures | 9, 10 | R26 | `close-reliability-security` (Done 2026-12-16; live capture + screenshots remain manual) |
 | Decision provider object, Autojev and ESPN retries, `/health` before a walk | Decision providers | R12 is the shared breaker, not this object | `future-ideas` |
