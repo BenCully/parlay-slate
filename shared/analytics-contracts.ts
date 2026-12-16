@@ -138,6 +138,7 @@ export const AnalyticsTrendSchema = Type.Object({
     idx: Type.Integer({ minimum: 0 }),
     day: Day,
     rollingHit: Type.Number(),
+    ci: nul(Type.Tuple([Type.Number(), Type.Number()])),
     windowN: Type.Integer({ minimum: 0 }),
     cumUnits: Type.Number(),
     warming: Type.Boolean(),
@@ -166,3 +167,7 @@ export const AnalyticsGateSchema = Type.Object({
 export type AnalyticsOverviewDto = Static<typeof AnalyticsOverviewSchema>;
 export type AnalyticsSportDto = Static<typeof AnalyticsSportSchema>;
 export type SliceDto = Static<typeof SliceSchema>;
+export type AnalyticsFiltersDto = Static<typeof AnalyticsFiltersSchema>;
+export type AnalyticsTrendDto = Static<typeof AnalyticsTrendSchema>;
+export type AnalyticsTrendPointDto = AnalyticsTrendDto['points'][number];
+export type AnalyticsBreakdownDto = Static<typeof AnalyticsBreakdownSchema>;

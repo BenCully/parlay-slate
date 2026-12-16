@@ -110,7 +110,7 @@
 .league .tab::before { display: none; content: none; }
 .league .tab[aria-selected='true'] {
   color: var(--text);
-  box-shadow: inset 0 -2px 0 var(--ice);
+  box-shadow: inset 0 -2px 0 var(--sport-accent, var(--ice));
 }
 
 .segment .tab { flex: 1; border-radius: 8px; }
@@ -130,7 +130,7 @@
   left: 0;
   width: var(--w);
   height: var(--h);
-  border: 1px solid var(--glass-edge);
+  border: 1px solid var(--sport-accent, var(--glass-edge));
   border-radius: 10px;
   background: var(--glass-fill);
   box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-edge-top);
@@ -161,11 +161,16 @@
 
 :root[data-motion='reduced'] .sportMarker,
 :root[data-motion='reduced'] .leagueMarker,
-:root[data-motion='reduced'] .segmentMarker {
+:root[data-motion='reduced'] .segmentMarker,
+:root[data-paused='on'] .sportMarker,
+:root[data-paused='on'] .leagueMarker,
+:root[data-paused='on'] .segmentMarker {
   transform: none;
   transition: none;
   left: var(--x);
 }
 
-:root[data-motion='reduced'] .sportMarker { top: var(--y); }
-:root[data-motion='reduced'] .leagueMarker { top: calc(var(--y) + var(--h) - 2px); }
+:root[data-motion='reduced'] .sportMarker,
+:root[data-paused='on'] .sportMarker { top: var(--y); }
+:root[data-motion='reduced'] .leagueMarker,
+:root[data-paused='on'] .leagueMarker { top: calc(var(--y) + var(--h) - 2px); }

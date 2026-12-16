@@ -1,5 +1,6 @@
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { SPORT_ACCENT } from '../features/sport-accent';
 import type { SportId } from '../features/sport-id';
 import { SportEmblem, TicketEmblem } from './SportArt';
 
@@ -31,5 +32,20 @@ describe('SportEmblem', () => {
     const blank = render(<TicketEmblem ticket={null} />);
     expect(blank.container.querySelector('[data-scene-mode="empty"]')).toBeTruthy();
     expect(blank.container.querySelector('canvas')).toBeNull();
+  });
+
+  it('uses the sport accent as the first gradient stop in sport mode', () => {
+    const view = render(<SportEmblem sport="football" mode="sport" />);
+    const firstStop = view.container.querySelector('stop');
+    expect(firstStop?.getAttribute('offset')).toBe('0%');
+    expect(firstStop?.getAttribute('stop-color')).toBe(SPORT_ACCENT.football);
+  });
+
+  it('keeps the mint accent in ticket mode', () => {
+    const view = render(<TicketEmblem ticket={{ legacy: false, legs: [{ number: 1 }, { number: 2 }] }} />);
+    expect(view.container.querySelector('[data-scene-mode="ticket"]')).toBeTruthy();
+    const firstStop = view.container.querySelector('stop');
+    expect(firstStop?.getAttribute('offset')).toBe('0%');
+    expect(firstStop?.getAttribute('stop-color')).toBe('#72e6ba');
   });
 });

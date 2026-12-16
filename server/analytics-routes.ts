@@ -16,6 +16,7 @@ import { ensureFacts } from '../review/analytics/facts.js';
 import { isSportId, labelForSport, type AnalyticsSportId } from '../review/analytics/sports.js';
 import type { ReviewDb } from '../review/db.js';
 import { revisionOf } from '../review/analytics/facts.js';
+import { wilsonInterval } from '../review/metrics.js';
 import {
   breakdownBy,
   calibrationReport,
@@ -164,14 +165,20 @@ export function registerAnalyticsRoutes(
     if (!cached(reply as Reply, request, `trend:${sportId}`, parsed, db)) return;
     const series = trend(db, parsed.filter, sportId);
     return seal(AnalyticsTrendSchema, {
-      points: series.points.map((point) => ({
-        idx: point.idx,
-        day: point.day,
-        rollingHit: point.rollingHit,
-        windowN: point.windowN,
-        cumUnits: point.cumUnits,
-        warming: point.warming,
-      })),
+      points: series.points.map((point) => {
+        const wilson = point.warming || !Number.isFinite(point.rollingHit) || point.windowN <= 0
+          ? null
+          : wilsonInterval(Math.round(point.rollingHit * point.windowN), point.windowN);
+        return {
+          idx: point.idx,
+          day: point.day,
+          rollingHit: point.rollingHit,
+          ci: wilson ? [Math.max(0, wilson.low), Math.min(1, wilson.high)] as [number, number] : null,
+          windowN: point.windowN,
+          cumUnits: point.cumUnits,
+          warming: point.warming,
+        };
+      }),
       downsampled: series.downsampled,
     }, 'analytics-trend');
   });

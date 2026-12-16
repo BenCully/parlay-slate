@@ -59,7 +59,7 @@ export function OutcomeDialog({
   }
 
   return (
-    <DetailDialog open={open} titleId={titleId} title={`Set result for ${team}`} onClose={onClose}>
+    <DetailDialog open={open} titleId={titleId} title={<h2 id={titleId}>Set result for {team}</h2>} onClose={onClose}>
       <div ref={groupRef} role="radiogroup" aria-label="Result" onKeyDown={onKey}>
         {CHOICES.map((choice) => (
           <label key={choice.value} className={styles.field}>

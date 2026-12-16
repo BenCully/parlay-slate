@@ -25,6 +25,7 @@ const claims = {
   exp: Math.floor(Date.now() / 1000) + 600,
   token_use: 'id',
   email: 'ben@example.com',
+  email_verified: true,
   nonce: 'nonce-1',
 };
 
@@ -42,5 +43,8 @@ test('a signed Cognito id token is accepted and a forged one is not', async () =
   assert.equal(await verifyCognitoIdToken(token({ ...claims, aud: 'other' }), expected, keys), null);
   assert.equal(await verifyCognitoIdToken(token({ ...claims, exp: Math.floor(Date.now() / 1000) - 120 }), expected, keys), null);
   assert.equal(await verifyCognitoIdToken(token({ ...claims, email: '' }), expected, keys), null);
+  assert.equal(await verifyCognitoIdToken(token({ ...claims, email_verified: undefined }), expected, keys), null);
+  assert.equal(await verifyCognitoIdToken(token({ ...claims, email_verified: false }), expected, keys), null);
+  assert.equal(await verifyCognitoIdToken(token({ ...claims, email_verified: 'true' }), expected, keys), null);
   assert.equal(await verifyCognitoIdToken(token({ ...claims, iss: 'https://evil.example/pool' }), expected, keys), null);
 });

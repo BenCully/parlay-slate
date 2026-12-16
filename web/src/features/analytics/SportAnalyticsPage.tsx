@@ -1,15 +1,20 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { analyticsCalibration, analyticsSport, analyticsTrend } from '../../app/api';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { analyticsCalibration, analyticsExportUrl, analyticsFilters, analyticsSport, analyticsTrend } from '../../app/api';
 import { Button } from '../../components/Button';
-import { EmptyState } from '../../components/EmptyState';
-import { Retry } from '../../components/Retry';
+import { StateView } from '../../components/StateView';
 import { SegmentedControl } from '../../components/SegmentedControl';
 import { Skeleton } from '../../components/Skeleton';
+import { SportIcon } from '../../components/SportIcon';
+import { TabBar } from '../../components/TabBar';
 import shell from '../../styles/ui.module.css';
+import type { SportId } from '../sport-id';
 import { ResultsSwitch } from '../results/ResultsSwitch';
-import { pct, points, record, tierCell, units, verdictText } from './analytics-format';
+import { sharedSearch } from '../results/search-params';
+import { modelLabel, pct, points, record, tierCell, units, verdictText } from './analytics-format';
+import { CalibrationPlot, LineChart } from './charts';
+import { SPORT_ACCENT } from '../sport-accent';
 import styles from './analytics.module.css';
 
 const SPORTS = [
@@ -22,10 +27,10 @@ const SPORTS = [
 ];
 
 const BUCKETS = [
-  ['heavy_fav', 'Heavy fav'],
-  ['fav', 'Fav'],
+  ['heavy_fav', 'Heavy favorite'],
+  ['fav', 'Favorite'],
   ['even', 'Even'],
-  ['dog', 'Dog'],
+  ['dog', 'Dog (underdog)'],
 ] as const;
 
 const TIER_ORDER = ['ge90', '85to90', '80to85', 'lt80', 'none'];
@@ -37,7 +42,6 @@ const TIER_LABEL: Record<string, string> = {
   none: 'No confidence',
 };
 
-const OVERVIEW_KEYS = ['from', 'to', 'model', 'promptVersion', 'markets', 'scope', 'minSample', 'groupBy', 'zone', 'risk', 'mergePreRisk'];
 const RISK_LABEL: Record<string, string> = {
   conservative: 'Conservative (0\u201334)',
   balanced: 'Balanced (35\u201364)',
@@ -46,11 +50,10 @@ const RISK_LABEL: Record<string, string> = {
 };
 
 function allowedSearch(params: URLSearchParams) {
-  const next = new URLSearchParams();
-  for (const key of OVERVIEW_KEYS) {
-    const value = params.get(key);
-    if (value) next.set(key, value);
-  }
+  const next = sharedSearch(params, ['promptVersion', 'markets', 'scope', 'minSample', 'groupBy', 'zone', 'risk', 'mergePreRisk']);
+  // The analytics API has no `sport` query key here (the sport is in the
+  // path) and 400s on unknown keys, so keep only its allowlist here.
+  next.delete('sport');
   return next.toString();
 }
 
@@ -79,25 +82,38 @@ function gapLine(report: { model: { buckets: { key: string; n: number; gap: numb
 
 export function SportAnalyticsPage() {
   const { sportId = '' } = useParams();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   // league is not an allowed query key and would 400. The breakdown is data.leagues.
   const search = allowedSearch(params);
   const calibrationSearch = `${search ? `${search}&` : ''}sportId=${encodeURIComponent(sportId)}`;
-  const [chart, setChart] = useState('chart');
+  const [chart, setChart] = useState(() => (
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 719px)').matches ? 'table' : 'chart'
+  ));
   const [showAll, setShowAll] = useState(false);
   const known = SPORTS.some((sport) => sport.value === sportId);
+  const filters = useQuery({ queryKey: ['analytics', 'filters'], queryFn: () => analyticsFilters(), enabled: known });
   const sport = useQuery({ queryKey: ['analytics', 'sport', sportId, search], queryFn: () => analyticsSport(sportId, search), enabled: known });
   const trend = useQuery({ queryKey: ['analytics', 'trend', sportId, search], queryFn: () => analyticsTrend(sportId, search), enabled: known });
   const calibration = useQuery({ queryKey: ['analytics', 'calibration', calibrationSearch], queryFn: () => analyticsCalibration(calibrationSearch), enabled: known });
-  if (!known) return <EmptyState title="That sport is not on the slate." />;
+
+  function set(name: string, value: string) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(name, value);
+    else next.delete(name);
+    setParams(next, { replace: true });
+  }
+
+  if (!known) return <StateView kind="empty" title="That sport is not on the slate." />;
   if (sport.isError) {
     return (
-      <EmptyState title="Sport analytics could not be loaded." action={<Retry label="The sport totals did not load." onRetry={() => void sport.refetch()} />} />
+      <StateView kind="error" title="Sport analytics could not be loaded." action={<Button variant="ghost" onClick={() => void sport.refetch()}>Try again</Button>} />
     );
   }
   if (sport.isPending || !sport.data) return <Skeleton variant="list" label="Loading sport analytics." />;
   const data = sport.data;
   const label = SPORTS.find((item) => item.value === sportId)?.label ?? sportId;
+  const accent = SPORT_ACCENT[sportId as SportId];
   const tiers: string[] = [];
   for (const tier of TIER_ORDER) {
     if (data.tierBucketGrid.some((row) => row.tier === tier)) tiers.push(tier);
@@ -107,38 +123,79 @@ export function SportAnalyticsPage() {
   }
   const promptNote = modelPromptNote(data.modelPromptGrid);
   const calibrationReport = calibration.data;
+  const modelOptions = filters.data?.models?.length ? filters.data.models : ['jev', 'tail-jev'];
+  const currentModel = params.get('model') ?? '';
+  const modelSelectValues = currentModel && !modelOptions.includes(currentModel) ? [...modelOptions, currentModel] : modelOptions;
+  const promptOptions = filters.data?.promptVersions ?? [];
+  const currentPrompt = params.get('promptVersion') ?? '';
+  const promptSelectValues = currentPrompt && !promptOptions.includes(currentPrompt) ? [currentPrompt, ...promptOptions] : promptOptions;
+  const exportParams = new URLSearchParams(search);
+  exportParams.set('sportId', sportId);
+  const exportHref = analyticsExportUrl(exportParams.toString());
+  const trendPoints = trend.data?.points ?? [];
+
   return (
     <section className={styles.page}>
       <ResultsSwitch />
-      <h1 className={shell.pageTitle}>{label}</h1>
-      <nav aria-label="Sports">
-        {SPORTS.map((sport) => (
-          <Link key={sport.value} to={`/analytics/${sport.value}?${search}`} aria-current={sport.value === sportId ? 'page' : undefined}>{sport.label}</Link>
-        ))}
-      </nav>
+      <div className={styles.titleRow}>
+        <h1 className={shell.pageTitle}>{label}</h1>
+        <a className={styles.exportLink} href={exportHref} download>Export CSV</a>
+      </div>
+      <TabBar
+        label="Sports"
+        variant="sport"
+        value={sportId}
+        options={SPORTS.map((item) => ({ ...item, accent: SPORT_ACCENT[item.value as SportId] }))}
+        onChange={(value) => navigate(`/analytics/${value}?${search}`)}
+        renderLabel={(option) => (
+          <>
+            <SportIcon sport={option.value as SportId} style={{ color: option.accent ?? SPORT_ACCENT[option.value as SportId] }} />
+            <span>{option.label}</span>
+          </>
+        )}
+      />
+      <div className={styles.bar} data-pane="" data-sticky="">
+        <label className={styles.field}>From <input aria-label="From" type="date" min={filters.data?.minDay ?? undefined} max={filters.data?.maxDay ?? undefined} value={params.get('from') ?? ''} onChange={(event) => set('from', event.target.value)} /></label>
+        <label className={styles.field}>To <input aria-label="To" type="date" min={filters.data?.minDay ?? undefined} max={filters.data?.maxDay ?? undefined} value={params.get('to') ?? ''} onChange={(event) => set('to', event.target.value)} /></label>
+        <label className={styles.field}>Model
+          <select aria-label="Model" value={currentModel} onChange={(event) => set('model', event.target.value)}>
+            <option value="">All</option>
+            {modelSelectValues.map((model) => <option key={model} value={model}>{modelLabel(model)}</option>)}
+          </select>
+        </label>
+        <label className={styles.field}>Prompt version
+          <select aria-label="Prompt version" value={currentPrompt} onChange={(event) => set('promptVersion', event.target.value)}>
+            <option value="">All</option>
+            {promptSelectValues.map((version) => <option key={version} value={version}>{version}</option>)}
+          </select>
+        </label>
+        <label className={styles.field}>Scope
+          <select aria-label="Scope" value={params.get('scope') ?? 'picks'} onChange={(event) => set('scope', event.target.value)}>
+            <option value="picks">Picks only</option>
+            <option value="picks_leans">Picks + leans</option>
+            <option value="all">All actions, including passes</option>
+          </select>
+        </label>
+      </div>
       <div className={styles.kpis}>
-        <article className={styles.tile}><h2>Record</h2><p>{record(data.summary)} · {pct(data.summary.hit)}</p></article>
-        <article className={styles.tile}><h2>Beat the market</h2><p>{points(data.summary.delta)} · {verdictText(data.summary.verdict)}</p></article>
-        <article className={styles.tile}><h2>Units</h2><p>{units(data.summary.netUnits)}</p></article>
-        <article className={styles.tile}><h2>Brier</h2><p>{data.summary.brierModel == null ? '—' : data.summary.brierModel.toFixed(3)} vs market {data.summary.brierMarket == null ? '—' : data.summary.brierMarket.toFixed(3)}</p><p>Verify confidence is not a win probability.</p></article>
+        <article className={styles.tile} data-pane="">
+          <h2>Record</h2>
+          <p>{record(data.summary)} · {pct(data.summary.hit)}</p>
+          {data.summary.lowSample ? <p className={styles.smallNote}>Small sample (n = {data.summary.n})</p> : null}
+        </article>
+        <article className={styles.tile} data-pane=""><h2>Beat the market</h2><p>{points(data.summary.delta)} · {verdictText(data.summary.verdict)}</p></article>
+        <article className={styles.tile} data-pane=""><h2>Units</h2><p>{units(data.summary.netUnits)}</p></article>
+        <article className={styles.tile} data-pane=""><h2>Brier</h2><p>{data.summary.brierModel == null ? '—' : data.summary.brierModel.toFixed(3)} vs market {data.summary.brierMarket == null ? '—' : data.summary.brierMarket.toFixed(3)} (lower is better)</p><p>Verify confidence is not a win probability.</p></article>
       </div>
       <section aria-labelledby="trend-title">
         <h2 id="trend-title">Rolling 20-pick hit ratio</h2>
         <SegmentedControl label="Trend view" value={chart} options={[{ value: 'chart', label: 'Chart' }, { value: 'table', label: 'Table' }]} onChange={setChart} />
-        {chart === 'chart' ? (
+        {trend.isError ? (
+          <StateView kind="error" heading="p" title="Trend could not be loaded." action={<Button variant="ghost" onClick={() => void trend.refetch()}>Try again</Button>} />
+        ) : chart === 'chart' ? (
           <figure>
-            <svg className={styles.chart} viewBox="0 0 240 80" role="img" aria-labelledby="trend-caption" focusable="false">
-              <title id="trend-caption">Rolling hit ratio, from 0% to 100%</title>
-              <text x="0" y="14" fontSize="8">100%</text>
-              <text x="0" y="44" fontSize="8">50%</text>
-              <text x="0" y="74" fontSize="8">0%</text>
-              <polyline fill="none" stroke="currentColor" strokeWidth="2" points={(trend.data?.points ?? []).map((point, index, all) => {
-                const x = 28 + (all.length <= 1 ? 0 : (index / (all.length - 1)) * 208);
-                const y = 70 - point.rollingHit * 60;
-                return `${x},${y}`;
-              }).join(' ')} />
-            </svg>
-            <figcaption>{trend.data?.points.at(-1) ? `Last window ${pct(trend.data.points.at(-1)?.rollingHit ?? null)}` : 'No graded picks yet.'}</figcaption>
+            <LineChart points={trendPoints} accent={accent} />
+            <figcaption>{trendPoints.at(-1) ? `Last window ${pct(trendPoints.at(-1)?.rollingHit ?? null)}` : 'No graded picks yet.'}</figcaption>
           </figure>
         ) : (
           <>
@@ -146,22 +203,24 @@ export function SportAnalyticsPage() {
           <table className={styles.table}>
             <thead><tr><th>Day</th><th>Pick</th><th>Rolling hit</th><th>Window</th><th>Units</th></tr></thead>
             <tbody>
-              {(showAll ? (trend.data?.points ?? []) : (trend.data?.points ?? []).slice(-20)).map((point) => (
+              {(showAll ? trendPoints : trendPoints.slice(-20)).map((point) => (
                 <tr key={point.idx}><td>{point.day}</td><td>{point.idx}</td><td>{pct(point.rollingHit)}</td><td>{point.windowN}</td><td>{units(point.cumUnits)}</td></tr>
               ))}
             </tbody>
           </table>
           </div>
-          {(trend.data?.points.length ?? 0) > 20 ? <Button variant="ghost" onClick={() => setShowAll((value) => !value)}>{showAll ? 'Show latest' : 'Show all'}</Button> : null}
+          {trendPoints.length > 20 ? <Button variant="ghost" onClick={() => setShowAll((value) => !value)}>{showAll ? 'Show latest' : 'Show all'}</Button> : null}
           </>
         )}
       </section>
       <section aria-labelledby="market-title">
         <h2 id="market-title">Markets</h2>
-        <table className={styles.table}>
-          <thead><tr><th>Market</th><th>W-L-P</th><th>Hit</th><th>Units</th></tr></thead>
-          <tbody>{data.markets.map((row) => <tr key={row.key}><td>{row.label}</td><td>{record(row)}</td><td>{pct(row.hit)}</td><td>{units(row.netUnits)}</td></tr>)}</tbody>
-        </table>
+        <div className={styles.scroll}>
+          <table className={styles.table}>
+            <thead><tr><th>Market</th><th>Wins–losses–pushes</th><th>Hit</th><th>Units</th></tr></thead>
+            <tbody>{data.markets.map((row) => <tr key={row.key}><td>{row.label}</td><td>{record(row)}</td><td>{pct(row.hit)}</td><td>{units(row.netUnits)}</td></tr>)}</tbody>
+          </table>
+        </div>
       </section>
       {data.riskTiers.length ? (
         <section aria-labelledby="risk-title">
@@ -180,7 +239,7 @@ export function SportAnalyticsPage() {
       ) : null}
       {tiers.length ? (
         <section aria-labelledby="tier-title">
-          <h2 id="tier-title">Tier by price</h2>
+          <h2 id="tier-title">By verify confidence</h2>
           <div className={styles.scroll}>
             <table className={styles.table}>
               <thead>
@@ -224,7 +283,7 @@ export function SportAnalyticsPage() {
           <h2 id="league-title">Leagues</h2>
           <div className={styles.scroll}>
             <table className={styles.table}>
-              <thead><tr><th>League</th><th>W-L-P</th><th>Hit</th><th>Units</th></tr></thead>
+              <thead><tr><th>League</th><th>Wins–losses–pushes</th><th>Hit</th><th>Units</th></tr></thead>
               <tbody>
                 {data.leagues.map((row) => (
                   <tr key={row.key}><td>{row.label}</td><td>{record(row)}</td><td>{pct(row.hit)}</td><td>{units(row.netUnits)}</td></tr>
@@ -238,12 +297,13 @@ export function SportAnalyticsPage() {
         <h2 id="calibration-title">Calibration</h2>
         {calibrationReport ? (
           <figure>
+            <CalibrationPlot model={calibrationReport.model.buckets} market={calibrationReport.market.buckets} accent={accent} />
             <div className={styles.scroll}>
               <table className={styles.table}>
                 <caption>Model buckets</caption>
-                <thead><tr><th>Bucket</th><th>n</th><th>Mean p</th><th>Hit rate</th></tr></thead>
+                <thead><tr><th>Bucket</th><th>Picks (n)</th><th>Mean predicted probability</th><th>Hit rate</th></tr></thead>
                 <tbody>
-                  {calibrationReport.model.buckets.map((bucket) => (
+                  {calibrationReport.model.buckets.filter((bucket) => bucket.n > 0).map((bucket) => (
                     <tr key={`model-${bucket.key}`}><td>{bucket.key}</td><td>{bucket.n}</td><td>{pct(bucket.meanP)}</td><td>{pct(bucket.hitRate)}</td></tr>
                   ))}
                 </tbody>
@@ -252,9 +312,9 @@ export function SportAnalyticsPage() {
             <div className={styles.scroll}>
               <table className={styles.table}>
                 <caption>Market buckets</caption>
-                <thead><tr><th>Bucket</th><th>n</th><th>Mean p</th><th>Hit rate</th></tr></thead>
+                <thead><tr><th>Bucket</th><th>Picks (n)</th><th>Mean predicted probability</th><th>Hit rate</th></tr></thead>
                 <tbody>
-                  {calibrationReport.market.buckets.map((bucket) => (
+                  {calibrationReport.market.buckets.filter((bucket) => bucket.n > 0).map((bucket) => (
                     <tr key={`market-${bucket.key}`}><td>{bucket.key}</td><td>{bucket.n}</td><td>{pct(bucket.meanP)}</td><td>{pct(bucket.hitRate)}</td></tr>
                   ))}
                 </tbody>
@@ -262,7 +322,7 @@ export function SportAnalyticsPage() {
             </div>
             <figcaption>{gapLine(calibrationReport)}</figcaption>
           </figure>
-        ) : <p>{calibration.isPending ? 'Loading calibration.' : 'Calibration could not be loaded.'}</p>}
+        ) : calibration.isPending ? <p>Loading calibration.</p> : calibration.isError ? <StateView kind="error" heading="p" title="Calibration could not be loaded." action={<Button variant="ghost" onClick={() => void calibration.refetch()}>Try again</Button>} /> : <p>Calibration could not be loaded.</p>}
       </section>
       <section aria-labelledby="tags-title">
         <h2 id="tags-title">Failure tags</h2>

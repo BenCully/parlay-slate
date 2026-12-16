@@ -297,11 +297,25 @@ function buildClient(base: string, style: EvidenceStyle) {
         // A failed report is unavailable, not clean (R02).
         return { state: 'unavailable', reason, map: new Map<string, Injury[]>() };
       }
+      // A non-array report is a shape change, not a clean bill of health:
+      // it reads as unavailable like a failed read, never as empty (E12).
+      const groups = body?.injuries;
+      if (!Array.isArray(groups)) {
+        const reason = 'ESPN /injuries returned a malformed report: injuries is not an array';
+        console.error(reason);
+        return { state: 'unavailable' as const, reason, map: new Map<string, Injury[]>() };
+      }
       const map = new Map<string, Injury[]>();
-      for (const group of body.injuries ?? []) {
+      for (const group of groups) {
+        const rawList = group?.injuries;
+        if (rawList != null && !Array.isArray(rawList)) {
+          const reason = 'ESPN /injuries returned a malformed report: a team injuries list is not an array';
+          console.error(reason);
+          return { state: 'unavailable' as const, reason, map: new Map<string, Injury[]>() };
+        }
         const list: Injury[] = [];
-        for (const raw of group.injuries ?? []) {
-          const status = String(raw.status ?? '');
+        for (const raw of rawList ?? []) {
+          const status = String(raw?.status ?? '');
           if (!status || status === 'Active') continue;
           if (status === 'Out' && isScratch(raw)) continue;
           list.push({
@@ -312,7 +326,7 @@ function buildClient(base: string, style: EvidenceStyle) {
           });
         }
         list.sort((a, b) => injuryRank(a) - injuryRank(b));
-        const label = String(group.displayName ?? '');
+        const label = String(group?.displayName ?? '');
         map.set(style.match === 'football' ? norm(label) : canon(label), list);
       }
       return { state: 'ok' as const, reason: null, map };

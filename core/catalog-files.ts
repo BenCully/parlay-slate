@@ -5,8 +5,18 @@ import type { SavedSlate } from '../shared/saved-slate.js';
 
 const MAX_BYTES = 20 * 1024 * 1024;
 
+const realRootCache = new Map<string, string>();
+
+async function realRoot(root: string) {
+  const cached = realRootCache.get(root);
+  if (cached != null) return cached;
+  const resolved = await realpath(root);
+  realRootCache.set(root, resolved);
+  return resolved;
+}
+
 export async function contained(root: string, relativePath: string) {
-  const rootReal = await realpath(root);
+  const rootReal = await realRoot(root);
   const abs = resolve(rootReal, relativePath);
   const rel = relative(rootReal, abs);
   if (rel.startsWith('..') || rel.startsWith(sep) || rel.includes(`..${sep}`)) return null;

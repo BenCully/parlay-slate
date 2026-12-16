@@ -228,13 +228,18 @@ export function compareSlates(left: SlateDto, right: SlateDto, labels: { left: s
   else if (!comparable) reason = 'No rows were comparable, so agreement is not shown.';
   else rate = agreed / comparable;
 
-  const rows = joined.map((row) => ({
-    key: row.key,
-    state: row.state,
-    note: row.note,
-    left: row.left ? sideOf(row.left.row, row.left.sport, row.left.league) : null,
-    right: row.right ? sideOf(row.right.row, row.right.sport, row.right.league) : null,
-  }));
+  const rows = joined.map((row) => {
+    const leftRow = row.left?.row;
+    const rightRow = row.right?.row;
+    return {
+      key: row.key,
+      state: row.state,
+      note: row.note,
+      agreed: row.state === 'comparable' && !row.sideFlip && leftRow != null && rightRow != null && !leftRow.legacy && !rightRow.legacy && leftRow.action === rightRow.action,
+      left: row.left ? sideOf(row.left.row, row.left.sport, row.left.league) : null,
+      right: row.right ? sideOf(row.right.row, row.right.sport, row.right.league) : null,
+    };
+  });
 
   return {
     left: {

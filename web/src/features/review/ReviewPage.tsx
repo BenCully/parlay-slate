@@ -1,24 +1,24 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ApiError, fetchPendingOutcomes, importReview, reviewLessons, reviewPlaybook, reviewRuns, validateReviewLesson } from '../../app/api';
+import { ApiError, fetchPendingOutcomes, importReview, patchReviewLesson, reviewLessons, reviewPlaybook, reviewRuns, validateReviewLesson } from '../../app/api';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { Skeleton } from '../../components/Skeleton';
+import { StateView } from '../../components/StateView';
 import { TabBar } from '../../components/TabBar';
 import shell from '../../styles/ui.module.css';
 import { ResultsSwitch } from '../results/ResultsSwitch';
-import { LessonCard } from './LessonCard';
+import { sharedSearch } from '../results/search-params';
+import { LessonCard, type LessonPatch } from './LessonCard';
+import { WhatIfExplorer } from './WhatIfExplorer';
 import { ReviewRunFilters } from './ReviewRunFilters';
 import { recordTone, ResultPill } from './ResultPill';
 import styles from './review.module.css';
 
 function apiSearch(params: URLSearchParams) {
-  const next = new URLSearchParams();
-  for (const key of ['grade', 'sport', 'model', 'from', 'to', 'tag']) {
-    const value = params.get(key);
-    if (value && value !== 'all') next.set(key, value);
-  }
+  const next = sharedSearch(params, ['grade', 'tag']);
+  if (next.get('grade') === 'all') next.delete('grade');
   return next.toString();
 }
 
@@ -96,6 +96,14 @@ export function ReviewPage() {
     },
     onError: (error) => setActionNote(error instanceof ApiError ? error.message : 'Not saved'),
   });
+  const patchLesson = useMutation({
+    mutationFn: (body: { id: string; patch: LessonPatch }) => patchReviewLesson(body.id, body.patch),
+    onSuccess: async () => {
+      setActionNote('Lesson saved.');
+      await client.invalidateQueries({ queryKey: ['review', 'lessons'] });
+    },
+    onError: (error) => setActionNote(error instanceof ApiError ? error.message : 'Not saved'),
+  });
 
   async function exportPlaybook() {
     setExportNote('');
@@ -121,6 +129,7 @@ export function ReviewPage() {
       <ResultsSwitch />
       <h1 className={shell.pageTitle}>Review</h1>
       <p className={styles.help}>Grade past runs against real results. Grading reads ESPN only; it never calls a book or a model.</p>
+      <p className={styles.help}>Shadow = gradeable legs that were not takes (leans, passes, dropped), graded as if bet.</p>
       <TabBar
         label="Review views"
         variant="segment"
@@ -142,14 +151,19 @@ export function ReviewPage() {
           </div>
           {actionNote ? <p role="status">{actionNote}</p> : null}
           {runs.isPending ? <Skeleton variant="list" label="Loading review runs." /> : null}
-          {runs.isError ? <EmptyState title={reviewError(runs.error)}><p>Start the server once to create the database, or try again.</p></EmptyState> : null}
+          {runs.isError ? <StateView kind="error" title={reviewError(runs.error)} body={<p>Start the server once to create the database, or try again.</p>} action={<Button variant="ghost" onClick={() => void runs.refetch()}>Try again</Button>} /> : null}
           {runs.data && !rows.length ? <EmptyState title="No runs imported yet."><p>Run npm run review -- import or press Rescan.</p><Button variant="ghost" onClick={() => rescan.mutate()}>Rescan</Button></EmptyState> : null}
           <div className={styles.stack}>
             {rows.map((run) => (
-              <article key={run.runId} className={styles.card}>
-                <h3>{run.slateDay ?? 'Saved run'} · {run.model ?? 'Model not recorded'}</h3>
-                <p>{gradeLabel(run.gradeState)} · Risk {run.riskLevel ?? 'Pre-risk'} · <ResultPill result={recordTone(run.wins, run.losses)} /> Picks {run.wins}-{run.losses} · Shadow {run.shadowWins}-{run.shadowLosses}</p>
-                <p>{run.netUnits >= 0 ? '+' : ''}{run.netUnits.toFixed(1)}u · parlays {run.parlayWins}-{run.parlayLosses}</p>
+              <article key={run.runId} data-pane="" className={styles.catalogRow}>
+                <span>{run.slateDay ?? 'Saved run'} · {run.model ?? 'Model not recorded'}</span>
+                <span>{gradeLabel(run.gradeState)} <ResultPill result={recordTone(run.wins, run.losses)} /></span>
+                <span>Risk {run.riskLevel ?? 'Pre-risk'}</span>
+                <span>Picks {run.wins}-{run.losses}</span>
+                <span>Shadow {run.shadowWins}-{run.shadowLosses}</span>
+                {run.pending > 0 ? <span>{run.pending} pending</span> : null}
+                <span>{run.netUnits >= 0 ? '+' : ''}{run.netUnits.toFixed(1)}u</span>
+                <span>parlays {run.parlayWins}-{run.parlayLosses}</span>
                 <Link to={`/review/runs/${run.runId}`}>Open review</Link>
               </article>
             ))}
@@ -159,13 +173,16 @@ export function ReviewPage() {
       ) : (
         <section aria-labelledby="playbook-title">
           <h2 id="playbook-title" className={shell.sectionTitle}>Playbook</h2>
+          {actionNote ? <p role="status">{actionNote}</p> : null}
           {lessons.isPending ? <Skeleton variant="list" label="Loading lessons." /> : null}
+          {lessons.isError ? <StateView kind="error" heading="p" title="Lessons could not be loaded." action={<Button variant="ghost" onClick={() => void lessons.refetch()}>Try again</Button>} /> : null}
           <div className={styles.columns}>
             {(lessons.data?.lessons ?? []).map((lesson) => (
-              <LessonCard key={lesson.lessonId} lesson={lesson} onValidate={(id, holdoutDate) => validate.mutate({ id, holdoutDate })} />
+              <LessonCard key={lesson.lessonId} lesson={lesson} onValidate={(id, holdoutDate) => validate.mutate({ id, holdoutDate })} onPatch={(id, patch) => patchLesson.mutate({ id, patch })} patchBusy={patchLesson.isPending} />
             ))}
           </div>
           {lessons.data && !lessons.data.lessons.length ? <EmptyState title="No lessons yet."><p>Track a tag from a run review.</p></EmptyState> : null}
+          <WhatIfExplorer />
           <Button variant="ghost" onClick={() => { void exportPlaybook(); }}>Export playbook</Button>
           {exportNote ? <p>{exportNote}</p> : null}
         </section>

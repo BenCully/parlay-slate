@@ -1,11 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CapabilitiesDto } from '../../../shared/contracts.js';
 import { MotionProvider } from '../motion/preferences';
-import { AppShell, pageTitle } from './AppShell';
+import { AppShell, isBootGated, pageTitle } from './AppShell';
 
 const api = vi.hoisted(() => ({
   bootstrap: vi.fn(),
@@ -102,6 +102,34 @@ describe('Busy banner', () => {
     renderShell('/runs/run_abcdef0123456789abcdef0123456789');
     await waitFor(() => expect(runEvents.useRunEvents).toHaveBeenLastCalledWith('run_abcdef0123456789abcdef0123456789', false));
     expect(screen.queryByRole('status')).toBeNull();
+  });
+});
+
+describe('Disconnected banner suppression', () => {
+  it('classifies only the boot-gated routes', () => {
+    expect(isBootGated('/')).toBe(true);
+    expect(isBootGated('/settings')).toBe(true);
+    expect(isBootGated('/runs/new')).toBe(true);
+    expect(isBootGated('/runs/run_abcdef0123456789abcdef0123456789')).toBe(true);
+    expect(isBootGated('/runs')).toBe(false);
+    expect(isBootGated('/compare')).toBe(false);
+    expect(isBootGated('/analytics')).toBe(false);
+  });
+
+  it('keeps the banner on a non-gated route when bootstrap fails', async () => {
+    api.bootstrap.mockRejectedValue(new Error('down'));
+    renderShell('/compare');
+    expect(await screen.findByText('The API is disconnected. Start it with npm run dev:web or npm run web.')).toBeTruthy();
+  });
+
+  it('suppresses the banner on a boot-gated route when bootstrap fails', async () => {
+    api.bootstrap.mockRejectedValue(new Error('down'));
+    renderShell('/');
+    await act(async () => undefined);
+    await waitFor(() => expect(api.bootstrap).toHaveBeenCalled());
+    await act(async () => undefined);
+    expect(screen.queryByText('The API is disconnected. Start it with npm run dev:web or npm run web.')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
 

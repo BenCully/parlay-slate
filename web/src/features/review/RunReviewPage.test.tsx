@@ -9,10 +9,12 @@ import { RunReviewPage } from './RunReviewPage';
 
 const reviewRun = vi.hoisted(() => vi.fn());
 const saveRunNotes = vi.hoisted(() => vi.fn(async () => ({ notes: '', updatedAt: '2026-12-13T00:00:00Z' })));
+const generateCritique = vi.hoisted(() => vi.fn());
+const patchPostmortem = vi.hoisted(() => vi.fn());
 
 vi.mock('../../app/api', async () => {
   const actual = await vi.importActual<typeof import('../../app/api')>('../../app/api');
-  return { ...actual, reviewRun, saveRunNotes };
+  return { ...actual, reviewRun, saveRunNotes, generateCritique, patchPostmortem };
 });
 
 function run(id: string, notes: string) {
@@ -29,6 +31,120 @@ function run(id: string, notes: string) {
     critiques: [],
     notes,
     notesUpdatedAt: null,
+  };
+}
+
+function leg(overrides: Record<string, unknown> = {}) {
+  return {
+    legId: 'leg_aaaaaaaaaaaaaaaaaaaaaaaa',
+    decisionId: 'd1',
+    sport: 'Football',
+    league: 'NFL',
+    market: 'moneyline',
+    marketKey: null,
+    selection: 'Coastal Ravens',
+    team: 'Coastal Ravens',
+    opponent: 'Harbor Kings',
+    player: null,
+    line: null,
+    book: 'FanDuel',
+    americanPrice: -150,
+    impliedProb: 0.52,
+    fairProb: 0.54,
+    verdict: 'supported',
+    confidence: 0.9,
+    action: 'take',
+    slip: 'Take Coastal Ravens',
+    comment: '',
+    eligibility: '',
+    warning: null,
+    relevance: 0.9,
+    kickoff: '2026-12-01T18:00:00Z',
+    gradeable: true,
+    result: 'loss',
+    actualValue: 12,
+    actualText: null,
+    source: 'auto_api',
+    autoResult: 'loss',
+    overrideNote: null,
+    tags: ['high_vig_market'],
+    espnEventId: '401000001',
+    ...overrides,
+  };
+}
+
+function richRun(id: string, notes: string) {
+  const base = run(id, notes);
+  return {
+    ...base,
+    run: {
+      ...base.run,
+      wins: 1,
+      losses: 1,
+      pending: 1,
+      gates: { favoriteMin: 0.65, rerankMin: 0.65, topK: 6, verifyMin: 0.85 },
+    },
+    legs: [
+      leg({ player: 'Jayden Star', line: 10.5, result: 'win', tags: ['high_vig_market', 'stale_price'] }),
+      leg({
+        legId: 'leg_bbbbbbbbbbbbbbbbbbbbbbbb',
+        team: 'Harbor Kings',
+        selection: 'Harbor Kings',
+        market: 'spread',
+        americanPrice: 110,
+        line: null,
+        fairProb: null,
+        impliedProb: 0.61,
+        tags: [],
+        result: 'pending',
+        actualValue: null,
+        actualText: 'Final score 12-3',
+        espnEventId: null,
+      }),
+    ],
+    parlays: [
+      {
+        parlayId: 'par_aaaaaaaaaaaaaaaaaaaaaaaa',
+        sport: 'Football',
+        league: 'NFL',
+        legCount: 2,
+        result: 'loss',
+        legsWon: 1,
+        legsLost: 1,
+        legsPushed: 0,
+        legsVoid: 0,
+        legsPending: 0,
+        effectiveLegCount: 2,
+        netUnits: -1,
+        nearMiss: true,
+        settledAmerican: null,
+        combinedAmerican: 250,
+        settledDecimal: null,
+        bustingLegId: 'leg_aaaaaaaaaaaaaaaaaaaaaaaa',
+        comment: '',
+        legs: [
+          { legId: 'leg_aaaaaaaaaaaaaaaaaaaaaaaa', team: 'Coastal Ravens', americanPrice: -150, result: 'win' },
+          { legId: 'leg_bbbbbbbbbbbbbbbbbbbbbbbb', team: 'Harbor Kings', americanPrice: 110, result: 'loss' },
+        ],
+      },
+    ],
+    critiques: [
+      {
+        postmortemId: 'pm_aaaaaaaaaaaaaaaa',
+        runId: id,
+        version: 1,
+        provider: 'template',
+        promptVersion: '1',
+        invalid: false,
+        humanNotes: null,
+        humanRating: null,
+        inputTokens: null,
+        outputTokens: null,
+        createdAt: '2026-12-01T00:00:00Z',
+        updatedAt: '2026-12-01T00:00:00Z',
+        critique: null,
+      },
+    ],
   };
 }
 
@@ -58,6 +174,8 @@ afterEach(() => {
   cleanup();
   reviewRun.mockReset();
   saveRunNotes.mockClear();
+  generateCritique.mockReset();
+  patchPostmortem.mockReset();
 });
 
 describe('Run notes', () => {
@@ -101,5 +219,92 @@ describe('Run notes', () => {
     cleanup();
     renderAt(`/review/runs/${id}`);
     expect(await screen.findByText(/Risk 25/)).toBeTruthy();
+  });
+
+  it('saves from the Save note button once, and blur after save does not save again', async () => {
+    const user = userEvent.setup();
+    const id = 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    reviewRun.mockResolvedValue(run(id, 'Keep this'));
+    renderAt(`/review/runs/${id}`);
+    const box = await screen.findByDisplayValue('Keep this');
+    const saveButton = screen.getByRole('button', { name: 'Save note' });
+    expect((saveButton as HTMLButtonElement).disabled).toBe(true);
+    await user.clear(box);
+    expect((saveButton as HTMLButtonElement).disabled).toBe(false);
+    await user.click(saveButton);
+    expect(await screen.findByText('Saved')).toBeTruthy();
+    expect(saveRunNotes).toHaveBeenCalledTimes(1);
+    expect(saveRunNotes).toHaveBeenCalledWith(id, '');
+    box.focus();
+    box.blur();
+    expect(saveRunNotes).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Leg and parlay detail', () => {
+  it('renders leg columns, gates from the run, the shadow gloss, busting highlight, and the parlay story', async () => {
+    const user = userEvent.setup();
+    const id = 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    reviewRun.mockResolvedValue(richRun(id, 'Keep this'));
+    renderAt(`/review/runs/${id}`);
+    expect(await screen.findByText('Favorite ≥ 65% · Rerank ≥ 0.65, top 6 · Verify ≥ 0.85 · Pre-risk')).toBeTruthy();
+    expect(screen.getByText('Shadow = gradeable legs that were not takes (leans, passes, dropped), graded as if bet.')).toBeTruthy();
+    expect(screen.getByText('Jayden Star')).toBeTruthy();
+    expect(screen.getByText('Coastal Ravens')).toBeTruthy();
+    expect(screen.getByText('10.5')).toBeTruthy();
+    expect(screen.getByText('Fair 54% · Implied 52%')).toBeTruthy();
+    expect(screen.getByText('Implied 61%')).toBeTruthy();
+    expect(screen.getByText('Actual 12 vs 10.5')).toBeTruthy();
+    expect(screen.getByText('Final score 12-3')).toBeTruthy();
+    expect(screen.getByText('High vig')).toBeTruthy();
+    expect(screen.getByText('Stale price')).toBeTruthy();
+    expect(screen.getByText('Busting leg')).toBeTruthy();
+    const row = screen.getByText('Jayden Star').closest('tr');
+    expect(row?.className).toContain('busting');
+    expect(screen.getAllByRole('button', { name: 'Match to ESPN event' })).toHaveLength(1);
+    await user.click(screen.getByRole('tab', { name: 'Parlays' }));
+    expect(screen.getByText(/\+250/)).toBeTruthy();
+    expect(screen.getByText(/Near miss/)).toBeTruthy();
+    expect(screen.getByText('Legs 1W · 1L · 0P · 0V')).toBeTruthy();
+    expect(screen.getByText('Busting leg: Coastal Ravens')).toBeTruthy();
+  });
+});
+
+describe('Postmortem actions', () => {
+  it('disables Jev while a critique is pending', async () => {
+    const user = userEvent.setup();
+    const id = 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    reviewRun.mockResolvedValue(richRun(id, ''));
+    generateCritique.mockImplementationOnce(() => new Promise(() => undefined));
+    renderAt(`/review/runs/${id}`);
+    await user.click(await screen.findByRole('button', { name: 'Jev · Uses tokens' }));
+    const jev = screen.getByRole('button', { name: 'Jev · Uses tokens' });
+    expect((jev as HTMLButtonElement).disabled).toBe(true);
+    expect(jev.getAttribute('aria-busy')).toBe('true');
+  });
+
+  it('reports the provider that finished', async () => {
+    const user = userEvent.setup();
+    const id = 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    reviewRun.mockResolvedValue(richRun(id, ''));
+    generateCritique.mockResolvedValue({});
+    renderAt(`/review/runs/${id}`);
+    await user.click(await screen.findByRole('button', { name: 'Jev · Uses tokens' }));
+    expect(await screen.findByText('Jev critique is ready.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Tail-Jev · Uses tokens' }));
+    expect(await screen.findByText('Tail-Jev critique is ready.')).toBeTruthy();
+  });
+
+  it('patches the postmortem rating and notes', async () => {
+    const user = userEvent.setup();
+    const id = 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    reviewRun.mockResolvedValue(richRun(id, ''));
+    patchPostmortem.mockResolvedValue({});
+    renderAt(`/review/runs/${id}`);
+    await user.selectOptions(await screen.findByLabelText('Rating'), '4');
+    await user.type(screen.getByLabelText('Review notes'), 'Checked the numbers.');
+    await user.click(screen.getByRole('button', { name: 'Save review' }));
+    expect(await screen.findByText('Review saved.')).toBeTruthy();
+    expect(patchPostmortem).toHaveBeenCalledWith('pm_aaaaaaaaaaaaaaaa', { humanNotes: 'Checked the numbers.', humanRating: 4 });
   });
 });

@@ -336,7 +336,7 @@ export async function rerank(input: {
       });
       scored.push({ ...item, relevance: yesProbability(result) });
       providerModel = result.providerModel ?? providerModel;
-      usage = result.usage ?? usage;
+      usage = addUsage(usage, result.usage);
       executionMs += Date.now() - started;
       noteDecisionSuccess();
     } catch (error) {
@@ -568,6 +568,15 @@ function errorMessage(payload: unknown) {
   if (body.error && typeof body.error === 'object' && typeof body.error.message === 'string') return body.error.message;
   if (typeof body.message === 'string') return body.message;
   return undefined;
+}
+
+function addUsage(total: DecisionUsage | null, next: DecisionUsage | null | undefined): DecisionUsage | null {
+  if (!next) return total;
+  const sum = (a: number | null, b: number | null): number | null => (a == null && b == null ? null : (a ?? 0) + (b ?? 0));
+  return {
+    inputTokens: sum(total?.inputTokens ?? null, next.inputTokens),
+    outputTokens: sum(total?.outputTokens ?? null, next.outputTokens),
+  };
 }
 
 function usageOf(raw: unknown): DecisionUsage | null {

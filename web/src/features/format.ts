@@ -71,6 +71,11 @@ export function missingPropLine(row: RowDto) {
   return fromId?.[1] ?? null;
 }
 
+/** A placeholder prop row: the book posted no priced line for that market. */
+export function isPlaceholderProp(row: RowDto) {
+  return missingPropLine(row) !== null;
+}
+
 /** Labels that are not the market key with its prefix removed. */
 const PROP_LABEL: Record<string, string> = {
   player_goal_scorer_anytime: 'anytime goal',
@@ -80,13 +85,52 @@ const PROP_LABEL: Record<string, string> = {
   batter_stolen_bases: 'steals',
 };
 
-/** Short prop name from a priced prop row id, such as `rebounds`. A missing line keeps its own label. */
-export function propMarketName(row: RowDto): string | null {
+/**
+ * The raw prop market key for a priced prop row, such as `player_rebounds`.
+ * The DTO `marketKey` wins when the save recorded one; otherwise the key is
+ * parsed from the row id. Missing, legacy, and non-prop rows have no key.
+ */
+export function marketKeyOf(row: RowDto): string | null {
   if (row.legacy || row.market !== 'prop' || missingPropLine(row)) return null;
+  if (row.marketKey) return row.marketKey;
   const match = row.id.match(/:((?:player|batter|pitcher)_[a-z0-9_]+):[a-z0-9]+:(?:over|under|yes)$/);
-  const key = match?.[1];
+  return match?.[1] ?? null;
+}
+
+/** Short prop name from a priced prop row, such as `rebounds`. A missing line keeps its own label. */
+export function propMarketName(row: RowDto): string | null {
+  const key = marketKeyOf(row);
   if (!key) return null;
   return PROP_LABEL[key] ?? key.replace(/^(?:player|batter|pitcher)_/, '').replace(/_/g, ' ');
+}
+
+export const TIME_SETTING_KEY = 'parlay-time';
+
+export type TimeSetting = 'et' | 'local';
+
+/** The stored display-times choice. Blocked storage keeps Eastern. */
+export function readTimeSetting(): TimeSetting {
+  try {
+    return localStorage.getItem(TIME_SETTING_KEY) === 'local' ? 'local' : 'et';
+  } catch {
+    return 'et';
+  }
+}
+
+export function writeTimeSetting(value: TimeSetting) {
+  try {
+    localStorage.setItem(TIME_SETTING_KEY, value);
+  } catch {
+    /* The in-memory choice still applies for this session. */
+  }
+}
+
+export function clearTimeSetting() {
+  try {
+    localStorage.removeItem(TIME_SETTING_KEY);
+  } catch {
+    /* Nothing reads it after this visit if storage stays blocked. */
+  }
 }
 
 /** The IANA zone the viewer is in. A browser that cannot answer keeps Eastern. */
@@ -100,12 +144,7 @@ export function viewerTimeZone(): string {
 
 /** The zone clocks and kickoffs display in. Local changes the display only, never the slate day. */
 export function displayTimeZone(): string {
-  try {
-    if (localStorage.getItem('parlay-time') === 'local') return viewerTimeZone();
-  } catch {
-    // No storage: stay Eastern.
-  }
-  return 'America/New_York';
+  return readTimeSetting() === 'local' ? viewerTimeZone() : 'America/New_York';
 }
 
 /** Kickoff on a ticket leg, in the display zone. Stored text that is not a timestamp stays as saved. */

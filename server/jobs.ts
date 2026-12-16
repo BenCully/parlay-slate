@@ -328,6 +328,7 @@ export class JobSupervisor {
       message: scrubText(note.message).slice(0, 400),
       sport: note.sport ?? null,
       league: note.league ?? null,
+      level: note.level === 'error' ? 'error' : 'info',
       completed: note.completed ?? null,
       total: note.total ?? null,
       at: new Date().toISOString(),

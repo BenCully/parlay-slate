@@ -17,6 +17,15 @@ const FIXTURE = join(ROOT, 'test', 'fixtures', 'golden');
 /** Fields newer than main's golden output: gates widened, prompt v3 for Games, live timings. */
 const ADDITIVE_FIELDS = new Set(['gates', 'inputHash', 'promptVersion', 'executionMs', 'evidenceObservedAt']);
 
+/**
+ * Main changed these values after the cc48944 fixtures (slice-0 engine fixes,
+ * 2026-12-15T22:17:30Z): chosenProbability now comes from each decision's own
+ * check, and quotedAlternatives are filtered to the requested market. Both
+ * fields are pinned by the provenance assertions in test/board.test.ts.
+ */
+const POST_GOLDEN_MAIN_FIELDS = new Set(['chosenProbability', 'quotedAlternatives']);
+const COMPARE_FIELDS = new Set([...ADDITIVE_FIELDS, ...POST_GOLDEN_MAIN_FIELDS]);
+
 type VerifyRule = { contains: string; choice: string; probabilities: { supported: number; contradicted: number; unsupported: number } };
 type GoldenCase = {
   name: string;
@@ -174,11 +183,11 @@ test('golden boards from main cc48944 match head at risk 50, with explicit inten
         tickets: board.tickets ?? [],
         decisions: board.decisions ?? [],
       };
-      const golden = strip(caseInput.expected, ADDITIVE_FIELDS) as Record<string, unknown>;
+      const golden = strip(caseInput.expected, COMPARE_FIELDS) as Record<string, unknown>;
       if (caseInput.name === 'implied-tie') {
         const guardNote = caseInput.guardNote ?? '';
         const removedTeam = caseInput.guardRemovedTeam ?? '';
-        const headStripped = strip(head, ADDITIVE_FIELDS) as Record<string, unknown>;
+        const headStripped = strip(head, COMPARE_FIELDS) as Record<string, unknown>;
         // The intended pick'em guard removes only the away leg on this fixture.
         const goldenGroups = golden.groups as string[][][];
         const goldenDecisions = golden.decisions as Array<{ team?: string }>;
@@ -203,14 +212,20 @@ test('golden boards from main cc48944 match head at risk 50, with explicit inten
       }
       if (caseInput.name === 'f1') {
         // L-14: F1 decision ids append the bet phrase and ticket legs carry that id.
-        const f1Fields = new Set([...ADDITIVE_FIELDS, 'id', 'decisionId']);
-        assert.deepEqual(strip(head, f1Fields), strip(caseInput.expected, f1Fields));
+        // Main slice 8 also added the bet phrase to F1 ticket legs after cc48944.
+        const f1Fields = new Set([...COMPARE_FIELDS, 'id', 'decisionId', 'phrase']);
+        const f1Head = strip(head, f1Fields) as { tickets: Array<{ assumptions?: string[] }> };
+        // Main slice 8 added the same-race assumption sentence after cc48944.
+        for (const ticket of f1Head.tickets) {
+          ticket.assumptions = ticket.assumptions?.filter((line) => line !== 'More than one leg is from the same race. Those legs are not independent.');
+        }
+        assert.deepEqual(f1Head, strip(caseInput.expected, f1Fields));
         const ids = (head.decisions as Array<{ id?: string }>).map((decision) => decision.id);
         assert.equal(ids.some((id) => id?.includes('to finish on the podium')), true);
         assert.equal(ids.some((id) => id?.includes('to win the race')), true);
         continue;
       }
-      assert.deepEqual(strip(head, ADDITIVE_FIELDS), golden, caseInput.name);
+      assert.deepEqual(strip(head, COMPARE_FIELDS), golden, caseInput.name);
       if (caseInput.name === 'nfl-mixed') {
         assert.ok((board.derivedDecisions ?? []).some((decision) => decision.derivedFrom === 'spread-flip' && decision.id === 'nfl-2:FlipHome:spread-flip'));
         assert.equal((board.decisions ?? []).some((decision) => decision.derivedFrom != null), false);
@@ -275,7 +290,7 @@ test('golden props from main cc48944 match head at risk 50', async () => {
       availability: board.availability,
       decisions: board.decisions ?? [],
     };
-    assert.deepEqual(strip(head, ADDITIVE_FIELDS), strip(fixture.expected, ADDITIVE_FIELDS));
+    assert.deepEqual(strip(head, COMPARE_FIELDS), strip(fixture.expected, COMPARE_FIELDS));
   } finally {
     selectDecisionModel('jev');
     setOddsReplay(null);

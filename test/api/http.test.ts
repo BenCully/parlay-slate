@@ -1,13 +1,22 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import test from 'node:test';
 import { createApp } from '../../server/app.js';
 import { resolveRiskPolicy } from '../../shared/risk.js';
 
 const SECRET = 'synthetic-typesafe-key-do-not-leak';
+
+const ALL_SCOPE = [
+  'Football/NFL', 'Football/NCAA',
+  'Soccer/Premier League', 'Soccer/Champions League', 'Soccer/La Liga', 'Soccer/Serie A',
+  'Soccer/Bundesliga', 'Soccer/Ligue 1', 'Soccer/MLS',
+  'Hockey/NHL', 'Hockey/NCAA Men', 'Hockey/NCAA Women',
+  'Basketball/NBA', 'Basketball/NCAA Men', 'Basketball/NCAA Women',
+  'Baseball/MLB', 'Formula 1/F1',
+];
 
 async function listen() {
   const root = await mkdtemp(join(tmpdir(), 'parlay-web-'));
@@ -45,10 +54,45 @@ async function listen() {
 
 async function session(base: string) {
   const response = await fetch(`${base}/api/v1/bootstrap`, { headers: { host: new URL(base).host } });
-  const body = await response.json() as { csrfToken: string; latestRunId: string | null; accountEmail: string | null };
+  const body = await response.json() as {
+    csrfToken: string;
+    latestRunId: string | null;
+    accountEmail: string | null;
+    diagnostics?: { dataRootName: string; oddsCacheNewestAt: string | null; espnCacheNewestAt: string | null };
+  };
   const cookie = (response.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
   return { token: body.csrfToken, cookie, body };
 }
+
+test('bootstrap diagnostics name the data root and newest cache writes', async () => {
+  const server = await listen();
+  try {
+    const first = await session(server.base);
+    assert.ok(first.body.diagnostics);
+    assert.equal(first.body.diagnostics.dataRootName, basename(server.root));
+    assert.equal(first.body.diagnostics.dataRootName.includes('/'), false);
+    assert.equal(first.body.diagnostics.dataRootName.includes('\\'), false);
+    assert.equal(first.body.diagnostics.oddsCacheNewestAt, null);
+    assert.equal(first.body.diagnostics.espnCacheNewestAt, null);
+
+    const oddsDir = process.env.ODDS_CACHE_DIR ?? join(server.root, 'odds-cache');
+    await mkdir(oddsDir, { recursive: true });
+    const seededAt = new Date('2026-01-02T03:04:05.000Z');
+    const seededFile = join(oddsDir, 'seeded-cache.json');
+    await writeFile(seededFile, '{}');
+    await utimes(seededFile, seededAt, seededAt);
+
+    const second = await session(server.base);
+    assert.equal(second.body.diagnostics?.dataRootName, basename(server.root));
+    const oddsNewestAt = second.body.diagnostics?.oddsCacheNewestAt;
+    assert.ok(oddsNewestAt);
+    assert.equal(Number.isNaN(Date.parse(oddsNewestAt)), false);
+    assert.equal(Date.parse(oddsNewestAt) >= seededAt.getTime() - 1000, true);
+    assert.equal(second.body.diagnostics?.espnCacheNewestAt, null);
+  } finally {
+    await server.close();
+  }
+});
 
 test('reads do not call the network and legacy text is not parsed into a price', async () => {
   const server = await listen();
@@ -189,6 +233,8 @@ test('a missing page is 404 html and the favicon is served', async () => {
     assert.match(touch.headers.get('content-type') ?? '', /image\/png/);
     const home = await fetch(`${base}/runs`, { headers });
     assert.equal(home.status, 200);
+    assert.match(home.headers.get('content-security-policy') ?? '', /default-src 'self'/);
+    assert.match(home.headers.get('content-security-policy') ?? '', /script-src 'self'/);
     assert.match(await home.text(), /Parlay Slate/);
     const slash = await fetch(`${base}/runs/`, { headers });
     assert.equal(slash.status, 200);
@@ -347,6 +393,186 @@ test('a run request carries its chosen risk, the server default, and rejects abo
   }
 });
 
+test('runs list filters by source and a terminal job defers to the catalog summary', async () => {
+  const server = await listen();
+  type RunBody = {
+    id: string;
+    alias: string | null;
+    status: string;
+    model: string | null;
+    source: string | null;
+    scopeLabel: string;
+    scope?: string[];
+    savedAt: string | null;
+    usageKnown: boolean;
+    inputTokens: number | null;
+    outputTokens: number | null;
+    counts?: { legacy: boolean } | null;
+  };
+  const terminalId = 'run_0123456789abcdef0123456789abcdef';
+  const liveId = 'run_fedcba9876543210fedcba9876543210';
+  const scopedId = 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+  const decision = (usage: { inputTokens: number; outputTokens: number }) => ({
+    id: 'd1',
+    eventId: 'evt-d1',
+    market: 'moneyline',
+    matchup: 'Chiefs vs Bills',
+    team: 'Chiefs',
+    opponent: 'Bills',
+    player: null,
+    side: 'Chiefs',
+    point: null,
+    kickoff: '2026-11-15T18:00:00.000Z',
+    book: 'FanDuel',
+    americanPrice: -150,
+    implied: 0.6,
+    action: 'take',
+    actionLabel: 'take',
+    slip: 'Take Chiefs',
+    comment: 'Stored comment.',
+    relevance: 0.9,
+    verdict: 'supported',
+    confidence: 0.9,
+    eligibility: 'eligible',
+    evidenceHash: null,
+    warning: null,
+    usage,
+  });
+  const structuredFile = (savedAt: string, usage: { inputTokens: number; outputTokens: number }, extra: Record<string, unknown> = {}) => ({
+    schemaVersion: 1,
+    savedAt,
+    status: 'succeeded',
+    model: 'jev',
+    oddsSource: 'books',
+    title: 'Games',
+    groups: [],
+    sports: [{
+      label: 'Football',
+      leagues: [{
+        label: 'NFL',
+        short: 'NFL',
+        games: { title: 'Games', groups: [], decisions: [decision(usage)] },
+        props: { title: 'Props', groups: [], decisions: [] },
+      }],
+    }],
+    ...extra,
+  });
+  const writeSnapshot = async (name: string, value: unknown) => {
+    await mkdir(join(server.root, 'snapshots'), { recursive: true });
+    await writeFile(join(server.root, 'snapshots', name), JSON.stringify(value));
+  };
+  const writeJob = async (id: string, status: string, scope: unknown = { type: 'all' }) => {
+    await mkdir(join(server.root, 'runs', 'web', 'jobs'), { recursive: true });
+    await writeFile(join(server.root, 'runs', 'web', 'jobs', `${id}.json`), JSON.stringify({
+      id,
+      status,
+      request: { mode: 'current', model: 'tail-jev', source: 'fanduel', scope, includeProps: false, fresh: false },
+      createdAt: '2026-11-15T17:00:00.000Z',
+      startedAt: '2026-11-15T17:00:00.000Z',
+      finishedAt: status === 'running' ? null : '2026-11-15T20:00:00.000Z',
+      pid: null,
+      ownerStart: null,
+      warnings: [],
+      revision: 0,
+      sequence: 1,
+      message: null,
+      usageKnown: false,
+      inputTokens: null,
+      outputTokens: null,
+    }));
+  };
+  try {
+    await writeSnapshot('jev-books.json', structuredFile('2026-11-15T19:00:00.000Z', { inputTokens: 100, outputTokens: 40 }));
+    await writeSnapshot('tail-fanduel.json', {
+      savedAt: '2026-11-15T18:00:00.000Z',
+      status: 'succeeded',
+      model: 'tail-jev',
+      oddsSource: 'fanduel',
+      title: 'NFL',
+      groups: [[['Chiefs', '-150', '60.0%', 'Pass', 'Take Chiefs -150', 'stored']]],
+    });
+    await writeSnapshot('terminal.json', structuredFile('2026-11-15T20:00:00.000Z', { inputTokens: 7, outputTokens: 3 }, { runId: terminalId }));
+    await writeSnapshot('live.json', structuredFile('2026-11-15T21:00:00.000Z', { inputTokens: 99, outputTokens: 99 }, {
+      runId: liveId,
+      status: 'running',
+      model: 'tail-jev',
+      oddsSource: 'fanduel',
+    }));
+    await writeJob(terminalId, 'succeeded');
+    await writeJob(liveId, 'running');
+    await writeJob(scopedId, 'running', {
+      type: 'leagues',
+      leagues: [{ sport: 'Soccer', league: 'MLS' }, { sport: 'Baseball', league: 'MLB' }],
+    });
+
+    const headers = { host: new URL(server.base).host };
+    const getRuns = async (query: string) => {
+      const response = await fetch(`${server.base}/api/v1/runs${query}`, { headers });
+      assert.equal(response.status, 200);
+      return await response.json() as { runs: RunBody[]; nextCursor: string | null };
+    };
+
+    const all = await getRuns('?limit=50');
+    assert.equal(all.runs.length, 4);
+    const jevBooks = all.runs.find((run) => run.savedAt === '2026-11-15T19:00:00.000Z');
+    const legacy = all.runs.find((run) => run.savedAt === '2026-11-15T18:00:00.000Z');
+    assert.ok(jevBooks);
+    assert.ok(legacy);
+
+    const filtered = await getRuns('?model=jev&status=succeeded&source=books');
+    assert.deepEqual(filtered.runs.map((run) => run.id).sort(), [jevBooks.id, terminalId].sort());
+    const listed = filtered.runs.find((run) => run.id === jevBooks.id);
+    assert.ok(listed);
+    assert.equal(listed.usageKnown, true);
+    assert.equal(listed.inputTokens, 100);
+    assert.equal(listed.outputTokens, 40);
+    assert.equal(listed.counts?.legacy, false);
+
+    const bySource = await getRuns('?source=fanduel');
+    assert.deepEqual(bySource.runs.map((run) => run.id).sort(), [legacy.id, liveId].sort());
+    assert.equal(bySource.runs.find((run) => run.id === legacy.id)?.usageKnown, false);
+
+    const mismatch = await getRuns('?model=jev&status=succeeded&source=fanduel');
+    assert.deepEqual(mismatch.runs, []);
+
+    // Terminal job + saved slate: the catalog aggregate (usage, counts,
+    // slate model) wins over the job record, which said tail-jev/fanduel.
+    const terminalResponse = await fetch(`${server.base}/api/v1/runs/${terminalId}`, { headers });
+    assert.equal(terminalResponse.status, 200);
+    const terminal = await terminalResponse.json() as RunBody;
+    assert.equal(terminal.model, 'jev');
+    assert.equal(terminal.alias, 'terminal');
+    assert.equal(terminal.scopeLabel, 'Football');
+    // sportsOf adds the synthetic NCAA league the slate DTO also shows.
+    assert.deepEqual(terminal.scope, ['Football/NFL', 'Football/NCAA']);
+    assert.equal(terminal.usageKnown, true);
+    assert.equal(terminal.inputTokens, 7);
+    assert.equal(terminal.outputTokens, 3);
+    assert.equal(terminal.counts?.legacy, false);
+
+    // Live job: jobSummary still wins, so the slate's usage stays hidden.
+    const liveResponse = await fetch(`${server.base}/api/v1/runs/${liveId}`, { headers });
+    assert.equal(liveResponse.status, 200);
+    const live = await liveResponse.json() as RunBody;
+    assert.equal(live.status, 'running');
+    assert.equal(live.alias, null);
+    assert.equal(live.scopeLabel, 'All sports');
+    assert.deepEqual(live.scope, ALL_SCOPE);
+    assert.equal(live.usageKnown, false);
+    assert.equal(live.inputTokens, null);
+    assert.equal('counts' in live, false);
+
+    // A live job with an explicit league scope carries just those keys.
+    const scopedResponse = await fetch(`${server.base}/api/v1/runs/${scopedId}`, { headers });
+    assert.equal(scopedResponse.status, 200);
+    const scoped = await scopedResponse.json() as RunBody;
+    assert.equal(scoped.status, 'running');
+    assert.deepEqual(scoped.scope, ['Soccer/MLS', 'Baseball/MLB']);
+  } finally {
+    await server.close();
+  }
+});
+
 test('a malformed risk env fails at server startup with a clear message (L-12)', async () => {
   const previousDefault = process.env.PARLAY_RISK_DEFAULT;
   const previousMax = process.env.PARLAY_RISK_MAX;
@@ -370,5 +596,71 @@ test('a malformed risk env fails at server startup with a clear message (L-12)',
     if (previousMax == null) delete process.env.PARLAY_RISK_MAX;
     else process.env.PARLAY_RISK_MAX = previousMax;
     await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('a live fake run summary carries its scope keys and stored events carry level', async () => {
+  const server = await listen();
+  const previousFakeMs = process.env.PARLAY_FAKE_MS;
+  // Stretch the fake engine so the summaries are read while the jobs are live.
+  process.env.PARLAY_FAKE_MS = '1500';
+  type SummaryBody = { status: string; scope?: string[] };
+  try {
+    const opened = await session(server.base);
+    const headers = { host: new URL(server.base).host };
+    const mutation = {
+      host: new URL(server.base).host,
+      origin: server.base,
+      'content-type': 'application/json',
+      'x-csrf-token': opened.token,
+      cookie: opened.cookie,
+    };
+    const postRun = async (suffix: string, scope: unknown) => {
+      const response = await fetch(`${server.base}/api/v1/runs`, {
+        method: 'POST',
+        headers: { ...mutation, 'idempotency-key': `t${Date.now()}.${suffix}` },
+        body: JSON.stringify({ mode: 'current', model: 'jev', source: 'books', scope, includeProps: false, fresh: false }),
+      });
+      assert.equal(response.status, 202);
+      return (await response.json() as { runId: string }).runId;
+    };
+    const getSummary = async (runId: string) => {
+      const response = await fetch(`${server.base}/api/v1/runs/${runId}`, { headers });
+      assert.equal(response.status, 200);
+      return await response.json() as SummaryBody;
+    };
+    const waitTerminal = async (runId: string) => {
+      const terminal = new Set(['succeeded', 'partial', 'failed', 'cancelled', 'interrupted']);
+      for (let tick = 0; tick < 200; tick++) {
+        const summary = await getSummary(runId);
+        if (terminal.has(summary.status)) return summary;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      throw new Error('the fake run did not finish');
+    };
+
+    const allId = await postRun('scopeAll12345', { type: 'all' });
+    assert.deepEqual((await getSummary(allId)).scope, ALL_SCOPE);
+    assert.equal((await waitTerminal(allId)).status, 'succeeded');
+    // Let the worker release the run lock before the next admission.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    const stored = JSON.parse(await readFile(join(server.root, 'runs', 'web', 'events', `${allId}.json`), 'utf8')) as { stage: string; level?: string; terminal: boolean }[];
+    const started = stored.find((event) => event.stage === 'running');
+    assert.equal(started?.level, 'info');
+    const terminalEvent = stored.find((event) => event.terminal);
+    assert.equal(terminalEvent?.stage, 'succeeded');
+    assert.equal(terminalEvent && 'level' in terminalEvent, false);
+
+    const scopedId = await postRun('scopeLeagues1', {
+      type: 'leagues',
+      leagues: [{ sport: 'Soccer', league: 'MLS' }, { sport: 'Baseball', league: 'MLB' }],
+    });
+    assert.deepEqual((await getSummary(scopedId)).scope, ['Soccer/MLS', 'Baseball/MLB']);
+    assert.equal((await waitTerminal(scopedId)).status, 'succeeded');
+  } finally {
+    if (previousFakeMs == null) delete process.env.PARLAY_FAKE_MS;
+    else process.env.PARLAY_FAKE_MS = previousFakeMs;
+    await server.close();
   }
 });

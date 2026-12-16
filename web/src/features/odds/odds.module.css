@@ -7,8 +7,16 @@
   list-style: none;
 }
 
+.sourceSection {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
 .replay {
   align-self: flex-start;
+  margin-top: auto;
   padding-top: 4px;
 }
 
@@ -24,6 +32,11 @@
   font-size: 12px;
   line-height: 1.35;
   overflow-wrap: anywhere;
+}
+
+.keyEmpty {
+  color: var(--faint);
+  border-color: color-mix(in srgb, var(--muted) 40%, transparent);
 }
 
 .key:hover::after,

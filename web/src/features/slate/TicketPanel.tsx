@@ -1,39 +1,51 @@
 import { useEffect, useRef, useState } from 'react';
 import type { TicketDto } from '../../../../shared/contracts.js';
 import { TicketEmblem, type TicketArtData } from '../../art/SportArt';
+import { Button } from '../../components/Button';
 import { CopyButton } from '../../components/CopyButton';
-import { EmptyState } from '../../components/EmptyState';
+import { StateView } from '../../components/StateView';
 import { fadeRise } from '../../motion/animate';
 import { useMotion } from '../../motion/preferences';
 import { ticketKickoff } from '../format';
 import { CrestMark } from './Crest';
-import { resolveCrest } from './crests';
+import { resolveCrest, useCrestVersion } from './crests';
 import { useMinWidth } from './use-min-width';
 import styles from './tickets.module.css';
+
+/** Optional on the leg: older saves carry neither decision link nor phrase. */
+type LegExtras = {
+  decisionId?: string | null;
+  phrase?: string | null;
+};
 
 export function TicketPanel({
   tickets,
   league,
   sport,
+  onLegOpen,
+  onShowTakes,
 }: {
   tickets: readonly TicketDto[];
   league: string;
   sport: string;
+  onLegOpen?: (decisionId: string, trigger: HTMLButtonElement) => void;
+  onShowTakes?: () => void;
 }) {
+  useCrestVersion();
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [selectedLegId, setSelectedLegId] = useState<string | null>(null);
+  // A search filter can hide the selected ticket; drop the stale id instead
+  // of resurrecting it when the filter clears.
+  useEffect(() => {
+    if (selectedId != null && !tickets.some((ticket) => ticket.id === selectedId)) setSelectedId(null);
+  }, [selectedId, tickets]);
   const selected = tickets.find((ticket) => ticket.id === selectedId) ?? tickets[0] ?? null;
   const cardRef = useRef<HTMLElement>(null);
-  const { resolved } = useMotion();
+  const { resolved, paused } = useMotion();
   const showEmblem = useMinWidth(900);
 
   useEffect(() => {
-    setSelectedLegId(null);
-  }, [selected?.id]);
-
-  useEffect(() => {
-    if (cardRef.current) fadeRise(cardRef.current, resolved);
-  }, [selected?.id, resolved]);
+    if (cardRef.current) fadeRise(cardRef.current, resolved, 0, paused);
+  }, [selected?.id, resolved, paused]);
 
   const emblem = showEmblem ? (
     <figure className={styles.emblemSlot} data-pane="" data-scene="">
@@ -44,9 +56,10 @@ export function TicketPanel({
   if (!selected) {
     return (
       <div className={styles.layout}>
-        <EmptyState title="No tickets in this slate" heading="p">
+        <StateView kind="empty" title="No tickets in this slate" heading="p">
           <p>A ticket is a moneyline parlay sized by the run's ticket gates, one leg per game. An empty list is a normal result.</p>
-        </EmptyState>
+          {onShowTakes ? <Button variant="ghost" onClick={onShowTakes}>See Take decisions on Games</Button> : null}
+        </StateView>
         {emblem}
       </div>
     );
@@ -80,23 +93,37 @@ export function TicketPanel({
             <ol className={styles.legs}>
               {selected.legs.map((leg, index) => {
                 const id = ticketLegId(selected.id, index);
+                const extras = leg as typeof leg & LegExtras;
+                const decisionId = extras.decisionId ?? null;
+                const phrase = extras.phrase || null;
+                const content = (
+                  <>
+                    <span className={styles.num}>Leg {index + 1}</span>
+                    <span className={styles.teamLine}>
+                      <CrestMark crests={[resolveCrest(leg.team, sport === 'Formula 1' ? null : league, leg.teamMark ?? null, { formula: sport === 'Formula 1' })]} />
+                      <span className={styles.team}>{phrase ? `${leg.team} ${phrase}` : leg.team}</span>
+                    </span>
+                    <span>{[leg.priceText, leg.book, ticketKickoff(leg)].filter(Boolean).join(' · ') || 'Quote not recorded'}</span>
+                  </>
+                );
                 return (
                   <li key={id}>
-                    <button
-                      type="button"
-                      id={legButtonId(id)}
-                      className={styles.leg}
-                      data-glass=""
-                      aria-pressed={selectedLegId === id}
-                      onClick={() => setSelectedLegId(id)}
-                    >
-                      <span className={styles.num}>Leg {index + 1}</span>
-                      <span className={styles.teamLine}>
-                        <CrestMark crests={[resolveCrest(leg.team, sport === 'Formula 1' ? null : league, leg.teamMark ?? null, { formula: sport === 'Formula 1' })]} />
-                        <span className={styles.team}>{leg.team}</span>
-                      </span>
-                      <span>{[leg.priceText, leg.book, ticketKickoff(leg)].filter(Boolean).join(' · ') || 'Quote not recorded'}</span>
-                    </button>
+                    {decisionId && onLegOpen ? (
+                      <button
+                        type="button"
+                        id={legButtonId(id)}
+                        className={styles.leg}
+                        data-glass=""
+                        aria-haspopup="dialog"
+                        onClick={(event) => onLegOpen(decisionId, event.currentTarget)}
+                      >
+                        {content}
+                      </button>
+                    ) : (
+                      <div className={`${styles.leg} ${styles.legStatic}`} data-glass="">
+                        {content}
+                      </div>
+                    )}
                   </li>
                 );
               })}

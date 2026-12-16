@@ -22,10 +22,12 @@ export function DetailDialog({
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
   const closeRef = useRef<() => void>(() => {});
-  const { resolved } = useMotion();
+  const { resolved, paused } = useMotion();
   const resolvedRef = useRef(resolved);
+  const pausedRef = useRef(paused);
   onCloseRef.current = onClose;
   resolvedRef.current = resolved;
+  pausedRef.current = paused;
 
   useEffect(() => {
     const dialog = ref.current;
@@ -46,7 +48,7 @@ export function DetailDialog({
     body.style.right = '0';
     if (scrollbarGap > 0) body.style.paddingRight = `${scrollbarGap}px`;
     closeButtonRef.current?.focus();
-    fadeRise(dialog, resolvedRef.current);
+    fadeRise(dialog, resolvedRef.current, 0, pausedRef.current);
     let closing = false;
     let exitTimer = 0;
     const finish = () => {
@@ -60,7 +62,7 @@ export function DetailDialog({
       // Mark it immediately so a second Escape, or cancel plus keydown, cannot
       // start another fade that cancels this one before onfinish.
       closing = true;
-      const animation = fadeOut(dialog, resolvedRef.current);
+      const animation = fadeOut(dialog, resolvedRef.current, pausedRef.current);
       const duration = (resolvedRef.current === 'reduced' ? 80 : MOTION.exit) + 40;
       let settled = false;
       const shut = () => {

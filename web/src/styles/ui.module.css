@@ -73,6 +73,13 @@
   transition: color var(--dur-hover) var(--ease-out), box-shadow var(--dur-hover) var(--ease-out);
 }
 
+:global(:root[data-motion='reduced']) .navLink,
+:global(:root[data-paused='on']) .navLink { transition: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  :global(:root:not([data-motion='full'])) .navLink { transition: none; }
+}
+
 .navFull { display: inline; }
 .navShort { display: none; }
 
@@ -95,6 +102,11 @@
 .active {
   color: var(--text);
   box-shadow: inset 3px 0 0 var(--accent), var(--glass-shadow), inset 0 1px 0 var(--glass-edge-top);
+}
+
+@media (forced-colors: active) {
+  .active,
+  .rail .active { outline: 2px solid Highlight; outline-offset: -2px; }
 }
 
 .navLinks { display: contents; }
@@ -126,6 +138,7 @@
   display: none;
   align-items: center;
   justify-content: center;
+  gap: 8px;
   min-width: 44px;
   min-height: 44px;
   margin-left: auto;
@@ -137,6 +150,19 @@
   font: inherit;
   cursor: pointer;
 }
+
+/* Border chevron: down when closed, flipped when open. No transition, so the
+   flip is instant and reduced-motion safe by construction. */
+.menuChevron {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+
+.menuButton[aria-expanded='true'] .menuChevron { transform: rotate(225deg); }
 
 .account {
   display: flex;
@@ -242,6 +268,8 @@
   display: flex;
   flex-direction: column;
 }
+
+.main:focus-visible { outline: 3px solid var(--focus); }
 
 .workspace {
   display: flex;
@@ -377,6 +405,11 @@
   }
 }
 
+:global(:root[data-transparency='reduced']) .bannerRun {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
 .bannerSport {
   margin: 4px 0 0;
   color: var(--muted);
@@ -459,15 +492,17 @@
   overflow-wrap: break-word;
 }
 
-/* The slate heading uses .mark so the line can match that title too.
-   Mint, ice, and gold. The line draws out, then those colors travel along it. */
-.mark {
+/* The slate heading uses .pageLine so the line can match that title too.
+   Mint, ice, and gold. The line draws out, then those colors travel along it.
+   .pageLine carries no fixed height: the first .mark (rail logo) does, and
+   sharing it clipped the two-line slate heading. */
+.pageLine {
   width: fit-content;
   max-width: calc(100% / 1.1);
 }
 
 .pageTitle::after,
-.mark::after {
+.pageLine::after {
   content: "";
   display: block;
   width: 110%;
@@ -492,15 +527,15 @@
 
 :global(:root[data-motion='reduced']) .pageTitle::after,
 :global(:root[data-paused='on']) .pageTitle::after,
-:global(:root[data-motion='reduced']) .mark::after,
-:global(:root[data-paused='on']) .mark::after {
+:global(:root[data-motion='reduced']) .pageLine::after,
+:global(:root[data-paused='on']) .pageLine::after {
   animation: none;
   transform: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
   :global(:root:not([data-motion='full'])) .pageTitle::after,
-  :global(:root:not([data-motion='full'])) .mark::after {
+  :global(:root:not([data-motion='full'])) .pageLine::after {
     animation: none;
     transform: none;
   }
@@ -508,7 +543,7 @@
 
 @media (max-height: 499px) {
   .pageTitle::after,
-  .mark::after { display: none; }
+  .pageLine::after { display: none; }
 }
 
 .sectionTitle {
@@ -633,6 +668,8 @@
     margin: 0;
     overflow: visible;
     max-height: none;
+    /* Top-anchored bar: bottom inset would only inflate it on phones with a
+       home indicator, so bottom padding stays a plain 4px. */
     padding:
       calc(4px + env(safe-area-inset-top, 0px))
       max(10px, env(safe-area-inset-right, 0px))
@@ -646,7 +683,7 @@
   }
   .rail .navLink {
     justify-content: center;
-    min-height: 30px;
+    min-height: 44px;
     padding: 2px 6px;
     border-color: transparent;
     border-radius: 8px;
@@ -667,7 +704,7 @@
   }
   .brandRow,
   .navLink { flex-shrink: 0; }
-  .brandRow { min-height: 28px; margin: 0 4px 0 0; }
+  .brandRow { margin: 0 4px 0 0; }
   .account {
     flex-direction: row;
     align-items: center;
@@ -707,18 +744,14 @@
     flex-wrap: wrap;
     gap: 0;
   }
-  .rail[data-pane][data-frost] {
-    background-color: var(--bg);
-    background-image: none;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
   .primaryMenu { display: none; }
   .menuOpen {
     display: flex;
     flex-direction: column;
     gap: 8px;
+    max-height: calc(100dvh - 53px - env(safe-area-inset-top, 0px));
     padding: 8px 0 4px;
+    overflow-y: auto;
   }
   .menuOpen .navLinks {
     display: grid;
@@ -726,7 +759,9 @@
     gap: 8px;
     width: 100%;
   }
-  .menuOpen .navLink { min-height: 44px; font-size: 14px; }
+  .menuOpen .navLink { min-height: 44px; font-size: 14px; gap: 6px; }
+  .menuOpen .navIcon { display: block; }
+  .menuOpen .navLink > span { min-width: 0; }
   .menuOpen .resultsLinks {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

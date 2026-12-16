@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest';
-import { crestsInLabel, initialsOf, resolveCrest } from './crests';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { crestsInLabel, initialsOf, loadAllLeagues, resolveCrest } from './crests';
+
+beforeAll(async () => {
+  await loadAllLeagues();
+});
 
 describe('team crests', () => {
   it('uses the ESPN href for a known NCAA name and builds an NCAA crest from the team id', () => {

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import styles from './empty.module.css';
+import { StateView } from './StateView';
 
 export function EmptyState({
   title,
@@ -12,12 +12,9 @@ export function EmptyState({
   children?: ReactNode;
   action?: ReactNode;
 }) {
-  const Title = heading === 'p' ? 'p' : heading;
   return (
-    <section className={styles.panel} data-pane="">
-      <Title className={heading === 'p' ? styles.quiet : styles.title}>{title}</Title>
-      {children ? <div className={styles.copy}>{children}</div> : null}
-      {action}
-    </section>
+    <StateView kind="empty" title={title} heading={heading} action={action}>
+      {children}
+    </StateView>
   );
 }

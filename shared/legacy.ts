@@ -214,6 +214,28 @@ function priceText(price: number | null) {
 
 function structuredRow(decision: SavedDecision, timeZone: string): StructuredRowDto {
   const confidence = typeof decision.confidence === 'number' ? decision.confidence : null;
+  const pickedProbabilities: { supported?: number; contradicted?: number; unsupported?: number } = {};
+  if (decision.probabilities != null) {
+    for (const key of ['supported', 'contradicted', 'unsupported'] as const) {
+      const raw: unknown = decision.probabilities[key];
+      if (typeof raw === 'number' && Number.isFinite(raw)) pickedProbabilities[key] = raw;
+    }
+  }
+  // The loader does not validate an alternative's market or side, so filter
+  // here: a malformed alternative is dropped instead of failing the seal.
+  const quotedAlternatives = decision.quotedAlternatives != null
+    ? decision.quotedAlternatives
+      .filter((alt) => (alt.market === 'moneyline' || alt.market === 'spread' || alt.market === 'total')
+        && typeof alt.side === 'string' && typeof alt.book === 'string')
+      .slice(0, 12)
+      .map((alt) => ({
+        market: alt.market,
+        side: alt.side.slice(0, 120),
+        book: alt.book.slice(0, 80),
+        americanPrice: alt.americanPrice,
+        point: typeof alt.point === 'number' && Number.isFinite(alt.point) ? alt.point : null,
+      }))
+    : null;
   return {
     legacy: false,
     id: decision.id,
@@ -244,6 +266,29 @@ function structuredRow(decision: SavedDecision, timeZone: string): StructuredRow
     warning: decision.warning,
     ...(decision.teamMark ? { teamMark: decision.teamMark } : {}),
     ...(decision.opponentMark ? { opponentMark: decision.opponentMark } : {}),
+    ...(Object.keys(pickedProbabilities).length ? { probabilities: pickedProbabilities } : {}),
+    ...(decision.chosenProbability != null ? { chosenProbability: decision.chosenProbability } : {}),
+    ...(typeof decision.providerConfidence === 'number' && Number.isFinite(decision.providerConfidence) ? { providerConfidence: decision.providerConfidence } : {}),
+    ...(decision.gates != null ? {
+      gates: {
+        favoriteMin: decision.gates.favoriteMin ?? null,
+        rerankMin: decision.gates.rerankMin ?? null,
+        topK: decision.gates.topK ?? null,
+        verifyMin: decision.gates.verifyMin,
+      },
+    } : {}),
+    // Union/string provenance is producer-shaped but not loader-validated to
+    // the DTO caps, so whitelist or truncate here instead of failing the seal.
+    ...(decision.dropReason === 'gate' || decision.dropReason === 'cap' ? { dropReason: decision.dropReason } : {}),
+    ...(typeof decision.quoteAt === 'string' && decision.quoteAt.length <= 40 ? { quoteAt: decision.quoteAt } : {}),
+    ...(decision.quoteState === 'cached' || decision.quoteState === 'live' ? { quoteState: decision.quoteState } : {}),
+    ...(quotedAlternatives != null ? { quotedAlternatives } : {}),
+    ...(typeof decision.evidenceObservedAt === 'string' && decision.evidenceObservedAt.length <= 40 ? { evidenceObservedAt: decision.evidenceObservedAt } : {}),
+    ...(typeof decision.evidenceCutoff === 'string' && decision.evidenceCutoff.length <= 40 ? { evidenceCutoff: decision.evidenceCutoff } : {}),
+    ...(typeof decision.provider === 'string' ? { provider: decision.provider.slice(0, 120) } : {}),
+    ...(typeof decision.providerModel === 'string' ? { providerModel: decision.providerModel.slice(0, 120) } : {}),
+    ...(typeof decision.promptVersion === 'string' ? { promptVersion: decision.promptVersion.slice(0, 40) } : {}),
+    ...(typeof decision.marketKey === 'string' ? { marketKey: decision.marketKey.slice(0, 120) } : {}),
   };
 }
 
@@ -265,21 +310,31 @@ function legacyTicket(group: string[][], index: number): TicketDto {
 }
 
 function structuredTicket(ticket: SavedTicket): TicketDto {
+  const legPhrase = (leg: SavedTicket['legs'][number]) => (
+    typeof leg.phrase === 'string' && leg.phrase ? leg.phrase.slice(0, 120) : null
+  );
   return {
     legacy: false,
     id: ticket.id,
     summary: ticket.legs.map((leg) => {
       const price = priceText(leg.americanPrice);
-      return price ? `${leg.team} ${price}` : leg.team;
+      const phrase = legPhrase(leg);
+      const label = phrase ? `${leg.team} ${phrase}` : leg.team;
+      return price ? `${label} ${price}` : label;
     }).join(' + '),
-    legs: ticket.legs.map((leg) => ({
-      team: leg.team,
-      priceText: priceText(leg.americanPrice),
-      book: leg.book,
-      kickoff: leg.kickoff,
-      eventId: leg.eventId,
-      ...(leg.teamMark ? { teamMark: leg.teamMark } : {}),
-    })),
+    legs: ticket.legs.map((leg) => {
+      const phrase = legPhrase(leg);
+      return {
+        team: leg.team,
+        priceText: priceText(leg.americanPrice),
+        book: leg.book,
+        kickoff: leg.kickoff,
+        eventId: leg.eventId,
+        ...(typeof leg.decisionId === 'string' && leg.decisionId ? { decisionId: leg.decisionId.slice(0, 240) } : {}),
+        ...(phrase ? { phrase } : {}),
+        ...(leg.teamMark ? { teamMark: leg.teamMark } : {}),
+      };
+    }),
     marketProduct: ticket.marketProduct,
     decimalProduct: ticket.decimalProduct,
     assumptions: ticket.assumptions,
@@ -310,17 +365,40 @@ function boardDto(board: SavedBoard | undefined, kind: 'games' | 'props', prefix
       ? source.tickets.map(structuredTicket)
       : (source.ticketGroups ?? []).map(legacyTicket))
     : [];
+  // The loader checks string-ness only, so a >40-char label would fail the
+  // seal. Filter non-string entries (corrupt saves), slice, then truncate.
+  const bookLabels = (labels: unknown): string[] | null => (Array.isArray(labels)
+    ? labels
+      .filter((label): label is string => typeof label === 'string')
+      .slice(0, 8)
+      .map((label) => label.slice(0, 40))
+    : null);
+  const coverage = source.sourceCoverage;
+  const strippedNote = source.note ? stripFrozenAge(source.note) : null;
+  const note = strippedNote && strippedNote.length > 4000 ? `${strippedNote.slice(0, 3999)}…` : strippedNote;
   return {
     title: source.title,
-    note: source.note ? stripFrozenAge(source.note) : null,
+    note,
     kind,
     rows: boardRows(source, kind, prefix, timeZone),
     tickets,
     quoteAt: source.oddsAt ?? null,
     quoteAge: quoteAge(source.oddsAt, now),
     cached: typeof source.cached === 'boolean' ? source.cached : null,
-    sourceHealth: 'not-recorded',
-    booksAnswered: null,
+    sourceHealth: coverage ? 'recorded' : 'not-recorded',
+    booksAnswered: coverage ? bookLabels(coverage.answered) : null,
+    ...(coverage
+      ? {
+        booksEmpty: bookLabels(coverage.empty),
+        booksUnsupported: bookLabels(coverage.unsupported),
+        booksFailed: bookLabels(coverage.failed),
+        sourceUsed: typeof coverage.used === 'string' ? coverage.used.slice(0, 40) : null,
+        coverageReason: typeof coverage.reason === 'string' ? coverage.reason.slice(0, 400) : null,
+      }
+      : {}),
+    ...(source.availability === 'ready' || source.availability === 'empty' || source.availability === 'failed'
+      ? { availability: source.availability }
+      : {}),
   };
 }
 
@@ -340,7 +418,7 @@ export function modelLabel(model: string | null | undefined) {
   return null;
 }
 
-function provenanceOf(sports: SavedSport[], dtoSports: SlateDto['sports']): SlateDto['provenance'] {
+function provenanceOf(sports: SavedSport[], dtoSports: SlateDto['sports'], schemaVersion?: 1): SlateDto['provenance'] {
   let structured = 0;
   let legacy = 0;
   for (const sport of dtoSports) {
@@ -353,6 +431,7 @@ function provenanceOf(sports: SavedSport[], dtoSports: SlateDto['sports']): Slat
   }
   if (structured && legacy) return 'mixed';
   if (structured) return 'structured';
+  if (!legacy && schemaVersion === 1) return 'structured';
   if (legacy || sports.length) return 'legacy';
   return 'legacy';
 }
@@ -404,12 +483,15 @@ export function slateDto(saved: SavedSlate, options: SlateViewOptions): SlateDto
       props: boardDto(league.props, 'props', `${sport.label}-${league.label}-props`, timeZone, now),
     })),
   }));
-  const provenance = provenanceOf(sports, dtoSports);
+  const provenance = provenanceOf(sports, dtoSports, saved.schemaVersion);
   const warnings: string[] = [];
   if (provenance !== 'structured') {
     warnings.push('This save stores decision text. Relevance, verification confidence, and book quotes were not recorded as numbers.');
   }
-  if (saved.oddsSource === 'books') {
+  const anySourceCoverage = dtoSports.some((sport) => sport.leagues.some(
+    (league) => league.games.sourceHealth === 'recorded' || league.props.sourceHealth === 'recorded',
+  ));
+  if (saved.oddsSource === 'books' && !anySourceCoverage) {
     warnings.push('The configured source is all books. Which books answered was not recorded on this save.');
   }
   if (saved.oddsDay) {
@@ -456,8 +538,14 @@ type DecisionKeyParts = {
  *  agree. */
 export function decisionKeyOf(row: DecisionKeyParts) {
   if (row.market === 'prop') {
-    const stat = row.id.split(':')[1] ?? '';
-    return [row.eventId, 'prop', stat, row.team ?? '', row.player ?? '', row.point ?? ''].join('|');
+    const parts = row.id.split(':');
+    if (row.id.endsWith(':missing')) {
+      const stat = parts.at(-2) ?? '';
+      return [row.eventId, 'prop', stat, row.team ?? '', row.player ?? '', row.point ?? ''].join('|');
+    }
+    const stat = parts.at(-3) ?? '';
+    const eventId = parts.slice(0, -3).join(':');
+    return [eventId || row.eventId, 'prop', stat, row.team ?? '', row.player ?? '', row.point ?? ''].join('|');
   }
   if (row.market === 'total') return [row.eventId, 'total', row.point ?? ''].join('|');
   return [row.eventId, row.market, row.player ?? '', row.side ?? '', row.point ?? ''].join('|');

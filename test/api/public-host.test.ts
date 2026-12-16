@@ -78,6 +78,9 @@ test('the public host is accepted and Cognito blocks anonymous API calls', async
       req.end();
     });
     assert.match(secured.hsts, /max-age=/);
+    assert.match(secured.csp, /default-src 'self'/);
+    assert.match(secured.csp, /script-src 'self'/);
+    assert.match(secured.csp, /img-src 'self' https:\/\/a\.espncdn\.com data:/);
     assert.match(secured.csp, /frame-ancestors 'none'/);
     process.env.PARLAY_TUNNEL = '1';
     assert.equal(await status(port, '/api/v1/health', 'slate.ngrok-free.app'), 400);
@@ -293,6 +296,32 @@ test('each listed account email can sign in and a third cannot', async () => {
     globalThis.fetch = original;
     restoreDomain();
     await app.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('createApp refuses a public host without Cognito unless the test bypass is set', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'parlay-public-noauth-'));
+  await mkdir(join(root, 'runs'), { recursive: true });
+  try {
+    await assert.rejects(
+      createApp({
+        dataRoot: root,
+        engine: 'fake',
+        publicHost: 'parlay.bencully.com',
+        cognito: null,
+      }),
+      /Refusing to start\. A public host requires Cognito/,
+    );
+    const app = await createApp({
+      dataRoot: root,
+      engine: 'fake',
+      publicHost: 'parlay.bencully.com',
+      cognito: null,
+      allowPublicHostWithoutAuth: true,
+    });
+    await app.close();
+  } finally {
     await rm(root, { recursive: true, force: true });
   }
 });
