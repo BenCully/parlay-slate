@@ -67,6 +67,13 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # Chromium does not need the runner image's Microsoft apt repo, and
+      # that repo intermittently answers apt update with 403 Forbidden,
+      # failing `playwright install --with-deps` before any browser installs.
+      - name: Remove the Microsoft apt source
+        run: |
+          sudo grep -rl "packages.microsoft.com" /etc/apt/sources.list.d/ /etc/apt/sources.list 2>/dev/null | sudo xargs -r sudo rm -f || true
+          sudo ls /etc/apt/sources.list.d/
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
         env:

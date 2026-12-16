@@ -2,6 +2,10 @@
 
 Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
 
+## 2026-12-16T03:33:32Z
+
+The e2e CI job removes the runner image's Microsoft apt source before `playwright install --with-deps chromium`: that repo intermittently answers apt update with 403 Forbidden ("no longer signed"), failing the install before any browser or test ran, while the same code passed two minutes earlier. Chromium does not need that repo. No code or gate change.
+
 ## 2026-12-16T03:31:04Z
 
 `.DS_Store` is gitignored and the two tracked copies (repo root and `plan files/`) are removed from the index, so Finder metadata no longer shows as a modified file. The gates are unchanged.
