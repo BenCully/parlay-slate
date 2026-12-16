@@ -1,9 +1,10 @@
 # Changelog
 
-Newest entries go at the top. Each heading is `YYYY-MM-DDTHH:MM:SSZ`.
-Entries added from 2026-12-15 on use America/Chicago time with offset
-(`## YYYY-MM-DDTHH:MM:SS-06:00`, `-05:00` during daylight time); older UTC
-headings stay as written.
+Newest entries go at the top. Headings are America/Chicago ISO time with
+offset: `## YYYY-MM-DDTHH:MM:SS-06:00` (`-05:00` during daylight time).
+Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
+stay as written. Entries older than 60 days move to
+`docs/changelog/YYYY-MM.md`.
 
 ## 2026-12-15T21:47:43-06:00
 

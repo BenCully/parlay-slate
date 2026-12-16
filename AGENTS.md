@@ -87,15 +87,14 @@ server and TUI validate them once at startup. Details: `review/AGENTS.md`.
 | Terminal screen contract | `ui/AGENTS.md` |
 | Web UI polish, budgets, screenshots | `web/AGENTS.md` |
 | Active plans and refactor baseline | `docs/plans/` |
-| Full history of changes | `changelog.md` (renamed `CHANGELOG.md` in Phase 3) |
+| Full history of changes | `CHANGELOG.md` |
 
 Nearest `AGENTS.md` wins for its directory; do not repeat these root rules
 in nested files. There is no `CLAUDE.md` or `.cursor/rules` duplicate.
 
 ## Changelog
 
-`CHANGELOG.md` (renamed in Phase 3 of the agent-friendly plan; until then
-`changelog.md`) is the single change log, newest first, one entry per
+`CHANGELOG.md` is the single change log, newest first, one entry per
 phase or change. Headings are America/Chicago ISO with offset:
 `## YYYY-MM-DDTHH:MM:SS-06:00` (`-05:00` in daylight time); older UTC
 headings stay as written, and entries older than 60 days move to

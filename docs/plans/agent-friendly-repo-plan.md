@@ -245,9 +245,9 @@ Every phase:
 - [x] Move `ui-improvements-plan.md`, `ui-polish-plan.md` and `ui-upgrade-plan.md` to `docs/plans/`, and fix the references in AGENTS.md and web/AGENTS.md.
 - [x] Remove `plan files/` from the tree (it stays in history). Move any still-active `wip` markdown to `docs/plans/`, and delete `plan files/wip/screenshots/**` (≈27 MB).
 - [x] Prune `docs/screenshots/` to images that a doc actually references. Add a test that every tracked PNG under `docs/` is referenced.
-- [ ] Rename `changelog.md` to `CHANGELOG.md` (`git mv`). Move entries older than 60 days into `docs/changelog/YYYY-MM.md`.
-- [ ] Switch new headings to `## YYYY-MM-DDTHH:MM:SS-06:00` (America/Chicago with offset). Leave old UTC headings as they are, and add a format note at the top.
-- [ ] Update the changelog section of AGENTS.md to match.
+- [x] Rename `changelog.md` to `CHANGELOG.md` (`git mv`). Move entries older than 60 days into `docs/changelog/YYYY-MM.md`.
+- [x] Switch new headings to `## YYYY-MM-DDTHH:MM:SS-06:00` (America/Chicago with offset). Leave old UTC headings as they are, and add a format note at the top.
+- [x] Update the changelog section of AGENTS.md to match.
 - [ ] Add `core/env.ts`: one typed registry of all env vars (name, default, secret?, which process reads it, description).
   - All `process.env.X` reads go through it, except in `core/env.ts` itself and `core/risk-env.ts`, which keeps its PR #35 ownership.
   - Add a test that greps for `process.env.` outside allowed files.
