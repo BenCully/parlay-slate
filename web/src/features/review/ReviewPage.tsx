@@ -20,10 +20,10 @@ import shell from '../../styles/ui.module.css';
 import { ResultsSwitch } from '../results/ResultsSwitch';
 import { sharedSearch } from '../results/search-params';
 import { LessonCard, type LessonPatch } from './LessonCard';
-import { WhatIfExplorer } from './WhatIfExplorer';
-import { ReviewRunFilters } from './ReviewRunFilters';
-import { recordTone, ResultPill } from './ResultPill';
+import { ResultPill, recordTone } from './ResultPill';
+import { clearFilters, hasActiveReviewFilters, ReviewRunFilters } from './ReviewRunFilters';
 import styles from './review.module.css';
+import { WhatIfExplorer } from './WhatIfExplorer';
 
 function apiSearch(params: URLSearchParams) {
   const next = sharedSearch(params, ['grade', 'tag']);
@@ -206,12 +206,21 @@ export function ReviewPage() {
             />
           ) : null}
           {runs.data && !rows.length ? (
-            <EmptyState title="No runs imported yet.">
-              <p>Run npm run review -- import or press Rescan.</p>
-              <Button variant="ghost" onClick={() => rescan.mutate()}>
-                Rescan
-              </Button>
-            </EmptyState>
+            hasActiveReviewFilters(params) ? (
+              <EmptyState
+                title="No runs match these filters."
+                action={
+                  <Button onClick={() => setParams(clearFilters(params), { replace: true })}>Clear filters</Button>
+                }
+              />
+            ) : (
+              <EmptyState title="No runs imported yet.">
+                <p>Run npm run review -- import or press Rescan.</p>
+                <Button variant="ghost" onClick={() => rescan.mutate()}>
+                  Rescan
+                </Button>
+              </EmptyState>
+            )
           ) : null}
           <div className={styles.stack}>
             {rows.map((run) => (

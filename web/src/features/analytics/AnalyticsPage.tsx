@@ -3,27 +3,27 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { formatAmerican } from '../../../../shared/parlay-math.js';
 import {
+  ApiError,
   analyticsBreakdowns,
   analyticsExportUrl,
   analyticsFilters,
   analyticsGate,
   analyticsOverview,
-  ApiError,
   importReview,
 } from '../../app/api';
 import { Button } from '../../components/Button';
-import { StateView } from '../../components/StateView';
 import { SegmentedControl } from '../../components/SegmentedControl';
 import { Skeleton } from '../../components/Skeleton';
 import { SportIcon } from '../../components/SportIcon';
+import { StateView } from '../../components/StateView';
 import shell from '../../styles/ui.module.css';
-import { sportId, type SportId } from '../sport-id';
 import { ResultsSwitch } from '../results/ResultsSwitch';
 import { sharedSearch } from '../results/search-params';
-import { modelLabel, pct, points, record, units, verdictText, wilson } from './analytics-format';
-import { WhiskerBar } from './charts';
 import { SPORT_ACCENT } from '../sport-accent';
+import { type SportId, sportId } from '../sport-id';
 import styles from './analytics.module.css';
+import { modelLabel, pct, points, record, units, verdictText, wilson } from './analytics-format';
+import { LowSampleChip, WhiskerBar } from './charts';
 
 const ACTION_ORDER = ['take', 'lean', 'pass', 'dropped'] as const;
 const ACTION_LABEL = { take: 'Take', lean: 'Lean', pass: 'Pass', dropped: 'Dropped' };
@@ -95,14 +95,22 @@ function AnalyticsEmpty({ onDone }: { onDone: () => void }) {
       <h1 className={shell.pageTitle}>Analytics</h1>
       <StateView
         kind="empty"
-        title="Import saved runs from Review."
+        title="No runs have been imported for analysis yet."
         action={
           <Button variant="ghost" disabled={rescan.isPending} onClick={() => rescan.mutate()}>
             Rescan
           </Button>
         }
       >
-        <p>Use Review, then Rescan.</p>
+        <p>
+          Import saved runs in Review, then return here. Rescan re-imports saved slates from disk; it does not grade
+          games.
+        </p>
+        {rescan.isError ? (
+          <p className={shell.error} role="alert">
+            {rescan.error instanceof Error ? rescan.error.message : 'Rescan could not be completed.'}
+          </p>
+        ) : null}
       </StateView>
     </section>
   );
@@ -175,7 +183,31 @@ export function AnalyticsPage() {
       />
     );
   const data = overview.data;
-  if (data.graded === 0 && data.totals.pending === 0) {
+  // Import empty only when the unfiltered totals are empty — a filtered zero
+  // keeps the chrome so the user can clear filters or merge pre-risk runs.
+  // While the unfiltered totals are loading, show neither empty state.
+  const filteredEmpty = data.graded === 0 && data.totals.pending === 0;
+  if (filteredEmpty && filters.isPending) return <Skeleton variant="list" label="Loading analytics." />;
+  if (filteredEmpty && filters.isError) {
+    return (
+      <StateView
+        kind="error"
+        title="Filter totals could not be loaded."
+        action={
+          <Button
+            variant="ghost"
+            onClick={() => {
+              void filters.refetch();
+              void overview.refetch();
+            }}
+          >
+            Try again
+          </Button>
+        }
+      />
+    );
+  }
+  if (filters.data && filters.data.graded === 0 && filters.data.pending === 0) {
     return <AnalyticsEmpty onDone={() => void overview.refetch()} />;
   }
 
@@ -300,301 +332,396 @@ export function AnalyticsPage() {
         {live ||
           `All sports · ${record(data.totals)} · ${pct(data.totals.hit)} · ${verdictText(data.totals.verdict)} · ${units(data.totals.netUnits)}`}
       </p>
-      <SegmentedControl
-        label="Layout"
-        value={mode}
-        options={[
-          { value: 'cards', label: 'Cards' },
-          { value: 'table', label: 'Table' },
-        ]}
-        onChange={setMode}
-      />
-      {mode === 'cards' ? (
-        <div className={styles.cards}>
-          {data.sports.map((sport) => {
-            const id = sportId(sport.label);
-            const empty = sport.n === 0 && sport.pending === 0;
-            const interval = wilson(sport.ci);
-            const spark = data.sparklines.find((row) => row.sportId === sport.key);
-            const trend = spark ? sparkValues(spark.points) : null;
-            const modelBrier = sport.brierModel == null ? '—' : sport.brierModel.toFixed(3);
-            const marketBrier = sport.brierMarket == null ? '—' : sport.brierMarket.toFixed(3);
-            return (
-              <Link
-                key={sport.key}
-                to={`/analytics/${sport.key}?${search}`}
-                data-pane=""
-                className={`${styles.card} ${empty ? styles.muted : ''}`}
-                style={{ borderTopColor: SPORT_ACCENT[id as SportId] }}
-              >
-                <span>
-                  <SportIcon sport={id} /> {sport.label}
-                </span>
-                {empty ? (
-                  <>
-                    <p>No graded {sport.label} picks in this range.</p>
-                    {spark ? (
-                      <p>
-                        {trend ? <Sparkline values={trend} /> : null}
-                        <span>{spark.summary}</span>
-                      </p>
-                    ) : null}
-                  </>
-                ) : (
-                  <>
-                    <p className={styles.hit}>
-                      {pct(sport.hit)}
-                      {interval ? <span className={styles.ci}> {interval}</span> : null}
-                    </p>
-                    <WhiskerBar hit={sport.hit} ci={sport.ci} lowSample={sport.lowSample} />
-                    <p>{record(sport)}</p>
-                    <p>
-                      {points(sport.delta)} · {verdictText(sport.verdict)}
-                    </p>
-                    <p>
-                      {units(sport.netUnits)} · ROI {sport.roi == null ? '—' : pct(sport.roi)}
-                    </p>
-                    <p>Average price {sport.avgAmerican == null ? '—' : formatAmerican(sport.avgAmerican) || '—'}</p>
-                    <p>
-                      Brier {modelBrier} vs market {marketBrier} (lower is better).
-                    </p>
-                    <p>Verify confidence is not a win probability</p>
-                    {spark ? (
-                      <p>
-                        {trend ? <Sparkline values={trend} /> : null}
-                        <span>{spark.summary}</span>
-                      </p>
-                    ) : null}
-                    {sport.lowSample ? <p>Small sample (n = {sport.n})</p> : null}
-                    <span className="sr">Open {sport.label} analytics.</span>
-                  </>
-                )}
-              </Link>
-            );
-          })}
-        </div>
-      ) : (
-        <div className={styles.scroll}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th>Sport</th>
-                <th>Wins–losses–pushes</th>
-                <th>Hit</th>
-                <th>Units</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.sports.map((sport) => (
-                <tr key={sport.key}>
-                  <td>
-                    <Link to={`/analytics/${sport.key}?${search}`}>{sport.label}</Link>
-                  </td>
-                  <td>{record(sport)}</td>
-                  <td>
-                    {pct(sport.hit)}
-                    {wilson(sport.ci) ? ` ${wilson(sport.ci)}` : ''}
-                  </td>
-                  <td>{units(sport.netUnits)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {data.leagues.length > 0 ? (
-        <section aria-labelledby="league-table-title">
-          <h2 id="league-table-title">Leagues</h2>
-          <div className={styles.scroll}>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th>League</th>
-                  <th>Sport</th>
-                  <th>Wins–losses–pushes</th>
-                  <th>Hit</th>
-                  <th>Units</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.leagues.map((league) => (
-                  <tr key={`${league.sportId}-${league.key}`}>
-                    <td>{league.label}</td>
-                    <td>{data.sports.find((sport) => sport.key === league.sportId)?.label ?? league.sportId}</td>
-                    <td>{record(league)}</td>
-                    <td>{pct(league.hit)}</td>
-                    <td>{units(league.netUnits)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      ) : null}
-      <section aria-labelledby="parlays-title">
-        <h2 id="parlays-title">Parlays</h2>
-        <p className={styles.help}>Tickets are moneyline takes. Markets and action filters do not change this panel.</p>
-        <ul>
-          {data.parlays.map((row) => (
-            <li key={row.scope}>
-              {row.label} {row.w}-{row.l}
-            </li>
-          ))}
-          <li>{data.cross.empty ? 'No cross-sport parlays yet' : `Cross-sport ${data.cross.w}-${data.cross.l}`}</li>
-        </ul>
-      </section>
-      {gate.data ? (
-        <section aria-labelledby="gate-title">
-          <h2 id="gate-title">What if the verify bar were different?</h2>
-          <p className={styles.banner}>{gate.data.banner}</p>
-          <div className={styles.scroll}>
-            <table className={styles.table}>
-              <caption>Actions</caption>
-              <thead>
-                <tr>
-                  <th>Action</th>
-                  <th>Record</th>
-                  <th>Units</th>
-                </tr>
-              </thead>
-              <tbody>
-                {ACTION_ORDER.map((key) => {
-                  const row = gate.data?.actions.find((item) => item.key === key);
-                  return (
-                    <tr key={key}>
-                      <td>{ACTION_LABEL[key]}</td>
-                      <td>{row ? record(row) : '0-0-0'}</td>
-                      <td>{units(row?.netUnits ?? 0)}</td>
-                    </tr>
-                  );
-                })}
-                <tr>
-                  <td>Flip (derived)</td>
-                  <td>{record(gate.data.flipTakes)}</td>
-                  <td>{units(gate.data.flipTakes.netUnits)}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <div className={styles.scroll}>
-            <table className={styles.table}>
-              <caption>Cutoffs</caption>
-              <thead>
-                <tr>
-                  <th>Cutoff</th>
-                  <th>Record</th>
-                  <th>Hit</th>
-                  <th>Units</th>
-                </tr>
-              </thead>
-              <tbody>
-                {gate.data.cutoffs.map((row) => (
-                  <tr
-                    key={row.cutoff}
-                    className={row.cutoff === 0.8 ? styles.gateCurrent : undefined}
-                    aria-label={row.cutoff === 0.8 ? 'unchanged gate' : undefined}
-                  >
-                    <td>{row.cutoff.toFixed(2)}</td>
-                    <td>{record(row)}</td>
-                    <td>{pct(row.hit)}</td>
-                    <td>{units(row.netUnits)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      ) : null}
-      <section aria-labelledby="breakdowns-title">
-        <h2 id="breakdowns-title">Breakdowns</h2>
-        <label className={styles.field}>
-          Dimension
-          <select aria-label="Dimension" value={dimension} onChange={(event) => setDimension(event.target.value)}>
-            {DIMENSIONS.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        {breakdowns.isPending ? <p>Loading breakdown.</p> : null}
-        {breakdowns.isError ? (
-          <StateView
-            kind="error"
-            heading="p"
-            title="Breakdown could not be loaded."
-            action={
-              <Button variant="ghost" onClick={() => void breakdowns.refetch()}>
-                Try again
-              </Button>
-            }
-          />
-        ) : null}
-        {breakdownRows.length ? (
-          <div className={styles.scroll}>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th>{dimensionLabel}</th>
-                  <th>Picks (w+l+p)</th>
-                  <th>Hit</th>
-                  <th>Units</th>
-                </tr>
-              </thead>
-              <tbody>
-                {breakdownRows.map((row) => (
-                  <tr key={row.key} className={row.lowSample ? styles.muted : undefined}>
-                    <td>{row.label}</td>
-                    <td>{row.w + row.l + row.p}</td>
-                    <td>{pct(row.hit)}</td>
-                    <td>{units(row.netUnits)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : null}
-      </section>
-      <section aria-labelledby="risk-title">
-        <h2 id="risk-title">Risk tiers</h2>
-        <p className={styles.help}>
-          Pre-risk runs have no risk block and stay apart from Balanced unless you merge them.
-        </p>
-        {data.riskTiers.length ? (
-          <div className={styles.scroll}>
-            <table className={styles.table}>
-              <caption>Risk tiers</caption>
-              <thead>
-                <tr>
-                  <th>Risk tier</th>
-                  <th>Record</th>
-                  <th>Hit</th>
-                  <th>Units</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.riskTiers.map((row) => (
-                  <tr key={row.key}>
-                    <td>{RISK_LABEL[row.key] ?? row.label}</td>
-                    <td>{record(row)}</td>
-                    <td>{pct(row.hit)}</td>
-                    <td>{units(row.netUnits)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <p>No risk tiers in this range.</p>
-        )}
-      </section>
-      <section aria-labelledby="flips-title">
-        <h2 id="flips-title">Spread flips</h2>
-        <p className={styles.help}>Derived spread flips are shown separately and stay out of ordinary Take counts.</p>
+      {data.totals.lowSample && data.totals.n > 0 ? (
         <p>
-          {record(data.flipTakes)} · {pct(data.flipTakes.hit)} · {units(data.flipTakes.netUnits)}
+          <LowSampleChip n={data.totals.n} />
         </p>
-      </section>
+      ) : null}
+      {filteredEmpty ? (
+        <StateView
+          kind="empty"
+          title="No graded picks match these filters."
+          body={<p>Try a wider date range or clear a filter.</p>}
+          action={
+            <Button
+              onClick={() =>
+                update({ from: '', to: '', model: '', promptVersion: '', scope: '', risk: '', mergePreRisk: '' })
+              }
+            >
+              Clear filters
+            </Button>
+          }
+          secondaryAction={
+            params.get('risk') === 'balanced' && params.get('mergePreRisk') !== '1' ? (
+              <Button variant="ghost" onClick={() => update({ mergePreRisk: '1' })}>
+                Merge pre-risk runs
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : (
+        <>
+          <SegmentedControl
+            label="Layout"
+            value={mode}
+            options={[
+              { value: 'cards', label: 'Cards' },
+              { value: 'table', label: 'Table' },
+            ]}
+            onChange={setMode}
+          />
+          {mode === 'cards' ? (
+            <div className={styles.cards}>
+              {data.sports.map((sport) => {
+                const id = sportId(sport.label);
+                const empty = sport.n === 0 && sport.pending === 0;
+                const interval = wilson(sport.ci);
+                const spark = data.sparklines.find((row) => row.sportId === sport.key);
+                const trend = spark ? sparkValues(spark.points) : null;
+                const modelBrier = sport.brierModel == null ? '—' : sport.brierModel.toFixed(3);
+                const marketBrier = sport.brierMarket == null ? '—' : sport.brierMarket.toFixed(3);
+                return (
+                  <Link
+                    key={sport.key}
+                    to={`/analytics/${sport.key}?${search}`}
+                    data-pane=""
+                    className={`${styles.card} ${empty ? styles.muted : ''}`}
+                    style={{ borderTopColor: SPORT_ACCENT[id as SportId] }}
+                  >
+                    <span>
+                      <SportIcon sport={id} /> {sport.label}
+                    </span>
+                    {empty ? (
+                      <>
+                        <p>No graded {sport.label} picks in this range.</p>
+                        {spark ? (
+                          <p>
+                            {trend ? <Sparkline values={trend} /> : null}
+                            <span>{spark.summary}</span>
+                          </p>
+                        ) : null}
+                      </>
+                    ) : (
+                      <>
+                        <p className={`${styles.hit} ${sport.lowSample ? styles.hitLow : ''}`}>
+                          {pct(sport.hit)}
+                          {interval ? <span className={styles.ci}> {interval}</span> : null}
+                        </p>
+                        {sport.lowSample ? (
+                          <p>
+                            <LowSampleChip n={sport.n} />
+                          </p>
+                        ) : null}
+                        <WhiskerBar hit={sport.hit} ci={sport.ci} lowSample={sport.lowSample} />
+                        <p>{record(sport)}</p>
+                        <p>
+                          {points(sport.delta)} · {verdictText(sport.verdict)}
+                        </p>
+                        <p>
+                          {units(sport.netUnits)} · ROI {sport.roi == null ? '—' : pct(sport.roi)}
+                        </p>
+                        <p>
+                          Average price {sport.avgAmerican == null ? '—' : formatAmerican(sport.avgAmerican) || '—'}
+                        </p>
+                        <p>
+                          Brier {modelBrier} vs market {marketBrier} (lower is better).
+                        </p>
+                        <p>Verify confidence is not a win probability</p>
+                        {spark ? (
+                          <p>
+                            {trend ? <Sparkline values={trend} /> : null}
+                            <span>{spark.summary}</span>
+                          </p>
+                        ) : null}
+                        <span className="sr">Open {sport.label} analytics.</span>
+                      </>
+                    )}
+                  </Link>
+                );
+              })}
+            </div>
+          ) : (
+            <div className={styles.scroll} tabIndex={0}>
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    <th>Sport</th>
+                    <th>Wins–losses–pushes</th>
+                    <th>Hit</th>
+                    <th>Units</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.sports.map((sport) => (
+                    <tr key={sport.key}>
+                      <td>
+                        <Link to={`/analytics/${sport.key}?${search}`}>{sport.label}</Link>
+                      </td>
+                      <td>{record(sport)}</td>
+                      <td>
+                        {pct(sport.hit)}
+                        {wilson(sport.ci) ? ` ${wilson(sport.ci)}` : ''}
+                        {sport.lowSample ? (
+                          <>
+                            {' '}
+                            <LowSampleChip n={sport.n} />
+                          </>
+                        ) : null}
+                      </td>
+                      <td>{units(sport.netUnits)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {data.leagues.length > 0 ? (
+            <section aria-labelledby="league-table-title">
+              <h2 id="league-table-title">Leagues</h2>
+              <div className={styles.scroll} tabIndex={0}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr>
+                      <th>League</th>
+                      <th>Sport</th>
+                      <th>Wins–losses–pushes</th>
+                      <th>Hit</th>
+                      <th>n</th>
+                      <th>Units</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.leagues.map((league) => (
+                      <tr key={`${league.sportId}-${league.key}`}>
+                        <td>{league.label}</td>
+                        <td>{data.sports.find((sport) => sport.key === league.sportId)?.label ?? league.sportId}</td>
+                        <td>{record(league)}</td>
+                        <td>
+                          {pct(league.hit)}
+                          {league.lowSample ? (
+                            <>
+                              {' '}
+                              <LowSampleChip n={league.n} />
+                            </>
+                          ) : null}
+                        </td>
+                        <td>{league.n}</td>
+                        <td>{units(league.netUnits)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          ) : null}
+          <section aria-labelledby="parlays-title">
+            <h2 id="parlays-title">Parlays</h2>
+            <p className={styles.help}>
+              Tickets are moneyline takes. Markets and action filters do not change this panel.
+            </p>
+            <ul>
+              {data.parlays.map((row) => (
+                <li key={row.scope}>
+                  {row.label} {row.w}-{row.l}
+                </li>
+              ))}
+              <li>{data.cross.empty ? 'No cross-sport parlays yet' : `Cross-sport ${data.cross.w}-${data.cross.l}`}</li>
+            </ul>
+          </section>
+          {gate.data ? (
+            <section aria-labelledby="gate-title">
+              <h2 id="gate-title">What if the verify bar were different?</h2>
+              <p className={styles.banner}>{gate.data.banner}</p>
+              <div className={styles.scroll} tabIndex={0}>
+                <table className={styles.table}>
+                  <caption>Actions</caption>
+                  <thead>
+                    <tr>
+                      <th>Action</th>
+                      <th>Record</th>
+                      <th>Units</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {ACTION_ORDER.map((key) => {
+                      const row = gate.data?.actions.find((item) => item.key === key);
+                      return (
+                        <tr key={key}>
+                          <td>{ACTION_LABEL[key]}</td>
+                          <td>{row ? record(row) : '0-0-0'}</td>
+                          <td>{units(row?.netUnits ?? 0)}</td>
+                        </tr>
+                      );
+                    })}
+                    <tr>
+                      <td>Flip (derived)</td>
+                      <td>{record(gate.data.flipTakes)}</td>
+                      <td>{units(gate.data.flipTakes.netUnits)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div className={styles.scroll} tabIndex={0}>
+                <table className={styles.table}>
+                  <caption>
+                    Cutoffs re-score the same graded picks at different verify bars. Rows are not independent samples.
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th>Cutoff</th>
+                      <th>Record</th>
+                      <th>Hit</th>
+                      <th>n</th>
+                      <th>Units</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {gate.data.cutoffs.map((row) => {
+                      const recorded = (gate.data?.recordedGates ?? []).some(
+                        (value) => Math.round(value * 100) === Math.round(row.cutoff * 100),
+                      );
+                      return (
+                        <tr key={row.cutoff} className={recorded ? styles.gateCurrent : undefined}>
+                          <td>{recorded ? `${row.cutoff.toFixed(2)} (recorded gate)` : row.cutoff.toFixed(2)}</td>
+                          <td>{record(row)}</td>
+                          <td>
+                            {pct(row.hit)}
+                            {row.lowSample ? (
+                              <>
+                                {' '}
+                                <LowSampleChip n={row.n} />
+                              </>
+                            ) : null}
+                          </td>
+                          <td>{row.n}</td>
+                          <td>{units(row.netUnits)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          ) : null}
+          <section aria-labelledby="breakdowns-title">
+            <h2 id="breakdowns-title">Breakdowns</h2>
+            <label className={styles.field}>
+              Dimension
+              <select aria-label="Dimension" value={dimension} onChange={(event) => setDimension(event.target.value)}>
+                {DIMENSIONS.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {breakdowns.isPending ? <p>Loading breakdown.</p> : null}
+            {breakdowns.isError ? (
+              <StateView
+                kind="error"
+                heading="p"
+                title="Breakdown could not be loaded."
+                action={
+                  <Button variant="ghost" onClick={() => void breakdowns.refetch()}>
+                    Try again
+                  </Button>
+                }
+              />
+            ) : null}
+            {breakdownRows.length ? (
+              <div className={styles.scroll} tabIndex={0}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr>
+                      <th>{dimensionLabel}</th>
+                      <th>Picks (w+l+p)</th>
+                      <th>Hit</th>
+                      <th>n</th>
+                      <th>Units</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {breakdownRows.map((row) => (
+                      <tr key={row.key}>
+                        <td>{row.label}</td>
+                        <td>{row.w + row.l + row.p}</td>
+                        <td>
+                          {pct(row.hit)}
+                          {row.lowSample ? (
+                            <>
+                              {' '}
+                              <LowSampleChip n={row.n} />
+                            </>
+                          ) : null}
+                        </td>
+                        <td>{row.n}</td>
+                        <td>{units(row.netUnits)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : null}
+          </section>
+          <section aria-labelledby="risk-title">
+            <h2 id="risk-title">Risk tiers</h2>
+            <p className={styles.help}>
+              Pre-risk runs have no risk block and stay apart from Balanced unless you merge them.
+            </p>
+            {data.riskTiers.length ? (
+              <div className={styles.scroll} tabIndex={0}>
+                <table className={styles.table}>
+                  <caption>Risk tiers</caption>
+                  <thead>
+                    <tr>
+                      <th>Risk tier</th>
+                      <th>Record</th>
+                      <th>Hit</th>
+                      <th>Units</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.riskTiers.map((row) => (
+                      <tr key={row.key}>
+                        <td>{RISK_LABEL[row.key] ?? row.label}</td>
+                        <td>{record(row)}</td>
+                        <td>
+                          {pct(row.hit)}
+                          {row.lowSample ? (
+                            <>
+                              {' '}
+                              <LowSampleChip n={row.n} />
+                            </>
+                          ) : null}
+                        </td>
+                        <td>{units(row.netUnits)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p>No risk tiers in this range.</p>
+            )}
+          </section>
+          <section aria-labelledby="flips-title">
+            <h2 id="flips-title">Spread flips</h2>
+            <p className={styles.help}>
+              Derived spread flips are shown separately and stay out of ordinary Take counts.
+            </p>
+            <p>
+              {record(data.flipTakes)} · {pct(data.flipTakes.hit)}
+              {data.flipTakes.lowSample && data.flipTakes.n > 0 ? (
+                <>
+                  {' '}
+                  <LowSampleChip n={data.flipTakes.n} />
+                </>
+              ) : null}{' '}
+              · {units(data.flipTakes.netUnits)}
+            </p>
+          </section>
+        </>
+      )}
     </section>
   );
 }

@@ -2,8 +2,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ReviewRunDto } from '../../../../shared/review-contracts.js';
 import { MotionProvider } from '../../motion/preferences';
 import { LessonCard } from './LessonCard';
 import { OutcomeDialog } from './OutcomeDialog';
@@ -11,7 +12,6 @@ import { PostmortemPanel } from './PostmortemPanel';
 import { ResultPill } from './ResultPill';
 import { ReviewRunFilters } from './ReviewRunFilters';
 import { WhatIfExplorer } from './WhatIfExplorer';
-import type { ReviewRunDto } from '../../../../shared/review-contracts.js';
 
 const reviewWhatIf = vi.hoisted(() => vi.fn());
 
@@ -135,6 +135,95 @@ describe('Review controls', () => {
     const labelledBy = dialog.getAttribute('aria-labelledby');
     expect(labelledBy).toBeTruthy();
     expect(document.getElementById(labelledBy!)?.textContent).toBe('Set result for Coastal Ravens');
+  });
+
+  it('preselects nothing and disables Save when there is no automatic result', async () => {
+    const user = userEvent.setup();
+    HTMLDialogElement.prototype.showModal = function showModal() {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function close() {
+      this.open = false;
+    };
+    render(
+      <MotionProvider>
+        <OutcomeDialog
+          open
+          team="Coastal Ravens"
+          autoResult={null}
+          onClose={() => undefined}
+          onSave={() => undefined}
+          onReset={() => undefined}
+        />
+      </MotionProvider>,
+    );
+    expect(screen.getAllByRole('radio').every((radio) => !(radio as HTMLInputElement).checked)).toBe(true);
+    expect((screen.getByRole('button', { name: 'Save result' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Reset to automatic' })).toBeNull();
+    await user.click(screen.getByRole('radio', { name: 'Win' }));
+    expect((screen.getByRole('button', { name: 'Save result' }) as HTMLButtonElement).disabled).toBe(false);
+    await user.click(screen.getByRole('button', { name: 'Save result' }));
+    expect(screen.getByText('A note is required.')).toBeTruthy();
+  });
+
+  it('moves from the focused radio with arrow keys when nothing is preselected', async () => {
+    const user = userEvent.setup();
+    HTMLDialogElement.prototype.showModal = function showModal() {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function close() {
+      this.open = false;
+    };
+    render(
+      <MotionProvider>
+        <OutcomeDialog
+          open
+          team="Coastal Ravens"
+          autoResult={null}
+          onClose={() => undefined}
+          onSave={() => undefined}
+        />
+      </MotionProvider>,
+    );
+    const win = screen.getByRole('radio', { name: 'Win' }) as HTMLInputElement;
+    win.focus();
+    await user.keyboard('{ArrowRight}');
+    expect((screen.getByRole('radio', { name: 'Loss' }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole('button', { name: 'Save result' }) as HTMLButtonElement).disabled).toBe(false);
+    await user.keyboard('{ArrowRight}');
+    expect((screen.getByRole('radio', { name: 'Push' }) as HTMLInputElement).checked).toBe(true);
+    // Wrap past the last choice back to Win, and before the first to Void.
+    screen.getByRole('radio', { name: 'Void' }).focus();
+    await user.keyboard('{ArrowRight}');
+    expect(win.checked).toBe(true);
+    win.focus();
+    await user.keyboard('{ArrowLeft}');
+    expect((screen.getByRole('radio', { name: 'Void' }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('shows the leg summary subline and a save error alert', async () => {
+    HTMLDialogElement.prototype.showModal = function showModal() {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function close() {
+      this.open = false;
+    };
+    render(
+      <MotionProvider>
+        <OutcomeDialog
+          open
+          team="Coastal Ravens"
+          summary="Jayden Star — 10.5 · prop · Coastal Ravens vs Harbor Kings · -115"
+          autoResult="loss"
+          error="Result not saved — Boom. Try again."
+          onClose={() => undefined}
+          onSave={() => undefined}
+        />
+      </MotionProvider>,
+    );
+    expect(screen.getByText('Jayden Star — 10.5 · prop · Coastal Ravens vs Harbor Kings · -115')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toBe('Result not saved — Boom. Try again.');
+    expect((screen.getByRole('radio', { name: 'Loss' }) as HTMLInputElement).checked).toBe(true);
   });
 
   it('locks gate suggestions', () => {
@@ -343,6 +432,8 @@ describe('Review controls', () => {
         </Routes>
       </MemoryRouter>,
     );
+    expect(screen.getByText('All grades')).toBeTruthy();
+    expect(screen.queryByText('Needs attention')).toBeNull();
     await user.selectOptions(screen.getByLabelText('Model'), 'jev');
     await user.selectOptions(screen.getByLabelText('Sport'), 'hockey');
     expect(screen.getByText(/model=jev/)).toBeTruthy();

@@ -9,19 +9,19 @@ import {
   analyticsTrend,
 } from '../../app/api';
 import { Button } from '../../components/Button';
-import { StateView } from '../../components/StateView';
 import { SegmentedControl } from '../../components/SegmentedControl';
 import { Skeleton } from '../../components/Skeleton';
 import { SportIcon } from '../../components/SportIcon';
+import { StateView } from '../../components/StateView';
 import { TabBar } from '../../components/TabBar';
 import shell from '../../styles/ui.module.css';
-import type { SportId } from '../sport-id';
 import { ResultsSwitch } from '../results/ResultsSwitch';
 import { sharedSearch } from '../results/search-params';
-import { modelLabel, pct, points, record, tierCell, units, verdictText } from './analytics-format';
-import { CalibrationPlot, LineChart } from './charts';
 import { SPORT_ACCENT } from '../sport-accent';
+import type { SportId } from '../sport-id';
 import styles from './analytics.module.css';
+import { modelLabel, pct, points, record, tierCell, units, verdictText } from './analytics-format';
+import { CalibrationPlot, LineChart, LowSampleChip } from './charts';
 
 const SPORTS = [
   { value: 'football', label: 'Football' },
@@ -56,16 +56,9 @@ const RISK_LABEL: Record<string, string> = {
 };
 
 function allowedSearch(params: URLSearchParams) {
-  const next = sharedSearch(params, [
-    'promptVersion',
-    'markets',
-    'scope',
-    'minSample',
-    'groupBy',
-    'zone',
-    'risk',
-    'mergePreRisk',
-  ]);
+  // No minSample: the low-sample chip copy names the default threshold (15),
+  // so this page always uses the server default instead of a URL override.
+  const next = sharedSearch(params, ['promptVersion', 'markets', 'scope', 'groupBy', 'zone', 'risk', 'mergePreRisk']);
   // The analytics API has no `sport` query key here (the sport is in the
   // path) and 400s on unknown keys, so keep only its allowlist here.
   next.delete('sport');
@@ -82,20 +75,22 @@ function modelPromptNote(rows: { ci: [number, number] | null }[]) {
 }
 
 function gapLine(report: {
-  model: { buckets: { key: string; n: number; gap: number | null }[] };
-  market: { buckets: { key: string; n: number; gap: number | null }[] };
+  model: { buckets: { key: string; n: number; gap: number | null; lowSample: boolean }[] };
+  market: { buckets: { key: string; n: number; gap: number | null; lowSample: boolean }[] };
 }) {
+  // The server flags low-sample buckets against its own threshold; a gap is
+  // named only from buckets it did not flag.
   const rows = [
     ...report.model.buckets.map((bucket) => ({ side: 'model', ...bucket })),
     ...report.market.buckets.map((bucket) => ({ side: 'market', ...bucket })),
-  ].filter((bucket) => bucket.gap != null && bucket.n > 0);
+  ].filter((bucket) => bucket.gap != null && !bucket.lowSample);
   const top = rows.reduce<(typeof rows)[number] | null>((best, row) => {
     if (!best || Math.abs(row.gap ?? 0) > Math.abs(best.gap ?? 0)) return row;
     return best;
   }, null);
-  if (!top || top.gap == null) return 'No calibration gap in this range.';
+  if (!top || top.gap == null) return 'Not enough picks to call a calibration gap yet.';
   const sign = top.gap > 0 ? '+' : '';
-  return `Biggest gap: ${top.side} ${top.key}, ${sign}${(top.gap * 100).toFixed(1)} pts.`;
+  return `Biggest gap: ${top.side} ${top.key}, ${sign}${(top.gap * 100).toFixed(1)} pts (based on n = ${top.n} picks).`;
 }
 
 export function SportAnalyticsPage() {
@@ -275,7 +270,11 @@ export function SportAnalyticsPage() {
           <p>
             {record(data.summary)} · {pct(data.summary.hit)}
           </p>
-          {data.summary.lowSample ? <p className={styles.smallNote}>Small sample (n = {data.summary.n})</p> : null}
+          {data.summary.lowSample ? (
+            <p>
+              <LowSampleChip n={data.summary.n} />
+            </p>
+          ) : null}
         </article>
         <article className={styles.tile} data-pane="">
           <h2>Beat the market</h2>
@@ -329,7 +328,7 @@ export function SportAnalyticsPage() {
           </figure>
         ) : (
           <>
-            <div className={styles.scroll}>
+            <div className={styles.scroll} tabIndex={0}>
               <table className={styles.table}>
                 <thead>
                   <tr>
@@ -363,7 +362,7 @@ export function SportAnalyticsPage() {
       </section>
       <section aria-labelledby="market-title">
         <h2 id="market-title">Markets</h2>
-        <div className={styles.scroll}>
+        <div className={styles.scroll} tabIndex={0}>
           <table className={styles.table}>
             <thead>
               <tr>
@@ -378,7 +377,15 @@ export function SportAnalyticsPage() {
                 <tr key={row.key}>
                   <td>{row.label}</td>
                   <td>{record(row)}</td>
-                  <td>{pct(row.hit)}</td>
+                  <td>
+                    {pct(row.hit)}
+                    {row.lowSample ? (
+                      <>
+                        {' '}
+                        <LowSampleChip n={row.n} />
+                      </>
+                    ) : null}
+                  </td>
                   <td>{units(row.netUnits)}</td>
                 </tr>
               ))}
@@ -389,7 +396,7 @@ export function SportAnalyticsPage() {
       {data.riskTiers.length ? (
         <section aria-labelledby="risk-title">
           <h2 id="risk-title">Risk tiers</h2>
-          <div className={styles.scroll}>
+          <div className={styles.scroll} tabIndex={0}>
             <table className={styles.table}>
               <thead>
                 <tr>
@@ -404,7 +411,15 @@ export function SportAnalyticsPage() {
                   <tr key={row.key}>
                     <td>{RISK_LABEL[row.key] ?? row.label}</td>
                     <td>{record(row)}</td>
-                    <td>{pct(row.hit)}</td>
+                    <td>
+                      {pct(row.hit)}
+                      {row.lowSample ? (
+                        <>
+                          {' '}
+                          <LowSampleChip n={row.n} />
+                        </>
+                      ) : null}
+                    </td>
                     <td>{units(row.netUnits)}</td>
                   </tr>
                 ))}
@@ -416,7 +431,7 @@ export function SportAnalyticsPage() {
       {tiers.length ? (
         <section aria-labelledby="tier-title">
           <h2 id="tier-title">By verify confidence</h2>
-          <div className={styles.scroll}>
+          <div className={styles.scroll} tabIndex={0}>
             <table className={styles.table}>
               <thead>
                 <tr>
@@ -445,7 +460,7 @@ export function SportAnalyticsPage() {
       <section aria-labelledby="prompt-title">
         <h2 id="prompt-title">Model and prompt</h2>
         {data.modelPromptGrid.length ? (
-          <div className={styles.scroll}>
+          <div className={styles.scroll} tabIndex={0}>
             <table className={styles.table}>
               <thead>
                 <tr>
@@ -460,7 +475,15 @@ export function SportAnalyticsPage() {
                   <tr key={row.key}>
                     <td>{row.label}</td>
                     <td>{record(row)}</td>
-                    <td>{pct(row.hit)}</td>
+                    <td>
+                      {pct(row.hit)}
+                      {row.lowSample ? (
+                        <>
+                          {' '}
+                          <LowSampleChip n={row.n} />
+                        </>
+                      ) : null}
+                    </td>
                     <td>{units(row.netUnits)}</td>
                   </tr>
                 ))}
@@ -475,13 +498,14 @@ export function SportAnalyticsPage() {
       {data.leagues.length > 1 ? (
         <section aria-labelledby="league-title">
           <h2 id="league-title">Leagues</h2>
-          <div className={styles.scroll}>
+          <div className={styles.scroll} tabIndex={0}>
             <table className={styles.table}>
               <thead>
                 <tr>
                   <th>League</th>
                   <th>Wins–losses–pushes</th>
                   <th>Hit</th>
+                  <th>n</th>
                   <th>Units</th>
                 </tr>
               </thead>
@@ -490,7 +514,16 @@ export function SportAnalyticsPage() {
                   <tr key={row.key}>
                     <td>{row.label}</td>
                     <td>{record(row)}</td>
-                    <td>{pct(row.hit)}</td>
+                    <td>
+                      {pct(row.hit)}
+                      {row.lowSample ? (
+                        <>
+                          {' '}
+                          <LowSampleChip n={row.n} />
+                        </>
+                      ) : null}
+                    </td>
+                    <td>{row.n}</td>
                     <td>{units(row.netUnits)}</td>
                   </tr>
                 ))}
@@ -508,7 +541,7 @@ export function SportAnalyticsPage() {
               market={calibrationReport.market.buckets}
               accent={accent}
             />
-            <div className={styles.scroll}>
+            <div className={styles.scroll} tabIndex={0}>
               <table className={styles.table}>
                 <caption>Model buckets</caption>
                 <thead>
@@ -527,13 +560,21 @@ export function SportAnalyticsPage() {
                         <td>{bucket.key}</td>
                         <td>{bucket.n}</td>
                         <td>{pct(bucket.meanP)}</td>
-                        <td>{pct(bucket.hitRate)}</td>
+                        <td>
+                          {pct(bucket.hitRate)}
+                          {bucket.lowSample ? (
+                            <>
+                              {' '}
+                              <LowSampleChip n={bucket.n} />
+                            </>
+                          ) : null}
+                        </td>
                       </tr>
                     ))}
                 </tbody>
               </table>
             </div>
-            <div className={styles.scroll}>
+            <div className={styles.scroll} tabIndex={0}>
               <table className={styles.table}>
                 <caption>Market buckets</caption>
                 <thead>
@@ -552,7 +593,15 @@ export function SportAnalyticsPage() {
                         <td>{bucket.key}</td>
                         <td>{bucket.n}</td>
                         <td>{pct(bucket.meanP)}</td>
-                        <td>{pct(bucket.hitRate)}</td>
+                        <td>
+                          {pct(bucket.hitRate)}
+                          {bucket.lowSample ? (
+                            <>
+                              {' '}
+                              <LowSampleChip n={bucket.n} />
+                            </>
+                          ) : null}
+                        </td>
                       </tr>
                     ))}
                 </tbody>

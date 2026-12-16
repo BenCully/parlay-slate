@@ -1,4 +1,7 @@
 .page { display: grid; gap: var(--space-4); max-width: 100%; min-width: 0; }
+/* Grid items default to min-width:auto, so a wide table inside a section would
+   size the page; let sections and their scroll wrappers shrink instead (RESP-01). */
+.page > * { min-width: 0; }
 .help { margin: 0; color: var(--muted); }
 .bar {
   position: sticky;
@@ -38,6 +41,20 @@
   overflow-wrap: anywhere;
 }
 .hit { margin: 0; font-size: 32px; font-variant-numeric: tabular-nums; }
+.hitLow { color: var(--muted); font-size: 24px; }
+.lowChip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  max-width: 100%;
+  padding: 2px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
 .ci { font-size: 0.45em; color: var(--muted); }
 .spark { display: block; width: 60px; height: 20px; }
 .scroll { min-width: 0; max-width: 100%; overflow-x: auto; }

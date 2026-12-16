@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { formatAmerican } from '../../../../shared/parlay-math.js';
+import type { ReviewRunDto } from '../../../../shared/review-contracts.js';
 import {
   ApiError,
   createReviewLesson,
@@ -21,13 +22,13 @@ import { Skeleton } from '../../components/Skeleton';
 import { StateView } from '../../components/StateView';
 import { TabBar } from '../../components/TabBar';
 import shell from '../../styles/ui.module.css';
+import { actionClass, printedAction } from '../format';
 import { ResultsSwitch } from '../results/ResultsSwitch';
 import { OutcomeDialog } from './OutcomeDialog';
 import { PostmortemPanel, type PostmortemPatch } from './PostmortemPanel';
 import { ResultPill } from './ResultPill';
-import { tagLabel } from './tag-labels';
 import styles from './review.module.css';
-import type { ReviewRunDto } from '../../../../shared/review-contracts.js';
+import { tagLabel } from './tag-labels';
 
 type Leg = ReviewRunDto['legs'][number];
 type Parlay = ReviewRunDto['parlays'][number];
@@ -60,6 +61,27 @@ function actualText(leg: Leg) {
   return '—';
 }
 
+const ACTION_BADGES: Record<string, { label: string; tone: 'take' | 'lean' | 'pass' | 'call' | 'neutral' }> = {
+  take: { label: 'Take', tone: 'take' },
+  lean: { label: 'Lean', tone: 'lean' },
+  pass: { label: 'Pass', tone: 'pass' },
+  dropped: { label: 'Dropped', tone: 'pass' },
+  'no-call': { label: 'No call', tone: 'call' },
+  'no-line': { label: 'No call', tone: 'call' },
+};
+
+function actionBadge(leg: Leg) {
+  // Legacy stored words (Ready, Review, ...) follow printedAction/actionClass.
+  return ACTION_BADGES[leg.action] ?? { label: printedAction(leg.action), tone: actionClass(leg.action) };
+}
+
+function legSummary(leg: Leg) {
+  const matchup = leg.opponent ? `${leg.team} vs ${leg.opponent}` : leg.team;
+  const head = leg.player ? `${leg.player}${leg.line != null ? ` — ${leg.line}` : ''}` : matchup;
+  const price = leg.americanPrice == null ? '' : formatAmerican(leg.americanPrice);
+  return [head, leg.market, leg.player ? matchup : null, price].filter(Boolean).join(' · ');
+}
+
 function bustingTeam(parlay: Parlay, legs: Leg[]) {
   if (!parlay.bustingLegId) return null;
   const inParlay = parlay.legs.find((leg) => leg.legId === parlay.bustingLegId);
@@ -78,16 +100,39 @@ export function RunReviewPage() {
   });
   const [panel, setPanel] = useState<'legs' | 'parlays'>('legs');
   const [showShadow, setShowShadow] = useState(false);
-  const [active, setActive] = useState<Leg | null>(null);
+  const [dialogLeg, setDialogLeg] = useState<Leg | null>(null);
+  const [matchLegId, setMatchLegId] = useState<string | null>(null);
+  const [matchEvents, setMatchEvents] = useState<{ espnEventId: string; label: string }[]>([]);
+  const [matchChecked, setMatchChecked] = useState(false);
+  const [matchError, setMatchError] = useState<string | null>(null);
+  const matchRequest = useRef(0);
+  const currentRunId = useRef(runId);
+  currentRunId.current = runId;
+  const originRunId = useRef('');
+  const fromCurrentRun = () => originRunId.current === currentRunId.current;
+  function clearMatch() {
+    matchRequest.current += 1;
+    setMatchLegId(null);
+    setMatchEvents([]);
+    setMatchChecked(false);
+    setMatchError(null);
+    setPickedEvent('');
+  }
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [trigger, setTrigger] = useState<HTMLElement | null>(null);
   const [live, setLive] = useState('');
   const [note, setNote] = useState<string | null>(null);
   const [savedNote, setSavedNote] = useState<string | null>(null);
-  const [events, setEvents] = useState<{ espnEventId: string; label: string }[]>([]);
   const [pickedEvent, setPickedEvent] = useState('');
+
+  useEffect(() => {
+    setPickedEvent('');
+  }, [matchLegId]);
   const fetch = useMutation({
     mutationFn: () => fetchReviewOutcomes(runId),
     onSuccess: async (result) => {
+      if (!fromCurrentRun()) return;
+      clearMatch();
       setLive(
         `Settled ${result.settled} legs, ${result.stillPending} still pending, ${result.unmatched} need a manual match.`,
       );
@@ -96,8 +141,16 @@ export function RunReviewPage() {
     },
   });
   const save = useMutation({
-    mutationFn: (body: { legId: string; result: string; note: string }) => saveLegOutcome(body.legId, body),
+    mutationFn: (body: { legId: string; result: string; note: string }) =>
+      saveLegOutcome(body.legId, { result: body.result, note: body.note }),
+    onSuccess: () => {
+      if (!fromCurrentRun()) return;
+      setSaveError(null);
+      setDialogLeg(null);
+      clearMatch();
+    },
     onMutate: async (body) => {
+      setSaveError(null);
       await client.cancelQueries({ queryKey: ['review', 'run', runId] });
       const previous = client.getQueryData<ReviewRunDto>(['review', 'run', runId]);
       if (previous) {
@@ -117,11 +170,14 @@ export function RunReviewPage() {
       }
       return { previous };
     },
-    onError: (_error, _body, context) => {
+    onError: (error, _body, context) => {
       if (context?.previous) client.setQueryData(['review', 'run', runId], context.previous);
+      if (!fromCurrentRun()) return;
+      const reason = error instanceof ApiError ? error.message.replace(/\.+$/, '').trim() : '';
+      setSaveError(`Result not saved — ${reason || 'something went wrong'}. Try again.`);
+      setLive('Result not saved.');
     },
     onSettled: async () => {
-      setActive(null);
       await client.invalidateQueries({ queryKey: ['review', 'run', runId] });
       await client.invalidateQueries({ queryKey: ['analytics'] });
     },
@@ -164,29 +220,42 @@ export function RunReviewPage() {
   const reset = useMutation({
     mutationFn: (legId: string) => resetLegOutcome(legId),
     onSuccess: async () => {
-      setActive(null);
+      if (!fromCurrentRun()) return;
+      setSaveError(null);
+      setDialogLeg(null);
+      clearMatch();
       setLive('Reset to the automatic result.');
       await client.invalidateQueries({ queryKey: ['review', 'run', runId] });
     },
-    onError: () => setLive('Not saved'),
+    onError: (error) => {
+      if (!fromCurrentRun()) return;
+      const reason = error instanceof ApiError ? error.message.replace(/\.+$/, '').trim() : '';
+      setSaveError(`Automatic result not restored — ${reason || 'something went wrong'}. Try again.`);
+      setLive('Result not saved.');
+    },
   });
   const match = useMutation({
     mutationFn: (body: { legId: string; espnEventId: string }) => matchLeg(body.legId, body.espnEventId),
     onSuccess: async () => {
+      if (!fromCurrentRun()) return;
       setLive('Matched to the ESPN event.');
-      setEvents([]);
+      clearMatch();
       await client.invalidateQueries({ queryKey: ['review', 'run', runId] });
     },
-    onError: () => setLive('Not saved'),
+    onError: () => {
+      if (fromCurrentRun()) setLive('Not saved');
+    },
   });
   useEffect(() => {
     setNote(null);
     setSavedNote(null);
-    setActive(null);
+    setDialogLeg(null);
+    clearMatch();
+    setSaveError(null);
+    setPickedEvent('');
     setLive('');
     setShowShadow(false);
     setPanel('legs');
-    setEvents([]);
     noteSaving.current = false;
     notes.reset();
   }, [runId]);
@@ -257,7 +326,10 @@ export function RunReviewPage() {
           className={styles.tap}
           aria-busy={fetch.isPending}
           disabled={fetch.isPending}
-          onClick={() => fetch.mutate()}
+          onClick={() => {
+            originRunId.current = runId;
+            fetch.mutate();
+          }}
         >
           Fetch outcomes
         </Button>
@@ -320,64 +392,154 @@ export function RunReviewPage() {
                   <tbody>
                     {legs.map((leg) => {
                       const busting = bustingIds.has(leg.legId);
+                      const badge = actionBadge(leg);
+                      const isMatchLeg = matchLegId === leg.legId;
                       return (
-                        <tr key={leg.legId} className={busting ? styles.busting : undefined}>
-                          <td data-label="Pick">
-                            <strong>{leg.player ?? leg.team}</strong>
-                            {leg.player ? <div className={styles.sub}>{leg.team}</div> : null}
-                            {busting ? <Badge tone="call">Busting leg</Badge> : null}
-                          </td>
-                          <td data-label="Line">{leg.line ?? '—'}</td>
-                          <td data-label="Market">{leg.market}</td>
-                          <td data-label="Price">
-                            {leg.americanPrice == null ? '—' : formatAmerican(leg.americanPrice) || '—'}
-                          </td>
-                          <td data-label="Fair vs Implied">{fairText(leg)}</td>
-                          <td data-label="Result">
-                            <ResultPill result={leg.result} />
-                          </td>
-                          <td data-label="Actual">{actualText(leg)}</td>
-                          <td data-label="Tags">
-                            <span className={styles.chips}>
-                              {leg.tags.map((tag) => (
-                                <Badge key={tag} tone="neutral">
-                                  {tagLabel(tag)}
-                                </Badge>
-                              ))}
-                            </span>
-                          </td>
-                          <td data-label="Actions">
-                            <span className={styles.chips}>
-                              <Button
-                                variant="ghost"
-                                className={styles.tap}
-                                onClick={(event) => {
-                                  setTrigger(event.currentTarget);
-                                  setActive(leg);
-                                  setEvents([]);
-                                }}
-                              >
-                                Set result
-                              </Button>
-                              {!leg.espnEventId && leg.result === 'pending' ? (
+                        <Fragment key={leg.legId}>
+                          <tr className={busting ? styles.busting : undefined}>
+                            <td data-label="Pick" className={styles.pickCell}>
+                              <strong>{leg.player ?? leg.team}</strong>
+                              {leg.player ? <div className={styles.sub}>{leg.team}</div> : null}
+                              <div className={styles.sub}>
+                                <span className={styles.chips}>
+                                  {badge.label ? <Badge tone={badge.tone}>{badge.label}</Badge> : null}
+                                  {busting ? <Badge tone="call">Busting leg</Badge> : null}
+                                </span>
+                              </div>
+                            </td>
+                            <td data-label="Line">{leg.line ?? '—'}</td>
+                            <td data-label="Market">{leg.market}</td>
+                            <td data-label="Price">
+                              {leg.americanPrice == null ? '—' : formatAmerican(leg.americanPrice) || '—'}
+                            </td>
+                            <td data-label="Fair vs Implied">{fairText(leg)}</td>
+                            <td data-label="Result">
+                              <ResultPill result={leg.result} />
+                            </td>
+                            <td data-label="Actual">{actualText(leg)}</td>
+                            <td data-label="Tags">
+                              <span className={styles.chips}>
+                                {leg.tags.map((tag) => (
+                                  <Badge key={tag} tone="neutral">
+                                    {tagLabel(tag)}
+                                  </Badge>
+                                ))}
+                              </span>
+                            </td>
+                            <td data-label="Actions">
+                              <span className={styles.chips}>
                                 <Button
                                   variant="ghost"
                                   className={styles.tap}
-                                  onClick={() => {
-                                    void matchCandidates(leg.legId)
-                                      .then((body) => {
-                                        setActive(leg);
-                                        setEvents(body.events);
-                                      })
-                                      .catch(() => setLive('Not saved'));
+                                  onClick={(event) => {
+                                    setTrigger(event.currentTarget);
+                                    setSaveError(null);
+                                    setDialogLeg(leg);
                                   }}
                                 >
-                                  Match to ESPN event
+                                  Set result
                                 </Button>
-                              ) : null}
-                            </span>
-                          </td>
-                        </tr>
+                                {!leg.espnEventId && leg.result === 'pending' ? (
+                                  <Button
+                                    variant="ghost"
+                                    className={styles.tap}
+                                    onClick={() => {
+                                      // Token per click (and per run, via clearMatch):
+                                      // a slower earlier request must never overwrite
+                                      // the picker now anchored to another leg.
+                                      matchRequest.current += 1;
+                                      const token = matchRequest.current;
+                                      setMatchLegId(leg.legId);
+                                      setMatchEvents([]);
+                                      setMatchChecked(false);
+                                      setMatchError(null);
+                                      setPickedEvent('');
+                                      void matchCandidates(leg.legId)
+                                        .then((body) => {
+                                          if (token !== matchRequest.current) return;
+                                          setMatchEvents(body.events);
+                                          setMatchChecked(true);
+                                        })
+                                        .catch(() => {
+                                          if (token !== matchRequest.current) return;
+                                          setMatchChecked(true);
+                                          setMatchError(
+                                            'Couldn\u2019t load cached ESPN events. Fetch outcomes first, or set the result manually.',
+                                          );
+                                        });
+                                    }}
+                                  >
+                                    Match to ESPN event
+                                  </Button>
+                                ) : null}
+                              </span>
+                            </td>
+                          </tr>
+                          {isMatchLeg && !leg.espnEventId && leg.result === 'pending' ? (
+                            <tr>
+                              <td colSpan={9} data-label="ESPN event">
+                                <div className={styles.matchPicker}>
+                                  <strong>{leg.player ?? leg.team}</strong>
+                                  {matchError ? (
+                                    <p role="alert" className={styles.error}>
+                                      {matchError}
+                                    </p>
+                                  ) : !matchChecked ? (
+                                    <p role="status" className={styles.help}>
+                                      Checking cached ESPN events…
+                                    </p>
+                                  ) : matchEvents.length === 0 ? (
+                                    <p role="status" className={styles.help}>
+                                      No cached ESPN event matches this leg yet — fetch outcomes first, or set the
+                                      result manually.
+                                    </p>
+                                  ) : (
+                                    <>
+                                      <label className={styles.field}>
+                                        ESPN event
+                                        <select
+                                          aria-label="ESPN event"
+                                          value={pickedEvent}
+                                          onChange={(event) => setPickedEvent(event.target.value)}
+                                        >
+                                          <option value="">Choose a cached event</option>
+                                          {matchEvents.map((event) => (
+                                            <option key={event.espnEventId} value={event.espnEventId}>
+                                              {event.label}
+                                            </option>
+                                          ))}
+                                        </select>
+                                      </label>
+                                      <Button
+                                        variant="ghost"
+                                        disabled={
+                                          !pickedEvent ||
+                                          !matchEvents.some((event) => event.espnEventId === pickedEvent)
+                                        }
+                                        onClick={() => {
+                                          if (
+                                            pickedEvent &&
+                                            matchEvents.some((event) => event.espnEventId === pickedEvent)
+                                          ) {
+                                            originRunId.current = runId;
+                                            match.mutate({ legId: leg.legId, espnEventId: pickedEvent });
+                                          }
+                                        }}
+                                      >
+                                        Save match
+                                      </Button>
+                                    </>
+                                  )}
+                                  {matchError || (matchChecked && matchEvents.length === 0) ? (
+                                    <Button variant="ghost" onClick={clearMatch}>
+                                      Dismiss
+                                    </Button>
+                                  ) : null}
+                                </div>
+                              </td>
+                            </tr>
+                          ) : null}
+                        </Fragment>
                       );
                     })}
                   </tbody>
@@ -428,28 +590,6 @@ export function RunReviewPage() {
           saveBusy={reviewPatch.isPending}
         />
       </div>
-      {events.length && active ? (
-        <label className={styles.field}>
-          ESPN event
-          <select aria-label="ESPN event" value={pickedEvent} onChange={(event) => setPickedEvent(event.target.value)}>
-            <option value="">Choose a cached event</option>
-            {events.map((event) => (
-              <option key={event.espnEventId} value={event.espnEventId}>
-                {event.label}
-              </option>
-            ))}
-          </select>
-          <Button
-            variant="ghost"
-            disabled={!pickedEvent}
-            onClick={() => {
-              if (active && pickedEvent) match.mutate({ legId: active.legId, espnEventId: pickedEvent });
-            }}
-          >
-            Save match
-          </Button>
-        </label>
-      ) : null}
       <label className={styles.field}>
         Your notes
         <textarea
@@ -470,16 +610,32 @@ export function RunReviewPage() {
       </div>
       {notes.isSuccess || notes.isError ? <p role="status">{notes.isSuccess ? 'Saved' : 'Not saved'}</p> : null}
       <OutcomeDialog
-        key={active?.legId ?? 'closed'}
-        open={active != null}
-        team={active?.team ?? ''}
-        autoResult={active?.autoResult ?? null}
+        key={dialogLeg?.legId ?? 'closed'}
+        open={dialogLeg != null}
+        team={dialogLeg?.team ?? ''}
+        summary={dialogLeg ? legSummary(dialogLeg) : undefined}
+        autoResult={dialogLeg?.autoResult ?? null}
+        error={saveError}
         returnFocus={trigger}
-        onClose={() => setActive(null)}
-        onSave={(result, text) => {
-          if (active) save.mutate({ legId: active.legId, result, note: text });
+        onClose={() => {
+          setDialogLeg(null);
+          setSaveError(null);
         }}
-        onReset={active ? () => reset.mutate(active.legId) : undefined}
+        busy={save.isPending || reset.isPending}
+        onSave={(result, text) => {
+          if (dialogLeg) {
+            originRunId.current = runId;
+            save.mutate({ legId: dialogLeg.legId, result, note: text });
+          }
+        }}
+        onReset={
+          dialogLeg && dialogLeg.autoResult && ['win', 'loss', 'push', 'void'].includes(dialogLeg.autoResult)
+            ? () => {
+                originRunId.current = runId;
+                reset.mutate(dialogLeg.legId);
+              }
+            : undefined
+        }
       />
     </section>
   );

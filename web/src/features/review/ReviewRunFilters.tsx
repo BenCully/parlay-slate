@@ -2,6 +2,21 @@ import { useSearchParams } from 'react-router-dom';
 import styles from './review.module.css';
 import { DIAGNOSTIC_TAGS } from './tag-labels';
 
+export const REVIEW_RUN_FILTER_PARAMS = ['grade', 'tag', 'from', 'to', 'model', 'sport'] as const;
+
+export function hasActiveReviewFilters(params: URLSearchParams) {
+  return REVIEW_RUN_FILTER_PARAMS.some((name) => {
+    const value = params.get(name);
+    return value != null && value !== '' && !(name === 'grade' && value === 'all');
+  });
+}
+
+export function clearFilters(params: URLSearchParams) {
+  const next = new URLSearchParams(params);
+  for (const name of REVIEW_RUN_FILTER_PARAMS) next.delete(name);
+  return next;
+}
+
 export function ReviewRunFilters() {
   const [params, setParams] = useSearchParams();
   function set(name: string, value: string) {
@@ -19,7 +34,7 @@ export function ReviewRunFilters() {
           value={params.get('grade') ?? 'all'}
           onChange={(event) => set('grade', event.target.value === 'all' ? '' : event.target.value)}
         >
-          <option value="all">Needs attention</option>
+          <option value="all">All grades</option>
           <option value="ungraded">Ungraded</option>
           <option value="partial">Partial</option>
           <option value="graded">Graded</option>

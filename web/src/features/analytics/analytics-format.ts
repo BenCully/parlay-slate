@@ -47,10 +47,21 @@ function signedPoints(delta: number | null) {
   return `${sign}${pts.toFixed(1)}`;
 }
 
+export function lowSampleText(n: number) {
+  return n === 1
+    ? 'Low sample \u2014 n = 1 decided pick (under 15). Treat the hit ratio as a first data point, not a rate.'
+    : `Low sample \u2014 n = ${n} decided picks (under 15). Treat the hit ratio as a first data point, not a rate.`;
+}
+
 export function tierCell(
   row: { hit: number | null; n: number; delta: number | null; lowSample: boolean } | undefined,
 ): ReactNode {
   if (!row) return '\u2014';
-  if (row.lowSample) return createElement('span', { style: { color: 'var(--muted)' } }, `low n (${row.n})`);
+  if (row.lowSample)
+    return createElement(
+      'span',
+      { style: { color: 'var(--muted)' } },
+      `Low n (${row.n} ${row.n === 1 ? 'pick' : 'picks'})`,
+    );
   return `${pct(row.hit)} (${row.n}) ${signedPoints(row.delta)}`;
 }

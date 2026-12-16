@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Button } from '../../components/Button';
 import shell from '../../styles/ui.module.css';
-import type { LeagueRunState, RunProgressSnapshot } from './use-run-events';
 import styles from './runs.module.css';
+import type { LeagueRunState, RunProgressSnapshot } from './use-run-events';
 
 function progressPercent(progress: Pick<RunProgressSnapshot, 'completed' | 'total'>) {
   if (typeof progress.completed !== 'number' || typeof progress.total !== 'number' || progress.total <= 0) return null;
@@ -92,12 +92,34 @@ export function RunProgressPanel({
     else groups.push({ sport, items: [{ key, league, state }] });
   }
 
+  const savedCount = Math.min(orderedKeys.filter((key) => seen.get(key) === 'saved').length, total);
+
   return (
-    <div className={shell.banner} data-pane="" role="status">
-      <div>
-        <strong>Run progress</strong>
+    <div className={shell.banner} data-pane="">
+      <div className={styles.progressSticky}>
+        <div className={styles.progressHeader}>
+          <div className={styles.progressHeaderMain}>
+            <strong>Run progress</strong>
+            {percent != null && total > 0 ? <span className={styles.progressPercent}>{percent}%</span> : null}
+            {!Number.isNaN(startedMs) ? (
+              <span className={shell.help} aria-hidden="true">
+                Elapsed {formatElapsed(now - startedMs)}
+              </span>
+            ) : null}
+          </div>
+          <Button variant="ghost" onClick={onCancel} disabled={cancelPending}>
+            Cancel run
+          </Button>
+        </div>
+        <p className={`${shell.help} ${styles.chargeWarning}`}>
+          A model request that already started can still be charged. Completed boards stay.
+        </p>
+      </div>
+      <div className={styles.progressBody}>
         <p className={shell.help}>{progressLabel(status, progress)}</p>
-        <p className={shell.help}>{progress.message}</p>
+        <p className={shell.help} role="status" aria-live="polite" aria-atomic="true">
+          {progress.message}
+        </p>
         {percent != null && total > 0 ? (
           <div className={styles.progressBarRow}>
             <div
@@ -110,25 +132,28 @@ export function RunProgressPanel({
             >
               <div className={styles.progressBarFill} style={{ width: `${percent}%` }} />
             </div>
-            <span className={styles.progressPercent}>{percent}%</span>
           </div>
         ) : null}
-        {!Number.isNaN(startedMs) ? <p className={shell.help}>Elapsed {formatElapsed(now - startedMs)}</p> : null}
         {groups.length ? (
-          <ul className={styles.checklist}>
-            {groups.map((group) => (
-              <li key={group.sport}>
-                <span className={styles.checklistSport}>{group.sport}</span>
-                <ul className={styles.checklistList}>
-                  {group.items.map((item) => (
-                    <li key={item.key} data-state={item.state} className={styles[`state-${item.state}`]}>
-                      {`${item.league} — ${STATE_WORDS[item.state]}`}
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
-          </ul>
+          <details className={styles.checklistDetails}>
+            <summary>
+              {savedCount} of {total} leagues saved
+            </summary>
+            <ul className={styles.checklist}>
+              {groups.map((group) => (
+                <li key={group.sport}>
+                  <span className={styles.checklistSport}>{group.sport}</span>
+                  <ul className={styles.checklistList}>
+                    {group.items.map((item) => (
+                      <li key={item.key} data-state={item.state} className={styles[`state-${item.state}`]}>
+                        {`${item.league} — ${STATE_WORDS[item.state]}`}
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ul>
+          </details>
         ) : null}
         {disconnected ? (
           <p className={shell.error}>The browser lost the event stream. Reload this page to attach again.</p>
@@ -138,12 +163,6 @@ export function RunProgressPanel({
             {cancelError}
           </p>
         ) : null}
-      </div>
-      <div className={styles.cancelStack}>
-        <Button variant="ghost" onClick={onCancel} disabled={cancelPending}>
-          Cancel run
-        </Button>
-        <p className={shell.help}>A model request that already started can still be charged. Completed boards stay.</p>
       </div>
     </div>
   );

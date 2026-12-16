@@ -1,4 +1,11 @@
 import type {
+  AnalyticsBreakdownDto,
+  AnalyticsFiltersDto,
+  AnalyticsOverviewDto,
+  AnalyticsSportDto,
+  AnalyticsTrendDto,
+} from '../../../shared/analytics-contracts.js';
+import type {
   AnalyzeSlipRequest,
   CapabilitiesDto,
   CompareDto,
@@ -11,13 +18,6 @@ import type {
   SavedOddsDto,
   SlateDto,
 } from '../../../shared/contracts.js';
-import type {
-  AnalyticsBreakdownDto,
-  AnalyticsFiltersDto,
-  AnalyticsOverviewDto,
-  AnalyticsSportDto,
-  AnalyticsTrendDto,
-} from '../../../shared/analytics-contracts.js';
 import type {
   FetchOutcomesResultDto,
   LegOutcomeDto,
@@ -397,6 +397,7 @@ export function analyticsCalibration(search: string) {
 export function analyticsGate(search: string) {
   return apiGet<{
     banner: string;
+    recordedGates: number[];
     actions: AnalyticsOverviewDto['sports'];
     flipTakes: AnalyticsOverviewDto['sports'][number];
     cutoffs: (AnalyticsOverviewDto['sports'][number] & { cutoff: number })[];
