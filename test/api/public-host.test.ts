@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import http from 'node:http';
-import { mkdtemp, mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -52,6 +52,18 @@ test('the public host is accepted and Cognito blocks anonymous API calls', async
     assert.equal(await status(port, '/api/v1/health', 'parlay.bencully.com'), 401);
     assert.equal(await status(port, '/api/v1/review/runs', 'parlay.bencully.com'), 401);
     assert.equal(await status(port, '/api/v1/analytics/overview', 'parlay.bencully.com'), 401);
+    // W18: unauthenticated streams and mutations are denied on the public host too.
+    assert.equal(
+      await status(port, '/api/v1/runs/run_0123456789abcdef0123456789abcdef/events', 'parlay.bencully.com'),
+      401,
+    );
+    const anonPost = await post(
+      port,
+      '/api/v1/runs',
+      { origin: 'https://parlay.bencully.com', 'content-type': 'application/json' },
+      '{}',
+    );
+    assert.equal(anonPost.status, 401);
     const login = await new Promise<{ status: number; location: string }>((resolve, reject) => {
       const req = http.request(
         {
@@ -234,6 +246,25 @@ test('sign-out drops the session and sends the browser to Cognito', async () => 
     const boot = await request(port, '/api/v1/bootstrap', session);
     assert.equal(boot.status, 200);
     assert.equal(JSON.parse(boot.body).accountEmail, 'ben@example.com');
+    // W18: an authenticated mutation still needs the session CSRF token.
+    const csrfHeaders = {
+      origin: 'https://parlay.bencully.com',
+      'content-type': 'application/json',
+      cookie: session,
+    };
+    const runBody = JSON.stringify({
+      mode: 'current',
+      model: 'jev',
+      source: 'books',
+      scope: { type: 'all' },
+      includeProps: false,
+      fresh: false,
+    });
+    assert.equal((await post(port, '/api/v1/runs', csrfHeaders, runBody)).status, 403);
+    assert.equal(
+      (await post(port, '/api/v1/runs', { ...csrfHeaders, 'x-csrf-token': 'wrong-token' }, runBody)).status,
+      403,
+    );
     const blocked = await request(port, '/auth/logout', session);
     assert.equal(blocked.status, 405);
     assert.equal((await request(port, '/api/v1/bootstrap', session)).status, 200);
