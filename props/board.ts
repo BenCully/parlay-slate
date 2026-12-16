@@ -9,7 +9,7 @@ import { scrubText } from '../scripts/scrub.js';
 import { mapPool } from '../slate/pool.js';
 import { formatConfidence } from '../slate/board.js';
 import { actionFromVerdict, decisionRecord } from '../slate/records.js';
-import { DECISION_PROMPT_VERSION, decisionModel } from '../decisions/judge.js';
+import { PROPS_PROMPT_VERSION, decisionModel } from '../decisions/judge.js';
 import type { DecisionAction, SavedDecision, SavedTeamMark, SourceCoverage } from '../shared/saved-slate.js';
 import { kickoffCell } from '../slate/window.js';
 import type { PlayerRef } from '../espn/players.js';
@@ -252,7 +252,7 @@ function mix(text: string) {
 
 export function pickExtra<T extends { implied: number; market: string; player: string }>(team: string, options: T[]): T | null {
   if (!options.length) return null;
-  // Prop pick floor stays 0.60. Props are not ticket legs, so this is not a risk knob.
+  // Fixed prop pick floor stays 0.60. Props are not ticket legs, so this is not a risk knob.
   const likely = options
     .filter((option) => option.implied >= 0.6)
     .sort((a, b) => b.implied - a.implied || a.market.localeCompare(b.market) || a.player.localeCompare(b.player));
@@ -269,7 +269,7 @@ export function pickLayeredExtra<T extends { implied: number; market: string; pl
   for (let index = 0; index < tiers.length; index++) {
     const tier = tiers[index];
     if (!tier?.length) continue;
-    // Prop pick floor stays 0.60. Props are not ticket legs, so this is not a risk knob.
+    // Fixed prop pick floor stays 0.60. Props are not ticket legs, so this is not a risk knob.
     const likely = tier.filter((option) => option.implied >= 0.6);
     if (likely.length) return pickExtra(team, likely);
     if (index === tiers.length - 1) return pickExtra(team, tier);
@@ -828,7 +828,7 @@ function propDecision(
     sport: profile.sport,
     league: null as string | null,
     provider: decisionModel(),
-    promptVersion: DECISION_PROMPT_VERSION,
+    promptVersion: PROPS_PROMPT_VERSION,
     gates: {
       favoriteMin: null,
       rerankMin: null,

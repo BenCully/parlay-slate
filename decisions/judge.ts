@@ -1,5 +1,5 @@
 // model=jev uses jev-recipes (TypeSafe). model=tail-jev and model=autojev call Autojev.
-// Both keep the same 0.60 rerank and 0.80 verify gates. AUTOJEV_URL is the /v1 base.
+// Both use the same gates from shared/risk.ts. AUTOJEV_URL is the /v1 base.
 // Each call is one systemone question and sends AUTOJEV_API_KEY as a bearer token.
 // A noul answer is the yes probability. Both models gate on probabilities[verdict],
 // the chosen option's probability. The provider's own confidence is stored as
@@ -83,6 +83,8 @@ const VERDICTS = ['supported', 'contradicted', 'unsupported'] as const;
  *  request shape change. Version 3 sends one game's claims per verify request.
  *  The question text is unchanged. */
 export const DECISION_PROMPT_VERSION = '3';
+/** Props keep the pre-v3 request shape: serial slices of 50. Version 3 only changed the Games verify shape. */
+export const PROPS_PROMPT_VERSION = '2';
 
 export type DecisionUsage = { inputTokens: number | null; outputTokens: number | null };
 

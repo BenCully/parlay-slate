@@ -1,4 +1,4 @@
-// One systemOne call per leg. The take bar is LEGACY_POLICY.verifyMin (0.80).
+// One systemOne call per leg. The take bar is LEGACY_POLICY.verifyMin; intelligence keeps its own fixed legacy bar.
 // Intelligence does not follow the run's risk level.
 // model=jev uses TypeSafe. model=tail-jev posts the same questions to Autojev.
 import { choice, score, TypeSafeClient } from '@typesafe-ai/sdk';
