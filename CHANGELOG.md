@@ -61,6 +61,39 @@ seeded slate on the alternate port), and `PARLAY_OFFLINE=1 npm run slate --
 2026-12-20` exits 1 with the offline message before any network call.
 Golden parity is green inside `npm test`.
 
+## 2026-12-15T22:15:57-06:00
+
+Phase 4 of the agent-friendly refactor: deterministic guardrails.
+The four implied-probability copies merge into `shared/parlay-math.ts`
+`implied()` (slate keeps a re-export for existing importers; sites that
+require a plain number use `?? 0`, which valid posted prices never hit).
+`noImplicitOverride`, `noFallthroughCasesInSwitch`, and
+`noUncheckedIndexedAccess` are on in root and web tsconfigs (58 guards
+added for the last). Biome v2.6.11 lints `**/*.{ts,tsx}` at the
+recommended preset inside `npm run check`; engine findings are fixed,
+intentional ANSI regexes carry per-line `biome-ignore` reasons, and web
+a11y/effect-dep/index-key rules are warn-level overrides for `web/**`
+(findings stay visible; per-line ignores cannot attach at JSX roots and
+semantics belong to the UI polish plan). The formatter ran as its own
+commit (5dab88f, single quotes, width 120, recorded in
+`.git-blame-ignore-revs`) with no logic changes. Knip (`knip.json`
+entries: scripts, server entrypoints, web main, all test suites)
+reports 0 issues: 24 dead exports deleted, 167 internal-only exports
+de-exported in place, unused re-exports trimmed, `@typesafe-ai/sdk`
+pinned exact `0.6.0` as a direct dependency, and
+`@testing-library/jest-dom` dropped; knip runs in `check:full`.
+`scripts/ci/size-budget.mjs` runs in `check` (warn >600, fail >900
+source lines, fail tests >1500 and lines >400 chars; Phase 5
+allow-list for the 6 source and 3 test offenders). Lefthook gates
+commits (`biome check --staged` + AGENTS guard) and pushes
+(`npm run check`), installed by `prepare` on `npm ci` (verified in a
+throwaway clone; the shared hooks dir in this checkout was restored
+after a local lefthook auto-install). Risk-50 output unchanged
+(golden parity green throughout). Verified: `npm run check` green in
+~32 s (347 unit + 26 API + lint + size), `test:web` 287 pass, build
+pass, gzip main 132,747 B / analytics 7,660 B / review 9,673 B /
+compare 4,019 B, e2e 16/16 on alternate ports, knip 0 issues.
+
 ## 2026-12-15T22:03:45-06:00
 
 Phase 3 of the agent-friendly refactor: hygiene and single sources.

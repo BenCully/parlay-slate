@@ -277,7 +277,7 @@ Every phase:
   - `pre-push`: `npm run check`
   - Add a `prepare` script running `lefthook install`.
   - Root AGENTS.md says "never use `--no-verify`."
-- [ ] CHANGELOG entry (CST).
+- [x] CHANGELOG entry (CST).
 
 **Acceptance:**
 - `npm run check` (now with lint and size) is green in ≤ 45 s.
