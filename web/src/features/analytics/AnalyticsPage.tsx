@@ -11,7 +11,7 @@ import {
   analyticsOverview,
   importReview,
 } from '../../app/api';
-import { Button } from '../../components/Button';
+import { Button, ButtonLink } from '../../components/Button';
 import { Skeleton } from '../../components/Skeleton';
 import { SportIcon } from '../../components/SportIcon';
 import { StateView } from '../../components/StateView';
@@ -21,11 +21,32 @@ import { ResultsSwitch } from '../results/ResultsSwitch';
 import { sharedSearch } from '../results/search-params';
 import { SPORT_ACCENT } from '../sport-accent';
 import { type SportId, sportId } from '../sport-id';
+import { AnalyticsFilterBar } from './AnalyticsFilterBar';
 import styles from './analytics.module.css';
-import { modelLabel, pct, points, record, units, verdictText, wilson } from './analytics-format';
+import { pct, points, record, units, unitsLong, verdictText, wilsonCiText } from './analytics-format';
 import { LowSampleChip, WhiskerBar } from './charts';
 
-const ACTION_ORDER = ['take', 'lean', 'pass', 'dropped'] as const;
+const CI_FOOTNOTE =
+  'Wilson CI is the range the true hit ratio plausibly falls in given this sample size. A wide range means few picks \u2014 check n before comparing sports.';
+
+/** One hit cell pattern (ANLY-09): pct + labelled Wilson CI + low-sample chip; `—` when n = 0. */
+function HitCell({ row }: { row: { hit: number | null; ci: [number, number] | null; n: number; lowSample: boolean } }) {
+  if (row.n === 0) return <>\u2014</>;
+  const ci = wilsonCiText(row.ci);
+  return (
+    <>
+      {pct(row.hit)}
+      {ci ? ` (${ci})` : ''}
+      {row.lowSample ? (
+        <>
+          {' '}
+          <LowSampleChip n={row.n} />
+        </>
+      ) : null}
+    </>
+  );
+}
+
 const ACTION_LABEL = { take: 'Take', lean: 'Lean', pass: 'Pass', dropped: 'Dropped' };
 const RISK_LABEL: Record<string, string> = {
   conservative: 'Conservative (0\u201334)',
@@ -120,7 +141,7 @@ export function AnalyticsPage() {
   const [params, setParams] = useSearchParams();
   const search = searchOf(params);
   const [mode, setMode] = useState('cards');
-  const [dimension, setDimension] = useState<string>('league');
+  const [dimension, setDimension] = useState<string>('market');
   const filters = useQuery({
     queryKey: ['analytics', 'filters'],
     queryFn: () => analyticsFilters(),
@@ -151,21 +172,27 @@ export function AnalyticsPage() {
     setLive('Filters updated.');
   }
 
-  function set(name: string, value: string) {
-    update({ [name]: value });
-  }
-
   if (overview.isPending) return <Skeleton variant="list" label="Loading analytics." />;
   if (overview.error instanceof ApiError && overview.error.status === 503) {
     return (
       <StateView
         kind="error"
-        title="Analytics needs the review database."
-        body={<p>Start the server once to create it.</p>}
+        title="Analytics is unavailable until the review database exists."
+        body={
+          <p>
+            The review database has not been created on this server. Check Settings {'\u2192'} Diagnostics, create it by
+            starting the server once (npm run dev:web), then try again.
+          </p>
+        }
         action={
           <Button variant="ghost" onClick={() => void overview.refetch()}>
             Try again
           </Button>
+        }
+        secondaryAction={
+          <ButtonLink to="/settings" variant="ghost">
+            Open Settings
+          </ButtonLink>
         }
       />
     );
@@ -219,118 +246,43 @@ export function AnalyticsPage() {
   const currentPrompt = params.get('promptVersion') ?? '';
   const promptSelectValues =
     currentPrompt && !promptOptions.includes(currentPrompt) ? [currentPrompt, ...promptOptions] : promptOptions;
-  const dimensionLabel = DIMENSIONS.find((item) => item.value === dimension)?.label ?? 'League';
+  const dimensionLabel = DIMENSIONS.find((item) => item.value === dimension)?.label ?? 'Market';
   const breakdownRows = breakdowns.data?.rows ?? [];
+  const totals = data.totals;
+  const totalsRecord = `${totals.w}W\u2013${totals.l}L\u2013${totals.p}P${totals.pending ? ` (+${totals.pending} pending)` : ''}${totals.v ? ` (+${totals.v} ${totals.v === 1 ? 'void' : 'voids'})` : ''}`;
+  const totalsSentence = `All sports: record ${totalsRecord} \u00b7 hit ratio ${pct(totals.hit)} \u00b7 ${verdictText(totals.verdict).toLowerCase()} \u00b7 ${unitsLong(totals.netUnits)}`;
 
   return (
     <section className={styles.page}>
       <ResultsSwitch />
       <h1 className={shell.pageTitle}>Analytics</h1>
       <p className={styles.help}>
-        How every graded pick did, by sport. Hit ratio is wins ÷ (wins + losses); pushes and voids are listed but never
-        counted.
+        How graded picks did, by sport. Hit ratio = wins ÷ (wins + losses). Pushes, voids, and pending picks are shown
+        separately and never count toward the hit ratio.
       </p>
-      <div className={styles.bar} data-pane="" data-sticky="">
-        <label className={styles.field}>
-          From{' '}
-          <input
-            aria-label="From"
-            type="date"
-            min={filters.data?.minDay ?? undefined}
-            max={filters.data?.maxDay ?? undefined}
-            value={params.get('from') ?? ''}
-            onChange={(event) => set('from', event.target.value)}
-          />
-        </label>
-        <label className={styles.field}>
-          To{' '}
-          <input
-            aria-label="To"
-            type="date"
-            min={filters.data?.minDay ?? undefined}
-            max={filters.data?.maxDay ?? undefined}
-            value={params.get('to') ?? ''}
-            onChange={(event) => set('to', event.target.value)}
-          />
-        </label>
-        <label className={styles.field}>
-          Model
-          <select aria-label="Model" value={currentModel} onChange={(event) => set('model', event.target.value)}>
-            <option value="">All</option>
-            {modelSelectValues.map((model) => (
-              <option key={model} value={model}>
-                {modelLabel(model)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={styles.field}>
-          Prompt version
-          <select
-            aria-label="Prompt version"
-            value={currentPrompt}
-            onChange={(event) => set('promptVersion', event.target.value)}
-          >
-            <option value="">All</option>
-            {promptSelectValues.map((version) => (
-              <option key={version} value={version}>
-                {version}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={styles.field}>
-          Scope
-          <select
-            aria-label="Scope"
-            value={params.get('scope') ?? 'picks'}
-            onChange={(event) => set('scope', event.target.value)}
-          >
-            <option value="picks">Picks only</option>
-            <option value="picks_leans">Picks + leans</option>
-            <option value="all">All actions, including passes</option>
-          </select>
-        </label>
-        <label className={styles.field}>
-          Risk
-          <select
-            aria-label="Risk tier"
-            value={params.get('risk') ?? ''}
-            onChange={(event) => {
-              const risk = event.target.value;
-              update(risk === 'balanced' ? { risk } : { risk, mergePreRisk: '' });
-            }}
-          >
-            <option value="">All levels</option>
-            <option value="conservative">Conservative (0–34)</option>
-            <option value="balanced">Balanced (35–64)</option>
-            <option value="aggressive">Aggressive (65–100)</option>
-            <option value="pre-risk">Pre-risk (no risk block)</option>
-          </select>
-        </label>
-        {params.get('risk') === 'balanced' ? (
-          <label className={styles.field}>
-            Merge pre-risk
-            <input
-              aria-label="Merge pre-risk into Balanced"
-              type="checkbox"
-              checked={params.get('mergePreRisk') === '1'}
-              onChange={(event) => update({ mergePreRisk: event.target.checked ? '1' : '' })}
-            />
-          </label>
-        ) : null}
-        <a className={styles.exportLink} href={analyticsExportUrl(search)} download>
-          Export CSV
-        </a>
-      </div>
+      <AnalyticsFilterBar
+        from={params.get('from') ?? ''}
+        to={params.get('to') ?? ''}
+        minDay={filters.data?.minDay ?? null}
+        maxDay={filters.data?.maxDay ?? null}
+        modelOptions={modelSelectValues}
+        currentModel={currentModel}
+        promptOptions={promptSelectValues}
+        currentPrompt={currentPrompt}
+        scope={params.get('scope') ?? 'picks'}
+        risk={params.get('risk') ?? ''}
+        mergePreRisk={params.get('mergePreRisk') === '1'}
+        exportHref={analyticsExportUrl(search)}
+        onUpdate={update}
+      />
       {filters.data ? (
         <p className={styles.help}>
           Graded {filters.data.graded} · Pending {filters.data.pending} (all time)
         </p>
       ) : null}
-      <p className={styles.live} aria-live="polite">
-        {live ||
-          `All sports · ${record(data.totals)} · ${pct(data.totals.hit)} · ${verdictText(data.totals.verdict)} · ${units(data.totals.netUnits)}`}
+      <p className={styles.live}>{totalsSentence}</p>
+      <p className="sr" aria-live="polite">
+        {live ? `Filters updated. Showing ${totalsSentence}.` : ''}
       </p>
       {data.totals.lowSample && data.totals.n > 0 ? (
         <p>
@@ -376,21 +328,26 @@ export function AnalyticsPage() {
               {data.sports.map((sport) => {
                 const id = sportId(sport.label);
                 const empty = sport.n === 0 && sport.pending === 0;
-                const interval = wilson(sport.ci);
+                const interval = wilsonCiText(sport.ci);
                 const spark = data.sparklines.find((row) => row.sportId === sport.key);
                 const trend = spark ? sparkValues(spark.points) : null;
-                const modelBrier = sport.brierModel == null ? '—' : sport.brierModel.toFixed(3);
-                const marketBrier = sport.brierMarket == null ? '—' : sport.brierMarket.toFixed(3);
+                const modelBrier = sport.brierModel == null ? '\u2014' : sport.brierModel.toFixed(3);
+                const marketBrier = sport.brierMarket == null ? '\u2014' : sport.brierMarket.toFixed(3);
                 return (
-                  <Link
+                  <article
                     key={sport.key}
-                    to={`/analytics/${sport.key}?${search}`}
                     data-pane=""
-                    className={`${styles.card} ${empty ? styles.muted : ''}`}
+                    className={`${styles.card} ${empty ? styles.empty : ''}`}
                     style={{ borderTopColor: SPORT_ACCENT[id as SportId] }}
                   >
                     <span>
-                      <SportIcon sport={id} /> {sport.label}
+                      <SportIcon sport={id} />{' '}
+                      <Link
+                        to={`/analytics/${sport.key}?${search}`}
+                        aria-label={`${sport.label} analytics \u2014 hit ${pct(sport.hit)}, record ${record(sport)}`}
+                      >
+                        {sport.label}
+                      </Link>
                     </span>
                     {empty ? (
                       <>
@@ -416,40 +373,46 @@ export function AnalyticsPage() {
                         <WhiskerBar hit={sport.hit} ci={sport.ci} lowSample={sport.lowSample} />
                         <p>{record(sport)}</p>
                         <p>
-                          {points(sport.delta)} · {verdictText(sport.verdict)}
+                          {points(sport.delta)} {'\u00b7'} {verdictText(sport.verdict)}
                         </p>
                         <p>
-                          {units(sport.netUnits)} · ROI {sport.roi == null ? '—' : pct(sport.roi)}
+                          {units(sport.netUnits)} {'\u00b7'} ROI {sport.roi == null ? '\u2014' : pct(sport.roi)} (net
+                          units per decided pick)
                         </p>
                         <p>
-                          Average price {sport.avgAmerican == null ? '—' : formatAmerican(sport.avgAmerican) || '—'}
+                          Average price{' '}
+                          {sport.avgAmerican == null ? '\u2014' : formatAmerican(sport.avgAmerican) || '\u2014'}
                         </p>
                         <p>
-                          Brier {modelBrier} vs market {marketBrier} (lower is better).
+                          Brier score (model vs market): {modelBrier} vs {marketBrier} {'\u2014'} lower is better. The
+                          model half uses verify confidence as a probability proxy; it is not a calibrated win
+                          probability.
                         </p>
-                        <p>Verify confidence is not a win probability</p>
                         {spark ? (
                           <p>
                             {trend ? <Sparkline values={trend} /> : null}
                             <span>{spark.summary}</span>
                           </p>
                         ) : null}
-                        <span className="sr">Open {sport.label} analytics.</span>
                       </>
                     )}
-                  </Link>
+                  </article>
                 );
               })}
             </div>
           ) : (
             <div className={styles.scroll} tabIndex={0}>
               <table className={styles.table}>
+                <caption>All sports in this range</caption>
                 <thead>
                   <tr>
-                    <th>Sport</th>
-                    <th>Wins–losses–pushes</th>
-                    <th>Hit</th>
-                    <th>Units</th>
+                    <th scope="col">Sport</th>
+                    <th scope="col">Record (W–L–P)</th>
+                    <th scope="col">Hit</th>
+                    <th scope="col">n</th>
+                    <th scope="col">Verdict</th>
+                    <th scope="col">ROI</th>
+                    <th scope="col">Units</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -460,15 +423,11 @@ export function AnalyticsPage() {
                       </td>
                       <td>{record(sport)}</td>
                       <td>
-                        {pct(sport.hit)}
-                        {wilson(sport.ci) ? ` ${wilson(sport.ci)}` : ''}
-                        {sport.lowSample ? (
-                          <>
-                            {' '}
-                            <LowSampleChip n={sport.n} />
-                          </>
-                        ) : null}
+                        <HitCell row={sport} />
                       </td>
+                      <td>{sport.n}</td>
+                      <td>{verdictText(sport.verdict)}</td>
+                      <td>{sport.roi == null ? '\u2014' : pct(sport.roi)}</td>
                       <td>{units(sport.netUnits)}</td>
                     </tr>
                   ))}
@@ -476,19 +435,31 @@ export function AnalyticsPage() {
               </table>
             </div>
           )}
+          {mode === 'cards' ? (
+            <>
+              <p className={styles.help}>{CI_FOOTNOTE}</p>
+              <p className={styles.help}>
+                {'\u201c'}No clear edge yet{'\u201d'} means the Wilson CI includes the market{"'"}s expected hit rate
+                {'\u2014'} a points gap alone is not an edge.
+              </p>
+            </>
+          ) : (
+            <p className={styles.help}>{CI_FOOTNOTE}</p>
+          )}
           {data.leagues.length > 0 ? (
             <section aria-labelledby="league-table-title">
               <h2 id="league-table-title">Leagues</h2>
               <div className={styles.scroll} tabIndex={0}>
                 <table className={styles.table}>
+                  <caption>Leagues</caption>
                   <thead>
                     <tr>
-                      <th>League</th>
-                      <th>Sport</th>
-                      <th>Wins–losses–pushes</th>
-                      <th>Hit</th>
-                      <th>n</th>
-                      <th>Units</th>
+                      <th scope="col">League</th>
+                      <th scope="col">Sport</th>
+                      <th scope="col">Record (W–L–P)</th>
+                      <th scope="col">Hit</th>
+                      <th scope="col">n</th>
+                      <th scope="col">Units</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -498,13 +469,7 @@ export function AnalyticsPage() {
                         <td>{data.sports.find((sport) => sport.key === league.sportId)?.label ?? league.sportId}</td>
                         <td>{record(league)}</td>
                         <td>
-                          {pct(league.hit)}
-                          {league.lowSample ? (
-                            <>
-                              {' '}
-                              <LowSampleChip n={league.n} />
-                            </>
-                          ) : null}
+                          <HitCell row={league} />
                         </td>
                         <td>{league.n}</td>
                         <td>{units(league.netUnits)}</td>
@@ -513,21 +478,48 @@ export function AnalyticsPage() {
                   </tbody>
                 </table>
               </div>
+              <p className={styles.help}>{CI_FOOTNOTE}</p>
             </section>
           ) : null}
           <section aria-labelledby="parlays-title">
             <h2 id="parlays-title">Parlays</h2>
             <p className={styles.help}>
-              Tickets are moneyline takes. Markets and action filters do not change this panel.
+              Parlay tickets (moneyline Takes only). Date, model, prompt, and risk filters apply; market, action, and
+              scope filters do not.
             </p>
-            <ul>
-              {data.parlays.map((row) => (
-                <li key={row.scope}>
-                  {row.label} {row.w}-{row.l}
-                </li>
-              ))}
-              <li>{data.cross.empty ? 'No cross-sport parlays yet' : `Cross-sport ${data.cross.w}-${data.cross.l}`}</li>
-            </ul>
+            <div className={styles.scroll} tabIndex={0}>
+              <table className={styles.table}>
+                <caption>Parlays</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Scope</th>
+                    <th scope="col">Record</th>
+                    <th scope="col">Pending</th>
+                    <th scope="col">Hit</th>
+                    <th scope="col">Units</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...data.parlays, data.cross].map((row) => (
+                    <tr key={row.scope}>
+                      <td>{row.label}</td>
+                      <td>{row.empty ? '—' : `${row.w}-${row.l}`}</td>
+                      <td>{row.pending}</td>
+                      <td>
+                        {pct(row.hit)}
+                        {row.lowSample ? (
+                          <>
+                            {' '}
+                            <LowSampleChip n={row.n} />
+                          </>
+                        ) : null}
+                      </td>
+                      <td>{units(row.netUnits)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </section>
           {gate.data ? (
             <section aria-labelledby="gate-title">
@@ -538,25 +530,32 @@ export function AnalyticsPage() {
                   <caption>Actions</caption>
                   <thead>
                     <tr>
-                      <th>Action</th>
-                      <th>Record</th>
-                      <th>Units</th>
+                      <th scope="col">Action</th>
+                      <th scope="col">Record (W–L–P)</th>
+                      <th scope="col">Hit</th>
+                      <th scope="col">n</th>
+                      <th scope="col">Units</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {ACTION_ORDER.map((key) => {
-                      const row = gate.data?.actions.find((item) => item.key === key);
-                      return (
-                        <tr key={key}>
-                          <td>{ACTION_LABEL[key]}</td>
-                          <td>{row ? record(row) : '0-0-0'}</td>
-                          <td>{units(row?.netUnits ?? 0)}</td>
-                        </tr>
-                      );
-                    })}
+                    {gate.data.actions.map((row) => (
+                      <tr key={row.key}>
+                        <td>{ACTION_LABEL[row.key as keyof typeof ACTION_LABEL] ?? row.label}</td>
+                        <td>{record(row)}</td>
+                        <td>
+                          <HitCell row={row} />
+                        </td>
+                        <td>{row.n}</td>
+                        <td>{units(row.netUnits)}</td>
+                      </tr>
+                    ))}
                     <tr>
                       <td>Flip (derived)</td>
                       <td>{record(gate.data.flipTakes)}</td>
+                      <td>
+                        <HitCell row={gate.data.flipTakes} />
+                      </td>
+                      <td>{gate.data.flipTakes.n}</td>
                       <td>{units(gate.data.flipTakes.netUnits)}</td>
                     </tr>
                   </tbody>
@@ -569,11 +568,11 @@ export function AnalyticsPage() {
                   </caption>
                   <thead>
                     <tr>
-                      <th>Cutoff</th>
-                      <th>Record</th>
-                      <th>Hit</th>
-                      <th>n</th>
-                      <th>Units</th>
+                      <th scope="col">Cutoff</th>
+                      <th scope="col">Record (W–L–P)</th>
+                      <th scope="col">Hit</th>
+                      <th scope="col">n</th>
+                      <th scope="col">Units</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -586,13 +585,7 @@ export function AnalyticsPage() {
                           <td>{recorded ? `${row.cutoff.toFixed(2)} (recorded gate)` : row.cutoff.toFixed(2)}</td>
                           <td>{record(row)}</td>
                           <td>
-                            {pct(row.hit)}
-                            {row.lowSample ? (
-                              <>
-                                {' '}
-                                <LowSampleChip n={row.n} />
-                              </>
-                            ) : null}
+                            <HitCell row={row} />
                           </td>
                           <td>{row.n}</td>
                           <td>{units(row.netUnits)}</td>
@@ -602,6 +595,7 @@ export function AnalyticsPage() {
                   </tbody>
                 </table>
               </div>
+              <p className={styles.help}>{CI_FOOTNOTE}</p>
             </section>
           ) : null}
           <section aria-labelledby="breakdowns-title">
@@ -630,39 +624,39 @@ export function AnalyticsPage() {
               />
             ) : null}
             {breakdownRows.length ? (
-              <div className={styles.scroll} tabIndex={0}>
-                <table className={styles.table}>
-                  <thead>
-                    <tr>
-                      <th>{dimensionLabel}</th>
-                      <th>Picks (w+l+p)</th>
-                      <th>Hit</th>
-                      <th>n</th>
-                      <th>Units</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {breakdownRows.map((row) => (
-                      <tr key={row.key}>
-                        <td>{row.label}</td>
-                        <td>{row.w + row.l + row.p}</td>
-                        <td>
-                          {pct(row.hit)}
-                          {row.lowSample ? (
-                            <>
-                              {' '}
-                              <LowSampleChip n={row.n} />
-                            </>
-                          ) : null}
-                        </td>
-                        <td>{row.n}</td>
-                        <td>{units(row.netUnits)}</td>
+              <>
+                <div className={styles.scroll} tabIndex={0}>
+                  <table className={styles.table}>
+                    <caption>{dimensionLabel} breakdown</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">{dimensionLabel}</th>
+                        <th scope="col">Record (W–L–P)</th>
+                        <th scope="col">Hit</th>
+                        <th scope="col">n</th>
+                        <th scope="col">Units</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : null}
+                    </thead>
+                    <tbody>
+                      {breakdownRows.map((row) => (
+                        <tr key={row.key}>
+                          <td>{row.label}</td>
+                          <td>{record(row)}</td>
+                          <td>
+                            <HitCell row={row} />
+                          </td>
+                          <td>{row.n}</td>
+                          <td>{units(row.netUnits)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <p className={styles.help}>{CI_FOOTNOTE}</p>
+              </>
+            ) : breakdowns.isPending || breakdowns.isError ? null : (
+              <p>No breakdown rows in this range.</p>
+            )}
           </section>
           <section aria-labelledby="risk-title">
             <h2 id="risk-title">Risk tiers</h2>
@@ -675,10 +669,11 @@ export function AnalyticsPage() {
                   <caption>Risk tiers</caption>
                   <thead>
                     <tr>
-                      <th>Risk tier</th>
-                      <th>Record</th>
-                      <th>Hit</th>
-                      <th>Units</th>
+                      <th scope="col">Risk tier</th>
+                      <th scope="col">Record (W–L–P)</th>
+                      <th scope="col">Hit</th>
+                      <th scope="col">n</th>
+                      <th scope="col">Units</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -687,14 +682,9 @@ export function AnalyticsPage() {
                         <td>{RISK_LABEL[row.key] ?? row.label}</td>
                         <td>{record(row)}</td>
                         <td>
-                          {pct(row.hit)}
-                          {row.lowSample ? (
-                            <>
-                              {' '}
-                              <LowSampleChip n={row.n} />
-                            </>
-                          ) : null}
+                          <HitCell row={row} />
                         </td>
+                        <td>{row.n}</td>
                         <td>{units(row.netUnits)}</td>
                       </tr>
                     ))}
@@ -704,22 +694,6 @@ export function AnalyticsPage() {
             ) : (
               <p>No risk tiers in this range.</p>
             )}
-          </section>
-          <section aria-labelledby="flips-title">
-            <h2 id="flips-title">Spread flips</h2>
-            <p className={styles.help}>
-              Derived spread flips are shown separately and stay out of ordinary Take counts.
-            </p>
-            <p>
-              {record(data.flipTakes)} · {pct(data.flipTakes.hit)}
-              {data.flipTakes.lowSample && data.flipTakes.n > 0 ? (
-                <>
-                  {' '}
-                  <LowSampleChip n={data.flipTakes.n} />
-                </>
-              ) : null}{' '}
-              · {units(data.flipTakes.netUnits)}
-            </p>
           </section>
         </>
       )}

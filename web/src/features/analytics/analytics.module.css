@@ -1,4 +1,23 @@
 .page { display: grid; gap: var(--space-4); max-width: 100%; min-width: 0; }
+/* ANLY-08: anchored sections clear the sticky filter bar. */
+.page > section { scroll-margin-top: calc(var(--rail-h, 0px) + 76px); }
+.tileLabel {
+  margin: 0;
+  color: var(--faint);
+  font-size: var(--fs-caption);
+  font-weight: var(--fw);
+}
+/* ANLY-11: sport card name link stretches over the whole card. */
+.card { position: relative; }
+.card a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.card a:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
 /* Grid items default to min-width:auto, so a wide table inside a section would
    size the page; let sections and their scroll wrappers shrink instead (RESP-01). */
 .page > * { min-width: 0; }
@@ -59,7 +78,7 @@
 .spark { display: block; width: 60px; height: 20px; }
 .scroll { min-width: 0; max-width: 100%; overflow-x: auto; }
 .table caption { padding: var(--space-2); font-weight: 600; text-align: left; }
-.muted { opacity: 0.72; }
+.empty { opacity: 0.72; }
 .smallNote { margin: 0; color: var(--muted); font-size: var(--fs-label); }
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-3); }
 .tile { min-width: 0; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-panel); }

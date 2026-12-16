@@ -24,20 +24,63 @@ export function units(value: number) {
   return `${sign}${value.toFixed(1)}u`;
 }
 
-export function verdictText(verdict: string) {
-  if (verdict === 'beating') return 'Beating the market';
-  if (verdict === 'trailing') return 'Trailing the market';
-  return 'Within noise';
+/** Long units form for totals sentences, for example −0.3 units (copy pass #11). */
+export function unitsLong(value: number) {
+  const sign = value > 0 ? '+' : '';
+  return `${sign}${value.toFixed(1).replace('-', '\u2212')} units`;
 }
 
-export function record(row: { w: number; l: number; p: number }) {
-  return `${row.w}-${row.l}-${row.p}`;
+export function verdictText(verdict: string) {
+  if (verdict === 'beating') return 'Ahead of the market';
+  if (verdict === 'trailing') return 'Behind the market';
+  return 'No clear edge yet';
+}
+
+export function record(row: { w: number; l: number; p: number; v?: number; pending?: number }) {
+  let text = `${row.w}-${row.l}-${row.p}`;
+  if (row.pending) text += ` (+${row.pending} pending)`;
+  if (row.v) text += ` (+${row.v} ${row.v === 1 ? 'void' : 'voids'})`;
+  return text;
 }
 
 /** Wilson interval as whole percents, for example 62–78%. */
 export function wilson(ci: [number, number] | null) {
   if (!ci) return null;
   return `${Math.round(ci[0] * 100)}\u2013${Math.round(ci[1] * 100)}%`;
+}
+
+/** Labelled Wilson interval for hit cells, for example `95% Wilson CI 62–78%` (copy pass #2). */
+export function wilsonCiText(ci: [number, number] | null) {
+  const range = wilson(ci);
+  return range ? `95% Wilson CI ${range}` : null;
+}
+
+/** Title-cased market label; server keys like `moneyline` read as `Moneyline` (ANLY-18). */
+export function marketLabel(label: string) {
+  const known: Record<string, string> = {
+    moneyline: 'Moneyline',
+    spread: 'Spread',
+    total: 'Total',
+    'team total': 'Team total',
+    'anytime touchdown': 'Anytime touchdown',
+    '1h moneyline': '1h moneyline',
+  };
+  const hit = known[label.toLowerCase()];
+  if (hit) return hit;
+  if (/^[a-z0-9 _-]+$/.test(label)) {
+    return label.replace(/\b\w/g, (char) => char.toUpperCase());
+  }
+  return label;
+}
+
+/** Server builds `model || ' · v' || prompt_version`; an empty prompt reads `jev · v` (ANLY-18). */
+export function promptLabel(label: string) {
+  const parts = label.split(' \u00b7 ');
+  const last = parts.at(-1) ?? '';
+  if (parts.length > 1 && (last === 'v' || last === '')) {
+    return `${modelLabel(parts[0] ?? '')} \u00b7 prompt not recorded`;
+  }
+  return label;
 }
 
 function signedPoints(delta: number | null) {
@@ -56,7 +99,7 @@ export function lowSampleText(n: number) {
 export function tierCell(
   row: { hit: number | null; n: number; delta: number | null; lowSample: boolean } | undefined,
 ): ReactNode {
-  if (!row) return '\u2014';
+  if (!row || row.n === 0) return '\u2014';
   if (row.lowSample)
     return createElement(
       'span',
