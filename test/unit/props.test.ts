@@ -86,7 +86,7 @@ import {
   resolveTeamName,
   sidesFromName,
   teamResolver,
-} from '../../odds/fanduel.js';
+} from '../../odds/fanduel/index.js';
 import { balancedSpreads } from '../../odds/lines.js';
 import { appendQuota, easternClock, quotaEntry, quotaLogFile } from '../../odds/quota.js';
 import { loadPropBoard, type PropProfile, pickLayeredExtra } from '../../props/board.js';

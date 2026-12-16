@@ -11,7 +11,7 @@ import {
   readFanDuelShare,
   resolveFanDuel,
 } from '../intelligence/resolvers/fanduel.js';
-import { fanduelPriceMarketIds } from '../odds/fanduel.js';
+import { fanduelPriceMarketIds } from '../odds/fanduel/index.js';
 import { legsFromHardRock, resolveHardRock } from '../intelligence/resolvers/hardrock.js';
 import { classifySelection } from '../intelligence/resolvers/shape.js';
 import { pairsFromQuery } from '../intelligence/resolvers/transport.js';

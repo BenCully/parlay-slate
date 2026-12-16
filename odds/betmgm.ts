@@ -5,7 +5,7 @@
 import { execFile } from 'node:child_process';
 import { rethrowIfStopped, runSignal } from '../core/progress.js';
 import { bookEventId, decodedEventId, placeholderEvent } from './direct.js';
-import { pickBalanced, teamResolver, type LineQuote } from './fanduel.js';
+import { pickBalanced, teamResolver, type LineQuote } from './fanduel/index.js';
 import { americanPrice, BookError, fetchJson, inWindow, mapPool, textValue, BROWSER } from './http.js';
 import { bookEvent, outcome, type Market, type Outcome } from './shape.js';
 import { envRaw } from '../core/env.js';

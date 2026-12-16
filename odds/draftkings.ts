@@ -2,7 +2,7 @@
 // No login and no client id. Node fetch with a browser User-Agent. A 403 stops. There is no paid fallback.
 import { assertNetworkAllowed } from '../core/network.js';
 import { bookEventId, decodedEventId, placeholderEvent } from './direct.js';
-import { teamResolver } from './fanduel.js';
+import { teamResolver } from './fanduel/index.js';
 import { americanPrice, fetchJson, inWindow, trimStamp, BROWSER } from './http.js';
 import { balancedSpreads, balancedTotals } from './lines.js';
 import { bookEvent, outcome, type Market, type Outcome } from './shape.js';

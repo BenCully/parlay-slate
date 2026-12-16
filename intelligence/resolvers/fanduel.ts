@@ -1,4 +1,4 @@
-import { fanduelDecodeShare, fanduelShareQuote } from '../../odds/fanduel.js';
+import { fanduelDecodeShare, fanduelShareQuote } from '../../odds/fanduel/index.js';
 import { americanFrom, classifySelection, splitMatchup, type DraftLeg } from './shape.js';
 import { pairsFromQuery, type ShareFetch } from './transport.js';
 

@@ -3,7 +3,7 @@
 // A 403 stops. Do not scrape a WAF token.
 import { randomUUID } from 'node:crypto';
 import { bookEventId, decodedEventId, placeholderEvent } from './direct.js';
-import { pickBalanced, teamResolver, type LineQuote } from './fanduel.js';
+import { pickBalanced, teamResolver, type LineQuote } from './fanduel/index.js';
 import { americanPrice, BookError, fetchJson, inWindow, BROWSER } from './http.js';
 import { bookEvent, outcome, type Market, type Outcome } from './shape.js';
 

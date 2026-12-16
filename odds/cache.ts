@@ -17,7 +17,7 @@ import { betmgmFetch, hardEmptyBetMgm } from './betmgm.js';
 import { caesarsFetch, hardEmptyCaesars } from './caesars.js';
 import { booksFetch, sportKeyOf } from './direct.js';
 import { draftkingsFetch, hardEmptyDraftKings } from './draftkings.js';
-import { fanduelFetch, hardEmptyFanDuel } from './fanduel.js';
+import { fanduelFetch, hardEmptyFanDuel } from './fanduel/index.js';
 import type { SourceCoverage } from '../shared/saved-slate.js';
 import { envIs, envRaw, envValue } from '../core/env.js';
 

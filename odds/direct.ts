@@ -5,7 +5,7 @@ import { parseOddsBody, resetMergedBooks, type BookRead, type OddsEvent } from '
 import { caesarsFetch, hardEmptyCaesars, resetCaesars } from './caesars.js';
 import { bookEvent } from './shape.js';
 import { draftKingsCacheSize, draftkingsFetch, hardEmptyDraftKings, resetDraftKings } from './draftkings.js';
-import { fanduelFetch, hardEmptyFanDuel } from './fanduel.js';
+import { fanduelFetch, hardEmptyFanDuel } from './fanduel/index.js';
 import { scrubText } from '../scripts/scrub.js';
 import { easternDay } from '../slate/window.js';
 import { aliasTarget, matchKey as foldedName } from '../shared/names.js';
