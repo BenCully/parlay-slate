@@ -1,4 +1,4 @@
-// NFL quarter pace: the worked cases from plan files/wip/NFL-QUARTER-PACE-PLAN.md,
+// NFL quarter pace: the worked cases from docs/plans/NFL-QUARTER-PACE-PLAN.md,
 // the copy predicates, the ESPN fixture parser, and a board with and without the
 // pace hook. No network: the loader is injectable and every read is a fixture.
 import assert from 'node:assert/strict';

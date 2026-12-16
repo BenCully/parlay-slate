@@ -1,5 +1,5 @@
 // Pure NFL quarter-pace math. No I/O, no network, no book calls.
-// The spec is `plan files/wip/NFL-QUARTER-PACE-PLAN.md`. One definition of
+// The spec is `docs/plans/NFL-QUARTER-PACE-PLAN.md`. One definition of
 // confidence, edge, and overpriced lives there; this file implements it and
 // nothing else may restate it. Pace never writes Take, Ready, Lean, or Pass:
 // those words stay on the verify verdict, and this module never produces one.

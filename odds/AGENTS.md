@@ -13,7 +13,7 @@ Books, cache, credits, and replay. Decision gates live in
   saved files and throws (no fetch) on a day with no save.
 - Formula 1 (`motorsport_f1`) is FanDuel only, even under `books` or
   `the-odds-api`; its cache file stays a FanDuel file.
-- Direct-book build spec: `plan files/complete/DIRECT-BOOKS.md`.
+- Direct-book build spec: `docs/plans/DIRECT-BOOKS.md`.
 
 ## Cache (`odds/cache.ts`)
 

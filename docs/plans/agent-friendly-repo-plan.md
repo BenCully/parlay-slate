@@ -241,10 +241,10 @@ Every phase:
 - A fresh agent asked "how do I verify a change and look at the UI without spending money?" finds the answer in root AGENTS.md alone.
 
 ### Phase 3: Hygiene and single sources
-- [ ] `git rm --cached` the tracked junk: `.DS_Store`, `plan files/.DS_Store`, `test-results/.last-run.json`. Add `.DS_Store`, `test-results/`, `playwright-report/` and `local-scratch/` to `.gitignore`.
-- [ ] Move `ui-improvements-plan.md`, `ui-polish-plan.md` and `ui-upgrade-plan.md` to `docs/plans/`, and fix the references in AGENTS.md and web/AGENTS.md.
-- [ ] Remove `plan files/` from the tree (it stays in history). Move any still-active `wip` markdown to `docs/plans/`, and delete `plan files/wip/screenshots/**` (≈27 MB).
-- [ ] Prune `docs/screenshots/` to images that a doc actually references. Add a test that every tracked PNG under `docs/` is referenced.
+- [x] `git rm --cached` the tracked junk: `.DS_Store`, `plan files/.DS_Store`, `test-results/.last-run.json`. Add `.DS_Store`, `test-results/`, `playwright-report/` and `local-scratch/` to `.gitignore`.
+- [x] Move `ui-improvements-plan.md`, `ui-polish-plan.md` and `ui-upgrade-plan.md` to `docs/plans/`, and fix the references in AGENTS.md and web/AGENTS.md.
+- [x] Remove `plan files/` from the tree (it stays in history). Move any still-active `wip` markdown to `docs/plans/`, and delete `plan files/wip/screenshots/**` (≈27 MB).
+- [x] Prune `docs/screenshots/` to images that a doc actually references. Add a test that every tracked PNG under `docs/` is referenced.
 - [ ] Rename `changelog.md` to `CHANGELOG.md` (`git mv`). Move entries older than 60 days into `docs/changelog/YYYY-MM.md`.
 - [ ] Switch new headings to `## YYYY-MM-DDTHH:MM:SS-06:00` (America/Chicago with offset). Leave old UTC headings as they are, and add a format note at the top.
 - [ ] Update the changelog section of AGENTS.md to match.

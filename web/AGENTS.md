@@ -14,17 +14,17 @@ in `ui/AGENTS.md`; architecture in `docs/ARCHITECTURE.md`.
 
 ## Polish plan
 
-- `ui-polish-plan.md` (repo root; moves to `docs/plans/` in Phase 3) is the
-  active list: room light, the specular rim, the shorter hover.
+- `docs/plans/ui-polish-plan.md` is the active list: room light, the
+  specular rim, the shorter hover.
 - When working the polish plan, update that file in the same turn before
   moving on: mark the touched row `In progress` (naming what is left) or
   `Done` (date + what landed). Leave the next open row clear; do not delete
   an open note. A status edit there gets no changelog entry; a visual
   change does.
-- Standard: in `ui-polish-plan.md` under "Standard". A row is done when a
+- Standard: in `docs/plans/ui-polish-plan.md` under "Standard". A row is done when a
   still shot shows a light a person would notice; if the first pass looks
   like a faint wash, stay and tune. Watch the live page; do not rush.
-- `ui-improvements-plan.md` is the finished glass pass (history only).
+- `docs/plans/ui-improvements-plan.md` is the finished glass pass (history only).
 
 ## Fixed choices
 

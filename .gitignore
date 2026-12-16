@@ -9,4 +9,6 @@ odds-cache/
 espn-cache/
 snapshots/
 local-scratch/
+test-results/
+playwright-report/
 .DS_Store
