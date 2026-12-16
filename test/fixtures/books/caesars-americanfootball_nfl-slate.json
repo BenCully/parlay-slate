@@ -1,0 +1,47 @@
+{
+  "synthetic": true,
+  "note": "Hand-authored for R26 in the shape of test/fixtures/caesars.json, with a game total added so totals pairing is exercised. No live capture; refresh manually with npm run capture.",
+  "events": [
+    {
+      "id": "faa98a96-ed6b-e0a9-94c7-71f707d9e752",
+      "name": "Indianapolis Colts at Houston Texans",
+      "startTime": "2026-11-20T01:15:00Z",
+      "active": true,
+      "keyMarketGroups": [
+        {
+          "markets": [
+            {
+              "name": "|Money Line|",
+              "gtpMarketClass": "HEAD_TO_HEAD",
+              "metadata": { "period": "MATCH_INC_OT" },
+              "selections": [
+                { "name": "|Indianapolis Colts|", "type": "away", "active": true, "price": { "a": 500 } },
+                { "name": "|Houston Texans|", "type": "home", "active": true, "price": { "a": -750 } }
+              ]
+            },
+            {
+              "name": "|Spread|",
+              "gtpMarketClass": "HANDICAP",
+              "line": -12.5,
+              "metadata": { "period": "MATCH_INC_OT" },
+              "selections": [
+                { "name": "|Indianapolis Colts|", "type": "away", "active": true, "price": { "a": -110 } },
+                { "name": "|Houston Texans|", "type": "home", "active": true, "price": { "a": -110 } }
+              ]
+            },
+            {
+              "name": "|Total|",
+              "gtpMarketClass": "OVER_UNDER",
+              "line": 47.5,
+              "metadata": { "period": "MATCH_INC_OT" },
+              "selections": [
+                { "name": "|Over|", "type": "over", "active": true, "price": { "a": -110 } },
+                { "name": "|Under|", "type": "under", "active": true, "price": { "a": -110 } }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "synthetic": true,
+  "note": "Hand-authored for R26 from the stubs in test/soccer-draw.test.ts. Shape mirrors FanDuel layout/prices responses plus the ESPN teams payload fanduelSlate resolves names through. No live capture; refresh manually with npm run capture.",
+  "layout": {
+    "attachments": {
+      "events": {
+        "1001": {
+          "eventId": 1001,
+          "name": "Brighton and Hove Albion v Manchester United",
+          "competitionId": 10932509,
+          "openDate": "2026-11-22T15:00:00Z"
+        }
+      },
+      "markets": {
+        "2001": {
+          "marketId": 2001,
+          "marketType": "WIN-DRAW-WIN",
+          "eventId": 1001,
+          "runners": [
+            { "selectionId": 11, "runnerName": "Brighton and Hove Albion", "runnerStatus": "ACTIVE", "homeOrAway": "HOME" },
+            { "selectionId": 12, "runnerName": "Manchester United", "runnerStatus": "ACTIVE", "homeOrAway": "AWAY" },
+            { "selectionId": 13, "runnerName": "Draw", "runnerStatus": "ACTIVE", "result": { "type": "DRAW" } }
+          ]
+        }
+      }
+    }
+  },
+  "prices": [
+    {
+      "marketId": 2001,
+      "runnerDetails": [
+        { "selectionId": 11, "runnerStatus": "ACTIVE", "winRunnerOdds": { "americanDisplayOdds": { "americanOdds": "-220" } } },
+        { "selectionId": 12, "runnerStatus": "ACTIVE", "winRunnerOdds": { "americanDisplayOdds": { "americanOdds": "+520" } } },
+        { "selectionId": 13, "runnerStatus": "ACTIVE", "winRunnerOdds": { "americanDisplayOdds": { "americanOdds": "+320" } } }
+      ]
+    }
+  ],
+  "teams": {
+    "sports": [
+      {
+        "leagues": [
+          {
+            "teams": [
+              { "team": { "displayName": "Brighton & Hove Albion", "abbreviation": "BHA", "id": "100", "shortDisplayName": "Brighton" } },
+              { "team": { "displayName": "Manchester United", "abbreviation": "MUN", "id": "101", "shortDisplayName": "Man United" } }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
