@@ -71,6 +71,7 @@
     "esbuild@0.28.2": true,
     "esbuild@0.25.12": true,
     "fsevents@2.3.3": true,
-    "koffi@3.3.8": true
+    "koffi@3.3.8": true,
+    "lefthook@2.3.3": true
   }
 }
