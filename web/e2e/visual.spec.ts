@@ -19,6 +19,11 @@ const RUN = '/runs/run_e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e0';
 // freezes Date at all times while timers keep running, so skeletons still
 // resolve. The settings "Checked …" line carries the server's clock and
 // cannot be frozen client-side; the settings shot masks it instead.
+// Server-computed quote ages advance the same way and cannot be frozen at
+// all: the runs cards' "· Odds … old" span and the slate context bar's
+// "Odds captured: …" bit are recomputed per request from the server's clock
+// (shared/legacy.ts), so those shots mask them too. Without that the freeze
+// drifts across every age boundary ("25 days old" -> "26 days old").
 const FROZEN_TIME = new Date('2026-12-17T12:00:00-06:00');
 
 const VIEWPORTS = [
@@ -48,6 +53,14 @@ async function ready(page: Page, heading: RegExp | string, content?: { gone?: st
 
 const SAVED_ODDS_EMPTY = 'No saved odds yet. A slate run stores prices in the local cache.';
 
+// Server-computed quote ages, masked wherever they render (see the header).
+// The slate context bar bit and the runs card span each resolve to one element:
+// the anchors hold because the surrounding text starts differently. The runs
+// span's text begins with a space; \s* keeps the match exact whether the
+// matcher trims it or not.
+const CAPTURED_AGE = /^Odds captured:/;
+const RUN_AGE = /^\s*· Odds /;
+
 for (const vp of VIEWPORTS) {
   // The [visual] tag keeps this spec in its own test:e2e invocation: run.spec
   // starts fake runs, and home always shows the latest run, so the visual
@@ -62,31 +75,31 @@ for (const vp of VIEWPORTS) {
 
     await page.goto(RUN);
     await ready(page, /Slate/, { shown: /Coastal Ravens/ });
-    await shot(page, 'slate-games', vp.name);
+    await shot(page, 'slate-games', vp.name, [page.getByText(CAPTURED_AGE)]);
 
     // The props and tickets boards render from the same DTO, so the selected
     // tab plus one settle frame is enough to catch the finished board.
     await page.getByRole('tab', { name: 'Props' }).click();
     await expect(page.getByRole('tab', { name: 'Props' })).toHaveAttribute('aria-selected', 'true');
     await page.waitForTimeout(250);
-    await shot(page, 'slate-props', vp.name);
+    await shot(page, 'slate-props', vp.name, [page.getByText(CAPTURED_AGE)]);
 
     await page.getByRole('tab', { name: 'Tickets' }).click();
     await expect(page.getByRole('tab', { name: 'Tickets' })).toHaveAttribute('aria-selected', 'true');
     await page.waitForTimeout(250);
-    await shot(page, 'slate-tickets', vp.name);
+    await shot(page, 'slate-tickets', vp.name, [page.getByText(CAPTURED_AGE)]);
 
     await page.goto(RUN);
     await ready(page, /Slate/, { shown: /Coastal Ravens/ });
     await page.getByRole('button', { name: /Coastal Ravens/ }).click();
     await expect(page.locator('dialog')).toBeVisible();
     await page.waitForTimeout(250);
-    await shot(page, 'decision-dialog', vp.name);
+    await shot(page, 'decision-dialog', vp.name, [page.getByText(CAPTURED_AGE)]);
     await page.keyboard.press('Escape');
 
     await page.goto('/runs');
     await ready(page, 'Runs', { gone: 'Loading history.' });
-    await shot(page, 'runs', vp.name);
+    await shot(page, 'runs', vp.name, [page.getByText(RUN_AGE)]);
 
     await page.goto('/compare');
     await ready(page, 'Compare');

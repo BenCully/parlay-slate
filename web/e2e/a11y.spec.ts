@@ -19,6 +19,11 @@ const ROUTES: ReadonlyArray<{ path: string; heading: string | RegExp }> = [
   { path: '/settings', heading: 'Settings' },
   { path: '/analytics', heading: 'Analytics' },
   { path: '/analytics/football', heading: 'Football' },
+  // Filtered state: the active-filter chips only render with params, so the
+  // matrix would otherwise never scan them (PR #45 review note). The from date
+  // stays in the past — the API rejects a range whose from is after to, and a
+  // rejected fetch leaves the page without its h1.
+  { path: '/analytics?risk=balanced&from=2026-12-01', heading: 'Analytics' },
   { path: '/review', heading: 'Review' },
   { path: '/parlay-intelligence', heading: 'Parlay intelligence' },
 ];
@@ -35,8 +40,75 @@ const VIEWPORTS = [
 //   screen-reader summary already states in the row's name.
 // axe's textContent-based visible-text extraction counts text the accessible
 // name — correctly — omits, so the rule fires on these deliberate patterns.
-// Everything else serious/critical still fails, per node.
+//
+// The exemption is not a blanket skip of decision rows: a flagged node is
+// forgiven only when an in-page audit confirms the row's accessible name
+// covers every visible text chunk except those two shapes (below). A future
+// mismatch — e.g. a new visible column that never joins labelledBy — fails
+// like anything else, and every forgiveness is echoed to the test log so the
+// output shows what it exempted. Everything else serious/critical still
+// fails, per node.
 const KNOWN_EXEMPT_RULE = 'label-content-name-mismatch';
+
+/**
+ * Audit one flagged decision-row button in the page. Rebuilds the row's
+ * accessible name the way name computation does (aria-labelledby targets
+ * joined, aria-hidden subtrees contributing nothing, aria-label overriding
+ * content), then walks the row's visible text: every chunk outside the
+ * aria-hidden decorations and — for grouped rows — the threshold-meter widget
+ * restated by its sr summary must sit inside that name. Returns null when the
+ * mismatch is decoration-only (exempt), otherwise the reason it is not.
+ */
+async function auditDecisionRow(page: Page, labelIds: readonly string[]): Promise<string | null> {
+  return page.evaluate((ids) => {
+    const row = ids
+      .map((id) => document.getElementById(id)?.closest('button[data-decision-row]'))
+      .find((el): el is Element => el != null);
+    if (!row) return 'the flagged node is not a decision row';
+    const norm = (value: string) => value.replace(/\s+/g, ' ').trim();
+    const nameOf = (node: Node): string => {
+      if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? '';
+      if (node.nodeType !== Node.ELEMENT_NODE) return '';
+      const el = node as Element;
+      if (el.getAttribute('aria-hidden') === 'true') return '';
+      const label = el.getAttribute('aria-label');
+      if (label) return label;
+      return [...el.childNodes].map(nameOf).join(' ');
+    };
+    const rowIds = (row.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter(Boolean);
+    const name = norm(
+      rowIds
+        .map((id) => document.getElementById(id))
+        .filter((el): el is Element => el != null)
+        .map(nameOf)
+        .join(' '),
+    );
+    // The grouped row's meter widget sits beside its sr summary; the summary
+    // restates the reading, so the widget's own text is the exempt shape.
+    const metersId = rowIds.find((id) => id.endsWith('-meters'));
+    const meterWidget = metersId ? (document.getElementById(metersId)?.previousElementSibling ?? null) : null;
+    const missing: string[] = [];
+    const walk = (el: Element) => {
+      for (const node of el.childNodes) {
+        if (node.nodeType === Node.TEXT_NODE) {
+          const chunk = norm(node.textContent ?? '');
+          if (chunk && !name.includes(chunk)) missing.push(chunk);
+        } else if (node.nodeType === Node.ELEMENT_NODE) {
+          const child = node as Element;
+          if (child.getAttribute('aria-hidden') === 'true' || child === meterWidget) continue;
+          walk(child);
+        }
+      }
+    };
+    walk(row);
+    if (missing.length)
+      return `visible text missing from the accessible name: ${missing
+        .slice(0, 3)
+        .map((t) => JSON.stringify(t))
+        .join(', ')}`;
+    return null;
+  }, labelIds);
+}
 
 async function scan(page: Page, label: string) {
   const results = await new AxeBuilder({ page }).analyze();
@@ -44,8 +116,20 @@ async function scan(page: Page, label: string) {
   for (const item of results.violations) {
     if (item.impact !== 'serious' && item.impact !== 'critical') continue;
     for (const node of item.nodes) {
-      const exempt = item.id === KNOWN_EXEMPT_RULE && (node.html ?? '').includes('data-decision-row');
-      if (!exempt) bad.push(`${item.id} (${item.impact}) in ${label}`);
+      if (item.id === KNOWN_EXEMPT_RULE && (node.html ?? '').includes('data-decision-row')) {
+        const labelIds = (/aria-labelledby="([^"]*)"/.exec(node.html ?? '')?.[1] ?? '').split(/\s+/).filter(Boolean);
+        const reason = await auditDecisionRow(page, labelIds);
+        if (!reason) {
+          console.log(
+            `a11y exemption: ${item.id} on a decision row in ${label} — the row's accessible name covers ` +
+              'every visible chunk except the aria-hidden decorations and the meter widget',
+          );
+          continue;
+        }
+        bad.push(`${item.id} (${item.impact}) in ${label} — decision-row exemption denied: ${reason}`);
+        continue;
+      }
+      bad.push(`${item.id} (${item.impact}) in ${label}`);
     }
   }
   expect(bad).toEqual([]);

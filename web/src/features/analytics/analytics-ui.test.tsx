@@ -732,8 +732,10 @@ describe('Analytics pages', () => {
     expect(screen.getByLabelText('From')).toBeTruthy();
     expect((screen.getByLabelText('Risk tier') as HTMLSelectElement).value).toBe('balanced');
     // Active-filter chips (incl. inherited Risk) + Clear all stay visible (ANLY-07).
-    expect(screen.getByRole('button', { name: 'Clear Risk filter' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Clear From filter' })).toBeTruthy();
+    // The chips' names are their visible text plus the sr span's meaning, not
+    // an aria-label override (WCAG 2.5.3).
+    expect(screen.getByRole('button', { name: 'Risk: Balanced (35–64) ×— Clear Risk filter' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'From: 2099-01-01 ×— Clear From filter' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Clear all' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Merge pre-risk runs' }));
     await vi.waitFor(() =>

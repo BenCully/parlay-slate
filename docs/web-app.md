@@ -131,13 +131,13 @@ npm run build:web
 
 `npm test`, `test:api`, and `test:web` stay offline. `test:e2e` uses a fake engine so it does not call a book or a model. Playwright needs Chromium: `npx playwright install chromium`.
 
-The look is frozen by `web/e2e/visual.spec.ts` (tag `[visual]`): the clock is frozen with `page.clock.setFixedTime`, the caret is hidden, animations are disabled, and 12 views are shot at 1440 and 390. Baselines live next to the spec with a platform suffix (`-darwin`, `-linux`) because Chromium renders fonts differently per OS; each platform keeps its own set and CI compares against the `-linux` set.
+The look is frozen by `web/e2e/visual.spec.ts` (tag `[visual]`): the clock is frozen with `page.clock.setFixedTime`, the caret is hidden, animations are disabled, and 12 views are shot at 1440 and 390. Baselines live next to the spec with a platform suffix (`-darwin`, `-linux`) because Chromium renders fonts differently per OS; each platform keeps its own set and CI compares against the `-linux` set. Server-computed text that advances with the real clock (the settings "Checked …" line, the runs card quote age, the slate context bar's "Odds captured: …" bit) cannot be frozen client-side, so those shots mask it instead.
 
 - `npm run test:e2e` runs everything. The `[visual]` tag keeps the freeze in its own second Playwright invocation: `run.spec.ts` starts fake runs and home always shows the latest run, so the freeze needs a freshly seeded server.
 - `npm run test:e2e:visual` runs the freeze alone.
 - A deliberate visual change re-baselines on the platform it was made on with `npm run test:e2e:visual:update`, then regenerates the other platform's set in the matching Playwright image (`mcr.microsoft.com/playwright:v1.66.0-noble` matches the locked Playwright 1.66.0) before the PR.
 - A freeze failure with no deliberate change is a regression: diff the `*-actual.png` in `test-results/` against the baseline, find the cause in the code, and fix the code, not the baseline.
 
-`web/e2e/a11y.spec.ts` runs axe over every route × both widths plus the open decision dialog and fails on serious/critical violations. The only known exemptions (decision-row aria-hidden crest initials and the grouped threshold-meter widget) are documented in that file.
+`web/e2e/a11y.spec.ts` runs axe over every route × both widths (including a filtered analytics route, so the active-filter chips are scanned) plus the open decision dialog and fails on serious/critical violations. The only known exemptions (decision-row aria-hidden crest initials and the grouped threshold-meter widget) are documented in that file; each is audited in-page before it is forgiven — the row's accessible name must cover every visible text chunk except those two shapes — and every forgiveness is echoed to the test log.
 
 The web UI does not set the decision gates, the markets, the book order, or the ticket rules. The engine does. The one input the UI passes is the risk field value, which the engine turns into gates through `shared/risk.ts`. A browser run uses the same engine as `npm run slate`.

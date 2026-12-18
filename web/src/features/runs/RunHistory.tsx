@@ -208,7 +208,9 @@ export function RunsPage() {
                 </p>
                 <p className={shell.help}>
                   {run.immutable ? "Kept copy — this run's link never changes" : "Today's current run"}
-                  {run.quoteAt != null ? ` · Odds ${run.quoteAge ?? 'not recorded'}` : ''}
+                  {/* The age is server-computed per request and advances with real time;
+                      the span keeps the visual freeze's mask exact (see visual.spec.ts). */}
+                  {run.quoteAt != null ? <span> · Odds {run.quoteAge ?? 'not recorded'}</span> : null}
                 </p>
                 {counts ? <p className={shell.help}>{counts}</p> : null}
                 <p className={shell.idLine}>

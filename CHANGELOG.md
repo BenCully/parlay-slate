@@ -6,6 +6,46 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-18T00:19:05-06:00
+
+PR #45 review fixes: the visual freeze no longer depends on the wall clock,
+the a11y decision-row exemption is scoped and audited, and the analytics
+filter chips took the badge + sr-span name shape. No gates, questions, or
+prompt-version meaning moved; risk-50 output is unchanged (no engine change;
+golden parity green inside the unit run).
+
+- Freeze: the server-computed quote ages advance with the server's clock and
+  cannot be frozen by `page.clock.setFixedTime` — the runs card's
+  `· Odds … old` text and the slate context bar's `Odds captured: …` bit
+  drift across every age boundary and broke the runs shots in CI. The runs
+  card's age now sits in a span (an exact mask target), and the freeze masks
+  it plus the context bit in all five affected views (runs, slate-games,
+  slate-props, slate-tickets, decision-dialog). No user-visible change.
+- Baselines: both sets regenerated (24 shots each). The `-linux` set in the
+  matching Playwright image (`mcr.microsoft.com/playwright:v1.66.0-noble`);
+  the 14 unmasked shots came out byte-identical, only the 10 masked ones
+  changed. Verified clock-independent: with the server's age pinned to a
+  different bucket ("22 days old" vs the baseline's "26 days old") the freeze
+  passes at both widths.
+- A11y matrix: the decision-row exemption is no longer a blanket skip — a
+  flagged node is forgiven only when an in-page audit confirms the row's
+  accessible name covers every visible text chunk except the two documented
+  shapes (aria-hidden crest initials; the grouped threshold-meter widget its
+  sr summary restates). Denials fail with the reason; every forgiveness echoes
+  to the test log. Added a filtered analytics route (risk + from chips
+  visible) so the chips are scanned; the from date stays in the past because
+  the API rejects a range whose from is after to.
+- Analytics chips: dropped the aria-label override; the name is the visible
+  text plus an sr span (`Risk: Balanced (35–64) ×— Clear Risk filter`), the
+  same shape as the action chips. Unit assertions updated to the real names.
+- WCAG spelled correctly in five comments; the plan status line reads landed
+  with §7 Q1 as the sole open question.
+
+Verification (all offline, fake engine): `npm run check` green — 439 unit +
+26 API tests pass, lint clean over 397 files; `npm run test:web` 324 pass
+(39 files); `npm run test:e2e` 19 + 2 visual pass; a11y 3 pass with six
+audited exemptions echoed and zero denials. No paid call was made.
+
 ## 2026-12-17T22:08:39-06:00
 
 The December UI polish pass landed (`docs/plans/UI-POLISH-PASS-PLAN.md`):

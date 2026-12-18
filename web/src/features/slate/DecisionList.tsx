@@ -197,7 +197,7 @@ const DecisionRow = memo(function DecisionRow({
     `${row.id}-sel`,
     // The kickoff and the market cell are visible in a flat row but had no
     // part of the name, so the row's visible text was not all in its
-    // accessible name (WCGC 2.5.3). Both join the labelledby list now.
+    // accessible name (WCAG 2.5.3). Both join the labelledby list now.
     groupedStructured ? null : `${row.id}-kick`,
     `${row.id}-mkt`,
     `${row.id}-price`,

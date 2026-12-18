@@ -722,7 +722,7 @@ function CountStrip({
             {/* The chips are the Action filter; a second press clears it.
                 No aria-label: the visible badge + count are the name, and an
                 sr span carries the plain-language meaning behind them, so the
-                name can never drift from the visible text (WCGC 2.5.3). */}
+                name can never drift from the visible text (WCAG 2.5.3). */}
             <Chip pressed={action === item.id} onPressedChange={(pressed) => onAction(pressed ? item.id : '')}>
               <Badge tone={badgeTone[item.id]}>{item.label}</Badge>
               {slate.counts.legacy ? null : <span>{item.value ?? 'Not recorded'}</span>}
@@ -743,7 +743,7 @@ function CountStrip({
             type="button"
             className={styles.countChip}
             // No aria-label: the name comes from the visible text, so it can
-            // never drift from it (WCGC 2.5.3, axe label-content-name-mismatch).
+            // never drift from it (WCAG 2.5.3, axe label-content-name-mismatch).
             aria-current={ticketsActive ? 'true' : undefined}
             onClick={onTickets}
           >

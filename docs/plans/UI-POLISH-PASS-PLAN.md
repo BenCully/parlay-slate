@@ -1,6 +1,8 @@
 # UI polish pass plan — December 2026
 
-Status: **proposed**, awaiting Ben's answers to §Open questions.
+Status: **landed** (PR #45, 2026-12-17/18). Q2–Q5 are settled below; the
+only remaining question is §7 Q1 (command-palette opt-in) — out is a fine
+answer, it just closes the row.
 Branch: `ui-polish-pass` (worktree `../parlay-slate-ui-polish`, cut from
 `main` at `c680b64` on 2026-12-17). Do this work in that worktree: another
 agent is active in the main checkout on `bughunt-12-17-2026`.
@@ -362,6 +364,14 @@ visual changes do.
 - 2026-12-17 — P3 stays pending opt-in (§7 Q1).
 - 2026-12-17 — P4 landed (V1–V4): visual freeze with 48 platform baselines, axe matrix green (three real naming fixes + two documented exemptions), gzip collapse floors, docs updated.
 - 2026-12-17 — P5 closed: S1/S2 declined, S3 already satisfied, S4 verified.
+- 2026-12-17 — PR #45 review fixes: the axe decision-row exemption is scoped
+  to the two documented shapes and audited decor-only in-page (with an echo to
+  the test log); the axe matrix scans a filtered analytics route; the analytics
+  filter chips take the badge + sr-span name shape; the visual freeze masks the
+  server-computed quote ages (runs card span, slate context bit) and both
+  baseline sets were regenerated — the age text advances with the server's
+  clock and drifted across CI; WCAG spelled correctly; this status line
+  updated (Q1 is the sole open question).
 
 ## 7. Open questions for Ben
 

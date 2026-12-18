@@ -16,7 +16,7 @@ export function Chip({
   onPressedChange: (pressed: boolean) => void;
   /** Accessible name override. Omit when the visible text plus an sr span
    * already says it: an aria-label that differs from the visible text trips
-   * axe label-content-name-mismatch (WCGC 2.5.3). */
+   * axe label-content-name-mismatch (WCAG 2.5.3). */
   label?: string;
   children: ReactNode;
   className?: string;
