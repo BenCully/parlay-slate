@@ -14,16 +14,16 @@
   z-index: 4;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
   height: auto;
   max-height: 100dvh;
   min-height: 0;
   min-width: 0;
   padding:
     calc(20px + env(safe-area-inset-top, 0px))
-    max(12px, env(safe-area-inset-right, 0px))
+    max(var(--space-3), env(safe-area-inset-right, 0px))
     calc(20px + env(safe-area-inset-bottom, 0px))
-    max(12px, env(safe-area-inset-left, 0px));
+    max(var(--space-3), env(safe-area-inset-left, 0px));
   overflow: auto;
 }
 
@@ -38,9 +38,9 @@
 .brandRow {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  margin: 0 4px 12px;
+  gap: var(--space-10);
+  min-height: var(--touch-min);
+  margin: 0 var(--space-1) var(--space-3);
   color: var(--text);
 }
 
@@ -54,8 +54,8 @@
 .brand {
   margin: 0;
   font-family: var(--sans);
-  font-size: 16px;
-  font-weight: 650;
+  font-size: var(--fs-md);
+  font-weight: var(--fw);
   letter-spacing: -0.02em;
   white-space: nowrap;
 }
@@ -63,14 +63,21 @@
 .navLink {
   display: flex;
   align-items: center;
-  min-height: 44px;
-  padding: 0 12px;
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
   border: 1px solid transparent;
   border-radius: var(--radius-control);
   color: var(--muted);
   font-size: 15px;
   text-decoration: none;
   transition: color var(--dur-hover) var(--ease-out), box-shadow var(--dur-hover) var(--ease-out);
+}
+
+:global(:root[data-motion='reduced']) .navLink,
+:global(:root[data-paused='on']) .navLink { transition: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  :global(:root:not([data-motion='full'])) .navLink { transition: none; }
 }
 
 .navFull { display: inline; }
@@ -85,7 +92,7 @@
 
 @media (min-width: 800px) {
   .navIcon { display: block; }
-  .navLink { gap: 10px; }
+  .navLink { gap: var(--space-10); }
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -97,16 +104,21 @@
   box-shadow: inset 3px 0 0 var(--accent), var(--glass-shadow), inset 0 1px 0 var(--glass-edge-top);
 }
 
+@media (forced-colors: active) {
+  .active,
+  .rail .active { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+
 .navLinks { display: contents; }
 
 .navGroup,
 .resultsGroup { display: flex; flex-direction: column; min-width: 0; }
 
 .navGroupLabel {
-  margin: 14px 12px 2px;
+  margin: var(--space-14) var(--space-3) 2px;
   color: var(--faint);
-  font-size: 12px;
-  font-weight: 650;
+  font-size: var(--fs-caption);
+  font-weight: var(--fw);
   letter-spacing: 0.08em;
   line-height: 1.3;
   text-transform: uppercase;
@@ -126,10 +138,11 @@
   display: none;
   align-items: center;
   justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
+  gap: var(--space-2);
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
   margin-left: auto;
-  padding: 0 12px;
+  padding: 0 var(--space-3);
   border: 1px solid var(--glass-edge);
   border-radius: var(--radius-control);
   background: transparent;
@@ -138,21 +151,34 @@
   cursor: pointer;
 }
 
+/* Border chevron: down when closed, flipped when open. No transition, so the
+   flip is instant and reduced-motion safe by construction. */
+.menuChevron {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+
+.menuButton[aria-expanded='true'] .menuChevron { transform: rotate(225deg); }
+
 .account {
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
   margin-top: auto;
-  padding-top: 12px;
+  padding-top: var(--space-3);
 }
 
 .accountEmail {
   margin: 0;
-  padding: 0 12px;
+  padding: 0 var(--space-3);
   overflow: hidden;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-caption);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -212,10 +238,10 @@
   z-index: 3;
   pointer-events: none;
   margin: 0;
-  padding: 18px 8px 8px;
+  padding: 18px var(--space-2) var(--space-2);
   background: linear-gradient(to top, rgba(8, 12, 16, 0.72), transparent);
   color: var(--text);
-  font-size: 16px;
+  font-size: var(--fs-md);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.06em;
   line-height: 1.2;
@@ -227,9 +253,9 @@
     position: relative;
     display: block;
     flex: 0 0 auto;
-    margin: 0 0 8px;
+    margin: 0 0 var(--space-2);
     overflow: hidden;
-    border-radius: 12px;
+    border-radius: var(--radius-md);
   }
 }
 
@@ -243,6 +269,8 @@
   flex-direction: column;
 }
 
+.main:focus-visible { outline: 3px solid var(--focus); }
+
 .workspace {
   display: flex;
   flex-direction: column;
@@ -251,10 +279,10 @@
   min-height: 0;
   margin: 0 auto;
   padding:
-    24px
-    max(32px, env(safe-area-inset-right, 0px))
-    calc(24px + env(safe-area-inset-bottom, 0px))
-    max(32px, env(safe-area-inset-left, 0px));
+    var(--space-5)
+    max(var(--space-6), env(safe-area-inset-right, 0px))
+    calc(var(--space-5) + env(safe-area-inset-bottom, 0px))
+    max(var(--space-6), env(safe-area-inset-left, 0px));
 }
 
 .page {
@@ -305,12 +333,12 @@
   min-width: 0;
   min-height: 0;
   height: auto;
-  padding: 12px 12px 16px;
+  padding: var(--space-3) var(--space-3) var(--space-4);
 }
 
 .cardFrame > :not(.cardScroll) {
   flex-shrink: 0;
-  margin-top: 12px;
+  margin-top: var(--space-3);
 }
 
 .cardScroll {
@@ -340,11 +368,11 @@
   width: auto;
   height: auto;
   clip: auto;
-  padding: 10px 14px;
+  padding: var(--space-10) var(--space-14);
   border-radius: var(--radius-control);
   background: var(--accent);
   color: var(--accent-ink);
-  font-weight: 650;
+  font-weight: var(--fw);
 }
 
 .banner,
@@ -358,9 +386,9 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 16px;
-  padding: 12px 16px;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4);
 }
 
 /* The in-progress banner sticks under the phone rail so it stays readable
@@ -377,21 +405,26 @@
   }
 }
 
-.bannerSport {
-  margin: 4px 0 0;
-  color: var(--muted);
-  font-size: 14px;
+:global(:root[data-transparency='reduced']) .bannerRun {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
-.panel { padding: 16px; }
+.bannerSport {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+  font-size: var(--fs-body);
+}
+
+.panel { padding: var(--space-4); }
 
 .rowCard {
   display: grid;
-  gap: 6px;
-  padding: 12px 14px;
+  gap: var(--space-06);
+  padding: var(--space-3) var(--space-14);
 }
 
-.stack { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.stack { display: grid; gap: var(--space-10); margin: 0; padding: 0; list-style: none; }
 
 /* Runs and saved odds. The 2px rows are the masonry unit. useCatalogMasonry
    sets each card's span so a short card does not hold the whole row open.
@@ -400,7 +433,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   grid-auto-rows: 2px;
-  gap: 10px;
+  gap: var(--space-10);
   margin: 0;
   padding: 0;
   align-items: start;
@@ -416,9 +449,9 @@
 .catalog > p { grid-column: 1 / -1; margin: 0; }
 
 .compactCard {
-  gap: 4px;
+  gap: var(--space-1);
   min-width: 0;
-  padding: 10px 12px;
+  padding: var(--space-10) var(--space-3);
 }
 
 .catalog > .compactCard {
@@ -430,11 +463,11 @@
 .catalog > .compactCard > p { margin: 0; }
 
 .catalog > .compactCard > .sectionTitle {
-  font-size: 16px;
+  font-size: var(--fs-md);
   line-height: 1.25;
 }
 
-.catalog > .compactCard > .help { font-size: 13px; }
+.catalog > .compactCard > .help { font-size: var(--fs-label); }
 
 .catalog > .compactCard > .idLine { min-width: 0; }
 
@@ -445,35 +478,37 @@
   white-space: nowrap;
 }
 
-.catalog > .compactCard > .runActions { padding-top: 4px; }
+.catalog > .compactCard > .runActions { padding-top: var(--space-1); }
 
 .pageTitle {
   width: fit-content;
   max-width: calc(100% / 1.1);
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
   font-family: var(--sans);
-  font-size: 32px;
-  font-weight: 650;
+  font-size: var(--fs-xl);
+  font-weight: var(--fw);
   letter-spacing: -0.03em;
   line-height: 1.15;
   overflow-wrap: break-word;
 }
 
-/* The slate heading uses .mark so the line can match that title too.
-   Mint, ice, and gold. The line draws out, then those colors travel along it. */
-.mark {
+/* The slate heading uses .pageLine so the line can match that title too.
+   Mint, ice, and gold. The line draws out, then those colors travel along it.
+   .pageLine carries no fixed height: the first .mark (rail logo) does, and
+   sharing it clipped the two-line slate heading. */
+.pageLine {
   width: fit-content;
   max-width: calc(100% / 1.1);
 }
 
 .pageTitle::after,
-.mark::after {
+.pageLine::after {
   content: "";
   display: block;
   width: 110%;
   height: 4px;
-  margin-top: 8px;
-  border-radius: 999px;
+  margin-top: var(--space-2);
+  border-radius: var(--radius-pill);
   transform-origin: left center;
   background-image: linear-gradient(90deg, var(--accent), var(--ice) 42%, var(--lean) 72%, var(--accent));
   background-size: 220% 100%;
@@ -492,15 +527,15 @@
 
 :global(:root[data-motion='reduced']) .pageTitle::after,
 :global(:root[data-paused='on']) .pageTitle::after,
-:global(:root[data-motion='reduced']) .mark::after,
-:global(:root[data-paused='on']) .mark::after {
+:global(:root[data-motion='reduced']) .pageLine::after,
+:global(:root[data-paused='on']) .pageLine::after {
   animation: none;
   transform: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
   :global(:root:not([data-motion='full'])) .pageTitle::after,
-  :global(:root:not([data-motion='full'])) .mark::after {
+  :global(:root:not([data-motion='full'])) .pageLine::after {
     animation: none;
     transform: none;
   }
@@ -508,15 +543,15 @@
 
 @media (max-height: 499px) {
   .pageTitle::after,
-  .mark::after { display: none; }
+  .pageLine::after { display: none; }
 }
 
 .sectionTitle {
   margin: 0;
   min-width: 0;
   font-family: var(--sans);
-  font-size: 20px;
-  font-weight: 650;
+  font-size: var(--fs-lg);
+  font-weight: var(--fw);
   letter-spacing: -0.02em;
   line-height: 1.25;
   overflow-wrap: break-word;
@@ -526,16 +561,16 @@
 
 .openRun { justify-self: start; }
 
-.help { margin: 0; color: var(--muted); font-size: 14px; overflow-wrap: break-word; }
+.help { margin: 0; color: var(--muted); font-size: var(--fs-body); overflow-wrap: break-word; }
 .idLine {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
   color: var(--faint);
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--fs-caption);
   line-height: 1.4;
 }
 .idText {
@@ -545,25 +580,17 @@
 .runActions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
 }
 .error { margin: 0; color: var(--danger); overflow-wrap: break-word; }
-.critical {
-  margin: 0 0 12px;
-  padding: 12px 14px;
-  border: 1px solid var(--danger);
-  border-radius: 12px;
-  color: var(--text);
-}
-
-.field { display: grid; gap: 6px; color: var(--muted); font-size: 13px; }
+.field { display: grid; gap: var(--space-06); color: var(--muted); font-size: var(--fs-label); }
 .field input,
 .field select,
 .control {
   width: 100%;
-  min-height: 44px;
-  padding: 8px 12px;
+  min-height: var(--touch-min);
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-control);
   color: var(--text);
 }
@@ -571,8 +598,8 @@
 .check {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 44px;
+  gap: var(--space-10);
+  min-height: var(--touch-min);
   color: var(--text);
   font-size: 15px;
 }
@@ -583,21 +610,21 @@
   margin: 0;
 }
 
-.actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.backRow { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.backRow { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-3); }
 
 :global(h1),
 :global(h2),
 :global(h3) {
   font-family: var(--sans);
-  font-weight: 650;
+  font-weight: var(--fw);
   letter-spacing: -0.02em;
 }
 
 @media (max-height: 500px) {
   .runCard {
     grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: 12px;
+    column-gap: var(--space-3);
   }
   .runCard > .sectionTitle {
     grid-column: 1;
@@ -629,15 +656,17 @@
     flex-direction: row;
     flex-wrap: nowrap;
     align-items: center;
-    gap: 6px;
+    gap: var(--space-06);
     margin: 0;
     overflow: visible;
     max-height: none;
+    /* Top-anchored bar: bottom inset would only inflate it on phones with a
+       home indicator, so bottom padding stays a plain 4px. */
     padding:
-      calc(4px + env(safe-area-inset-top, 0px))
-      max(10px, env(safe-area-inset-right, 0px))
-      4px
-      max(10px, env(safe-area-inset-left, 0px));
+      calc(var(--space-1) + env(safe-area-inset-top, 0px))
+      max(var(--space-10), env(safe-area-inset-right, 0px))
+      var(--space-1)
+      max(var(--space-10), env(safe-area-inset-left, 0px));
     border: 0;
     border-bottom: 1px solid var(--glass-edge);
     border-radius: 0;
@@ -646,17 +675,17 @@
   }
   .rail .navLink {
     justify-content: center;
-    min-height: 30px;
-    padding: 2px 6px;
+    min-height: var(--touch-min);
+    padding: 2px var(--space-06);
     border-color: transparent;
-    border-radius: 8px;
+    border-radius: var(--radius-control);
     background: transparent;
     background-image: none;
     box-shadow: none;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--fs-caption);
     line-height: 1.15;
   }
   .rail .active {
@@ -667,30 +696,30 @@
   }
   .brandRow,
   .navLink { flex-shrink: 0; }
-  .brandRow { min-height: 28px; margin: 0 4px 0 0; }
+  .brandRow { margin: 0 var(--space-1) 0 0; }
   .account {
     flex-direction: row;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
     margin-top: 0;
     margin-left: auto;
     padding-top: 0;
   }
   .accountEmail { display: none; }
   .signOut { width: auto; }
-  .brand { font-size: 14px; }
+  .brand { font-size: var(--fs-body); }
   .navFull { display: none; }
   .navShort { display: inline; }
   .workspace {
     padding:
-      16px
-      max(16px, env(safe-area-inset-right, 0px))
+      var(--space-4)
+      max(var(--space-4), env(safe-area-inset-right, 0px))
       calc(48px + env(safe-area-inset-bottom, 0px))
-      max(16px, env(safe-area-inset-left, 0px));
+      max(var(--space-4), env(safe-area-inset-left, 0px));
   }
   .pageTitle { font-size: 28px; }
-  .cardFrame { padding: 12px 0 16px; }
-  .backRow { margin-bottom: 16px; }
+  .cardFrame { padding: var(--space-3) 0 var(--space-4); }
+  .backRow { margin-bottom: var(--space-4); }
   .runActions { width: 100%; }
   .runActions > * { flex: 1 1 0; min-width: 0; }
   .runActions :global(button) { width: 100%; }
@@ -699,7 +728,7 @@
 
 @media (max-width: 799px) {
   .menuButton { display: inline-flex; }
-  .brandRow { width: 100%; min-height: 44px; margin: 0; }
+  .brandRow { width: 100%; min-height: var(--touch-min); margin: 0; }
   .shell > .rail {
     display: flex;
     flex-direction: column;
@@ -707,30 +736,28 @@
     flex-wrap: wrap;
     gap: 0;
   }
-  .rail[data-pane][data-frost] {
-    background-color: var(--bg);
-    background-image: none;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
   .primaryMenu { display: none; }
   .menuOpen {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 8px 0 4px;
+    gap: var(--space-2);
+    max-height: calc(100dvh - 53px - env(safe-area-inset-top, 0px));
+    padding: var(--space-2) 0 var(--space-1);
+    overflow-y: auto;
   }
   .menuOpen .navLinks {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
+    gap: var(--space-2);
     width: 100%;
   }
-  .menuOpen .navLink { min-height: 44px; font-size: 14px; }
+  .menuOpen .navLink { min-height: var(--touch-min); font-size: var(--fs-body); gap: var(--space-06); }
+  .menuOpen .navIcon { display: block; }
+  .menuOpen .navLink > span { min-width: 0; }
   .menuOpen .resultsLinks {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    gap: var(--space-2);
     width: 100%;
   }
   .menuOpen .resultsLinks .navLink {
@@ -740,12 +767,12 @@
     justify-content: center;
     gap: 2px;
   }
-  .menuOpen .navHint { display: block; color: var(--muted); font-size: 12px; line-height: 1.3; }
+  .menuOpen .navHint { display: block; color: var(--muted); font-size: var(--fs-caption); line-height: 1.3; }
   .menuOpen .navFooter {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
   }
   .menuOpen .settingsLink { width: auto; margin-top: 0; }
   .menuOpen .account {

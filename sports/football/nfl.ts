@@ -1,8 +1,8 @@
-import { injuryFor, teamAbbr, teamMark, getBrief } from '../../espn/evidence.js';
+import { getBrief, injuryFor, teamAbbr, teamMark } from '../../espn/evidence.js';
 import { loadNflPaceTable } from '../../espn/nfl-quarters.js';
 import { createPlayers } from '../../espn/players.js';
-import type { LeagueDef } from '../types.js';
 import { upcomingWindow } from '../../slate/window.js';
+import type { LeagueDef } from '../types.js';
 import { footballProfile } from './props.js';
 
 const SCOREBOARD = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';
@@ -33,10 +33,11 @@ export const nflLeague: LeagueDef = {
     query: 'Which NFL team is very likely to win this game?',
     threeWay: false,
     shortNames: false,
-    window: (day) => upcomingWindow(SCOREBOARD, 'NFL', day, (status) => `ESPN scoreboard returned ${status}`, {
-      datedEmpty: true,
-      label: (board) => (board.week?.number ? `NFL week ${board.week.number}` : 'NFL current week'),
-    }),
+    window: (day) =>
+      upcomingWindow(SCOREBOARD, 'NFL', day, (status) => `ESPN scoreboard returned ${status}`, {
+        datedEmpty: true,
+        label: (board) => (board.week?.number ? `NFL week ${board.week.number}` : 'NFL current week'),
+      }),
     getBrief,
     pace: (seasonYear) => loadNflPaceTable(seasonYear),
     profile,

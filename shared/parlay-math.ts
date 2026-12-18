@@ -31,7 +31,12 @@ export type SlipQuote = {
   tenPayout: number | null;
   hundredPayout: number | null;
   weakestLegId: string | null;
-  dropWeakest: { legId: string; legLabel: string; newFairWinProb: number; newAmericanPrice: number } | null;
+  dropWeakest: {
+    legId: string;
+    legLabel: string;
+    newFairWinProb: number;
+    newAmericanPrice: number;
+  } | null;
 };
 
 /** Decimal odds. Negative American prices use 1 + 100 / |price|. */
@@ -70,7 +75,7 @@ export function formatMoney(amount: number) {
 }
 
 /** ~1 in N, one decimal. */
-export function oneIn(probability: number | null) {
+function oneIn(probability: number | null) {
   if (probability == null || probability <= 0 || probability > 1) return null;
   return Math.round((1 / probability) * 10) / 10;
 }
@@ -92,7 +97,11 @@ export function fairFromSides(selected: number | null, sides: number[]): FairPri
   const posted = sides.filter((price) => Number.isFinite(price) && price !== 0);
   if (!posted.includes(selected)) posted.push(selected);
   if (posted.length < 2 || rawImpliedProb == null) {
-    return { rawImpliedProb, fairWinProb: null, probMethod: rawImpliedProb == null ? 'unknown' : 'raw-onesided' };
+    return {
+      rawImpliedProb,
+      fairWinProb: null,
+      probMethod: rawImpliedProb == null ? 'unknown' : 'raw-onesided',
+    };
   }
   const raw = posted.map((price) => implied(price));
   if (raw.some((probability) => probability == null)) {
@@ -100,12 +109,12 @@ export function fairFromSides(selected: number | null, sides: number[]): FairPri
   }
   const fair = devig(raw as number[]);
   const index = posted.indexOf(selected);
-  const fairWinProb = fair && index >= 0 ? fair[index] ?? null : null;
+  const fairWinProb = fair && index >= 0 ? (fair[index] ?? null) : null;
   const probMethod: ProbMethod = posted.length === 2 ? 'devig-2way' : posted.length === 3 ? 'devig-3way' : 'unknown';
   return { rawImpliedProb, fairWinProb, probMethod };
 }
 
-export function stakePayout(decimal: number, stake: number) {
+function stakePayout(decimal: number, stake: number) {
   const total = Math.round(decimal * stake * 100) / 100;
   return { total, profit: Math.round((total - stake) * 100) / 100 };
 }
@@ -116,16 +125,24 @@ function product(values: number[]) {
 
 /** Combined price and fair hit chance for the legs that are included. */
 export function quoteSlip(legs: QuoteLeg[]): SlipQuote {
-  const active = legs.filter((leg) => leg.included && leg.american != null && (leg.fairWinProb != null || leg.rawImpliedProb != null));
-  const decimals = active.map((leg) => toDecimal(leg.american!)).filter((decimal): decimal is number => decimal != null);
+  const active = legs.filter(
+    (leg) => leg.included && leg.american != null && (leg.fairWinProb != null || leg.rawImpliedProb != null),
+  );
+  const decimals = active.flatMap((leg) => {
+    const decimal = leg.american == null ? null : toDecimal(leg.american);
+    return decimal == null ? [] : [decimal];
+  });
   const calculatedDecimal = decimals.length === active.length && active.length ? product(decimals) : null;
   const calculatedAmerican = calculatedDecimal == null ? null : decimalToAmerican(calculatedDecimal);
   const rawCombinedImpliedProb = calculatedDecimal == null ? null : 1 / calculatedDecimal;
-  const probs = active.map((leg) => leg.fairWinProb ?? leg.rawImpliedProb).filter((probability): probability is number => probability != null);
+  const probs = active
+    .map((leg) => leg.fairWinProb ?? leg.rawImpliedProb)
+    .filter((probability): probability is number => probability != null);
   const fairCombinedWinProb = probs.length === active.length && active.length ? product(probs) : null;
-  const hold = rawCombinedImpliedProb == null || fairCombinedWinProb == null
-    ? null
-    : Math.round((rawCombinedImpliedProb - fairCombinedWinProb) * 10000) / 10000;
+  const hold =
+    rawCombinedImpliedProb == null || fairCombinedWinProb == null
+      ? null
+      : Math.round((rawCombinedImpliedProb - fairCombinedWinProb) * 10000) / 10000;
   const payout = calculatedDecimal == null ? null : stakePayout(calculatedDecimal, 10);
   const hundred = calculatedDecimal == null ? null : stakePayout(calculatedDecimal, 100);
   const weakest = weakestLeg(active);
@@ -148,13 +165,15 @@ export function quoteSlip(legs: QuoteLeg[]): SlipQuote {
 
 function weakestLeg(legs: QuoteLeg[]) {
   if (!legs.length) return null;
-  return [...legs].sort((left, right) => {
-    const grade = (right.gradeRank ?? 0) - (left.gradeRank ?? 0);
-    if (grade) return grade;
-    const leftProb = left.fairWinProb ?? left.rawImpliedProb ?? 1;
-    const rightProb = right.fairWinProb ?? right.rawImpliedProb ?? 1;
-    return leftProb - rightProb;
-  })[0] ?? null;
+  return (
+    [...legs].sort((left, right) => {
+      const grade = (right.gradeRank ?? 0) - (left.gradeRank ?? 0);
+      if (grade) return grade;
+      const leftProb = left.fairWinProb ?? left.rawImpliedProb ?? 1;
+      const rightProb = right.fairWinProb ?? right.rawImpliedProb ?? 1;
+      return leftProb - rightProb;
+    })[0] ?? null
+  );
 }
 
 function dropOne(legs: QuoteLeg[], legId: string) {

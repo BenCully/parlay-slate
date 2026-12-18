@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { resolveDataPaths } from '../core/paths.js';
 import { closeReviewHandle, openReviewDb } from '../review/db.js';
-import { breakdown, calibration, logLoss, scoreLegs, wilsonInterval, type MetricLeg } from '../review/metrics.js';
+import { breakdown, calibration, logLoss, type MetricLeg, scoreLegs, wilsonInterval } from '../review/metrics.js';
 import { migrate } from '../review/migrations.js';
 
 test('Brier, log loss, ECE, and the Wilson interval match a 10-leg hand calculation', () => {
@@ -43,10 +43,38 @@ test('Brier, log loss, ECE, and the Wilson interval match a 10-leg hand calculat
 
 test('push and void stay out of the rate, and mixed prices keep their own profit', () => {
   const legs: MetricLeg[] = [
-    { result: 'win', action: 'take', american: 150, fairProb: 0.4, impliedProb: 0.4, modelProb: 0.4 },
-    { result: 'loss', action: 'take', american: -200, fairProb: 0.67, impliedProb: 0.67, modelProb: 0.67 },
-    { result: 'push', action: 'take', american: -110, fairProb: 0.5, impliedProb: 0.5, modelProb: 0.5 },
-    { result: 'void', action: 'take', american: -110, fairProb: 0.5, impliedProb: 0.5, modelProb: 0.5 },
+    {
+      result: 'win',
+      action: 'take',
+      american: 150,
+      fairProb: 0.4,
+      impliedProb: 0.4,
+      modelProb: 0.4,
+    },
+    {
+      result: 'loss',
+      action: 'take',
+      american: -200,
+      fairProb: 0.67,
+      impliedProb: 0.67,
+      modelProb: 0.67,
+    },
+    {
+      result: 'push',
+      action: 'take',
+      american: -110,
+      fairProb: 0.5,
+      impliedProb: 0.5,
+      modelProb: 0.5,
+    },
+    {
+      result: 'void',
+      action: 'take',
+      american: -110,
+      fairProb: 0.5,
+      impliedProb: 0.5,
+      modelProb: 0.5,
+    },
   ];
   const score = scoreLegs(legs);
   assert.equal(score.wins, 1);

@@ -3,6 +3,7 @@
 import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { SavedLeague, SavedSlate, SavedSport } from '../shared/saved-slate.js';
 
 export async function writeAtomic(path: string, body: string) {
   const temp = `${path}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
@@ -24,14 +25,22 @@ function savedAtOf(body: string) {
 export function archiveStamp(iso: string) {
   const parsed = Date.parse(iso);
   const source = Number.isFinite(parsed) ? new Date(parsed) : new Date();
-  return source.toISOString().replace(/\.\d{3}Z$/, 'Z').replace(/:/g, '');
+  return source
+    .toISOString()
+    .replace(/\.\d{3}Z$/, 'Z')
+    .replace(/:/g, '');
 }
 
 /**
  * Write snapshots/<label>-<model>.json.
  * When that file already exists and the new body differs, the old body is kept under snapshots/archive/.
  */
-export async function saveDecisionSnapshot(dir: string, label: string, model: string, saved: unknown): Promise<{ path: string; archived?: string }> {
+export async function saveDecisionSnapshot(
+  dir: string,
+  label: string,
+  model: string,
+  saved: unknown,
+): Promise<{ path: string; archived?: string }> {
   const fileName = `${label}-${model}.json`;
   const body = `${JSON.stringify(saved, null, 2)}\n`;
   await mkdir(dir, { recursive: true });
@@ -39,6 +48,62 @@ export async function saveDecisionSnapshot(dir: string, label: string, model: st
   const archived = await archivePrevious(dir, fileName, body);
   await writeAtomic(path, body);
   return archived ? { path, archived } : { path };
+}
+
+type OriginMark = { fromSavedAt?: string; fromRunId?: string };
+
+/** The origin a retained entry keeps: its own earlier mark when it already
+ *  carries one, otherwise the previous save's `savedAt`/`runId`. A retained
+ *  entry is never re-dated to the new run (R20). */
+function originOf(previous: SavedSlate, entry: OriginMark): OriginMark {
+  const runId = entry.fromRunId ?? previous.runId;
+  return {
+    fromSavedAt: entry.fromSavedAt ?? previous.savedAt,
+    ...(runId ? { fromRunId: runId } : {}),
+  };
+}
+
+/**
+ * Fold a scoped save into the previous save for the same day and model (R20).
+ * Sports and leagues this run built replace the old ones. Skipped sports and
+ * leagues are copied from `previous` with their origin marked. A full save
+ * (`scope` absent or `all`), or a previous save with no sports list, is
+ * returned unchanged, so a full run keeps the archive-and-replace behavior.
+ */
+export function mergeScopedSnapshot(previous: SavedSlate, next: SavedSlate): SavedSlate {
+  if (next.scope?.type !== 'leagues' || !previous.sports?.length) return next;
+  const wanted = new Set(next.scope.leagues.map((league) => `${league.sport}/${league.league}`));
+  const nextByLabel = new Map((next.sports ?? []).map((sport) => [sport.label, sport]));
+  const sports: SavedSport[] = [];
+  for (const prevSport of previous.sports) {
+    const nextSport = nextByLabel.get(prevSport.label);
+    if (!nextSport) {
+      sports.push({ ...prevSport, ...originOf(previous, prevSport) });
+      continue;
+    }
+    if (!prevSport.leagues?.length || !nextSport.leagues?.length) {
+      sports.push(nextSport);
+      continue;
+    }
+    const nextLeagues = new Map(nextSport.leagues.map((league) => [league.label, league]));
+    const leagues: SavedLeague[] = [];
+    for (const prevLeague of prevSport.leagues) {
+      const fresh = nextLeagues.get(prevLeague.label);
+      if (fresh) {
+        leagues.push(fresh);
+      } else if (!wanted.has(`${prevSport.label}/${prevLeague.label}`)) {
+        leagues.push({ ...prevLeague, ...originOf(previous, prevLeague) });
+      }
+    }
+    for (const fresh of nextSport.leagues) {
+      if (!prevSport.leagues.some((league) => league.label === fresh.label)) leagues.push(fresh);
+    }
+    sports.push(leagues.length ? { ...nextSport, leagues } : nextSport);
+  }
+  for (const sport of next.sports ?? []) {
+    if (!previous.sports.some((prev) => prev.label === sport.label)) sports.push(sport);
+  }
+  return { ...next, sports };
 }
 
 async function archivePrevious(dir: string, fileName: string, nextBody: string) {

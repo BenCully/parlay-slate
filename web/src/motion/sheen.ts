@@ -15,8 +15,8 @@ export function rimAngle(dx: number, dy: number) {
 /** Point on the element border in the direction of the pointer. */
 export function edgePoint(width: number, height: number, dx: number, dy: number) {
   if (dx === 0 && dy === 0) return { x: width / 2, y: 0 };
-  const tx = dx === 0 ? Number.POSITIVE_INFINITY : (width / 2) / Math.abs(dx);
-  const ty = dy === 0 ? Number.POSITIVE_INFINITY : (height / 2) / Math.abs(dy);
+  const tx = dx === 0 ? Number.POSITIVE_INFINITY : width / 2 / Math.abs(dx);
+  const ty = dy === 0 ? Number.POSITIVE_INFINITY : height / 2 / Math.abs(dy);
   const scale = Math.min(tx, ty);
   return { x: width / 2 + dx * scale, y: height / 2 + dy * scale };
 }
@@ -29,8 +29,6 @@ function paintGlass(target: EventTarget | null, clientX: number, clientY: number
       const dx = clientX - (rect.left + rect.width / 2);
       const dy = clientY - (rect.top + rect.height / 2);
       const edge = edgePoint(rect.width, rect.height, dx, dy);
-      node.style.setProperty('--px', `${clientX - rect.left}px`);
-      node.style.setProperty('--py', `${clientY - rect.top}px`);
       node.style.setProperty('--ex', `${edge.x}px`);
       node.style.setProperty('--ey', `${edge.y}px`);
       node.style.setProperty('--rim', `${rimAngle(dx, dy)}deg`);
@@ -48,11 +46,30 @@ export function bindSheen(doc: Document) {
     return sheenTravelAllowed(root.dataset, prefersReduced);
   };
 
+  // One paint per frame (UI-POLISH-PASS-PLAN M1): pointer events can arrive
+  // faster than the display refreshes, and every paint reads layout through
+  // getBoundingClientRect. The newest position wins; a paused/reduced toggle
+  // between event and frame still parks the rim.
+  let pending: { x: number; y: number; target: EventTarget | null } | null = null;
+  let frame = 0;
+  const flush = () => {
+    frame = 0;
+    const next = pending;
+    pending = null;
+    if (!next || !travelOn()) return;
+    paintGlass(next.target, next.x, next.y);
+  };
   const onMove = (event: PointerEvent) => {
     if (!travelOn()) return;
-    paintGlass(event.target, event.clientX, event.clientY);
+    pending = { x: event.clientX, y: event.clientY, target: event.target };
+    if (frame === 0 && view) frame = view.requestAnimationFrame(flush);
   };
 
   doc.addEventListener('pointermove', onMove, { passive: true });
-  return () => doc.removeEventListener('pointermove', onMove);
+  return () => {
+    if (frame && view) view.cancelAnimationFrame(frame);
+    frame = 0;
+    pending = null;
+    doc.removeEventListener('pointermove', onMove);
+  };
 }

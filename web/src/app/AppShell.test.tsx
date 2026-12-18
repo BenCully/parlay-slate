@@ -1,11 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CapabilitiesDto } from '../../../shared/contracts.js';
 import { MotionProvider } from '../motion/preferences';
-import { AppShell, pageTitle } from './AppShell';
+import { AppShell, isBootGated, pageTitle } from './AppShell';
 
 const api = vi.hoisted(() => ({
   bootstrap: vi.fn(),
@@ -38,6 +38,8 @@ const caps: CapabilitiesDto = {
   user: null,
   submissionTtlMs: 1000,
   clockSkewMs: 0,
+  riskDefault: 50,
+  riskMax: 100,
   curl: 'present',
   playwright: 'present',
   storage: 'ready',
@@ -52,7 +54,12 @@ function renderShell(path = '/') {
       </MemoryRouter>
     </QueryClientProvider>
   );
-  return render(<AppShell><p>Home</p></AppShell>, { wrapper });
+  return render(
+    <AppShell>
+      <p>Home</p>
+    </AppShell>,
+    { wrapper },
+  );
 }
 
 afterEach(() => {
@@ -90,7 +97,10 @@ describe('Page title', () => {
 
 describe('Busy banner', () => {
   it('names the sport the worker is on while the run page is elsewhere', async () => {
-    api.bootstrap.mockResolvedValue({ ...caps, activeRunId: 'run_abcdef0123456789abcdef0123456789' });
+    api.bootstrap.mockResolvedValue({
+      ...caps,
+      activeRunId: 'run_abcdef0123456789abcdef0123456789',
+    });
     renderShell('/compare');
     expect(await screen.findByRole('status')).toBeTruthy();
     expect(screen.getByText('Football · NFL')).toBeTruthy();
@@ -98,10 +108,45 @@ describe('Busy banner', () => {
   });
 
   it('stays off the run page so the page keeps its own event stream', async () => {
-    api.bootstrap.mockResolvedValue({ ...caps, activeRunId: 'run_abcdef0123456789abcdef0123456789' });
+    api.bootstrap.mockResolvedValue({
+      ...caps,
+      activeRunId: 'run_abcdef0123456789abcdef0123456789',
+    });
     renderShell('/runs/run_abcdef0123456789abcdef0123456789');
-    await waitFor(() => expect(runEvents.useRunEvents).toHaveBeenLastCalledWith('run_abcdef0123456789abcdef0123456789', false));
+    await waitFor(() =>
+      expect(runEvents.useRunEvents).toHaveBeenLastCalledWith('run_abcdef0123456789abcdef0123456789', false),
+    );
     expect(screen.queryByRole('status')).toBeNull();
+  });
+});
+
+describe('Disconnected banner suppression', () => {
+  it('classifies only the boot-gated routes', () => {
+    expect(isBootGated('/')).toBe(true);
+    expect(isBootGated('/settings')).toBe(true);
+    expect(isBootGated('/runs/new')).toBe(true);
+    expect(isBootGated('/runs/run_abcdef0123456789abcdef0123456789')).toBe(true);
+    expect(isBootGated('/runs')).toBe(false);
+    expect(isBootGated('/compare')).toBe(false);
+    expect(isBootGated('/analytics')).toBe(false);
+  });
+
+  it('keeps the banner on a non-gated route when bootstrap fails', async () => {
+    api.bootstrap.mockRejectedValue(new Error('down'));
+    renderShell('/compare');
+    expect(
+      await screen.findByText('The API is disconnected. Start it with npm run dev:web or npm run web.'),
+    ).toBeTruthy();
+  });
+
+  it('suppresses the banner on a boot-gated route when bootstrap fails', async () => {
+    api.bootstrap.mockRejectedValue(new Error('down'));
+    renderShell('/');
+    await act(async () => undefined);
+    await waitFor(() => expect(api.bootstrap).toHaveBeenCalled());
+    await act(async () => undefined);
+    expect(screen.queryByText('The API is disconnected. Start it with npm run dev:web or npm run web.')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
 
@@ -114,7 +159,17 @@ describe('Navigation groups', () => {
     expect(screen.getByText('Results')).toBeTruthy();
     expect(screen.getByText('Grade runs & lessons')).toBeTruthy();
     const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
-    expect(hrefs).toEqual(['#content', '/', '/parlay-intelligence', '/runs', '/compare', '/saved-odds', '/analytics', '/review', '/settings']);
+    expect(hrefs).toEqual([
+      '#content',
+      '/',
+      '/parlay-intelligence',
+      '/runs',
+      '/compare',
+      '/saved-odds',
+      '/analytics',
+      '/review',
+      '/settings',
+    ]);
   });
 
   it('says the review database is off when those actions are missing', async () => {

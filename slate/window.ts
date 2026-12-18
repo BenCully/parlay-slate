@@ -1,3 +1,4 @@
+import { assertNetworkAllowed } from '../core/network.js';
 import { linkedTimeout, rethrowIfStopped } from '../core/progress.js';
 
 // Eastern slate windows. A sport picks the scoreboard and how far past the last kickoff to look.
@@ -10,6 +11,7 @@ export function oddsStamp(iso: string) {
 
 export function addDays(day: string, days: number) {
   const [year, month, date] = day.split('-').map(Number);
+  if (year === undefined || month === undefined || date === undefined) return day;
   const next = new Date(Date.UTC(year, month - 1, date + days));
   return next.toISOString().slice(0, 10);
 }
@@ -46,6 +48,7 @@ export function todayEastern() {
 export function isCalendarDay(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const [year, month, date] = value.split('-').map(Number);
+  if (year === undefined || month === undefined || date === undefined) return false;
   if (month < 1 || month > 12 || date < 1) return false;
   const round = new Date(Date.UTC(year, month - 1, date));
   if (Number.isNaN(round.getTime())) return false;
@@ -66,7 +69,15 @@ function startOfEasternDay(day: string) {
   });
   const wallTime = (ms: number) => {
     const parts = Object.fromEntries(fmt.formatToParts(new Date(ms)).map((part) => [part.type, part.value]));
-    return Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute, +parts.second);
+    const num = (value: string | undefined) => (value === undefined ? NaN : Number(value));
+    return Date.UTC(
+      num(parts.year),
+      num(parts.month) - 1,
+      num(parts.day),
+      num(parts.hour),
+      num(parts.minute),
+      num(parts.second),
+    );
   };
   let guess = utcMidnight;
   for (let i = 0; i < 3; i++) guess -= wallTime(guess) - utcMidnight;
@@ -130,15 +141,21 @@ function scoreboardLabel(url: string) {
 
 /** A failed scoreboard returns no events. Callers already fall back to one Eastern day. */
 export async function scoreboardEvents(url: string, failure: (status: number) => string) {
-  const empty = { board: {} as { events?: { date?: string }[]; week?: { number?: number } }, stamps: [] as number[] };
+  const empty = {
+    board: {} as { events?: { date?: string }[]; week?: { number?: number } },
+    stamps: [] as number[],
+  };
   let res: Response;
   try {
+    assertNetworkAllowed('espn');
     res = await fetch(url, { signal: linkedTimeout(10_000) });
   } catch (error) {
     rethrowIfStopped(error);
     const name = error instanceof Error ? error.name : '';
     const timedOut = name === 'TimeoutError' || name === 'AbortError';
-    console.error(timedOut ? `ESPN ${scoreboardLabel(url)} timed out.` : `ESPN ${scoreboardLabel(url)} did not answer.`);
+    console.error(
+      timedOut ? `ESPN ${scoreboardLabel(url)} timed out.` : `ESPN ${scoreboardLabel(url)} did not answer.`,
+    );
     return empty;
   }
   if (!res.ok) {
@@ -147,7 +164,7 @@ export async function scoreboardEvents(url: string, failure: (status: number) =>
   }
   let board: { events?: { date?: string }[]; week?: { number?: number } };
   try {
-    board = await res.json() as { events?: { date?: string }[]; week?: { number?: number } };
+    board = (await res.json()) as { events?: { date?: string }[]; week?: { number?: number } };
   } catch {
     console.error(`ESPN ${scoreboardLabel(url)} returned an unreadable body.`);
     return empty;

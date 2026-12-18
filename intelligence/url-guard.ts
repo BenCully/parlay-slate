@@ -1,10 +1,12 @@
 // User-supplied share links are fetched on the local server. Every hop stays on an allowlisted book host.
-import { lookup } from 'node:dns/promises';
+
+import type { LookupAddress } from 'node:dns';
+import dnsPromises from 'node:dns/promises';
 import https from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
-import type { LookupAddress } from 'node:dns';
+import { assertNetworkAllowed } from '../core/network.js';
+import { extractShareTarget, type SlipBook, stripTracking } from '../shared/share-link.js';
 import { fetchHostBook } from './resolvers/hosts.js';
-import { extractShareTarget, stripTracking, type SlipBook } from '../shared/share-link.js';
 
 const MAX_BYTES = 2 * 1024 * 1024;
 const MAX_HOPS = 5;
@@ -19,16 +21,23 @@ export class ShareUrlError extends Error {
 }
 
 /** Shown when a paste is not an allowlisted book. BetMGM has no share.betmgm.com host. */
-export const SHARE_LINK_HINT = 'Paste a DraftKings, Hard Rock Bet, BetMGM, or FanDuel link. BetMGM links use a state host such as https://www.il.betmgm.com/en/sports?options=...';
+const SHARE_LINK_HINT =
+  'Paste a DraftKings, Hard Rock Bet, BetMGM, or FanDuel link. BetMGM links use a state host such as https://www.il.betmgm.com/en/sports?options=...';
 
 export type LookupFn = (hostname: string) => Promise<string[]>;
 
 export function publicLookup(hostname: string): Promise<string[]> {
-  return lookup(hostname, { all: true, verbatim: true }).then((rows) => rows.map((row) => row.address));
+  return dnsPromises.lookup(hostname, { all: true, verbatim: true }).then((rows) => rows.map((row) => row.address));
 }
 
 function normalizeIp(address: string) {
-  return address.trim().toLowerCase().replace(/^\[|\]$/g, '').split('%')[0] ?? '';
+  return (
+    address
+      .trim()
+      .toLowerCase()
+      .replace(/^\[|\]$/g, '')
+      .split('%')[0] ?? ''
+  );
 }
 
 /** Eight hextets. A dotted tail (`::ffff:8.8.8.8` or `64:ff9b::8.8.8.8`) is expanded first. */
@@ -37,10 +46,15 @@ function parseIpv6(address: string): number[] | null {
   if (!body.includes(':')) return null;
   if (body.includes('.')) {
     const colon = body.lastIndexOf(':');
-    const dotted = body.slice(colon + 1).split('.').map(Number);
+    const dotted = body
+      .slice(colon + 1)
+      .split('.')
+      .map(Number);
     if (dotted.length !== 4 || dotted.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return null;
-    const hi = ((dotted[0] << 8) | dotted[1]).toString(16);
-    const lo = ((dotted[2] << 8) | dotted[3]).toString(16);
+    const [d0, d1, d2, d3] = dotted;
+    if (d0 === undefined || d1 === undefined || d2 === undefined || d3 === undefined) return null;
+    const hi = ((d0 << 8) | d1).toString(16);
+    const lo = ((d2 << 8) | d3).toString(16);
     body = `${body.slice(0, colon + 1)}${hi}:${lo}`;
   }
   const halves = body.split('::');
@@ -67,7 +81,15 @@ function ipv4FromHextets(hi: number, lo: number) {
 
 /** `::ffff:0:0/96`, including the hex form Node stores for `[::ffff:8.8.8.8]`. */
 function mappedIpv4(groups: number[]) {
-  if (groups[0] !== 0 || groups[1] !== 0 || groups[2] !== 0 || groups[3] !== 0 || groups[4] !== 0 || groups[5] !== 0xffff) return null;
+  if (
+    groups[0] !== 0 ||
+    groups[1] !== 0 ||
+    groups[2] !== 0 ||
+    groups[3] !== 0 ||
+    groups[4] !== 0 ||
+    groups[5] !== 0xffff
+  )
+    return null;
   return ipv4FromHextets(groups[6] ?? 0, groups[7] ?? 0);
 }
 
@@ -78,7 +100,14 @@ function isNat64(groups: number[]) {
 function isPrivateV4(value: string) {
   const parts = value.split('.').map(Number);
   const [a, b, c] = parts;
-  if (a == null || b == null || c == null || parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return true;
+  if (
+    a == null ||
+    b == null ||
+    c == null ||
+    parts.length !== 4 ||
+    parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)
+  )
+    return true;
   if (a === 10 || a === 127 || a === 0) return true;
   if (a === 100 && b >= 64 && b <= 127) return true;
   if (a === 169 && b === 254) return true;
@@ -92,7 +121,8 @@ function isPrivateV4(value: string) {
 
 function isPrivateV6(groups: number[]) {
   const first = groups[0] ?? 0;
-  if (groups.every((part) => part === 0) || (groups[7] === 1 && groups.slice(0, 7).every((part) => part === 0))) return true;
+  if (groups.every((part) => part === 0) || (groups[7] === 1 && groups.slice(0, 7).every((part) => part === 0)))
+    return true;
   const mapped = mappedIpv4(groups);
   if (mapped) return isPrivateV4(mapped);
   if (isNat64(groups)) return true;
@@ -108,7 +138,13 @@ function isPrivateV6(groups: number[]) {
 function isRealPrivateV4(value: string) {
   const parts = value.split('.').map(Number);
   const [a, b] = parts;
-  if (a == null || b == null || parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return false;
+  if (
+    a == null ||
+    b == null ||
+    parts.length !== 4 ||
+    parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)
+  )
+    return false;
   if (a === 10 || a === 127) return true;
   if (a === 100 && b >= 64 && b <= 127) return true;
   if (a === 169 && b === 254) return true;
@@ -195,9 +231,14 @@ export type GuardedRequest = {
 };
 
 function pinnedLookup(addresses: string[]) {
-  return (_hostname: string, options: { all?: boolean; family?: number | string }, callback: (err: NodeJS.ErrnoException | null, address: string | LookupAddress[], family?: number) => void) => {
+  return (
+    _hostname: string,
+    options: { all?: boolean; family?: number | string },
+    callback: (err: NodeJS.ErrnoException | null, address: string | LookupAddress[], family?: number) => void,
+  ) => {
     const familyOf = (address: string) => isIP(address);
-    const asked = options.family === 6 || options.family === 'IPv6' ? 6 : options.family === 4 || options.family === 'IPv4' ? 4 : 0;
+    const asked =
+      options.family === 6 || options.family === 'IPv6' ? 6 : options.family === 4 || options.family === 'IPv4' ? 4 : 0;
     const wanted = asked === 0 ? addresses : addresses.filter((address) => familyOf(address) === asked);
     const first = wanted[0];
     if (!first) {
@@ -205,7 +246,10 @@ function pinnedLookup(addresses: string[]) {
       return;
     }
     if (options.all) {
-      callback(null, wanted.map((address) => ({ address, family: familyOf(address) })));
+      callback(
+        null,
+        wanted.map((address) => ({ address, family: familyOf(address) })),
+      );
       return;
     }
     callback(null, first, familyOf(first));
@@ -227,54 +271,57 @@ function pinnedRequest(url: URL, addresses: string[], init: GuardedRequest, time
       resolve(value);
     };
     const headers = { ...(init.headers ?? {}), host: url.host };
-    const req = https.request({
-      protocol: 'https:',
-      hostname: url.hostname,
-      servername: url.hostname,
-      port: 443,
-      method: init.method ?? 'GET',
-      path: `${url.pathname}${url.search}`,
-      headers,
-      lookup: pinnedLookup(addresses) as LookupFunction,
-      timeout: timeoutMs,
-    }, (res) => {
-      const remote = res.socket?.remoteAddress ?? '';
-      if (!remote || isPrivateAddress(remote)) {
-        res.resume();
-        req.destroy();
-        fail(new ShareUrlError('That share host is not a public sportsbook address.'));
-        return;
-      }
-      const length = Number(res.headers['content-length'] ?? 0);
-      if (length > MAX_BYTES) {
-        res.resume();
-        req.destroy();
-        fail(new ShareUrlError('The sportsbook response was too large.'));
-        return;
-      }
-      const chunks: Buffer[] = [];
-      let total = 0;
-      res.on('data', (chunk: Buffer) => {
-        total += chunk.length;
-        if (total > MAX_BYTES) {
-          res.destroy();
+    const req = https.request(
+      {
+        protocol: 'https:',
+        hostname: url.hostname,
+        servername: url.hostname,
+        port: 443,
+        method: init.method ?? 'GET',
+        path: `${url.pathname}${url.search}`,
+        headers,
+        lookup: pinnedLookup(addresses) as LookupFunction,
+        timeout: timeoutMs,
+      },
+      (res) => {
+        const remote = res.socket?.remoteAddress ?? '';
+        if (!remote || isPrivateAddress(remote)) {
+          res.resume();
+          req.destroy();
+          fail(new ShareUrlError('That share host is not a public sportsbook address.'));
+          return;
+        }
+        const length = Number(res.headers['content-length'] ?? 0);
+        if (length > MAX_BYTES) {
+          res.resume();
           req.destroy();
           fail(new ShareUrlError('The sportsbook response was too large.'));
           return;
         }
-        chunks.push(chunk);
-      });
-      res.on('error', () => fail(new ShareUrlError('That share host did not answer.')));
-      res.on('end', () => {
-        const location = typeof res.headers.location === 'string' ? res.headers.location : null;
-        succeed({
-          status: res.statusCode ?? 0,
-          location,
-          type: typeof res.headers['content-type'] === 'string' ? res.headers['content-type'] : '',
-          buffer: Buffer.concat(chunks),
+        const chunks: Buffer[] = [];
+        let total = 0;
+        res.on('data', (chunk: Buffer) => {
+          total += chunk.length;
+          if (total > MAX_BYTES) {
+            res.destroy();
+            req.destroy();
+            fail(new ShareUrlError('The sportsbook response was too large.'));
+            return;
+          }
+          chunks.push(chunk);
         });
-      });
-    });
+        res.on('error', () => fail(new ShareUrlError('That share host did not answer.')));
+        res.on('end', () => {
+          const location = typeof res.headers.location === 'string' ? res.headers.location : null;
+          succeed({
+            status: res.statusCode ?? 0,
+            location,
+            type: typeof res.headers['content-type'] === 'string' ? res.headers['content-type'] : '',
+            buffer: Buffer.concat(chunks),
+          });
+        });
+      },
+    );
     req.on('timeout', () => {
       req.destroy();
       fail(new ShareUrlError('That share host did not answer.'));
@@ -292,6 +339,10 @@ export async function guardedRequest(
   resolve: LookupFn = publicLookup,
   timeoutMs = 15_000,
 ): Promise<GuardedResponse> {
+  // https.request bypasses the fetch gate, so the production lookup path
+  // gates here. An injected lookup is the test seam (loopback servers),
+  // the same philosophy as a stubbed fetch in core/network.ts.
+  if (resolve === publicLookup) assertNetworkAllowed('odds');
   if (inFlight >= MAX_IN_FLIGHT) throw new ShareUrlError('Too many share reads are already running.');
   inFlight += 1;
   try {
@@ -307,14 +358,23 @@ export async function guardedRequest(
         body = text.slice(0, 500);
       }
     }
-    return { url: stripTracking(url.toString()).toString(), status: response.status, location: response.location, body };
+    return {
+      url: stripTracking(url.toString()).toString(),
+      status: response.status,
+      location: response.location,
+      body,
+    };
   } finally {
     inFlight -= 1;
   }
 }
 
 /** Follow Location headers on allowlisted hosts. hardrock:// is returned and not requested. */
-export async function unwrapShare(start: string, request: typeof guardedRequest = guardedRequest, resolve: LookupFn = publicLookup) {
+export async function unwrapShare(
+  start: string,
+  request: typeof guardedRequest = guardedRequest,
+  resolve: LookupFn = publicLookup,
+) {
   let current = start;
   const seen = new Set<string>();
   for (let hop = 0; hop < MAX_HOPS; hop += 1) {
@@ -326,7 +386,13 @@ export async function unwrapShare(start: string, request: typeof guardedRequest 
     const response = await request(clean, {}, resolve);
     if (response.status >= 300 && response.status < 400 && response.location) {
       const next = new URL(response.location, clean);
-      if (next.protocol === 'hardrock:') return { url: next.toString(), status: response.status, location: next.toString(), body: null };
+      if (next.protocol === 'hardrock:')
+        return {
+          url: next.toString(),
+          status: response.status,
+          location: next.toString(),
+          body: null,
+        };
       assertShareUrl(next.toString());
       await assertPublicHost(next.hostname, resolve);
       current = next.toString();
@@ -337,7 +403,11 @@ export async function unwrapShare(start: string, request: typeof guardedRequest 
   throw new ShareUrlError('That share link redirected too many times.');
 }
 
-export function targetFromPaste(text: string): { href: string; book: SlipBook; deepLink: string | null } {
+export function targetFromPaste(text: string): {
+  href: string;
+  book: SlipBook;
+  deepLink: string | null;
+} {
   const target = extractShareTarget(text);
   if (!target) throw new ShareUrlError(SHARE_LINK_HINT);
   if (target.href.toLowerCase().startsWith('hardrock://')) {

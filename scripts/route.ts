@@ -2,6 +2,10 @@ const TUI_FLAGS = new Set(['--no-splash', '--tui', '--slate']);
 
 const MODEL_ARG = /^(?:--)?model=/;
 const ODDS_ARG = /^(?:--)?odds=/;
+const RISK_ARG = /^(?:--)?risk=/;
+const SPORTS_ARG = /^(?:--)?sports=/;
+const PROPS_ARG = /^(?:--)?props=/;
+const DECISIONS_ARG = /^(?:--)?decisions=/;
 const DAY_ARG = /^\d{4}-\d{2}-\d{2}$/;
 
 /** A user-supplied slate argument. A defaulted model is not one of these. */
@@ -9,12 +13,14 @@ export function isSlateArg(arg: string) {
   if (arg === '--fresh') return true;
   if (MODEL_ARG.test(arg)) return true;
   if (ODDS_ARG.test(arg)) return true;
+  if (RISK_ARG.test(arg)) return true;
+  if (SPORTS_ARG.test(arg)) return true;
+  if (PROPS_ARG.test(arg)) return true;
+  if (DECISIONS_ARG.test(arg)) return true;
   return DAY_ARG.test(arg);
 }
 
-export type StartRoute =
-  | { mode: 'tui'; splash: boolean; prefill: string[] }
-  | { mode: 'slate'; args: string[] };
+export type StartRoute = { mode: 'tui'; splash: boolean; prefill: string[] } | { mode: 'slate'; args: string[] };
 
 /**
  * Bare arguments open the launcher. Slate arguments bypass it.

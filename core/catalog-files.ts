@@ -1,16 +1,27 @@
 import { createHash } from 'node:crypto';
+import type { Stats } from 'node:fs';
 import { lstat, readdir, readFile, realpath } from 'node:fs/promises';
 import { join, relative, resolve, sep } from 'node:path';
 import type { SavedSlate } from '../shared/saved-slate.js';
 
 const MAX_BYTES = 20 * 1024 * 1024;
 
-export async function contained(root: string, relativePath: string) {
-  const rootReal = await realpath(root);
+const realRootCache = new Map<string, string>();
+
+async function realRoot(root: string) {
+  const cached = realRootCache.get(root);
+  if (cached != null) return cached;
+  const resolved = await realpath(root);
+  realRootCache.set(root, resolved);
+  return resolved;
+}
+
+async function contained(root: string, relativePath: string) {
+  const rootReal = await realRoot(root);
   const abs = resolve(rootReal, relativePath);
   const rel = relative(rootReal, abs);
   if (rel.startsWith('..') || rel.startsWith(sep) || rel.includes(`..${sep}`)) return null;
-  let info;
+  let info: Stats;
   try {
     info = await lstat(abs);
   } catch {
@@ -46,7 +57,10 @@ export function runIdOf(slate: SavedSlate, relativePath: string, content: string
   return fileId(relativePath, content);
 }
 
-export function betterEntry(candidate: { invalid?: boolean; savedAt: string | null }, current: { invalid?: boolean; savedAt: string | null }) {
+export function betterEntry(
+  candidate: { invalid?: boolean; savedAt: string | null },
+  current: { invalid?: boolean; savedAt: string | null },
+) {
   if (Boolean(candidate.invalid) !== Boolean(current.invalid)) return !candidate.invalid;
   return (candidate.savedAt ?? '') > (current.savedAt ?? '');
 }
@@ -55,8 +69,8 @@ export function betterEntry(candidate: { invalid?: boolean; savedAt: string | nu
 export async function listSlateFiles(root: string, history: string, snapshots: string) {
   const files = [
     'runs/last-run.json',
-    ...await jsonFiles(root, history, true).then((rows) => rows.filter((row) => row.endsWith('/slate.json'))),
-    ...await jsonFiles(root, snapshots, true),
+    ...(await jsonFiles(root, history, true).then((rows) => rows.filter((row) => row.endsWith('/slate.json')))),
+    ...(await jsonFiles(root, snapshots, true)),
   ];
   return files;
 }
@@ -72,7 +86,7 @@ async function jsonFiles(root: string, dir: string, nested = false) {
   for (const name of names) {
     if (name.startsWith('.')) continue;
     const abs = join(dir, name);
-    let info;
+    let info: Stats;
     try {
       info = await lstat(abs);
     } catch {
@@ -80,7 +94,7 @@ async function jsonFiles(root: string, dir: string, nested = false) {
     }
     if (info.isSymbolicLink()) continue;
     if (info.isDirectory() && nested) {
-      found.push(...await jsonFiles(root, abs, false));
+      found.push(...(await jsonFiles(root, abs, false)));
       continue;
     }
     if (info.isFile() && name.endsWith('.json')) found.push(relative(root, abs));

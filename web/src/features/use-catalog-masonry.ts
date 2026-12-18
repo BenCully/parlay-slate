@@ -8,12 +8,39 @@ export function masonrySpan(height: number, row: number, gap: number) {
 }
 
 /**
+ * Coalesces rapid calls into one pass per animation frame (UI-POLISH-PASS-PLAN
+ * M2): a ResizeObserver on every card fires a storm of callbacks, and each
+ * `place()` pass reads every card's rect. Without this the pass cost is
+ * O(cards^2) per frame; with it, one pass per frame.
+ */
+export function frameCoalescer(place: () => void) {
+  let frame = 0;
+  const schedule = () => {
+    if (frame) return;
+    if (typeof requestAnimationFrame !== 'function') {
+      place();
+      return;
+    }
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      place();
+    });
+  };
+  const cancel = () => {
+    if (frame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
+    frame = 0;
+  };
+  return { schedule, cancel };
+}
+
+/**
  * Packs the catalog into a masonry grid. Browsers with `display: grid-lanes`
  * already pack, so this leaves those cards alone. The row size is the catalog's
  * `grid-auto-rows`.
  */
 export function useCatalogMasonry(itemCount: number) {
   const ref = useRef<HTMLDivElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: itemCount re-attaches the observer when catalog children are replaced
   useLayoutEffect(() => {
     const root = ref.current;
     if (!root || typeof ResizeObserver === 'undefined') return undefined;
@@ -37,10 +64,14 @@ export function useCatalogMasonry(itemCount: number) {
       }
     };
     place();
-    const observer = new ResizeObserver(place);
+    const coalescer = frameCoalescer(place);
+    const observer = new ResizeObserver(() => coalescer.schedule());
     observer.observe(root);
     for (const child of root.children) observer.observe(child);
-    return () => observer.disconnect();
+    return () => {
+      coalescer.cancel();
+      observer.disconnect();
+    };
   }, [itemCount]);
   return ref;
 }

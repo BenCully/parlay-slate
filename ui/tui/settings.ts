@@ -4,12 +4,14 @@ import { fileURLToPath } from 'node:url';
 import { normalizeModelName } from '../../decisions/judge.js';
 import { oddsSource } from '../../odds/cache.js';
 import { isCalendarDay } from '../../slate/window.js';
+import { normalizeLeagueIds } from '../../sports/index.js';
 
-export const ODDS_SOURCES = ['books', 'fanduel', 'draftkings', 'betmgm', 'caesars', 'the-odds-api'] as const;
+const ODDS_SOURCES = ['books', 'fanduel', 'draftkings', 'betmgm', 'caesars', 'the-odds-api'] as const;
 
 export type OddsSourceId = (typeof ODDS_SOURCES)[number];
 
-export type TuiAction = 'start' | 'replay' | 'view-last' | 'view-snapshot' | 'compare' | 'list-odds' | 'clear-snapshots';
+export type TuiAction =
+  'start' | 'replay' | 'view-last' | 'view-snapshot' | 'compare' | 'list-odds' | 'clear-snapshots';
 
 export type TuiSettings = {
   version: 1;
@@ -22,12 +24,24 @@ export type TuiSettings = {
   oddsDay?: string;
   snapshot?: string;
   compareDay?: string;
+  /** Canonical league ids selected on the Sports row (R20). Absent means every league. */
+  sports?: string[];
+  /** Whether Props run. Absent means Props on. A risk choice is never stored here. */
+  props?: boolean;
 };
 
-const ACTIONS = new Set<TuiAction>(['start', 'replay', 'view-last', 'view-snapshot', 'compare', 'list-odds', 'clear-snapshots']);
+const ACTIONS = new Set<TuiAction>([
+  'start',
+  'replay',
+  'view-last',
+  'view-snapshot',
+  'compare',
+  'list-odds',
+  'clear-snapshots',
+]);
 const WARN = 'Could not read runs/tui-settings.json, using defaults.';
 
-export function defaultSettingsPath() {
+function defaultSettingsPath() {
   return fileURLToPath(new URL('../../runs/tui-settings.json', import.meta.url));
 }
 
@@ -49,16 +63,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
-export function safeSnapshot(value: string) {
+function safeSnapshot(value: string) {
   return value.trim() !== '' && !value.includes('/') && !value.includes('\\') && !value.includes('..');
 }
 
 /** Known v1 fields. Unknown keys are ignored. A version above 1 still reads these fields. */
 export function parseSettings(value: unknown, fallbackSource: OddsSourceId): TuiSettings {
   const raw = isRecord(value) ? value : {};
-  const action = typeof raw.action === 'string' && ACTIONS.has(raw.action as TuiAction) ? raw.action as TuiAction : 'start';
+  const action =
+    typeof raw.action === 'string' && ACTIONS.has(raw.action as TuiAction) ? (raw.action as TuiAction) : 'start';
   const dateMode = raw.dateMode === 'day' ? 'day' : 'current';
-  const model = typeof raw.model === 'string' ? normalizeModelName(raw.model) ?? 'jev' : 'jev';
+  const model = typeof raw.model === 'string' ? (normalizeModelName(raw.model) ?? 'jev') : 'jev';
   const source = typeof raw.oddsSource === 'string' && isOddsSource(raw.oddsSource) ? raw.oddsSource : fallbackSource;
   const settings: TuiSettings = {
     version: 1,
@@ -67,6 +82,11 @@ export function parseSettings(value: unknown, fallbackSource: OddsSourceId): Tui
     model,
     oddsSource: source,
     fresh: raw.fresh === true,
+    // Same validation the CLI uses; a saved bad id falls back to every league.
+    sports: normalizeLeagueIds(
+      Array.isArray(raw.sports) ? raw.sports.filter((id) => typeof id === 'string') : undefined,
+    ),
+    props: raw.props !== false,
   };
   if (typeof raw.day === 'string' && isCalendarDay(raw.day)) settings.day = raw.day;
   if (typeof raw.oddsDay === 'string' && isCalendarDay(raw.oddsDay)) settings.oddsDay = raw.oddsDay;
@@ -84,13 +104,17 @@ function stored(settings: TuiSettings) {
     model: settings.model,
     oddsSource: settings.oddsSource,
     fresh: settings.fresh,
+    sports: normalizeLeagueIds(settings.sports),
+    props: settings.props ?? true,
     ...(settings.oddsDay ? { oddsDay: settings.oddsDay } : {}),
     ...(settings.snapshot ? { snapshot: settings.snapshot } : {}),
     ...(settings.compareDay ? { compareDay: settings.compareDay } : {}),
   };
 }
 
-export async function loadTuiSettings(file = defaultSettingsPath()): Promise<{ settings: TuiSettings; warning?: string }> {
+export async function loadTuiSettings(
+  file = defaultSettingsPath(),
+): Promise<{ settings: TuiSettings; warning?: string }> {
   const fallback = defaultOddsSource();
   try {
     const text = await readFile(file, 'utf8');

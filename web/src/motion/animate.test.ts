@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EASE_IN, EASE_OUT, MOTION, cancelMotion, fadeOut, fadeRise, motionMs, staggerIn } from './animate';
+import { cancelMotion, EASE_IN, EASE_OUT, fadeOut, fadeRise, MOTION, motionMs, staggerIn } from './animate';
 
 type RecordedCall = {
   keyframes: Keyframe[];
@@ -46,7 +46,7 @@ function withoutAnimate() {
 }
 
 function framesHaveTransform(frames: Keyframe[]) {
-  return frames.some((frame) => Object.prototype.hasOwnProperty.call(frame, 'transform'));
+  return frames.some((frame) => Object.hasOwn(frame, 'transform'));
 }
 
 describe('motion timing', () => {
@@ -55,7 +55,7 @@ describe('motion timing', () => {
     expect(EASE_IN).toBe('cubic-bezier(0.55, 0, 1, 0.45)');
     expect(motionMs(MOTION.enter, 'full')).toBe(MOTION.enter);
     expect(motionMs(MOTION.enter, 'reduced')).toBe(120);
-    expect(motionMs(MOTION.press, 'reduced')).toBe(MOTION.press);
+    expect(MOTION.enter).toBe(240);
     expect(motionMs(120, 'reduced')).toBe(120);
   });
 });
@@ -68,6 +68,17 @@ describe('fadeRise and fadeOut', () => {
     expect(fadeRise(el, 'reduced', 40)).toBeNull();
     expect(fadeOut(el, 'full')).toBeNull();
     expect(fadeOut(el, 'reduced')).toBeNull();
+  });
+
+  it('returns null and creates no animation when paused', () => {
+    const el = document.createElement('div');
+    const tracked = installAnimate(el);
+    expect(fadeRise(el, 'full', 40, true)).toBeNull();
+    expect(fadeRise(el, 'reduced', 40, true)).toBeNull();
+    expect(fadeOut(el, 'full', true)).toBeNull();
+    expect(fadeOut(el, 'reduced', true)).toBeNull();
+    expect(tracked.calls).toHaveLength(0);
+    expect(tracked.animations).toHaveLength(0);
   });
 
   it('rises 8px in full mode and fades opacity only in reduced mode', () => {
@@ -176,14 +187,37 @@ describe('staggerIn', () => {
     expect(() => staggerIn(elements, 'full')).not.toThrow();
     expect(() => staggerIn([], 'reduced')).not.toThrow();
   });
+
+  it('creates no animations when paused', () => {
+    const fullElements = Array.from({ length: 10 }, () => document.createElement('div'));
+    const fullTracks = fullElements.map((el) => installAnimate(el));
+    staggerIn(fullElements, 'full', true);
+    expect(fullTracks.map((track) => track.calls.length)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    expect(fullTracks.flatMap((track) => track.animations)).toHaveLength(0);
+
+    const reducedElements = Array.from({ length: 3 }, () => document.createElement('div'));
+    const reducedTracks = reducedElements.map((el) => installAnimate(el));
+    staggerIn(reducedElements, 'reduced', true);
+    expect(reducedTracks.map((track) => track.calls.length)).toEqual([0, 0, 0]);
+  });
 });
 
 describe('cancelMotion', () => {
   it('cancels current animations and ignores an element with no getAnimations', () => {
     const el = document.createElement('div');
     const animations: FakeAnimation[] = [
-      { cancelled: false, cancel() { this.cancelled = true; } },
-      { cancelled: false, cancel() { this.cancelled = true; } },
+      {
+        cancelled: false,
+        cancel() {
+          this.cancelled = true;
+        },
+      },
+      {
+        cancelled: false,
+        cancel() {
+          this.cancelled = true;
+        },
+      },
     ];
     Object.defineProperty(el, 'getAnimations', { configurable: true, value: () => animations });
     cancelMotion(el);

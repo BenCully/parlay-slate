@@ -1,12 +1,86 @@
+import { useSyncExternalStore } from 'react';
 import { aliasTarget, canonName, clubKey, matchKey } from '../../../../shared/names.js';
-import catalogJson from './crest-catalog.json';
 
 export type TeamMark = { espnId: string; abbr: string; logo: string | null };
 
-type Entry = [string, string, string];
-type Catalog = Record<string, Record<string, Entry>>;
+type Entry = [string, string];
+type LeagueTable = Record<string, Entry>;
+type LeagueModule = { default: LeagueTable };
 
-const CATALOG = catalogJson as unknown as Catalog;
+const LEAGUE_SLUGS: Record<string, string> = {
+  NFL: 'nfl',
+  NCAA: 'ncaa',
+  'Premier League': 'premier-league',
+  'Champions League': 'champions-league',
+  'La Liga': 'la-liga',
+  'Serie A': 'serie-a',
+  Bundesliga: 'bundesliga',
+  'Ligue 1': 'ligue-1',
+  MLS: 'mls',
+  NHL: 'nhl',
+  NBA: 'nba',
+  MLB: 'mlb',
+};
+
+const GLOB_LOADERS = import.meta.glob<LeagueModule>('./crest-leagues/*.json');
+
+const LEAGUE_LOADERS: Record<string, () => Promise<LeagueModule>> = {};
+for (const [league, slug] of Object.entries(LEAGUE_SLUGS)) {
+  const loader = GLOB_LOADERS[`./crest-leagues/${slug}.json`];
+  if (loader) LEAGUE_LOADERS[league] = loader;
+}
+
+const tables = new Map<string, LeagueTable>();
+const inflight = new Map<string, Promise<void>>();
+let version = 0;
+// League-less lookup is only meaningful once every league has loaded;
+// answering from a partially loaded set can pick the wrong league's crest.
+let allLoaded = false;
+const listeners = new Set<() => void>();
+
+function subscribe(onStoreChange: () => void) {
+  listeners.add(onStoreChange);
+  return () => {
+    listeners.delete(onStoreChange);
+  };
+}
+
+function getVersion() {
+  return version;
+}
+
+export function useCrestVersion(): number {
+  return useSyncExternalStore(subscribe, getVersion, getVersion);
+}
+
+export function loadLeague(league: string): Promise<void> {
+  const loader = LEAGUE_LOADERS[league];
+  if (!loader) return Promise.resolve();
+  if (tables.has(league)) return Promise.resolve();
+  const pending = inflight.get(league);
+  if (pending) return pending;
+  const promise = (async () => {
+    try {
+      const mod = await loader();
+      tables.set(league, mod.default);
+      version += 1;
+      for (const listener of [...listeners]) listener();
+    } catch {
+      // Leave the league unloaded so the initials fallback shows; clearing
+      // the in-flight entry in `finally` lets a later effect retry.
+    } finally {
+      inflight.delete(league);
+    }
+  })();
+  inflight.set(league, promise);
+  return promise;
+}
+
+export function loadAllLeagues(): Promise<void> {
+  return Promise.all(Object.keys(LEAGUE_LOADERS).map((league) => loadLeague(league))).then(() => {
+    if (Object.keys(LEAGUE_LOADERS).every((league) => tables.has(league))) allLoaded = true;
+  });
+}
 
 const CLUB = new Set(['Premier League', 'Champions League', 'La Liga', 'Serie A', 'Bundesliga', 'Ligue 1', 'MLS']);
 
@@ -32,22 +106,32 @@ function idLogo(sport: string, id: string) {
   return `https://a.espncdn.com/i/teamlogos/${sport}/500/${id}.png`;
 }
 
-export function safeLogo(href: string | null | undefined) {
-  if (!href || !href.startsWith('https://a.espncdn.com/i/teamlogos/')) return null;
+function safeLogo(href: string | null | undefined) {
+  if (!href?.startsWith('https://a.espncdn.com/i/teamlogos/')) return null;
   if (href.includes('500-dark') || href.includes('/scoreboard/')) return null;
   return href;
 }
 
 export function initialsOf(name: string) {
-  const words = name.replace(/[^A-Za-z0-9]+/g, ' ').trim().split(/\s+/).filter(Boolean);
+  const words = name
+    .replace(/[^A-Za-z0-9]+/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
   if (!words.length) return '?';
-  if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
-  return `${words[0]![0] ?? ''}${words[1]![0] ?? ''}`.toUpperCase();
+  const [firstWord = '', secondWord = ''] = words;
+  if (words.length === 1) return firstWord.slice(0, 2).toUpperCase();
+  return `${firstWord[0] ?? ''}${secondWord[0] ?? ''}`.toUpperCase();
 }
 
 export type Crest = { name: string; src: string | null; initials: string };
 
-export function resolveCrest(name: string, league: string | null, mark?: TeamMark | null, options?: { formula?: boolean }): Crest {
+export function resolveCrest(
+  name: string,
+  league: string | null,
+  mark?: TeamMark | null,
+  options?: { formula?: boolean },
+): Crest {
   const initials = initialsOf(name);
   const stored = safeLogo(mark?.logo);
   if (stored) return { name, src: stored, initials };
@@ -61,7 +145,10 @@ export function resolveCrest(name: string, league: string | null, mark?: TeamMar
 }
 
 export function crestsInLabel(label: string): Crest[] {
-  const parts = label.split(/\s*(?:@|vs|·)\s*/).map((part) => part.trim()).filter(Boolean);
+  const parts = label
+    .split(/\s*(?:@|vs|·)\s*/)
+    .map((part) => part.trim())
+    .filter(Boolean);
   const found: Crest[] = [];
   for (const part of parts) {
     const crest = resolveCrest(part, null, null);
@@ -85,21 +172,26 @@ function keysFor(name: string, club: boolean) {
 }
 
 function lookup(name: string, league: string) {
-  const table = CATALOG[league];
+  const table = tables.get(league);
   if (!table || !name.trim()) return null;
   for (const key of keysFor(name, CLUB.has(league))) {
     const hit = table[key];
-    const src = safeLogo(hit?.[2]);
+    const src = hit ? safeLogo(constructedLogo(league, { espnId: hit[0], abbr: hit[1], logo: null })) : null;
     if (src) return src;
   }
   return null;
 }
 
+// League-less lookup considers only loaded leagues, so a hit requires exactly
+// one loaded league to resolve the name. It answers only after loadAllLeagues
+// has loaded every league (Compare does this), which preserves the previous
+// all-leagues behavior there; before that it returns no crest.
 function lookupAny(name: string) {
+  if (!allLoaded) return null;
   const hits = new Set<string>();
-  for (const league of Object.keys(CATALOG)) {
+  for (const league of tables.keys()) {
     const src = lookup(name, league);
     if (src) hits.add(src);
   }
-  return hits.size === 1 ? [...hits][0]! : null;
+  return hits.size === 1 ? ([...hits][0] ?? null) : null;
 }

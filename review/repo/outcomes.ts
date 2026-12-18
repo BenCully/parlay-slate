@@ -87,7 +87,11 @@ export function getOutcome(db: ReviewDb, legId: string) {
 export function upsertAutoOutcome(db: ReviewDb, row: OutcomeRow) {
   const existing = getOutcome(db, row.leg_id);
   if (existing?.source === 'manual') {
-    db.run('UPDATE leg_outcomes SET auto_result = ?, updated_at = ? WHERE leg_id = ?', [row.result, row.updated_at, row.leg_id]);
+    db.run('UPDATE leg_outcomes SET auto_result = ?, updated_at = ? WHERE leg_id = ?', [
+      row.result,
+      row.updated_at,
+      row.leg_id,
+    ]);
     return;
   }
   db.run(
@@ -138,11 +142,23 @@ export function writeManualOutcome(db: ReviewDb, row: OutcomeRow) {
   );
 }
 
-export function appendHistory(db: ReviewDb, legId: string, result: string, source: string, note: string | null, actor: string, at: string) {
-  db.run(
-    'INSERT INTO leg_outcome_history (leg_id, result, source, note, actor, at) VALUES (?, ?, ?, ?, ?, ?)',
-    [legId, result, source, note, actor, at],
-  );
+export function appendHistory(
+  db: ReviewDb,
+  legId: string,
+  result: string,
+  source: string,
+  note: string | null,
+  actor: string,
+  at: string,
+) {
+  db.run('INSERT INTO leg_outcome_history (leg_id, result, source, note, actor, at) VALUES (?, ?, ?, ?, ?, ?)', [
+    legId,
+    result,
+    source,
+    note,
+    actor,
+    at,
+  ]);
 }
 
 export function setLegEvent(db: ReviewDb, legId: string, espnEventId: string | null) {

@@ -44,6 +44,41 @@ export function displayActionLabel(row: RowDto, options?: { detail?: boolean }) 
   return number ? `${word} ${number}` : word;
 }
 
+/** Spread-flip copy, shown only on a row recorded as a flip (see isSpreadFlip). */
+export const SPREAD_FLIP_TEXT =
+  'Flipped pick — the model rejected the spread, so this is the other side at the opposite number.';
+
+/**
+ * Whether a row is a derived spread flip. The web DTO does not carry
+ * `derivedFrom` today, so this reads it defensively: it only fires if a save
+ * ever sends the recorded value through.
+ */
+export function isSpreadFlip(row: RowDto): boolean {
+  if (row.legacy) return false;
+  const derived = (row as Extract<RowDto, { legacy: false }> & { derivedFrom?: string | null }).derivedFrom;
+  return derived === 'spread-flip';
+}
+
+/** The badge this row shows: the action word, never a trailing score. */
+export function badgeActionLabel(row: RowDto, options?: { detail?: boolean }): string {
+  return displayActionLabel(row, options)
+    .replace(/\s+\d+(?:\.\d+)?\s*$/, '')
+    .trim();
+}
+
+/**
+ * The check reading behind a badge, built from the row's recorded check value
+ * and its recorded verify bar. Null when either was not recorded, so no bar
+ * is ever invented here.
+ */
+export function badgeCheckScore(row: RowDto): { word: string; value: string; bar: string } | null {
+  if (row.legacy) return null;
+  const check = row.chosenProbability ?? row.confidence;
+  const bar = row.gates?.verifyMin;
+  if (check == null || bar == null) return null;
+  return { word: badgeActionLabel(row), value: check.toFixed(2), bar: bar.toFixed(2) };
+}
+
 function signedPoint(point: number) {
   const text = point.toFixed(1);
   return point > 0 ? `+${text}` : text;
@@ -65,10 +100,15 @@ export function rowTitle(row: RowDto) {
 }
 
 /** Prop type stored on a row that has no player and no posted number. */
-export function missingPropLine(row: RowDto) {
+function missingPropLine(row: RowDto) {
   if (row.legacy || row.market !== 'prop' || row.player || row.side || row.point != null) return null;
   const fromId = row.id.match(/:([^:]+):missing$/);
   return fromId?.[1] ?? null;
+}
+
+/** A placeholder prop row: the book posted no priced line for that market. */
+export function isPlaceholderProp(row: RowDto) {
+  return missingPropLine(row) !== null;
 }
 
 /** Labels that are not the market key with its prefix removed. */
@@ -80,13 +120,52 @@ const PROP_LABEL: Record<string, string> = {
   batter_stolen_bases: 'steals',
 };
 
-/** Short prop name from a priced prop row id, such as `rebounds`. A missing line keeps its own label. */
-export function propMarketName(row: RowDto): string | null {
+/**
+ * The raw prop market key for a priced prop row, such as `player_rebounds`.
+ * The DTO `marketKey` wins when the save recorded one; otherwise the key is
+ * parsed from the row id. Missing, legacy, and non-prop rows have no key.
+ */
+export function marketKeyOf(row: RowDto): string | null {
   if (row.legacy || row.market !== 'prop' || missingPropLine(row)) return null;
+  if (row.marketKey) return row.marketKey;
   const match = row.id.match(/:((?:player|batter|pitcher)_[a-z0-9_]+):[a-z0-9]+:(?:over|under|yes)$/);
-  const key = match?.[1];
+  return match?.[1] ?? null;
+}
+
+/** Short prop name from a priced prop row, such as `rebounds`. A missing line keeps its own label. */
+export function propMarketName(row: RowDto): string | null {
+  const key = marketKeyOf(row);
   if (!key) return null;
   return PROP_LABEL[key] ?? key.replace(/^(?:player|batter|pitcher)_/, '').replace(/_/g, ' ');
+}
+
+const TIME_SETTING_KEY = 'parlay-time';
+
+export type TimeSetting = 'et' | 'local';
+
+/** The stored display-times choice. Blocked storage keeps Eastern. */
+export function readTimeSetting(): TimeSetting {
+  try {
+    return localStorage.getItem(TIME_SETTING_KEY) === 'local' ? 'local' : 'et';
+  } catch {
+    return 'et';
+  }
+}
+
+export function writeTimeSetting(value: TimeSetting) {
+  try {
+    localStorage.setItem(TIME_SETTING_KEY, value);
+  } catch {
+    /* The in-memory choice still applies for this session. */
+  }
+}
+
+export function clearTimeSetting() {
+  try {
+    localStorage.removeItem(TIME_SETTING_KEY);
+  } catch {
+    /* Nothing reads it after this visit if storage stays blocked. */
+  }
 }
 
 /** The IANA zone the viewer is in. A browser that cannot answer keeps Eastern. */
@@ -100,12 +179,13 @@ export function viewerTimeZone(): string {
 
 /** The zone clocks and kickoffs display in. Local changes the display only, never the slate day. */
 export function displayTimeZone(): string {
-  try {
-    if (localStorage.getItem('parlay-time') === 'local') return viewerTimeZone();
-  } catch {
-    // No storage: stay Eastern.
-  }
-  return 'America/New_York';
+  return readTimeSetting() === 'local' ? viewerTimeZone() : 'America/New_York';
+}
+
+/** When a ticket leg's price was read (R24), in the display zone. Absent on older saves. */
+export function ticketQuoteTime(leg: { quoteAt?: string | null }, timeZone = displayTimeZone()): string {
+  if (!leg.quoteAt) return '';
+  return `Quoted ${savedClock(leg.quoteAt, timeZone)}`;
 }
 
 /** Kickoff on a ticket leg, in the display zone. Stored text that is not a timestamp stays as saved. */
@@ -151,21 +231,15 @@ export function dayLabel(day: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return day;
   const date = new Date(`${day}T12:00:00Z`);
   if (Number.isNaN(date.getTime())) return day;
-  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(date);
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  }).format(date);
 }
 
 export function shortPercent(rate: number) {
   return `${(rate * 100).toFixed(1)}%`;
-}
-
-export function rowAction(row: RowDto) {
-  return row.legacy ? row.decisionText : row.actionLabel;
-}
-
-export function rowDetail(row: RowDto) {
-  if (row.legacy) return [row.dateText, row.marketText, row.lineText].filter(Boolean).join(' · ');
-  const line = row.market === 'spread' && row.point != null ? marketLine(row) : row.point == null ? row.side : `${row.side ?? ''} ${row.point}`.trim();
-  return [kickoffText(row), row.market === 'spread' ? null : row.market, line, row.priceText, row.book].filter(Boolean).join(' · ');
 }
 
 export function matchesQuery(row: RowDto, query: string) {

@@ -1,8 +1,10 @@
 // Checks a Cognito id token before a session is issued. The signature, issuer,
 // audience, expiry, token use, and nonce all have to match. A decoded payload is not enough.
-import { createPublicKey, verify as cryptoVerify, type JsonWebKey } from 'node:crypto';
+import { createPublicKey, verify as cryptoVerify, type webcrypto } from 'node:crypto';
 
-type CognitoJwk = JsonWebKey & { kid?: string };
+// @types/node 26 dropped the top-level JsonWebKey export from node:crypto;
+// the JWK shape now lives on the webcrypto namespace.
+type CognitoJwk = webcrypto.JsonWebKey & { kid?: string };
 
 export type IdTokenCheck = {
   clientId: string;
@@ -58,7 +60,7 @@ async function fetchJwks(issuer: string): Promise<CognitoJwk[]> {
     signal: AbortSignal.timeout(5_000),
   });
   if (!response.ok) return [];
-  const body = await response.json() as { keys?: CognitoJwk[] };
+  const body = (await response.json()) as { keys?: CognitoJwk[] };
   const keys = Array.isArray(body.keys) ? body.keys : [];
   keysCache.set(issuer, { keys, at: Date.now() });
   return keys;
@@ -88,6 +90,7 @@ export async function verifyCognitoIdToken(
   if (expected.nonce !== null && claims.nonce !== expected.nonce) return null;
   if (typeof claims.email !== 'string' || !claims.email.includes('@')) return null;
   if (typeof claims.sub !== 'string' || claims.sub.length === 0) return null;
+  if (claims.email_verified !== true && claims.email_verified !== 'true') return null;
   let keys: CognitoJwk[];
   try {
     keys = await loadKeys(claims.iss);
@@ -105,7 +108,11 @@ export async function verifyCognitoIdToken(
       Buffer.from(encodedSignature, 'base64url'),
     );
     return ok
-      ? { email: claims.email, sub: claims.sub, emailVerified: claims.email_verified === true || claims.email_verified === 'true' }
+      ? {
+          email: claims.email,
+          sub: claims.sub,
+          emailVerified: claims.email_verified === true || claims.email_verified === 'true',
+        }
       : null;
   } catch {
     return null;

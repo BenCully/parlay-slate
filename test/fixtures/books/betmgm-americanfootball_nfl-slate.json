@@ -1,0 +1,59 @@
+{
+  "synthetic": true,
+  "note": "Hand-trimmed for R26 from test/fixtures/betmgm.json (one fixture, game markets only). No live capture; refresh manually with npm run capture.",
+  "fixtures": [
+    {
+      "id": "6:44037",
+      "startDate": "2026-11-22T18:00:00.000Z",
+      "fixtureType": "PairGame",
+      "stage": "PreMatch",
+      "isOpenForBetting": true,
+      "participants": [
+        { "name": { "value": "Philadelphia Eagles" }, "properties": { "type": "HomeTeam" } },
+        { "name": { "value": "Pittsburgh Steelers" }, "properties": { "type": "AwayTeam" } }
+      ],
+      "optionMarkets": [
+        {
+          "name": { "value": "Moneyline" },
+          "status": "Visible",
+          "parameters": [
+            { "key": "MarketType", "value": "2way" },
+            { "key": "Period", "value": "FullTime" },
+            { "key": "Happening", "value": "Point" }
+          ],
+          "options": [
+            { "name": { "value": "Pittsburgh Steelers" }, "status": "Visible", "price": { "americanOdds": -210 } },
+            { "name": { "value": "Philadelphia Eagles" }, "status": "Visible", "price": { "americanOdds": 175 } }
+          ]
+        },
+        {
+          "name": { "value": "Spread" },
+          "status": "Visible",
+          "parameters": [
+            { "key": "MarketType", "value": "2wayHandicap" },
+            { "key": "Period", "value": "FullTime" },
+            { "key": "Happening", "value": "Point" }
+          ],
+          "options": [
+            { "name": { "value": "Pittsburgh Steelers -4" }, "status": "Visible", "price": { "americanOdds": -112 } },
+            { "name": { "value": "Philadelphia Eagles +4" }, "status": "Visible", "price": { "americanOdds": -105 } }
+          ]
+        },
+        {
+          "name": { "value": "Totals" },
+          "status": "Visible",
+          "parameters": [
+            { "key": "MarketType", "value": "Over/Under" },
+            { "key": "Period", "value": "FullTime" },
+            { "key": "Happening", "value": "Point" },
+            { "key": "DecimalValue", "value": "38" }
+          ],
+          "options": [
+            { "name": { "value": "Over 38" }, "status": "Visible", "price": { "americanOdds": -110 } },
+            { "name": { "value": "Under 38" }, "status": "Visible", "price": { "americanOdds": -108 } }
+          ]
+        }
+      ]
+    }
+  ]
+}

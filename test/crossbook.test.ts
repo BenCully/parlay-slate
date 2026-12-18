@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { savedQuotesFor } from '../intelligence/crossbook.js';
-import { finishLeg, type DraftLeg } from '../intelligence/resolvers/shape.js';
+import { type DraftLeg, finishLeg } from '../intelligence/resolvers/shape.js';
 import type { OddsEvent } from '../odds/cache.js';
 
 const leg = (over: Partial<DraftLeg>): DraftLeg => ({
@@ -35,14 +35,18 @@ const event = (commence: string, price: number, point: number | null = null, mar
   commence_time: commence,
   home_team: 'Chicago Sky',
   away_team: 'New York Liberty',
-  bookmakers: [{
-    key: 'fanduel',
-    title: 'FanDuel',
-    markets: [{
-      key: marketKey,
-      outcomes: [{ name: 'Chicago Sky', price, point: point ?? undefined }],
-    }],
-  }],
+  bookmakers: [
+    {
+      key: 'fanduel',
+      title: 'FanDuel',
+      markets: [
+        {
+          key: marketKey,
+          outcomes: [{ name: 'Chicago Sky', price, point: point ?? undefined }],
+        },
+      ],
+    },
+  ],
 });
 
 test('a saved game at another kickoff does not quote this leg', () => {
@@ -60,7 +64,9 @@ test('a missing point on either side is not the same line', () => {
   const spread = leg({ market: 'spread', point: -3 });
   assert.deepEqual(savedQuotesFor(spread, [event('2026-07-15T23:00:00Z', -240, null, 'spreads')]), []);
   assert.deepEqual(savedQuotesFor(spread, [event('2026-07-15T23:00:00Z', -240, -3.5, 'spreads')]), []);
-  assert.deepEqual(savedQuotesFor(spread, [event('2026-07-15T23:00:00Z', -240, -3, 'spreads')]), [{ book: 'FanDuel', american: -240 }]);
+  assert.deepEqual(savedQuotesFor(spread, [event('2026-07-15T23:00:00Z', -240, -3, 'spreads')]), [
+    { book: 'FanDuel', american: -240 },
+  ]);
 });
 
 test('the share price stays effective and a better saved price only notes itself', () => {

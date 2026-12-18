@@ -1,14 +1,15 @@
 // Merged read of FanDuel, DraftKings, BetMGM, and Caesars.
 // Games match on the two team names and the America/New_York date. A book that throws is left off.
-import { betMgmCacheSize, betmgmFetch, hardEmptyBetMgm, resetBetMgm } from './betmgm.js';
-import { parseOddsBody, resetMergedBooks, type BookRead, type OddsEvent } from './cache.js';
-import { caesarsFetch, hardEmptyCaesars, resetCaesars } from './caesars.js';
-import { bookEvent } from './shape.js';
-import { draftKingsCacheSize, draftkingsFetch, hardEmptyDraftKings, resetDraftKings } from './draftkings.js';
-import { fanduelFetch, hardEmptyFanDuel } from './fanduel.js';
+
 import { scrubText } from '../scripts/scrub.js';
-import { easternDay } from '../slate/window.js';
 import { aliasTarget, matchKey as foldedName } from '../shared/names.js';
+import { easternDay } from '../slate/window.js';
+import { betMgmCacheSize, betmgmFetch, hardEmptyBetMgm, resetBetMgm } from './betmgm.js';
+import { type BookRead, type OddsEvent, parseOddsBody, resetMergedBooks } from './cache.js';
+import { caesarsFetch, hardEmptyCaesars, resetCaesars } from './caesars.js';
+import { draftKingsCacheSize, draftkingsFetch, hardEmptyDraftKings, resetDraftKings } from './draftkings.js';
+import { fanduelFetch, hardEmptyFanDuel } from './fanduel/index.js';
+import { bookEvent } from './shape.js';
 
 export type BookId = 'fd' | 'dk' | 'mgm' | 'czr';
 
@@ -80,7 +81,7 @@ function eventsOf(body: unknown): OddsEvent[] {
 /** One participant folded to its canonical key: accents and punctuation fold,
  *  a trailing women's mark drops, and the alias table applies, so the book
  *  spellings of one club land on one key (R07). */
-export function participantKey(name: string) {
+function participantKey(name: string) {
   return aliasTarget(name) ?? foldedName(name);
 }
 
@@ -100,7 +101,9 @@ function matchKey(event: OddsEvent) {
 }
 
 function hasPrices(event: OddsEvent) {
-  return (event.bookmakers ?? []).some((book) => (book.markets ?? []).some((market) => (market.outcomes ?? []).length > 0));
+  return (event.bookmakers ?? []).some((book) =>
+    (book.markets ?? []).some((market) => (market.outcomes ?? []).length > 0),
+  );
 }
 
 function booksInOrder(rows: { source: string; event: OddsEvent }[]) {
@@ -169,7 +172,9 @@ function clustersOf(list: { source: string; event: OddsEvent }[]) {
 /** One row per book. A second listing in the same cluster keeps the time closest to FanDuel. */
 function onePerBook(rows: { source: string; event: OddsEvent }[]) {
   const fanduel = rows.find((row) => row.source === 'fanduel');
-  const anchor = Date.parse((fanduel ?? rows[0])!.event.commence_time);
+  const anchorRow = fanduel ?? rows[0];
+  if (!anchorRow) return [];
+  const anchor = Date.parse(anchorRow.event.commence_time);
   const bySource = new Map<string, { source: string; event: OddsEvent }>();
   for (const row of rows) {
     const held = bySource.get(row.source);
@@ -260,32 +265,52 @@ export function resetBookReads() {
 /** FanDuel, DraftKings, BetMGM, and Caesars for one Odds API URL. A thrown book is named and skipped. */
 export async function booksFetch(url: string): Promise<MergedRead> {
   const sportKey = sportKeyOf(url);
-  const settled = await Promise.all(READERS.map(async (reader) => {
-    try {
-      const body = await reader.run(url);
+  const settled = await Promise.all(
+    READERS.map(async (reader) => {
       try {
-        const events = eventsOf(body);
-        const hardEmpty = HARD_EMPTY[reader.id]?.(sportKey) ?? false;
-        return { source: BOOK_KEY[reader.id], label: reader.label, events, hardEmpty, error: '' };
-      } catch {
+        const body = await reader.run(url);
+        try {
+          const events = eventsOf(body);
+          const hardEmpty = HARD_EMPTY[reader.id]?.(sportKey) ?? false;
+          return { source: BOOK_KEY[reader.id], label: reader.label, events, hardEmpty, error: '' };
+        } catch {
+          return {
+            source: BOOK_KEY[reader.id],
+            label: reader.label,
+            events: [] as OddsEvent[],
+            hardEmpty: false,
+            error: `${reader.label} returned an unexpected payload.`,
+          };
+        }
+      } catch (error) {
+        const message = scrubText(error instanceof Error ? error.message : `${reader.label} did not answer.`);
         return {
           source: BOOK_KEY[reader.id],
           label: reader.label,
           events: [] as OddsEvent[],
           hardEmpty: false,
-          error: `${reader.label} returned an unexpected payload.`,
+          error: message,
         };
       }
-    } catch (error) {
-      const message = scrubText(error instanceof Error ? error.message : `${reader.label} did not answer.`);
-      return { source: BOOK_KEY[reader.id], label: reader.label, events: [] as OddsEvent[], hardEmpty: false, error: message };
-    }
-  }));
-  const omitted = settled.filter((row) => row.error).map((row) => `${row.label} did not post this league (${row.error}).`);
+    }),
+  );
+  const omitted = settled
+    .filter((row) => row.error)
+    .map((row) => `${row.label} did not post this league (${row.error}).`);
   const failed = settled.filter((row) => row.error).map((row) => row.label);
   const reads: BookRead[] = settled.map((row) => {
-    if (row.error) return { book: row.label, state: 'failed' as const, reason: `${row.label} did not post this league (${row.error}).` };
-    if (row.hardEmpty) return { book: row.label, state: 'unsupported' as const, reason: `${row.label} is not posting this league.` };
+    if (row.error)
+      return {
+        book: row.label,
+        state: 'failed' as const,
+        reason: `${row.label} did not post this league (${row.error}).`,
+      };
+    if (row.hardEmpty)
+      return {
+        book: row.label,
+        state: 'unsupported' as const,
+        reason: `${row.label} is not posting this league.`,
+      };
     if (!row.events.length) return { book: row.label, state: 'empty' as const, reason: null };
     return { book: row.label, state: 'answered' as const, reason: null };
   });

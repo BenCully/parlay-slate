@@ -9,24 +9,22 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { inWindow } from './http.js';
-import { appendQuota, quotaEntry } from './quota.js';
+import { envIs, envRaw, envValue } from '../core/env.js';
+import type { SourceCoverage } from '../shared/saved-slate.js';
 import { easternDay } from '../slate/window.js';
-import { bookLabel } from './books.js';
 import { betmgmFetch, hardEmptyBetMgm } from './betmgm.js';
+import { bookLabel } from './books.js';
 import { caesarsFetch, hardEmptyCaesars } from './caesars.js';
 import { booksFetch, sportKeyOf } from './direct.js';
 import { draftkingsFetch, hardEmptyDraftKings } from './draftkings.js';
-import { fanduelFetch, hardEmptyFanDuel } from './fanduel.js';
-import type { SourceCoverage } from '../shared/saved-slate.js';
+import { fanduelFetch, hardEmptyFanDuel } from './fanduel/index.js';
+import { inWindow } from './http.js';
+import { appendQuota, quotaEntry } from './quota.js';
 
 const DEFAULT_HOURS = 24 * 7;
 
 /** The quote lifetime in hours: 168 unless ODDS_CACHE_HOURS is set. Replay
  *  retention is separate and stays as it is (R15). */
-export function oddsLifetimeHours() {
-  return maxAgeMs() / 3_600_000;
-}
 
 /**
  * One book's outcome for one read (R15/R22). The reason is a sanitized
@@ -41,7 +39,12 @@ export type BookRead = {
 };
 
 /** Group one request's book reads into the saved coverage shape. */
-export function buildCoverage(input: { configured: string; used: string | null; reads: BookRead[]; at: string }): SourceCoverage {
+export function buildCoverage(input: {
+  configured: string;
+  used: string | null;
+  reads: BookRead[];
+  at: string;
+}): SourceCoverage {
   const attempted: string[] = [];
   const answered: string[] = [];
   const empty: string[] = [];
@@ -54,9 +57,10 @@ export function buildCoverage(input: { configured: string; used: string | null; 
     else if (read.state === 'unsupported' && !unsupported.includes(read.book)) unsupported.push(read.book);
     else if (read.state === 'failed' && !failed.includes(read.book)) failed.push(read.book);
   }
-  const first = input.reads.find((read) => read.state === 'failed' && read.reason)
-    ?? input.reads.find((read) => read.state === 'unsupported' && read.reason)
-    ?? input.reads.find((read) => read.state === 'empty' && read.reason);
+  const first =
+    input.reads.find((read) => read.state === 'failed' && read.reason) ??
+    input.reads.find((read) => read.state === 'unsupported' && read.reason) ??
+    input.reads.find((read) => read.state === 'empty' && read.reason);
   return {
     configured: input.configured,
     used: input.used,
@@ -93,7 +97,7 @@ export function resetMergedBooks() {
 
 /** Which price source fills a live run. Unset is the four books. `the-odds-api` only reads old saves. */
 export function oddsSource() {
-  const value = process.env.ODDS_SOURCE?.trim() ?? '';
+  const value = envValue('ODDS_SOURCE') ?? '';
   if (!value) return 'books';
   if (DIRECT_SOURCES.has(value) || value === 'the-odds-api') return value;
   throw new Error(`Unknown ODDS_SOURCE "${value}". Use books, fanduel, draftkings, betmgm, or caesars.`);
@@ -153,7 +157,7 @@ export type OddsOutcome = {
   description?: string;
 };
 
-export type OddsMarket = {
+type OddsMarket = {
   key: string;
   outcomes: OddsOutcome[];
 };
@@ -257,7 +261,7 @@ export function parseOddsBody(body: unknown): OddsEvent[] | OddsEvent {
   return parseEvent(body);
 }
 
-export type SavedOddsSlate = {
+type SavedOddsSlate = {
   sport: string;
   games: number;
   savedAt: string;
@@ -290,18 +294,19 @@ export function setOddsFresh(fresh: boolean) {
 }
 
 function cacheDir() {
-  if (process.env.ODDS_CACHE_DIR) return process.env.ODDS_CACHE_DIR;
-  const root = process.env.PARLAY_DATA_ROOT?.trim();
+  const cachedDir = envValue('ODDS_CACHE_DIR');
+  if (cachedDir) return cachedDir;
+  const root = envValue('PARLAY_DATA_ROOT');
   if (root) return `${root.replace(/\/$/, '')}/odds-cache`;
   return fileURLToPath(new URL('../odds-cache/', import.meta.url));
 }
 
 export function cacheBypass() {
-  return oddsFresh || process.argv.includes('--fresh') || process.env.ODDS_CACHE === '0';
+  return oddsFresh || process.argv.includes('--fresh') || envIs('ODDS_CACHE', '0');
 }
 
 function maxAgeMs() {
-  const raw = process.env.ODDS_CACHE_HOURS;
+  const raw = envRaw('ODDS_CACHE_HOURS');
   if (raw == null || raw === '') return DEFAULT_HOURS * 3_600_000;
   const hours = Number(raw);
   if (!Number.isFinite(hours) || hours < 0) return DEFAULT_HOURS * 3_600_000;
@@ -390,7 +395,7 @@ function sameSavedRequest(saved: string, want: string) {
 
 /** One read of the cache directory per call. The API process never writes these
  *  files, so a memoized copy would hide days a worker saved after it started. */
-async function readCatalog(): Promise<CacheRecord[]> {
+export async function readCatalog(): Promise<CacheRecord[]> {
   return readAll();
 }
 
@@ -410,7 +415,10 @@ async function readAll(): Promise<CacheRecord[]> {
     } catch {
       continue;
     }
-    if (!record?.request || record.body == null || !Number.isFinite(Date.parse(record.savedAt ?? ''))) continue;
+    // A null body stays in the catalog on purpose: dropping it here made a
+    // corrupt save indistinguishable from a missing one on replay. Readers
+    // that count games already treat a non-array body as zero.
+    if (!record?.request || !Number.isFinite(Date.parse(record.savedAt ?? ''))) continue;
     records.push(record);
   }
   return records;
@@ -418,18 +426,43 @@ async function readAll(): Promise<CacheRecord[]> {
 
 async function readReplay(request: string, source: string): Promise<CacheRecord | null> {
   if (!replayDay) return null;
-  let best: CacheRecord | null = null;
-  let bestSaved = -Infinity;
+  const candidates: CacheRecord[] = [];
+  let newest: CacheRecord | null = null;
+  let newestSaved = -Infinity;
   for (const record of await readCatalog()) {
     if (easternDay(record.savedAt) !== replayDay) continue;
     if (recordedSource(record) !== source) continue;
     if (!sameSavedRequest(record.request, request)) continue;
+    candidates.push(record);
     const saved = Date.parse(record.savedAt);
-    if (saved <= bestSaved) continue;
-    best = record;
-    bestSaved = saved;
+    if (saved > newestSaved) {
+      newest = record;
+      newestSaved = saved;
+    }
   }
-  return best;
+  if (!candidates.length) return null;
+  const narrowed: CacheRecord[] = [];
+  for (const record of candidates) {
+    const body = familyBody(record.body, request);
+    if (body === null) continue;
+    narrowed.push({ ...record, body });
+  }
+  const chosen = preferFreshRecord(narrowed);
+  if (chosen) return chosen;
+  if (!newest || !Array.isArray(newest.body)) {
+    // A non-array body with no readable kickoff never reached the window
+    // check, so it stays for the corrupt-cache error. That includes null and
+    // other scalar bodies, which familyBody cannot window-filter either. A
+    // valid prop event filtered out by a window is a miss instead: props
+    // carry no window params, so only a readable kickoff proves the save was
+    // well-formed.
+    if (!newest) return null;
+    if (newest.body == null || typeof newest.body !== 'object') return newest;
+    const kickoff = (newest.body as { commence_time?: unknown }).commence_time;
+    if (typeof kickoff !== 'string' || !Number.isFinite(Date.parse(kickoff))) return newest;
+    return null;
+  }
+  return { ...newest, body: [] };
 }
 
 function windowOf(request: string) {
@@ -559,9 +592,10 @@ async function replayMissError(request: string, source: string) {
   if (!others.length) return `${missed} Nothing was fetched.`;
   const named = others.map((item) => sourceName(item));
   const list = named.length === 1 ? named[0] : `${named.slice(0, -1).join(', ')} and ${named.at(-1)}`;
-  const replay = others.length === 1
-    ? `Replay with ODDS_SOURCE=${others[0]}.`
-    : `Replay with ${others.map((item) => `ODDS_SOURCE=${item}`).join(' or ')}.`;
+  const replay =
+    others.length === 1
+      ? `Replay with ODDS_SOURCE=${others[0]}.`
+      : `Replay with ${others.map((item) => `ODDS_SOURCE=${item}`).join(' or ')}.`;
   return `${missed} That day was saved by ${list}. ${replay} Nothing was fetched.`;
 }
 
@@ -570,20 +604,40 @@ const READER_COUNT = 4;
 async function readDirect(source: string, url: string) {
   const sportKey = sportKeyOf(url);
   if (source === 'fanduel') {
-    const body = await fanduelFetch(url) as unknown;
-    return { body, omitted: [] as string[], failed: [] as string[], reads: singleReads(source, body, sportKey) };
+    const body = (await fanduelFetch(url)) as unknown;
+    return {
+      body,
+      omitted: [] as string[],
+      failed: [] as string[],
+      reads: singleReads(source, body, sportKey),
+    };
   }
   if (source === 'draftkings') {
     const body = await draftkingsFetch(url);
-    return { body, omitted: [] as string[], failed: [] as string[], reads: singleReads(source, body, sportKey) };
+    return {
+      body,
+      omitted: [] as string[],
+      failed: [] as string[],
+      reads: singleReads(source, body, sportKey),
+    };
   }
   if (source === 'betmgm') {
     const body = await betmgmFetch(url);
-    return { body, omitted: [] as string[], failed: [] as string[], reads: singleReads(source, body, sportKey) };
+    return {
+      body,
+      omitted: [] as string[],
+      failed: [] as string[],
+      reads: singleReads(source, body, sportKey),
+    };
   }
   if (source === 'caesars') {
     const body = await caesarsFetch(url);
-    return { body, omitted: [] as string[], failed: [] as string[], reads: singleReads(source, body, sportKey) };
+    return {
+      body,
+      omitted: [] as string[],
+      failed: [] as string[],
+      reads: singleReads(source, body, sportKey),
+    };
   }
   const merged = await booksFetch(url);
   const failed = new Set(merged.failed);
@@ -609,7 +663,8 @@ function answeredReads(body: unknown, source: string): BookRead[] {
   for (const event of events) {
     for (const book of (event as OddsEvent)?.bookmakers ?? []) {
       const label = bookLabel(book);
-      if (label && !reads.some((read) => read.book === label)) reads.push({ book: label, state: 'answered', reason: null });
+      if (label && !reads.some((read) => read.book === label))
+        reads.push({ book: label, state: 'answered', reason: null });
     }
   }
   if (!reads.length) return [{ book: oddsSourceLabel(source) || source, state: 'empty', reason: null }];
@@ -621,7 +676,8 @@ function omittedReads(omitted: string[] | undefined): BookRead[] {
   const reads: BookRead[] = [];
   for (const sentence of omitted ?? []) {
     const label = sentence.split(' did not post this league')[0]?.trim() ?? '';
-    if (label && !reads.some((read) => read.book === label)) reads.push({ book: label, state: 'failed', reason: sentence });
+    if (label && !reads.some((read) => read.book === label))
+      reads.push({ book: label, state: 'failed', reason: sentence });
   }
   return reads;
 }
@@ -672,10 +728,16 @@ function mergedSavedReads(record: CacheRecord, sportKey: string): BookRead[] {
     if (present.has(key)) return { book: label, state: 'answered' as const, reason: null };
     const failed = omitted.find((read) => read.book === label);
     if (failed) return failed;
-    if (HARD_EMPTY[id]?.(sportKey)) return { book: label, state: 'unsupported' as const, reason: `${label} is not posting this league.` };
+    if (HARD_EMPTY[id]?.(sportKey))
+      return {
+        book: label,
+        state: 'unsupported' as const,
+        reason: `${label} is not posting this league.`,
+      };
     return { book: label, state: 'empty' as const, reason: null };
   });
-}function requestWindow(request: string) {
+}
+function requestWindow(request: string) {
   const parsed = new URL(request, 'https://api.the-odds-api.com');
   return {
     from: parsed.searchParams.get('commenceTimeFrom') ?? '',
@@ -722,11 +784,17 @@ function parseSavedBody(body: unknown): OddsEvent[] | OddsEvent {
   try {
     return parseOddsBody(body);
   } catch {
-    throw new Error('The saved odds cache is corrupt: Odds API returned an unexpected payload. Re-run with --fresh or delete the saved file.');
+    throw new Error(
+      'The saved odds cache is corrupt: Odds API returned an unexpected payload. Re-run with --fresh or delete the saved file.',
+    );
   }
 }
 
-export async function oddsGet(url: string, _init?: RequestInit, options?: { cacheOnly?: boolean }): Promise<OddsResponse> {
+export async function oddsGet(
+  url: string,
+  _init?: RequestInit,
+  options?: { cacheOnly?: boolean },
+): Promise<OddsResponse> {
   const source = oddsRequestSource(url);
   const identity = oddsRequestKey(url);
   if (replayDay) {
@@ -734,8 +802,12 @@ export async function oddsGet(url: string, _init?: RequestInit, options?: { cach
     if (!hit) throw new Error(await replayMissError(identity.request, source));
     await appendQuota(quotaEntry(identity.request, 'cached', null));
     return {
-      body: parseSavedBody(hit.body), remaining: null, cached: true, savedAt: hit.savedAt,
-      omitted: hit.omitted, reads: savedReads(hit, source),
+      body: parseSavedBody(hit.body),
+      remaining: null,
+      cached: true,
+      savedAt: hit.savedAt,
+      omitted: hit.omitted,
+      reads: savedReads(hit, source),
     };
   }
   const file = `${cacheDir()}/${oddsCacheName(identity.hash, source)}`;
@@ -743,16 +815,23 @@ export async function oddsGet(url: string, _init?: RequestInit, options?: { cach
     const exact = await readHit(file, source);
     const family = exact ? null : await readFamily(identity.request, source);
     const narrowed = family ? familyBody(family.body, identity.request) : undefined;
-    const hit = exact ?? (narrowed == null ? null : { ...family!, body: narrowed });
+    const hit = exact ?? (narrowed == null || family == null ? null : { ...family, body: narrowed });
     if (hit) {
       await appendQuota(quotaEntry(identity.request, 'cached', null));
       return {
-        body: parseSavedBody(hit.body), remaining: null, cached: true, savedAt: hit.savedAt,
-        omitted: hit.omitted, reads: savedReads(hit, source),
+        body: parseSavedBody(hit.body),
+        remaining: null,
+        cached: true,
+        savedAt: hit.savedAt,
+        omitted: hit.omitted,
+        reads: savedReads(hit, source),
       };
     }
   }
   if (options?.cacheOnly) return { body: null, remaining: null, cached: false, savedAt: '', skipped: true };
+  // No gate here: a cache miss on a hard-empty league fetches nothing by
+  // design. The live fetch points gate instead (odds/http.ts fetchJson,
+  // odds/draftkings.ts comments), so offline never reaches the network.
   if (source !== 'the-odds-api') {
     const fetched = await readDirect(source, url);
     let body: OddsEvent[] | OddsEvent;
@@ -778,10 +857,15 @@ export async function oddsGet(url: string, _init?: RequestInit, options?: { cach
       });
     }
     return {
-      body, remaining: null, cached: false, savedAt,
+      body,
+      remaining: null,
+      cached: false,
+      savedAt,
       ...(fetched.omitted.length ? { omitted: fetched.omitted } : {}),
       reads: fetched.reads,
     };
   }
-  throw new Error('The Odds API is no longer called. Leave ODDS_SOURCE unset to read the books, or replay a saved day with ODDS_SOURCE=the-odds-api npm start -- odds=YYYY-MM-DD.');
+  throw new Error(
+    'The Odds API is no longer called. Leave ODDS_SOURCE unset to read the books, or replay a saved day with ODDS_SOURCE=the-odds-api npm start -- odds=YYYY-MM-DD.',
+  );
 }

@@ -1,54 +1,40 @@
 // model=jev uses jev-recipes (TypeSafe). model=tail-jev and model=autojev call Autojev.
-// Both keep the same 0.60 rerank and 0.80 verify gates. AUTOJEV_URL is the /v1 base.
+// Both use the same gates from shared/risk.ts. AUTOJEV_URL is the /v1 base.
 // Each call is one systemone question and sends AUTOJEV_API_KEY as a bearer token.
-// A noul answer is the yes probability. A choice answer includes a separate confidence
-// field; the 0.80 gate reads the chosen option's probability, not that field.
-import { lookup } from 'node:dns/promises';
-import { isIP } from 'node:net';
-import { info, linkedTimeout, problem as reportProblem, rethrowIfStopped, throwIfStopped } from '../core/progress.js';
-import { isTailnetAddress } from '../intelligence/url-guard.js';
-import { scrubText } from '../scripts/scrub.js';
-import { isCalendarDay } from '../slate/window.js';
+// A noul answer is the yes probability. Both models gate on probabilities[verdict],
+// the chosen option's probability. The provider's own confidence is stored as
+// providerConfidence and is not the gate.
 import { createClient } from 'jev-recipes/client';
 import { rerank as jevRerank } from 'jev-recipes/rerank';
 import { verify as jevVerify } from 'jev-recipes/verify';
+import { envValue } from '../core/env.js';
+import { assertNetworkAllowed } from '../core/network.js';
+import {
+  formatElapsed,
+  info,
+  problem as reportProblem,
+  rethrowIfStopped,
+  runElapsedMs,
+  throwIfStopped,
+} from '../core/progress.js';
+import { assertRiskAllowed } from '../core/risk-env.js';
+import { scrubText } from '../scripts/scrub.js';
+import { isCalendarDay } from '../slate/window.js';
+import { parseSportsArg } from '../sports/index.js';
+import { decide, probabilityMap, verdictOf, yesProbability } from './autojev.js';
+import { type DecisionCacheParts, readDecisionCache, writeDecisionCache } from './cache.js';
+import { addUsage, type DecisionUsage, recordCacheHit, recordProviderRequest, usageOf } from './telemetry.js';
+
+export { assertTailnetBase } from './autojev.js';
+export type { DecisionUsage } from './telemetry.js';
 
 function noRedirect(input: string, init?: RequestInit) {
   return fetch(input, { ...init, redirect: 'error' });
 }
 
 function jevCall() {
+  assertNetworkAllowed('typesafe');
   return { client: createClient({ fetch: noRedirect }) };
-}
-
-const TAILNET_REJECTED = 'AUTOJEV_URL must be an http(s) tailnet address with no username.';
-
-type TailnetLookup = (hostname: string) => Promise<ReadonlyArray<{ address: string }>>;
-
-/** Reject a public address, including IPv4-mapped and NAT64 forms. A Tailscale name that does not resolve yet is kept. The URL is not included in the error. */
-export async function assertTailnetBase(raw: string, resolve: TailnetLookup = (host) => lookup(host, { all: true, verbatim: true })) {
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    throw new Error(TAILNET_REJECTED);
-  }
-  if ((url.protocol !== 'http:' && url.protocol !== 'https:') || url.username || url.password) {
-    throw new Error(TAILNET_REJECTED);
-  }
-  const host = url.hostname.replace(/^\[|\]$/g, '');
-  if (isIP(host)) {
-    if (!isTailnetAddress(host)) throw new Error(TAILNET_REJECTED);
-    return raw.replace(/\/+$/, '');
-  }
-  try {
-    const rows = await resolve(host);
-    if (rows.some((row) => !isTailnetAddress(row.address))) throw new Error(TAILNET_REJECTED);
-  } catch (error) {
-    if (error instanceof Error && error.message === TAILNET_REJECTED) throw error;
-    if (!host.endsWith('.ts.net') && host.includes('.')) throw new Error(TAILNET_REJECTED);
-  }
-  return raw.replace(/\/+$/, '');
 }
 
 const DATA_RULE =
@@ -77,22 +63,12 @@ const VERIFY_CRITERIA: Record<Verdict, string> = {
 
 const VERDICTS = ['supported', 'contradicted', 'unsupported'] as const;
 
-/** Bumped when the rerank or verify questions, criteria, or evidence rules change.
- *  R01 removed the asserted outcome from the evidence, so decisions made on an
- *  earlier prompt cannot be reused (R13/R19). */
-export const DECISION_PROMPT_VERSION = '2';
-
-export type DecisionUsage = { inputTokens: number | null; outputTokens: number | null };
-
-export type DecisionMeta = {
-  /** Model version the provider returned, when it sent one. */
-  providerModel: string | null;
-  usage: DecisionUsage | null;
-  /** A separate confidence field the provider sent, when one was sent. */
-  providerConfidence: number | null;
-  /** How long the call took. */
-  executionMs: number | null;
-};
+/** Bumped when the rerank or verify questions, criteria, evidence rules, or
+ *  request shape change. Version 3 sends one game's claims per verify request.
+ *  The question text is unchanged. */
+export const DECISION_PROMPT_VERSION = '3';
+/** Props keep the pre-v3 request shape: serial slices of 50. Version 3 only changed the Games verify shape. */
+export const PROPS_PROMPT_VERSION = '2';
 
 export type DecisionModel = 'jev' | 'tail-jev';
 
@@ -100,21 +76,16 @@ type Verdict = (typeof VERDICTS)[number];
 
 type Claim = { id: string; claim: string; evidence: string };
 
-type DecideResponse = {
-  options: string[];
-  probabilities: number[];
-  choice: string;
-  providerModel?: string | null;
-  usage?: DecisionUsage | null;
-  providerConfidence?: number | null;
-};
-
 let active: DecisionModel = 'jev';
 
 export function readStartArgs(argv: string[]) {
   let model = 'jev';
   let odds: string | undefined;
   let fresh = false;
+  let decisionsFresh = false;
+  let risk: number | undefined;
+  let sports: string[] | undefined;
+  let props: false | undefined;
   const positional: string[] = [];
   for (const arg of argv) {
     if (arg === '--') continue;
@@ -124,17 +95,55 @@ export function readStartArgs(argv: string[]) {
     }
     const named = /^(?:--)?model=(.*)$/.exec(arg);
     if (named) {
-      model = named[1].trim();
+      model = (named[1] ?? '').trim();
       if (!model) throw new Error('model= needs a model name, jev or tail-jev.');
       continue;
     }
     const saved = /^(?:--)?odds=(.*)$/.exec(arg);
     if (saved) {
-      odds = saved[1].trim();
+      odds = (saved[1] ?? '').trim();
       if (!odds) throw new Error('odds= needs a YYYY-MM-DD day, the Eastern day the prices were saved.');
       continue;
     }
-    if (arg.startsWith('--')) throw new Error(`Unknown option "${arg}". Use --fresh, model=, or odds=.`);
+    const sportsArg = /^(?:--)?sports=(.*)$/.exec(arg);
+    if (sportsArg) {
+      // Throws before any key, lock, or network step (R20), naming the valid ids.
+      sports = parseSportsArg(sportsArg[1] ?? '');
+      continue;
+    }
+    const propsArg = /^(?:--)?props=(.*)$/.exec(arg);
+    if (propsArg) {
+      const value = (propsArg[1] ?? '').trim().toLowerCase();
+      if (!value) throw new Error('props= needs off for a Games-only run. The only valid value is props=off.');
+      if (value !== 'off')
+        throw new Error(`Unknown props value "${(propsArg[1] ?? '').trim()}". Use props=off for a Games-only run.`);
+      props = false;
+      continue;
+    }
+    const decisionsArg = /^(?:--)?decisions=(.*)$/.exec(arg);
+    if (decisionsArg) {
+      // decisions=fresh bypasses and overwrites the exact decision cache (R19).
+      // It is separate from --fresh, which refreshes prices only.
+      const value = (decisionsArg[1] ?? '').trim().toLowerCase();
+      if (!value) throw new Error('decisions= needs fresh. The only valid value is decisions=fresh.');
+      if (value !== 'fresh')
+        throw new Error(`Unknown decisions value "${(decisionsArg[1] ?? '').trim()}". Use decisions=fresh.`);
+      decisionsFresh = true;
+      continue;
+    }
+    const riskArg = /^(?:--)?risk=(.*)$/.exec(arg);
+    if (riskArg) {
+      const text = (riskArg[1] ?? '').trim();
+      if (!text) throw new Error('risk= needs a whole number from 0 to 100.');
+      const value = Number(text);
+      if (!Number.isFinite(value) || !Number.isInteger(value))
+        throw new Error('risk= must be a whole number from 0 to 100.');
+      assertRiskAllowed(value);
+      risk = value;
+      continue;
+    }
+    if (arg.startsWith('--'))
+      throw new Error(`Unknown option "${arg}". Use --fresh, model=, odds=, risk=, sports=, props=, or decisions=.`);
     positional.push(arg);
   }
   const dates = positional.filter((arg) => !arg.endsWith('.json'));
@@ -145,7 +154,16 @@ export function readStartArgs(argv: string[]) {
   }
   if (odds && fresh) throw new Error('odds= reads saved prices only. Leave off --fresh.');
   if (odds && dates[0]) throw new Error('Pass a slate date or odds=YYYY-MM-DD, not both.');
-  return { day: dates[0], model, odds, fresh };
+  return {
+    day: dates[0],
+    model,
+    odds,
+    fresh,
+    ...(risk != null ? { risk } : {}),
+    ...(sports ? { sports } : {}),
+    ...(props != null ? { props } : {}),
+    ...(decisionsFresh ? { decisionsFresh: true } : {}),
+  };
 }
 
 /** `autojev` is tail-jev. An unknown name returns null and does not change the active model. */
@@ -170,19 +188,17 @@ export function decisionModel() {
 /** Fail before any sport is walked. Prices come from the books, so ODDS_API_KEY is not required. */
 export function requireRunKeys(model: DecisionModel) {
   const missing: string[] = [];
-  if (model === 'jev' && !process.env.TYPESAFE_API_KEY?.trim()) missing.push('TYPESAFE_API_KEY');
+  if (model === 'jev' && !envValue('TYPESAFE_API_KEY')) missing.push('TYPESAFE_API_KEY');
   if (model === 'tail-jev') {
-    if (!process.env.AUTOJEV_URL?.trim()) missing.push('AUTOJEV_URL');
-    if (!process.env.AUTOJEV_API_KEY?.trim()) missing.push('AUTOJEV_API_KEY');
+    if (!envValue('AUTOJEV_URL')) missing.push('AUTOJEV_URL');
+    if (!envValue('AUTOJEV_API_KEY')) missing.push('AUTOJEV_API_KEY');
   }
   if (!missing.length) return;
-  const names = missing.length === 1
-    ? missing[0]
-    : `${missing.slice(0, -1).join(', ')} and ${missing.at(-1)}`;
+  const names = missing.length === 1 ? missing[0] : `${missing.slice(0, -1).join(', ')} and ${missing.at(-1)}`;
   throw new Error(`Set ${names} in .env before npm start.`);
 }
 
-export type RankedItem = { id: string; text: string; relevance: number };
+type RankedItem = { id: string; text: string; relevance: number };
 
 export type RankResult = {
   items: RankedItem[];
@@ -221,7 +237,9 @@ export function decisionBreakerProblem() {
 
 class BreakerOpen extends Error {
   constructor() {
-    super('Provider unavailable: the decision provider stopped after 3 consecutive failures in this run, so the remaining rows are No call.');
+    super(
+      'Provider unavailable: the decision provider stopped after 3 consecutive failures in this run, so the remaining rows are No call.',
+    );
     this.name = 'BreakerOpen';
   }
 }
@@ -253,6 +271,69 @@ function keepRanked(scored: RankedItem[], topK: number, minRelevance: number) {
     .slice(0, topK);
 }
 
+// Stored decision-cache payloads (R19). These hold the RAW validated provider
+// answers; a hit re-runs the same mapping, gates, and keepRanked below, so the
+// conclusion is identical to a live call. A payload that does not validate
+// against the current request is treated as a miss and overwritten.
+type JevRerankPayload = {
+  items: RankedItem[];
+  model: string | null;
+  usage: unknown;
+  status: string;
+  evaluated: number;
+};
+
+type JevVerifyPayload = {
+  checks: { id: string; verdict: Verdict; confidence: number; probabilities: Record<Verdict, number> }[];
+  model: string | null;
+  usage: unknown;
+};
+
+function validRerankPayload(payload: unknown, want: { id: string; text: string }[]): RankedItem[] | null {
+  if (!payload || typeof payload !== 'object') return null;
+  const items = (payload as { items?: unknown }).items;
+  if (!Array.isArray(items) || items.length !== want.length) return null;
+  const texts = new Map(want.map((item) => [item.id, item.text]));
+  const seen = new Set<string>();
+  const out: RankedItem[] = [];
+  for (const raw of items) {
+    if (!raw || typeof raw !== 'object') return null;
+    const item = raw as { id?: unknown; text?: unknown; relevance?: unknown };
+    if (typeof item.id !== 'string' || seen.has(item.id) || texts.get(item.id) !== item.text) return null;
+    if (typeof item.relevance !== 'number' || !Number.isFinite(item.relevance)) return null;
+    seen.add(item.id);
+    out.push({ id: item.id, text: item.text as string, relevance: item.relevance });
+  }
+  return out;
+}
+
+function validVerifyPayload(payload: unknown, wantIds: string[]): JevVerifyPayload['checks'] | null {
+  if (!payload || typeof payload !== 'object') return null;
+  const checks = (payload as { checks?: unknown }).checks;
+  if (!Array.isArray(checks) || checks.length !== wantIds.length) return null;
+  const out: JevVerifyPayload['checks'] = [];
+  for (let index = 0; index < checks.length; index++) {
+    const wantId = wantIds[index];
+    if (wantId === undefined) return null;
+    const raw = checks[index] as { id?: unknown; verdict?: unknown; confidence?: unknown; probabilities?: unknown };
+    if (!raw || typeof raw !== 'object' || raw.id !== wantId) return null;
+    if (typeof raw.verdict !== 'string' || !VERDICTS.includes(raw.verdict as Verdict)) return null;
+    if (typeof raw.confidence !== 'number' || !Number.isFinite(raw.confidence)) return null;
+    const probabilities = raw.probabilities as Partial<Record<string, unknown>> | null;
+    const chosen = probabilities?.[raw.verdict];
+    if (!probabilities || typeof probabilities !== 'object' || typeof chosen !== 'number' || !Number.isFinite(chosen)) {
+      return null;
+    }
+    out.push({
+      id: wantId,
+      verdict: raw.verdict as Verdict,
+      confidence: raw.confidence,
+      probabilities: probabilities as Record<Verdict, number>,
+    });
+  }
+  return out;
+}
+
 function joinProblems(problems: string[]) {
   return [...new Set(problems)].join(' ');
 }
@@ -263,31 +344,116 @@ function failureText(error: unknown, fallback: string) {
   return scrubText(error instanceof Error ? error.message : fallback);
 }
 
-export async function rerank(input: {
-  query: string;
-  items: { id: string; text: string }[];
-  topK: number;
-  minRelevance: number;
-}): Promise<RankResult> {
+export async function rerank(
+  input: {
+    query: string;
+    items: { id: string; text: string }[];
+    topK: number;
+    minRelevance: number;
+    /** Telemetry context (R18): stage name plus the sport/league being judged. */
+    stage?: string;
+    league?: string | null;
+    sport?: string | null;
+  },
+  deps?: { client?: { systemOne: (request: unknown, options?: unknown) => PromiseLike<unknown> } },
+): Promise<RankResult> {
   if (active === 'jev') {
+    // Breaker-open throws before any request, so nothing is recorded.
     assertBreakerClosed();
+    const stage = input.stage ?? 'rerank';
+    // Exact decision cache (R19): the whole raw rerank result, keyed by the
+    // query and the full candidate id+text list in order. A hit re-applies
+    // keepRanked fresh and leaves the breaker untouched.
+    const cacheParts: DecisionCacheParts = {
+      provider: 'jev',
+      promptVersion: DECISION_PROMPT_VERSION,
+      kind: 'jev-rerank',
+      question: RERANK_QUESTION,
+      criteria: null,
+      options: null,
+      state: { query: input.query, items: input.items },
+      topK: input.topK,
+      minRelevance: input.minRelevance,
+    };
+    const lookup = await readDecisionCache<JevRerankPayload>(cacheParts);
+    if (lookup.state === 'hit') {
+      const items = validRerankPayload(lookup.payload, input.items);
+      if (items) {
+        recordCacheHit({
+          provider: 'jev',
+          model: lookup.providerModel,
+          stage,
+          league: input.league ?? null,
+          sport: input.sport ?? null,
+          itemCount: input.items.length,
+        });
+        return {
+          items: keepRanked(items, input.topK, input.minRelevance),
+          scored: items,
+          providerModel: lookup.providerModel,
+          usage: null,
+          executionMs: 0,
+        };
+      }
+    }
+    const cacheState = lookup.state === 'bypass' ? ('bypass' as const) : ('miss' as const);
     const started = Date.now();
     try {
-      const result = await jevRerank({
-        query: input.query,
-        items: input.items,
-        topK: Math.max(input.items.length, 1),
-        minRelevance: 0,
-      }, jevCall());
+      const result = await jevRerank(
+        {
+          query: input.query,
+          items: input.items,
+          topK: Math.max(input.items.length, 1),
+          minRelevance: 0,
+        },
+        deps?.client ? { client: deps.client } : jevCall(),
+      );
+      const providerModel = typeof result.model === 'string' ? result.model : null;
+      const usage = usageOf(result.usage);
+      const durationMs = Date.now() - started;
+      recordProviderRequest({
+        provider: 'jev',
+        model: providerModel,
+        stage,
+        league: input.league ?? null,
+        sport: input.sport ?? null,
+        itemCount: input.items.length,
+        durationMs,
+        inputTokens: usage?.inputTokens ?? null,
+        outputTokens: usage?.outputTokens ?? null,
+        success: true,
+        cacheState,
+      });
+      await writeDecisionCache(
+        cacheParts,
+        {
+          items: result.items,
+          model: providerModel,
+          usage: result.usage ?? null,
+          status: result.status,
+          evaluated: result.evaluated,
+        } satisfies JevRerankPayload,
+        providerModel,
+      );
       noteDecisionSuccess();
       return {
         items: keepRanked(result.items, input.topK, input.minRelevance),
         scored: result.items,
-        providerModel: typeof result.model === 'string' ? result.model : null,
-        usage: usageOf(result.usage),
-        executionMs: Date.now() - started,
+        providerModel,
+        usage,
+        executionMs: durationMs,
       };
     } catch (error) {
+      recordProviderRequest({
+        provider: 'jev',
+        stage,
+        league: input.league ?? null,
+        sport: input.sport ?? null,
+        itemCount: input.items.length,
+        durationMs: Date.now() - started,
+        success: false,
+        cacheState,
+      });
       rethrowIfStopped(error);
       noteDecisionFailure(error, 'The ranking call failed.');
       throw error;
@@ -299,7 +465,7 @@ export async function rerank(input: {
   let providerModel: string | null = null;
   let usage: DecisionUsage | null = null;
   let executionMs = 0;
-  for (let index = 0; index < input.items.length; index++) {
+  for (const [index, item] of input.items.entries()) {
     throwIfStopped();
     // The run breaker is checked before every call: once it is open, no
     // further provider calls happen in this run (R12).
@@ -310,20 +476,35 @@ export async function rerank(input: {
       stopped = true;
       break;
     }
-    const item = input.items[index]!;
-    if (input.items.length > 1) info(`Ranking ${index + 1} of ${input.items.length}...`, { stage: 'rerank', completed: index, total: input.items.length });
     const started = Date.now();
     try {
       const result = await decide({
         kind: 'noul',
         state: { query: input.query, item: item.text },
         question: RERANK_QUESTION,
+        promptVersion: DECISION_PROMPT_VERSION,
+        cache: { id: item.id, topK: input.topK, minRelevance: input.minRelevance },
+        telemetry: {
+          stage: input.stage ?? 'rerank',
+          league: input.league ?? null,
+          sport: input.sport ?? null,
+          itemCount: 1,
+        },
       });
       scored.push({ ...item, relevance: yesProbability(result) });
       providerModel = result.providerModel ?? providerModel;
-      usage = result.usage ?? usage;
-      executionMs += Date.now() - started;
-      noteDecisionSuccess();
+      usage = addUsage(usage, result.usage);
+      executionMs += result.cacheHit ? 0 : Date.now() - started;
+      // A cache hit is not a provider success: the breaker stays untouched.
+      if (!result.cacheHit) noteDecisionSuccess();
+      if (input.items.length > 1)
+        info(`Ranking ${index + 1} of ${input.items.length}... (${formatElapsed(runElapsedMs())} elapsed)`, {
+          stage: 'rerank',
+          completed: index + 1,
+          total: input.items.length,
+          ...(input.sport ? { sport: input.sport } : {}),
+          ...(input.league ? { league: input.league } : {}),
+        });
     } catch (error) {
       rethrowIfStopped(error);
       if (error instanceof BreakerOpen) {
@@ -335,6 +516,14 @@ export async function rerank(input: {
       const message = noted.message;
       problems.push(message);
       reportProblem(`Ranking failed: ${message}`, { stage: 'rerank' });
+      if (input.items.length > 1)
+        info(`Ranking ${index + 1} of ${input.items.length}... (${formatElapsed(runElapsedMs())} elapsed)`, {
+          stage: 'rerank',
+          completed: index + 1,
+          total: input.items.length,
+          ...(input.sport ? { sport: input.sport } : {}),
+          ...(input.league ? { league: input.league } : {}),
+        });
       if (noted.tripped) {
         problems.push('Stopped ranking after 3 failures in a row.');
         stopped = true;
@@ -354,7 +543,17 @@ export async function rerank(input: {
   };
 }
 
-export async function verify(input: { claims: Claim[]; minConfidence: number }): Promise<{
+export async function verify(
+  input: {
+    claims: Claim[];
+    minConfidence: number;
+    /** Telemetry context (R18): stage name plus the sport/league being judged. */
+    stage?: string;
+    league?: string | null;
+    sport?: string | null;
+  },
+  deps?: { client?: { systemOne: (request: unknown, options?: unknown) => PromiseLike<unknown> } },
+): Promise<{
   checks: {
     id: string;
     verdict: Verdict;
@@ -371,18 +570,121 @@ export async function verify(input: { claims: Claim[]; minConfidence: number }):
 }> {
   if (active === 'jev') {
     assertBreakerClosed();
+    const stage = input.stage ?? 'verify';
+    // Exact decision cache (R19): the raw checks payload, keyed by the claims
+    // id+text in order. A hit re-runs the probability mapping and the verify
+    // gate fresh and leaves the breaker untouched.
+    const cacheParts: DecisionCacheParts = {
+      provider: 'jev',
+      promptVersion: DECISION_PROMPT_VERSION,
+      kind: 'jev-verify',
+      question: VERIFY_QUESTION,
+      criteria: VERIFY_CRITERIA,
+      options: VERDICTS,
+      state: { claims: input.claims },
+      minConfidence: input.minConfidence,
+    };
+    const lookup = await readDecisionCache<JevVerifyPayload>(cacheParts);
+    if (lookup.state === 'hit') {
+      const stored = validVerifyPayload(
+        lookup.payload,
+        input.claims.map((claim) => claim.id),
+      );
+      if (stored) {
+        const checks = stored.map((check) => {
+          const confidence = chosenVerdictProbability(check.probabilities, check.verdict);
+          return {
+            id: check.id,
+            verdict: check.verdict,
+            confidence,
+            status: confidence >= input.minConfidence ? ('ready' as const) : ('review' as const),
+            probabilities: check.probabilities,
+            providerModel: lookup.providerModel,
+            usage: null,
+            providerConfidence: check.confidence,
+            executionMs: 0,
+          };
+        });
+        recordCacheHit({
+          provider: 'jev',
+          model: lookup.providerModel,
+          stage,
+          league: input.league ?? null,
+          sport: input.sport ?? null,
+          claimCount: input.claims.length,
+        });
+        return { checks };
+      }
+    }
+    const cacheState = lookup.state === 'bypass' ? ('bypass' as const) : ('miss' as const);
     const started = Date.now();
     try {
-      const result = await jevVerify(input, jevCall());
-      noteDecisionSuccess();
+      const result = await jevVerify(input, deps?.client ? { client: deps.client } : jevCall());
+      // jev-recipes stores the provider's confidence on check.confidence and
+      // sets status from that field. Gate on probabilities[verdict] instead.
       const meta = {
         providerModel: typeof result.model === 'string' ? result.model : null,
         usage: usageOf(result.usage),
-        providerConfidence: null,
         executionMs: Date.now() - started,
       };
-      return { checks: result.checks.map((check) => ({ ...check, ...meta })) };
+      // Map (and so validate) before recording or caching: a payload whose
+      // chosen probability is missing is a failure and is never cached.
+      const checks = result.checks.map((check) => {
+        const confidence = chosenVerdictProbability(check.probabilities, check.verdict);
+        return {
+          id: check.id,
+          verdict: check.verdict,
+          confidence,
+          status: confidence >= input.minConfidence ? ('ready' as const) : ('review' as const),
+          probabilities: check.probabilities,
+          providerModel: meta.providerModel,
+          usage: meta.usage,
+          providerConfidence: check.confidence,
+          executionMs: meta.executionMs,
+        };
+      });
+      // One record for this request. The usage rides on every check above for
+      // the saved rows, but telemetry counts the request once (R18).
+      recordProviderRequest({
+        provider: 'jev',
+        model: meta.providerModel,
+        stage,
+        league: input.league ?? null,
+        sport: input.sport ?? null,
+        claimCount: input.claims.length,
+        durationMs: meta.executionMs,
+        inputTokens: meta.usage?.inputTokens ?? null,
+        outputTokens: meta.usage?.outputTokens ?? null,
+        success: true,
+        cacheState,
+      });
+      await writeDecisionCache(
+        cacheParts,
+        {
+          checks: result.checks.map((check) => ({
+            id: check.id,
+            verdict: check.verdict,
+            confidence: check.confidence,
+            probabilities: check.probabilities,
+          })),
+          model: meta.providerModel,
+          usage: result.usage ?? null,
+        } satisfies JevVerifyPayload,
+        meta.providerModel,
+      );
+      noteDecisionSuccess();
+      return { checks };
     } catch (error) {
+      recordProviderRequest({
+        provider: 'jev',
+        stage,
+        league: input.league ?? null,
+        sport: input.sport ?? null,
+        claimCount: input.claims.length,
+        durationMs: Date.now() - started,
+        success: false,
+        cacheState,
+      });
       rethrowIfStopped(error);
       noteDecisionFailure(error, 'The decision check failed.');
       throw error;
@@ -398,7 +700,7 @@ export async function verify(input: { claims: Claim[]; minConfidence: number }):
   const checks = [];
   const problems: string[] = [];
   let stopped = false;
-  for (let index = 0; index < input.claims.length; index++) {
+  for (const [index, claim] of input.claims.entries()) {
     throwIfStopped();
     // The run breaker is checked before every call (R12).
     try {
@@ -408,8 +710,6 @@ export async function verify(input: { claims: Claim[]; minConfidence: number }):
       stopped = true;
       break;
     }
-    const claim = input.claims[index]!;
-    if (input.claims.length > 1) info(`Checking ${index + 1} of ${input.claims.length}...`, { stage: 'verify', completed: index, total: input.claims.length });
     const started = Date.now();
     try {
       const result = await decide({
@@ -418,22 +718,39 @@ export async function verify(input: { claims: Claim[]; minConfidence: number }):
         question: VERIFY_QUESTION,
         options: VERDICTS,
         criteria: VERIFY_CRITERIA,
+        promptVersion: DECISION_PROMPT_VERSION,
+        cache: { id: claim.id, minConfidence: input.minConfidence },
+        telemetry: {
+          stage: input.stage ?? 'verify',
+          league: input.league ?? null,
+          sport: input.sport ?? null,
+          claimCount: 1,
+        },
       });
-      const probabilities = probabilityMap(result);
-      const verdict = verdictOf(result.choice);
+      const probabilities = probabilityMap(result, VERDICTS);
+      const verdict = verdictOf(result.choice, VERDICTS);
       const confidence = probabilities[verdict];
       checks.push({
         id: claim.id,
         verdict,
         confidence,
-        status: confidence >= input.minConfidence ? 'ready' as const : 'review' as const,
+        status: confidence >= input.minConfidence ? ('ready' as const) : ('review' as const),
         probabilities,
         providerModel: result.providerModel ?? null,
         usage: result.usage ?? null,
         providerConfidence: result.providerConfidence ?? null,
-        executionMs: Date.now() - started,
+        executionMs: result.cacheHit ? 0 : Date.now() - started,
       });
-      noteDecisionSuccess();
+      // A cache hit is not a provider success: the breaker stays untouched.
+      if (!result.cacheHit) noteDecisionSuccess();
+      if (input.claims.length > 1)
+        info(`Checking ${index + 1} of ${input.claims.length} claims... (${formatElapsed(runElapsedMs())} elapsed)`, {
+          stage: 'verify',
+          completed: index + 1,
+          total: input.claims.length,
+          ...(input.sport ? { sport: input.sport } : {}),
+          ...(input.league ? { league: input.league } : {}),
+        });
     } catch (error) {
       rethrowIfStopped(error);
       if (error instanceof BreakerOpen) {
@@ -445,6 +762,14 @@ export async function verify(input: { claims: Claim[]; minConfidence: number }):
       const message = noted.message;
       problems.push(message);
       reportProblem(`Check failed: ${message}`, { stage: 'verify' });
+      if (input.claims.length > 1)
+        info(`Checking ${index + 1} of ${input.claims.length} claims... (${formatElapsed(runElapsedMs())} elapsed)`, {
+          stage: 'verify',
+          completed: index + 1,
+          total: input.claims.length,
+          ...(input.sport ? { sport: input.sport } : {}),
+          ...(input.league ? { league: input.league } : {}),
+        });
       if (noted.tripped) {
         problems.push('Stopped checking after 3 failures in a row.');
         stopped = true;
@@ -456,173 +781,10 @@ export async function verify(input: { claims: Claim[]; minConfidence: number }):
   return { checks, ...(problem ? { problem } : {}), ...(stopped ? { stopped } : {}) };
 }
 
-async function autojevConfig() {
-  const configured = process.env.AUTOJEV_URL?.trim();
-  if (!configured) throw new Error('Set AUTOJEV_URL in .env before using model=tail-jev.');
-  const key = process.env.AUTOJEV_API_KEY?.trim();
-  if (!key) throw new Error('Set AUTOJEV_API_KEY in .env before using model=tail-jev.');
-  const base = await assertTailnetBase(configured);
-  const url = base.endsWith('/systemone') ? base : `${base}/systemone`;
-  return { url, key };
-}
-
-async function decide(body: {
-  kind: 'noul' | 'choice';
-  state: unknown;
-  question: string;
-  options?: readonly string[];
-  criteria?: Record<string, string>;
-}) {
-  const { url, key } = await autojevConfig();
-  const options = body.options ? [...body.options] : [];
-  if (body.kind === 'choice' && options.length < 2) throw new Error('Autojev choice needs at least two options.');
-  const criteria = body.criteria ?? Object.fromEntries(options.map((option) => [option, option]));
-  const questions = {
-    answer:
-      body.kind === 'noul'
-        ? { type: 'noul', instructions: body.question }
-        : { type: 'choice', instructions: body.question, criteria },
-  };
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      method: 'POST',
-      redirect: 'error',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        Authorization: `Bearer ${key}`,
-      },
-      body: JSON.stringify({ state: body.state, questions }),
-      signal: linkedTimeout(120_000),
-    });
-  } catch (error) {
-    rethrowIfStopped(error);
-    const name = error instanceof Error ? error.name : '';
-    if (name === 'TimeoutError' || name === 'AbortError') throw new Error('Autojev decide timed out.');
-    throw new Error('Autojev decide failed. The tailnet server did not answer.');
+function chosenVerdictProbability(probabilities: Partial<Record<string, number>> | null | undefined, verdict: string) {
+  const confidence = probabilities?.[verdict];
+  if (typeof confidence !== 'number' || !Number.isFinite(confidence)) {
+    throw new Error('Jev verify did not include a finite probability for the chosen verdict.');
   }
-  const text = await response.text();
-  let payload: unknown = {};
-  if (text) {
-    try {
-      payload = JSON.parse(text) as unknown;
-    } catch {
-      payload = { error: { message: text.slice(0, 300) } };
-    }
-  }
-  if (response.status === 401) throw new Error('Autojev rejected AUTOJEV_API_KEY.');
-  if (!response.ok) {
-    // Scrub the endpoint, the key, and any bearer or query credentials before
-    // this message reaches stderr or a board note (R11).
-    throw new Error(`Autojev decide failed: ${scrubText(errorMessage(payload) ?? `HTTP ${response.status}`)}`);
-  }
-  return asDecide(body.kind, options, payload);
-}
-
-function errorMessage(payload: unknown) {
-  if (!payload || typeof payload !== 'object') return undefined;
-  const body = payload as { error?: { message?: unknown } | string; message?: unknown };
-  if (typeof body.error === 'string') return body.error;
-  if (body.error && typeof body.error === 'object' && typeof body.error.message === 'string') return body.error.message;
-  if (typeof body.message === 'string') return body.message;
-  return undefined;
-}
-
-function usageOf(raw: unknown): DecisionUsage | null {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const row = raw as Record<string, unknown>;
-  const input = row.input_tokens ?? row.inputTokens;
-  const output = row.output_tokens ?? row.outputTokens;
-  const inputTokens = typeof input === 'number' && Number.isFinite(input) ? input : null;
-  const outputTokens = typeof output === 'number' && Number.isFinite(output) ? output : null;
-  if (inputTokens == null && outputTokens == null) return null;
-  return { inputTokens, outputTokens };
-}
-
-/** Provider-level metadata: the returned model version, token usage, and a
- *  separate confidence field on a choice answer. All optional; a provider that
- *  does not send them leaves nulls (R13). */
-function providerMeta(payload: unknown, answer: { confidence?: unknown }) {
-  const body = payload as { model?: unknown } | null;
-  const providerModel = typeof body?.model === 'string' && body.model.trim() ? body.model.trim() : null;
-  const usage = usageOf((payload as { usage?: unknown } | null)?.usage);
-  const providerConfidence = typeof answer.confidence === 'number' && Number.isFinite(answer.confidence)
-    ? answer.confidence
-    : null;
-  return { providerModel, usage, providerConfidence };
-}
-
-function asDecide(kind: 'noul' | 'choice', options: string[], payload: unknown): DecideResponse {
-  const answer = readAnswer(payload);
-  const base = kind === 'noul' ? noulResult(answer) : choiceResult(options, answer);
-  return { ...base, ...providerMeta(payload, answer) };
-}
-
-function readAnswer(payload: unknown) {
-  if (!payload || typeof payload !== 'object') throw new Error('Autojev decide returned an unexpected payload.');
-  const answers = (payload as { answers?: unknown }).answers;
-  if (!answers || typeof answers !== 'object') throw new Error('Autojev decide returned no answer.');
-  const answer = (answers as { answer?: unknown }).answer;
-  if (!answer || typeof answer !== 'object') throw new Error('Autojev decide returned no answer.');
-  return answer as { noul?: unknown; choice?: unknown; probabilities?: unknown; confidence?: unknown };
-}
-
-function noulResult(answer: { noul?: unknown }): DecideResponse {
-  const yes = answer.noul;
-  // A probability outside [0,1] is a contract failure, not a clamp (R10).
-  if (typeof yes !== 'number' || !Number.isFinite(yes) || yes < 0 || yes > 1) {
-    throw new Error('Autojev noul response did not include a probability between 0 and 1.');
-  }
-  return { options: ['true', 'false'], probabilities: [yes, 1 - yes], choice: yes >= 0.5 ? 'true' : 'false' };
-}
-
-/** Rounding slack for a provider that rounds each probability to a few places. */
-const PROBABILITY_TOLERANCE = 0.01;
-
-function choiceResult(options: string[], answer: { choice?: unknown; probabilities?: unknown }): DecideResponse {
-  const raw = answer.probabilities;
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    throw new Error('Autojev decide returned probabilities that do not match the options.');
-  }
-  const map = raw as Record<string, unknown>;
-  for (const key of Object.keys(map)) {
-    if (!options.includes(key)) throw new Error(`Autojev decide returned an unknown option: ${key}`);
-  }
-  const probabilities = options.map((option) => {
-    const value = map[option];
-    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1) {
-      throw new Error('Autojev decide returned probabilities that do not match the options.');
-    }
-    return value;
-  });
-  const mass = probabilities.reduce((sum, value) => sum + value, 0);
-  if (Math.abs(mass - 1) > PROBABILITY_TOLERANCE) {
-    throw new Error(`Autojev decide probabilities sum to ${mass.toFixed(4)}, not 1 within ${PROBABILITY_TOLERANCE}.`);
-  }
-  if (typeof answer.choice !== 'string' || !options.includes(answer.choice)) {
-    throw new Error('Autojev decide returned a choice outside the options.');
-  }
-  const chosen = probabilities[options.indexOf(answer.choice)]!;
-  const best = Math.max(...probabilities);
-  // The choice must agree with the highest probability, ties allowed.
-  if (chosen + 1e-6 < best) {
-    throw new Error('Autojev decide chose an option that is not the highest probability.');
-  }
-  return { options, probabilities, choice: answer.choice };
-}
-
-function yesProbability(result: DecideResponse) {
-  const index = result.options.indexOf('true');
-  if (index < 0) throw new Error('Autojev noul response did not include true.');
-  return result.probabilities[index]!;
-}
-
-function probabilityMap(result: DecideResponse) {
-  return Object.fromEntries(result.options.map((option, index) => [option, result.probabilities[index]!])) as Record<Verdict, number>;
-}
-
-function verdictOf(choice: string): Verdict {
-  if (VERDICTS.includes(choice as Verdict)) return choice as Verdict;
-  throw new Error(`Autojev returned an unknown verdict: ${choice}`);
+  return confidence;
 }

@@ -4,8 +4,8 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ProgressDto } from '../../../../shared/contracts.js';
-import { RunProgressPanel, progressLabel } from './RunProgress';
-import { useRunEvents, type RunProgressSnapshot } from './use-run-events';
+import { formatElapsed, progressLabel, RunProgressPanel } from './RunProgress';
+import { type RunProgressSnapshot, useRunEvents } from './use-run-events';
 
 const waiting: RunProgressSnapshot = {
   message: 'Waiting for progress.',
@@ -68,6 +68,7 @@ function client() {
 afterEach(() => {
   cleanup();
   FakeSource.instances = [];
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -85,13 +86,25 @@ describe('RunProgressPanel', () => {
         onCancel={onCancel}
       />,
     );
-    expect(screen.getByRole('status').textContent).not.toContain('%');
-    expect(screen.getByRole('status').textContent).toContain('running');
+    // SLATE-08: the live region is the message <p> only, never the whole
+    // panel (which would announce the elapsed clock every second).
+    const statuses = screen.getAllByRole('status');
+    expect(statuses).toHaveLength(1);
+    expect(statuses[0]!.textContent).toBe('Waiting for progress.');
+    expect(screen.getByText('running').textContent).not.toContain('%');
 
     rerender(
       <RunProgressPanel
         status="running"
-        progress={{ ...waiting, stage: 'rank', sport: 'Football', league: 'NFL', completed: 1, total: 4, message: 'Ranking' }}
+        progress={{
+          ...waiting,
+          stage: 'rank',
+          sport: 'Football',
+          league: 'NFL',
+          completed: 1,
+          total: 4,
+          message: 'Ranking',
+        }}
         disconnected={false}
         cancelPending={false}
         cancelError=""
@@ -113,8 +126,77 @@ describe('RunProgressPanel', () => {
     );
     const note = screen.getByText(/lost the event stream/);
     expect(note.textContent).not.toMatch(/stopped/i);
+    expect(
+      screen.getByText('A model request that already started can still be charged. Completed boards stay.'),
+    ).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Cancel run' }));
     expect(onCancel).toHaveBeenCalledOnce();
+  });
+
+  it('renders the league checklist, the bar, and queued roster leagues', async () => {
+    const user = userEvent.setup();
+    const onCancel = vi.fn();
+    render(
+      <RunProgressPanel
+        status="running"
+        progress={{ ...waiting, message: 'Test engine started.' }}
+        disconnected={false}
+        cancelPending={false}
+        cancelError=""
+        onCancel={onCancel}
+        roster={['Football/NFL', 'Football/NCAA', 'Soccer/Premier League', 'Soccer/La Liga']}
+        leagues={
+          new Map([
+            ['Football/NFL', 'saved'],
+            ['Football/NCAA', 'building'],
+            ['Soccer/Premier League', 'failed'],
+          ])
+        }
+      />,
+    );
+    expect(screen.getByText('Test engine started.')).toBeTruthy();
+    // SLATE-07: the checklist collapses to a saved-count summary with an expand.
+    expect(screen.getByText('1 of 4 leagues saved')).toBeTruthy();
+    await user.click(screen.getByText('1 of 4 leagues saved'));
+    expect(screen.getByText('Football')).toBeTruthy();
+    expect(screen.getByText('NFL — Saved')).toBeTruthy();
+    expect(screen.getByText('NCAA — Building')).toBeTruthy();
+    expect(screen.getByText('Premier League — Failed')).toBeTruthy();
+    expect(screen.getByText('La Liga — Queued')).toBeTruthy();
+    const bar = screen.getByRole('progressbar', { name: 'Leagues finished' });
+    expect(bar.getAttribute('aria-valuemin')).toBe('0');
+    expect(bar.getAttribute('aria-valuemax')).toBe('4');
+    expect(bar.getAttribute('aria-valuenow')).toBe('2');
+    // Percent appears once, in the leading header row.
+    expect(screen.getByText('50%')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Cancel run' }));
+    expect(onCancel).toHaveBeenCalledOnce();
+  });
+
+  it('ticks the elapsed clock from startedAt', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-01T00:03:30Z'));
+    render(
+      <RunProgressPanel
+        status="running"
+        progress={waiting}
+        disconnected={false}
+        cancelPending={false}
+        cancelError=""
+        onCancel={vi.fn()}
+        startedAt="2026-12-01T00:00:00Z"
+      />,
+    );
+    expect(screen.getByText('Elapsed 3:30')).toBeTruthy();
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(screen.getByText('Elapsed 3:31')).toBeTruthy();
+
+    expect(formatElapsed(0)).toBe('0:00');
+    expect(formatElapsed(65_000)).toBe('1:05');
+    expect(formatElapsed(3_661_000)).toBe('1:01:01');
+    expect(formatElapsed(-5000)).toBe('0:00');
   });
 });
 
@@ -131,7 +213,9 @@ describe('useRunEvents', () => {
       source?.emit('progress', progress({ sequence: 2, message: 'Still ranking' }));
     });
     expect(invalidate).toHaveBeenCalledTimes(1);
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['slate', 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'] });
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ['slate', 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'],
+    });
 
     act(() => {
       source?.emit('progress', progress({ sequence: 3, revision: 2, terminal: true, message: 'Done' }));
@@ -145,6 +229,50 @@ describe('useRunEvents', () => {
       return key?.[0] === 'slate';
     });
     expect(slateCalls.length).toBe(3);
+  });
+
+  it('accumulates league states from building, saved, error, and checkpoint events', () => {
+    vi.stubGlobal('EventSource', FakeSource);
+    const { wrapper } = client();
+    const { result } = renderHook(() => useRunEvents('run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', true), { wrapper });
+    const source = FakeSource.instances[0];
+    const emit = (over: Partial<ProgressDto>, extra: Record<string, unknown> = {}) => {
+      source?.emit('progress', { ...progress(over), ...extra });
+    };
+
+    act(() => {
+      emit({ stage: 'league', sport: 'Football', league: 'NFL' });
+      emit({ stage: 'league', sport: 'Basketball', league: 'NBA' });
+      emit({ stage: 'league', sport: 'Soccer', league: 'Premier League' });
+      emit({ stage: 'league', sport: 'Soccer', league: 'La Liga' });
+      emit({ stage: 'league', sport: 'Hockey', league: 'NHL' });
+    });
+    expect(result.current.leagues.get('Football/NFL')).toBe('building');
+    expect(result.current.leagues.get('Soccer/La Liga')).toBe('building');
+
+    act(() => {
+      emit({ stage: 'league-saved', sport: 'Football', league: 'NFL' });
+      emit({ stage: 'league', sport: 'Basketball', league: 'NBA' }, { level: 'error' });
+      emit({ stage: 'checkpoint', sport: 'Soccer', league: null });
+      emit({ stage: 'league', sport: 'Soccer', league: 'La Liga' }, { level: 'error' });
+    });
+    expect(result.current.leagues.get('Football/NFL')).toBe('saved');
+    expect(result.current.leagues.get('Basketball/NBA')).toBe('failed');
+    expect(result.current.leagues.get('Soccer/Premier League')).toBe('saved');
+    expect(result.current.leagues.get('Soccer/La Liga')).toBe('failed');
+
+    act(() => {
+      // A sport-only running note must not downgrade a finished league, and a
+      // bare checkpoint saves what is still building (the fake engine path).
+      emit({ stage: 'running', sport: 'Basketball', league: null });
+      emit({ stage: 'running', sport: 'Football', league: 'NFL' });
+      emit({ stage: 'checkpoint', sport: null, league: null });
+      emit({ stage: 'succeeded', sport: null, league: null, terminal: true }, {});
+    });
+    expect(result.current.leagues.get('Basketball/NBA')).toBe('failed');
+    expect(result.current.leagues.get('Football/NFL')).toBe('saved');
+    expect(result.current.leagues.get('Hockey/NHL')).toBe('saved');
+    expect(result.current.leagues.size).toBe(5);
   });
 
   it('stays closed until the id is a live run', () => {

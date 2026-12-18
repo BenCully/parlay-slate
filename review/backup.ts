@@ -56,14 +56,17 @@ export async function backupDb(
   return { path: finalPath, bytes: info.size, integrity: 'ok' };
 }
 
-export async function pruneBackups(dir: string, keep = KEEP) {
+async function pruneBackups(dir: string, keep = KEEP) {
   let names: string[] = [];
   try {
     names = await readdir(dir);
   } catch {
     return;
   }
-  const backups = names.filter((name) => BACKUP_NAME.test(name)).sort().reverse();
+  const backups = names
+    .filter((name) => BACKUP_NAME.test(name))
+    .sort()
+    .reverse();
   const kept = new Set(backups.slice(0, keep).map((name) => BACKUP_NAME.exec(name)?.[1]));
   for (const name of backups.slice(keep)) await unlink(join(dir, name)).catch(() => undefined);
   for (const name of names) {

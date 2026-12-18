@@ -4,9 +4,9 @@
 // two seconds so a writer can finish the file, then taken over. Release deletes
 // the file only when the ownership token matches.
 import { execFile } from 'node:child_process';
-import { mkdir, open, readFile, rm, stat } from 'node:fs/promises';
-import { readFileSync, rmSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
+import { readFileSync, rmSync } from 'node:fs';
+import { type FileHandle, mkdir, open, readFile, rm, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 
@@ -17,7 +17,8 @@ const execFileAsync = promisify(execFile);
 const owned = new Map<string, string>();
 
 function heldBy(pid: number | null) {
-  if (pid == null) return 'Another npm start is already running. Stop that process, or remove runs/slate.lock if it is gone.';
+  if (pid == null)
+    return 'Another npm start is already running. Stop that process, or remove runs/slate.lock if it is gone.';
   return `Another npm start is already running (pid ${pid}). Stop that process before starting another.`;
 }
 
@@ -60,7 +61,9 @@ function pidAlive(pid: number) {
 
 async function startLabel(pid: number) {
   try {
-    const { stdout } = await execFileAsync('ps', ['-o', 'lstart=', '-p', String(pid)], { timeout: 2000 });
+    const { stdout } = await execFileAsync('ps', ['-o', 'lstart=', '-p', String(pid)], {
+      timeout: 2000,
+    });
     const text = stdout.trim();
     return text || null;
   } catch {
@@ -85,7 +88,7 @@ async function fileAge(path: string) {
 }
 
 async function take(path: string, reclaimed: boolean, token: string, label: string | null): Promise<void> {
-  let handle;
+  let handle: FileHandle;
   try {
     handle = await open(path, 'wx');
   } catch (error) {
@@ -94,8 +97,8 @@ async function take(path: string, reclaimed: boolean, token: string, label: stri
     const holder = await readLock(path);
     const stale = holder.started != null && Date.now() - holder.started > STALE_MS;
     const dead = holder.pid != null && !pidAlive(holder.pid);
-    const reused = holder.pid != null && pidAlive(holder.pid) && await reusedPid(holder);
-    const malformed = holder.pid == null && await fileAge(path) > MALFORMED_GRACE_MS;
+    const reused = holder.pid != null && pidAlive(holder.pid) && (await reusedPid(holder));
+    const malformed = holder.pid == null && (await fileAge(path)) > MALFORMED_GRACE_MS;
     if (!reclaimed && (dead || stale || reused || malformed)) {
       await rm(path, { force: true });
       return take(path, true, token, label);

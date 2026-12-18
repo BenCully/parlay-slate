@@ -1,9 +1,9 @@
-import type { ReviewDb, SqlValue } from '../db.js';
-import { confidenceTier, oddsBucket, profitUnits } from '../metrics.js';
-import { easternDay } from '../../slate/window.js';
 import { toDecimal } from '../../shared/parlay-math.js';
+import { easternDay } from '../../slate/window.js';
+import type { ReviewDb, SqlValue } from '../db.js';
 import type { GradeName } from '../grade.js';
-import { sportIdForLabel, type AnalyticsSportId } from './sports.js';
+import { confidenceTier, oddsBucket, profitUnits } from '../metrics.js';
+import { type AnalyticsSportId, sportIdForLabel } from './sports.js';
 
 const GRADED_ACTIONS = ['take', 'lean', 'pass', 'dropped'];
 
@@ -24,6 +24,11 @@ type LegSource = {
   prompt_version: string | null;
   kickoff: string;
   model: string | null;
+  risk_level: number | null;
+  policy_version: string | null;
+  derived_from: string | null;
+  favorite_min: number | null;
+  verify_min: number | null;
   result: GradeName | null;
   settled_at: string | null;
 };
@@ -36,6 +41,8 @@ type ParlaySource = {
   leg_count: number;
   model: string | null;
   prompt_version: string | null;
+  risk_level: number | null;
+  policy_version: string | null;
   result: string | null;
   effective_leg_count: number | null;
   legs_won: number | null;
@@ -49,7 +56,7 @@ export function revisionOf(db: ReviewDb) {
   return row ? Number(row.value) : 0;
 }
 
-export function bumpRevision(db: ReviewDb) {
+function bumpRevision(db: ReviewDb) {
   const current = revisionOf(db);
   db.run(
     `INSERT INTO analytics_meta (key, value) VALUES ('revision', ?)
@@ -64,7 +71,15 @@ export function refreshLegFacts(db: ReviewDb, legIds: string[]) {
   const rows = db.all<LegSource>(
     `SELECT l.leg_id, l.run_id, l.sport, l.league, l.market, l.market_key, l.action, l.american_price,
             l.implied_prob, l.fair_prob, l.model_prob, l.confidence, l.provider_model, l.prompt_version, l.kickoff,
-            r.model, o.result, o.settled_at
+            r.model, r.risk_level, r.policy_version,
+            l.derived_from,
+            COALESCE(l.favorite_min, CASE
+              WHEN r.gates_json IS NOT NULL AND json_valid(r.gates_json)
+                THEN json_extract(r.gates_json, '$.favoriteMin') ELSE NULL END) AS favorite_min,
+            COALESCE(l.verify_min, CASE
+              WHEN r.gates_json IS NOT NULL AND json_valid(r.gates_json)
+                THEN json_extract(r.gates_json, '$.verifyMin') ELSE NULL END) AS verify_min,
+            o.result, o.settled_at
      FROM predicted_legs l
      JOIN runs r ON r.run_id = l.run_id
      LEFT JOIN leg_outcomes o ON o.leg_id = l.leg_id
@@ -78,9 +93,11 @@ export function refreshLegFacts(db: ReviewDb, legIds: string[]) {
 
 export function refreshParlayFacts(db: ReviewDb, parlayIds: string[]) {
   if (!parlayIds.length) return;
-  db.run('DELETE FROM analytics_parlay_facts WHERE parlay_id IN (SELECT value FROM json_each(?))', [JSON.stringify(parlayIds)]);
+  db.run('DELETE FROM analytics_parlay_facts WHERE parlay_id IN (SELECT value FROM json_each(?))', [
+    JSON.stringify(parlayIds),
+  ]);
   const rows = db.all<ParlaySource>(
-    `SELECT p.parlay_id, p.run_id, p.sport, p.league, p.leg_count, r.model,
+    `SELECT p.parlay_id, p.run_id, p.sport, p.league, p.leg_count, r.model, r.risk_level, r.policy_version,
             (SELECT l.prompt_version FROM parlay_legs pl JOIN predicted_legs l ON l.leg_id = pl.leg_id
               WHERE pl.parlay_id = p.parlay_id AND l.prompt_version IS NOT NULL LIMIT 1) AS prompt_version,
             o.result, o.effective_leg_count, o.legs_won, o.near_miss, o.net_units, o.settled_decimal
@@ -93,7 +110,7 @@ export function refreshParlayFacts(db: ReviewDb, parlayIds: string[]) {
   for (const row of rows) insertParlay(db, row);
 }
 
-export function refreshDaily(db: ReviewDb, days: string[], sportIds: string[]) {
+function refreshDaily(db: ReviewDb, days: string[], sportIds: string[]) {
   const cleanDays = [...new Set(days.filter(Boolean))];
   const cleanSports = [...new Set(sportIds.filter(Boolean))];
   if (!cleanDays.length || !cleanSports.length) return;
@@ -106,10 +123,11 @@ export function refreshDaily(db: ReviewDb, days: string[], sportIds: string[]) {
   );
   db.run(
     `INSERT INTO analytics_daily (
-      day, sport_id, league, market, action, model, prompt_version,
+      day, sport_id, league, market, action, model, prompt_version, risk_level,
       w, l, p, v, pending, units, sum_market_p, sum_brier_model, n_brier_model, sum_brier_market, sum_decimal
     )
     SELECT kickoff_day, sport_id, COALESCE(league, ''), market, action, COALESCE(model, ''), COALESCE(prompt_version, ''),
+      COALESCE(risk_level, -1),
       SUM(result = 'win'), SUM(result = 'loss'), SUM(result = 'push'), SUM(result = 'void'), SUM(result = 'pending'),
       SUM(CASE WHEN y IS NOT NULL THEN profit_units ELSE 0 END),
       SUM(CASE WHEN y IS NOT NULL AND market_prob IS NOT NULL THEN market_prob ELSE 0 END),
@@ -120,7 +138,7 @@ export function refreshDaily(db: ReviewDb, days: string[], sportIds: string[]) {
     FROM analytics_leg_facts
     WHERE kickoff_day IN (SELECT value FROM json_each(:days))
       AND sport_id IN (SELECT value FROM json_each(:sports))
-    GROUP BY kickoff_day, sport_id, COALESCE(league, ''), market, action, COALESCE(model, ''), COALESCE(prompt_version, '')`,
+    GROUP BY kickoff_day, sport_id, COALESCE(league, ''), market, action, COALESCE(model, ''), COALESCE(prompt_version, ''), COALESCE(risk_level, -1)`,
     params,
   );
 }
@@ -135,8 +153,12 @@ export function refreshRun(db: ReviewDb, runId: string) {
      WHERE run_id = ? AND leg_id NOT IN (SELECT leg_id FROM predicted_legs WHERE run_id = ? AND removed_at IS NULL)`,
     [runId, runId],
   );
-  const legIds = db.all<{ leg_id: string }>('SELECT leg_id FROM predicted_legs WHERE run_id = ? AND removed_at IS NULL', [runId]).map((row) => row.leg_id);
-  const parlayIds = db.all<{ parlay_id: string }>('SELECT parlay_id FROM predicted_parlays WHERE run_id = ?', [runId]).map((row) => row.parlay_id);
+  const legIds = db
+    .all<{ leg_id: string }>('SELECT leg_id FROM predicted_legs WHERE run_id = ? AND removed_at IS NULL', [runId])
+    .map((row) => row.leg_id);
+  const parlayIds = db
+    .all<{ parlay_id: string }>('SELECT parlay_id FROM predicted_parlays WHERE run_id = ?', [runId])
+    .map((row) => row.parlay_id);
   refreshLegFacts(db, legIds);
   refreshParlayFacts(db, parlayIds);
   const after = db.all<{ kickoff_day: string; sport_id: string }>(
@@ -151,14 +173,22 @@ export function refreshRun(db: ReviewDb, runId: string) {
 
 export function rebuildAll(db: ReviewDb) {
   const legIds = db.all<{ leg_id: string }>('SELECT leg_id FROM predicted_legs').map((row) => row.leg_id);
-  const parlayIds = db.all<{ parlay_id: string }>('SELECT parlay_id FROM predicted_parlays').map((row) => row.parlay_id);
+  const parlayIds = db
+    .all<{ parlay_id: string }>('SELECT parlay_id FROM predicted_parlays')
+    .map((row) => row.parlay_id);
   db.exec('DELETE FROM analytics_leg_facts');
   db.exec('DELETE FROM analytics_parlay_facts');
   db.exec('DELETE FROM analytics_daily');
   refreshLegFacts(db, legIds);
   refreshParlayFacts(db, parlayIds);
-  const slices = db.all<{ kickoff_day: string; sport_id: string }>('SELECT DISTINCT kickoff_day, sport_id FROM analytics_leg_facts');
-  refreshDaily(db, slices.map((row) => row.kickoff_day), slices.map((row) => row.sport_id));
+  const slices = db.all<{ kickoff_day: string; sport_id: string }>(
+    'SELECT DISTINCT kickoff_day, sport_id FROM analytics_leg_facts',
+  );
+  refreshDaily(
+    db,
+    slices.map((row) => row.kickoff_day),
+    slices.map((row) => row.sport_id),
+  );
   bumpRevision(db);
 }
 
@@ -203,16 +233,23 @@ function insertLeg(db: ReviewDb, row: LegSource) {
     kickoff: row.kickoff,
     kickoff_day: day,
     settled_at: row.settled_at,
+    risk_level: row.risk_level,
+    policy_version: row.policy_version,
+    derived_from: row.derived_from,
+    favorite_min: row.favorite_min,
+    verify_min: row.verify_min,
   };
   db.run(
     `INSERT INTO analytics_leg_facts (
       leg_id, run_id, sport_id, sport, league, market, market_key, action, result, y, profit_units,
       decimal_price, american_price, implied_prob, market_prob, market_prob_kind, model_prob, confidence,
-      confidence_tier, odds_bucket, model, provider_model, prompt_version, kickoff, kickoff_day, settled_at
+      confidence_tier, odds_bucket, model, provider_model, prompt_version, kickoff, kickoff_day, settled_at,
+      risk_level, policy_version, derived_from, favorite_min, verify_min
     ) VALUES (
       :leg_id, :run_id, :sport_id, :sport, :league, :market, :market_key, :action, :result, :y, :profit_units,
       :decimal_price, :american_price, :implied_prob, :market_prob, :market_prob_kind, :model_prob, :confidence,
-      :confidence_tier, :odds_bucket, :model, :provider_model, :prompt_version, :kickoff, :kickoff_day, :settled_at
+      :confidence_tier, :odds_bucket, :model, :provider_model, :prompt_version, :kickoff, :kickoff_day, :settled_at,
+      :risk_level, :policy_version, :derived_from, :favorite_min, :verify_min
     )`,
     params,
   );
@@ -226,17 +263,26 @@ function insertParlay(db: ReviewDb, row: ParlaySource) {
      WHERE pl.parlay_id = ?`,
     [row.parlay_id],
   );
-  const sportIds = [...new Set(members.flatMap((member) => {
-    const id = member.sport ? sportIdForLabel(member.sport) : null;
-    return id ? [id] : [];
-  }))];
+  const sportIds = [
+    ...new Set(
+      members.flatMap((member) => {
+        const id = member.sport ? sportIdForLabel(member.sport) : null;
+        return id ? [id] : [];
+      }),
+    ),
+  ];
   const fallback = sportIdForLabel(row.sport);
   const ids: AnalyticsSportId[] = sportIds.length ? sportIds : fallback ? [fallback] : [];
   const scope = ids.length === 1 ? `single:${ids[0]}` : 'cross';
-  const sportId = ids.length === 1 ? ids[0]! : null;
-  const leagues = [...new Set(members.map((member) => member.league).filter((league): league is string => Boolean(league)))];
-  const league = leagues.length === 1 ? leagues[0]! : null;
-  const days = members.map((member) => (member.kickoff ? easternDay(member.kickoff) : '')).filter(Boolean).sort();
+  const sportId = ids.length === 1 ? (ids[0] ?? null) : null;
+  const leagues = [
+    ...new Set(members.map((member) => member.league).filter((league): league is string => Boolean(league))),
+  ];
+  const league = leagues.length === 1 ? (leagues[0] ?? null) : null;
+  const days = members
+    .map((member) => (member.kickoff ? easternDay(member.kickoff) : ''))
+    .filter(Boolean)
+    .sort();
   const kickoffDay = days[0] || '1970-01-01';
   const params: Record<string, SqlValue> = {
     parlay_id: row.parlay_id,
@@ -254,14 +300,16 @@ function insertParlay(db: ReviewDb, row: ParlaySource) {
     model: row.model,
     prompt_version: row.prompt_version,
     kickoff_day: kickoffDay,
+    risk_level: row.risk_level,
+    policy_version: row.policy_version,
   };
   db.run(
     `INSERT INTO analytics_parlay_facts (
       parlay_id, run_id, scope, sport_id, league, leg_count, effective_leg_count, legs_won, result,
-      near_miss, net_units, settled_decimal, model, prompt_version, kickoff_day
+      near_miss, net_units, settled_decimal, model, prompt_version, kickoff_day, risk_level, policy_version
     ) VALUES (
       :parlay_id, :run_id, :scope, :sport_id, :league, :leg_count, :effective_leg_count, :legs_won, :result,
-      :near_miss, :net_units, :settled_decimal, :model, :prompt_version, :kickoff_day
+      :near_miss, :net_units, :settled_decimal, :model, :prompt_version, :kickoff_day, :risk_level, :policy_version
     )`,
     params,
   );

@@ -2,7 +2,7 @@
   display: inline-flex;
   align-items: center;
   flex: 0 0 auto;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .disc,
@@ -17,8 +17,17 @@
   background: var(--glass-fill);
   border: 1px solid var(--glass-edge);
   box-shadow: inset 0 1px 0 var(--glass-edge-top);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
+  /* No backdrop blur on the discs (UI-POLISH-PASS-PLAN M3): a 450-row props
+     board put 800+ blur layers on the page and scroll dropped to ~25fps in
+     headless Chromium. The disc sits on a row that is already glass, so flat
+     fill + edge reads the same. The override beats the global [data-glass]
+     blur in tokens.css at higher specificity, order-independent. */
+}
+
+.disc[data-glass],
+.discSmall[data-glass] {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 .disc { width: 28px; height: 28px; }
@@ -34,12 +43,15 @@
   transform: none;
 }
 
+/* 10px is a deliberate decorative exception (UI-POLISH-PASS-PLAN T6): the mark
+   is aria-hidden and the team name is always text beside the disc, so the
+   initials never carry meaning alone and the small disc cannot fit 12px. */
 .initials {
   position: relative;
   z-index: 3;
   color: var(--text);
   font-size: 10px;
-  font-weight: 650;
+  font-weight: var(--fw);
   letter-spacing: 0.02em;
   line-height: 1;
 }

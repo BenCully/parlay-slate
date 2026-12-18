@@ -1,13 +1,13 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import '@fastify/cookie';
-import { verifyCognitoIdToken, type IdTokenCheck } from './id-token.js';
-import type { CognitoAuthClient, CognitoTokens } from './cognito-client.js';
-import type { AppUser, UserStore } from './users/store.js';
 import type { AuthMeDto } from '../shared/auth-contracts.js';
+import type { CognitoAuthClient, CognitoTokens } from './cognito-client.js';
+import type { CognitoConfig, RegistrationMode } from './exposure.js';
+import { type IdTokenCheck, verifyCognitoIdToken } from './id-token.js';
+import type { AppUser, UserStore } from './users/store.js';
 
 export type { CognitoConfig, RegistrationMode } from './exposure.js';
-import type { CognitoConfig, RegistrationMode } from './exposure.js';
 
 export type AuthSession = {
   csrf: string;
@@ -53,7 +53,7 @@ export function sameToken(left: string, right: string) {
   return timingSafeEqual(a, b);
 }
 
-export function sessionLive(session: AuthSession | undefined, now = Date.now()) {
+function sessionLive(session: AuthSession | undefined, now = Date.now()) {
   return !!session && now - session.createdAt < SESSION_MAX_AGE_MS;
 }
 
@@ -61,7 +61,10 @@ export function safeNextPath(raw: unknown): string {
   if (typeof raw !== 'string') return '/';
   if (!raw.startsWith('/') || raw.startsWith('//')) return '/';
   if (raw.includes('\\')) return '/';
-  if (/[\u0000-\u001f\u007f]/.test(raw)) return '/';
+  for (const char of raw) {
+    const code = char.charCodeAt(0);
+    if (code <= 31 || code === 127) return '/';
+  }
   return raw;
 }
 
@@ -176,7 +179,12 @@ export function registerAuth(
   options: AuthOptions,
 ) {
   const cookieName = sessionCookieName(options.secure);
-  const cookieBase = { httpOnly: true, sameSite: 'lax' as const, secure: options.secure, path: '/' };
+  const cookieBase = {
+    httpOnly: true,
+    sameSite: 'lax' as const,
+    secure: options.secure,
+    path: '/',
+  };
   const verify = options.verifyIdToken ?? verifyCognitoIdToken;
   const users = options.users ?? null;
   const cognitoClient = options.cognitoClient ?? null;
@@ -321,9 +329,10 @@ export function registerAuth(
     } catch {
       return reply.code(401).type('text/plain').send('Sign-in was rejected.');
     }
-    if (token.status >= 300 && token.status < 400) return reply.code(401).type('text/plain').send('Sign-in was rejected.');
+    if (token.status >= 300 && token.status < 400)
+      return reply.code(401).type('text/plain').send('Sign-in was rejected.');
     if (!token.ok) return reply.code(401).type('text/plain').send('Sign-in was rejected.');
-    const json = await token.json() as {
+    const json = (await token.json()) as {
       id_token?: string;
       access_token?: string;
       refresh_token?: string;
@@ -335,9 +344,8 @@ export function registerAuth(
     if (!claims) {
       return reply.code(401).type('text/plain').send('Sign-in was rejected.');
     }
-    const accessTokenExpiresAt = typeof json.expires_in === 'number' && json.expires_in > 0
-      ? Date.now() + json.expires_in * 1000
-      : undefined;
+    const accessTokenExpiresAt =
+      typeof json.expires_in === 'number' && json.expires_in > 0 ? Date.now() + json.expires_in * 1000 : undefined;
     const tokenFields = {
       accessToken: typeof json.access_token === 'string' ? json.access_token : undefined,
       refreshToken: typeof json.refresh_token === 'string' ? json.refresh_token : undefined,
@@ -390,7 +398,12 @@ export function registerAuth(
       return reply.code(403).type('text/plain').send('Sign-out was rejected.');
     }
     sessions.delete(id);
-    reply.clearCookie(cookieName, { path: '/', httpOnly: true, sameSite: 'lax', secure: options.secure });
+    reply.clearCookie(cookieName, {
+      path: '/',
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: options.secure,
+    });
     if (users && session.userId) {
       auditBestEffort(users, request, { userId: session.userId, emailNormalized: session.email, type: 'logout' });
     }
@@ -477,9 +490,8 @@ export function registerAuth(
         if (result.kind !== 'tokens') return null;
         stored.accessToken = result.tokens.accessToken;
         if (result.tokens.refreshToken) stored.refreshToken = result.tokens.refreshToken;
-        stored.accessTokenExpiresAt = result.tokens.expiresIn > 0
-          ? Date.now() + result.tokens.expiresIn * 1000
-          : Date.now() + 3600_000;
+        stored.accessTokenExpiresAt =
+          result.tokens.expiresIn > 0 ? Date.now() + result.tokens.expiresIn * 1000 : Date.now() + 3600_000;
         session.accessToken = stored.accessToken;
         session.refreshToken = stored.refreshToken;
         session.accessTokenExpiresAt = stored.accessTokenExpiresAt;
@@ -523,7 +535,7 @@ export function registerAuth(
       } catch {
         claims = null;
       }
-      if (!claims || claims.emailVerified !== true || !claims.sub) {
+      if (claims?.emailVerified !== true || !claims?.sub) {
         recordLoginFailure(emailNormalized);
         auditBestEffort(store, request, { emailNormalized, type: 'login_failure', detail: { reason: 'unverified' } });
         return incorrectCredentials(request, reply);
@@ -608,10 +620,13 @@ export function registerAuth(
       if (!email || !password) return invalid(request, reply);
       const name = displayNameField(body);
       if (!name.ok) return invalid(request, reply);
-      if (!tryRate([
-        { key: `register:ip:${request.ip}`, windowMs: HOUR_MS, limit: 5 },
-        { key: `register:email:${email}`, windowMs: HOUR_MS, limit: 5 },
-      ])) return rateLimited(request, reply);
+      if (
+        !tryRate([
+          { key: `register:ip:${request.ip}`, windowMs: HOUR_MS, limit: 5 },
+          { key: `register:email:${email}`, windowMs: HOUR_MS, limit: 5 },
+        ])
+      )
+        return rateLimited(request, reply);
       let result: Awaited<ReturnType<CognitoAuthClient['signUp']>>;
       try {
         result = await client.signUp(email, password, name.value);
@@ -625,7 +640,14 @@ export function registerAuth(
       if (result.kind === 'ok') {
         try {
           if (!store.getByEmail(email)) {
-            const provisioned = provisionByEmail(store, registrationMode, legacyEmails, email, name.value, result.userId);
+            const provisioned = provisionByEmail(
+              store,
+              registrationMode,
+              legacyEmails,
+              email,
+              name.value,
+              result.userId,
+            );
             userId = provisioned.userId;
           } else {
             userId = store.getByEmail(email)?.userId;
@@ -688,10 +710,13 @@ export function registerAuth(
       if (!body) return invalid(request, reply);
       const email = emailField(body);
       if (!email) return invalid(request, reply);
-      if (!tryRate([
-        { key: `resend:ip:${request.ip}`, windowMs: HOUR_MS, limit: 5 },
-        { key: `resend:email:${email}`, windowMs: HOUR_MS, limit: 5 },
-      ])) return rateLimited(request, reply);
+      if (
+        !tryRate([
+          { key: `resend:ip:${request.ip}`, windowMs: HOUR_MS, limit: 5 },
+          { key: `resend:email:${email}`, windowMs: HOUR_MS, limit: 5 },
+        ])
+      )
+        return rateLimited(request, reply);
       try {
         await client.resendConfirmationCode(email);
       } catch {
@@ -755,10 +780,13 @@ export function registerAuth(
       if (!body) return invalid(request, reply);
       const email = emailField(body);
       if (!email) return invalid(request, reply);
-      if (!tryRate([
-        { key: `forgot:ip:${request.ip}`, windowMs: HOUR_MS, limit: 5 },
-        { key: `forgot:email:${email}`, windowMs: HOUR_MS, limit: 5 },
-      ])) return rateLimited(request, reply);
+      if (
+        !tryRate([
+          { key: `forgot:ip:${request.ip}`, windowMs: HOUR_MS, limit: 5 },
+          { key: `forgot:email:${email}`, windowMs: HOUR_MS, limit: 5 },
+        ])
+      )
+        return rateLimited(request, reply);
       try {
         await client.forgotPassword(email);
       } catch {
@@ -966,19 +994,18 @@ export function registerAuth(
     if (OPEN_PATHS.has(path)) return;
     const usersMode = !!users;
     if (
-      usersMode
-      && (AUTH_PAGE_PATHS.has(path)
-        || path.startsWith('/assets/')
-        || path === '/favicon.svg'
-        || path === '/apple-touch-icon.png')
-    ) return;
+      usersMode &&
+      (AUTH_PAGE_PATHS.has(path) ||
+        path.startsWith('/assets/') ||
+        path === '/favicon.svg' ||
+        path === '/apple-touch-icon.png')
+    )
+      return;
     const id = request.cookies[cookieName];
     const session = id ? sessions.get(id) : undefined;
-    if (session && !sessionLive(session)) sessions.delete(id!);
+    if (id && session && !sessionLive(session)) sessions.delete(id);
     const legacySession = !!session?.email && emailAllowed(session.email, legacyEmails);
-    const valid = sessionLive(session) && (usersMode
-      ? (!!session?.userId || legacySession)
-      : !!session?.email);
+    const valid = sessionLive(session) && (usersMode ? !!session?.userId || legacySession : !!session?.email);
     if (valid) return;
     if (path.startsWith('/api/') || path.startsWith('/auth/api/')) {
       return reply.code(401).send({
@@ -993,7 +1020,11 @@ export function registerAuth(
   });
 }
 
-export function readSession(request: { cookies: Record<string, string | undefined> }, sessions: Map<string, AuthSession>, secure: boolean) {
+export function readSession(
+  request: { cookies: Record<string, string | undefined> },
+  sessions: Map<string, AuthSession>,
+  secure: boolean,
+) {
   const id = request.cookies[sessionCookieName(secure)];
   const session = id ? sessions.get(id) : undefined;
   if (!id || !sessionLive(session) || !session) {

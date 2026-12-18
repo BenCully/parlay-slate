@@ -1,7 +1,8 @@
-import { executeSlate } from '../core/run.js';
 import type { RunContext, ValidatedRunOptions } from '../core/context.js';
+import { setEnv } from '../core/env.js';
 import { resolveDataPaths } from '../core/paths.js';
 import type { RunNote } from '../core/progress.js';
+import { executeSlate } from '../core/run.js';
 import { acquireRunLock } from '../scripts/lock.js';
 import { scrubError } from '../scripts/scrub.js';
 import { runFake } from './fake-engine.js';
@@ -46,7 +47,7 @@ process.on('message', (message: Init | { type: 'go' } | { type: 'cancel' }) => {
 });
 
 async function start(message: Init) {
-  process.env.PARLAY_DATA_ROOT = message.dataRoot;
+  setEnv('PARLAY_DATA_ROOT', message.dataRoot);
   const paths = resolveDataPaths(message.dataRoot);
   try {
     release = await acquireRunLock(paths.runs);
@@ -70,9 +71,10 @@ async function start(message: Init) {
     onProgress: (note: RunNote) => send({ type: 'progress', note }),
   };
   try {
-    const outcome = message.engine === 'fake'
-      ? await runFake(message.request, context)
-      : await executeSlate(message.request, context);
+    const outcome =
+      message.engine === 'fake'
+        ? await runFake(message.request, context)
+        : await executeSlate(message.request, context);
     send({ type: 'finished', status: outcome.status, message: outcome.message });
   } catch (error) {
     send({ type: 'finished', status: 'failed', message: scrubError(error, 'The run failed.') });

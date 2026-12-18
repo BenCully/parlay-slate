@@ -1,4 +1,4 @@
-/** Colors for the static sport emblems. */
+/** Scene/material palette for the static sport emblems. Sport accents live in features/sport-accent.ts. */
 export const INK = {
   night: '#151d26',
   graphite: '#10161c',
@@ -12,21 +12,16 @@ export const INK = {
   ball: '#f4f1e8',
   panel: '#1c2430',
   pitch: '#1c6b45',
-  paint: '#d5e8da',
   puckSide: '#161b22',
   puckTop: '#2c3444',
-  ice: '#78bfff',
   orange: '#e0702f',
   channel: '#2a211c',
-  court: '#c9a36a',
   baseball: '#f4f1ea',
   stitch: '#e23b3b',
-  chalk: '#e7e1d6',
   rubber: '#23282f',
   sidewall: '#1a1e24',
   hub: '#8e99a8',
   rim: '#d5dbe3',
-  coral: '#f28f91',
   text: '#f3f7fa',
   mute: '#a7b5c5',
 } as const;

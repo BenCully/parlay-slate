@@ -1,3 +1,4 @@
+import { assertNetworkAllowed, OfflineError } from '../core/network.js';
 import { linkedTimeout, rethrowIfStopped } from '../core/progress.js';
 import { aliasForKey, aliasTarget, canonName, clubKey, matchKey, nameKey } from '../shared/names.js';
 import { readEspnCache, writeEspnCache } from './cache.js';
@@ -24,7 +25,45 @@ export type EvidenceLeg = {
 
 type EspnTeam = { name: string; abbr: string; id: string; short: string; logo: string | null };
 
-export type TeamMark = { espnId: string; abbr: string; logo: string | null };
+/** ESPN payload fields the loaders read. Values stay unknown until the
+ *  loaders convert them; the loaders keep their runtime shape checks. */
+type EspnTeamShape = {
+  displayName?: unknown;
+  abbreviation?: unknown;
+  id?: unknown;
+  shortDisplayName?: unknown;
+  name?: unknown;
+  logos?: unknown;
+};
+type EspnTeamsBody = { sports?: { leagues?: { teams?: (EspnTeamShape & { team?: EspnTeamShape })[] }[] }[] };
+type EspnInjuryRaw = {
+  status?: unknown;
+  shortComment?: unknown;
+  details?: { type?: unknown; side?: unknown } | null;
+  athlete?: { displayName?: unknown; position?: { abbreviation?: unknown } | null } | null;
+};
+type EspnInjuriesBody = { injuries?: { displayName?: unknown; injuries?: EspnInjuryRaw[] | null }[] | null };
+type EspnScore = number | string | { value?: unknown; displayValue?: unknown } | null | undefined;
+type EspnCompetitor = {
+  team?: { abbreviation?: unknown; id?: unknown } | null;
+  score?: EspnScore;
+  winner?: unknown;
+  homeAway?: unknown;
+};
+type EspnScheduleBody = {
+  events?: {
+    date?: unknown;
+    seasonType?: { type?: unknown } | null;
+    competitions?:
+      | {
+          status?: { type?: { completed?: unknown } | null } | null;
+          competitors?: EspnCompetitor[];
+        }[]
+      | null;
+  }[];
+};
+
+type TeamMark = { espnId: string; abbr: string; logo: string | null };
 
 /** One injury lookup. `notListed` means a successful report really did not list
  *  the player. `unavailable` means the report could not be read and
@@ -38,7 +77,7 @@ export type InjuryReading = {
 };
 
 /** The league-wide injury read behind a brief. */
-export type InjuryReport = {
+type InjuryReport = {
   state: 'ok' | 'unavailable';
   reason: string | null;
   map: Map<string, Injury[]>;
@@ -86,7 +125,7 @@ export const NCAA_EVIDENCE: EvidenceStyle = {
   noun: 'points',
 };
 
-export const SOCCER_EVIDENCE: EvidenceStyle = {
+const SOCCER_EVIDENCE: EvidenceStyle = {
   teamLimit: 200,
   short: 'espn-short',
   match: 'club',
@@ -158,12 +197,17 @@ function logoHref(logos: unknown): string | null {
   const hrefs = logos
     .map((item) => (item && typeof item === 'object' && 'href' in item ? String(item.href) : ''))
     .filter((href) => href.startsWith('https://a.espncdn.com/i/teamlogos/'));
-  return hrefs.find((href) => href.includes('/500/') && !href.includes('500-dark') && !href.includes('/scoreboard/')) ?? hrefs[0] ?? null;
+  return (
+    hrefs.find((href) => href.includes('/500/') && !href.includes('500-dark') && !href.includes('/scoreboard/')) ??
+    hrefs[0] ??
+    null
+  );
 }
 
 const ESPN_TIMEOUT_MS = 10_000;
 
 function espnFailure(error: unknown, path: string) {
+  if (error instanceof OfflineError) return error.message;
   const name = error instanceof Error ? error.name : '';
   if (name === 'TimeoutError' || name === 'AbortError') return `ESPN ${path} timed out.`;
   if (error instanceof Error && error.message.startsWith('ESPN ')) return error.message;
@@ -185,29 +229,31 @@ function buildClient(base: string, style: EvidenceStyle) {
   }
   registerEvidenceReset(reset);
 
-  async function espn(path: string): Promise<any> {
+  async function espn<T>(path: string): Promise<T> {
     const url = `${base}${path}`;
     const kind = path.startsWith('/injuries') ? 'injury' : 'day';
     const cached = await readEspnCache(url, kind);
-    if (cached !== undefined) return cached;
+    if (cached !== undefined) return cached as T;
     let res: Response;
     try {
+      assertNetworkAllowed('espn');
       res = await fetch(url, { signal: linkedTimeout(ESPN_TIMEOUT_MS) });
     } catch (error) {
       rethrowIfStopped(error);
+      if (error instanceof OfflineError) throw error;
       throw new Error(espnFailure(error, path));
     }
     if (!res.ok) throw new Error(`ESPN ${path} returned ${res.status}`);
-    const body = await res.json();
+    const body: unknown = await res.json();
     await writeEspnCache(url, body);
-    return body;
+    return body as T;
   }
 
   function loadTeams() {
-    return (teamsPromise ??= (async () => {
-      let body: any;
+    teamsPromise ??= (async () => {
+      let body: EspnTeamsBody;
       try {
-        body = await espn(`/teams?limit=${style.teamLimit}`);
+        body = await espn<EspnTeamsBody>(`/teams?limit=${style.teamLimit}`);
       } catch (error) {
         console.error(espnFailure(error, '/teams'));
         return new Map<string, EspnTeam>();
@@ -220,9 +266,10 @@ function buildClient(base: string, style: EvidenceStyle) {
           name: String(team.displayName),
           abbr: String(team.abbreviation),
           id: String(team.id),
-          short: style.short === 'espn-short'
-            ? String(team.shortDisplayName || team.displayName)
-            : String(team.displayName).split(' ').at(-1) ?? String(team.displayName),
+          short:
+            style.short === 'espn-short'
+              ? String(team.shortDisplayName || team.displayName)
+              : (String(team.displayName).split(' ').at(-1) ?? String(team.displayName)),
           logo: logoHref(team.logos),
         };
         if (style.match === 'football') {
@@ -235,7 +282,8 @@ function buildClient(base: string, style: EvidenceStyle) {
         }
       }
       return map;
-    })());
+    })();
+    return teamsPromise;
   }
 
   function findTeam(teams: Map<string, EspnTeam>, name: string) {
@@ -257,28 +305,36 @@ function buildClient(base: string, style: EvidenceStyle) {
 
   function injuryRank(injury: Injury) {
     const quarterback = injury.pos === 'QB' ? 0 : 5;
-    const status = injury.status === 'Out' ? 0
-      : injury.status === 'Doubtful' ? 1
-      : injury.status === 'Questionable' ? 2
-      : injury.status === 'Injured Reserve' ? 3
-      : 4;
+    const status =
+      injury.status === 'Out'
+        ? 0
+        : injury.status === 'Doubtful'
+          ? 1
+          : injury.status === 'Questionable'
+            ? 2
+            : injury.status === 'Injured Reserve'
+              ? 3
+              : 4;
     return quarterback + status;
   }
 
   // NFL reports list a lot of healthy scratches as Out, Coach's Decision.
   // Those are not injuries. Keep real designations and injured reserve.
-  function isScratch(raw: any) {
+  function isScratch(raw: EspnInjuryRaw) {
     const type = String(raw.details?.type ?? '');
     return /coach'?s decision|not injury related|^rest$/i.test(type);
   }
 
-  function injuryDetail(raw: any): string {
+  function injuryDetail(raw: EspnInjuryRaw): string {
     const side = raw.details?.side;
     const type = raw.details?.type;
-    const bits = [side, type].filter((part: string) => part && part !== 'Not Specified');
+    const bits = [side, type].filter((part): part is string => Boolean(part) && part !== 'Not Specified');
     let text = bits.join(' ');
-    const notable = raw.status === 'Out' || raw.status === 'Injured Reserve' || raw.athlete?.position?.abbreviation === 'QB';
-    const comment = String(raw.shortComment ?? '').replace(/\s+/g, ' ').trim();
+    const notable =
+      raw.status === 'Out' || raw.status === 'Injured Reserve' || raw.athlete?.position?.abbreviation === 'QB';
+    const comment = String(raw.shortComment ?? '')
+      .replace(/\s+/g, ' ')
+      .trim();
     if (notable && comment) {
       const clip = comment.length > 140 ? `${comment.slice(0, 137)}...` : comment;
       text = text ? `${text}. ${clip}` : clip;
@@ -287,21 +343,35 @@ function buildClient(base: string, style: EvidenceStyle) {
   }
 
   function loadInjuries() {
-    return (injuriesPromise ??= (async (): Promise<InjuryReport> => {
-      let body: any;
+    injuriesPromise ??= (async (): Promise<InjuryReport> => {
+      let body: EspnInjuriesBody;
       try {
-        body = await espn('/injuries');
+        body = await espn<EspnInjuriesBody>('/injuries');
       } catch (error) {
         const reason = espnFailure(error, '/injuries');
         console.error(reason);
         // A failed report is unavailable, not clean (R02).
         return { state: 'unavailable', reason, map: new Map<string, Injury[]>() };
       }
+      // A non-array report is a shape change, not a clean bill of health:
+      // it reads as unavailable like a failed read, never as empty (E12).
+      const groups = body?.injuries;
+      if (!Array.isArray(groups)) {
+        const reason = 'ESPN /injuries returned a malformed report: injuries is not an array';
+        console.error(reason);
+        return { state: 'unavailable' as const, reason, map: new Map<string, Injury[]>() };
+      }
       const map = new Map<string, Injury[]>();
-      for (const group of body.injuries ?? []) {
+      for (const group of groups) {
+        const rawList = group?.injuries;
+        if (rawList != null && !Array.isArray(rawList)) {
+          const reason = 'ESPN /injuries returned a malformed report: a team injuries list is not an array';
+          console.error(reason);
+          return { state: 'unavailable' as const, reason, map: new Map<string, Injury[]>() };
+        }
         const list: Injury[] = [];
-        for (const raw of group.injuries ?? []) {
-          const status = String(raw.status ?? '');
+        for (const raw of rawList ?? []) {
+          const status = String(raw?.status ?? '');
           if (!status || status === 'Active') continue;
           if (status === 'Out' && isScratch(raw)) continue;
           list.push({
@@ -312,14 +382,15 @@ function buildClient(base: string, style: EvidenceStyle) {
           });
         }
         list.sort((a, b) => injuryRank(a) - injuryRank(b));
-        const label = String(group.displayName ?? '');
+        const label = String(group?.displayName ?? '');
         map.set(style.match === 'football' ? norm(label) : canon(label), list);
       }
       return { state: 'ok' as const, reason: null, map };
-    })());
+    })();
+    return injuriesPromise;
   }
 
-  function points(score: any): number {
+  function points(score: EspnScore): number {
     if (typeof score === 'number') return score;
     if (typeof score === 'string') return Number(score);
     return Number(score?.value ?? score?.displayValue ?? NaN);
@@ -331,9 +402,9 @@ function buildClient(base: string, style: EvidenceStyle) {
     const pending = (async (): Promise<Season | null> => {
       const route = style.schedule === 'nfl-abbr' ? team.abbr.toLowerCase() : team.id;
       const path = `/teams/${route}/schedule`;
-      let body: any;
+      let body: EspnScheduleBody;
       try {
-        body = await espn(path);
+        body = await espn<EspnScheduleBody>(path);
       } catch (error) {
         console.error(`${team.name}: ${espnFailure(error, path)}`);
         return null;
@@ -347,14 +418,16 @@ function buildClient(base: string, style: EvidenceStyle) {
         const comp = event.competitions?.[0];
         if (!comp?.status?.type?.completed) continue;
         const sides = comp.competitors ?? [];
-        const us = sides.find((side: any) => side.team?.abbreviation === team.abbr || String(side.team?.id ?? '') === team.id);
-        const them = sides.find((side: any) => side !== us);
+        const us = sides.find(
+          (side: EspnCompetitor) => side.team?.abbreviation === team.abbr || String(side.team?.id ?? '') === team.id,
+        );
+        const them = sides.find((side: EspnCompetitor) => side !== us);
         if (!us || !them) continue;
         const pointsFor = points(us.score);
         const pointsAgainst = points(them.score);
         const tie = pointsFor === pointsAgainst;
         games.push({
-          date: Date.parse(event.date),
+          date: Date.parse(String(event.date ?? '')),
           win: us.winner === true || (!tie && pointsFor > pointsAgainst),
           tie,
           pointsFor,
@@ -371,7 +444,9 @@ function buildClient(base: string, style: EvidenceStyle) {
   }
 
   function recordOf(games: Played[]) {
-    let wins = 0, losses = 0, ties = 0;
+    let wins = 0,
+      losses = 0,
+      ties = 0;
     for (const game of games) {
       if (game.tie) ties += 1;
       else if (game.win) wins += 1;
@@ -385,11 +460,13 @@ function buildClient(base: string, style: EvidenceStyle) {
   function lastFive(games: Played[]) {
     const recent = games.slice(-5).reverse();
     if (!recent.length) return 'no completed games';
-    return recent.map((game) => {
-      const mark = game.tie ? 'T' : game.win ? 'W' : 'L';
-      const where = game.home ? 'vs' : 'at';
-      return `${mark} ${game.pointsFor}-${game.pointsAgainst} ${where} ${game.opp}`;
-    }).join(', ');
+    return recent
+      .map((game) => {
+        const mark = game.tie ? 'T' : game.win ? 'W' : 'L';
+        const where = game.home ? 'vs' : 'at';
+        return `${mark} ${game.pointsFor}-${game.pointsAgainst} ${where} ${game.opp}`;
+      })
+      .join(', ');
   }
 
   function restLabel(games: Played[], commence: number) {
@@ -418,6 +495,7 @@ function buildClient(base: string, style: EvidenceStyle) {
   function shortInjury(list: Injury[]) {
     if (!list.length) return 'no significant injuries listed';
     const injury = list[0];
+    if (!injury) return 'no significant injuries listed';
     const who = injury.pos ? `${injury.player} (${injury.pos})` : injury.player;
     const status = injury.status === 'Injured Reserve' ? 'IR' : injury.status.toLowerCase();
     const type = injury.detail.split('.')[0]?.trim() ?? '';
@@ -441,7 +519,12 @@ function buildClient(base: string, style: EvidenceStyle) {
     return { espnId: team.id, abbr: team.abbr, logo: team.logo };
   }
 
-  async function teamBrief(name: string, commence: number, teams: Map<string, EspnTeam>, injuries: InjuryReport): Promise<{ prose: string; side: SideBrief }> {
+  async function teamBrief(
+    name: string,
+    commence: number,
+    teams: Map<string, EspnTeam>,
+    injuries: InjuryReport,
+  ): Promise<{ prose: string; side: SideBrief }> {
     const team = findTeam(teams, name);
     if (!team) {
       // Without a team match the report cannot be checked at all, so it must
@@ -449,7 +532,16 @@ function buildClient(base: string, style: EvidenceStyle) {
       const injury = 'injury report unavailable (no ESPN team match)';
       return {
         prose: `${name}: no ESPN team match. No recent games. The injury report could not be matched to ${name}, so injury status is unknown.`,
-        side: { name, short: name, record: 'record unavailable', rest: 'rest unavailable', injury, margin: null, scored: null, allowed: null },
+        side: {
+          name,
+          short: name,
+          record: 'record unavailable',
+          rest: 'rest unavailable',
+          injury,
+          margin: null,
+          scored: null,
+          allowed: null,
+        },
       };
     }
     const season = await loadSeason(team);
@@ -458,7 +550,7 @@ function buildClient(base: string, style: EvidenceStyle) {
     // from after its own kickoff, including the target game itself (R03).
     const played = season ? season.games.filter((game) => game.date < commence) : [];
     const reportKey = style.match === 'football' ? norm(team.name) : canon(team.name);
-    const report = injuries.state === 'ok' ? injuries.map.get(reportKey) ?? [] : [];
+    const report = injuries.state === 'ok' ? (injuries.map.get(reportKey) ?? []) : [];
     // A report read now cannot establish who was out at a kickoff already in
     // the past, so that evidence says it was not captured (R03).
     const historical = commence <= Date.now();
@@ -467,9 +559,10 @@ function buildClient(base: string, style: EvidenceStyle) {
       : injuries.state === 'unavailable'
         ? `injury report unavailable (${injuries.reason})`
         : shortInjury(report);
-    const current = injuries.state === 'unavailable'
-      ? `the current report is unavailable (${injuries.reason})`
-      : injuryText(team.name, report);
+    const current =
+      injuries.state === 'unavailable'
+        ? `the current report is unavailable (${injuries.reason})`
+        : injuryText(team.name, report);
     const injuryProse = historical
       ? `Historical injury evidence was not captured; the current report (not as of kickoff) says ${current}`
       : injuries.state === 'unavailable'
@@ -478,7 +571,17 @@ function buildClient(base: string, style: EvidenceStyle) {
     if (!season) {
       return {
         prose: `${team.name}: schedule unavailable. No recent games. ${injuryProse}`,
-        side: { name: team.name, short: team.short, record: 'record unavailable', rest: 'rest unavailable', injury, margin: null, scored: null, allowed: null, mark: markOf(team) },
+        side: {
+          name: team.name,
+          short: team.short,
+          record: 'record unavailable',
+          rest: 'rest unavailable',
+          injury,
+          margin: null,
+          scored: null,
+          allowed: null,
+          mark: markOf(team),
+        },
       };
     }
     const record = recordOf(played);
@@ -486,7 +589,17 @@ function buildClient(base: string, style: EvidenceStyle) {
     const form = recentForm(played);
     return {
       prose: `${team.name} are ${record}, last 5: ${lastFive(played)}, ${rest}. ${form.sentence} ${injuryProse}`,
-      side: { name: team.name, short: team.short, record, rest, injury, margin: form.margin, scored: form.scored, allowed: form.allowed, mark: markOf(team) },
+      side: {
+        name: team.name,
+        short: team.short,
+        record,
+        rest,
+        injury,
+        margin: form.margin,
+        scored: form.scored,
+        allowed: form.allowed,
+        mark: markOf(team),
+      },
     };
   }
 
@@ -547,7 +660,11 @@ function buildClient(base: string, style: EvidenceStyle) {
     // A kickoff already in the past has no captured report: the current one
     // cannot establish who was out that day, so it is not read as one (R03).
     if (kickoffMs != null && kickoffMs <= Date.now()) {
-      return { state: 'unavailable', text: null, reason: 'the historical report was not captured and the current report is not as of kickoff' };
+      return {
+        state: 'unavailable',
+        text: null,
+        reason: 'the historical report was not captured and the current report is not as of kickoff',
+      };
     }
     const [teams, injuries] = await Promise.all([loadTeams(), loadInjuries()]);
     if (injuries.state === 'unavailable') return { state: 'unavailable', text: null, reason: injuries.reason };
@@ -604,7 +721,6 @@ export function createEvidence(base: string, style: EvidenceStyle) {
 const nfl = createEvidence(NFL_BASE, NFL_EVIDENCE);
 
 export const getBrief = nfl.getBrief;
-export const getEvidence = nfl.getEvidence;
 export const teamAbbr = nfl.teamAbbr;
 export const teamMark = nfl.teamMark;
 export const injuryFor = nfl.injuryFor;

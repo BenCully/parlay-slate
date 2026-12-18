@@ -1,0 +1,18 @@
+{
+  "name": "parlay-slate",
+  "image": "mcr.microsoft.com/devcontainers/typescript-node:26-bookworm",
+  "postCreateCommand": "npm ci && npx playwright install --with-deps chromium",
+  "containerEnv": {
+    "PARLAY_OFFLINE": "1"
+  },
+  "forwardPorts": [5173, 8787],
+  "portsAttributes": {
+    "5173": { "label": "Web dev (Vite)" },
+    "8787": { "label": "Local API" }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": ["biomejs.biome"]
+    }
+  }
+}

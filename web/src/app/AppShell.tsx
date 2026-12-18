@@ -1,14 +1,26 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { RailWidget } from './RailWidget';
+import { useRunEvents } from '../features/runs/use-run-events';
+import { readSlateReturn } from '../features/slate/last-view';
 import { fadeRise } from '../motion/animate';
 import { useMotion } from '../motion/preferences';
 import { bindSheen } from '../motion/sheen';
-import { useRunEvents } from '../features/runs/use-run-events';
-import { observeRailHeight } from './rail-height';
+import { RailWidget } from './RailWidget';
+
+/** PERF-01: warm lazy route chunks on rail hover/focus (same import paths as App.tsx loaders, so the bundler shares chunks). */
+function preloadRoutePath(pathname: string): void {
+  if (pathname === '/compare') void import('../features/compare/ComparePage');
+  else if (pathname.startsWith('/review/runs/')) void import('../features/review/RunReviewPage');
+  else if (pathname === '/review' || pathname.startsWith('/review/')) void import('../features/review/ReviewPage');
+  else if (pathname === '/analytics' || pathname.startsWith('/analytics/'))
+    void import('../features/analytics/AnalyticsPage');
+  else if (pathname.startsWith('/parlay-intelligence')) void import('../features/intelligence/ParlayIntelligenceView');
+}
+
 import styles from '../styles/ui.module.css';
 import { bootstrap, rememberSession, signOut } from './api';
+import { observeRailHeight } from './rail-height';
 
 export function useBootstrap() {
   return useQuery({
@@ -18,31 +30,53 @@ export function useBootstrap() {
       rememberSession(body.csrfToken);
       return body;
     },
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
   });
 }
 
-export const NAV_GROUPS = [
-  { id: 'slate', label: 'Slate', links: [
-    { to: '/', label: 'Slate', end: true, icon: 'slate' },
-    { to: '/parlay-intelligence', label: 'Parlay intelligence', short: 'Parlays', end: false, icon: 'parlays' },
-    { to: '/runs', label: 'Runs', end: true, icon: 'runs' },
-    { to: '/compare', label: 'Compare', end: true, icon: 'compare' },
-    { to: '/saved-odds', label: 'Saved odds', end: true, icon: 'odds' },
-  ] },
-  { id: 'results', label: 'Results', links: [
-    { to: '/analytics', label: 'Analytics', hint: 'Hit ratio by sport', end: false, icon: 'analytics' },
-    { to: '/review', label: 'Review', hint: 'Grade runs & lessons', end: false, icon: 'review' },
-  ] },
+const NAV_GROUPS = [
+  {
+    id: 'slate',
+    label: 'Slate',
+    links: [
+      { to: '/', label: 'Slate', end: true, icon: 'slate' },
+      {
+        to: '/parlay-intelligence',
+        label: 'Parlay intelligence',
+        short: 'Parlays',
+        end: false,
+        icon: 'parlays',
+      },
+      { to: '/runs', label: 'Runs', end: true, icon: 'runs' },
+      { to: '/compare', label: 'Compare', end: true, icon: 'compare' },
+      { to: '/saved-odds', label: 'Saved odds', end: true, icon: 'odds' },
+    ],
+  },
+  {
+    id: 'results',
+    label: 'Results',
+    links: [
+      {
+        to: '/analytics',
+        label: 'Analytics',
+        hint: 'Hit ratio by sport',
+        end: false,
+        icon: 'analytics',
+      },
+      { to: '/review', label: 'Review', hint: 'Grade runs & lessons', end: false, icon: 'review' },
+    ],
+  },
 ] as const;
 
-export const SETTINGS_LINK = { to: '/settings', label: 'Settings', end: true, icon: 'settings' } as const;
+const SETTINGS_LINK = {
+  to: '/settings',
+  label: 'Settings',
+  end: true,
+  icon: 'settings',
+} as const;
 
 type NavIconName = 'slate' | 'parlays' | 'runs' | 'compare' | 'odds' | 'analytics' | 'review' | 'settings';
-
-export const LINKS: { to: string; label: string; end: boolean; icon: NavIconName; hint?: string; short?: string }[] = [
-  ...NAV_GROUPS.flatMap((group) => [...group.links]),
-  SETTINGS_LINK,
-];
 
 const SPORT_TITLE: Record<string, string> = {
   football: 'Football',
@@ -53,14 +87,20 @@ const SPORT_TITLE: Record<string, string> = {
   f1: 'Formula 1',
 };
 
+/** Routes whose page replaces the disconnected banner with its own StateView. */
+export function isBootGated(pathname: string): boolean {
+  return pathname === '/' || pathname === '/settings' || pathname === '/runs/new' || /^\/runs\/[^/]+$/.test(pathname);
+}
+
 /** One line for the browser tab. A history run shows the short form of its id. */
 export function pageTitle(pathname: string): string {
   if (pathname === '/') return 'Slate';
-  if (pathname === '/parlay-intelligence' || /^\/parlay-intelligence\/[^/]+$/.test(pathname)) return 'Parlay intelligence';
+  if (pathname === '/parlay-intelligence' || /^\/parlay-intelligence\/[^/]+$/.test(pathname))
+    return 'Parlay intelligence';
   if (pathname === '/runs') return 'Runs';
   if (pathname === '/runs/new') return 'New run';
-  const run = /^\/runs\/([^/]+)$/.exec(pathname);
-  if (run) return `Run ${run[1].slice(-6)}`;
+  const runId = /^\/runs\/([^/]+)$/.exec(pathname)?.[1];
+  if (runId) return `Run ${runId.slice(-6)}`;
   if (pathname === '/compare') return 'Compare';
   if (pathname === '/saved-odds') return 'Saved odds';
   if (pathname === '/settings') return 'Settings';
@@ -81,7 +121,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const menuRef = useRef<HTMLDivElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const { resolved } = useMotion();
+  const { resolved, paused } = useMotion();
   const accountName = boot.data?.user?.displayName || boot.data?.user?.email || boot.data?.accountEmail || null;
   const accountEmailLine = boot.data?.user?.displayName ? boot.data.user.email : null;
   const active = boot.data?.activeRunId;
@@ -99,11 +139,15 @@ export function AppShell({ children }: { children: ReactNode }) {
     document.title = `${pageTitle(location.pathname)} · Parlay Slate`;
   }, [location.pathname]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: location.pathname is the trigger; the effect resets menu and scroll on navigation
   useEffect(() => {
     setMenuOpen(false);
     window.scrollTo(0, 0);
     const main = document.getElementById('content');
-    if (main) main.scrollTop = 0;
+    if (main) {
+      main.scrollTop = 0;
+      main.focus({ preventScroll: true });
+    }
   }, [location.pathname]);
 
   useEffect(() => {
@@ -148,9 +192,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     };
   }, [menuOpen]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: location.pathname replays the page entrance on navigation
   useEffect(() => {
-    if (regionRef.current) fadeRise(regionRef.current, resolved);
-  }, [location.pathname, resolved]);
+    if (regionRef.current) fadeRise(regionRef.current, resolved, 0, paused);
+  }, [location.pathname, resolved, paused]);
 
   useEffect(() => bindSheen(document), []);
 
@@ -182,13 +227,16 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   // The busy banner reads activeRunId from bootstrap. While a run is active, a
   // route change refetches so the banner appears or clears right away.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: location.pathname is the refetch trigger on navigation
   useEffect(() => {
     if (active) void boot.refetch();
   }, [location.pathname, active, boot.refetch]);
 
   return (
     <>
-      <a className={styles.skip} href="#content">Skip to content</a>
+      <a className={styles.skip} href="#content">
+        Skip to content
+      </a>
       <div className={styles.shell}>
         <nav ref={railRef} className={styles.rail} data-pane="" data-frost="" aria-label="Primary">
           <div className={styles.brandRow}>
@@ -203,49 +251,73 @@ export function AppShell({ children }: { children: ReactNode }) {
               onClick={() => setMenuOpen((open) => !open)}
             >
               Menu
+              <span className={styles.menuChevron} aria-hidden="true" />
             </button>
           </div>
           <RailWidget />
-          <div id="primary-menu" ref={menuRef} className={menuOpen ? `${styles.primaryMenu} ${styles.menuOpen}` : styles.primaryMenu}>
+          <div
+            id="primary-menu"
+            ref={menuRef}
+            className={menuOpen ? `${styles.primaryMenu} ${styles.menuOpen}` : styles.primaryMenu}
+          >
             {NAV_GROUPS.map((group) => {
               const actions = boot.data?.actions ?? [];
               const reviewOff = Boolean(boot.data) && !actions.includes('review') && !actions.includes('analytics');
-              const links = group.id === 'results'
-                ? group.links.filter((link) => (link.to === '/review' ? actions.includes('review') : actions.includes('analytics')))
-                : group.links;
+              const links =
+                group.id === 'results'
+                  ? group.links.filter((link) =>
+                      link.to === '/review' ? actions.includes('review') : actions.includes('analytics'),
+                    )
+                  : group.links;
               return (
-              <div key={group.id} role="group" aria-labelledby={`nav-${group.id}`} className={group.id === 'results' ? styles.resultsGroup : styles.navGroup}>
-                <p id={`nav-${group.id}`} className={styles.navGroupLabel}>{group.label}</p>
-                <div className={group.id === 'results' ? styles.resultsLinks : styles.navLinks}>
-                  {group.id === 'results' && reviewOff ? <p className={styles.navHint}>Review database is off</p> : null}
-                  {links.map((link) => (
-                    <NavLink
-                      key={link.to}
-                      to={link.to}
-                      end={link.end}
-                      aria-label={'hint' in link ? `${link.label}. ${link.hint}` : undefined}
-                      className={({ isActive }) => `${styles.navLink} ${isActive ? styles.active : ''}`}
-                      data-glass=""
-                    >
-                      <NavIcon name={link.icon} />
-                      {link.to === '/parlay-intelligence' ? (
-                        <>
-                          <span className={styles.navFull}>{link.label}</span>
-                          <span className={styles.navShort}>Parlays</span>
-                        </>
-                      ) : <span>{link.label}</span>}
-                      {'hint' in link ? <span className={styles.navHint}>{link.hint}</span> : null}
-                    </NavLink>
-                  ))}
+                // biome-ignore lint/a11y/useSemanticElements: nav link grouping is not a form control group; fieldset would need UA style resets (see web polish plan)
+                <div
+                  key={group.id}
+                  role="group"
+                  aria-labelledby={`nav-${group.id}`}
+                  className={group.id === 'results' ? styles.resultsGroup : styles.navGroup}
+                >
+                  <p id={`nav-${group.id}`} className={styles.navGroupLabel}>
+                    {group.label}
+                  </p>
+                  <div className={group.id === 'results' ? styles.resultsLinks : styles.navLinks}>
+                    {group.id === 'results' && reviewOff ? (
+                      <p className={styles.navHint}>Review database is off</p>
+                    ) : null}
+                    {links.map((link) => (
+                      <NavLink
+                        key={link.to}
+                        to={link.to === '/' && active ? (readSlateReturn(active) ?? '/') : link.to}
+                        end={link.end}
+                        aria-label={'hint' in link ? `${link.label}. ${link.hint}` : undefined}
+                        className={({ isActive }) => `${styles.navLink} ${isActive ? styles.active : ''}`}
+                        data-glass=""
+                        onMouseEnter={() => preloadRoutePath(link.to)}
+                        onFocus={() => preloadRoutePath(link.to)}
+                      >
+                        <NavIcon name={link.icon} />
+                        {link.to === '/parlay-intelligence' ? (
+                          <>
+                            <span className={styles.navFull}>{link.label}</span>
+                            <span className={styles.navShort}>Parlays</span>
+                          </>
+                        ) : (
+                          <span>{link.label}</span>
+                        )}
+                        {'hint' in link ? <span className={styles.navHint}>{link.hint}</span> : null}
+                      </NavLink>
+                    ))}
+                  </div>
                 </div>
-              </div>
               );
             })}
             <div className={styles.navFooter}>
               <NavLink
                 to={SETTINGS_LINK.to}
                 end={SETTINGS_LINK.end}
-                className={({ isActive }) => `${styles.navLink} ${styles.settingsLink} ${isActive ? styles.active : ''}`}
+                className={({ isActive }) =>
+                  `${styles.navLink} ${styles.settingsLink} ${isActive ? styles.active : ''}`
+                }
                 data-glass=""
               >
                 <NavIcon name={SETTINGS_LINK.icon} />
@@ -262,7 +334,15 @@ export function AppShell({ children }: { children: ReactNode }) {
                   >
                     <span>Account</span>
                   </NavLink>
-                  <button type="button" className={`${styles.navLink} ${styles.signOut}`} onClick={() => { void signOut(); }}>Sign out</button>
+                  <button
+                    type="button"
+                    className={`${styles.navLink} ${styles.signOut}`}
+                    onClick={() => {
+                      void signOut();
+                    }}
+                  >
+                    Sign out
+                  </button>
                 </div>
               ) : null}
             </div>
@@ -270,17 +350,25 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
         <main id="content" tabIndex={-1} className={styles.main}>
           <div className={styles.workspace}>
-            {boot.isError ? <p className={styles.banner} data-pane="" role="alert">The API is disconnected. Start it with npm run dev:web or npm run web.</p> : null}
+            {boot.isError && !isBootGated(location.pathname) ? (
+              <p className={styles.banner} data-pane="" role="alert">
+                The API is disconnected. Start it with npm run dev:web or npm run web.
+              </p>
+            ) : null}
             {active && !onActiveRun ? (
               <div className={`${styles.banner} ${styles.bannerRun}`} data-pane="" role="status">
                 <div>
                   <span>A run is in progress. Opening this page did not start it.</span>
                   {workingLabel ? <p className={styles.bannerSport}>{workingLabel}</p> : null}
                 </div>
-                <NavLink className={styles.navLink} data-glass="" to={`/runs/${active}`}>Attach to run</NavLink>
+                <NavLink className={styles.navLink} data-glass="" to={`/runs/${active}`}>
+                  Attach to run
+                </NavLink>
               </div>
             ) : null}
-            <div ref={regionRef} className={styles.page}>{children}</div>
+            <div ref={regionRef} className={styles.page}>
+              {children}
+            </div>
           </div>
         </main>
       </div>

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Value } from '@sinclair/typebox/value';
-import { PostmortemCritiqueSchema, type PostmortemCritique } from '../../shared/review-contracts.js';
+import { type PostmortemCritique, PostmortemCritiqueSchema } from '../../shared/review-contracts.js';
 import type { ReviewDb } from '../db.js';
 import { stampIso } from '../time.js';
 import type { CritiquePacket } from './packet.js';
@@ -35,14 +35,18 @@ const MISS_CATEGORY: Record<string, PostmortemCritique['key_misses'][number]['ca
 
 export function templateCritique(packet: CritiquePacket): PostmortemCritique {
   const tags = [...packet.tags].sort((a, b) => a.tag.localeCompare(b.tag));
-  const misses = tags.flatMap((tag) => tag.legIds.slice(0, 1).map((legId) => ({
-    legId,
-    why: tag.evidence.slice(0, 400),
-    signal_missed: tag.tag,
-    category: MISS_CATEGORY[tag.tag] ?? 'variance',
-  }))).slice(0, 8);
+  const misses = tags
+    .flatMap((tag) =>
+      tag.legIds.slice(0, 1).map((legId) => ({
+        legId,
+        why: tag.evidence.slice(0, 400),
+        signal_missed: tag.tag,
+        category: MISS_CATEGORY[tag.tag] ?? 'variance',
+      })),
+    )
+    .slice(0, 8);
   return {
-    summary: (tags.length ? `Layer A flagged ${tags.length} pattern(s).` : 'No diagnostic tags.').slice(0, 600),
+    summary: (tags.length ? `${tags.length} pattern(s) flagged in this run.` : 'No diagnostic tags.').slice(0, 600),
     key_misses: misses,
     what_worked: [],
     concrete_adjustments: tags.slice(0, 5).map((tag) => ({
@@ -78,7 +82,13 @@ export function acceptCritique(raw: unknown, knownLegIds: Set<string>): Critique
   const first = repair(raw);
   const second = first.ok ? first : repair(first.raw);
   if (!second.ok) {
-    return { critique: { invalid: true, raw: second.raw }, stripped: 0, invalid: true, provider: 'template', promptVersion: POSTMORTEM_PROMPT_VERSION };
+    return {
+      critique: { invalid: true, raw: second.raw },
+      stripped: 0,
+      invalid: true,
+      provider: 'template',
+      promptVersion: POSTMORTEM_PROMPT_VERSION,
+    };
   }
   let stripped = 0;
   const critique = second.value;
@@ -93,15 +103,27 @@ export function acceptCritique(raw: unknown, knownLegIds: Set<string>): Critique
     return false;
   });
   if (!Value.Check(PostmortemCritiqueSchema, critique)) {
-    return { critique: { invalid: true, raw: JSON.stringify(raw).slice(0, 4000) }, stripped, invalid: true, provider: 'template', promptVersion: POSTMORTEM_PROMPT_VERSION };
+    return {
+      critique: { invalid: true, raw: JSON.stringify(raw).slice(0, 4000) },
+      stripped,
+      invalid: true,
+      provider: 'template',
+      promptVersion: POSTMORTEM_PROMPT_VERSION,
+    };
   }
-  return { critique, stripped, invalid: false, provider: 'template', promptVersion: POSTMORTEM_PROMPT_VERSION };
+  return {
+    critique,
+    stripped,
+    invalid: false,
+    provider: 'template',
+    promptVersion: POSTMORTEM_PROMPT_VERSION,
+  };
 }
 
 function repair(raw: unknown): { ok: true; value: PostmortemCritique } | { ok: false; raw: string } {
   const text = typeof raw === 'string' ? raw : JSON.stringify(raw);
   try {
-    const parsed = typeof raw === 'string' ? JSON.parse(extractJson(raw)) as unknown : raw;
+    const parsed = typeof raw === 'string' ? (JSON.parse(extractJson(raw)) as unknown) : raw;
     if (Value.Check(PostmortemCritiqueSchema, parsed)) return { ok: true, value: parsed };
     return { ok: false, raw: text.slice(0, 4000) };
   } catch {
@@ -109,11 +131,20 @@ function repair(raw: unknown): { ok: true; value: PostmortemCritique } | { ok: f
   }
 }
 
-export function storeCritique(db: ReviewDb, runId: string, provider: 'template' | 'fake', raw: unknown, knownLegIds: Set<string>) {
+export function storeCritique(
+  db: ReviewDb,
+  runId: string,
+  provider: 'template' | 'fake',
+  raw: unknown,
+  knownLegIds: Set<string>,
+) {
   const accepted = acceptCritique(raw, knownLegIds);
   accepted.provider = provider;
   const hash = createHash('sha256').update(JSON.stringify(raw)).digest('hex');
-  const latest = db.get<{ version: number }>('SELECT version FROM run_postmortems WHERE run_id = ? AND layer = ? ORDER BY version DESC LIMIT 1', [runId, 'critique']);
+  const latest = db.get<{ version: number }>(
+    'SELECT version FROM run_postmortems WHERE run_id = ? AND layer = ? ORDER BY version DESC LIMIT 1',
+    [runId, 'critique'],
+  );
   const version = (latest?.version ?? 0) + 1;
   const now = stampIso();
   const id = `pm_${hash.slice(0, 12)}${version.toString(16).padStart(4, '0')}`;
@@ -121,7 +152,17 @@ export function storeCritique(db: ReviewDb, runId: string, provider: 'template' 
     `INSERT INTO run_postmortems (
       postmortem_id, run_id, layer, version, metrics_json, tags_json, critique_json, provider, prompt_version, input_hash, created_at, updated_at
     ) VALUES (?, ?, 'critique', ?, '{}', '[]', ?, ?, ?, ?, ?, ?)`,
-    [id, runId, version, JSON.stringify(accepted.critique), provider === 'fake' ? 'template' : provider, POSTMORTEM_PROMPT_VERSION, hash, now, now],
+    [
+      id,
+      runId,
+      version,
+      JSON.stringify(accepted.critique),
+      provider === 'fake' ? 'template' : provider,
+      POSTMORTEM_PROMPT_VERSION,
+      hash,
+      now,
+      now,
+    ],
   );
   return accepted;
 }

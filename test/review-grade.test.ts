@@ -4,11 +4,11 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { resolveDataPaths } from '../core/paths.js';
 import { closeReviewHandle, openReviewDb } from '../review/db.js';
-import { gradeLeg, type GradeInput } from '../review/grade.js';
+import { type GradeInput, gradeLeg } from '../review/grade.js';
 import { migrate } from '../review/migrations.js';
-import { parseBoxScore, parseScoreboard } from '../review/outcomes/parse.js';
 import { createFakeProvider } from '../review/outcomes/fake.js';
-import { statFor, PROP_STAT_MAP } from '../review/prop-stats.js';
+import { parseBoxScore, parseScoreboard } from '../review/outcomes/parse.js';
+import { PROP_STAT_MAP, statFor } from '../review/prop-stats.js';
 import { upsertRun } from '../review/repo/runs.js';
 import { fetchOutcomes } from '../review/service.js';
 import { stampIso } from '../review/time.js';
@@ -25,30 +25,145 @@ const final = (partial: Partial<GradeInput> & Pick<GradeInput, 'market'>): Grade
 test('grades every market, including draws, ties, extras, props, and Formula 1', () => {
   assert.equal(gradeLeg(final({ market: 'moneyline', teamScore: 27, opponentScore: 20 })).result, 'win');
   assert.equal(gradeLeg(final({ market: 'moneyline', teamScore: 10, opponentScore: 20 })).result, 'loss');
-  assert.equal(gradeLeg(final({ market: 'moneyline', sport: 'Football', teamScore: 20, opponentScore: 20 })).result, 'push');
-  assert.equal(gradeLeg(final({ market: 'moneyline', threeWay: true, sport: 'Soccer', teamScore: 2, opponentScore: 2, statusName: 'STATUS_FULL_TIME' })).result, 'loss');
-  assert.equal(gradeLeg(final({ market: 'moneyline', threeWay: true, sport: 'Soccer', teamScore: 2, opponentScore: 1, statusName: 'STATUS_FULL_TIME' })).result, 'win');
-  assert.equal(gradeLeg(final({
-    market: 'moneyline', threeWay: true, sport: 'Soccer', teamScore: 2, opponentScore: 1, statusName: 'STATUS_FINAL_PEN', periods: null,
-  })).result, 'pending');
+  assert.equal(
+    gradeLeg(final({ market: 'moneyline', sport: 'Football', teamScore: 20, opponentScore: 20 })).result,
+    'push',
+  );
+  assert.equal(
+    gradeLeg(
+      final({
+        market: 'moneyline',
+        threeWay: true,
+        sport: 'Soccer',
+        teamScore: 2,
+        opponentScore: 2,
+        statusName: 'STATUS_FULL_TIME',
+      }),
+    ).result,
+    'loss',
+  );
+  assert.equal(
+    gradeLeg(
+      final({
+        market: 'moneyline',
+        threeWay: true,
+        sport: 'Soccer',
+        teamScore: 2,
+        opponentScore: 1,
+        statusName: 'STATUS_FULL_TIME',
+      }),
+    ).result,
+    'win',
+  );
+  assert.equal(
+    gradeLeg(
+      final({
+        market: 'moneyline',
+        threeWay: true,
+        sport: 'Soccer',
+        teamScore: 2,
+        opponentScore: 1,
+        statusName: 'STATUS_FINAL_PEN',
+        periods: null,
+      }),
+    ).result,
+    'pending',
+  );
   assert.equal(gradeLeg(final({ market: 'spread', line: -3.5, teamScore: 24, opponentScore: 20 })).result, 'win');
   assert.equal(gradeLeg(final({ market: 'spread', line: -3, teamScore: 20, opponentScore: 17 })).result, 'push');
   assert.equal(gradeLeg(final({ market: 'spread', line: -7, teamScore: 20, opponentScore: 17 })).result, 'loss');
-  assert.equal(gradeLeg(final({ market: 'total', side: 'Over', line: 47.5, teamScore: 24, opponentScore: 24 })).result, 'win');
-  assert.equal(gradeLeg(final({ market: 'total', side: 'Under', line: 47.5, teamScore: 24, opponentScore: 24 })).result, 'loss');
-  assert.equal(gradeLeg(final({ market: 'total', side: 'Over', line: 48, teamScore: 24, opponentScore: 24 })).result, 'push');
+  assert.equal(
+    gradeLeg(final({ market: 'total', side: 'Over', line: 47.5, teamScore: 24, opponentScore: 24 })).result,
+    'win',
+  );
+  assert.equal(
+    gradeLeg(final({ market: 'total', side: 'Under', line: 47.5, teamScore: 24, opponentScore: 24 })).result,
+    'loss',
+  );
+  assert.equal(
+    gradeLeg(final({ market: 'total', side: 'Over', line: 48, teamScore: 24, opponentScore: 24 })).result,
+    'push',
+  );
   assert.equal(gradeLeg(final({ market: 'prop', side: 'Over', line: 274.5, stat: 291, played: true })).result, 'win');
-  assert.equal(gradeLeg(final({ market: 'prop', side: 'Under', line: 274.5, stat: 274.5, played: true })).result, 'push');
+  assert.equal(
+    gradeLeg(final({ market: 'prop', side: 'Under', line: 274.5, stat: 274.5, played: true })).result,
+    'push',
+  );
   assert.equal(gradeLeg(final({ market: 'prop', side: 'Yes', stat: 1, played: true })).result, 'win');
   assert.equal(gradeLeg(final({ market: 'prop', side: 'Yes', stat: 0, played: true })).result, 'loss');
   assert.equal(gradeLeg(final({ market: 'prop', side: 'Yes', stat: null, played: false })).result, 'void');
-  assert.equal(gradeLeg({ market: 'moneyline', state: 'post', completed: false, statusName: 'STATUS_POSTPONED', teamScore: 0, opponentScore: 0 }).result, 'void');
-  assert.equal(gradeLeg({ market: 'moneyline', state: 'in', completed: false, statusName: 'STATUS_IN_PROGRESS' }).result, 'pending');
-  assert.equal(gradeLeg(final({ market: 'moneyline', marketKey: 'podium', sport: 'Formula 1', finishPosition: 3, starterStatus: 'finished' })).result, 'win');
-  assert.equal(gradeLeg(final({ market: 'moneyline', marketKey: 'win', sport: 'Formula 1', finishPosition: 2, starterStatus: 'finished' })).result, 'loss');
-  assert.equal(gradeLeg(final({ market: 'moneyline', marketKey: 'podium', sport: 'Formula 1', starterStatus: 'dnf', finishPosition: null })).result, 'loss');
-  assert.equal(gradeLeg(final({ market: 'moneyline', marketKey: 'podium', sport: 'Formula 1', starterStatus: 'dns' })).result, 'void');
-  assert.equal(gradeLeg(final({ market: 'moneyline', marketKey: 'win', sport: 'Formula 1', statusName: 'STATUS_CANCELED', starterStatus: 'finished' })).result, 'void');
+  assert.equal(
+    gradeLeg({
+      market: 'moneyline',
+      state: 'post',
+      completed: false,
+      statusName: 'STATUS_POSTPONED',
+      teamScore: 0,
+      opponentScore: 0,
+    }).result,
+    'void',
+  );
+  assert.equal(
+    gradeLeg({
+      market: 'moneyline',
+      state: 'in',
+      completed: false,
+      statusName: 'STATUS_IN_PROGRESS',
+    }).result,
+    'pending',
+  );
+  assert.equal(
+    gradeLeg(
+      final({
+        market: 'moneyline',
+        marketKey: 'podium',
+        sport: 'Formula 1',
+        finishPosition: 3,
+        starterStatus: 'finished',
+      }),
+    ).result,
+    'win',
+  );
+  assert.equal(
+    gradeLeg(
+      final({
+        market: 'moneyline',
+        marketKey: 'win',
+        sport: 'Formula 1',
+        finishPosition: 2,
+        starterStatus: 'finished',
+      }),
+    ).result,
+    'loss',
+  );
+  assert.equal(
+    gradeLeg(
+      final({
+        market: 'moneyline',
+        marketKey: 'podium',
+        sport: 'Formula 1',
+        starterStatus: 'dnf',
+        finishPosition: null,
+      }),
+    ).result,
+    'loss',
+  );
+  assert.equal(
+    gradeLeg(final({ market: 'moneyline', marketKey: 'podium', sport: 'Formula 1', starterStatus: 'dns' })).result,
+    'void',
+  );
+  assert.equal(
+    gradeLeg(
+      final({
+        market: 'moneyline',
+        marketKey: 'win',
+        sport: 'Formula 1',
+        statusName: 'STATUS_CANCELED',
+        starterStatus: 'finished',
+      }),
+    ).result,
+    'void',
+  );
 });
 
 test('recorded ESPN boards grade the shootout, extra innings, and a draw', () => {
@@ -59,12 +174,17 @@ test('recorded ESPN boards grade the shootout, extra innings, and a draw', () =>
   const regulationHome = (shootout.periods?.home.slice(0, 3) ?? []).reduce((sum, value) => sum + value, 0);
   const regulationAway = (shootout.periods?.away.slice(0, 3) ?? []).reduce((sum, value) => sum + value, 0);
   assert.equal(regulationHome, regulationAway);
-  assert.equal(gradeLeg(final({
-    market: 'moneyline',
-    sport: 'Hockey',
-    teamScore: shootout.away.score,
-    opponentScore: shootout.home.score,
-  })).result, 'win');
+  assert.equal(
+    gradeLeg(
+      final({
+        market: 'moneyline',
+        sport: 'Hockey',
+        teamScore: shootout.away.score,
+        opponentScore: shootout.home.score,
+      }),
+    ).result,
+    'win',
+  );
   const mlb = parseScoreboard(JSON.parse(readFileSync(join(root, 'mlb-scoreboard.json'), 'utf8')), 'baseball_mlb');
   const extras = mlb[0];
   assert.ok(extras);
@@ -72,30 +192,46 @@ test('recorded ESPN boards grade the shootout, extra innings, and a draw', () =>
   const nineHome = (extras.periods?.home.slice(0, 9) ?? []).reduce((sum, value) => sum + value, 0);
   const nineAway = (extras.periods?.away.slice(0, 9) ?? []).reduce((sum, value) => sum + value, 0);
   assert.equal(nineHome, nineAway);
-  assert.equal(gradeLeg(final({
-    market: 'moneyline',
-    sport: 'Baseball',
-    teamScore: extras.away.score,
-    opponentScore: extras.home.score,
-  })).result, 'win');
+  assert.equal(
+    gradeLeg(
+      final({
+        market: 'moneyline',
+        sport: 'Baseball',
+        teamScore: extras.away.score,
+        opponentScore: extras.home.score,
+      }),
+    ).result,
+    'win',
+  );
   const epl = parseScoreboard(JSON.parse(readFileSync(join(root, 'epl-scoreboard.json'), 'utf8')), 'soccer_epl');
   const draw = epl.find((event) => event.home.score === event.away.score);
   assert.ok(draw);
-  assert.equal(gradeLeg(final({
-    market: 'moneyline',
-    sport: 'Soccer',
-    threeWay: true,
-    statusName: draw.statusName,
-    teamScore: draw.home.score,
-    opponentScore: draw.away.score,
-  })).result, 'loss');
-  const postponed = parseScoreboard(JSON.parse(readFileSync(join(root, 'mlb-postponed.json'), 'utf8')), 'baseball_mlb')[0];
-  assert.equal(gradeLeg({
-    market: 'moneyline',
-    state: postponed?.state ?? 'pre',
-    completed: postponed?.completed ?? false,
-    statusName: postponed?.statusName ?? '',
-  }).result, 'void');
+  assert.equal(
+    gradeLeg(
+      final({
+        market: 'moneyline',
+        sport: 'Soccer',
+        threeWay: true,
+        statusName: draw.statusName,
+        teamScore: draw.home.score,
+        opponentScore: draw.away.score,
+      }),
+    ).result,
+    'loss',
+  );
+  const postponed = parseScoreboard(
+    JSON.parse(readFileSync(join(root, 'mlb-postponed.json'), 'utf8')),
+    'baseball_mlb',
+  )[0];
+  assert.equal(
+    gradeLeg({
+      market: 'moneyline',
+      state: postponed?.state ?? 'pre',
+      completed: postponed?.completed ?? false,
+      statusName: postponed?.statusName ?? '',
+    }).result,
+    'void',
+  );
 });
 
 test('anytime touchdowns ignore passing touchdowns, and every prop key reads the recorded box', () => {
@@ -107,7 +243,17 @@ test('anytime touchdowns ignore passing touchdowns, and every prop key reads the
   assert.ok(dak && lamb);
   assert.equal(statFor('player_pass_tds', dak, published).value, 1);
   assert.equal(statFor('player_anytime_td', dak, published).value, 0);
-  assert.equal(gradeLeg(final({ market: 'prop', side: 'Yes', stat: statFor('player_anytime_td', dak, published).value, played: true })).result, 'loss');
+  assert.equal(
+    gradeLeg(
+      final({
+        market: 'prop',
+        side: 'Yes',
+        stat: statFor('player_anytime_td', dak, published).value,
+        played: true,
+      }),
+    ).result,
+    'loss',
+  );
   assert.equal(statFor('player_anytime_td', lamb, published).value, 1);
   assert.equal(statFor('player_pass_yds', dak, published).value, 193);
   assert.equal(statFor('player_receptions', lamb, published).value, 5);
@@ -179,6 +325,8 @@ test('a completed cached event is not fetched again', async () => {
     prompt_versions: '[]',
     odds_source: 'books',
     gates_json: '{}',
+    risk_level: null,
+    policy_version: null,
     config_fingerprint: 'fp',
     sports_json: '["Football"]',
     leg_count: 1,
@@ -210,11 +358,20 @@ test('a completed cached event is not fetched again', async () => {
     [now, new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z')],
   );
   let calls = 0;
-  const provider = createFakeProvider({ onScoreboard: () => { calls += 1; }, events: [] });
-  const result = await fetchOutcomes(db, provider, { runId: 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' });
+  const provider = createFakeProvider({
+    onScoreboard: () => {
+      calls += 1;
+    },
+    events: [],
+  });
+  const result = await fetchOutcomes(db, provider, {
+    runId: 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+  });
   assert.equal(calls, 0);
   assert.equal(result.settled, 1);
-  const outcome = db.get<{ result: string }>('SELECT result FROM leg_outcomes WHERE leg_id = ?', ['leg_aaaaaaaaaaaaaaaaaaaaaaaa']);
+  const outcome = db.get<{ result: string }>('SELECT result FROM leg_outcomes WHERE leg_id = ?', [
+    'leg_aaaaaaaaaaaaaaaaaaaaaaaa',
+  ]);
   assert.equal(outcome?.result, 'win');
   closeReviewHandle(db);
   if (previous === undefined) delete process.env.PARLAY_REVIEW_DB;
@@ -247,6 +404,8 @@ test('the run record counts takes and keeps shadow legs separate', () => {
     prompt_versions: '[]',
     odds_source: 'books',
     gates_json: '{}',
+    risk_level: null,
+    policy_version: null,
     config_fingerprint: 'fp',
     sports_json: '["Football"]',
     leg_count: 2,

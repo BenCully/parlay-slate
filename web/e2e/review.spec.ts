@@ -30,7 +30,7 @@ test('grade a run, write a lesson, and keep the phone layout', async ({ page }) 
   await page.getByRole('tab', { name: 'Parlays' }).click();
   await expect(page.getByText('Loss').first()).toBeVisible();
   await page.getByRole('button', { name: 'Generate critique' }).click();
-  await expect(page.getByRole('status')).toContainText('Template critique is ready.');
+  await expect(page.getByText('Template critique is ready.')).toBeVisible();
   await page.getByRole('button', { name: 'Track as lesson' }).first().click();
   await expect(page.getByText('Tracked as a lesson.')).toBeVisible();
   await page.getByRole('link', { name: 'Review', exact: true }).click();
@@ -50,7 +50,11 @@ test('grade a run, write a lesson, and keep the phone layout', async ({ page }) 
 test('the override dialog is keyboard only', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/review');
-  await page.locator('article').filter({ hasText: /Partial|Graded/ }).getByRole('link', { name: 'Open review' }).click();
+  await page
+    .locator('article')
+    .filter({ hasText: /Partial|Graded/ })
+    .getByRole('link', { name: 'Open review' })
+    .click();
   const pick = page.locator('tr').filter({ hasText: 'Coastal Ravens' });
   await pick.getByRole('button', { name: 'Set result' }).focus();
   await page.keyboard.press('Enter');

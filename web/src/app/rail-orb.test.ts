@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RAIL_GLASS, RAIL_ORB_TINTS, nextOrbTint, orbTintHex, orbTintName } from './rail-orb';
+import { nextOrbTint, orbTintHex, orbTintName, RAIL_GLASS, RAIL_ORB_TINTS } from './rail-orb';
 
 describe('rail orb tints', () => {
   it('starts as glass and walks the neon rainbow back to glass', () => {
@@ -11,7 +11,19 @@ describe('rail orb tints', () => {
       index = nextOrbTint(index);
       seen.push(orbTintName(index));
     }
-    expect(seen).toEqual(['glass', 'magenta', 'red', 'orange', 'yellow', 'lime', 'green', 'cyan', 'blue', 'violet', 'glass']);
+    expect(seen).toEqual([
+      'glass',
+      'magenta',
+      'red',
+      'orange',
+      'yellow',
+      'lime',
+      'green',
+      'cyan',
+      'blue',
+      'violet',
+      'glass',
+    ]);
     expect(orbTintHex(1)).toBe('#ff2bd6');
   });
 });

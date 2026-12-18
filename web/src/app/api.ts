@@ -1,7 +1,39 @@
-import type { AnalyzeSlipRequest, CapabilitiesDto, CompareDto, ParlayAnalysisDto, ParlayListDto, ParlayRecordDto, ParlaySlipDto, RunRequest, RunSummaryDto, SavedOddsDto, SlateDto } from '../../../shared/contracts.js';
-import type { AnalyticsOverviewDto, AnalyticsSportDto } from '../../../shared/analytics-contracts.js';
-import type { FetchOutcomesResultDto, LegOutcomeDto, LessonDto, ReviewRunDto, ReviewRunListDto } from '../../../shared/review-contracts.js';
-import type { AuthMeDto, AuthOkDto, LoginChallengeDto, LoginSuccessDto, MfaSetupDto } from '../../../shared/auth-contracts.js';
+import type {
+  AnalyticsBreakdownDto,
+  AnalyticsFiltersDto,
+  AnalyticsOverviewDto,
+  AnalyticsSportDto,
+  AnalyticsTrendDto,
+} from '../../../shared/analytics-contracts.js';
+import type {
+  AuthMeDto,
+  AuthOkDto,
+  LoginChallengeDto,
+  LoginSuccessDto,
+  MfaSetupDto,
+} from '../../../shared/auth-contracts.js';
+import type {
+  AnalyzeSlipRequest,
+  CapabilitiesDto,
+  CompareDto,
+  ParlayAnalysisDto,
+  ParlayListDto,
+  ParlayRecordDto,
+  ParlaySlipDto,
+  RunRequest,
+  RunSummaryDto,
+  SavedOddsDto,
+  SlateDto,
+} from '../../../shared/contracts.js';
+import type {
+  FetchOutcomesResultDto,
+  LegOutcomeDto,
+  LessonDto,
+  PostmortemDto,
+  ReviewRunDto,
+  ReviewRunListDto,
+  WhatIfDto,
+} from '../../../shared/review-contracts.js';
 
 export class ApiError extends Error {
   status: number;
@@ -23,10 +55,6 @@ export function rememberSession(token: string) {
   csrf = token;
 }
 
-export function currentCsrf() {
-  return csrf;
-}
-
 export async function signOut() {
   const response = await fetch('/auth/logout', {
     method: 'POST',
@@ -39,7 +67,7 @@ export async function signOut() {
     body: '{}',
   });
   if (!response.ok) return;
-  const body = await response.json() as { location?: string };
+  const body = (await response.json()) as { location?: string };
   if (body.location) window.location.assign(body.location);
 }
 
@@ -58,19 +86,27 @@ export function rotateSubmissionKey() {
 
 async function parse(response: Response) {
   const text = await response.text();
-  const body = text ? JSON.parse(text) as { code?: string; message?: string; runId?: string | null } : {};
+  const body = text ? (JSON.parse(text) as { code?: string; message?: string; runId?: string | null }) : {};
   if (!response.ok) {
-    throw new ApiError(response.status, body.code ?? 'INTERNAL', body.message ?? 'The request failed.', body.runId ?? null);
+    throw new ApiError(
+      response.status,
+      body.code ?? 'INTERNAL',
+      body.message ?? 'The request failed.',
+      body.runId ?? null,
+    );
   }
   return body;
 }
 
-export async function apiGet<T>(path: string): Promise<T> {
-  const response = await fetch(path, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+async function apiGet<T>(path: string): Promise<T> {
+  const response = await fetch(path, {
+    headers: { Accept: 'application/json' },
+    credentials: 'same-origin',
+  });
   return parse(response) as Promise<T>;
 }
 
-export async function apiSend<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function apiSend<T>(method: string, path: string, body?: unknown): Promise<T> {
   let response: Response;
   try {
     response = await fetch(path, {
@@ -89,19 +125,19 @@ export async function apiSend<T>(method: string, path: string, body?: unknown): 
   return parse(response) as Promise<T>;
 }
 
-export function apiPut<T>(path: string, body: unknown) {
+function apiPut<T>(path: string, body: unknown) {
   return apiSend<T>('PUT', path, body);
 }
 
-export function apiPatch<T>(path: string, body: unknown) {
+function apiPatch<T>(path: string, body: unknown) {
   return apiSend<T>('PATCH', path, body);
 }
 
-export function apiDelete<T>(path: string, body: unknown = {}) {
+function apiDelete<T>(path: string, body: unknown = {}) {
   return apiSend<T>('DELETE', path, body);
 }
 
-export async function apiPost<T>(path: string, body: unknown, key?: string): Promise<T> {
+async function apiPost<T>(path: string, body: unknown, key?: string): Promise<T> {
   let response: Response;
   try {
     response = await fetch(path, {
@@ -133,9 +169,12 @@ export function runSummary(runId: string) {
   return apiGet<RunSummaryDto>(`/api/v1/runs/${runId}`);
 }
 
-export function runs(cursor?: string | null) {
+export function runs(cursor?: string | null, filters?: { model?: string; status?: string; source?: string }) {
   const query = new URLSearchParams({ limit: '50' });
   if (cursor) query.set('cursor', cursor);
+  if (filters?.model) query.set('model', filters.model);
+  if (filters?.status) query.set('status', filters.status);
+  if (filters?.source) query.set('source', filters.source);
   return apiGet<{ runs: RunSummaryDto[]; nextCursor: string | null }>(`/api/v1/runs?${query.toString()}`);
 }
 
@@ -219,11 +258,15 @@ export function resetLegOutcome(legId: string) {
 }
 
 export function generateCritique(runId: string, provider: 'template' | 'jev' | 'tail-jev') {
-  return apiPost<ReviewRunDto['critiques'][number]>(`/api/v1/review/runs/${runId}/postmortem`, { provider });
+  return apiPost<ReviewRunDto['critiques'][number]>(`/api/v1/review/runs/${runId}/postmortem`, {
+    provider,
+  });
 }
 
 export function saveRunNotes(runId: string, notes: string) {
-  return apiPut<{ notes: string; updatedAt: string }>(`/api/v1/review/runs/${runId}/notes`, { notes });
+  return apiPut<{ notes: string; updatedAt: string }>(`/api/v1/review/runs/${runId}/notes`, {
+    notes,
+  });
 }
 
 export function reviewLessons() {
@@ -234,12 +277,77 @@ export function reviewPlaybook() {
   return apiGet<{ lessons: LessonDto[] }>('/api/v1/review/playbook');
 }
 
-export function createReviewLesson(body: { title: string; body: string; category: string; targetArea: string; scope?: Record<string, string>; runId?: string; origin?: string }) {
+export function createReviewLesson(body: {
+  title: string;
+  body: string;
+  category: string;
+  targetArea: string;
+  scope?: Record<string, string>;
+  runId?: string;
+  origin?: string;
+}) {
   return apiPost<LessonDto>('/api/v1/review/lessons', body);
 }
 
 export function validateReviewLesson(id: string, holdoutDate?: string) {
   return apiPost<LessonDto>(`/api/v1/review/lessons/${id}/validate`, { holdoutDate });
+}
+
+export function patchPostmortem(id: string, body: { humanNotes?: string | null; humanRating?: number | null }) {
+  // The server COALESCEs, so a null or omitted field leaves the stored value.
+  // Only send fields the caller actually set; there is no clear-from-UI path.
+  const patch: { humanNotes?: string; humanRating?: number } = {};
+  if (body.humanNotes != null) patch.humanNotes = body.humanNotes;
+  if (body.humanRating != null) patch.humanRating = body.humanRating;
+  return apiPatch<PostmortemDto>(`/api/v1/review/postmortems/${id}`, patch);
+}
+
+export function patchReviewLesson(
+  id: string,
+  body: {
+    status?: LessonDto['status'];
+    appliedRef?: string;
+    title?: string;
+    body?: string;
+    scope?: Record<string, unknown>;
+  },
+) {
+  const patch: {
+    status?: LessonDto['status'];
+    appliedRef?: string;
+    title?: string;
+    body?: string;
+    scope?: Record<string, unknown>;
+  } = {};
+  if (body.status != null) patch.status = body.status;
+  if (body.appliedRef) patch.appliedRef = body.appliedRef;
+  if (body.title != null) patch.title = body.title;
+  if (body.body != null) patch.body = body.body;
+  if (body.scope != null) patch.scope = body.scope;
+  return apiPatch<LessonDto>(`/api/v1/review/lessons/${id}`, patch);
+}
+
+export type WhatIfBody = {
+  rule:
+    | {
+        type: 'exclude-slice';
+        sport?: string;
+        league?: string;
+        market?: string;
+        impliedMin?: number;
+        impliedMax?: number;
+      }
+    | { type: 'min-confidence'; min: number }
+    | { type: 'max-legs'; max: number }
+    | { type: 'exclude-high-vig'; holdMin: number }
+    | { type: 'require-fresh-price'; maxAgeHours: number };
+  from?: string;
+  to?: string;
+  holdoutDate?: string;
+};
+
+export function reviewWhatIf(body: WhatIfBody) {
+  return apiPost<WhatIfDto>('/api/v1/review/whatif', body);
 }
 
 export function analyticsOverview(search: string) {
@@ -251,15 +359,56 @@ export function analyticsSport(sportId: string, search: string) {
 }
 
 export function analyticsTrend(sportId: string, search: string) {
-  return apiGet<{ points: { idx: number; day: string; rollingHit: number; windowN: number; cumUnits: number; warming: boolean }[]; downsampled: boolean }>(`/api/v1/analytics/sports/${sportId}/trend?${search}`);
+  return apiGet<AnalyticsTrendDto>(`/api/v1/analytics/sports/${sportId}/trend?${search}`);
+}
+
+export function analyticsFilters() {
+  return apiGet<AnalyticsFiltersDto>('/api/v1/analytics/filters');
+}
+
+export function analyticsBreakdowns(search: string, dimension: string) {
+  const query = new URLSearchParams(search);
+  query.set('dimension', dimension);
+  return apiGet<AnalyticsBreakdownDto>(`/api/v1/analytics/breakdowns?${query.toString()}`);
+}
+
+export function analyticsExportUrl(search: string) {
+  return `/api/v1/analytics/export.csv${search ? `?${search}` : ''}`;
 }
 
 export function analyticsCalibration(search: string) {
-  return apiGet<{ model: { buckets: { key: string; n: number; meanP: number; hitRate: number | null; gap: number | null; lowSample: boolean }[] }; market: { buckets: { key: string; n: number; meanP: number; hitRate: number | null; gap: number | null; lowSample: boolean }[] } }>(`/api/v1/analytics/calibration?${search}`);
+  return apiGet<{
+    model: {
+      buckets: {
+        key: string;
+        n: number;
+        meanP: number;
+        hitRate: number | null;
+        gap: number | null;
+        lowSample: boolean;
+      }[];
+    };
+    market: {
+      buckets: {
+        key: string;
+        n: number;
+        meanP: number;
+        hitRate: number | null;
+        gap: number | null;
+        lowSample: boolean;
+      }[];
+    };
+  }>(`/api/v1/analytics/calibration?${search}`);
 }
 
 export function analyticsGate(search: string) {
-  return apiGet<{ banner: string; actions: AnalyticsOverviewDto['sports']; cutoffs: (AnalyticsOverviewDto['sports'][number] & { cutoff: number })[] }>(`/api/v1/analytics/gate-lens?${search}`);
+  return apiGet<{
+    banner: string;
+    recordedGates: number[];
+    actions: AnalyticsOverviewDto['sports'];
+    flipTakes: AnalyticsOverviewDto['sports'][number];
+    cutoffs: (AnalyticsOverviewDto['sports'][number] & { cutoff: number })[];
+  }>(`/api/v1/analytics/gate-lens?${search}`);
 }
 
 export async function deleteParlaySlip(slipId: string) {

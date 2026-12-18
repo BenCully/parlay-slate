@@ -22,7 +22,11 @@ export type GradeInput = {
   starterStatus?: 'finished' | 'dnf' | 'dsq' | 'dns' | null;
 };
 
-export type GradeOutput = { result: GradeName; actualValue: number | null; actualText: string | null };
+export type GradeOutput = {
+  result: GradeName;
+  actualValue: number | null;
+  actualText: string | null;
+};
 
 const VOID_STATUS = /POSTPON|CANCEL|ABANDON|SUSPEND|STATUS_RAIN/;
 
@@ -38,11 +42,17 @@ export function gradeLeg(input: GradeInput): GradeOutput {
 }
 
 function isFormula(input: GradeInput) {
-  return input.sport === 'Formula 1' || input.marketKey === 'win' || input.marketKey === 'top2' || input.marketKey === 'podium';
+  return (
+    input.sport === 'Formula 1' ||
+    input.marketKey === 'win' ||
+    input.marketKey === 'top2' ||
+    input.marketKey === 'podium'
+  );
 }
 
 function gradeFormula(input: GradeInput, status: string): GradeOutput {
-  if (VOID_STATUS.test(status) || /CANCEL/.test(status)) return { result: 'void', actualValue: null, actualText: input.statusName };
+  if (VOID_STATUS.test(status) || /CANCEL/.test(status))
+    return { result: 'void', actualValue: null, actualText: input.statusName };
   if (input.state !== 'post' || !input.completed) return { result: 'pending', actualValue: null, actualText: null };
   if (input.starterStatus === 'dns') return { result: 'void', actualValue: null, actualText: 'DNS' };
   if (input.starterStatus === 'dnf' || input.starterStatus === 'dsq') {
@@ -51,7 +61,11 @@ function gradeFormula(input: GradeInput, status: string): GradeOutput {
   const need = input.marketKey === 'win' ? 1 : input.marketKey === 'top2' ? 2 : input.marketKey === 'podium' ? 3 : null;
   if (need == null || input.finishPosition == null) return { result: 'pending', actualValue: null, actualText: null };
   const won = input.finishPosition <= need;
-  return { result: won ? 'win' : 'loss', actualValue: input.finishPosition, actualText: `P${input.finishPosition}` };
+  return {
+    result: won ? 'win' : 'loss',
+    actualValue: input.finishPosition,
+    actualText: `P${input.finishPosition}`,
+  };
 }
 
 function regulationScores(input: GradeInput, status: string): { team: number; opponent: number } | 'pending' {

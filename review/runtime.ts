@@ -1,7 +1,8 @@
+import { envIs } from '../core/env.js';
 import type { DataPaths } from '../core/paths.js';
 import { scrubError } from '../scripts/scrub.js';
-import { ingestAfterSnapshot } from './ingest.js';
 import { openReview } from './import.js';
+import { ingestAfterSnapshot } from './ingest.js';
 import { startOutcomeAutoFetch } from './service.js';
 
 /** Import once, check the database, and grade finished games. Daily backups stay on the CLI. */
@@ -12,7 +13,7 @@ export function startReviewRuntime(paths: DataPaths, activeRun: () => boolean = 
 }
 
 async function checkQuiet(paths: DataPaths) {
-  if (process.env.PARLAY_REVIEW_DB === '0') return;
+  if (envIs('PARLAY_REVIEW_DB', '0')) return;
   try {
     const db = openReview(paths);
     if (!db) return;

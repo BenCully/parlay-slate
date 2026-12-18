@@ -1,10 +1,10 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { resolveDataPaths } from '../core/paths.js';
-import { scrubError } from './scrub.js';
 import { backupDb } from '../review/backup.js';
 import { importAll, openReview } from '../review/import.js';
 import { exportRows } from '../review/repo/export.js';
+import { scrubError } from './scrub.js';
 
 const USAGE = `Usage: npm run review -- <command> [options]
 
@@ -33,7 +33,9 @@ async function main() {
     const db = openReview(paths);
     if (!db) throw new Error('Review storage is unavailable.');
     const report = await importAll(paths, db, { dryRun: flags.has('dry-run') });
-    console.log(`imported ${report.imported} / unchanged ${report.unchanged} / invalid ${report.invalid} / legacy-only ${report.legacyOnly}`);
+    console.log(
+      `imported ${report.imported} / unchanged ${report.unchanged} / invalid ${report.invalid} / legacy-only ${report.legacyOnly}`,
+    );
     return;
   }
   if (command === 'export') {
@@ -95,7 +97,12 @@ function readFlags(args: string[]) {
   return flags;
 }
 
-function toJsonl(rows: { legs: Record<string, unknown>[]; lessons: Record<string, unknown>[]; overrides: Record<string, unknown>[]; notes: Record<string, unknown>[] }) {
+function toJsonl(rows: {
+  legs: Record<string, unknown>[];
+  lessons: Record<string, unknown>[];
+  overrides: Record<string, unknown>[];
+  notes: Record<string, unknown>[];
+}) {
   const lines = [
     ...rows.legs.map((row) => JSON.stringify({ kind: 'leg', ...row })),
     ...rows.lessons.map((row) => JSON.stringify({ kind: 'lesson', ...row })),

@@ -1,12 +1,12 @@
 import type { ResolvedLegDto } from '../../shared/contracts.js';
 import { fairFromSides, formatAmerican, type ProbMethod } from '../../shared/parlay-math.js';
 import { kickoffLabel } from '../../shared/time.js';
-import { newLegId } from '../store.js';
 import { identifyLeague } from '../leagues.js';
+import { newLegId } from '../store.js';
 
-export type MarketKind = ResolvedLegDto['market'];
+type MarketKind = ResolvedLegDto['market'];
 
-export type SidePrice = { label: string; american: number };
+type SidePrice = { label: string; american: number };
 
 export type DraftLeg = {
   selectionRef: string | null;
@@ -75,16 +75,30 @@ export function renderedLegs(text: string, book: string): DraftLeg[] {
 export function splitMatchup(name: string) {
   const text = name.trim();
   const at = text.split(/\s+@\s+/);
-  if (at.length === 2) return { away: at[0]!.trim(), home: at[1]!.trim(), matchup: `${at[0]!.trim()} @ ${at[1]!.trim()}` };
+  if (at.length === 2) {
+    const [away = '', home = ''] = at.map((part) => part.trim());
+    return { away, home, matchup: `${away} @ ${home}` };
+  }
   const atWord = text.split(/\s+at\s+/i);
   if (atWord.length === 2 && atWord[0] && atWord[1]) {
-    return { away: atWord[0].trim(), home: atWord[1].trim(), matchup: `${atWord[0].trim()} @ ${atWord[1].trim()}` };
+    return {
+      away: atWord[0].trim(),
+      home: atWord[1].trim(),
+      matchup: `${atWord[0].trim()} @ ${atWord[1].trim()}`,
+    };
   }
   const vs = text.split(/\s+(?:vs\.?|v)\s+/i);
-  if (vs.length === 2) return { home: vs[0]!.trim(), away: vs[1]!.trim(), matchup: `${vs[1]!.trim()} @ ${vs[0]!.trim()}` };
+  if (vs.length === 2) {
+    const [home = '', away = ''] = vs.map((part) => part.trim());
+    return { home, away, matchup: `${away} @ ${home}` };
+  }
   const dash = text.split(/\s+-\s+/);
   if (dash.length === 2 && dash[0] && dash[1] && !/^over|under/i.test(dash[0])) {
-    return { away: dash[0].trim(), home: dash[1].trim(), matchup: `${dash[0].trim()} @ ${dash[1].trim()}` };
+    return {
+      away: dash[0].trim(),
+      home: dash[1].trim(),
+      matchup: `${dash[0].trim()} @ ${dash[1].trim()}`,
+    };
   }
   return { away: null, home: null, matchup: text || 'Unknown matchup' };
 }
@@ -119,7 +133,7 @@ const STATS: { pattern: RegExp; key: string }[] = [
   { pattern: /stolen bases/i, key: 'batter_stolen_bases' },
 ];
 
-export function statKeyFrom(text: string) {
+function statKeyFrom(text: string) {
   for (const row of STATS) if (row.pattern.test(text)) return row.key;
   return null;
 }
@@ -145,15 +159,43 @@ export function classifySelection(marketName: string, selection: string) {
     };
   }
   if (spread) {
-    return { market: 'spread' as const, side: cleanTeam(selection), point: finitePoint(point), player: null, team: cleanTeam(selection), statKey: null };
+    return {
+      market: 'spread' as const,
+      side: cleanTeam(selection),
+      point: finitePoint(point),
+      player: null,
+      team: cleanTeam(selection),
+      statKey: null,
+    };
   }
-  if (total || (over || under) && /total|points|goals|runs/i.test(marketName)) {
-    return { market: 'total' as const, side: over ? 'Over' : 'Under', point: finitePoint(point), player: null, team: null, statKey: null };
+  if (total || ((over || under) && /total|points|goals|runs/i.test(marketName))) {
+    return {
+      market: 'total' as const,
+      side: over ? 'Over' : 'Under',
+      point: finitePoint(point),
+      player: null,
+      team: null,
+      statKey: null,
+    };
   }
   if (money || (!over && !under && !spread)) {
-    return { market: money ? 'moneyline' as const : 'other' as const, side: cleanTeam(selection), point: null, player: null, team: cleanTeam(selection), statKey: null };
+    return {
+      market: money ? ('moneyline' as const) : ('other' as const),
+      side: cleanTeam(selection),
+      point: null,
+      player: null,
+      team: cleanTeam(selection),
+      statKey: null,
+    };
   }
-  return { market: 'other' as const, side: selection, point: finitePoint(point), player: null, team: null, statKey: null };
+  return {
+    market: 'other' as const,
+    side: selection,
+    point: finitePoint(point),
+    player: null,
+    team: null,
+    statKey: null,
+  };
 }
 
 function finitePoint(point: number | null) {
@@ -166,15 +208,21 @@ function isPlayerMarket(marketName: string) {
 }
 
 function playerName(selection: string, playerMarket: boolean) {
-  const cleaned = selection.replace(/\s+-\s+(over|under)\b/i, ' $1').replace(/\b(over|under)\b.*$/i, '').trim();
+  const cleaned = selection
+    .replace(/\s+-\s+(over|under)\b/i, ' $1')
+    .replace(/\b(over|under)\b.*$/i, '')
+    .trim();
   if (!cleaned || /^(over|under|yes|no)$/i.test(cleaned)) return null;
   // A bare `Over 45.5` on a game total has no player. On a player market, one word is a surname.
   if (!playerMarket && cleaned.split(/\s+/).length < 2) return null;
   return cleaned;
 }
 
-export function cleanTeam(selection: string) {
-  return selection.replace(/\s*[+-]?\d+(?:\.\d+)?\s*$/, '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+function cleanTeam(selection: string) {
+  return selection
+    .replace(/\s*[+-]?\d+(?:\.\d+)?\s*$/, '')
+    .replace(/\s*\([^)]*\)\s*$/, '')
+    .trim();
 }
 
 export function americanFrom(value: unknown): number | null {
@@ -190,9 +238,16 @@ export function americanFrom(value: unknown): number | null {
 export type BookQuote = { book: string; american: number };
 
 export function finishLeg(draft: DraftLeg, bookQuotes: BookQuote[] = []): ResolvedLegDto {
-  const league = identifyLeague({ sport: draft.sport, league: draft.league, oddsKey: draft.oddsKey });
+  const league = identifyLeague({
+    sport: draft.sport,
+    league: draft.league,
+    oddsKey: draft.oddsKey,
+  });
   const selected = draft.liveAmericanPrice ?? draft.sharedAmericanPrice;
-  const fair = fairFromSides(selected, draft.sides.map((side) => side.american));
+  const fair = fairFromSides(
+    selected,
+    draft.sides.map((side) => side.american),
+  );
   const best = bestPrice(selected, draft.book, bookQuotes);
   // The share price is what the person just posted; a saved quote never replaces
   // it. A better saved price stays on the card through `bestPrice` and the note.
@@ -251,7 +306,12 @@ function decimal(american: number) {
   return american < 0 ? 1 + 100 / -american : 1 + american / 100;
 }
 
-function priceNote(note: string | null, method: ProbMethod, selected: number | null, best: { american: number; book: string } | null) {
+function priceNote(
+  note: string | null,
+  method: ProbMethod,
+  selected: number | null,
+  best: { american: number; book: string } | null,
+) {
   const parts = [note];
   if (selected != null && best && betterPrice(best.american, selected)) {
     parts.push(`Better price: ${formatAmerican(best.american)} at ${best.book}.`);

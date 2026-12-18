@@ -1,16 +1,17 @@
+import { type ChildProcess, spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
-import { DATA_BUDGET_BYTES, savedDataBytes } from './budget.js';
-import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import type { DataPaths } from '../core/paths.js';
+import { fileURLToPath } from 'node:url';
 import type { ValidatedRunOptions } from '../core/context.js';
+import { envIs, envRaw } from '../core/env.js';
+import type { DataPaths } from '../core/paths.js';
 import type { RunNote } from '../core/progress.js';
 import { scrubError, scrubText } from '../scripts/scrub.js';
 import { writeAtomic } from '../scripts/snapshot.js';
 import type { ProgressDto, RunStatus } from '../shared/contracts.js';
 import type { SavedSlate } from '../shared/saved-slate.js';
+import { DATA_BUDGET_BYTES, savedDataBytes } from './budget.js';
 
 export const SUBMISSION_TTL_MS = 15 * 60 * 1000;
 export const CLOCK_SKEW_MS = 2 * 60 * 1000;
@@ -49,17 +50,37 @@ function newRunId() {
   return `run_${randomBytes(16).toString('hex')}`;
 }
 
-export function requestHash(request: ValidatedRunOptions) {
+function requestHash(request: ValidatedRunOptions) {
   return createHash('sha256').update(JSON.stringify(request)).digest('hex');
 }
 
-export function parseSubmissionKey(key: string, now = Date.now()) {
-  if (key.length > 80) return { ok: false as const, code: 'INVALID_OPTIONS', message: 'The idempotency key is too long.' };
+function parseSubmissionKey(key: string, now = Date.now()) {
+  if (key.length > 80)
+    return {
+      ok: false as const,
+      code: 'INVALID_OPTIONS',
+      message: 'The idempotency key is too long.',
+    };
   const match = /^t(\d{10,16})\.([A-Za-z0-9_-]{12,48})$/.exec(key);
-  if (!match) return { ok: false as const, code: 'INVALID_OPTIONS', message: 'The idempotency key is not valid.' };
+  if (!match)
+    return {
+      ok: false as const,
+      code: 'INVALID_OPTIONS',
+      message: 'The idempotency key is not valid.',
+    };
   const stamp = Number(match[1]);
-  if (!Number.isFinite(stamp)) return { ok: false as const, code: 'INVALID_OPTIONS', message: 'The idempotency key is not valid.' };
-  if (stamp > now + CLOCK_SKEW_MS) return { ok: false as const, code: 'INVALID_OPTIONS', message: 'The idempotency key is ahead of the server clock.' };
+  if (!Number.isFinite(stamp))
+    return {
+      ok: false as const,
+      code: 'INVALID_OPTIONS',
+      message: 'The idempotency key is not valid.',
+    };
+  if (stamp > now + CLOCK_SKEW_MS)
+    return {
+      ok: false as const,
+      code: 'INVALID_OPTIONS',
+      message: 'The idempotency key is ahead of the server clock.',
+    };
   const expired = now - stamp > SUBMISSION_TTL_MS + CLOCK_SKEW_MS;
   return { ok: true as const, expired };
 }
@@ -82,7 +103,10 @@ export class JobSupervisor {
   private readonly events = new Map<string, ProgressDto[]>();
   private writing: Promise<void> = Promise.resolve();
 
-  constructor(private readonly paths: DataPaths, private readonly engine: 'real' | 'fake') {}
+  constructor(
+    private readonly paths: DataPaths,
+    private readonly engine: 'real' | 'fake',
+  ) {}
 
   async reconcile() {
     await this.purgeIdempotency();
@@ -107,7 +131,8 @@ export class JobSupervisor {
       }
       job.status = 'interrupted';
       job.finishedAt = new Date().toISOString();
-      job.message = 'The server restarted before this run finished. Completed boards were kept. Start a new run to continue.';
+      job.message =
+        'The server restarted before this run finished. Completed boards were kept. Start a new run to continue.';
       await this.writeJob(job);
       // The screen trusts the history slate; leave it saying running and the
       // panel never clears. `finish` also appends the terminal event.
@@ -143,7 +168,10 @@ export class JobSupervisor {
     return { reset: false as const, events: known.filter((event) => event.sequence > after) };
   }
 
-  async admit(key: string, request: ValidatedRunOptions): Promise<
+  async admit(
+    key: string,
+    request: ValidatedRunOptions,
+  ): Promise<
     | { ok: true; job: JobRecord; created: boolean }
     | { ok: false; code: string; message: string; runId: string | null; status: number }
   > {
@@ -153,17 +181,42 @@ export class JobSupervisor {
     const existing = await this.readIdempotency(key);
     if (existing) {
       if (existing.hash !== hash) {
-        return { ok: false, code: 'IDEMPOTENCY_CONFLICT', message: 'That submission key was already used for a different request.', runId: existing.runId, status: 409 };
+        return {
+          ok: false,
+          code: 'IDEMPOTENCY_CONFLICT',
+          message: 'That submission key was already used for a different request.',
+          runId: existing.runId,
+          status: 409,
+        };
       }
       const job = await this.getJob(existing.runId);
-      if (!job) return { ok: false, code: 'RUN_NOT_FOUND', message: 'The earlier run for this submission is missing.', runId: existing.runId, status: 404 };
+      if (!job)
+        return {
+          ok: false,
+          code: 'RUN_NOT_FOUND',
+          message: 'The earlier run for this submission is missing.',
+          runId: existing.runId,
+          status: 404,
+        };
       return { ok: true, job, created: false };
     }
     if (parsed.expired) {
-      return { ok: false, code: 'IDEMPOTENCY_EXPIRED', message: 'That submission expired. Start the analysis again to get a new key.', runId: null, status: 409 };
+      return {
+        ok: false,
+        code: 'IDEMPOTENCY_EXPIRED',
+        message: 'That submission expired. Start the analysis again to get a new key.',
+        runId: null,
+        status: 409,
+      };
     }
     if (this.admitting || this.activeJob()) {
-      return { ok: false, code: 'RUN_BUSY', message: 'A slate is already running.', runId: this.activeJob()?.id ?? null, status: 409 };
+      return {
+        ok: false,
+        code: 'RUN_BUSY',
+        message: 'A slate is already running.',
+        runId: this.activeJob()?.id ?? null,
+        status: 409,
+      };
     }
     await this.purgeIdempotency();
     const used = await savedDataBytes(this.paths);
@@ -200,16 +253,23 @@ export class JobSupervisor {
       this.child = child;
       this.active = job;
       const pending = this.waitFor(child, 'ready', 'busy', 15_000);
-      child.send({ type: 'init', runId: job.id, dataRoot: this.paths.root, request, engine: this.engine });
+      child.send({
+        type: 'init',
+        runId: job.id,
+        dataRoot: this.paths.root,
+        request,
+        engine: this.engine,
+      });
       const ready = await pending;
       if (ready === 'busy' || ready === 'timeout' || ready === 'exit') {
         if (ready !== 'exit') child.kill('SIGTERM');
         this.child = null;
         this.active = null;
         const code = ready === 'busy' ? 'RUN_BUSY' : 'RUN_NOT_READY';
-        const message = ready === 'busy'
-          ? 'Another slate is already running.'
-          : 'The run did not become ready. Nothing was sent to a book or a model.';
+        const message =
+          ready === 'busy'
+            ? 'Another slate is already running.'
+            : 'The run did not become ready. Nothing was sent to a book or a model.';
         return { ok: false, code, message, runId: null, status: ready === 'busy' ? 409 : 503 };
       }
       job.pid = child.pid ?? null;
@@ -328,12 +388,14 @@ export class JobSupervisor {
       message: scrubText(note.message).slice(0, 400),
       sport: note.sport ?? null,
       league: note.league ?? null,
+      level: note.level === 'error' ? 'error' : 'info',
       completed: note.completed ?? null,
       total: note.total ?? null,
       at: new Date().toISOString(),
       revision: job.revision,
       terminal: false,
-    };    await this.appendEvent(job.id, event);
+    };
+    await this.appendEvent(job.id, event);
     this.emit(event);
   }
 
@@ -391,7 +453,7 @@ export class JobSupervisor {
     try {
       await this.markHistorySlate(job, status);
       if (status !== 'succeeded' && status !== 'partial' && status !== 'cancelled') return;
-      if (process.env.PARLAY_REVIEW_DB === '0') return;
+      if (envIs('PARLAY_REVIEW_DB', '0')) return;
       const { ingestAfterSnapshot } = await import('../review/ingest.js');
       await ingestAfterSnapshot(this.paths);
     } catch (error) {
@@ -431,7 +493,7 @@ export class JobSupervisor {
 
   private async appendEvent(runId: string, event: ProgressDto) {
     const run = this.writing.then(async () => {
-      const list = this.events.get(runId) ?? await this.readEvents(runId);
+      const list = this.events.get(runId) ?? (await this.readEvents(runId));
       list.push(event);
       const trimmed = list.length > EVENT_CAP ? list.slice(list.length - EVENT_CAP) : list;
       this.events.set(runId, trimmed);
@@ -471,7 +533,9 @@ export class JobSupervisor {
 
   private async readIdempotency(key: string): Promise<IdempotencyRecord | null> {
     try {
-      return JSON.parse(await readFile(join(this.paths.idempotency, `${this.keyName(key)}.json`), 'utf8')) as IdempotencyRecord;
+      return JSON.parse(
+        await readFile(join(this.paths.idempotency, `${this.keyName(key)}.json`), 'utf8'),
+      ) as IdempotencyRecord;
     } catch {
       return null;
     }
@@ -515,6 +579,8 @@ const WORKER_ENV = [
   'AUTOJEV_URL',
   'AUTOJEV_API_KEY',
   'ODDS_SOURCE',
+  'PARLAY_OFFLINE',
+  'PARLAY_OFFLINE_ESPN',
   'ODDS_CACHE',
   'ODDS_CACHE_HOURS',
   'ODDS_CACHE_DIR',
@@ -528,7 +594,7 @@ const WORKER_ENV = [
 function workerEnv(dataRoot: string, engine: 'real' | 'fake') {
   const env: NodeJS.ProcessEnv = {};
   for (const name of WORKER_ENV) {
-    const value = process.env[name];
+    const value = envRaw(name);
     if (value !== undefined) env[name] = value;
   }
   env.PARLAY_DATA_ROOT = dataRoot;
@@ -536,8 +602,4 @@ function workerEnv(dataRoot: string, engine: 'real' | 'fake') {
   // The forked worker must not open the review database. The supervisor ingests after it exits.
   env.PARLAY_REVIEW_DB = '0';
   return env;
-}
-
-export async function removeJobDir(dir: string) {
-  await rm(dir, { recursive: true, force: true });
 }

@@ -1,0 +1,29 @@
+{
+  "boxscore": {
+    "players": [
+      {
+        "team": { "id": "12" },
+        "statistics": [
+          {
+            "keys": ["passingYards", "rushingTouchdowns", "receivingTouchdowns", "receptions", "receivingYards"],
+            "athletes": [
+              {
+                "athlete": { "id": "1", "displayName": "Patrick Mahomes" },
+                "stats": ["300", "0", "0", "0", "0"]
+              },
+              {
+                "athlete": { "id": "2", "displayName": "Travis Kelce" },
+                "stats": ["0", "0", "1", "6", "80"]
+              },
+              {
+                "athlete": { "id": "3", "displayName": "Isiah Pacheco" },
+                "didNotPlay": true,
+                "stats": ["0", "0", "0", "0", "0"]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

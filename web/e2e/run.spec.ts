@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-const ORIGIN = 'http://127.0.0.1:5173';
+const ORIGIN = `http://127.0.0.1:${process.env.PARLAY_E2E_PORT?.trim() || '5173'}`;
 
 // One fake worker serves every test. These two start a run, so they cannot overlap.
 test.describe.configure({ mode: 'serial' });

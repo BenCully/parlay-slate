@@ -4,6 +4,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { envValue } from '../core/env.js';
 import { easternDay } from '../slate/window.js';
 
 export const ESPN_INJURY_HOURS = 3;
@@ -19,8 +20,9 @@ type EspnRecord = {
 };
 
 function cacheDir() {
-  if (process.env.ESPN_CACHE_DIR) return process.env.ESPN_CACHE_DIR;
-  const root = process.env.PARLAY_DATA_ROOT?.trim();
+  const cachedDir = envValue('ESPN_CACHE_DIR');
+  if (cachedDir) return cachedDir;
+  const root = envValue('PARLAY_DATA_ROOT');
   if (root) return `${root.replace(/\/$/, '')}/espn-cache`;
   return fileURLToPath(new URL('../espn-cache/', import.meta.url));
 }
@@ -54,7 +56,10 @@ export async function readEspnCache(url: string, kind: EspnCacheKind): Promise<u
 }
 
 /** The cached JSON with the day it was saved, for provenance in a brief (R23). */
-export async function readEspnCacheStamped(url: string, kind: EspnCacheKind): Promise<{ body: unknown; savedAt: string } | undefined> {
+export async function readEspnCacheStamped(
+  url: string,
+  kind: EspnCacheKind,
+): Promise<{ body: unknown; savedAt: string } | undefined> {
   if (!espnHost(url)) return undefined;
   let record: EspnRecord;
   try {

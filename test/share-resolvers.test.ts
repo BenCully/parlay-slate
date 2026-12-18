@@ -2,17 +2,28 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { captureHostAllowed, looksLikeSlip } from '../intelligence/browser-resolver.js';
-import { legsFromBetMgm, betMgmTriplets, resolveBetMgm } from '../intelligence/resolvers/betmgm.js';
+import { betMgmTriplets, legsFromBetMgm, resolveBetMgm } from '../intelligence/resolvers/betmgm.js';
 import { draftKingsTarget, legsFromDraftKings, readDraftKingsPost } from '../intelligence/resolvers/draftkings.js';
-import { fanduelPairs, legsFromFanDuelMarkets, mergeFanDuel, readFanDuelShare, resolveFanDuel } from '../intelligence/resolvers/fanduel.js';
-import { fanduelPriceMarketIds } from '../odds/fanduel.js';
+import {
+  fanduelPairs,
+  legsFromFanDuelMarkets,
+  mergeFanDuel,
+  readFanDuelShare,
+  resolveFanDuel,
+} from '../intelligence/resolvers/fanduel.js';
 import { legsFromHardRock, resolveHardRock } from '../intelligence/resolvers/hardrock.js';
 import { classifySelection } from '../intelligence/resolvers/shape.js';
 import { pairsFromQuery } from '../intelligence/resolvers/transport.js';
-import { picksFromDraftKings } from '../odds/draftkings.js';
-import { hardRockOfferVariables, hardRockSelectionIds, readHardRockPlace, readHardRockSelections } from '../odds/hardrock.js';
 import type { BetMgmFixture } from '../odds/betmgm.js';
 import type { DraftKingsBody } from '../odds/draftkings.js';
+import { picksFromDraftKings } from '../odds/draftkings.js';
+import { fanduelPriceMarketIds } from '../odds/fanduel/index.js';
+import {
+  hardRockOfferVariables,
+  hardRockSelectionIds,
+  readHardRockPlace,
+  readHardRockSelections,
+} from '../odds/hardrock.js';
 
 const read = (name: string) => JSON.parse(readFileSync(new URL(`./fixtures/shares/${name}`, import.meta.url), 'utf8'));
 
@@ -30,12 +41,25 @@ test('a FanDuel share code expands to market and selection ids', () => {
 test('a FanDuel share code prices the sportsbook market', async () => {
   const fixture = read('fanduel-share-external.json');
   const pairs = readFanDuelShare(fixture.decode);
-  assert.deepEqual(pairs.map((pair) => pair.selectionId), ['237494', '7017823']);
-  const ids = fanduelPriceMarketIds(fixture.facet, pairs.map((pair) => pair.marketId));
+  assert.deepEqual(
+    pairs.map((pair) => pair.selectionId),
+    ['237494', '7017823'],
+  );
+  const ids = fanduelPriceMarketIds(
+    fixture.facet,
+    pairs.map((pair) => pair.marketId),
+  );
   assert.deepEqual(ids.sort(), ['717.200254585', '717.200523236']);
   assert.equal(ids.includes('42.629636045'), false);
-  const href = 'https://sportsbook.fanduel.com/addToBetslip?marketId[0]=42.629636045&selectionId[0]=237494&marketId[1]=42.630061444&selectionId[1]=7017823';
-  const priced = await resolveFanDuel(href, async () => { throw new Error('skip'); }, async () => mergeFanDuel(fixture.prices, fixture.facet));
+  const href =
+    'https://sportsbook.fanduel.com/addToBetslip?marketId[0]=42.629636045&selectionId[0]=237494&marketId[1]=42.630061444&selectionId[1]=7017823';
+  const priced = await resolveFanDuel(
+    href,
+    async () => {
+      throw new Error('skip');
+    },
+    async () => mergeFanDuel(fixture.prices, fixture.facet),
+  );
   assert.equal(priced.notice, null);
   assert.equal(priced.legs.length, 2);
   const bulls = priced.legs.find((leg) => leg.selectionRef === '237494');
@@ -52,9 +76,18 @@ test('a FanDuel share code prices the sportsbook market', async () => {
   assert.equal(over?.sharedAmericanPrice, -140);
   assert.equal(over?.sides.length, 2);
   assert.equal(over?.eventId, bulls?.eventId);
-  const missed = await resolveFanDuel(href, async () => { throw new Error('skip'); }, async () => mergeFanDuel([], fixture.facet));
+  const missed = await resolveFanDuel(
+    href,
+    async () => {
+      throw new Error('skip');
+    },
+    async () => mergeFanDuel([], fixture.facet),
+  );
   assert.equal(missed.legs.length, 2);
-  assert.equal(missed.legs.every((leg) => leg.status === 'needs-edit'), true);
+  assert.equal(
+    missed.legs.every((leg) => leg.status === 'needs-edit'),
+    true,
+  );
   assert.match(missed.notice ?? '', /0 of 2 selections came back from FanDuel/);
   assert.equal(missed.legs[0]?.selectionLabel, 'Chicago Bulls');
   assert.equal(missed.legs[0]?.matchup, 'New York Knicks @ Chicago Bulls');
@@ -89,11 +122,22 @@ test('BetMGM option triplets match the captured fixture view', () => {
 });
 
 test('indexed FanDuel query pairs keep their original indexes', () => {
-  const url = new URL('https://sportsbook.fanduel.com/addToBetslip?marketId[0]=a&marketId[2]=c&selectionId[0]=x&selectionId[1]=y');
+  const url = new URL(
+    'https://sportsbook.fanduel.com/addToBetslip?marketId[0]=a&marketId[2]=c&selectionId[0]=x&selectionId[1]=y',
+  );
   const pairs = pairsFromQuery(url, 'marketId', 'selectionId');
   assert.deepEqual(pairs, [{ marketId: 'a', selectionId: 'x' }]);
-  const dense = pairsFromQuery(new URL('https://sportsbook.fanduel.com/addToBetslip?marketId[0]=a&marketId[1]=c&selectionId[0]=x&selectionId[1]=y'), 'marketId', 'selectionId');
-  assert.deepEqual(dense, [{ marketId: 'a', selectionId: 'x' }, { marketId: 'c', selectionId: 'y' }]);
+  const dense = pairsFromQuery(
+    new URL(
+      'https://sportsbook.fanduel.com/addToBetslip?marketId[0]=a&marketId[1]=c&selectionId[0]=x&selectionId[1]=y',
+    ),
+    'marketId',
+    'selectionId',
+  );
+  assert.deepEqual(dense, [
+    { marketId: 'a', selectionId: 'x' },
+    { marketId: 'c', selectionId: 'y' },
+  ]);
 });
 
 test('a one-word player prop keeps the player and a bare total stays a total', () => {
@@ -114,7 +158,11 @@ test('a one-word player prop keeps the player and a bare total stays a total', (
 
 test('a BetMGM read where no price lands keeps the editable legs', async () => {
   const fixture = read('betmgm-fixture-view.json');
-  const missed = await resolveBetMgm(fixture.url, async () => ({ status: 200, location: null, body: null }), async () => null);
+  const missed = await resolveBetMgm(
+    fixture.url,
+    async () => ({ status: 200, location: null, body: null }),
+    async () => null,
+  );
   assert.equal(missed.legs.length, 1);
   assert.equal(missed.legs[0]?.status, 'needs-edit');
   assert.equal(missed.legs[0]?.selectionRef, '2364869887');
@@ -123,13 +171,16 @@ test('a BetMGM read where no price lands keeps the editable legs', async () => {
 
 test('a Hard Rock read where no price lands keeps the editable legs', async () => {
   const fixture = read('hardrock-graphql.json');
-  const missed = await resolveHardRock(
-    'https://share.hardrock.bet/Pt0T/bet',
-    null,
-    async () => ({ status: 200, location: null, body: fixture.graphql }),
-  );
+  const missed = await resolveHardRock('https://share.hardrock.bet/Pt0T/bet', null, async () => ({
+    status: 200,
+    location: null,
+    body: fixture.graphql,
+  }));
   assert.equal(missed.legs.length > 0, true);
-  assert.equal(missed.legs.every((leg) => leg.status !== 'resolved'), true);
+  assert.equal(
+    missed.legs.every((leg) => leg.status !== 'resolved'),
+    true,
+  );
   assert.match(missed.notice ?? '', /no current price|0 of \d+ selections came back from Hard Rock Bet/);
 });
 
@@ -178,16 +229,28 @@ test('Hard Rock selection ids stay strings and map the captured markets', () => 
 });
 
 test('Hard Rock ids come out of a percent-encoded deep_link_value', () => {
-  const encoded = 'https://share.hardrock.bet/Pt0T/bet?deep_link_value=hardrock%3A%2F%2Fbetslip%2F891421064219984292%2C8524803380690944416%2C2171092886297379214%2C1721086519627874728';
-  assert.deepEqual(hardRockSelectionIds(encoded), ['891421064219984292', '8524803380690944416', '2171092886297379214', '1721086519627874728']);
-  const location = 'https://app.hardrock.bet?onelink_id=Pt0T&deep_link_value=hardrock%3A%2F%2Fbetslip%2F891421064219984292%2C8524803380690944416&pid=share_my_bet';
+  const encoded =
+    'https://share.hardrock.bet/Pt0T/bet?deep_link_value=hardrock%3A%2F%2Fbetslip%2F891421064219984292%2C8524803380690944416%2C2171092886297379214%2C1721086519627874728';
+  assert.deepEqual(hardRockSelectionIds(encoded), [
+    '891421064219984292',
+    '8524803380690944416',
+    '2171092886297379214',
+    '1721086519627874728',
+  ]);
+  const location =
+    'https://app.hardrock.bet?onelink_id=Pt0T&deep_link_value=hardrock%3A%2F%2Fbetslip%2F891421064219984292%2C8524803380690944416&pid=share_my_bet';
   assert.deepEqual(hardRockSelectionIds(location), ['891421064219984292', '8524803380690944416']);
   assert.deepEqual(hardRockSelectionIds('https://share.hardrock.bet/Pt0T/bet'), []);
 });
 
 test('Hard Rock offer ids stay strings and the public segment names the channel', () => {
   const place = readHardRockPlace({
-    Result: { cmsCode: 'FL', channelCode: 'FLORIDA_ONLINE', regionCode: 'US', defaultLocale: 'en-us' },
+    Result: {
+      cmsCode: 'FL',
+      channelCode: 'FLORIDA_ONLINE',
+      regionCode: 'US',
+      defaultLocale: 'en-us',
+    },
   });
   assert.equal(place?.segment, 'FL');
   assert.equal(place?.channel, 'FLORIDA_ONLINE');

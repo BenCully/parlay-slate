@@ -5,20 +5,20 @@
 .sport {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .league {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 8px;
+  gap: var(--space-1) var(--space-2);
   border-bottom: 1px solid var(--border);
 }
 
 .segment {
   display: flex;
   width: min(100%, 560px);
-  padding: 4px;
+  padding: var(--space-1);
   border-radius: 10px;
 }
 
@@ -28,17 +28,17 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 44px;
-  min-width: 44px;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  min-width: var(--touch-min);
   max-width: 100%;
-  padding: 0 12px;
+  padding: 0 var(--space-3);
   border-color: transparent;
   background-color: transparent;
   background-image: none;
   box-shadow: none;
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--fs-body);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -59,7 +59,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -87,16 +87,19 @@
 
 .sport .tab {
   border-radius: 10px;
-  font-weight: 650;
+  font-weight: var(--fw);
 }
 
-@media (max-width: 729px) {
-  .sport .tab { flex: 1 1 30%; }
+@media (max-width: 720px) {
+  /* SLATE-09 suffixes (counts / "not in this run") make tabs wider than a
+     third of the phone row: scroll horizontally instead of clipping. */
+  .sport { flex-wrap: nowrap; overflow-x: auto; }
+  .sport .tab { flex: 0 0 auto; }
 }
 
 @media (min-width: 730px) and (max-width: 799px) {
-  .sport { flex-wrap: nowrap; gap: 6px; }
-  .sport .tab { padding: 0 8px; }
+  .sport { flex-wrap: nowrap; gap: var(--space-06); }
+  .sport .tab { padding: 0 var(--space-2); }
 }
 
 .sport .tab[aria-selected='true'] { color: var(--text); }
@@ -104,17 +107,17 @@
 .league .tab {
   border-radius: 0;
   color: var(--faint);
-  font-size: 13px;
+  font-size: var(--fs-label);
 }
 
 .league .tab::before { display: none; content: none; }
 .league .tab[aria-selected='true'] {
   color: var(--text);
-  box-shadow: inset 0 -2px 0 var(--ice);
+  box-shadow: inset 0 -2px 0 var(--sport-accent, var(--ice));
 }
 
-.segment .tab { flex: 1; border-radius: 8px; }
-.segment .tab[aria-selected='true'] { color: var(--text); font-weight: 650; }
+.segment .tab { flex: 1; border-radius: var(--radius-control); }
+.segment .tab[aria-selected='true'] { color: var(--text); font-weight: var(--fw); }
 
 .sportMarker,
 .leagueMarker,
@@ -130,7 +133,7 @@
   left: 0;
   width: var(--w);
   height: var(--h);
-  border: 1px solid var(--glass-edge);
+  border: 1px solid var(--sport-accent, var(--glass-edge));
   border-radius: 10px;
   background: var(--glass-fill);
   box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-edge-top);
@@ -153,7 +156,7 @@
   left: 0;
   width: var(--w);
   border: 1px solid var(--glass-edge);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--glass-fill);
   box-shadow: inset 0 1px 0 var(--glass-edge-top);
   transform: translateX(var(--x));
@@ -161,11 +164,16 @@
 
 :root[data-motion='reduced'] .sportMarker,
 :root[data-motion='reduced'] .leagueMarker,
-:root[data-motion='reduced'] .segmentMarker {
+:root[data-motion='reduced'] .segmentMarker,
+:root[data-paused='on'] .sportMarker,
+:root[data-paused='on'] .leagueMarker,
+:root[data-paused='on'] .segmentMarker {
   transform: none;
   transition: none;
   left: var(--x);
 }
 
-:root[data-motion='reduced'] .sportMarker { top: var(--y); }
-:root[data-motion='reduced'] .leagueMarker { top: calc(var(--y) + var(--h) - 2px); }
+:root[data-motion='reduced'] .sportMarker,
+:root[data-paused='on'] .sportMarker { top: var(--y); }
+:root[data-motion='reduced'] .leagueMarker,
+:root[data-paused='on'] .leagueMarker { top: calc(var(--y) + var(--h) - 2px); }

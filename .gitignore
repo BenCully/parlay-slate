@@ -8,3 +8,8 @@ last-run.json
 odds-cache/
 espn-cache/
 snapshots/
+grades/
+local-scratch/
+test-results/
+playwright-report/
+.DS_Store

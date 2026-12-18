@@ -6,8 +6,8 @@ import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { runSlate, slateRunResult } from '../scripts/parlays.js';
 import type { RunOutcome } from '../core/run.js';
+import { runSlate, slateRunResult } from '../scripts/parlays.js';
 
 const cancelledOutcome = (slate: unknown): RunOutcome => ({
   status: 'cancelled',
@@ -28,7 +28,12 @@ test('a cancelled run is not a saved slate', () => {
     close: 'quit',
     message: 'The run was cancelled. Completed boards were kept.',
   });
-  const failed = slateRunResult({ status: 'failed', slate: null, message: 'No sport produced a board.', problems: [] });
+  const failed = slateRunResult({
+    status: 'failed',
+    slate: null,
+    message: 'No sport produced a board.',
+    problems: [],
+  });
   assert.deepEqual(failed, { built: false, close: 'quit', message: 'No sport produced a board.' });
 });
 

@@ -17,7 +17,7 @@
   padding: 0;
   overflow: hidden;
   border: 1px solid var(--glass-edge);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   color: var(--text);
   background-color: rgba(13, 19, 27, 0.94);
 }
@@ -28,9 +28,9 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--space-4);
   flex: 0 0 auto;
-  padding: 16px 16px 8px;
+  padding: var(--space-4) var(--space-4) var(--space-2);
 }
 
 .heading { min-width: 0; flex: 1 1 auto; text-wrap: balance; }
@@ -43,20 +43,20 @@
   overflow: auto;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
-  padding: 4px 18px 20px;
+  padding: var(--space-1) 18px 20px;
 }
 
 .close {
   flex: 0 0 auto;
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0 12px;
+  min-height: var(--touch-min);
+  min-width: var(--touch-min);
+  padding: 0 var(--space-3);
   border-radius: var(--radius-control);
   color: var(--text);
   cursor: pointer;
 }
 
-@media (max-width: 699px) {
+@media (max-width: 720px) {
   .dialog:modal {
     inset: 0;
     width: 100%;
@@ -67,9 +67,9 @@
     border-radius: 18px 18px 0 0;
   }
   .head {
-    padding-top: calc(16px + env(safe-area-inset-top, 0px));
-    padding-left: max(16px, env(safe-area-inset-left, 0px));
-    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-top: calc(var(--space-4) + env(safe-area-inset-top, 0px));
+    padding-left: max(var(--space-4), env(safe-area-inset-left, 0px));
+    padding-right: max(var(--space-4), env(safe-area-inset-right, 0px));
   }
   .body {
     padding-bottom: max(20px, env(safe-area-inset-bottom, 0px));

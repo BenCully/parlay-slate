@@ -23,7 +23,18 @@ export function createLesson(db: ReviewDb, input: LessonInput) {
     `INSERT INTO improvement_lessons (
       lesson_id, title, body, category, target_area, status, scope_json, evidence_json, origin, created_at, updated_at
     ) VALUES (?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?)`,
-    [id, input.title, input.body, input.category, input.targetArea, JSON.stringify(input.scope ?? {}), JSON.stringify(input.evidence ?? []), input.origin ?? 'human', now, now],
+    [
+      id,
+      input.title,
+      input.body,
+      input.category,
+      input.targetArea,
+      JSON.stringify(input.scope ?? {}),
+      JSON.stringify(input.evidence ?? []),
+      input.origin ?? 'human',
+      now,
+      now,
+    ],
   );
   if (input.runId) {
     db.run('INSERT INTO lesson_links (lesson_id, run_id) VALUES (?, ?)', [id, input.runId]);
@@ -50,7 +61,11 @@ export type LessonPatch = {
   actor?: string | null;
 };
 
-export function updateLesson(db: ReviewDb, id: string, patch: { title?: string; body?: string; scope?: unknown; actor?: string | null }) {
+function updateLesson(
+  db: ReviewDb,
+  id: string,
+  patch: { title?: string; body?: string; scope?: unknown; actor?: string | null },
+) {
   const now = stampIso();
   db.run(
     `UPDATE improvement_lessons
@@ -100,7 +115,11 @@ function lessonStatus(db: ReviewDb, id: string) {
   return row.status;
 }
 
-function assertTransition(current: LessonStatus, status: LessonStatus, extra: { validation?: unknown; appliedRef?: string | null }) {
+function assertTransition(
+  current: LessonStatus,
+  status: LessonStatus,
+  extra: { validation?: unknown; appliedRef?: string | null },
+) {
   if (!TRANSITIONS[current].includes(status)) throw new Error('LESSON_BAD_TRANSITION');
   if (status === 'validated') assertValidatable(extra.validation);
   if (status === 'applied' && !extra.appliedRef) throw new Error('applied requires applied_ref');

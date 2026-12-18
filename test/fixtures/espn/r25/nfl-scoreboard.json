@@ -1,0 +1,29 @@
+{
+  "events": [
+    {
+      "id": "r25nfl1",
+      "date": "2026-12-20T18:00:00Z",
+      "competitions": [
+        {
+          "status": {
+            "type": { "name": "STATUS_FINAL", "state": "post", "completed": true }
+          },
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "20",
+              "team": { "id": "13", "displayName": "Las Vegas Raiders" },
+              "linescores": [{ "value": 7 }, { "value": 7 }, { "value": 3 }, { "value": 3 }]
+            },
+            {
+              "homeAway": "away",
+              "score": "27",
+              "team": { "id": "12", "displayName": "Kansas City Chiefs" },
+              "linescores": [{ "value": 7 }, { "value": 10 }, { "value": 7 }, { "value": 3 }]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

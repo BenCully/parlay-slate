@@ -1,13 +1,14 @@
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
+import { envValue } from '../core/env.js';
 import type { DataPaths } from '../core/paths.js';
 
 type SqliteModule = typeof import('node:sqlite');
 type SqliteDatabase = InstanceType<SqliteModule['DatabaseSync']>;
 
 export type SqlValue = string | number | bigint | null;
-export type SqlParams = readonly SqlValue[] | Record<string, SqlValue>;
+type SqlParams = readonly SqlValue[] | Record<string, SqlValue>;
 
 export type ReviewDb = {
   file: string;
@@ -32,7 +33,7 @@ function loadDriver(): SqliteModule | null {
 
 /** `PARLAY_REVIEW_DB=0` turns review storage off. `:memory:` is a fresh database per open. */
 export function reviewDatabaseFile(paths: DataPaths): string | null {
-  const configured = process.env.PARLAY_REVIEW_DB?.trim();
+  const configured = envValue('PARLAY_REVIEW_DB');
   if (configured === '0') return null;
   if (configured) return configured;
   return paths.reviewDb;

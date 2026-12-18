@@ -1,6 +1,6 @@
 // Pair the two sides of a ladder, then keep the pair closest to even.
 // The score lives in pickBalanced. Do not copy it.
-import { pickBalanced, type LineQuote } from './fanduel.js';
+import { type LineQuote, pickBalanced } from './fanduel/index.js';
 
 export type PricedSide = { name: string; price: number; point: number };
 
@@ -23,7 +23,9 @@ export function balancedSpreads(rows: PricedSide[]): LineQuote[] {
         { label: left.name, price: left.price, point: left.point },
         { label: right.name, price: right.price, point: right.point },
       ];
-      if (pair[0].point < pair[1].point) pair.reverse();
+      const first = pair[0];
+      const second = pair[1];
+      if (first && second && first.point < second.point) pair.reverse();
       pairs.push(pair);
       break;
     }

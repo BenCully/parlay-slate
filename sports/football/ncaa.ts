@@ -1,8 +1,8 @@
 import { createEvidence, NCAA_EVIDENCE } from '../../espn/evidence.js';
 import { createPlayers } from '../../espn/players.js';
+import { upcomingWindow } from '../../slate/window.js';
 import type { LeagueDef } from '../types.js';
 import { footballProfile } from './props.js';
-import { upcomingWindow } from '../../slate/window.js';
 
 const BASE = 'https://site.api.espn.com/apis/site/v2/sports/football/college-football';
 const SCOREBOARD = `${BASE}/scoreboard`;
@@ -35,10 +35,11 @@ export const ncaaLeague: LeagueDef = {
     query: 'Which college football team is very likely to win this game?',
     threeWay: false,
     shortNames: true,
-    window: (day) => upcomingWindow(SCOREBOARD, 'NCAA', day, (status) => `ESPN college football scoreboard returned ${status}`, {
-      datedEmpty: true,
-      label: (board) => (board.week?.number ? `NCAA week ${board.week.number}` : 'NCAA current week'),
-    }),
+    window: (day) =>
+      upcomingWindow(SCOREBOARD, 'NCAA', day, (status) => `ESPN college football scoreboard returned ${status}`, {
+        datedEmpty: true,
+        label: (board) => (board.week?.number ? `NCAA week ${board.week.number}` : 'NCAA current week'),
+      }),
     getBrief: evidence.getBrief,
     profile,
     propsNote: '',

@@ -1,0 +1,123 @@
+{
+  "events": [
+    {
+      "id": "r25mlb1",
+      "date": "2026-05-24T17:00:00Z",
+      "competitions": [
+        {
+          "status": {
+            "type": { "name": "STATUS_FINAL", "state": "post", "completed": true }
+          },
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "3",
+              "team": { "id": "10", "displayName": "New York Yankees" },
+              "linescores": [{ "value": 3 }]
+            },
+            {
+              "homeAway": "away",
+              "score": "2",
+              "team": { "id": "2", "displayName": "Boston Red Sox" },
+              "linescores": [{ "value": 2 }]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r25mlb2",
+      "date": "2026-05-25T01:00:00Z",
+      "competitions": [
+        {
+          "status": {
+            "type": { "name": "STATUS_FINAL", "state": "post", "completed": true }
+          },
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "1",
+              "team": { "id": "10", "displayName": "New York Yankees" },
+              "linescores": [{ "value": 1 }]
+            },
+            {
+              "homeAway": "away",
+              "score": "5",
+              "team": { "id": "2", "displayName": "Boston Red Sox" },
+              "linescores": [{ "value": 5 }]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r25mlb3",
+      "date": "2026-05-26T17:00:00Z",
+      "competitions": [
+        {
+          "status": {
+            "type": { "name": "STATUS_POSTPONED", "state": "post", "completed": false }
+          },
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "0",
+              "team": { "id": "10", "displayName": "New York Yankees" }
+            },
+            {
+              "homeAway": "away",
+              "score": "0",
+              "team": { "id": "2", "displayName": "Boston Red Sox" }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r25mlb4",
+      "date": "2026-05-27T17:00:00Z",
+      "competitions": [
+        {
+          "status": {
+            "type": { "name": "STATUS_CANCELED", "state": "post", "completed": false }
+          },
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "0",
+              "team": { "id": "10", "displayName": "New York Yankees" }
+            },
+            {
+              "homeAway": "away",
+              "score": "0",
+              "team": { "id": "2", "displayName": "Boston Red Sox" }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r25mlb5",
+      "date": "2026-05-28T17:00:00Z",
+      "competitions": [
+        {
+          "status": {
+            "type": { "name": "STATUS_SCHEDULED", "state": "pre", "completed": false }
+          },
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "0",
+              "team": { "id": "10", "displayName": "New York Yankees" }
+            },
+            {
+              "homeAway": "away",
+              "score": "0",
+              "team": { "id": "2", "displayName": "Boston Red Sox" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -12,7 +12,17 @@ const reviewRunIds = vi.hoisted(() => vi.fn(async () => ({ runIds: [] as string[
 
 vi.mock('../../app/api', () => ({ runs, reviewRunIds }));
 
-function summary(over: Partial<RunSummaryDto>): RunSummaryDto {
+type FixtureCounts = {
+  favorites: number | null;
+  take: number | null;
+  lean: number | null;
+  pass: number | null;
+  noCall: number | null;
+  tickets: number | null;
+  legacy: boolean;
+};
+
+function summary(over: Partial<RunSummaryDto> & { counts?: FixtureCounts } = {}): RunSummaryDto {
   return {
     id: 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
     alias: '2026-12-01-jev',
@@ -36,14 +46,14 @@ function summary(over: Partial<RunSummaryDto>): RunSummaryDto {
     outputTokens: null,
     invalid: false,
     ...over,
-  };
+  } as unknown as RunSummaryDto;
 }
 
-function renderPage() {
+function renderPage(entry = '/runs') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter>{children}</MemoryRouter>
+      <MemoryRouter initialEntries={[entry]}>{children}</MemoryRouter>
     </QueryClientProvider>
   );
   return render(<RunsPage />, { wrapper });
@@ -73,15 +83,19 @@ describe('RunsPage', () => {
       return { runs: [older], nextCursor: null };
     });
     renderPage();
-    expect(await screen.findByRole('button', { name: 'Open' })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: 'Open' })).toBeTruthy();
     const broken = screen.getByText('This file is corrupt.').closest('article');
     expect(broken?.querySelector('a')).toBeNull();
-    expect(within(broken ?? screen.getByText('This file is corrupt.')).queryByRole('button', { name: 'Open' })).toBeNull();
-    expect(screen.getByText(/Alias 2026-12-01-jev/)).toBeTruthy();
-    expect(screen.getAllByText('Usage not recorded').length).toBeGreaterThan(0);
+    expect(
+      within(broken ?? screen.getByText('This file is corrupt.')).queryByRole('link', {
+        name: 'Open',
+      }),
+    ).toBeNull();
+    expect(screen.getAllByText("Kept copy — this run's link never changes").length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Token usage not recorded for this run').length).toBeGreaterThan(0);
     await user.click(screen.getByRole('button', { name: 'Show more' }));
-    expect(await screen.findByText(/Tail-Jev/)).toBeTruthy();
-    expect(runs).toHaveBeenLastCalledWith('page-2');
+    expect(await screen.findByRole('heading', { name: /Tail-Jev/ })).toBeTruthy();
+    expect(runs).toHaveBeenLastCalledWith('page-2', { model: '', status: '', source: '' });
     expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
   });
 
@@ -118,6 +132,127 @@ describe('RunsPage', () => {
       nextCursor: null,
     });
     renderPage();
-    expect(await screen.findByRole('heading', { name: 'time not recorded · Jev · All books' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'time not recorded · Jev · All books · aaaa' })).toBeTruthy();
+  });
+
+  it('shows token usage when the run recorded it', async () => {
+    runs.mockResolvedValue({
+      runs: [
+        summary({
+          id: 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+          usageKnown: true,
+          inputTokens: 1200,
+          outputTokens: 300,
+        }),
+        summary({
+          id: 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+          usageKnown: true,
+          inputTokens: null,
+          outputTokens: 300,
+        }),
+        summary({
+          id: 'run_cccccccccccccccccccccccccccccccc',
+          usageKnown: true,
+          inputTokens: null,
+          outputTokens: null,
+        }),
+      ],
+      nextCursor: null,
+    });
+    renderPage();
+    expect(await screen.findByText('1200 in · 300 out (Jev tokens)')).toBeTruthy();
+    expect(screen.getByText('— in · 300 out (Jev tokens)')).toBeTruthy();
+    expect(screen.getByText('Usage recorded')).toBeTruthy();
+    expect(screen.queryByText('Token usage not recorded for this run')).toBeNull();
+  });
+
+  it('shows counts and odds freshness on the card', async () => {
+    const base = { lean: 1, pass: 0, noCall: 0 };
+    runs.mockResolvedValue({
+      runs: [
+        summary({
+          id: 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+          quoteAt: '2026-12-01T11:00:00Z',
+          quoteAge: '1h',
+          counts: { ...base, take: 3, favorites: 8, tickets: 2, legacy: false },
+        }),
+        summary({
+          id: 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+          counts: { ...base, take: 1, favorites: 1, tickets: 1, legacy: false },
+        }),
+        summary({
+          id: 'run_cccccccccccccccccccccccccccccccc',
+          counts: { ...base, take: 2, favorites: 5, tickets: 0, legacy: false },
+        }),
+        summary({
+          id: 'run_dddddddddddddddddddddddddddddddd',
+          counts: { ...base, take: 9, favorites: 9, tickets: 9, legacy: true },
+        }),
+      ],
+      nextCursor: null,
+    });
+    renderPage();
+    expect(await screen.findByText('3 takes · 8 favorites · 2 tickets')).toBeTruthy();
+    expect(screen.getByText('1 take · 1 favorite · 1 ticket')).toBeTruthy();
+    expect(screen.getByText('2 takes · 5 favorites')).toBeTruthy();
+    expect(screen.getByText(/· Odds 1h/)).toBeTruthy();
+    expect(screen.queryByText(/9 takes/)).toBeNull();
+  });
+
+  it('links to compare and hides run actions on a corrupt file', async () => {
+    runs.mockResolvedValue({
+      runs: [summary({}), summary({ id: 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', alias: null, invalid: true })],
+      nextCursor: null,
+    });
+    renderPage();
+    const compare = await screen.findByRole('link', { name: 'Compare' });
+    expect(compare.getAttribute('href')).toBe('/compare?left=run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+    const card = compare.closest('article');
+    expect(card).toBeTruthy();
+    expect(
+      within(card as HTMLElement)
+        .getByRole('link', { name: 'Open' })
+        .getAttribute('href'),
+    ).toBe('/runs/run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+    const broken = screen.getByText('This file is corrupt.').closest('article');
+    expect(broken).toBeTruthy();
+    expect(within(broken as HTMLElement).queryByRole('link', { name: 'Compare' })).toBeNull();
+    expect(within(broken as HTMLElement).queryByRole('link', { name: 'Open' })).toBeNull();
+  });
+
+  it('filters by URL params and refetches with the filters', async () => {
+    const user = userEvent.setup();
+    runs.mockResolvedValue({ runs: [summary({})], nextCursor: null });
+    renderPage('/runs?model=jev');
+    expect(await screen.findByRole('link', { name: 'Open' })).toBeTruthy();
+    expect((screen.getByLabelText('Model') as HTMLSelectElement).value).toBe('jev');
+    expect(runs).toHaveBeenCalledWith(null, { model: 'jev', status: '', source: '' });
+    await user.selectOptions(screen.getByLabelText('Source'), 'fanduel');
+    await vi.waitFor(() => expect(runs).toHaveBeenCalledWith(null, { model: 'jev', status: '', source: 'fanduel' }));
+    expect((screen.getByLabelText('Source') as HTMLSelectElement).value).toBe('fanduel');
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await vi.waitFor(() => expect(runs).toHaveBeenCalledWith(null, { model: '', status: '', source: '' }));
+    expect((screen.getByLabelText('Model') as HTMLSelectElement).value).toBe('');
+  });
+
+  it('ignores unknown filter values in the URL', async () => {
+    runs.mockResolvedValue({ runs: [summary({})], nextCursor: null });
+    renderPage('/runs?model=bogus&status=nope&source=xyz');
+    expect(await screen.findByRole('link', { name: 'Open' })).toBeTruthy();
+    expect((screen.getByLabelText('Model') as HTMLSelectElement).value).toBe('');
+    expect((screen.getByLabelText('Status') as HTMLSelectElement).value).toBe('');
+    expect((screen.getByLabelText('Source') as HTMLSelectElement).value).toBe('');
+    expect(runs).toHaveBeenCalledWith(null, { model: '', status: '', source: '' });
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
+  });
+
+  it('distinguishes an empty filtered list from no runs at all', async () => {
+    runs.mockResolvedValue({ runs: [], nextCursor: null });
+    renderPage('/runs?model=jev');
+    expect(await screen.findByText('No runs match these filters.')).toBeTruthy();
+    cleanup();
+    runs.mockResolvedValue({ runs: [], nextCursor: null });
+    renderPage('/runs');
+    expect(await screen.findByText('No saved runs yet.')).toBeTruthy();
   });
 });

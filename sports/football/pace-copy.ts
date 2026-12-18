@@ -69,11 +69,12 @@ export function paceMoneylineSentence(call: PaceMoneylineCall): string {
     // A one-sided price has no no-vig number: the prefix still says what pace sees.
     return prefix ? `${prefix}${playoffNote(call)}` : '';
   }
-  const verdict = call.verdict === 'worth-a-look'
-    ? 'The price is worth a look.'
-    : call.verdict === 'expensive'
-      ? 'The moneyline is expensive.'
-      : 'The moneyline is close to the pace price.';
+  const verdict =
+    call.verdict === 'worth-a-look'
+      ? 'The price is worth a look.'
+      : call.verdict === 'expensive'
+        ? 'The moneyline is expensive.'
+        : 'The moneyline is close to the pace price.';
   return `${prefix} Win model ${percent(call.modelProb)} against no-vig ${percent(call.fairProb)}. ${verdict}${playoffNote(call)}`;
 }
 

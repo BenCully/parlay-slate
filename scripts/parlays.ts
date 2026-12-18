@@ -7,9 +7,13 @@
 //      npm run slate -- odds=2026-11-15 model=jev prices saved that Eastern day, no live fetch
 // npm start with those same arguments does this too. Bare npm start opens the launcher.
 import { randomBytes } from 'node:crypto';
-import { executeSlate, type RunOutcome } from '../core/run.js';
+import { envValue } from '../core/env.js';
+import { assertNetworkAllowed } from '../core/network.js';
 import { resolveDataPaths } from '../core/paths.js';
-import { readStartArgs, requireRunKeys, selectDecisionModel, normalizeModelName } from '../decisions/judge.js';
+import { assertRiskAllowed, defaultRisk } from '../core/risk-env.js';
+import { executeSlate, type RunOutcome } from '../core/run.js';
+import { normalizeModelName, readStartArgs, requireRunKeys, selectDecisionModel } from '../decisions/judge.js';
+import { scopeFromSportIds } from '../sports/index.js';
 import { showSlate } from '../ui/screen.js';
 import type { ScreenClose } from '../ui/term.js';
 import { isDirectRun } from './entry.js';
@@ -21,6 +25,17 @@ export type RunSlateOptions = {
   model?: string;
   odds?: string;
   fresh?: boolean;
+  /** Bypass and overwrite the exact decision cache (decisions=fresh, R19).
+   *  Separate from `fresh`, which refreshes prices only. Default false. */
+  decisionsFresh?: boolean;
+  /** The risk level chosen by this run request. Omitted runs use the default risk. */
+  risk?: number;
+  /** Sport and league ids to run (`sports=`). Omitted runs every sport. */
+  sports?: string[];
+  /** True when launched from the TUI launcher, so the screen hint reads "q returns to launcher" (R17). */
+  fromLauncher?: boolean;
+  /** False runs Games only, with no Props odds, rosters, or verify calls. Default true. */
+  props?: boolean;
   /** Sets ODDS_SOURCE for this run only, then restores the previous value. */
   source?: string;
   /** Cancels the run from outside the signal handlers; tests use this. */
@@ -44,7 +59,14 @@ export function slateRunResult(outcome: RunOutcome, close: ScreenClose = 'quit')
 
 export async function runSlate(options: RunSlateOptions = {}): Promise<SlateRunResult> {
   const paths = resolveDataPaths();
+  // Validate the scope first: an unknown id fails before keys, lock, or network (R20).
+  const scope = options.sports ? scopeFromSportIds(options.sports) : { type: 'all' as const };
+  const includeProps = options.props !== false;
   const model = normalizeModelName(options.model ?? 'jev') ?? selectDecisionModel(options.model ?? 'jev');
+  // A live run under PARLAY_OFFLINE=1 fails here, before any network call.
+  // An odds= replay reads only saved prices; its decision calls still hit
+  // the per-call gate in decisions/judge.ts.
+  if (!options.odds && !options.signal?.aborted) assertNetworkAllowed(model === 'tail-jev' ? 'autojev' : 'typesafe');
   requireRunKeys(model);
   let release: (() => Promise<void>) | undefined;
   // The signal ends the run: executeSlate writes its cancelled checkpoint and
@@ -69,25 +91,32 @@ export async function runSlate(options: RunSlateOptions = {}): Promise<SlateRunR
     process.once('SIGINT', onSigint);
     process.once('SIGTERM', onSigint);
     listening = true;
-    const outcome = await executeSlate({
-      mode: options.odds ? 'odds-replay' : options.day ? 'day' : 'current',
-      ...(options.day ? { day: options.day } : {}),
-      ...(options.odds ? { oddsDay: options.odds } : {}),
-      model,
-      source: options.source ?? (process.env.ODDS_SOURCE?.trim() || 'books'),
-      scope: { type: 'all' },
-      includeProps: true,
-      fresh: Boolean(options.fresh),
-    }, {
-      paths,
-      runId: `run_${randomBytes(16).toString('hex')}`,
-      signal: controller.signal,
-    });
+    const requestedRisk = options.risk ?? defaultRisk();
+    assertRiskAllowed(requestedRisk);
+    const outcome = await executeSlate(
+      {
+        mode: options.odds ? 'odds-replay' : options.day ? 'day' : 'current',
+        ...(options.day ? { day: options.day } : {}),
+        ...(options.odds ? { oddsDay: options.odds } : {}),
+        model,
+        source: options.source ?? (envValue('ODDS_SOURCE') || 'books'),
+        scope,
+        includeProps,
+        fresh: Boolean(options.fresh),
+        ...(options.decisionsFresh ? { decisionsFresh: true } : {}),
+        risk: requestedRisk,
+      },
+      {
+        paths,
+        runId: `run_${randomBytes(16).toString('hex')}`,
+        signal: controller.signal,
+      },
+    );
     if (outcome.status === 'succeeded' && outcome.slate) {
       process.off('SIGINT', onSigint);
       process.off('SIGTERM', onSigint);
       listening = false;
-      const close = await showSlate(outcome.slate);
+      const close = await showSlate(outcome.slate, { fromLauncher: Boolean(options.fromLauncher) });
       return { built: true, close, message: '' };
     }
     const result = slateRunResult(outcome);
@@ -116,7 +145,16 @@ if (isDirectRun(import.meta.url)) {
     console.error(scrubError(error, 'Bad arguments.'));
     process.exit(1);
   }
-  runSlate({ day: args.day, model: args.model, odds: args.odds, fresh: args.fresh }).catch((error) => {
+  runSlate({
+    day: args.day,
+    model: args.model,
+    odds: args.odds,
+    fresh: args.fresh,
+    risk: args.risk,
+    ...(args.decisionsFresh ? { decisionsFresh: true } : {}),
+    ...(args.sports ? { sports: args.sports } : {}),
+    ...(args.props != null ? { props: args.props } : {}),
+  }).catch((error) => {
     console.error(scrubError(error, 'The slate failed.'));
     process.exit(1);
   });

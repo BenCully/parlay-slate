@@ -1,5 +1,5 @@
-import react from '@vitejs/plugin-react';
 import { fileURLToPath, URL } from 'node:url';
+import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
 // Same public suffixes as isTunnelHost in server/app.ts. A leading dot allows that host and its subdomains.
@@ -15,8 +15,14 @@ export default defineConfig({
     strictPort: true,
     allowedHosts: tunnelHosts,
     proxy: {
-      '/api': { target: process.env.PARLAY_API_ORIGIN ?? 'http://127.0.0.1:8787', changeOrigin: false },
-      '/auth': { target: process.env.PARLAY_API_ORIGIN ?? 'http://127.0.0.1:8787', changeOrigin: false },
+      '/api': {
+        target: process.env.PARLAY_API_ORIGIN ?? 'http://127.0.0.1:8787',
+        changeOrigin: false,
+      },
+      '/auth': {
+        target: process.env.PARLAY_API_ORIGIN ?? 'http://127.0.0.1:8787',
+        changeOrigin: false,
+      },
     },
   },
   build: {

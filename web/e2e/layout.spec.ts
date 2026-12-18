@@ -3,7 +3,11 @@ import { expect, test } from '@playwright/test';
 const RUN = '/runs/run_e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e0';
 
 test('three widths hold the board, the dialog, and the phone bar', async ({ page }) => {
-  for (const [width, height] of [[390, 844], [750, 340], [820, 1100]] as const) {
+  for (const [width, height] of [
+    [390, 844],
+    [750, 340],
+    [820, 1100],
+  ] as const) {
     await page.setViewportSize({ width, height });
     await page.goto(RUN);
     await expect(page.getByRole('heading', { level: 1, name: /Slate/ })).toBeVisible();
@@ -22,6 +26,12 @@ test('three widths hold the board, the dialog, and the phone bar', async ({ page
   const rail = page.getByRole('navigation', { name: 'Primary' });
   const closed = await rail.boundingBox();
   expect(closed && closed.height <= 64, 'compact phone header').toBeTruthy();
+  const menuButton = page.getByRole('button', { name: 'Menu' });
+  const menuBox = await menuButton.boundingBox();
+  expect(menuBox && menuBox.height >= 44, 'Menu button at least 44px').toBeTruthy();
+  const chevron = menuButton.locator('> span').first();
+  const transitionDuration = await chevron.evaluate((el) => getComputedStyle(el).transitionDuration);
+  expect(transitionDuration, 'chevron has no transition').toBe('0s');
   await page.getByRole('button', { name: 'Menu' }).click();
   for (const name of ['Slate', 'Parlays', 'Runs', 'Compare', 'Saved odds', 'Analytics', 'Review', 'Settings']) {
     const link = page.getByRole('link', { name }).first();
@@ -29,6 +39,12 @@ test('three widths hold the board, the dialog, and the phone bar', async ({ page
     const box = await link.boundingBox();
     expect(box && box.x >= 0 && box.x + box.width <= 390 + 1, `${name} inside 390`).toBeTruthy();
   }
+  const slateTile = page.getByRole('link', { name: 'Slate' }).first();
+  const tileBox = await slateTile.boundingBox();
+  expect(tileBox && tileBox.height >= 44, 'first menu tile at least 44px').toBeTruthy();
+  const tileIcon = slateTile.locator('svg').first();
+  const iconBox = await tileIcon.boundingBox();
+  expect(iconBox && iconBox.width > 0, 'menu tile icon visible').toBeTruthy();
   await page.getByRole('button', { name: /Coastal Ravens/ }).click();
   const dialog = page.locator('dialog');
   await expect(dialog).toBeVisible();

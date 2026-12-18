@@ -1,3 +1,5 @@
+import { envSnapshot, envValue } from '../core/env.js';
+
 // Decides whether this process may listen. A public bind with a partial Cognito
 // setup used to serve the API with no login. That path now refuses to start.
 
@@ -22,18 +24,21 @@ export function parseRegistrationMode(raw: string | undefined | null): Registrat
 }
 
 export function isLoopbackHost(host: string) {
-  const name = host.trim().toLowerCase().replace(/^\[|\]$/g, '');
+  const name = host
+    .trim()
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '');
   return name === '127.0.0.1' || name === '::1' || name === 'localhost';
 }
 
 export function isNodeTest() {
   if (process.execArgv.includes('--test') || process.argv.includes('--test')) return true;
   // The test runner's child process does not keep --test. It sets this instead.
-  return Boolean(process.env.NODE_TEST_CONTEXT);
+  return Boolean(envValue('NODE_TEST_CONTEXT'));
 }
 
 /** The public-host tests use auth.example.test. Production never honors this flag. */
-export function allowTestCognitoDomain(env: NodeJS.ProcessEnv = process.env) {
+function allowTestCognitoDomain(env: NodeJS.ProcessEnv = envSnapshot()) {
   return env.PARLAY_COGNITO_TEST_DOMAIN === '1' && isNodeTest();
 }
 
@@ -79,7 +84,7 @@ function httpsOrigin(raw: string): { url: URL } | { error: string } {
   return { url };
 }
 
-export function cognitoDomainError(raw: string, env: NodeJS.ProcessEnv = process.env) {
+export function cognitoDomainError(raw: string, env: NodeJS.ProcessEnv = envSnapshot()) {
   const parsed = httpsOrigin(raw);
   if ('error' in parsed) return 'COGNITO_DOMAIN must be https on one tenant under amazoncognito.com.';
   const host = parsed.url.hostname.toLowerCase();
@@ -95,19 +100,30 @@ export function redirectUriError(raw: string, publicHost: string) {
   const parsed = httpsOrigin(raw);
   if ('error' in parsed) return `COGNITO_REDIRECT_URI must be https://${publicHost}/auth/callback.`;
   const host = parsed.url.hostname.toLowerCase();
-  if (host !== publicHost.toLowerCase() || parsed.url.pathname !== '/auth/callback' || parsed.url.search || parsed.url.hash) {
+  if (
+    host !== publicHost.toLowerCase() ||
+    parsed.url.pathname !== '/auth/callback' ||
+    parsed.url.search ||
+    parsed.url.hash
+  ) {
     return `COGNITO_REDIRECT_URI must be https://${publicHost}/auth/callback.`;
   }
   return null;
 }
 
 export type Exposure =
-  | { ok: true; cognito: CognitoConfig | null; accountEmail: string | null; accountEmails: string[]; registrationMode: RegistrationMode }
+  | {
+      ok: true;
+      cognito: CognitoConfig | null;
+      accountEmail: string | null;
+      accountEmails: string[];
+      registrationMode: RegistrationMode;
+    }
   | { ok: false; message: string };
 
 /** Refuse a non-loopback bind, or any public host, until Cognito and the account email are complete. */
 export function assertExposure(input: { host: string; publicHost: string; env?: NodeJS.ProcessEnv }): Exposure {
-  const env = input.env ?? process.env;
+  const env = input.env ?? envSnapshot();
   const fields = cognitoFields(env);
   const accountEmails = parseAccountEmails(fields.PARLAY_ACCOUNT_EMAIL);
   const publicHost = input.publicHost.trim().replace(/:\d+$/, '');
@@ -116,7 +132,13 @@ export function assertExposure(input: { host: string; publicHost: string; env?: 
   const missing: string[] = COGNITO_NAMES.filter((name) => !fields[name]);
   if (!accountEmails.length && (reachable || present.length > 0)) missing.push('PARLAY_ACCOUNT_EMAIL');
   if (!present.length && !reachable) {
-    return { ok: true, cognito: null, accountEmail: null, accountEmails: [], registrationMode: parseRegistrationMode(fields.PARLAY_REGISTRATION_MODE) };
+    return {
+      ok: true,
+      cognito: null,
+      accountEmail: null,
+      accountEmails: [],
+      registrationMode: parseRegistrationMode(fields.PARLAY_REGISTRATION_MODE),
+    };
   }
   if (missing.length) {
     return { ok: false, message: `Refusing to listen. Missing ${missing.join(', ')}.` };

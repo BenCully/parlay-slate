@@ -1,5 +1,5 @@
+import { assertNetworkAllowed } from '../../core/network.js';
 import { scrubError } from '../../scripts/scrub.js';
-import { mapPool } from '../../slate/pool.js';
 import { SPORTS } from '../../sports/index.js';
 import { parseBoxScore, parseScoreboard } from './parse.js';
 import type { OutcomeProvider } from './provider.js';
@@ -12,7 +12,7 @@ const SCOREBOARD_QUERY: Record<string, string> = {
   basketball_wncaab: 'groups=50&limit=400',
 };
 
-export function scoreboardFor(oddsKey: string) {
+function scoreboardFor(oddsKey: string) {
   for (const sport of SPORTS) {
     const sources = sport.kind === 'board' ? [sport.source] : sport.leagues.map((league) => league.source);
     for (const source of sources) {
@@ -43,19 +43,20 @@ export function createEspnProvider(): OutcomeProvider {
   };
 }
 
-export async function espnGet(url: string, signal: AbortSignal) {
+async function espnGet(url: string, signal: AbortSignal) {
   let last = 'ESPN did not answer.';
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const timeout = AbortSignal.timeout(10_000);
     const linked = AbortSignal.any([signal, timeout]);
     try {
+      assertNetworkAllowed('espn');
       const response = await fetch(url, { signal: linked });
       if (response.status >= 500 && attempt < 2) {
         await delay(attempt);
         continue;
       }
       if (!response.ok) throw new Error(`ESPN returned ${response.status}`);
-      return await response.json() as unknown;
+      return (await response.json()) as unknown;
     } catch (error) {
       last = scrubError(error, 'ESPN did not answer.');
       const timedOut = error instanceof Error && error.name === 'TimeoutError';
@@ -68,14 +69,15 @@ export async function espnGet(url: string, signal: AbortSignal) {
 }
 
 function statusMessage(message: string) {
-  return message.replace(/https?:\/\/\S+/gi, '').replace(/apiKey=\S+/gi, '').trim() || 'ESPN did not answer.';
+  return (
+    message
+      .replace(/https?:\/\/\S+/gi, '')
+      .replace(/apiKey=\S+/gi, '')
+      .trim() || 'ESPN did not answer.'
+  );
 }
 
 function delay(attempt: number) {
   const wait = 200 * (attempt + 1) + Math.floor(Math.random() * 150);
   return new Promise((resolve) => setTimeout(resolve, wait));
-}
-
-export async function boxScores(provider: OutcomeProvider, jobs: { oddsKey: string; espnEventId: string }[], signal: AbortSignal) {
-  return mapPool(jobs, 3, (job) => provider.boxScore(job.oddsKey, job.espnEventId, signal));
 }

@@ -1,10 +1,11 @@
+import type { CSSProperties } from 'react';
 import type { SportId } from '../features/sport-id';
 import styles from './sport-icon.module.css';
 
 /** Simple stroke pictograms. The readable name sits beside the icon. */
-export function SportIcon({ sport }: { sport: SportId }) {
+export function SportIcon({ sport, style }: { sport: SportId; style?: CSSProperties }) {
   return (
-    <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true">
+    <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true" style={style}>
       {sport === 'football' ? <Football /> : null}
       {sport === 'soccer' ? <Soccer /> : null}
       {sport === 'hockey' ? <Hockey /> : null}

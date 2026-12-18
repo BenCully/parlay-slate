@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import http from 'node:http';
-import { mkdtemp, mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -52,11 +52,31 @@ test('the public host is accepted and Cognito blocks anonymous API calls', async
     assert.equal(await status(port, '/api/v1/health', 'parlay.bencully.com'), 401);
     assert.equal(await status(port, '/api/v1/review/runs', 'parlay.bencully.com'), 401);
     assert.equal(await status(port, '/api/v1/analytics/overview', 'parlay.bencully.com'), 401);
+    // W18: unauthenticated streams and mutations are denied on the public host too.
+    assert.equal(
+      await status(port, '/api/v1/runs/run_0123456789abcdef0123456789abcdef/events', 'parlay.bencully.com'),
+      401,
+    );
+    const anonPost = await post(
+      port,
+      '/api/v1/runs',
+      { origin: 'https://parlay.bencully.com', 'content-type': 'application/json' },
+      '{}',
+    );
+    assert.equal(anonPost.status, 401);
     const login = await new Promise<{ status: number; location: string }>((resolve, reject) => {
-      const req = http.request({ hostname: '127.0.0.1', port, path: '/auth/login', headers: { host: 'parlay.bencully.com' } }, (res) => {
-        res.resume();
-        resolve({ status: res.statusCode ?? 0, location: String(res.headers.location ?? '') });
-      });
+      const req = http.request(
+        {
+          hostname: '127.0.0.1',
+          port,
+          path: '/auth/login',
+          headers: { host: 'parlay.bencully.com' },
+        },
+        (res) => {
+          res.resume();
+          resolve({ status: res.statusCode ?? 0, location: String(res.headers.location ?? '') });
+        },
+      );
       req.on('error', reject);
       req.end();
     });
@@ -67,17 +87,28 @@ test('the public host is accepted and Cognito blocks anonymous API calls', async
     assert.ok(authorize.searchParams.get('code_challenge'));
     assert.ok(authorize.searchParams.get('nonce'));
     const secured = await new Promise<{ hsts: string; csp: string }>((resolve, reject) => {
-      const req = http.request({ hostname: '127.0.0.1', port, path: '/api/v1/health', headers: { host: 'parlay.bencully.com' } }, (res) => {
-        res.resume();
-        resolve({
-          hsts: String(res.headers['strict-transport-security'] ?? ''),
-          csp: String(res.headers['content-security-policy'] ?? ''),
-        });
-      });
+      const req = http.request(
+        {
+          hostname: '127.0.0.1',
+          port,
+          path: '/api/v1/health',
+          headers: { host: 'parlay.bencully.com' },
+        },
+        (res) => {
+          res.resume();
+          resolve({
+            hsts: String(res.headers['strict-transport-security'] ?? ''),
+            csp: String(res.headers['content-security-policy'] ?? ''),
+          });
+        },
+      );
       req.on('error', reject);
       req.end();
     });
     assert.match(secured.hsts, /max-age=/);
+    assert.match(secured.csp, /default-src 'self'/);
+    assert.match(secured.csp, /script-src 'self'/);
+    assert.match(secured.csp, /img-src 'self' https:\/\/a\.espncdn\.com data:/);
     assert.match(secured.csp, /frame-ancestors 'none'/);
     process.env.PARLAY_TUNNEL = '1';
     assert.equal(await status(port, '/api/v1/health', 'slate.ngrok-free.app'), 400);
@@ -91,24 +122,27 @@ test('the public host is accepted and Cognito blocks anonymous API calls', async
 
 function request(port: number, path: string, cookie?: string) {
   return new Promise<{ status: number; location: string; cookies: string[]; body: string }>((resolve, reject) => {
-    const req = http.request({
-      hostname: '127.0.0.1',
-      port,
-      path,
-      headers: { host: 'parlay.bencully.com', ...(cookie ? { cookie } : {}) },
-    }, (res) => {
-      const chunks: Buffer[] = [];
-      res.on('data', (chunk: Buffer) => chunks.push(chunk));
-      res.on('end', () => {
-        const raw = res.headers['set-cookie'] ?? [];
-        resolve({
-          status: res.statusCode ?? 0,
-          location: String(res.headers.location ?? ''),
-          cookies: Array.isArray(raw) ? raw : [raw],
-          body: Buffer.concat(chunks).toString('utf8'),
+    const req = http.request(
+      {
+        hostname: '127.0.0.1',
+        port,
+        path,
+        headers: { host: 'parlay.bencully.com', ...(cookie ? { cookie } : {}) },
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        res.on('end', () => {
+          const raw = res.headers['set-cookie'] ?? [];
+          resolve({
+            status: res.statusCode ?? 0,
+            location: String(res.headers.location ?? ''),
+            cookies: Array.isArray(raw) ? raw : [raw],
+            body: Buffer.concat(chunks).toString('utf8'),
+          });
         });
-      });
-    });
+      },
+    );
     req.on('error', reject);
     req.end();
   });
@@ -121,24 +155,27 @@ function cookiePair(cookies: string[], name: string) {
 
 function post(port: number, path: string, headers: Record<string, string>, body: string) {
   return new Promise<{ status: number; cookies: string[]; body: string }>((resolve, reject) => {
-    const req = http.request({
-      hostname: '127.0.0.1',
-      port,
-      path,
-      method: 'POST',
-      headers: { host: 'parlay.bencully.com', ...headers },
-    }, (res) => {
-      const chunks: Buffer[] = [];
-      res.on('data', (chunk: Buffer) => chunks.push(chunk));
-      res.on('end', () => {
-        const raw = res.headers['set-cookie'] ?? [];
-        resolve({
-          status: res.statusCode ?? 0,
-          cookies: Array.isArray(raw) ? raw : [raw],
-          body: Buffer.concat(chunks).toString('utf8'),
+    const req = http.request(
+      {
+        hostname: '127.0.0.1',
+        port,
+        path,
+        method: 'POST',
+        headers: { host: 'parlay.bencully.com', ...headers },
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        res.on('end', () => {
+          const raw = res.headers['set-cookie'] ?? [];
+          resolve({
+            status: res.statusCode ?? 0,
+            cookies: Array.isArray(raw) ? raw : [raw],
+            body: Buffer.concat(chunks).toString('utf8'),
+          });
         });
-      });
-    });
+      },
+    );
     req.on('error', reject);
     req.end(body);
   });
@@ -163,7 +200,13 @@ test('sign-out drops the session and sends the browser to Cognito', async () => 
         nonce?: string;
         token_use?: string;
       };
-      if (claims.aud !== expected.clientId || claims.nonce !== expected.nonce || claims.token_use !== 'id' || !claims.email) return null;
+      if (
+        claims.aud !== expected.clientId ||
+        claims.nonce !== expected.nonce ||
+        claims.token_use !== 'id' ||
+        !claims.email
+      )
+        return null;
       return { email: claims.email };
     },
   });
@@ -174,12 +217,14 @@ test('sign-out drops the session and sends the browser to Cognito', async () => 
   let pendingNonce = '';
   globalThis.fetch = async (input) => {
     if (String(input) === 'https://auth.example.test/oauth2/token') {
-      const payload = Buffer.from(JSON.stringify({
-        aud: 'client',
-        email,
-        nonce: pendingNonce,
-        token_use: 'id',
-      })).toString('base64url');
+      const payload = Buffer.from(
+        JSON.stringify({
+          aud: 'client',
+          email,
+          nonce: pendingNonce,
+          token_use: 'id',
+        }),
+      ).toString('base64url');
       return new Response(JSON.stringify({ id_token: `h.${payload}.s` }), { status: 200 });
     }
     return original(input);
@@ -191,21 +236,49 @@ test('sign-out drops the session and sends the browser to Cognito', async () => 
     const nonceCookie = cookiePair(login.cookies, 'ps_oauth_nonce');
     pendingNonce = nonceCookie.slice('ps_oauth_nonce='.length);
     const state = stateCookie.slice('ps_oauth_state='.length);
-    const callback = await request(port, `/auth/callback?code=abc&state=${state}`, [stateCookie, verifierCookie, nonceCookie].join('; '));
+    const callback = await request(
+      port,
+      `/auth/callback?code=abc&state=${state}`,
+      [stateCookie, verifierCookie, nonceCookie].join('; '),
+    );
     const session = cookiePair(callback.cookies, '__Host-ps_session');
     assert.equal(callback.status, 302);
     const boot = await request(port, '/api/v1/bootstrap', session);
     assert.equal(boot.status, 200);
     assert.equal(JSON.parse(boot.body).accountEmail, 'ben@example.com');
+    // W18: an authenticated mutation still needs the session CSRF token.
+    const csrfHeaders = {
+      origin: 'https://parlay.bencully.com',
+      'content-type': 'application/json',
+      cookie: session,
+    };
+    const runBody = JSON.stringify({
+      mode: 'current',
+      model: 'jev',
+      source: 'books',
+      scope: { type: 'all' },
+      includeProps: false,
+      fresh: false,
+    });
+    assert.equal((await post(port, '/api/v1/runs', csrfHeaders, runBody)).status, 403);
+    assert.equal(
+      (await post(port, '/api/v1/runs', { ...csrfHeaders, 'x-csrf-token': 'wrong-token' }, runBody)).status,
+      403,
+    );
     const blocked = await request(port, '/auth/logout', session);
     assert.equal(blocked.status, 405);
     assert.equal((await request(port, '/api/v1/bootstrap', session)).status, 200);
-    const out = await post(port, '/auth/logout', {
-      origin: 'https://parlay.bencully.com',
-      'content-type': 'application/json',
-      'x-csrf-token': JSON.parse(boot.body).csrfToken as string,
-      cookie: session,
-    }, '{}');
+    const out = await post(
+      port,
+      '/auth/logout',
+      {
+        origin: 'https://parlay.bencully.com',
+        'content-type': 'application/json',
+        'x-csrf-token': JSON.parse(boot.body).csrfToken as string,
+        cookie: session,
+      },
+      '{}',
+    );
     const url = new URL(JSON.parse(out.body).location as string);
     assert.equal(out.status, 200);
     assert.equal(url.origin + url.pathname, 'https://auth.example.test/logout');
@@ -221,7 +294,9 @@ test('sign-out drops the session and sends the browser to Cognito', async () => 
     const rejected = await request(
       port,
       `/auth/callback?code=abc&state=${againState.slice('ps_oauth_state='.length)}`,
-      [againState, cookiePair(again.cookies, 'ps_oauth_verifier'), cookiePair(again.cookies, 'ps_oauth_nonce')].join('; '),
+      [againState, cookiePair(again.cookies, 'ps_oauth_verifier'), cookiePair(again.cookies, 'ps_oauth_nonce')].join(
+        '; ',
+      ),
     );
     assert.equal(rejected.status, 401);
   } finally {
@@ -251,7 +326,13 @@ test('each listed account email can sign in and a third cannot', async () => {
         nonce?: string;
         token_use?: string;
       };
-      if (claims.aud !== expected.clientId || claims.nonce !== expected.nonce || claims.token_use !== 'id' || !claims.email) return null;
+      if (
+        claims.aud !== expected.clientId ||
+        claims.nonce !== expected.nonce ||
+        claims.token_use !== 'id' ||
+        !claims.email
+      )
+        return null;
       return { email: claims.email };
     },
   });
@@ -262,12 +343,14 @@ test('each listed account email can sign in and a third cannot', async () => {
   let pendingNonce = '';
   globalThis.fetch = async (input) => {
     if (String(input) === 'https://auth.example.test/oauth2/token') {
-      const payload = Buffer.from(JSON.stringify({
-        aud: 'client',
-        email,
-        nonce: pendingNonce,
-        token_use: 'id',
-      })).toString('base64url');
+      const payload = Buffer.from(
+        JSON.stringify({
+          aud: 'client',
+          email,
+          nonce: pendingNonce,
+          token_use: 'id',
+        }),
+      ).toString('base64url');
       return new Response(JSON.stringify({ id_token: `h.${payload}.s` }), { status: 200 });
     }
     return original(input);
@@ -293,6 +376,32 @@ test('each listed account email can sign in and a third cannot', async () => {
     globalThis.fetch = original;
     restoreDomain();
     await app.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('createApp refuses a public host without Cognito unless the test bypass is set', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'parlay-public-noauth-'));
+  await mkdir(join(root, 'runs'), { recursive: true });
+  try {
+    await assert.rejects(
+      createApp({
+        dataRoot: root,
+        engine: 'fake',
+        publicHost: 'parlay.bencully.com',
+        cognito: null,
+      }),
+      /Refusing to start\. A public host requires Cognito/,
+    );
+    const app = await createApp({
+      dataRoot: root,
+      engine: 'fake',
+      publicHost: 'parlay.bencully.com',
+      cognito: null,
+      allowPublicHostWithoutAuth: true,
+    });
+    await app.close();
+  } finally {
     await rm(root, { recursive: true, force: true });
   }
 });

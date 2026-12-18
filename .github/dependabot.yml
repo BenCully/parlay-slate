@@ -58,7 +58,7 @@ updates:
           - minor
           - patch
 
-  # Dockerfile uses node:24-bookworm. A move off Node 24 is its own pull request.
+  # Dockerfile uses node:26-bookworm. A move off Node 26 is its own pull request.
   - package-ecosystem: docker
     directory: /
     schedule:

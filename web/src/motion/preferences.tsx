@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 
 export type MotionSetting = 'system' | 'reduced' | 'full';
 export type ResolvedMotion = 'full' | 'reduced';
@@ -58,21 +58,24 @@ export function MotionProvider({ children }: { children: ReactNode }) {
     }
   }, [resolved, paused]);
 
-  const api = useMemo<MotionState>(() => ({
-    setting,
-    resolved,
-    paused,
-    setSetting: (value) => {
-      setSettingState(value);
-      try {
-        localStorage.setItem(MOTION_SETTING_KEY, value);
-      } catch {
-        /* The in-memory choice still applies for this session. */
-      }
-    },
-    setPaused,
-    togglePaused: () => setPaused((value) => !value),
-  }), [setting, resolved, paused]);
+  const api = useMemo<MotionState>(
+    () => ({
+      setting,
+      resolved,
+      paused,
+      setSetting: (value) => {
+        setSettingState(value);
+        try {
+          localStorage.setItem(MOTION_SETTING_KEY, value);
+        } catch {
+          /* The in-memory choice still applies for this session. */
+        }
+      },
+      setPaused,
+      togglePaused: () => setPaused((value) => !value),
+    }),
+    [setting, resolved, paused],
+  );
 
   return <MotionContext.Provider value={api}>{children}</MotionContext.Provider>;
 }

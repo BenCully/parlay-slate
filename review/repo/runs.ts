@@ -19,6 +19,8 @@ export type RunRow = {
   prompt_versions: string | null;
   odds_source: string | null;
   gates_json: string | null;
+  risk_level: number | null;
+  policy_version: string | null;
   config_fingerprint: string;
   sports_json: string;
   leg_count: number;
@@ -33,11 +35,37 @@ export type RunRow = {
 };
 
 const RUN_COLUMNS = [
-  'run_id', 'source_path', 'source_kind', 'content_hash', 'schema_version', 'provenance', 'status',
-  'started_at', 'saved_at', 'slate_day', 'odds_day', 'odds_at', 'mode', 'model', 'provider_models',
-  'prompt_versions', 'odds_source', 'gates_json', 'config_fingerprint', 'sports_json', 'leg_count',
-  'parlay_count', 'input_tokens', 'output_tokens', 'raw_snapshot', 'grade_state', 'graded_at',
-  'imported_at', 'updated_at',
+  'run_id',
+  'source_path',
+  'source_kind',
+  'content_hash',
+  'schema_version',
+  'provenance',
+  'status',
+  'started_at',
+  'saved_at',
+  'slate_day',
+  'odds_day',
+  'odds_at',
+  'mode',
+  'model',
+  'provider_models',
+  'prompt_versions',
+  'odds_source',
+  'gates_json',
+  'risk_level',
+  'policy_version',
+  'config_fingerprint',
+  'sports_json',
+  'leg_count',
+  'parlay_count',
+  'input_tokens',
+  'output_tokens',
+  'raw_snapshot',
+  'grade_state',
+  'graded_at',
+  'imported_at',
+  'updated_at',
 ] as const;
 
 export function getRun(db: ReviewDb, runId: string) {
@@ -45,13 +73,15 @@ export function getRun(db: ReviewDb, runId: string) {
 }
 
 export function getSource(db: ReviewDb, runId: string, sourcePath: string) {
-  return db.get<{ content_hash: string }>('SELECT content_hash FROM run_sources WHERE run_id = ? AND source_path = ?', [runId, sourcePath]);
+  return db.get<{ content_hash: string }>('SELECT content_hash FROM run_sources WHERE run_id = ? AND source_path = ?', [
+    runId,
+    sourcePath,
+  ]);
 }
 
 export function upsertRun(db: ReviewDb, row: RunRow) {
   const insert = RUN_COLUMNS.map((column) => `:${column}`).join(', ');
-  const update = RUN_COLUMNS
-    .filter((column) => column !== 'run_id' && column !== 'imported_at')
+  const update = RUN_COLUMNS.filter((column) => column !== 'run_id' && column !== 'imported_at')
     .map((column) => `${column} = excluded.${column}`)
     .join(', ');
   db.run(
@@ -69,6 +99,17 @@ export function touchSource(db: ReviewDb, runId: string, sourcePath: string, con
   );
 }
 
-export function setGradeState(db: ReviewDb, runId: string, gradeState: string, gradedAt: string | null, updatedAt: string) {
-  db.run('UPDATE runs SET grade_state = ?, graded_at = ?, updated_at = ? WHERE run_id = ?', [gradeState, gradedAt, updatedAt, runId]);
+export function setGradeState(
+  db: ReviewDb,
+  runId: string,
+  gradeState: string,
+  gradedAt: string | null,
+  updatedAt: string,
+) {
+  db.run('UPDATE runs SET grade_state = ?, graded_at = ?, updated_at = ? WHERE run_id = ?', [
+    gradeState,
+    gradedAt,
+    updatedAt,
+    runId,
+  ]);
 }

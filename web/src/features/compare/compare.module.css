@@ -1,54 +1,203 @@
-.filters { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
-.filters label { display: grid; gap: 4px; flex: 1 1 220px; min-width: 0; color: var(--muted); font-size: 13px; }
+.filters { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: var(--space-4) 0; }
+.filters label { display: grid; gap: var(--space-1); flex: 1 1 220px; min-width: 0; color: var(--muted); font-size: var(--fs-label); }
 .filters select {
   width: 100%;
-  min-height: 44px;
-  padding: 8px 12px;
+  min-height: var(--touch-min);
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-control);
   color: var(--text);
 }
-.dim { opacity: 0.55; }
-.agreement { margin: 0 0 12px; overflow-wrap: break-word; }
-.list { display: grid; gap: 10px; }
+.filters .runFilter { flex: 1 1 100%; }
+.runFilterInput {
+  width: 100%;
+  min-height: var(--touch-min);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  color: var(--text);
+}
+.region { transition: opacity var(--dur-filter) var(--ease-out); }
+.dim { opacity: 0.8; transition: opacity var(--dur-filter) var(--ease-out); }
+:root[data-motion='reduced'] .dim,
+:root[data-paused='on'] .dim,
+:root[data-motion='reduced'] .region,
+:root[data-paused='on'] .region { transition: none; }
+.agreement { margin: 0 0 var(--space-3); overflow-wrap: break-word; }
 
-.group { display: grid; gap: 10px; }
+/* Agreement partition: agreed mint, comparable-disagreed amber, the rest
+   neutral greys from the existing tokens. The legend carries the counts as
+   text, so the bar is never the only cue. */
+.segmentBar {
+  display: flex;
+  width: 100%;
+  height: 14px;
+  overflow: hidden;
+  margin: 0 0 var(--space-2);
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-pill);
+}
+.segment { min-width: 0; height: 100%; }
+.segAgreed { background: var(--take); }
+.segDisagreed { background: var(--lean); }
+.segDifferentLine { background: var(--pass); }
+.segDifferentEvidence { background: var(--muted); }
+.segOneMissing { background: var(--border-strong); }
+.segAmbiguous { background: var(--faint); }
+.segIncomparable { background: var(--border); }
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-06) var(--space-4);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: var(--fs-label);
+}
+.legend li { display: inline-flex; align-items: center; gap: var(--space-06); }
+.swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--glass-edge);
+  border-radius: 3px;
+}
+.sportTable {
+  width: 100%;
+  max-width: 420px;
+  margin: 0 0 var(--space-3);
+  border-collapse: collapse;
+  color: var(--muted);
+  font-size: var(--fs-label);
+}
+.sportTable th,
+.sportTable td {
+  padding: var(--space-06) var(--space-2);
+  border-bottom: 1px solid var(--glass-edge);
+  text-align: left;
+}
+
+/* State chips, following the slate CountStrip pattern. */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+.chip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  padding: var(--space-1) var(--space-10) var(--space-1) var(--space-1);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-label);
+  white-space: nowrap;
+}
+.chipButton {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  margin: -var(--space-1) -var(--space-10) -var(--space-1) -var(--space-1);
+  padding: var(--space-1) var(--space-10) var(--space-1) var(--space-1);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.chipButton[aria-pressed='true'] {
+  background: color-mix(in oklab, var(--accent) 18%, transparent);
+}
+@media (hover: hover) and (pointer: fine) {
+  .chipButton:hover { background: color-mix(in oklab, var(--accent) 12%, transparent); }
+}
+
+.confidenceCaption { margin: 0 0 var(--space-10); color: var(--muted); font-size: var(--fs-label); overflow-wrap: break-word; }
+.confidenceLabel { color: var(--faint); }
+
+/* Changed tokens: weight + underline only, inherited colors. */
+.diff {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  color: inherit;
+  background: transparent;
+}
+
+.list { display: grid; gap: var(--space-10); }
+
+.group { display: grid; gap: var(--space-10); }
 
 .groupHead {
-  margin: 8px 0 0;
+  margin: var(--space-2) 0 0;
   font-size: 15px;
   font-weight: 600;
-  color: var(--muted, #9fb2ad);
+  color: var(--muted);
 }
 .card {
   display: grid;
   justify-items: start;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
-  padding: 12px 14px;
+  padding: var(--space-3) var(--space-14);
   border-radius: var(--radius-panel);
 }
 .pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: var(--space-3);
   width: 100%;
 }
 .sideBlock { min-width: 0; }
-.side { margin: 0; color: var(--faint); font-size: 12px; }
-.line {
+.side { margin: 0; color: var(--faint); font-size: var(--fs-caption); }
+.sideSelection {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
   min-width: 0;
   overflow-wrap: break-word;
 }
-.note { margin: 0; color: var(--muted); font-size: 14px; overflow-wrap: break-word; }
+.confidenceLine {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-label);
+}
+.notComparable {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+}
+.notComparable h2 {
+  margin: 0;
+  font-size: var(--fs-lg);
+}
+.notComparable ul {
+  margin: 0;
+  padding-left: var(--space-5);
+}
+.notComparable p {
+  margin: 0;
+}
+.line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.note { margin: 0; color: var(--muted); font-size: var(--fs-body); overflow-wrap: break-word; }
 .moreRow {
   display: grid;
   justify-items: start;
-  gap: 8px;
-  padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  gap: var(--space-2);
+  padding-bottom: calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
 }
 
 @media (max-width: 720px) {

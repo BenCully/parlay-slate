@@ -1,29 +1,54 @@
 .keys {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-06);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+.sourceSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+  min-width: 0;
+  scroll-margin-top: calc(var(--rail-h, 0px) + 64px);
+}
+
+/* ODDS-06: sticky source jump-chips when more than one source group shows. */
+.jumpChips {
+  position: sticky;
+  top: var(--rail-h, 0px);
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+}
+
 .replay {
   align-self: flex-start;
-  padding-top: 4px;
+  margin-top: auto;
+  padding-top: var(--space-1);
 }
 
 .key {
   position: relative;
   max-width: 100%;
-  padding: 3px 8px;
+  padding: 3px var(--space-2);
   border: 1px solid var(--glass-edge);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--glass-sunken);
   color: var(--text);
   font-family: var(--sans);
-  font-size: 12px;
+  font-size: var(--fs-caption);
   line-height: 1.35;
   overflow-wrap: anywhere;
+}
+
+.keyEmpty {
+  color: var(--faint);
+  border-color: color-mix(in srgb, var(--muted) 40%, transparent);
 }
 
 .key:hover::after,
@@ -34,7 +59,7 @@
   left: 0;
   top: calc(100% + 4px);
   max-width: min(280px, 80vw);
-  padding: 4px 8px;
+  padding: var(--space-1) var(--space-2);
   border-radius: 6px;
   background: var(--raised);
   color: var(--text);
@@ -45,7 +70,7 @@
   white-space: normal;
 }
 
-@media (max-width: 729px) {
+@media (max-width: 720px) {
   .replay { align-self: stretch; }
   .replay :global(a) { width: 100%; }
 }

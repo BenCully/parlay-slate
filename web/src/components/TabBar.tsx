@@ -1,7 +1,7 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { type CSSProperties, type KeyboardEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import styles from './tab-bar.module.css';
 
-export type TabOption = { value: string; label: string };
+export type TabOption = { value: string; label: string; accent?: string; panelId?: string };
 
 type Variant = 'sport' | 'league' | 'segment';
 
@@ -12,6 +12,7 @@ export function TabBar({
   onChange,
   variant,
   renderLabel,
+  semantics = 'tabs',
 }: {
   label: string;
   value: string;
@@ -19,13 +20,22 @@ export function TabBar({
   onChange: (value: string) => void;
   variant: Variant;
   renderLabel?: (option: TabOption) => ReactNode;
+  /**
+   * A11Y-06 split: sport/league/view switchers are tabs (panelId wires
+   * aria-controls); preference toggles (System/Reduced/Full, Cards/Table)
+   * are a radiogroup.
+   */
+  semantics?: 'tabs' | 'radio';
 }) {
+  const isRadio = semantics === 'radio';
   const barRef = useRef<HTMLDivElement>(null);
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
   const [box, setBox] = useState({ x: 0, y: 0, w: 0, h: 0 });
   const selectedIndex = options.findIndex((option) => option.value === value);
-  const tabbable = selectedIndex >= 0 ? selectedIndex : 0;
+  const selectedOption = options[selectedIndex];
+  const tabbable = Math.max(selectedIndex, 0);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: options is an intentional re-measure trigger when the option list is replaced
   useLayoutEffect(() => {
     const bar = barRef.current;
     if (!bar) return undefined;
@@ -83,38 +93,50 @@ export function TabBar({
     }
   }
 
-  const markerClass = variant === 'league' ? styles.leagueMarker : variant === 'segment' ? styles.segmentMarker : styles.sportMarker;
+  const markerClass =
+    variant === 'league' ? styles.leagueMarker : variant === 'segment' ? styles.segmentMarker : styles.sportMarker;
   return (
+    // biome-ignore lint/a11y/useAriaPropsSupportedByRole: role is tablist/radiogroup (dynamic), and aria-label is supported on both
     <div
       ref={barRef}
-      role="tablist"
+      role={isRadio ? 'radiogroup' : 'tablist'}
       aria-label={label}
       className={styles[variant]}
       data-pane={variant === 'segment' ? 'sunken' : undefined}
-      style={{
-        ['--x' as string]: `${box.x}px`,
-        ['--y' as string]: `${box.y}px`,
-        ['--w' as string]: `${box.w}px`,
-        ['--h' as string]: `${box.h}px`,
-      }}
+      style={
+        {
+          ['--x' as string]: `${box.x}px`,
+          ['--y' as string]: `${box.y}px`,
+          ['--w' as string]: `${box.w}px`,
+          ['--h' as string]: `${box.h}px`,
+          ...(selectedOption?.accent ? { ['--sport-accent' as string]: selectedOption.accent } : {}),
+        } as CSSProperties
+      }
     >
       {variant === 'league' ? null : <span className={markerClass} aria-hidden="true" />}
       {options.map((option, index) => {
         const selected = option.value === value;
         return (
+          // biome-ignore lint/a11y/useAriaPropsSupportedByRole: role is radio in radio semantics, where aria-checked is supported (tab semantics use aria-selected)
           <button
             key={option.value}
-            ref={(node) => { refs.current[index] = node; }}
+            ref={(node) => {
+              refs.current[index] = node;
+            }}
             type="button"
-            role="tab"
-            aria-selected={selected}
+            role={isRadio ? 'radio' : 'tab'}
+            aria-checked={isRadio ? selected : undefined}
+            aria-selected={isRadio ? undefined : selected}
+            aria-controls={isRadio ? undefined : option.panelId}
             tabIndex={index === tabbable ? 0 : -1}
             className={styles.tab}
             data-glass="still"
             onClick={() => onChange(option.value)}
             onKeyDown={(event) => onKey(event, index)}
           >
-            <span className={styles.face} style={{ ['--i' as string]: index }}>{renderLabel ? renderLabel(option) : option.label}</span>
+            <span className={styles.face} style={{ ['--i' as string]: index }}>
+              {renderLabel ? renderLabel(option) : option.label}
+            </span>
           </button>
         );
       })}

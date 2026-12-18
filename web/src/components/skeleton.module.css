@@ -1,21 +1,47 @@
 .slate,
 .list,
-.form {
+.form,
+.compare {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 12px;
+  gap: var(--space-3);
   width: 100%;
 }
 
-.label { margin: 0; color: var(--text); font-size: 14px; }
+/* sr-only (SLATE-18): the busy label is for assistive tech; aria-busy on the
+   container carries the loading state visually-hidden shapes announce. */
+.label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.slate .bar,
+.slate .row,
+.slate .title {
+  background: var(--glass-sunken);
+}
+
+.tabs { height: 44px; }
+.groupHead { height: 20px; }
 
 .bar,
 .row,
 .title,
-.scene {
+.scene,
+.pill,
+.noteBar,
+.sideBar,
+.compareCard {
   border: 1px solid var(--glass-edge);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--glass-fill);
   box-shadow: inset 0 1px 0 var(--glass-edge-top);
 }
@@ -23,21 +49,49 @@
 .title { height: 28px; width: min(280px, 70%); }
 .scene { height: 96px; width: min(280px, 100%); }
 .bar { height: 14px; }
-.row { height: 48px; width: 100%; }
+.row { height: var(--row-min-h); width: 100%; }
 .wide { width: 100%; }
 .mid { width: min(420px, 80%); }
 
-:root:not([data-motion='reduced']) .bar,
-:root:not([data-motion='reduced']) .row,
-:root:not([data-motion='reduced']) .title,
-:root:not([data-motion='reduced']) .scene {
+/* Compare cards: a badge pill bar, a note bar, and the two half side bars
+   the real card pairs side by side. */
+.compareCard {
+  display: grid;
+  gap: var(--space-10);
+  padding: var(--space-3) var(--space-14);
+  border-radius: var(--radius-panel);
+}
+.pill { height: 24px; width: min(140px, 45%); border-radius: var(--radius-pill); }
+.noteBar { height: 14px; width: min(420px, 80%); }
+.comparePair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.sideBar { height: 40px; width: 100%; }
+
+@media (max-width: 720px) {
+  .comparePair { grid-template-columns: minmax(0, 1fr); }
+}
+
+:root:not([data-motion='reduced']):not([data-paused='on']) .bar,
+:root:not([data-motion='reduced']):not([data-paused='on']) .row,
+:root:not([data-motion='reduced']):not([data-paused='on']) .title,
+:root:not([data-motion='reduced']):not([data-paused='on']) .scene,
+:root:not([data-motion='reduced']):not([data-paused='on']) .compareCard {
   animation: pulse 1.1s ease-in-out infinite;
 }
 
 :root[data-motion='reduced'] .bar,
 :root[data-motion='reduced'] .row,
 :root[data-motion='reduced'] .title,
-:root[data-motion='reduced'] .scene { animation: none; }
+:root[data-motion='reduced'] .scene,
+:root[data-motion='reduced'] .compareCard,
+:root[data-paused='on'] .bar,
+:root[data-paused='on'] .row,
+:root[data-paused='on'] .title,
+:root[data-paused='on'] .scene,
+:root[data-paused='on'] .compareCard { animation: none; }
 
 @keyframes pulse {
   0%, 100% { opacity: 0.55; }
