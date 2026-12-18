@@ -6,6 +6,13 @@ import type {
   AnalyticsTrendDto,
 } from '../../../shared/analytics-contracts.js';
 import type {
+  AuthMeDto,
+  AuthOkDto,
+  LoginChallengeDto,
+  LoginSuccessDto,
+  MfaSetupDto,
+} from '../../../shared/auth-contracts.js';
+import type {
   AnalyzeSlipRequest,
   CapabilitiesDto,
   CompareDto,
@@ -416,4 +423,77 @@ export async function deleteParlaySlip(slipId: string) {
     body: '{}',
   });
   await parse(response);
+}
+
+// Auth. Pre-login endpoints have no session yet, so they send no CSRF token;
+// signed-in endpoints below ride apiGet/apiPost/apiSend, which add it.
+export type AuthLoginBody =
+  | { email: string; password: string; next?: string }
+  | { email: string; challengeSession: string; newPassword: string }
+  | { email: string; challengeSession: string; totpCode: string };
+
+async function authPost<T>(path: string, body: unknown): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    });
+  } catch (error) {
+    throw new ApiError(0, 'NETWORK', error instanceof Error ? error.message : 'The network request failed.', null);
+  }
+  return parse(response) as Promise<T>;
+}
+
+export function authRegister(body: { email: string; password: string; displayName?: string }) {
+  return authPost<AuthOkDto>('/auth/api/register', body);
+}
+
+export function authConfirm(body: { email: string; code: string }) {
+  return authPost<AuthOkDto>('/auth/api/confirm', body);
+}
+
+export function authResend(body: { email: string }) {
+  return authPost<AuthOkDto>('/auth/api/resend-code', body);
+}
+
+export function authLogin(body: AuthLoginBody) {
+  return authPost<LoginSuccessDto | LoginChallengeDto>('/auth/api/login', body);
+}
+
+export function authForgot(body: { email: string }) {
+  return authPost<AuthOkDto>('/auth/api/forgot', body);
+}
+
+export function authReset(body: { email: string; code: string; password: string }) {
+  return authPost<AuthOkDto>('/auth/api/reset', body);
+}
+
+export function fetchMe() {
+  return apiGet<AuthMeDto>('/auth/api/me');
+}
+
+export function updateMe(displayName: string) {
+  return apiSend<AuthMeDto>('PATCH', '/auth/api/me', { displayName });
+}
+
+export function changePassword(body: { currentPassword: string; newPassword: string }) {
+  return apiPost<AuthOkDto>('/auth/api/change-password', body);
+}
+
+export function mfaSetup() {
+  return apiPost<MfaSetupDto>('/auth/api/mfa/setup', {});
+}
+
+export function mfaVerifySetup(code: string) {
+  return apiPost<AuthOkDto>('/auth/api/mfa/verify-setup', { code });
+}
+
+export function mfaDisable() {
+  return apiPost<AuthOkDto>('/auth/api/mfa/disable', {});
 }

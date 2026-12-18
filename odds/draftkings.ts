@@ -3,9 +3,9 @@
 import { assertNetworkAllowed } from '../core/network.js';
 import { bookEventId, decodedEventId, placeholderEvent } from './direct.js';
 import { teamResolver } from './fanduel/index.js';
-import { americanPrice, fetchJson, inWindow, trimStamp, BROWSER } from './http.js';
+import { americanPrice, BROWSER, fetchJson, inWindow, trimStamp } from './http.js';
 import { balancedSpreads, balancedTotals } from './lines.js';
-import { bookEvent, outcome, type Market, type Outcome } from './shape.js';
+import { bookEvent, type Market, type Outcome, outcome } from './shape.js';
 
 const ORIGIN = 'https://sportsbook.draftkings.com';
 const SITE = 'https://sportsbook-nash.draftkings.com/sites/US-IL-SB/api/sportscontent';

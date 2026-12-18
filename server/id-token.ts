@@ -8,7 +8,7 @@ type CognitoJwk = webcrypto.JsonWebKey & { kid?: string };
 
 export type IdTokenCheck = {
   clientId: string;
-  nonce: string;
+  nonce: string | null;
   domain: string;
 };
 
@@ -19,7 +19,8 @@ type JwtClaims = {
   exp?: number;
   token_use?: string;
   email?: string;
-  email_verified?: boolean;
+  email_verified?: boolean | string;
+  sub?: string;
   nonce?: string;
 };
 
@@ -70,7 +71,7 @@ export async function verifyCognitoIdToken(
   expected: IdTokenCheck,
   loadKeys: (issuer: string) => Promise<CognitoJwk[]> = fetchJwks,
   now = Date.now(),
-): Promise<{ email: string } | null> {
+): Promise<{ email: string; sub: string; emailVerified: boolean } | null> {
   const parts = token.split('.');
   if (parts.length !== 3) return null;
   const [encodedHeader, encodedClaims, encodedSignature] = parts;
@@ -85,8 +86,10 @@ export async function verifyCognitoIdToken(
   if (!new RegExp(`^${region}_[A-Za-z0-9]+$`).test(pool)) return null;
   if (!audienceMatches(claims.aud, expected.clientId)) return null;
   if (typeof claims.exp !== 'number' || claims.exp * 1000 < now - 60_000) return null;
-  if (claims.token_use !== 'id' || claims.nonce !== expected.nonce) return null;
+  if (claims.token_use !== 'id') return null;
+  if (expected.nonce !== null && claims.nonce !== expected.nonce) return null;
   if (typeof claims.email !== 'string' || !claims.email.includes('@')) return null;
+  if (typeof claims.sub !== 'string' || claims.sub.length === 0) return null;
   if (claims.email_verified !== true) return null;
   let keys: CognitoJwk[];
   try {
@@ -104,7 +107,13 @@ export async function verifyCognitoIdToken(
       key,
       Buffer.from(encodedSignature, 'base64url'),
     );
-    return ok ? { email: claims.email } : null;
+    return ok
+      ? {
+          email: claims.email,
+          sub: claims.sub,
+          emailVerified: claims.email_verified === true,
+        }
+      : null;
   } catch {
     return null;
   }

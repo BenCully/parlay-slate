@@ -1,6 +1,6 @@
-import { betMgmFixtureById, type BetMgmFixture, type BetMgmMarket, type BetMgmOption } from '../../odds/betmgm.js';
+import { type BetMgmFixture, type BetMgmMarket, type BetMgmOption, betMgmFixtureById } from '../../odds/betmgm.js';
 import { textValue } from '../../odds/http.js';
-import { americanFrom, classifySelection, splitMatchup, type DraftLeg } from './shape.js';
+import { americanFrom, classifySelection, type DraftLeg, splitMatchup } from './shape.js';
 import type { ShareFetch } from './transport.js';
 
 export type BetMgmTriplet = { fixtureId: string; marketId: string; optionId: string };

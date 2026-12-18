@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { assertRiskAllowed, defaultRisk, riskCeiling } from '../core/risk-env.js';
 import {
+  assertPolicyWithinBounds,
+  clampRisk,
+  type GatePolicy,
   LEGACY_POLICY,
   RISK_ANCHORS,
   RISK_BOUNDS,
@@ -10,14 +14,10 @@ import {
   RISK_PRESETS,
   RISK_TICKET_EDGES,
   RiskBoundsError,
-  assertPolicyWithinBounds,
-  clampRisk,
   resolveRiskPolicy,
   riskTier,
   ticketSizesFor,
-  type GatePolicy,
 } from '../shared/risk.js';
-import { assertRiskAllowed, defaultRisk, riskCeiling } from '../core/risk-env.js';
 import { buildBoard } from '../slate/board/index.js';
 import { formatAtGate } from '../slate/gate-copy.js';
 import type { BoardSource } from '../sports/types.js';

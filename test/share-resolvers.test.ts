@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { captureHostAllowed, looksLikeSlip } from '../intelligence/browser-resolver.js';
-import { legsFromBetMgm, betMgmTriplets, resolveBetMgm } from '../intelligence/resolvers/betmgm.js';
+import { betMgmTriplets, legsFromBetMgm, resolveBetMgm } from '../intelligence/resolvers/betmgm.js';
 import { draftKingsTarget, legsFromDraftKings, readDraftKingsPost } from '../intelligence/resolvers/draftkings.js';
 import {
   fanduelPairs,
@@ -11,19 +11,19 @@ import {
   readFanDuelShare,
   resolveFanDuel,
 } from '../intelligence/resolvers/fanduel.js';
-import { fanduelPriceMarketIds } from '../odds/fanduel/index.js';
 import { legsFromHardRock, resolveHardRock } from '../intelligence/resolvers/hardrock.js';
 import { classifySelection } from '../intelligence/resolvers/shape.js';
 import { pairsFromQuery } from '../intelligence/resolvers/transport.js';
+import type { BetMgmFixture } from '../odds/betmgm.js';
+import type { DraftKingsBody } from '../odds/draftkings.js';
 import { picksFromDraftKings } from '../odds/draftkings.js';
+import { fanduelPriceMarketIds } from '../odds/fanduel/index.js';
 import {
   hardRockOfferVariables,
   hardRockSelectionIds,
   readHardRockPlace,
   readHardRockSelections,
 } from '../odds/hardrock.js';
-import type { BetMgmFixture } from '../odds/betmgm.js';
-import type { DraftKingsBody } from '../odds/draftkings.js';
 
 const read = (name: string) => JSON.parse(readFileSync(new URL(`./fixtures/shares/${name}`, import.meta.url), 'utf8'));
 

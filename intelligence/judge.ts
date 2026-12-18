@@ -2,12 +2,12 @@
 // Intelligence does not follow the run's risk level.
 // model=jev uses TypeSafe. model=tail-jev posts the same questions to Autojev.
 import { choice, score, TypeSafeClient } from '@typesafe-ai/sdk';
+import { envValue } from '../core/env.js';
 import { assertNetworkAllowed } from '../core/network.js';
 import { assertTailnetBase } from '../decisions/judge.js';
 import type { AnalyzedLegDto } from '../shared/contracts.js';
 import { LEGACY_POLICY } from '../shared/risk.js';
 import { judgeState, type LegFacts } from './evidence.js';
-import { envValue } from '../core/env.js';
 
 function noRedirect(input: string, init?: RequestInit) {
   return fetch(input, { ...init, redirect: 'error' });

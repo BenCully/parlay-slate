@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { resolveDataPaths } from '../core/paths.js';
 import { closeReviewHandle, openReviewDb } from '../review/db.js';
-import { breakdown, calibration, logLoss, scoreLegs, wilsonInterval, type MetricLeg } from '../review/metrics.js';
+import { breakdown, calibration, logLoss, type MetricLeg, scoreLegs, wilsonInterval } from '../review/metrics.js';
 import { migrate } from '../review/migrations.js';
 
 test('Brier, log loss, ECE, and the Wilson interval match a 10-leg hand calculation', () => {

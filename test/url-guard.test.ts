@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { stripTracking } from '../shared/share-link.js';
 import { assertTailnetBase } from '../decisions/judge.js';
 import {
   assertPublicHost,
@@ -11,6 +10,7 @@ import {
   targetFromPaste,
   unwrapShare,
 } from '../intelligence/url-guard.js';
+import { stripTracking } from '../shared/share-link.js';
 
 const SAMPLE =
   'Check out this bet I placed on Hard Rock Bet! https://share.hardrock.bet/Pt0T/bet?deep_link_value=hardrock://betslip/891421064219984292,8524803380690944416&utm_source=sms';

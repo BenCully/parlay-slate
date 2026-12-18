@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
-import { expect, it } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
+import { expect, it } from 'vitest';
 import type { CapabilitiesDto } from '../../../../shared/contracts.js';
 import { NoSlate } from './SlateRoute';
 
@@ -23,6 +23,8 @@ const caps: CapabilitiesDto = {
   latestRunId: null,
   csrfToken: 'csrf-token-value-ok',
   accountEmail: null,
+  authRequired: false,
+  user: null,
   submissionTtlMs: 1000,
   clockSkewMs: 0,
   riskDefault: 50,

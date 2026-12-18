@@ -1,6 +1,6 @@
-import { withAltScreen, type MouseEvent } from '../term.js';
-import { pickLogo } from './logo.js';
 import { envRaw, envSnapshot } from '../../core/env.js';
+import { type MouseEvent, withAltScreen } from '../term.js';
+import { pickLogo } from './logo.js';
 
 const REVEAL_MS = 1200;
 const HOLD_MS = 300;

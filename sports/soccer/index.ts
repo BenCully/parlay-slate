@@ -1,8 +1,8 @@
 import { evidenceFor, nameKey } from '../../espn/evidence.js';
 import { createPlayers } from '../../espn/players.js';
 import type { PropProfile } from '../../props/board.js';
-import type { LeagueDef, Sport } from '../types.js';
 import { upcomingWindow } from '../../slate/window.js';
+import type { LeagueDef, Sport } from '../types.js';
 import { createFotmob } from './fotmob.js';
 
 type SoccerLeague = {

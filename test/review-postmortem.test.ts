@@ -4,11 +4,11 @@ import { Value } from '@sinclair/typebox/value';
 import { resolveDataPaths } from '../core/paths.js';
 import { closeReviewHandle, openReviewDb } from '../review/db.js';
 import { migrate } from '../review/migrations.js';
-import { upsertRun } from '../review/repo/runs.js';
 import { buildPacket, type PacketLeg } from '../review/postmortem/packet.js';
 import { acceptCritique, fakeCritique, storeCritique, templateCritique } from '../review/postmortem/providers.js';
-import { PostmortemCritiqueSchema } from '../shared/review-contracts.js';
+import { upsertRun } from '../review/repo/runs.js';
 import { stampIso } from '../review/time.js';
+import { PostmortemCritiqueSchema } from '../shared/review-contracts.js';
 
 const leg: PacketLeg = {
   legId: 'leg_aaaaaaaaaaaaaaaaaaaaaaaa',

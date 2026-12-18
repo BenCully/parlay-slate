@@ -1,9 +1,9 @@
 import { fileURLToPath } from 'node:url';
+import { envValue } from '../core/env.js';
 import { offlineMode } from '../core/network.js';
 import { assertTailnetBase } from '../decisions/judge.js';
 import { createApp } from './app.js';
 import { assertExposure } from './exposure.js';
-import { envValue } from '../core/env.js';
 
 const port = Number(envValue('PORT') ?? 8787);
 const host = envValue('HOST') || '127.0.0.1';
@@ -27,6 +27,7 @@ const app = await createApp({
   webRoot,
   cognito: exposure.cognito,
   accountEmails: exposure.accountEmails,
+  registrationMode: exposure.registrationMode,
 });
 await app.listen({ host, port });
 const shown = app.server.address();
