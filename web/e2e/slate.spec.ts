@@ -37,7 +37,7 @@ test('walk a structured slate, and post nothing', async ({ page }) => {
   await expect(dialog).toBeHidden();
 
   // Filter to Take (count chip is the Action filter, SLATE-03) and the pass row is gone.
-  await page.getByRole('button', { name: /Take — passed every check/ }).click();
+  await page.getByRole('button', { name: /— passed every check/ }).click();
   await expect(page.getByText('1 of 2 shown')).toBeVisible();
   await expect(page.getByRole('button', { name: /Coastal Ravens/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /Gridiron Bears/ })).toHaveCount(0);

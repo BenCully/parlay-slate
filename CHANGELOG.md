@@ -6,6 +6,53 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-17T22:08:39-06:00
+
+The December UI polish pass landed (`docs/plans/UI-POLISH-PASS-PLAN.md`):
+touch targets, motion and long-list perf, accessible names, and the visual
+freeze that keeps the next pass safe. No gates, decision colors, or slip
+words moved; risk-50 output is unchanged (golden parity green).
+
+- Touch targets: the new-run scope details, the analytics sport pageLink,
+  and the settings run-id links now measure >=44px; the Wilson CI caption
+  carries a `max(var(--fs-caption), 0.45em)` floor. The probe
+  (`scripts/ui-probe.mjs`, `npm run ui:probe`) reports clean: 0 violations,
+  10 routes x 2 widths.
+- Motion and perf: sheen updates coalesce to one rAF per frame with a
+  `travelOn()` re-check and cancel-on-unbind; the catalog masonry observer
+  coalesces through `frameCoalescer` (7 new tests). The crest disc blur is
+  dropped by a higher-specificity override — a 450-row props board went
+  from 821 to 485 blurred surfaces (the remaining row blurs are the
+  app-wide row material, a follow-up candidate outside the pass).
+- Accessible names (axe `label-content-name-mismatch` fixes): the tickets
+  count chip's name is its visible text; flat decision rows carry kickoff
+  and market cell in their labelledby; action filter chips lead with the
+  visible badge + count and carry the plain-language meaning in an sr span
+  (`Chip`'s label prop is now optional). Screen-reader names for those
+  rows and chips changed; pixels did not.
+- Freeze: `web/e2e/visual.spec.ts` shoots 12 views at 1440/390 with the
+  clock frozen; baselines carry a platform suffix (`-darwin`, `-linux`) and
+  live in-repo. `npm run test:e2e` runs the freeze in its own second
+  invocation (`[visual]` tag) because run.spec poisons home's latest run;
+  `npm run test:e2e:visual` and `npm run test:e2e:visual:update` run and
+  re-baseline it. A deliberate one-token change was demonstrated to fail
+  the freeze and revert cleanly.
+- A11y matrix: `web/e2e/a11y.spec.ts` scans 11 routes x 2 widths plus the
+  open decision dialog with axe, failing serious/critical. The two
+  documented exemptions are decision-row aria-hidden crest initials and the
+  grouped threshold-meter widget (axe's textContent extraction counts text
+  the accessible name correctly omits).
+- Bundle guards: `scripts/ci/gzip-budget.mjs` now also fails on collapsed
+  chunks (floors: main 70 KB, analytics 4 KB, review 5 KB, compare 2 KB;
+  current 138.4/9.9/11.7/4.6 KB).
+- Docs: `web/AGENTS.md` points the polish plan at the new plan file;
+  `docs/web-app.md` §Checks carries the freeze/re-baseline workflow.
+
+Verification (all offline, fake engine): `npm run check` green — 439 unit +
+26 API tests pass, lint clean over 397 files; `npm run test:web` 324 pass
+(39 files); build 179 modules with gzip budgets inside ceilings and floors;
+`npm run test:e2e` 19 + 2 visual pass; knip clean. No paid call was made.
+
 ## 2026-12-16T01:31:32-06:00
 
 Biome lint is clean: all 227 warnings fixed (395 files checked, 0

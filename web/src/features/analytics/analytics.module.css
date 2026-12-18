@@ -80,7 +80,9 @@
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
-.ci { font-size: 0.45em; color: var(--muted); }
+/* 0.45em of the hit figure, floored at the 12px caption step so the low-sample
+   (24px) variant never drops under the type scale (UI-POLISH-PASS-PLAN T5). */
+.ci { font-size: max(var(--fs-caption), 0.45em); color: var(--muted); }
 .spark { display: block; width: 60px; height: 20px; }
 .scroll { min-width: 0; max-width: 100%; overflow-x: auto; }
 .table caption { padding: var(--space-2); font-weight: 600; text-align: left; }

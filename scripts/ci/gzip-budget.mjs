@@ -24,7 +24,15 @@ const analyticsBytes = sumToken('analytics');
 const reviewBytes = sumToken('review');
 const compareBytes = sumToken('compare');
 console.log(JSON.stringify({ main: main && main.bytes, analytics: analyticsBytes, review: reviewBytes, compare: compareBytes }));
+// Ceilings: a chunk may shrink, never grow past its budget.
 if (!main || main.bytes > 175000) throw new Error('main chunk gzip grew past 175 KB');
 if (analyticsBytes > 35000) throw new Error('analytics gzip grew past 35 KB');
 if (reviewBytes > 12000) throw new Error('review gzip grew past 12 KB');
 if (compareBytes > 12000) throw new Error('compare gzip grew past 12 KB');
+// Floors (UI-POLISH-PASS-PLAN V3): the opposite failure — a lazy chunk that
+// collapsed toward zero means the split broke and its code moved into main.
+// A deliberate diet lowers the floor in the same change.
+if (main && main.bytes < 70000) throw new Error('main chunk gzip collapsed below 70 KB');
+if (analyticsBytes < 4000) throw new Error('analytics gzip collapsed below 4 KB');
+if (reviewBytes < 5000) throw new Error('review gzip collapsed below 5 KB');
+if (compareBytes < 2000) throw new Error('compare gzip collapsed below 2 KB');
