@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CapabilitiesDto } from '../../../../shared/contracts.js';
 import { NewRunPage } from './NewRunForm';
@@ -67,6 +67,11 @@ const caps: CapabilitiesDto = {
   storage: 'ready',
 };
 
+function Address() {
+  const location = useLocation();
+  return <p data-testid="current-address">{`${location.pathname}${location.search}`}</p>;
+}
+
 function renderPage(path = '/runs/new?mode=odds-replay&oddsDay=2026-11-21&source=the-odds-api') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
@@ -74,7 +79,13 @@ function renderPage(path = '/runs/new?mode=odds-replay&oddsDay=2026-11-21&source
       <MemoryRouter initialEntries={[path]}>{children}</MemoryRouter>
     </QueryClientProvider>
   );
-  render(<NewRunPage />, { wrapper });
+  render(
+    <>
+      <NewRunPage />
+      <Address />
+    </>,
+    { wrapper },
+  );
   return queryClient;
 }
 
@@ -242,6 +253,43 @@ describe('NewRunPage', () => {
     expect(risk.value).toBe('50');
     await user.click(screen.getByRole('button', { name: 'Aggressive 75' }));
     expect(risk.value).toBe('75');
+  });
+
+  it('drops a stale source param that maps to the default books source', async () => {
+    api.bootstrap.mockResolvedValue(caps);
+    renderPage('/runs/new?mode=current&source=the-odds-api');
+    await screen.findByRole('heading', { name: 'New run' });
+    expect((screen.getByLabelText('Source') as HTMLSelectElement).value).toBe('books');
+    const summary = within(screen.getByRole('complementary', { name: 'Run summary' }));
+    expect(summary.getByText('All books')).toBeTruthy();
+    await vi.waitFor(() => {
+      expect(screen.getByTestId('current-address').textContent ?? '').not.toContain('source=');
+    });
+  });
+
+  it('keeps a user-cleared blank risk blank and invalid instead of snapping to 50', async () => {
+    api.bootstrap.mockResolvedValue(caps);
+    renderPage('/runs/new');
+    await screen.findByRole('heading', { name: 'New run' });
+    const risk = screen.getByLabelText('Risk') as HTMLInputElement;
+    expect(risk.value).toBe('50');
+    fireEvent.change(risk, { target: { value: '' } });
+    expect(risk.value).toBe('');
+    expect(risk.getAttribute('aria-invalid')).toBe('true');
+    const summary = within(screen.getByRole('complementary', { name: 'Run summary' }));
+    expect(summary.getByText('Invalid')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain('Risk must be a whole number from 0 to 100.');
+    expect((screen.getByRole('button', { name: 'Start analysis' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('uses singular ticket-size wording when the risk level allows only 2-leg tickets', async () => {
+    api.bootstrap.mockResolvedValue(caps);
+    renderPage('/runs/new');
+    await screen.findByRole('heading', { name: 'New run' });
+    const risk = screen.getByLabelText('Risk') as HTMLInputElement;
+    fireEvent.change(risk, { target: { value: '19' } });
+    expect(screen.getByText(/stricter favorites, 6 tickets of 2 legs\./)).toBeTruthy();
+    expect(screen.queryByText(/2–2 legs/)).toBeNull();
   });
 
   it('does not pre-set risk from a URL link (L-11)', async () => {

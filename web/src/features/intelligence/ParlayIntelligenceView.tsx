@@ -15,11 +15,13 @@ import styles from './intelligence.module.css';
 import { LegCard } from './LegEditor';
 import {
   blankLeg,
+  clearAnalysisFields,
   editDrafts,
   isAnalyzed,
   type Leg,
   pasteDrafts,
   previewHeadline,
+  previewSameGameGroups,
   priced,
   readClipboard,
   ready,
@@ -135,14 +137,16 @@ export function ParlayIntelligencePage() {
     if (loadedRef.current === slipId && dirtyRef.current) return;
     loadedRef.current = slipId;
     setSlip(saved.data.slip);
-    setAnalysis(saved.data.analysis);
     const draft = editDrafts.get(slipId);
     if (draft) {
       // Restored edits are still unsaved, so a refetch must not wipe them.
+      // A saved analysis describes the old slip, not this edited draft.
       dirtyRef.current = true;
+      setAnalysis(null);
       setLegs(draft.legs);
       setChecked(draft.checked);
     } else {
+      setAnalysis(saved.data.analysis);
       dirtyRef.current = false;
       const next = saved.data.analysis?.legs ?? saved.data.slip.legs;
       setLegs(next);
@@ -233,7 +237,9 @@ export function ParlayIntelligencePage() {
   const selectedModelConfigured = selectedModel ? selectedModel.configured : true;
   const display = analysis && analysis.slipId === slip?.slipId ? analysis : null;
   const resolvedCount = legs.filter(priced).length;
+  const activeLegs = checkedLegs.filter(priced);
   const headline = display?.summary.overallHeadline ?? previewHeadline(quote);
+  const sameGameGroups = display?.summary.sameGameGroups ?? previewSameGameGroups(activeLegs);
   // A combined chance is only fair when every included leg devigged. A leg with
   // no known other side still shows its raw, vig-included probability.
   const fairLabel = legs.some(
@@ -409,7 +415,9 @@ export function ParlayIntelligencePage() {
           <div className={styles.titleRow}>
             <h2>
               {resolvedCount
-                ? `${checkedLegs.length} checked leg${checkedLegs.length === 1 ? '' : 's'}`
+                ? `${resolvedCount} priced leg${resolvedCount === 1 ? '' : 's'}${
+                    checkedLegs.length !== resolvedCount ? ` · ${checkedLegs.length} checked` : ''
+                  }`
                 : 'No priced legs yet'}
             </h2>
           </div>
@@ -509,7 +517,7 @@ export function ParlayIntelligencePage() {
             </p>
           ) : null}
           {resolvedCount && slip.notice ? <p className={styles.note}>{slip.notice}</p> : null}
-          {(display?.summary.sameGameGroups ?? slip.summary.sameGameGroups).map((group) => (
+          {sameGameGroups.map((group) => (
             <p key={group.matchup} className={styles.note}>
               {group.matchup}: {group.note}
             </p>
@@ -534,19 +542,24 @@ export function ParlayIntelligencePage() {
               activeLegCount={quote.activeLegCount}
               onChecked={(value) => {
                 dirtyRef.current = true;
+                setAnalysis(null);
                 const nextChecked = { ...checked, [leg.legId]: value };
+                const nextLegs = legs.map(clearAnalysisFields);
                 setChecked(nextChecked);
-                rememberDraft(legs, nextChecked);
+                setLegs(nextLegs);
+                rememberDraft(nextLegs, nextChecked);
               }}
               onChange={(next) => {
                 dirtyRef.current = true;
-                const nextLegs = legs.map((item) => (item.legId === leg.legId ? next : item));
+                setAnalysis(null);
+                const nextLegs = legs.map((item) => clearAnalysisFields(item.legId === leg.legId ? next : item));
                 setLegs(nextLegs);
                 rememberDraft(nextLegs, checked);
               }}
               onRemove={() => {
                 dirtyRef.current = true;
-                const nextLegs = legs.filter((item) => item.legId !== leg.legId);
+                setAnalysis(null);
+                const nextLegs = legs.filter((item) => item.legId !== leg.legId).map(clearAnalysisFields);
                 setLegs(nextLegs);
                 rememberDraft(nextLegs, checked);
               }}
@@ -559,8 +572,9 @@ export function ParlayIntelligencePage() {
                 type="button"
                 onClick={() => {
                   dirtyRef.current = true;
+                  setAnalysis(null);
                   scrollNewLeg.current = true;
-                  const nextLegs = [...legs, blankLeg(legs.length + 1)];
+                  const nextLegs = [...legs.map(clearAnalysisFields), blankLeg(legs.length + 1)];
                   setLegs(nextLegs);
                   rememberDraft(nextLegs, checked);
                 }}

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../../app/api';
 import { AnalyticsPage } from './AnalyticsPage';
 import { lowSampleText, record, tierCell } from './analytics-format';
 import { SportAnalyticsPage } from './SportAnalyticsPage';
@@ -320,7 +321,7 @@ describe('Analytics pages', () => {
     expect(screen.getByRole('heading', { name: 'What if the verify bar were different?' })).toBeTruthy();
     expect(document.querySelector('tr[aria-label="unchanged gate"]')).toBeNull();
     expect(screen.getByText(/ROI 15\.0% \(net units per decided pick\)/)).toBeTruthy();
-    expect(screen.getByText('Graded 42 · Pending 3 (all time)')).toBeTruthy();
+    expect(screen.getByText('Catalog totals (all actions, all time): Graded 42 · Pending 3')).toBeTruthy();
     expect(screen.getByLabelText('From').getAttribute('min')).toBe('2026-01-01');
     expect(screen.getByLabelText('To').getAttribute('max')).toBe('2026-12-31');
     expect(screen.getByRole('option', { name: 'Tail-Jev' })).toBeTruthy();
@@ -672,6 +673,120 @@ describe('Analytics pages', () => {
     expect(record({ w: 0, l: 0, p: 0, v: 3 })).toBe('0-0-0 (+3 voids)');
     expect(tierCell(undefined)).toBe('\u2014');
     expect(tierCell({ hit: null, n: 0, delta: null, lowSample: true })).toBe('\u2014');
+  });
+
+  it('renders zero-sample hit cells as an em dash, not a literal escape string', async () => {
+    analyticsOverview.mockResolvedValue({
+      totals: slice({ key: 'all', label: 'All sports', w: 1, l: 0, hit: 1, n: 1 }),
+      sports: [slice({ key: 'football', label: 'Football', n: 0, pending: 1 })],
+      leagues: [{ ...slice({ key: 'ncaa', label: 'NCAA', n: 0 }), sportId: 'football' }],
+      parlays: [],
+      cross: {
+        scope: 'cross',
+        sportId: null,
+        label: 'Cross-sport',
+        w: 0,
+        l: 0,
+        pv: 0,
+        pending: 0,
+        legsWon: 0,
+        legsTotal: 0,
+        nearMisses: 0,
+        netUnits: 0,
+        hit: null,
+        ci: null,
+        roi: null,
+        lowSample: true,
+        n: 0,
+        empty: true,
+      },
+      sparklines: [],
+      riskTiers: [],
+      flipTakes: slice({ key: 'spread-flip', label: 'Spread flip', w: 0, l: 0, n: 0 }),
+      graded: 1,
+    });
+    analyticsGate.mockResolvedValue({
+      banner: '',
+      recordedGates: [],
+      actions: [],
+      flipTakes: slice({ key: 'spread-flip', label: 'Spread flip', w: 0, l: 0, n: 0 }),
+      cutoffs: [],
+    });
+    renderAt('/analytics?mode=table', <AnalyticsPage />);
+    await screen.findByText('All sports in this range');
+    const cells = screen.getAllByRole('cell');
+    expect(cells.some((cell) => cell.textContent?.includes('\\u2014'))).toBe(false);
+    expect(cells.some((cell) => cell.textContent === '—')).toBe(true);
+  });
+
+  it('shows a field-specific error with filters intact for an inverted date range', async () => {
+    const MockApiError = ApiError as unknown as new (message: string) => ApiError;
+    const error = new MockApiError('from must be on or before to.');
+    error.status = 400;
+    analyticsOverview.mockRejectedValue(error);
+    renderAt('/analytics?from=2026-11-23&to=2026-11-22', <AnalyticsPage />);
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByText(/from must be on or before to\./)).toBeTruthy();
+    expect(screen.getByLabelText('From')).toBeTruthy();
+    expect(screen.getByLabelText('To')).toBeTruthy();
+    expect((screen.getByLabelText('From') as HTMLInputElement).value).toBe('2026-11-23');
+    expect((screen.getByLabelText('To') as HTMLInputElement).value).toBe('2026-11-22');
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
+  it('does not overlap a single-point end label with the 0% tick and separates figcaption sentences', async () => {
+    analyticsSport.mockResolvedValue({
+      sportId: 'football',
+      label: 'Football',
+      summary: slice({ key: 'football', label: 'Football', w: 1, l: 0, hit: 1, n: 1 }),
+      leagues: [],
+      markets: [slice({ key: 'moneyline', label: 'moneyline', n: 0 })],
+      marketKeys: [],
+      confidenceTiers: [],
+      oddsBuckets: [],
+      tierBucketGrid: [],
+      models: [],
+      promptVersions: [],
+      modelPromptGrid: [],
+      parlays: [],
+      medianAmerican: null,
+      topTags: [
+        {
+          tag: 'overconfident_favorite',
+          label: 'Overconfident favorites',
+          runs: 1,
+          legs: 1,
+          severity: 'info',
+          lastSeen: null,
+          category: 'calibration',
+          openLessons: 0,
+        },
+      ],
+      riskTiers: [],
+    });
+    analyticsTrend.mockResolvedValue({
+      points: [{ idx: 1, day: '2026-01-01', rollingHit: 0, windowN: 1, cumUnits: 0, warming: true }],
+      downsampled: false,
+    });
+    analyticsCalibration.mockResolvedValue({
+      sportId: 'football',
+      model: { buckets: [], ece: null, mce: null },
+      market: { buckets: [], ece: null, mce: null },
+    });
+    const view = renderAt('/analytics/football', <SportAnalyticsPage />);
+    const figcaption = await screen.findByText(/Last window 0\.0%\. Each point is/);
+    expect(figcaption.textContent).toContain('Last window 0.0%. Each point is the hit ratio');
+    expect(screen.getByText(/Overconfident favorites · info · 1 leg/)).toBeTruthy();
+    expect(screen.queryByText(/1 legs/)).toBeNull();
+    const sportCells = screen.getAllByRole('cell');
+    expect(sportCells.some((cell) => cell.textContent?.includes('\\u2014'))).toBe(false);
+    expect(sportCells.some((cell) => cell.textContent === '—')).toBe(true);
+    const chart = view.container.querySelector('[data-testid="line-chart"]');
+    expect(chart).toBeTruthy();
+    const endLabel = Array.from(chart!.querySelectorAll('text')).find((node) => node.textContent === '0.0%');
+    const tick = Array.from(chart!.querySelectorAll('text')).find((node) => node.textContent === '0%');
+    expect(endLabel && tick).toBeTruthy();
+    expect(Math.abs(Number(endLabel!.getAttribute('y')) - Number(tick!.getAttribute('y')))).toBeGreaterThanOrEqual(10);
   });
 
   it('shows a sport empty state with Export still in the bar', async () => {

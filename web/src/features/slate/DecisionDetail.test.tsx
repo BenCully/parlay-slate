@@ -463,6 +463,16 @@ describe('TicketPanel legs', () => {
     expect(writeText).toHaveBeenCalledWith('Stored summary\nStored assumption.\nStored comment.');
   });
 
+  it('names the empty tickets slice league instead of saying the whole slate has none', () => {
+    render(
+      <MotionProvider>
+        <TicketPanel tickets={[]} league="NCAA" sport="Football" />
+      </MotionProvider>,
+    );
+    expect(screen.getByText('No tickets in NCAA')).toBeTruthy();
+    expect(screen.queryByText('No tickets in this slate')).toBeNull();
+  });
+
   it('offers the Games takes jump from the empty state only when wired', async () => {
     const user = userEvent.setup();
     const onShowTakes = vi.fn();

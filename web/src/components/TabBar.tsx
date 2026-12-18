@@ -43,7 +43,15 @@ export function TabBar({
       const current = refs.current[selectedIndex];
       if (!current) return;
       const parent = bar.getBoundingClientRect();
-      const rect = current.getBoundingClientRect();
+      let rect = current.getBoundingClientRect();
+      // On a narrow phone row the sport bar scrolls horizontally; a deep-linked
+      // selected tab can sit off-screen, so bring it into view without scrolling
+      // the page itself.
+      if (variant === 'sport') {
+        if (rect.left < parent.left) bar.scrollLeft -= parent.left - rect.left;
+        else if (rect.right > parent.right) bar.scrollLeft += rect.right - parent.right;
+        rect = current.getBoundingClientRect();
+      }
       setBox({
         x: rect.left - parent.left + bar.scrollLeft,
         y: rect.top - parent.top + bar.scrollTop,

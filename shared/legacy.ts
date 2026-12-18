@@ -446,6 +446,9 @@ function structuredRow(decision: SavedDecision, timeZone: string): StructuredRow
     ...(typeof decision.providerModel === 'string' ? { providerModel: decision.providerModel.slice(0, 120) } : {}),
     ...(typeof decision.promptVersion === 'string' ? { promptVersion: decision.promptVersion.slice(0, 40) } : {}),
     ...(typeof decision.marketKey === 'string' ? { marketKey: decision.marketKey.slice(0, 120) } : {}),
+    ...(typeof decision.derivedFrom === 'string' && decision.derivedFrom.length <= 40
+      ? { derivedFrom: decision.derivedFrom }
+      : {}),
   };
 }
 
@@ -502,7 +505,9 @@ function structuredTicket(ticket: SavedTicket): TicketDto {
 }
 
 function boardRows(board: SavedBoard, kind: 'games' | 'props', prefix: string, timeZone: string): RowDto[] {
-  const decisions = (board.decisions ?? []).filter(isDecision);
+  // Derived decisions sit beside the row-aligned decisions list in the save;
+  // the browser DTO carries them as rows so counts, flips, and Compare see them.
+  const decisions = [...(board.decisions ?? []), ...(board.derivedDecisions ?? [])].filter(isDecision);
   if (decisions.length) return decisions.map((decision) => structuredRow(decision, timeZone));
   const dated = rowsHaveDate(board.groups);
   return board.groups.flatMap((group, groupIndex) =>
@@ -689,6 +694,7 @@ export function slateDto(saved: SavedSlate, options: SlateViewOptions): SlateDto
         'Sections marked from an earlier run keep that run\u2019s saved time.',
     );
   }
+  const oddsDayFromSavedAt = !saved.oddsDay && !saved.oddsAt && Boolean(saved.savedAt);
   const slate: SlateDto = {
     runId: options.runId,
     revision: options.revision ?? 0,
@@ -700,6 +706,7 @@ export function slateDto(saved: SavedSlate, options: SlateViewOptions): SlateDto
     oddsSourceLabel: sourceLabel(saved.oddsSource),
     oddsDay: saved.oddsDay ?? (saved.oddsAt || saved.savedAt ? easternDay(saved.oddsAt || saved.savedAt) : null),
     oddsAt: saved.oddsAt ?? null,
+    ...(oddsDayFromSavedAt ? { oddsDayFromSavedAt: true } : {}),
     provenance,
     sports: dtoSports,
     counts: {

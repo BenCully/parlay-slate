@@ -373,8 +373,37 @@ export async function createApp(options: AppOptions = {}) {
     const validation = Boolean(err.validation);
     const status = validation ? 400 : err.statusCode && err.statusCode >= 400 ? err.statusCode : 500;
     const code = validation ? 'INVALID_OPTIONS' : status === 404 ? 'NOT_FOUND' : 'INTERNAL';
+    let validationMessage = 'The request did not match the expected fields.';
+    if (validation && Array.isArray(err.validation)) {
+      const entries = err.validation
+        .map((entry) => {
+          const item = entry as { instancePath?: unknown; message?: unknown; keyword?: unknown } | null;
+          return {
+            field: typeof item?.instancePath === 'string' ? item.instancePath.replace(/^\/+/, '').slice(0, 80) : '',
+            detail: typeof item?.message === 'string' ? item.message.slice(0, 120) : '',
+            keyword: typeof item?.keyword === 'string' ? item.keyword : '',
+          };
+        })
+        .filter((item) => item.field || item.detail);
+      // A Type.Union reports failing branches too; prefer a concrete range
+      // error (maximum/minimum) over a branch's type/additional-property note.
+      const priority = (keyword: string) => {
+        if (keyword === 'maximum' || keyword === 'minimum') return 0;
+        if (keyword === 'type' || keyword === 'enum' || keyword === 'pattern') return 1;
+        return 2;
+      };
+      entries.sort((a, b) => priority(a.keyword) - priority(b.keyword) || b.field.length - a.field.length);
+      const first = entries[0];
+      if (first) {
+        validationMessage =
+          `The request did not match the expected fields: ${[first.field, first.detail].filter(Boolean).join(' ')}.`.slice(
+            0,
+            400,
+          );
+      }
+    }
     const message = validation
-      ? 'The request did not match the expected fields.'
+      ? validationMessage
       : status === 404
         ? 'That resource was not found.'
         : 'The server could not complete that request.';

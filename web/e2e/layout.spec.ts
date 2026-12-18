@@ -53,8 +53,33 @@ test('three widths hold the board, the dialog, and the phone bar', async ({ page
   await page.getByRole('button', { name: 'Close' }).click();
   await expect(dialog).toBeHidden();
 
+  // Phone: a deep-linked selected sport tab is scrolled into the visible bar.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${RUN}?sport=Hockey`);
+  await expect(page.getByRole('heading', { level: 1, name: /Slate/ })).toBeVisible();
+  const tabs = await page.evaluate(() => {
+    const bar = document.querySelector('[role="tablist"][aria-label="Sports"]');
+    const selected = bar?.querySelector('[role="tab"][aria-selected="true"]');
+    if (!bar || !selected) return null;
+    const barRect = bar.getBoundingClientRect();
+    const tabRect = selected.getBoundingClientRect();
+    return {
+      barLeft: barRect.left,
+      barRight: barRect.right,
+      tabLeft: tabRect.left,
+      tabRight: tabRect.right,
+      selectedLabel: selected.textContent ?? '',
+    };
+  });
+  expect(tabs).toBeTruthy();
+  expect(tabs!.selectedLabel).toContain('Hockey');
+  expect(tabs!.tabLeft, 'selected tab starts inside the sports bar').toBeGreaterThanOrEqual(tabs!.barLeft - 1);
+  expect(tabs!.tabRight, 'selected tab ends inside the sports bar').toBeLessThanOrEqual(tabs!.barRight + 1);
+
   // Tablet: the dialog is a centered card narrower than the viewport.
   await page.setViewportSize({ width: 820, height: 1100 });
+  await page.goto(RUN);
+  await expect(page.getByRole('heading', { level: 1, name: /Slate/ })).toBeVisible();
   await page.getByRole('button', { name: /Coastal Ravens/ }).click();
   await expect(dialog).toBeVisible();
   const card = await dialog.boundingBox();

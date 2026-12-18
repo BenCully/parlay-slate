@@ -9,14 +9,16 @@ export function onePerEvent(legs: Leg[]): { kept: Leg[]; games: number } {
   const best = new Map<string, Leg>();
   const collided = new Set<string>();
   for (const leg of legs) {
-    const current = best.get(leg.eventId);
+    // Canonical identity: alias spellings and duplicate listings of one game
+    // land on one key, matching ticket dedup and the board's game count.
+    const current = best.get(leg.eventKey);
     if (!current) {
-      best.set(leg.eventId, leg);
+      best.set(leg.eventKey, leg);
       continue;
     }
-    collided.add(leg.eventId);
+    collided.add(leg.eventKey);
     const legWins = leg.implied > current.implied || (leg.implied === current.implied && leg.home && !current.home);
-    if (legWins) best.set(leg.eventId, leg);
+    if (legWins) best.set(leg.eventKey, leg);
   }
   const ids = new Set([...best.values()].map((leg) => leg.id));
   return { kept: legs.filter((leg) => ids.has(leg.id)), games: collided.size };

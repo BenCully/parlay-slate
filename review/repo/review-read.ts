@@ -1,6 +1,6 @@
+import { labelForSport } from '../analytics/sports.js';
 import type { ReviewDb, SqlValue } from '../db.js';
 import type { GradeName } from '../grade.js';
-import { labelForSport } from '../analytics/sports.js';
 import { stampIso } from '../time.js';
 
 const RUN_ID = /^(?:run_[0-9a-f]{32}|file_[0-9a-f]{24})$/;
@@ -37,13 +37,15 @@ export function listReviewRuns(db: ReviewDb, query: RunListQuery) {
             r.prompt_versions, r.gates_json, r.risk_level, r.policy_version, r.leg_count, r.parlay_count,
             COALESCE(s.wins, 0) AS wins, COALESCE(s.losses, 0) AS losses, COALESCE(s.pushes, 0) AS pushes,
             COALESCE(s.voids, 0) AS voids, COALESCE(s.pending, 0) AS pending, COALESCE(s.net_units, 0) AS net_units,
+            COALESCE(s.flip_wins, 0) AS flip_wins, COALESCE(s.flip_losses, 0) AS flip_losses,
+            COALESCE(s.flip_pending, 0) AS flip_pending, COALESCE(s.flip_net_units, 0) AS flip_net_units,
             COALESCE(s.shadow_wins, 0) AS shadow_wins, COALESCE(s.shadow_losses, 0) AS shadow_losses,
             COALESCE(s.parlay_wins, 0) AS parlay_wins, COALESCE(s.parlay_losses, 0) AS parlay_losses,
             (SELECT COUNT(DISTINCT t.tag) FROM diagnostic_tag_legs t WHERE t.run_id = r.run_id) AS tag_count,
             (SELECT COUNT(DISTINCT t.tag) FROM diagnostic_tag_legs t WHERE t.run_id = r.run_id AND t.severity = 'critical') AS critical_tags,
             (SELECT COUNT(*) FROM predicted_legs l
               LEFT JOIN leg_outcomes o ON o.leg_id = l.leg_id
-              WHERE l.run_id = r.run_id AND l.gradeable = 1 AND l.removed_at IS NULL
+              WHERE l.run_id = r.run_id AND l.action = 'take' AND l.gradeable = 1 AND l.removed_at IS NULL
                 AND (o.result IS NULL OR o.result = 'pending') AND l.espn_event_id IS NULL) AS unmatched,
             (SELECT group_concat(DISTINCT l.sport) FROM predicted_legs l WHERE l.run_id = r.run_id AND l.removed_at IS NULL) AS sports
      FROM runs r
@@ -79,14 +81,13 @@ export function loadLegs(db: ReviewDb, runId: string) {
     `SELECT l.leg_id, l.decision_id, l.sport, l.league, l.market, l.market_key, l.selection, l.team, l.opponent,
             l.player, l.line, l.book, l.american_price, l.implied_prob, l.fair_prob, l.verdict, l.confidence,
             l.action, l.slip, l.rationale, l.eligibility, l.warning, l.relevance, l.kickoff, l.gradeable,
-            l.alternatives_json, l.quote_at, l.drop_reason, l.espn_event_id, l.odds_key,
+            l.alternatives_json, l.quote_at, l.drop_reason, l.espn_event_id, l.odds_key, l.derived_from,
             o.result, o.actual_value, o.actual_text, o.source, o.auto_result, o.override_note, o.updated_at,
             (SELECT group_concat(DISTINCT t.tag) FROM diagnostic_tag_legs t WHERE t.leg_id = l.leg_id) AS tags
      FROM predicted_legs l
      LEFT JOIN leg_outcomes o ON o.leg_id = l.leg_id
      WHERE l.run_id = ? AND l.removed_at IS NULL
-     ORDER BY l.kickoff, l.leg_id
-     LIMIT 500`,
+     ORDER BY l.kickoff, l.leg_id`,
     [runId],
   );
 }
@@ -211,6 +212,7 @@ export function whatIfLegs(db: ReviewDb, from: string | null, to: string | null)
     action: string;
     american_price: number | null;
     fair_prob: number | null;
+    fair_method: string | null;
     implied_prob: number | null;
     model_prob: number | null;
     sport: string;
@@ -220,8 +222,9 @@ export function whatIfLegs(db: ReviewDb, from: string | null, to: string | null)
     hold_pct: number | null;
     kickoff: string;
   }>(
-    `SELECT l.leg_id, COALESCE(o.result, 'pending') AS result, l.action, l.american_price, l.fair_prob, l.implied_prob,
-            l.model_prob, l.sport, l.league, l.market, l.confidence, l.hold_pct, l.kickoff
+    `SELECT l.leg_id, COALESCE(o.result, 'pending') AS result, l.action, l.american_price, l.fair_prob,
+            l.fair_method, l.implied_prob, l.model_prob, l.sport, l.league, l.market, l.confidence, l.hold_pct,
+            l.kickoff
      FROM predicted_legs l
      LEFT JOIN leg_outcomes o ON o.leg_id = l.leg_id
      WHERE l.gradeable = 1 AND l.removed_at IS NULL AND l.action IN ('take','lean','pass','dropped')

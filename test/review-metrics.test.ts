@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { resolveDataPaths } from '../core/paths.js';
 import { closeReviewHandle, openReviewDb } from '../review/db.js';
-import { breakdown, calibration, logLoss, scoreLegs, wilsonInterval, type MetricLeg } from '../review/metrics.js';
+import { breakdown, calibration, logLoss, type MetricLeg, scoreLegs, wilsonInterval } from '../review/metrics.js';
 import { migrate } from '../review/migrations.js';
 
 test('Brier, log loss, ECE, and the Wilson interval match a 10-leg hand calculation', () => {
@@ -83,6 +83,22 @@ test('push and void stay out of the rate, and mixed prices keep their own profit
   assert.equal(score.staked, 2);
   assert.ok(Math.abs(score.netUnits - 0.5) < 1e-12);
   assert.ok(score.roi != null && Math.abs(score.roi - 0.25) < 1e-12);
+});
+
+test('a raw-onesided fair probability is treated as vig-included in scoreLegs', () => {
+  const legs: MetricLeg[] = [
+    {
+      result: 'win',
+      action: 'take',
+      american: -150,
+      fairProb: 0.6,
+      fairMethod: 'raw-onesided',
+      impliedProb: 0.6,
+      modelProb: 0.6,
+    },
+  ];
+  const score = scoreLegs(legs);
+  assert.equal(score.expectedBasis, 'vig-included');
 });
 
 test('breakdown rejects a dimension that is not on the list', () => {

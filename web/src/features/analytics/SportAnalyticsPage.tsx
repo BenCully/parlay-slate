@@ -39,7 +39,7 @@ const CI_FOOTNOTE =
 
 /** One hit cell pattern (ANLY-09): pct + labelled Wilson CI + low-sample chip; `—` when n = 0. */
 function HitCell({ row }: { row: { hit: number | null; ci: [number, number] | null; n: number; lowSample: boolean } }) {
-  if (row.n === 0) return <>\u2014</>;
+  if (row.n === 0) return <>—</>;
   const ci = wilsonCiText(row.ci);
   return (
     <>
@@ -374,7 +374,7 @@ export function SportAnalyticsPage() {
             <LineChart points={trendPoints} accent={accent} />
             <figcaption>
               {trendPoints.at(-1)
-                ? `Last window ${pct(trendPoints.at(-1)?.rollingHit ?? null)}`
+                ? `Last window ${pct(trendPoints.at(-1)?.rollingHit ?? null)}.`
                 : 'No graded picks yet.'}{' '}
               Each point is the hit ratio of the most recent 20 graded picks.
               {trendPoints.some((point) => point.warming)
@@ -688,7 +688,7 @@ export function SportAnalyticsPage() {
         <ul>
           {data.topTags.map((tag) => (
             <li key={tag.tag}>
-              {tag.label} · {tag.severity} · {tag.legs} legs
+              {tag.label} · {tag.severity} · {tag.legs} {tag.legs === 1 ? 'leg' : 'legs'}
               <Link className={styles.pageLink} to={`/review?view=runs&sport=${sportId}&tag=${tag.tag}`}>
                 {' '}
                 Review these runs

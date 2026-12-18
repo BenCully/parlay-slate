@@ -47,6 +47,40 @@ test('grade a run, write a lesson, and keep the phone layout', async ({ page }) 
   }
 });
 
+test('the review leg table fits desktop widths and shows the Actions column', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/review');
+  await page
+    .locator('article')
+    .filter({ hasText: /Partial|Graded/ })
+    .getByRole('link', { name: 'Open review' })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/review\/runs\/run_/);
+  await expect(page.getByRole('button', { name: 'Fetch outcomes' })).toBeVisible();
+  const metrics = await page.evaluate(() => {
+    const table = document.querySelector('table');
+    const wrap = table?.parentElement;
+    const actionsCell = table?.querySelector('tbody td[data-label="Actions"]');
+    if (!table || !wrap || !actionsCell) return null;
+    const wrapRect = wrap.getBoundingClientRect();
+    const cellRect = actionsCell.getBoundingClientRect();
+    return {
+      wrapClient: wrap.clientWidth,
+      wrapScroll: wrap.scrollWidth,
+      wrapLeft: wrapRect.left,
+      wrapRight: wrapRect.right,
+      cellLeft: cellRect.left,
+      cellRight: cellRect.right,
+    };
+  });
+  expect(metrics).toBeTruthy();
+  expect(metrics!.wrapScroll, 'no horizontal clipping').toBeLessThanOrEqual(metrics!.wrapClient + 1);
+  expect(metrics!.cellLeft, 'Actions column starts inside the wrapper').toBeGreaterThanOrEqual(metrics!.wrapLeft - 1);
+  expect(metrics!.cellRight, 'Actions column ends inside the wrapper').toBeLessThanOrEqual(metrics!.wrapRight + 1);
+  await expect(page.getByRole('button', { name: 'Set result' }).first()).toBeVisible();
+});
+
 test('the override dialog is keyboard only', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/review');

@@ -4,11 +4,11 @@ import { Value } from '@sinclair/typebox/value';
 import { resolveDataPaths } from '../core/paths.js';
 import { closeReviewHandle, openReviewDb } from '../review/db.js';
 import { migrate } from '../review/migrations.js';
-import { upsertRun } from '../review/repo/runs.js';
 import { buildPacket, type PacketLeg } from '../review/postmortem/packet.js';
 import { acceptCritique, fakeCritique, storeCritique, templateCritique } from '../review/postmortem/providers.js';
-import { PostmortemCritiqueSchema } from '../shared/review-contracts.js';
+import { upsertRun } from '../review/repo/runs.js';
 import { stampIso } from '../review/time.js';
+import { PostmortemCritiqueSchema } from '../shared/review-contracts.js';
 
 const leg: PacketLeg = {
   legId: 'leg_aaaaaaaaaaaaaaaaaaaaaaaa',
@@ -33,6 +33,27 @@ test('the template critique is schema-valid and deterministic, and the packet is
   const second = templateCritique(packet);
   assert.deepEqual(first, second);
   assert.equal(Value.Check(PostmortemCritiqueSchema, first), true);
+});
+
+test('the template critique singularizes one diagnostic pattern', () => {
+  const packet = buildPacket({
+    tags: [
+      {
+        tag: 'clean_run',
+        severity: 'info',
+        scope: 'run',
+        legIds: [leg.legId],
+        parlayIds: [],
+        metric: { name: 'n', value: 1, threshold: 1 },
+        evidence: 'ok',
+        suggestion: 'ok',
+      },
+    ],
+    legs: [leg],
+  });
+  const critique = templateCritique(packet);
+  assert.equal(critique.summary, '1 pattern flagged in this run.');
+  assert.equal(critique.summary.includes('pattern(s)'), false);
 });
 
 test('an unknown leg id is stripped and invalid JSON is stored without throwing', () => {

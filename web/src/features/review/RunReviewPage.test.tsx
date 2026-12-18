@@ -16,6 +16,7 @@ const matchCandidates = vi.hoisted(() => vi.fn());
 const matchLeg = vi.hoisted(() => vi.fn());
 const saveLegOutcome = vi.hoisted(() => vi.fn());
 const resetLegOutcome = vi.hoisted(() => vi.fn());
+const fetchReviewOutcomes = vi.hoisted(() => vi.fn());
 
 vi.mock('../../app/api', async () => {
   const actual = await vi.importActual<typeof import('../../app/api')>('../../app/api');
@@ -29,6 +30,7 @@ vi.mock('../../app/api', async () => {
     matchLeg,
     saveLegOutcome,
     resetLegOutcome,
+    fetchReviewOutcomes,
   };
 });
 
@@ -237,6 +239,7 @@ afterEach(() => {
   matchLeg.mockReset();
   saveLegOutcome.mockReset();
   resetLegOutcome.mockReset();
+  fetchReviewOutcomes.mockReset();
 });
 
 function mockDialog() {
@@ -360,6 +363,96 @@ describe('Leg and parlay detail', () => {
     expect(screen.getByText(/Near miss/)).toBeTruthy();
     expect(screen.getByText('Legs: 1 won · 1 lost · 0 pushed · 0 void')).toBeTruthy();
     expect(screen.getByText('Busting leg: Coastal Ravens')).toBeTruthy();
+  });
+});
+
+describe('Derived spread flips', () => {
+  it('shows derived flips separately from taken bets and marks the leg', async () => {
+    const id = 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    const base = richRun(id, '');
+    const data = {
+      ...base,
+      run: {
+        ...base.run,
+        wins: 0,
+        losses: 0,
+        netUnits: 0,
+        flipWins: 1,
+        flipLosses: 0,
+        flipPending: 0,
+        flipNetUnits: 0.909,
+      },
+      legs: [
+        leg({
+          legId: 'leg_dddddddddddddddddddddddddd',
+          team: 'FlipAway',
+          selection: 'FlipAway +6.5',
+          market: 'spread',
+          line: 6.5,
+          result: 'win',
+          autoResult: 'win',
+          derivedFrom: 'spread-flip',
+          espnEventId: '401000009',
+        }),
+      ],
+      parlays: [],
+    };
+    reviewRun.mockResolvedValue(data);
+    renderAt(`/review/runs/${id}`);
+    expect(await screen.findByText('Flip (derived)')).toBeTruthy();
+    expect(screen.getByText('1W–0L')).toBeTruthy();
+    expect(screen.getByText(/\+0\.9 units/)).toBeTruthy();
+    expect(screen.getByText('Derived flip')).toBeTruthy();
+  });
+});
+
+describe('Pending and outcome fetching', () => {
+  it('counts only taken pending legs as needing a match, not shadow pending', async () => {
+    const id = 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    const data = richRun(id, '');
+    data.legs.push(
+      leg({
+        legId: 'leg_cccccccccccccccccccccccc',
+        team: 'Shadow FC',
+        selection: 'Shadow FC',
+        action: 'lean',
+        result: 'pending',
+        autoResult: null,
+        actualValue: null,
+        espnEventId: null,
+        tags: [],
+      }),
+    );
+    reviewRun.mockResolvedValue(data);
+    renderAt(`/review/runs/${id}`);
+    expect(await screen.findByText('1 need a match')).toBeTruthy();
+    expect(screen.queryByText('2 need a match')).toBeNull();
+    const pendingLabel = screen.getByText('Pending', { selector: '[class*="kpiLabel"]' });
+    expect(pendingLabel.nextElementSibling?.textContent).toBe('1');
+  });
+
+  it('surfaces a 429 fetch error in an alert and clears the stale success status', async () => {
+    const user = userEvent.setup();
+    const id = 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    reviewRun.mockResolvedValue(richRun(id, ''));
+    fetchReviewOutcomes.mockResolvedValueOnce({
+      checked: 2,
+      settled: 1,
+      stillPending: 1,
+      unmatched: 0,
+      errors: [],
+    });
+    renderAt(`/review/runs/${id}`);
+    const fetchButton = await screen.findByRole('button', { name: 'Fetch outcomes' });
+    await user.click(fetchButton);
+    expect(await screen.findByText(/Settled 1 legs/)).toBeTruthy();
+    fetchReviewOutcomes.mockRejectedValueOnce(
+      new ApiError(429, 'RATE_LIMITED', 'Wait a minute before fetching this run again.', null),
+    );
+    await waitFor(() => expect((fetchButton as HTMLButtonElement).disabled).toBe(false));
+    await user.click(fetchButton);
+    expect((await screen.findByRole('alert')).textContent).toBe('Wait a minute before fetching this run again.');
+    expect(screen.queryByText(/Settled 1 legs/)).toBeNull();
   });
 });
 

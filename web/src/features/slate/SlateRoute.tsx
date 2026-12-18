@@ -173,7 +173,12 @@ export function SlateRoute({
   // A finished status stays on the empty state. Cancel invalidates the summary,
   // and that refetch must not put "Analysis is running" back on the screen.
   const working = !query.data && !hardSlateError && !terminal && (summary.isFetching || LIVE.has(runStatus));
-  const events = useRunEvents(runId, (slateLive || LIVE.has(runStatus) || pendingBoard) && RUN_ID.test(runId));
+  // A terminal no-board run has no progress stream to follow: reopening it when
+  // the slate query settles would toggle live on and off in a reconnect loop.
+  const events = useRunEvents(
+    runId,
+    (slateLive || LIVE.has(runStatus) || (pendingBoard && !terminal)) && RUN_ID.test(runId),
+  );
   const cancel = useMutation({
     mutationFn: () => cancelRun(runId),
     onSuccess: () => {
@@ -303,11 +308,6 @@ export function SlateRoute({
         kind="empty"
         title="This run finished without a board."
         heading="h1"
-        action={
-          <Button variant="ghost" onClick={() => void query.refetch()}>
-            Try again
-          </Button>
-        }
         secondaryAction={<ButtonLink to="/runs/new">New run</ButtonLink>}
       >
         <p>{note}</p>

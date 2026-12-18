@@ -110,6 +110,14 @@ export function WhatIfExplorer() {
     return body;
   }
 
+  const fieldError =
+    ruleType === 'min-confidence' &&
+    (minConfidence.trim() === '' ||
+      !Number.isFinite(Number(minConfidence)) ||
+      Number(minConfidence) < 0 ||
+      Number(minConfidence) > 1)
+      ? 'Minimum confidence must be 0–1.'
+      : null;
   const run = useMutation({ mutationFn: () => reviewWhatIf(buildBody()) });
   const result = run.data;
 
@@ -258,7 +266,12 @@ export function WhatIfExplorer() {
           />
         </label>
       </div>
-      <Button disabled={run.isPending} onClick={() => run.mutate()}>
+      {fieldError ? (
+        <p role="alert" className={styles.error}>
+          {fieldError}
+        </p>
+      ) : null}
+      <Button disabled={run.isPending || fieldError != null} onClick={() => run.mutate()}>
         Run what-if
       </Button>
       {run.isError ? (

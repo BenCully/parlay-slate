@@ -109,6 +109,7 @@ export function SlateView({
     onAction('');
     onMarket?.('');
     onPropMarket?.('');
+    onSort?.('kickoff');
   };
   const firstSportLabel = slate.sports[0]?.label;
   const filterActive = query.trim() !== '' || action !== '' || marketFacet !== '' || propMarketFacet !== '';
@@ -269,7 +270,14 @@ export function SlateView({
   const contextItems = [
     { id: 'model', text: slate.modelLabel ? `Model ${slate.modelLabel}` : 'Model not recorded' },
     { id: 'source', text: slate.oddsSourceLabel ?? 'Source not recorded' },
-    { id: 'day', text: slate.oddsDay ? `${slate.oddsDay} Eastern` : 'Odds day not recorded' },
+    {
+      id: 'day',
+      text: slate.oddsDay
+        ? slate.oddsDayFromSavedAt
+          ? `Saved day ${slate.oddsDay} Eastern (odds capture not recorded)`
+          : `${slate.oddsDay} Eastern`
+        : 'Odds day not recorded',
+    },
     { id: 'captured', text: `Odds captured: ${sourceBoard?.quoteAge ?? 'not recorded'}` },
     { id: 'status', text: slate.status },
   ];
@@ -513,19 +521,22 @@ export function SlateView({
           </StateView>
         ) : null}
         {selectedSport && view === 'tickets' ? (
-          <TicketPanel
-            tickets={matchedTickets}
-            league={selectedLeague?.label ?? ''}
-            sport={sport}
-            onLegOpen={(decisionId, trigger) => {
-              triggerRef.current = trigger;
-              setSelectedId(decisionId);
-            }}
-            onShowTakes={() => {
-              onView('games');
-              onAction('take');
-            }}
-          />
+          <>
+            {action ? <p className={styles.filteredText}>Action filter does not apply to tickets.</p> : null}
+            <TicketPanel
+              tickets={matchedTickets}
+              league={selectedLeague?.label ?? ''}
+              sport={sport}
+              onLegOpen={(decisionId, trigger) => {
+                triggerRef.current = trigger;
+                setSelectedId(decisionId);
+              }}
+              onShowTakes={() => {
+                onView('games');
+                onAction('take');
+              }}
+            />
+          </>
         ) : null}
         {selectedSport && view !== 'tickets' ? (
           <>
@@ -752,7 +763,9 @@ function CountStrip({
         </li>
       </ul>
       {slate.counts.legacy ? <p className={styles.unknown}>Run-wide counts: Not recorded</p> : null}
-      {action ? <p className={styles.filteredText}>Filtered: {actionLabels[action] ?? action}</p> : null}
+      {action && !ticketsActive ? (
+        <p className={styles.filteredText}>Filtered: {actionLabels[action] ?? action}</p>
+      ) : null}
     </>
   );
 }

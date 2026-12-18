@@ -6,6 +6,17 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-18T01:43:32-06:00
+
+Bug hunt follow-up fixed 38 of 39 findings from `plan files/wip/bug-hunt-2026-12-17.md`; DEC-03 stays open pending approval of the Review DB settlement policy vs grading CLI R25, with no schema/result-enum change made.
+
+- **UI**: analytics zero-sample cells render an em dash instead of literal `\u2014`; Review run table fits desktop widths so Actions stays visible; a deep-linked sport tab scrolls horizontally into the mobile tab bar without moving the page; single-point chart end label no longer overlaps the tick and figcaption sentences are separated; singular grammar for weeks, legs, patterns, ticket size, and single-period headline copy; league-aware Tickets empty copy. Analytics inverted ranges keep the filter bar and show an alert; pending/unmatched counts use take-only semantics; Fetch outcomes 429 clears stale success status; Playbook view survives Analytics; source URL sync uses the effective source; blank risk stays invalid; what-if validation is field-specific client and server-side; Review inverted filters alert and return 400; Reset filters clears sort; Tickets action filter is not applied; Review loads all legs up to 5000.
+- **Workflow/data**: terminal no-board runs stop the EventSource reconnect loop and remove dead Try again; Parlay Intelligence clears stale saved analysis and recomputes headline/same-game groups from current priced legs; priced-leg title and line validation reject invalid text and moneyline lines.
+- **Math/review/events**: demo fixture ticket math derives combined `+178`, market `0.36`, decimal `2.777…` from its legs; Harbor FC `-150` clears the favorite floor and has a decision row; EPL prop shares the game kickoff. Analytics sparklines exclude derived flips, CSV export includes derived rows, raw-onesided is labeled vig-included, and saved-day odds copy notes capture not recorded. Structured web DTO/rows/counts/Compare carry derived flips; Review scorecard separates derived flips into flip columns (migration 6 rebuilds `leg_outcomes`, preserving check metadata and allowing `kickoff-exact`). `eventKeyOf` includes kickoff time, alias favorite dedupe uses canonical `eventKey`, and Review outcome matching uses exact-kickoff fallback matching grading CLI.
+- **Behavior changes**: Review DB userVersion is 6; derived flips appear in structured DTO rows/counts/Compare and are separated in Review scorecards; event keys include commence time; duplicate alias listings collapse to one favorite row; Review outcome matching can settle kickoff-exact doubleheaders.
+- **Risk-50 parity**: `shared/risk.ts` is untouched and risk-50 output is unchanged; golden-board and risk-parity suites are green.
+- **Verification**: offline only, no paid call. `npm run check:full` exits 0 — 454 unit, 26 API, 341 web, 17 Playwright e2e; lint clean; gzip budgets main 138357, analytics 9995, review 11990, compare 4590; knip clean.
+
 ## 2026-12-16T01:31:32-06:00
 
 Biome lint is clean: all 227 warnings fixed (395 files checked, 0

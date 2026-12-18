@@ -61,7 +61,7 @@ export function TicketPanel({
   if (!selected) {
     return (
       <div className={styles.layout}>
-        <StateView kind="empty" title="No tickets in this slate" heading="p">
+        <StateView kind="empty" title={league ? `No tickets in ${league}` : 'No tickets in this slate'} heading="p">
           <p>
             A ticket is a moneyline parlay sized by the run's ticket gates, one leg per game. An empty list is a normal
             result.

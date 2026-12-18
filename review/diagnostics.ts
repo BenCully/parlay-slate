@@ -532,10 +532,11 @@ export function regenerateLayerA(db: ReviewDb, runId: string) {
         actualValue: number | null;
         alternativesJson: string | null;
         modelProb: number | null;
+        fairMethod: string | null;
       }
     >(
       `SELECT l.leg_id AS legId, l.action, COALESCE(o.result, 'pending') AS result, l.confidence, l.implied_prob AS implied,
-            l.fair_prob AS fairProb, l.hold_pct AS holdPct, l.quote_state AS quoteState, l.quote_at AS quoteAt,
+            l.fair_prob AS fairProb, l.fair_method AS fairMethod, l.hold_pct AS holdPct, l.quote_state AS quoteState, l.quote_at AS quoteAt,
             l.kickoff, l.rationale, l.eligibility, l.warning, l.sport, l.league, l.market, l.line, l.drop_reason AS dropReason,
             l.book, l.american_price AS american, l.market_key AS marketKey, l.model_prob AS modelProb,
             l.favorite_min AS favoriteMin,
@@ -586,6 +587,7 @@ export function regenerateLayerA(db: ReviewDb, runId: string) {
     action: leg.action,
     american: leg.american ?? null,
     fairProb: leg.fairProb ?? null,
+    fairMethod: leg.fairMethod ?? null,
     impliedProb: leg.implied ?? null,
     modelProb: leg.modelProb ?? null,
   }));

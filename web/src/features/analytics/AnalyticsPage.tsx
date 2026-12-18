@@ -31,7 +31,7 @@ const CI_FOOTNOTE =
 
 /** One hit cell pattern (ANLY-09): pct + labelled Wilson CI + low-sample chip; `—` when n = 0. */
 function HitCell({ row }: { row: { hit: number | null; ci: [number, number] | null; n: number; lowSample: boolean } }) {
-  if (row.n === 0) return <>\u2014</>;
+  if (row.n === 0) return <>—</>;
   const ci = wilsonCiText(row.ci);
   return (
     <>
@@ -222,6 +222,41 @@ export function AnalyticsPage() {
       />
     );
   }
+  if (overview.error instanceof ApiError && overview.error.status === 400) {
+    // A field-specific validation error keeps the filter bar so the dates can
+    // be corrected; retrying the same invalid request would repeat the 400.
+    const filterModels = filters.data?.models?.length ? filters.data.models : ['jev', 'tail-jev'];
+    const filterPrompts = filters.data?.promptVersions ?? [];
+    const model = params.get('model') ?? '';
+    const promptVersion = params.get('promptVersion') ?? '';
+    return (
+      <section className={styles.page}>
+        <ResultsSwitch />
+        <h1 className={shell.pageTitle}>Analytics</h1>
+        <AnalyticsFilterBar
+          from={params.get('from') ?? ''}
+          to={params.get('to') ?? ''}
+          minDay={filters.data?.minDay ?? null}
+          maxDay={filters.data?.maxDay ?? null}
+          modelOptions={model && !filterModels.includes(model) ? [...filterModels, model] : filterModels}
+          currentModel={model}
+          promptOptions={
+            promptVersion && !filterPrompts.includes(promptVersion) ? [promptVersion, ...filterPrompts] : filterPrompts
+          }
+          currentPrompt={promptVersion}
+          scope={params.get('scope') ?? 'picks'}
+          risk={params.get('risk') ?? ''}
+          mergePreRisk={params.get('mergePreRisk') === '1'}
+          exportHref={analyticsExportUrl(search)}
+          onUpdate={update}
+        />
+        <StateView kind="error" title="Those filters are not valid.">
+          <p>{overview.error.message}</p>
+          <p>Correct the dates above; the page reloads after the filter changes.</p>
+        </StateView>
+      </section>
+    );
+  }
   if (!overview.data)
     return (
       <StateView
@@ -302,7 +337,7 @@ export function AnalyticsPage() {
       />
       {filters.data ? (
         <p className={styles.help}>
-          Graded {filters.data.graded} · Pending {filters.data.pending} (all time)
+          Catalog totals (all actions, all time): Graded {filters.data.graded} · Pending {filters.data.pending}
         </p>
       ) : null}
       <p className={styles.live}>{totalsSentence}</p>
