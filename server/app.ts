@@ -288,7 +288,7 @@ export async function createApp(options: AppOptions = {}) {
     : parseAccountEmails(options.accountEmail ?? cognitoFields(envSnapshot()).PARLAY_ACCOUNT_EMAIL);
   if (cognito && !accountEmails.length) throw new Error('Refusing to start. Missing PARLAY_ACCOUNT_EMAIL.');
   const registrationMode: RegistrationMode =
-    options.registrationMode ?? parseRegistrationMode(process.env.PARLAY_REGISTRATION_MODE);
+    options.registrationMode ?? parseRegistrationMode(envValue('PARLAY_REGISTRATION_MODE'));
   let users: UserStore | null = null;
   let ownsUsers = false;
   let cognitoClient: CognitoAuthClient | null = null;
@@ -297,7 +297,7 @@ export async function createApp(options: AppOptions = {}) {
       users =
         options.users ??
         createSqliteUserStore(
-          options.usersDbFile ?? (process.env.PARLAY_USERS_DB?.trim() || join(paths.root, 'users.sqlite')),
+          options.usersDbFile ?? (envValue('PARLAY_USERS_DB')?.trim() || join(paths.root, 'users.sqlite')),
         );
       ownsUsers = !options.users;
     } catch {

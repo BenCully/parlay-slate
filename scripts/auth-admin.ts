@@ -22,6 +22,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { envValue } from '../core/env.js';
 import { createSqliteUserStore } from '../server/users/sqlite-store.js';
 import type { AppUser, UserStatus } from '../server/users/store.js';
 import { scrubError } from './scrub.js';
@@ -69,7 +70,13 @@ function parseArgs(args: string[]): Parsed {
     }
     return { command: 'list', status };
   }
-  if (command === 'show' || command === 'activate' || command === 'disable' || command === 'promote' || command === 'demote') {
+  if (
+    command === 'show' ||
+    command === 'activate' ||
+    command === 'disable' ||
+    command === 'promote' ||
+    command === 'demote'
+  ) {
     const email = rest[0]?.trim().toLowerCase();
     if (rest.length !== 1 || !email || email.startsWith('--')) {
       throw new Error(`${command} needs exactly one <email> argument.\n${USAGE}`);
@@ -80,10 +87,10 @@ function parseArgs(args: string[]): Parsed {
 }
 
 function dbPath(): string {
-  const configured = process.env.PARLAY_USERS_DB?.trim();
+  const configured = envValue('PARLAY_USERS_DB')?.trim();
   if (configured) return configured;
   const repoRoot = fileURLToPath(new URL('../', import.meta.url));
-  const root = process.env.PARLAY_DATA_ROOT?.trim() || repoRoot;
+  const root = envValue('PARLAY_DATA_ROOT')?.trim() || repoRoot;
   return join(root, 'users.sqlite');
 }
 

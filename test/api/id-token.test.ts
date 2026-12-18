@@ -84,10 +84,7 @@ test('a null expected nonce skips the nonce check but keeps the other checks', a
 test('email_verified and sub shape the returned claims', async () => {
   const keys = async () => [jwk];
   const expected = { clientId: 'client', nonce: 'nonce-1', domain };
-  assert.equal(
-    (await verifyCognitoIdToken(token({ ...claims, email_verified: 'true' }), expected, keys))?.emailVerified,
-    true,
-  );
+  assert.equal(await verifyCognitoIdToken(token({ ...claims, email_verified: 'true' }), expected, keys), null);
   assert.equal(await verifyCognitoIdToken(token({ ...claims, email_verified: false }), expected, keys), null);
   assert.equal(await verifyCognitoIdToken(token({ ...claims, email_verified: 'false' }), expected, keys), null);
   assert.equal(await verifyCognitoIdToken(token({ ...claims, email_verified: undefined }), expected, keys), null);

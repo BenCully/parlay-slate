@@ -90,7 +90,7 @@ export async function verifyCognitoIdToken(
   if (expected.nonce !== null && claims.nonce !== expected.nonce) return null;
   if (typeof claims.email !== 'string' || !claims.email.includes('@')) return null;
   if (typeof claims.sub !== 'string' || claims.sub.length === 0) return null;
-  if (claims.email_verified !== true && claims.email_verified !== 'true') return null;
+  if (claims.email_verified !== true) return null;
   let keys: CognitoJwk[];
   try {
     keys = await loadKeys(claims.iss);
@@ -111,7 +111,7 @@ export async function verifyCognitoIdToken(
       ? {
           email: claims.email,
           sub: claims.sub,
-          emailVerified: claims.email_verified === true || claims.email_verified === 'true',
+          emailVerified: claims.email_verified === true,
         }
       : null;
   } catch {
