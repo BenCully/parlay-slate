@@ -450,8 +450,9 @@ describe('slate filters', () => {
   });
 
   // 480 rendered rows plus userEvent typing exceed the 5s default on slower
-  // CI runners; the memoization in SlateView/DecisionList keeps this bounded.
-  it('filters a large board without asking for a new run', { timeout: 20_000 }, async () => {
+  // CI runners (a loaded runner once took 21.7s); the memoization in
+  // SlateView/DecisionList keeps this bounded. 30s leaves headroom for load.
+  it('filters a large board without asking for a new run', { timeout: 30_000 }, async () => {
     const user = userEvent.setup();
     let queries = 0;
     render(

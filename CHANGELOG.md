@@ -21,12 +21,17 @@ golden parity green inside the unit run).
   card's age now sits in a span (an exact mask target), and the freeze masks
   it plus the context bit in all five affected views (runs, slate-games,
   slate-props, slate-tickets, decision-dialog). No user-visible change.
-- Baselines: both sets regenerated (24 shots each). The `-linux` set in the
-  matching Playwright image (`mcr.microsoft.com/playwright:v1.66.0-noble`);
-  the 14 unmasked shots came out byte-identical, only the 10 masked ones
-  changed. Verified clock-independent: with the server's age pinned to a
-  different bucket ("22 days old" vs the baseline's "26 days old") the freeze
-  passes at both widths.
+- Baselines: both sets re-adopted (24 shots each). The `-darwin` set was
+  regenerated locally; the `-linux` set comes from a real `ubuntu-latest`
+  runner via the new **Visual baselines** workflow — the runner image
+  (Ubuntu 26.04) resolves generic font families differently from the
+  Playwright noble image, and the `-linux` baselines adopted in
+  `mcr.microsoft.com/playwright:v1.66.0-noble` failed the runs shots in CI:
+  the run-id line is monospace and the runner's fallback renders it ~20%
+  wider per character than the image's WenQuanYi Zen Hei Mono. Verified
+  clock-independent: with the server's age pinned to a different bucket
+  ("22 days old" vs the baseline's "26 days old") the freeze passes at both
+  widths.
 - A11y matrix: the decision-row exemption is no longer a blanket skip — a
   flagged node is forgiven only when an in-page audit confirms the row's
   accessible name covers every visible text chunk except the two documented
@@ -43,6 +48,11 @@ golden parity green inside the unit run).
 - CI: the e2e job now uploads `test-results/` as an artifact on failure
   (`actions: write` for that job only) — a freeze diff was undiagnosable
   from the log alone, and the runner keeps nothing after the job ends.
+- CI: the new `Visual baselines` workflow (`workflow_dispatch`) regenerates
+  the `-linux` freeze set on a real `ubuntu-latest` runner and uploads it as
+  an artifact; `docs/web-app.md` points there instead of the Playwright
+  noble image. The `format.test.tsx` large-board test timeout went 20s ->
+  30s (a loaded CI runner took 21.7s).
 
 Verification (all offline, fake engine): `npm run check` green — 439 unit +
 26 API tests pass, lint clean over 397 files; `npm run test:web` 324 pass
