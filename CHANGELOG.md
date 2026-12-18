@@ -40,6 +40,9 @@ golden parity green inside the unit run).
   same shape as the action chips. Unit assertions updated to the real names.
 - WCAG spelled correctly in five comments; the plan status line reads landed
   with §7 Q1 as the sole open question.
+- CI: the e2e job now uploads `test-results/` as an artifact on failure
+  (`actions: write` for that job only) — a freeze diff was undiagnosable
+  from the log alone, and the runner keeps nothing after the job ends.
 
 Verification (all offline, fake engine): `npm run check` green — 439 unit +
 26 API tests pass, lint clean over 397 files; `npm run test:web` 324 pass
