@@ -5,12 +5,7 @@
 # the artifact, and commit the *-linux.png files it contains.
 name: Visual baselines
 
-on:
-  workflow_dispatch:
-  # TEMPORARY (PR #45): dispatch only resolves workflow files on the default
-  # branch, so the PR itself triggers this run to regenerate the -linux set
-  # before merge. The trigger comes out in the baseline commit.
-  pull_request:
+on: workflow_dispatch
 
 permissions:
   contents: read
