@@ -184,9 +184,13 @@ export function AnalyticsFilterBar({
               onPressedChange={(pressed) => {
                 if (!pressed) clearChip(chip.key);
               }}
-              label={`Clear ${chip.label} filter`}
             >
+              {/* Same name shape as the action filter chips: the visible text
+                  is the name, and the sr span carries the plain-language
+                  meaning, so the name can never drift from it (WCAG 2.5.3,
+                  axe label-content-name-mismatch). */}
               {chip.label}: {chip.value} {'\u00d7'}
+              <span className="sr">{` — Clear ${chip.label} filter`}</span>
             </Chip>
           ))}
           <Button

@@ -195,7 +195,11 @@ const DecisionRow = memo(function DecisionRow({
     groupedStructured && !(propsMode && isPlaceholderProp(row)) ? meterSummaryText(row, propsMode) : '';
   const labelledBy = [
     `${row.id}-sel`,
-    groupedStructured ? `${row.id}-mkt` : null,
+    // The kickoff and the market cell are visible in a flat row but had no
+    // part of the name, so the row's visible text was not all in its
+    // accessible name (WCAG 2.5.3). Both join the labelledby list now.
+    groupedStructured ? null : `${row.id}-kick`,
+    `${row.id}-mkt`,
     `${row.id}-price`,
     `${row.id}-act`,
     meterSummary ? `${row.id}-meters` : null,
@@ -270,9 +274,11 @@ const DecisionRow = memo(function DecisionRow({
           ) : null}
         </span>
       ) : (
-        <span className={styles.kick}>{kickoffText(row)}</span>
+        <span className={styles.kick} id={`${row.id}-kick`}>
+          {kickoffText(row)}
+        </span>
       )}
-      <span className={styles.market} id={groupedStructured ? `${row.id}-mkt` : undefined}>
+      <span className={styles.market} id={`${row.id}-mkt`}>
         <MarketCell row={row} query={query} />
       </span>
       <span className={styles.price} id={`${row.id}-price`}>

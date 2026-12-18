@@ -483,8 +483,9 @@ describe('SlateRoute', () => {
     renderRouteAt('');
     expect(await screen.findByText('1 shown')).toBeTruthy();
     // SLATE-03: count chips are the Action filter now (no <select>); the
-    // chip's aria-label carries the plain-language action meaning.
-    const takeChip = screen.getByRole('button', { name: /Take — passed every check/ });
+    // chip's aria-label leads with the visible badge + count and carries the
+    // plain-language action meaning behind it (WCAG 2.5.3).
+    const takeChip = screen.getByRole('button', { name: /— passed every check/ });
     expect(takeChip.getAttribute('aria-pressed')).toBe('false');
     await user.click(takeChip);
     expect(takeChip.getAttribute('aria-pressed')).toBe('true');

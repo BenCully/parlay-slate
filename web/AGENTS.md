@@ -14,17 +14,22 @@ in `ui/AGENTS.md`; architecture in `docs/ARCHITECTURE.md`.
 
 ## Polish plan
 
-- `docs/plans/ui-polish-plan.md` is the active list: room light, the
-  specular rim, the shorter hover.
-- When working the polish plan, update that file in the same turn before
-  moving on: mark the touched row `In progress` (naming what is left) or
-  `Done` (date + what landed). Leave the next open row clear; do not delete
-  an open note. A status edit there gets no changelog entry; a visual
-  change does.
-- Standard: in `docs/plans/ui-polish-plan.md` under "Standard". A row is done when a
-  still shot shows a light a person would notice; if the first pass looks
-  like a faint wash, stay and tune. Watch the live page; do not rush.
-- `docs/plans/ui-improvements-plan.md` is the finished glass pass (history only).
+- `docs/plans/UI-POLISH-PASS-PLAN.md` is the active list (December 2026
+  pass: touch targets, motion and long-list perf, the visual freeze, docs).
+  Update its §6 tracker in the same turn as the work.
+- When working the plan, mark the touched row `In progress` (naming what is
+  left) or `Done` (date + what landed) in the same turn. Leave the next open
+  row clear; do not delete an open note. A status edit gets no changelog
+  entry; a visual change does.
+- Standard: `docs/plans/UI-POLISH-PASS-PLAN.md` §5. A row is done when the
+  probe and the stills show it, not when the CSS exists.
+- `docs/plans/ui-polish-plan.md` (room light, specular rim, shorter hover)
+  and `docs/plans/ui-improvements-plan.md` (the glass pass) are finished —
+  history only.
+- The look is frozen by `web/e2e/visual.spec.ts`: `npm run test:e2e` covers
+  it, `npm run test:e2e:visual` runs it alone, and a deliberate visual change
+  re-baselines with `npm run test:e2e:visual:update`. Baselines carry a
+  platform suffix; see `docs/web-app.md` §Checks.
 
 ## Fixed choices
 

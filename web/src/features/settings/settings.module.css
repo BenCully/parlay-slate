@@ -37,7 +37,15 @@ p.intro { margin: 0 0 var(--space-4); }
 }
 .diagnostics dt { color: var(--muted); font-size: var(--fs-label); font-weight: var(--fw); }
 .diagnostics dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-.monoId { font-family: var(--mono); font-size: var(--fs-label); }
+/* The run-id link carries its own 44px row so it is tappable, not just the
+   text (UI-POLISH-PASS-PLAN T3). */
+.monoId {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-min);
+  font-family: var(--mono);
+  font-size: var(--fs-label);
+}
 .modelList { margin: 0; padding-left: 18px; }
 @media (max-width: 479px) {
   .diagnostics { grid-template-columns: minmax(0, 1fr); gap: 2px 0; }
