@@ -6,6 +6,19 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-18T12:09:00-06:00
+
+Deploy builds the arm64 image on a native `ubuntu-24.04-arm` runner and no
+longer installs QEMU on `ubuntu-latest`. Playwright's Chromium download
+forks Node, and that child died under QEMU with "uncaught target signal 4
+(Illegal instruction)" after the apt libraries were already installed. The
+image push failed on 2026-12-16 and again on 2026-12-18 (PR #45), so the
+server was not restarted. The app container is unchanged. Risk-50 output is
+unchanged (no engine change).
+
+`npm run check` passed: 439 unit tests, 26 API tests, lint clean over 397
+files. The image build runs only in the Deploy workflow.
+
 ## 2026-12-18T00:19:05-06:00
 
 PR #45 review fixes: the visual freeze no longer depends on the wall clock,

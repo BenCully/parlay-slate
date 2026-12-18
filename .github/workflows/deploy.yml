@@ -10,7 +10,14 @@ permissions:
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    # The server is a t4g (linux/arm64). Building that image on
+    # ubuntu-latest runs every RUN step under QEMU. Playwright's
+    # Chromium download forks Node, and that child dies with
+    # "qemu: uncaught target signal 4 (Illegal instruction)" after the
+    # apt dependencies have already installed. The same step failed the
+    # 2026-12-16 and 2026-12-18 deploys. A native Arm runner does not
+    # emulate the download.
+    runs-on: ubuntu-24.04-arm
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -29,8 +36,6 @@ jobs:
 
       - name: Build and push the arm64 image
         run: |
-          # Privileged is the runner's arm64 emulator installer, not the app container.
-          docker run --privileged --rm tonistiigi/binfmt --install arm64
           docker buildx create --name parlay --use
           docker buildx build --platform linux/arm64 --push \
             -t "$IMAGE:${GITHUB_SHA}" \
