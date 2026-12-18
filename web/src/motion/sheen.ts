@@ -46,11 +46,30 @@ export function bindSheen(doc: Document) {
     return sheenTravelAllowed(root.dataset, prefersReduced);
   };
 
+  // One paint per frame (UI-POLISH-PASS-PLAN M1): pointer events can arrive
+  // faster than the display refreshes, and every paint reads layout through
+  // getBoundingClientRect. The newest position wins; a paused/reduced toggle
+  // between event and frame still parks the rim.
+  let pending: { x: number; y: number; target: EventTarget | null } | null = null;
+  let frame = 0;
+  const flush = () => {
+    frame = 0;
+    const next = pending;
+    pending = null;
+    if (!next || !travelOn()) return;
+    paintGlass(next.target, next.x, next.y);
+  };
   const onMove = (event: PointerEvent) => {
     if (!travelOn()) return;
-    paintGlass(event.target, event.clientX, event.clientY);
+    pending = { x: event.clientX, y: event.clientY, target: event.target };
+    if (frame === 0 && view) frame = view.requestAnimationFrame(flush);
   };
 
   doc.addEventListener('pointermove', onMove, { passive: true });
-  return () => doc.removeEventListener('pointermove', onMove);
+  return () => {
+    if (frame && view) view.cancelAnimationFrame(frame);
+    frame = 0;
+    pending = null;
+    doc.removeEventListener('pointermove', onMove);
+  };
 }

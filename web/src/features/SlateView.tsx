@@ -708,10 +708,10 @@ function CountStrip({
   onTickets: () => void;
 }) {
   const items = [
-    { label: 'Take', id: 'take', value: slate.counts.take, plain: 'Take — passed every check' },
-    { label: 'Lean', id: 'lean', value: slate.counts.lean, plain: 'Lean — model agrees, score under the bar' },
-    { label: 'Pass', id: 'pass', value: slate.counts.pass, plain: "Pass — don't bet" },
-    { label: 'No call', id: 'no-call', value: slate.counts.noCall, plain: "No call — model didn't answer" },
+    { label: 'Take', id: 'take', value: slate.counts.take, description: 'passed every check' },
+    { label: 'Lean', id: 'lean', value: slate.counts.lean, description: 'model agrees, score under the bar' },
+    { label: 'Pass', id: 'pass', value: slate.counts.pass, description: "don't bet" },
+    { label: 'No call', id: 'no-call', value: slate.counts.noCall, description: "model didn't answer" },
   ] as const;
   const badgeTone: Record<(typeof items)[number]['id'], BadgeTone> = {
     take: 'take',
@@ -730,14 +730,14 @@ function CountStrip({
       <ul className={styles.counts} aria-label="Run-wide counts">
         {items.map((item) => (
           <li key={item.label} className={`${styles.count} ${styles.countFilter}`} data-glass="still">
-            {/* The chips are the Action filter; a second press clears it. */}
-            <Chip
-              pressed={action === item.id}
-              onPressedChange={(pressed) => onAction(pressed ? item.id : '')}
-              label={`${item.plain}, ${item.value ?? 'not recorded'}`}
-            >
+            {/* The chips are the Action filter; a second press clears it.
+                No aria-label: the visible badge + count are the name, and an
+                sr span carries the plain-language meaning behind them, so the
+                name can never drift from the visible text (WCAG 2.5.3). */}
+            <Chip pressed={action === item.id} onPressedChange={(pressed) => onAction(pressed ? item.id : '')}>
               <Badge tone={badgeTone[item.id]}>{item.label}</Badge>
               {slate.counts.legacy ? null : <span>{item.value ?? 'Not recorded'}</span>}
+              <span className="sr">{` — ${item.description}`}</span>
             </Chip>
           </li>
         ))}
@@ -753,7 +753,8 @@ function CountStrip({
           <button
             type="button"
             className={styles.countChip}
-            aria-label={`Tickets, ${slate.counts.tickets ?? 'not recorded'}`}
+            // No aria-label: the name comes from the visible text, so it can
+            // never drift from it (WCAG 2.5.3, axe label-content-name-mismatch).
             aria-current={ticketsActive ? 'true' : undefined}
             onClick={onTickets}
           >

@@ -6,6 +6,19 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-18T12:09:00-06:00
+
+Deploy builds the arm64 image on a native `ubuntu-24.04-arm` runner and no
+longer installs QEMU on `ubuntu-latest`. Playwright's Chromium download
+forks Node, and that child died under QEMU with "uncaught target signal 4
+(Illegal instruction)" after the apt libraries were already installed. The
+image push failed on 2026-12-16 and again on 2026-12-18 (PR #45), so the
+server was not restarted. The app container is unchanged. Risk-50 output is
+unchanged (no engine change).
+
+`npm run check` passed: 439 unit tests, 26 API tests, lint clean over 397
+files. The image build runs only in the Deploy workflow.
+
 ## 2026-12-18T01:43:32-06:00
 
 Bug hunt follow-up fixed 38 of 39 findings from `plan files/wip/bug-hunt-2026-12-17.md`; DEC-03 stays open pending approval of the Review DB settlement policy vs grading CLI R25, with no schema/result-enum change made.
@@ -16,6 +29,106 @@ Bug hunt follow-up fixed 38 of 39 findings from `plan files/wip/bug-hunt-2026-12
 - **Behavior changes**: Review DB userVersion is 6; derived flips appear in structured DTO rows/counts/Compare and are separated in Review scorecards; event keys include commence time; duplicate alias listings collapse to one favorite row; Review outcome matching can settle kickoff-exact doubleheaders.
 - **Risk-50 parity**: `shared/risk.ts` is untouched and risk-50 output is unchanged; golden-board and risk-parity suites are green.
 - **Verification**: offline only, no paid call. `npm run check:full` exits 0 — 454 unit, 26 API, 341 web, 17 Playwright e2e; lint clean; gzip budgets main 138357, analytics 9995, review 11990, compare 4590; knip clean.
+
+## 2026-12-18T00:19:05-06:00
+
+PR #45 review fixes: the visual freeze no longer depends on the wall clock,
+the a11y decision-row exemption is scoped and audited, and the analytics
+filter chips took the badge + sr-span name shape. No gates, questions, or
+prompt-version meaning moved; risk-50 output is unchanged (no engine change;
+golden parity green inside the unit run).
+
+- Freeze: the server-computed quote ages advance with the server's clock and
+  cannot be frozen by `page.clock.setFixedTime` — the runs card's
+  `· Odds … old` text and the slate context bar's `Odds captured: …` bit
+  drift across every age boundary and broke the runs shots in CI. The runs
+  card's age now sits in a span (an exact mask target), and the freeze masks
+  it plus the context bit in all five affected views (runs, slate-games,
+  slate-props, slate-tickets, decision-dialog). No user-visible change.
+- Baselines: both sets re-adopted (24 shots each). The `-darwin` set was
+  regenerated locally; the `-linux` set comes from a real `ubuntu-latest`
+  runner via the new **Visual baselines** workflow — the runner image
+  (Ubuntu 26.04) resolves generic font families differently from the
+  Playwright noble image, and the `-linux` baselines adopted in
+  `mcr.microsoft.com/playwright:v1.66.0-noble` failed the runs shots in CI:
+  the run-id line is monospace and the runner's fallback renders it ~20%
+  wider per character than the image's WenQuanYi Zen Hei Mono. Verified
+  clock-independent: with the server's age pinned to a different bucket
+  ("22 days old" vs the baseline's "26 days old") the freeze passes at both
+  widths.
+- A11y matrix: the decision-row exemption is no longer a blanket skip — a
+  flagged node is forgiven only when an in-page audit confirms the row's
+  accessible name covers every visible text chunk except the two documented
+  shapes (aria-hidden crest initials; the grouped threshold-meter widget its
+  sr summary restates). Denials fail with the reason; every forgiveness echoes
+  to the test log. Added a filtered analytics route (risk + from chips
+  visible) so the chips are scanned; the from date stays in the past because
+  the API rejects a range whose from is after to.
+- Analytics chips: dropped the aria-label override; the name is the visible
+  text plus an sr span (`Risk: Balanced (35–64) ×— Clear Risk filter`), the
+  same shape as the action chips. Unit assertions updated to the real names.
+- WCAG spelled correctly in five comments; the plan status line reads landed
+  with §7 Q1 as the sole open question.
+- CI: the e2e job now uploads `test-results/` as an artifact on failure
+  (`actions: write` for that job only) — a freeze diff was undiagnosable
+  from the log alone, and the runner keeps nothing after the job ends.
+- CI: the new `Visual baselines` workflow (`workflow_dispatch`) regenerates
+  the `-linux` freeze set on a real `ubuntu-latest` runner and uploads it as
+  an artifact; `docs/web-app.md` points there instead of the Playwright
+  noble image. The `format.test.tsx` large-board test timeout went 20s ->
+  30s (a loaded CI runner took 21.7s).
+
+Verification (all offline, fake engine): `npm run check` green — 439 unit +
+26 API tests pass, lint clean over 397 files; `npm run test:web` 324 pass
+(39 files); `npm run test:e2e` 19 + 2 visual pass; a11y 3 pass with six
+audited exemptions echoed and zero denials. No paid call was made.
+
+## 2026-12-17T22:08:39-06:00
+
+The December UI polish pass landed (`docs/plans/UI-POLISH-PASS-PLAN.md`):
+touch targets, motion and long-list perf, accessible names, and the visual
+freeze that keeps the next pass safe. No gates, decision colors, or slip
+words moved; risk-50 output is unchanged (golden parity green).
+
+- Touch targets: the new-run scope details, the analytics sport pageLink,
+  and the settings run-id links now measure >=44px; the Wilson CI caption
+  carries a `max(var(--fs-caption), 0.45em)` floor. The probe
+  (`scripts/ui-probe.mjs`, `npm run ui:probe`) reports clean: 0 violations,
+  10 routes x 2 widths.
+- Motion and perf: sheen updates coalesce to one rAF per frame with a
+  `travelOn()` re-check and cancel-on-unbind; the catalog masonry observer
+  coalesces through `frameCoalescer` (7 new tests). The crest disc blur is
+  dropped by a higher-specificity override — a 450-row props board went
+  from 821 to 485 blurred surfaces (the remaining row blurs are the
+  app-wide row material, a follow-up candidate outside the pass).
+- Accessible names (axe `label-content-name-mismatch` fixes): the tickets
+  count chip's name is its visible text; flat decision rows carry kickoff
+  and market cell in their labelledby; action filter chips lead with the
+  visible badge + count and carry the plain-language meaning in an sr span
+  (`Chip`'s label prop is now optional). Screen-reader names for those
+  rows and chips changed; pixels did not.
+- Freeze: `web/e2e/visual.spec.ts` shoots 12 views at 1440/390 with the
+  clock frozen; baselines carry a platform suffix (`-darwin`, `-linux`) and
+  live in-repo. `npm run test:e2e` runs the freeze in its own second
+  invocation (`[visual]` tag) because run.spec poisons home's latest run;
+  `npm run test:e2e:visual` and `npm run test:e2e:visual:update` run and
+  re-baseline it. A deliberate one-token change was demonstrated to fail
+  the freeze and revert cleanly.
+- A11y matrix: `web/e2e/a11y.spec.ts` scans 11 routes x 2 widths plus the
+  open decision dialog with axe, failing serious/critical. The two
+  documented exemptions are decision-row aria-hidden crest initials and the
+  grouped threshold-meter widget (axe's textContent extraction counts text
+  the accessible name correctly omits).
+- Bundle guards: `scripts/ci/gzip-budget.mjs` now also fails on collapsed
+  chunks (floors: main 70 KB, analytics 4 KB, review 5 KB, compare 2 KB;
+  current 138.4/9.9/11.7/4.6 KB).
+- Docs: `web/AGENTS.md` points the polish plan at the new plan file;
+  `docs/web-app.md` §Checks carries the freeze/re-baseline workflow.
+
+Verification (all offline, fake engine): `npm run check` green — 439 unit +
+26 API tests pass, lint clean over 397 files; `npm run test:web` 324 pass
+(39 files); build 179 modules with gzip budgets inside ceilings and floors;
+`npm run test:e2e` 19 + 2 visual pass; knip clean. No paid call was made.
 
 ## 2026-12-16T01:31:32-06:00
 

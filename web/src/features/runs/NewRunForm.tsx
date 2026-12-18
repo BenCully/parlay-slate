@@ -87,7 +87,7 @@ function ScopePicker({
       ? 'Scope: All sports'
       : `Scope: ${selected.size} ${selected.size === 1 ? 'league' : 'leagues'} picked`;
   return (
-    <details className={`${shell.field} ${styles.span}`}>
+    <details className={`${shell.field} ${styles.span} ${styles.scopeDetails}`}>
       <summary>{scopeText}</summary>
       <input
         data-glass="sunken"

@@ -480,7 +480,9 @@ export function AnalyticsPage() {
                   {data.sports.map((sport) => (
                     <tr key={sport.key}>
                       <td>
-                        <Link to={`/analytics/${sport.key}?${search}`}>{sport.label}</Link>
+                        <Link className={styles.pageLink} to={`/analytics/${sport.key}?${search}`}>
+                          {sport.label}
+                        </Link>
                       </td>
                       <td>{record(sport)}</td>
                       <td>

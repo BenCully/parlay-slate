@@ -95,6 +95,15 @@
 
 .checkInput { accent-color: var(--accent); }
 
+/* Scope disclosure: the summary is a 44px tap row, same pattern as
+   .checklistDetails summary and the .check labels (UI-POLISH-PASS-PLAN T1). */
+.scopeDetails summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--touch-min);
+  cursor: pointer;
+}
+
 /* Summary aside. tokens.css pins [data-pane][data-sticky] at top: 0 (below the
    phone rail under 800px); this form keeps it static in the single column and
    sticky only once the aside column exists. */
