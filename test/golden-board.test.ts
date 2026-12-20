@@ -166,6 +166,7 @@ test('golden boards from main cc48944 match head at risk 50, with explicit inten
     dir: process.env.ODDS_CACHE_DIR,
     cache: process.env.ODDS_CACHE,
     source: process.env.ODDS_SOURCE,
+    hours: process.env.ODDS_CACHE_HOURS,
     url: process.env.AUTOJEV_URL,
     key: process.env.AUTOJEV_API_KEY,
     fetch: globalThis.fetch,
@@ -173,6 +174,8 @@ test('golden boards from main cc48944 match head at risk 50, with explicit inten
   process.env.ODDS_CACHE_DIR = dir;
   process.env.ODDS_CACHE = '1';
   process.env.ODDS_SOURCE = 'the-odds-api';
+  // Fixture quotes are dated 2026-12-13. The default 168-hour window drops them.
+  process.env.ODDS_CACHE_HOURS = '87600';
   process.env.AUTOJEV_URL = 'http://stub/v1';
   process.env.AUTOJEV_API_KEY = 'test-key';
   setOddsReplay(null);
@@ -297,6 +300,8 @@ test('golden boards from main cc48944 match head at risk 50, with explicit inten
     else process.env.ODDS_CACHE = previous.cache;
     if (previous.source == null) delete process.env.ODDS_SOURCE;
     else process.env.ODDS_SOURCE = previous.source;
+    if (previous.hours == null) delete process.env.ODDS_CACHE_HOURS;
+    else process.env.ODDS_CACHE_HOURS = previous.hours;
     if (previous.url == null) delete process.env.AUTOJEV_URL;
     else process.env.AUTOJEV_URL = previous.url;
     if (previous.key == null) delete process.env.AUTOJEV_API_KEY;
@@ -313,11 +318,14 @@ test('golden props from main cc48944 match head at risk 50', async () => {
     dir: process.env.ODDS_CACHE_DIR,
     cache: process.env.ODDS_CACHE,
     source: process.env.ODDS_SOURCE,
+    hours: process.env.ODDS_CACHE_HOURS,
     fetch: globalThis.fetch,
   };
   process.env.ODDS_CACHE_DIR = dir;
   process.env.ODDS_CACHE = '1';
   process.env.ODDS_SOURCE = 'the-odds-api';
+  // Fixture quotes are dated 2026-12-13. The default 168-hour window drops them.
+  process.env.ODDS_CACHE_HOURS = '87600';
   setOddsReplay(null);
   setOddsFresh(false);
   selectDecisionModel('tail-jev');
@@ -373,6 +381,8 @@ test('golden props from main cc48944 match head at risk 50', async () => {
     else process.env.ODDS_CACHE = previous.cache;
     if (previous.source == null) delete process.env.ODDS_SOURCE;
     else process.env.ODDS_SOURCE = previous.source;
+    if (previous.hours == null) delete process.env.ODDS_CACHE_HOURS;
+    else process.env.ODDS_CACHE_HOURS = previous.hours;
     await rm(dir, { recursive: true, force: true });
   }
 });

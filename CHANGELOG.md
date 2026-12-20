@@ -6,6 +6,19 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-20T16:51:52-06:00
+
+The check failed because `server/auth.ts` was 1,036 lines, over the 900-line
+size budget. The hosted-UI session stays in `server/auth.ts`. The session
+record and user-row helpers are in `server/auth-session.ts`. The same-origin
+`/auth/api/*` routes are in `server/auth-routes.ts`. Sign-in behavior is
+unchanged. Risk-50 output is unchanged (no engine change).
+
+Golden board and prop fixtures still quote 2026-12-13. Those two tests hold
+`ODDS_CACHE_HOURS` at 87600 so the default 168-hour window does not drop
+them. Three decision tests that used the same saved stamp now stamp the
+cache with the current time.
+
 ## 2026-12-18T12:09:00-06:00
 
 Deploy builds the arm64 image on a native `ubuntu-24.04-arm` runner and no
