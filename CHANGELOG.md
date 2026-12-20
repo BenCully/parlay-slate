@@ -6,6 +6,15 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-20T17:03:08-06:00
+
+The Linux runs-page baseline is back to the previous shot. One
+`ubuntu-latest` run redrew the Compare labels by 56 pixels, and the next
+run matched the old baseline byte for byte. The freeze now allows 100
+differing pixels so that glyph redraw does not fail the check. A real
+layout change is much larger. Risk-50 output is unchanged (no engine
+change).
+
 ## 2026-12-20T16:59:28-06:00
 
 The check reached knip once `server/auth.ts` was under the size budget.
