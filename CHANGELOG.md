@@ -6,6 +6,16 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-20T16:59:28-06:00
+
+The check reached knip once `server/auth.ts` was under the size budget.
+Knip treats `shared/auth-contracts.ts` as an entry, so the account
+contract stays exported. Cognito result types and the secret-hash helper
+are no longer exported. They are only used inside the client. The Linux
+runs-page baseline was re-adopted from the current `ubuntu-latest` render:
+the Compare labels differed by 56 pixels and the page itself did not
+change. Risk-50 output is unchanged (no engine change).
+
 ## 2026-12-20T16:51:52-06:00
 
 The check failed because `server/auth.ts` was 1,036 lines, over the 900-line

@@ -32,7 +32,7 @@ export {
   sameToken,
   sessionCookieName,
 } from './auth-session.js';
-export type { CognitoConfig, RegistrationMode } from './exposure.js';
+export type { CognitoConfig } from './exposure.js';
 
 type CookieReply = {
   setCookie: (name: string, value: string, options: Record<string, unknown>) => void;

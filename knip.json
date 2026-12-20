@@ -7,6 +7,7 @@
     "web/src/main.tsx",
     "test/**/*.test.ts",
     "web/src/**/*.test.{ts,tsx}",
-    "web/e2e/**/*.spec.ts"
+    "web/e2e/**/*.spec.ts",
+    "shared/auth-contracts.ts"
   ]
 }

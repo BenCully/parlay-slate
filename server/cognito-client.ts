@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
 import {
   AssociateSoftwareTokenCommand,
+  type AuthenticationResultType,
   ChangePasswordCommand,
   CognitoIdentityProviderClient,
   ConfirmForgotPasswordCommand,
@@ -14,7 +15,6 @@ import {
   SignUpCommand,
   UpdateUserAttributesCommand,
   VerifySoftwareTokenCommand,
-  type AuthenticationResultType,
 } from '@aws-sdk/client-cognito-identity-provider';
 
 export interface CognitoTokens {
@@ -30,7 +30,7 @@ export type SignUpResult =
   | { kind: 'invalid_password'; message: string }
   | { kind: 'error' };
 
-export type ConfirmResult =
+type ConfirmResult =
   | { kind: 'ok' }
   | { kind: 'already_confirmed' }
   | { kind: 'code_mismatch' }
@@ -38,7 +38,7 @@ export type ConfirmResult =
   | { kind: 'invalid_password'; message: string }
   | { kind: 'error' };
 
-export type AuthInitResult =
+type AuthInitResult =
   | { kind: 'tokens'; tokens: CognitoTokens }
   | { kind: 'new_password_required'; challengeSession: string }
   | { kind: 'software_token_mfa'; challengeSession: string }
@@ -48,12 +48,9 @@ export type AuthInitResult =
   | { kind: 'error' };
 
 export type SimpleResult =
-  | { kind: 'ok' }
-  | { kind: 'unauthorized' }
-  | { kind: 'invalid_password'; message: string }
-  | { kind: 'error' };
+  { kind: 'ok' } | { kind: 'unauthorized' } | { kind: 'invalid_password'; message: string } | { kind: 'error' };
 
-export type AuthChallengeName = 'NEW_PASSWORD_REQUIRED' | 'SOFTWARE_TOKEN_MFA';
+type AuthChallengeName = 'NEW_PASSWORD_REQUIRED' | 'SOFTWARE_TOKEN_MFA';
 
 export interface CognitoAuthClient {
   signUp(email: string, password: string, displayName?: string | null): Promise<SignUpResult>;
@@ -70,15 +67,22 @@ export interface CognitoAuthClient {
   confirmForgotPassword(email: string, code: string, newPassword: string): Promise<ConfirmResult>;
   changePassword(accessToken: string, currentPassword: string, newPassword: string): Promise<SimpleResult>;
   updateUserAttributes(accessToken: string, displayName: string | null): Promise<SimpleResult>;
-  refreshTokens(refreshToken: string, email: string): Promise<{ kind: 'tokens'; tokens: CognitoTokens } | { kind: 'error' }>;
-  associateSoftwareToken(accessToken: string): Promise<{ kind: 'ok'; secretCode: string } | { kind: 'unauthorized' } | { kind: 'error' }>;
+  refreshTokens(
+    refreshToken: string,
+    email: string,
+  ): Promise<{ kind: 'tokens'; tokens: CognitoTokens } | { kind: 'error' }>;
+  associateSoftwareToken(
+    accessToken: string,
+  ): Promise<{ kind: 'ok'; secretCode: string } | { kind: 'unauthorized' } | { kind: 'error' }>;
   verifySoftwareToken(accessToken: string, code: string): Promise<SimpleResult>;
   setSoftwareTokenPreference(accessToken: string, enabled: boolean): Promise<SimpleResult>;
   globalSignOut(accessToken: string): Promise<void>;
 }
 
-export function cognitoSecretHash(clientId: string, clientSecret: string, username: string): string {
-  return createHmac('sha256', clientSecret).update(clientId + username).digest('base64');
+function cognitoSecretHash(clientId: string, clientSecret: string, username: string): string {
+  return createHmac('sha256', clientSecret)
+    .update(clientId + username)
+    .digest('base64');
 }
 
 function errorName(error: unknown): string {
@@ -166,26 +170,25 @@ export function createCognitoAuthClient(config: {
   clientSecret: string;
   region?: string;
 }): CognitoAuthClient {
-  const client = new CognitoIdentityProviderClient(
-    config.region ? { region: config.region } : {},
-  );
+  const client = new CognitoIdentityProviderClient(config.region ? { region: config.region } : {});
   const { clientId, clientSecret } = config;
-  const secretHash = (username: string): string =>
-    cognitoSecretHash(clientId, clientSecret, username);
+  const secretHash = (username: string): string => cognitoSecretHash(clientId, clientSecret, username);
 
   return {
     async signUp(email, password, displayName) {
       try {
-        const out = await client.send(new SignUpCommand({
-          ClientId: clientId,
-          Username: email,
-          Password: password,
-          SecretHash: secretHash(email),
-          UserAttributes: [
-            { Name: 'email', Value: email },
-            ...(displayName ? [{ Name: 'name', Value: displayName }] : []),
-          ],
-        }));
+        const out = await client.send(
+          new SignUpCommand({
+            ClientId: clientId,
+            Username: email,
+            Password: password,
+            SecretHash: secretHash(email),
+            UserAttributes: [
+              { Name: 'email', Value: email },
+              ...(displayName ? [{ Name: 'name', Value: displayName }] : []),
+            ],
+          }),
+        );
         return { kind: 'ok', userId: out.UserSub ?? undefined };
       } catch (error) {
         switch (errorName(error)) {
@@ -201,12 +204,14 @@ export function createCognitoAuthClient(config: {
 
     async confirmSignUp(email, code) {
       try {
-        await client.send(new ConfirmSignUpCommand({
-          ClientId: clientId,
-          Username: email,
-          ConfirmationCode: code,
-          SecretHash: secretHash(email),
-        }));
+        await client.send(
+          new ConfirmSignUpCommand({
+            ClientId: clientId,
+            Username: email,
+            ConfirmationCode: code,
+            SecretHash: secretHash(email),
+          }),
+        );
         return { kind: 'ok' };
       } catch (error) {
         return mapConfirmError(error);
@@ -215,11 +220,13 @@ export function createCognitoAuthClient(config: {
 
     async resendConfirmationCode(email) {
       try {
-        await client.send(new ResendConfirmationCodeCommand({
-          ClientId: clientId,
-          Username: email,
-          SecretHash: secretHash(email),
-        }));
+        await client.send(
+          new ResendConfirmationCodeCommand({
+            ClientId: clientId,
+            Username: email,
+            SecretHash: secretHash(email),
+          }),
+        );
         return { kind: 'ok' };
       } catch {
         return { kind: 'error' };
@@ -228,15 +235,17 @@ export function createCognitoAuthClient(config: {
 
     async initiateAuth(email, password) {
       try {
-        const out = await client.send(new InitiateAuthCommand({
-          AuthFlow: 'USER_PASSWORD_AUTH',
-          ClientId: clientId,
-          AuthParameters: {
-            USERNAME: email,
-            PASSWORD: password,
-            SECRET_HASH: secretHash(email),
-          },
-        }));
+        const out = await client.send(
+          new InitiateAuthCommand({
+            AuthFlow: 'USER_PASSWORD_AUTH',
+            ClientId: clientId,
+            AuthParameters: {
+              USERNAME: email,
+              PASSWORD: password,
+              SECRET_HASH: secretHash(email),
+            },
+          }),
+        );
         return handleAuthResponse(out);
       } catch (error) {
         return mapAuthError(error);
@@ -245,16 +254,18 @@ export function createCognitoAuthClient(config: {
 
     async respondChallenge(email, challengeSession, challengeName, responses) {
       try {
-        const out = await client.send(new RespondToAuthChallengeCommand({
-          ClientId: clientId,
-          ChallengeName: challengeName,
-          Session: challengeSession,
-          ChallengeResponses: {
-            USERNAME: email,
-            SECRET_HASH: secretHash(email),
-            ...responses,
-          },
-        }));
+        const out = await client.send(
+          new RespondToAuthChallengeCommand({
+            ClientId: clientId,
+            ChallengeName: challengeName,
+            Session: challengeSession,
+            ChallengeResponses: {
+              USERNAME: email,
+              SECRET_HASH: secretHash(email),
+              ...responses,
+            },
+          }),
+        );
         return handleAuthResponse(out);
       } catch (error) {
         return mapAuthError(error);
@@ -263,11 +274,13 @@ export function createCognitoAuthClient(config: {
 
     async forgotPassword(email) {
       try {
-        await client.send(new ForgotPasswordCommand({
-          ClientId: clientId,
-          Username: email,
-          SecretHash: secretHash(email),
-        }));
+        await client.send(
+          new ForgotPasswordCommand({
+            ClientId: clientId,
+            Username: email,
+            SecretHash: secretHash(email),
+          }),
+        );
         return { kind: 'ok' };
       } catch {
         return { kind: 'error' };
@@ -276,13 +289,15 @@ export function createCognitoAuthClient(config: {
 
     async confirmForgotPassword(email, code, newPassword) {
       try {
-        await client.send(new ConfirmForgotPasswordCommand({
-          ClientId: clientId,
-          Username: email,
-          ConfirmationCode: code,
-          Password: newPassword,
-          SecretHash: secretHash(email),
-        }));
+        await client.send(
+          new ConfirmForgotPasswordCommand({
+            ClientId: clientId,
+            Username: email,
+            ConfirmationCode: code,
+            Password: newPassword,
+            SecretHash: secretHash(email),
+          }),
+        );
         return { kind: 'ok' };
       } catch (error) {
         return mapConfirmError(error);
@@ -291,11 +306,13 @@ export function createCognitoAuthClient(config: {
 
     async changePassword(accessToken, currentPassword, newPassword) {
       try {
-        await client.send(new ChangePasswordCommand({
-          AccessToken: accessToken,
-          PreviousPassword: currentPassword,
-          ProposedPassword: newPassword,
-        }));
+        await client.send(
+          new ChangePasswordCommand({
+            AccessToken: accessToken,
+            PreviousPassword: currentPassword,
+            ProposedPassword: newPassword,
+          }),
+        );
         return { kind: 'ok' };
       } catch (error) {
         return mapSimpleError(error);
@@ -304,10 +321,12 @@ export function createCognitoAuthClient(config: {
 
     async updateUserAttributes(accessToken, displayName) {
       try {
-        await client.send(new UpdateUserAttributesCommand({
-          AccessToken: accessToken,
-          UserAttributes: [{ Name: 'name', Value: displayName ?? '' }],
-        }));
+        await client.send(
+          new UpdateUserAttributesCommand({
+            AccessToken: accessToken,
+            UserAttributes: [{ Name: 'name', Value: displayName ?? '' }],
+          }),
+        );
         return { kind: 'ok' };
       } catch (error) {
         return mapSimpleError(error);
@@ -316,14 +335,16 @@ export function createCognitoAuthClient(config: {
 
     async refreshTokens(refreshToken, email) {
       try {
-        const out = await client.send(new InitiateAuthCommand({
-          AuthFlow: 'REFRESH_TOKEN_AUTH',
-          ClientId: clientId,
-          AuthParameters: {
-            REFRESH_TOKEN: refreshToken,
-            SECRET_HASH: secretHash(email),
-          },
-        }));
+        const out = await client.send(
+          new InitiateAuthCommand({
+            AuthFlow: 'REFRESH_TOKEN_AUTH',
+            ClientId: clientId,
+            AuthParameters: {
+              REFRESH_TOKEN: refreshToken,
+              SECRET_HASH: secretHash(email),
+            },
+          }),
+        );
         const tokens = toTokens(out.AuthenticationResult);
         if (!tokens) return { kind: 'error' };
         return { kind: 'tokens', tokens };
@@ -334,9 +355,11 @@ export function createCognitoAuthClient(config: {
 
     async associateSoftwareToken(accessToken) {
       try {
-        const out = await client.send(new AssociateSoftwareTokenCommand({
-          AccessToken: accessToken,
-        }));
+        const out = await client.send(
+          new AssociateSoftwareTokenCommand({
+            AccessToken: accessToken,
+          }),
+        );
         if (!out.SecretCode) return { kind: 'error' };
         return { kind: 'ok', secretCode: out.SecretCode };
       } catch (error) {
@@ -347,10 +370,12 @@ export function createCognitoAuthClient(config: {
 
     async verifySoftwareToken(accessToken, code) {
       try {
-        const out = await client.send(new VerifySoftwareTokenCommand({
-          AccessToken: accessToken,
-          UserCode: code,
-        }));
+        const out = await client.send(
+          new VerifySoftwareTokenCommand({
+            AccessToken: accessToken,
+            UserCode: code,
+          }),
+        );
         if (out.Status === 'ERROR') return { kind: 'error' };
         return { kind: 'ok' };
       } catch (error) {
@@ -360,13 +385,15 @@ export function createCognitoAuthClient(config: {
 
     async setSoftwareTokenPreference(accessToken, enabled) {
       try {
-        await client.send(new SetUserMFAPreferenceCommand({
-          AccessToken: accessToken,
-          SoftwareTokenMfaSettings: {
-            Enabled: enabled,
-            PreferredMfa: enabled,
-          },
-        }));
+        await client.send(
+          new SetUserMFAPreferenceCommand({
+            AccessToken: accessToken,
+            SoftwareTokenMfaSettings: {
+              Enabled: enabled,
+              PreferredMfa: enabled,
+            },
+          }),
+        );
         return { kind: 'ok' };
       } catch (error) {
         return mapSimpleError(error);
@@ -375,9 +402,11 @@ export function createCognitoAuthClient(config: {
 
     async globalSignOut(accessToken) {
       try {
-        await client.send(new GlobalSignOutCommand({
-          AccessToken: accessToken,
-        }));
+        await client.send(
+          new GlobalSignOutCommand({
+            AccessToken: accessToken,
+          }),
+        );
       } catch {
         // Best-effort: the local session is cleared by the caller regardless.
       }
