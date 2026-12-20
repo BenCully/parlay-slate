@@ -12,7 +12,18 @@ export type CognitoConfig = {
   clientId: string;
   clientSecret: string;
   redirectUri: string;
+  userPoolId?: string;
 };
+
+const USER_POOL_ID = /^[a-z0-9-]+_[A-Za-z0-9]+$/;
+
+/** Empty is allowed. A set value has to be a Cognito pool id such as `us-east-1_AbCdEf`. */
+export function cognitoUserPoolIdError(raw: string): string | null {
+  const value = raw.trim();
+  if (!value) return null;
+  if (!USER_POOL_ID.test(value)) return 'COGNITO_USER_POOL_ID must look like us-east-1_AbCdEf.';
+  return null;
+}
 
 export type RegistrationMode = 'closed' | 'approval' | 'open';
 
@@ -52,6 +63,7 @@ export function cognitoFields(env: NodeJS.ProcessEnv) {
     COGNITO_CLIENT_ID: blank(env.COGNITO_CLIENT_ID),
     COGNITO_CLIENT_SECRET: blank(env.COGNITO_CLIENT_SECRET),
     COGNITO_REDIRECT_URI: blank(env.COGNITO_REDIRECT_URI),
+    COGNITO_USER_POOL_ID: blank(env.COGNITO_USER_POOL_ID),
     PARLAY_ACCOUNT_EMAIL: blank(env.PARLAY_ACCOUNT_EMAIL),
     PARLAY_REGISTRATION_MODE: blank(env.PARLAY_REGISTRATION_MODE),
     PARLAY_USERS_DB: blank(env.PARLAY_USERS_DB),
@@ -143,6 +155,8 @@ export function assertExposure(input: { host: string; publicHost: string; env?: 
   if (missing.length) {
     return { ok: false, message: `Refusing to listen. Missing ${missing.join(', ')}.` };
   }
+  const poolError = cognitoUserPoolIdError(fields.COGNITO_USER_POOL_ID);
+  if (poolError) return { ok: false, message: `Refusing to listen. ${poolError}` };
   const domainError = cognitoDomainError(fields.COGNITO_DOMAIN, env);
   if (domainError) return { ok: false, message: `Refusing to listen. ${domainError}` };
   if (publicHost) {
@@ -156,6 +170,7 @@ export function assertExposure(input: { host: string; publicHost: string; env?: 
       clientId: fields.COGNITO_CLIENT_ID,
       clientSecret: fields.COGNITO_CLIENT_SECRET,
       redirectUri: fields.COGNITO_REDIRECT_URI,
+      ...(fields.COGNITO_USER_POOL_ID ? { userPoolId: fields.COGNITO_USER_POOL_ID } : {}),
     },
     accountEmail: accountEmails[0] ?? null,
     accountEmails,

@@ -10,6 +10,7 @@ export type IdTokenCheck = {
   clientId: string;
   nonce: string | null;
   domain: string;
+  userPoolId?: string;
 };
 
 type JwtHeader = { alg?: string; kid?: string };
@@ -83,7 +84,10 @@ export async function verifyCognitoIdToken(
   if (!region || !claims.iss) return null;
   const issuer = `https://cognito-idp.${region}.amazonaws.com/`;
   const pool = claims.iss.startsWith(issuer) ? claims.iss.slice(issuer.length) : '';
-  if (!new RegExp(`^${region}_[A-Za-z0-9]+$`).test(pool)) return null;
+  if (pool.includes('/')) return null;
+  if (expected.userPoolId) {
+    if (pool !== expected.userPoolId) return null;
+  } else if (!new RegExp(`^${region}_[A-Za-z0-9]+$`).test(pool)) return null;
   if (!audienceMatches(claims.aud, expected.clientId)) return null;
   if (typeof claims.exp !== 'number' || claims.exp * 1000 < now - 60_000) return null;
   if (claims.token_use !== 'id') return null;

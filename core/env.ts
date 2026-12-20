@@ -84,6 +84,11 @@ export const ENV_REGISTRY = [
     description: 'OAuth redirect URI, https://<PARLAY_PUBLIC_HOST>/auth/callback.',
   },
   {
+    name: 'COGNITO_USER_POOL_ID',
+    group: 'env',
+    description: 'Optional Cognito user pool id. When set, id tokens must come from that pool.',
+  },
+  {
     name: 'PARLAY_TUNNEL',
     group: 'env',
     description: 'Set to 1 so a loopback server with Cognito unset accepts an ngrok host.',

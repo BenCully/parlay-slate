@@ -1,19 +1,32 @@
 # Plan: own login and registration UI on Cognito, with a user database
 
-Status: implemented 2026-12-16 in this worktree (branch `cognito-auth-plan`, uncommitted),
-with the §15 cheapest-path sample answers plus MFA/TOTP on (D7 flipped). SQLite store
-(D3 flip), approval registration (D1), BFF password auth (D4), display names optional +
-editable (D6), Cognito-default email (D5), no custom domain (D8). Checks green:
-`npm run typecheck`, `npm test` (257), `test:api` (32), `test:web` (135), `build:web`.
-Terraform counterpart prepared in the `bensaws-infra-cognito` worktree
-(`stacks/parlays/cognito.tf`, fmt+validate clean) — not applied. Remaining before
-cutover: PR both repos, apply Terraform without the signup flip, deploy, smoke test,
-then flip `allow_admin_create_user_only` (§10 phase 3). Written 2026-12-15 in the `parlay-slate-cognito-plan`
-worktree (branch `cognito-auth-plan`, off `origin/main` `cc48944`) so the main
-checkout's in-progress work was not touched. `server/auth.ts`, `server/exposure.ts`, and
-`server/id-token.ts` are byte-identical on `origin/main` and on the `dynamic-gates`
-checkout; `server/app.ts` differs there, so rebase this plan's app.ts line references
-before implementing.
+## Implementation status (2026-12-20)
+
+The app on `cognito-auth-plan` uses SQLite (`users.sqlite` via `server/users/sqlite-store.ts`), not DynamoDB. Sections below that specify a DynamoDB table, GSIs, or `PARLAY_USERS_TABLE` are the original proposal. They were not built. Do not implement them.
+
+Shipped in the app:
+
+- Same-origin register, confirm, login, forgot, reset, account, and optional TOTP.
+- Approval mode by default. `closed` refuses `POST /auth/api/register` before Cognito. `open` activates new accounts.
+- Legacy `PARLAY_ACCOUNT_EMAIL` addresses become active admins on first sign-in.
+- Operator CLI: `docker exec parlay node build/scripts/auth-admin.js`.
+- A non-active user loses the session on the next request. Password change, reset, and sign-out drop that account's server sessions.
+
+Shipped in infra (`bensaws-infra` `cognito-auth`), not applied yet:
+
+- Password policy, optional TOTP, `ALLOW_USER_PASSWORD_AUTH`, `prevent_user_existence_errors`, deletion protection.
+- `allow_admin_create_user_only` stays `true` until a later cutover.
+- Standard-attribute `schema` blocks are not declared. Cognito already has `email`, `name`, and `email_verified`.
+- `users.sqlite` is included in the S3 backup and restore under `parlay-users/`.
+
+Deferred:
+
+- SES and a custom auth domain.
+- Removing the email allowlist.
+- Flipping `allow_admin_create_user_only` to `false`.
+- DynamoDB, and any checklist item below that exists only to create it.
+
+The rest of this file is the 2026-12-15 design, kept so the decisions stay readable. Where it disagrees with the status above, the status wins.
 
 Companion repos:
 

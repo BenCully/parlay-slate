@@ -16,7 +16,7 @@ export type AuthSession = {
 };
 
 export const SESSION_MAX_AGE_MS = 8 * 60 * 60 * 1000;
-export const SESSION_CAP = 20;
+export const SESSION_CAP = 500;
 
 export type VerifyIdToken = (
   token: string,
@@ -53,8 +53,46 @@ export function hashIp(ip: string): string {
   return createHash('sha256').update(ip).digest('hex').slice(0, 32);
 }
 
-export function remember(sessions: Map<string, AuthSession>, id: string, session: AuthSession) {
+/**
+ * Trust the host reverse proxy. Caddy on the host connects to the published
+ * port. Inside Docker that peer is the bridge gateway (172.16.0.0/12), not
+ * 127.0.0.1. A public address is never trusted, so a client cannot spoof
+ * X-Forwarded-For by talking to the process directly.
+ */
+export function trustHostProxy(address: string): boolean {
+  const raw = address.trim().toLowerCase();
+  if (raw === '::1') return true;
+  const ip = raw.startsWith('::ffff:') ? raw.slice('::ffff:'.length) : raw;
+  if (ip === '127.0.0.1') return true;
+  const parts = ip.split('.');
+  if (parts.length !== 4) return false;
+  const nums = parts.map((part) => Number(part));
+  if (nums.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return false;
+  const first = nums[0] ?? -1;
+  const second = nums[1] ?? -1;
+  return first === 172 && second >= 16 && second <= 31;
+}
+
+export function revokeUserSessions(
+  sessions: Map<string, AuthSession>,
+  match: { userId?: string; email?: string },
+  exceptId?: string,
+) {
+  const email = match.email?.trim().toLowerCase();
+  const userId = match.userId;
+  for (const [id, session] of sessions) {
+    if (exceptId && id === exceptId) continue;
+    const byUser = Boolean(userId) && session.userId === userId;
+    const byEmail = Boolean(email) && (session.email ?? '').trim().toLowerCase() === email;
+    if (byUser || byEmail) sessions.delete(id);
+  }
+}
+
+export function remember(sessions: Map<string, AuthSession>, id: string, session: AuthSession, now = Date.now()) {
   sessions.set(id, session);
+  for (const [key, existing] of sessions) {
+    if (!sessionLive(existing, now)) sessions.delete(key);
+  }
   while (sessions.size > SESSION_CAP) {
     const oldest = sessions.keys().next().value;
     if (!oldest) break;
@@ -89,7 +127,12 @@ function provisionRow(
   const bySub = cognitoSub ? users.getBySub(cognitoSub) : null;
   if (bySub) return bySub;
   const byEmail = users.getByEmail(email);
-  if (byEmail) return byEmail;
+  if (byEmail) {
+    if (cognitoSub && !cognitoSub.startsWith('pending:') && byEmail.cognitoSub.startsWith('pending:')) {
+      return users.setCognitoSub(byEmail.userId, cognitoSub) ?? byEmail;
+    }
+    return byEmail;
+  }
   const normalizedEmail = email.trim().toLowerCase();
   const legacy = legacyEmails.some((entry) => entry.trim().toLowerCase() === normalizedEmail);
   try {
@@ -129,8 +172,8 @@ export function provisionByEmail(
   subHint?: string,
 ): AppUser {
   // Sign-up returns the Cognito sub as userId when known. A client (or test
-  // double) that omits it still gets a pending row keyed by email; the first
-  // real login re-reads by email, so the placeholder sub never misdirects.
+  // double) that omits it still gets a pending row keyed by email. The first
+  // login that knows the real sub replaces a `pending:` placeholder.
   const sub = subHint && subHint.length > 0 ? subHint : `pending:${email.trim().toLowerCase()}`;
   return provisionRow(users, mode, legacyEmails, sub, email, displayName);
 }

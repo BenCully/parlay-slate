@@ -1,12 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState, type FormEvent } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 import type { MfaSetupDto } from '../../../../shared/auth-contracts.js';
 import { changePassword, fetchMe, mfaDisable, mfaSetup, mfaVerifySetup, updateMe } from '../../app/api';
 import { Button } from '../../components/Button';
 import { Skeleton } from '../../components/Skeleton';
 import shell from '../../styles/ui.module.css';
 import styles from './auth.module.css';
-import { ErrorNote, SuccessNote, errorMessage } from './shared';
+import { ErrorNote, errorMessage, SuccessNote } from './shared';
 
 export function AccountPage() {
   const queryClient = useQueryClient();
@@ -29,6 +29,7 @@ export function AccountPage() {
   const [mfaError, setMfaError] = useState('');
   const [mfaNote, setMfaNote] = useState('');
   const [mfaBusy, setMfaBusy] = useState(false);
+  const [disablePassword, setDisablePassword] = useState('');
 
   useEffect(() => {
     if (user) setDisplayName(user.displayName ?? '');
@@ -109,13 +110,15 @@ export function AccountPage() {
     }
   }
 
-  async function onDisableMfa() {
+  async function onDisableMfa(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     if (mfaBusy) return;
     setMfaError('');
     setMfaNote('');
     setMfaBusy(true);
     try {
-      await mfaDisable();
+      await mfaDisable({ currentPassword: disablePassword });
+      setDisablePassword('');
       await invalidate();
       setMfaNote('Authenticator app disabled.');
     } catch (reason) {
@@ -146,7 +149,8 @@ export function AccountPage() {
           <p className={styles.readonly}>{user.email}</p>
         </div>
         <form className={styles.form} onSubmit={onProfileSubmit}>
-          <label className={styles.field} htmlFor="display-name">Display name
+          <label className={styles.field} htmlFor="display-name">
+            Display name
             <input
               id="display-name"
               data-glass="sunken"
@@ -159,7 +163,9 @@ export function AccountPage() {
           <ErrorNote message={profileError} />
           <SuccessNote message={profileNote} />
           <div className={styles.actions}>
-            <Button type="submit" disabled={profileBusy} aria-busy={profileBusy}>{profileBusy ? 'Saving' : 'Save profile'}</Button>
+            <Button type="submit" disabled={profileBusy} aria-busy={profileBusy}>
+              {profileBusy ? 'Saving' : 'Save profile'}
+            </Button>
           </div>
         </form>
       </section>
@@ -167,7 +173,8 @@ export function AccountPage() {
       <section className={styles.section} data-pane="" aria-labelledby="password-heading">
         <h2 id="password-heading">Change password</h2>
         <form className={styles.form} onSubmit={onPasswordSubmit}>
-          <label className={styles.field} htmlFor="current-password">Current password
+          <label className={styles.field} htmlFor="current-password">
+            Current password
             <input
               id="current-password"
               data-glass="sunken"
@@ -178,7 +185,8 @@ export function AccountPage() {
               onChange={(event) => setCurrentPassword(event.target.value)}
             />
           </label>
-          <label className={styles.field} htmlFor="new-password">New password
+          <label className={styles.field} htmlFor="new-password">
+            New password
             <input
               id="new-password"
               data-glass="sunken"
@@ -190,11 +198,15 @@ export function AccountPage() {
               onChange={(event) => setNewPassword(event.target.value)}
             />
           </label>
-          <p className={styles.hint} id="new-password-hint">At least 12 characters with uppercase, lowercase, and a number.</p>
+          <p className={styles.hint} id="new-password-hint">
+            At least 12 characters with uppercase, lowercase, and a number.
+          </p>
           <ErrorNote message={passwordError} />
           <SuccessNote message={passwordNote} />
           <div className={styles.actions}>
-            <Button type="submit" disabled={passwordBusy} aria-busy={passwordBusy}>{passwordBusy ? 'Changing password' : 'Change password'}</Button>
+            <Button type="submit" disabled={passwordBusy} aria-busy={passwordBusy}>
+              {passwordBusy ? 'Changing password' : 'Change password'}
+            </Button>
           </div>
         </form>
       </section>
@@ -202,16 +214,29 @@ export function AccountPage() {
       <section className={styles.section} data-pane="" aria-labelledby="mfa-heading">
         <h2 id="mfa-heading">Authenticator app</h2>
         {user.mfaEnabled ? (
-          <>
+          <form className={styles.form} onSubmit={onDisableMfa}>
             <p className={styles.readonly}>On</p>
+            <p className={styles.hint}>Enter your current password to turn the authenticator app off.</p>
+            <label className={styles.field} htmlFor="mfa-disable-password">
+              Current password to disable the authenticator app
+              <input
+                id="mfa-disable-password"
+                data-glass="sunken"
+                required
+                type="password"
+                autoComplete="current-password"
+                value={disablePassword}
+                onChange={(event) => setDisablePassword(event.target.value)}
+              />
+            </label>
             <ErrorNote message={mfaError} />
             <SuccessNote message={mfaNote} />
             <div className={styles.actions}>
-              <Button type="button" variant="ghost" onClick={() => { void onDisableMfa(); }} disabled={mfaBusy} aria-busy={mfaBusy}>
+              <Button type="submit" variant="ghost" disabled={mfaBusy} aria-busy={mfaBusy}>
                 {mfaBusy ? 'Disabling' : 'Disable authenticator app'}
               </Button>
             </div>
-          </>
+          </form>
         ) : setup ? (
           <form className={styles.form} onSubmit={onVerifyMfa}>
             <p className={styles.hint}>Add this secret to your authenticator app, then enter its 6-digit code.</p>
@@ -223,7 +248,8 @@ export function AccountPage() {
               <p className={styles.hint}>Setup URI</p>
               <code className={styles.codeBlock}>{setup.otpauthUri}</code>
             </div>
-            <label className={styles.field} htmlFor="mfa-code">Authenticator code
+            <label className={styles.field} htmlFor="mfa-code">
+              Authenticator code
               <input
                 id="mfa-code"
                 data-glass="sunken"
@@ -238,7 +264,9 @@ export function AccountPage() {
             <ErrorNote message={mfaError} />
             <SuccessNote message={mfaNote} />
             <div className={styles.actions}>
-              <Button type="submit" disabled={mfaBusy} aria-busy={mfaBusy}>{mfaBusy ? 'Verifying' : 'Verify and enable'}</Button>
+              <Button type="submit" disabled={mfaBusy} aria-busy={mfaBusy}>
+                {mfaBusy ? 'Verifying' : 'Verify and enable'}
+              </Button>
             </div>
           </form>
         ) : (
@@ -247,7 +275,14 @@ export function AccountPage() {
             <ErrorNote message={mfaError} />
             <SuccessNote message={mfaNote} />
             <div className={styles.actions}>
-              <Button type="button" onClick={() => { void onEnableMfa(); }} disabled={mfaBusy} aria-busy={mfaBusy}>
+              <Button
+                type="button"
+                onClick={() => {
+                  void onEnableMfa();
+                }}
+                disabled={mfaBusy}
+                aria-busy={mfaBusy}
+              >
                 {mfaBusy ? 'Starting setup' : 'Enable authenticator app'}
               </Button>
             </div>

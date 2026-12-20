@@ -69,7 +69,7 @@ export interface CognitoAuthClient {
   updateUserAttributes(accessToken: string, displayName: string | null): Promise<SimpleResult>;
   refreshTokens(
     refreshToken: string,
-    email: string,
+    username: string,
   ): Promise<{ kind: 'tokens'; tokens: CognitoTokens } | { kind: 'error' }>;
   associateSoftwareToken(
     accessToken: string,
@@ -79,9 +79,10 @@ export interface CognitoAuthClient {
   globalSignOut(accessToken: string): Promise<void>;
 }
 
-function cognitoSecretHash(clientId: string, clientSecret: string, username: string): string {
+/** Base64(HMAC-SHA256(clientSecret, username + clientId)). Username comes first. */
+export function cognitoSecretHash(clientId: string, clientSecret: string, username: string): string {
   return createHmac('sha256', clientSecret)
-    .update(clientId + username)
+    .update(username + clientId)
     .digest('base64');
 }
 
@@ -139,14 +140,17 @@ function mapAuthError(error: unknown): AuthInitResult {
   }
 }
 
-function mapConfirmError(error: unknown): ConfirmResult {
+export function mapConfirmError(error: unknown, flow: 'signup' | 'reset'): ConfirmResult {
   switch (errorName(error)) {
     case 'CodeMismatchException':
       return { kind: 'code_mismatch' };
     case 'ExpiredCodeException':
       return { kind: 'expired_code' };
     case 'NotAuthorizedException':
-      return { kind: 'already_confirmed' };
+      // ConfirmSignUp uses this for an account that is already confirmed.
+      // ConfirmForgotPassword uses it for a disabled user or a bad client,
+      // which is not an expired code.
+      return flow === 'signup' ? { kind: 'already_confirmed' } : { kind: 'error' };
     case 'InvalidPasswordException':
       return { kind: 'invalid_password', message: errorMessage(error) };
     default:
@@ -170,7 +174,17 @@ export function createCognitoAuthClient(config: {
   clientSecret: string;
   region?: string;
 }): CognitoAuthClient {
-  const client = new CognitoIdentityProviderClient(config.region ? { region: config.region } : {});
+  const client = new CognitoIdentityProviderClient({
+    ...(config.region ? { region: config.region } : {}),
+    // Options for the default Node HTTP handler. throwOnRequestTimeout makes
+    // a hung call fail instead of only logging, so one stuck request cannot
+    // hold a Fastify worker.
+    requestHandler: {
+      connectionTimeout: 5_000,
+      requestTimeout: 10_000,
+      throwOnRequestTimeout: true,
+    },
+  });
   const { clientId, clientSecret } = config;
   const secretHash = (username: string): string => cognitoSecretHash(clientId, clientSecret, username);
 
@@ -214,7 +228,7 @@ export function createCognitoAuthClient(config: {
         );
         return { kind: 'ok' };
       } catch (error) {
-        return mapConfirmError(error);
+        return mapConfirmError(error, 'signup');
       }
     },
 
@@ -300,7 +314,7 @@ export function createCognitoAuthClient(config: {
         );
         return { kind: 'ok' };
       } catch (error) {
-        return mapConfirmError(error);
+        return mapConfirmError(error, 'reset');
       }
     },
 
@@ -333,7 +347,7 @@ export function createCognitoAuthClient(config: {
       }
     },
 
-    async refreshTokens(refreshToken, email) {
+    async refreshTokens(refreshToken, username) {
       try {
         const out = await client.send(
           new InitiateAuthCommand({
@@ -341,7 +355,9 @@ export function createCognitoAuthClient(config: {
             ClientId: clientId,
             AuthParameters: {
               REFRESH_TOKEN: refreshToken,
-              SECRET_HASH: secretHash(email),
+              // Cognito checks this against the user's internal username.
+              // With email as an alias, that username is the sub, not the email.
+              SECRET_HASH: secretHash(username),
             },
           }),
         );

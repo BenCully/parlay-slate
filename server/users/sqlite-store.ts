@@ -2,14 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
-import type {
-  AppUser,
-  AuditEvent,
-  NewUser,
-  UserRole,
-  UserStatus,
-  UserStore,
-} from './store.js';
+import type { AppUser, AuditEvent, NewUser, UserRole, UserStatus, UserStore } from './store.js';
 
 type SqliteModule = typeof import('node:sqlite');
 type SqliteDatabase = InstanceType<SqliteModule['DatabaseSync']>;
@@ -134,11 +127,7 @@ export function createSqliteUserStore(file: string): UserStore {
     return row ? rowToUser(row) : null;
   }
 
-  function updateUser(
-    userId: string,
-    sql: string,
-    params: readonly unknown[],
-  ): AppUser | null {
+  function updateUser(userId: string, sql: string, params: readonly unknown[]): AppUser | null {
     const result = prepare(sql).run(...params);
     if (Number(result.changes) === 0) return null;
     return getById(userId);
@@ -203,48 +192,64 @@ export function createSqliteUserStore(file: string): UserStore {
     getById,
 
     getByEmail(emailNormalized: string): AppUser | null {
-      const row = prepare(
-        `SELECT ${USER_COLUMNS} FROM users WHERE email_normalized = ?`,
-      ).get(normalizeEmail(emailNormalized)) as UserRow | undefined;
+      const row = prepare(`SELECT ${USER_COLUMNS} FROM users WHERE email_normalized = ?`).get(
+        normalizeEmail(emailNormalized),
+      ) as UserRow | undefined;
       return row ? rowToUser(row) : null;
     },
 
     updateDisplayName(userId: string, displayName: string | null): AppUser | null {
-      return updateUser(
+      return updateUser(userId, 'UPDATE users SET display_name = ?, updated_at = ? WHERE user_id = ?', [
+        displayName,
+        nowIso(),
         userId,
-        'UPDATE users SET display_name = ?, updated_at = ? WHERE user_id = ?',
-        [displayName, nowIso(), userId],
-      );
+      ]);
     },
 
     setStatus(userId: string, status: UserStatus): AppUser | null {
-      return updateUser(
+      return updateUser(userId, 'UPDATE users SET status = ?, updated_at = ? WHERE user_id = ?', [
+        status,
+        nowIso(),
         userId,
-        'UPDATE users SET status = ?, updated_at = ? WHERE user_id = ?',
-        [status, nowIso(), userId],
-      );
+      ]);
     },
 
     setRole(userId: string, role: UserRole): AppUser | null {
-      return updateUser(
+      return updateUser(userId, 'UPDATE users SET role = ?, updated_at = ? WHERE user_id = ?', [
+        role,
+        nowIso(),
         userId,
-        'UPDATE users SET role = ?, updated_at = ? WHERE user_id = ?',
-        [role, nowIso(), userId],
-      );
+      ]);
     },
 
     setMfaEnabled(userId: string, enabled: boolean): AppUser | null {
-      return updateUser(
+      return updateUser(userId, 'UPDATE users SET mfa_enabled = ?, updated_at = ? WHERE user_id = ?', [
+        enabled ? 1 : 0,
+        nowIso(),
         userId,
-        'UPDATE users SET mfa_enabled = ?, updated_at = ? WHERE user_id = ?',
-        [enabled ? 1 : 0, nowIso(), userId],
-      );
+      ]);
+    },
+
+    setCognitoSub(userId: string, cognitoSub: string): AppUser | null {
+      const current = getById(userId);
+      if (!current) return null;
+      if (current.cognitoSub === cognitoSub) return current;
+      const taken = getBySubRow(cognitoSub);
+      if (taken && taken.user_id !== userId) return null;
+      try {
+        return updateUser(userId, 'UPDATE users SET cognito_sub = ?, updated_at = ? WHERE user_id = ?', [
+          cognitoSub,
+          nowIso(),
+          userId,
+        ]);
+      } catch {
+        return null;
+      }
     },
 
     touchLogin(userId: string, at?: string): void {
       const stamp = at ?? nowIso();
-      prepare('UPDATE users SET last_login_at = ?, updated_at = ? WHERE user_id = ?')
-        .run(stamp, stamp, userId);
+      prepare('UPDATE users SET last_login_at = ?, updated_at = ? WHERE user_id = ?').run(stamp, stamp, userId);
     },
 
     listByStatus(status: UserStatus, limit?: number): AppUser[] {

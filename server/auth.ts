@@ -8,6 +8,7 @@ import {
   hashIp,
   provisionForAuth,
   remember,
+  revokeUserSessions,
   SESSION_MAX_AGE_MS,
   safeNextPath,
   sameToken,
@@ -62,6 +63,8 @@ const OPEN_PATHS = new Set([
   '/auth/api/resend-code',
   '/auth/api/forgot',
   '/auth/api/reset',
+  // The host restore script polls this with no session.
+  '/api/v1/health',
 ]);
 
 const AUTH_PAGE_PATHS = new Set(['/login', '/register', '/confirm-email', '/forgot-password', '/reset-password']);
@@ -84,6 +87,20 @@ export function registerAuth(
   const cognitoClient = options.cognitoClient ?? null;
   const registrationMode: RegistrationMode = options.registrationMode ?? 'approval';
   const legacyEmails = options.accountEmails;
+
+  function tokenCheck(nonce: string | null) {
+    return {
+      clientId: cognito.clientId,
+      nonce,
+      domain: cognito.domain,
+      ...(cognito.userPoolId ? { userPoolId: cognito.userPoolId } : {}),
+    };
+  }
+
+  function dropRequestSession(request: FastifyRequest) {
+    const prior = request.cookies[cookieName];
+    if (prior) sessions.delete(prior);
+  }
 
   function issue(
     reply: CookieReply,
@@ -142,7 +159,7 @@ export function registerAuth(
     url.searchParams.set('response_type', 'code');
     url.searchParams.set('client_id', cognito.clientId);
     url.searchParams.set('redirect_uri', cognito.redirectUri);
-    url.searchParams.set('scope', 'openid email offline_access');
+    url.searchParams.set('scope', 'openid email');
     url.searchParams.set('state', state);
     url.searchParams.set('nonce', nonce);
     url.searchParams.set('code_challenge', challenge);
@@ -158,7 +175,7 @@ export function registerAuth(
     reply.clearCookie('ps_oauth_state', { path: '/auth' });
     reply.clearCookie('ps_oauth_verifier', { path: '/auth' });
     reply.clearCookie('ps_oauth_nonce', { path: '/auth' });
-    if (!query.code || !query.state || !verifier || !nonce || query.state !== expected) {
+    if (!query.code || !query.state || !expected || !verifier || !nonce || !sameToken(query.state, expected)) {
       return reply.code(400).type('text/plain').send('The sign-in attempt did not match. Start again.');
     }
     const body = new URLSearchParams({
@@ -191,9 +208,7 @@ export function registerAuth(
       refresh_token?: string;
       expires_in?: unknown;
     };
-    const claims = json.id_token
-      ? await verify(json.id_token, { clientId: cognito.clientId, nonce, domain: cognito.domain }).catch(() => null)
-      : null;
+    const claims = json.id_token ? await verify(json.id_token, tokenCheck(nonce)).catch(() => null) : null;
     if (!claims) {
       return reply.code(401).type('text/plain').send('Sign-in was rejected.');
     }
@@ -219,6 +234,7 @@ export function registerAuth(
       } catch {
         // Best-effort.
       }
+      dropRequestSession(request);
       issue(reply, { userId: user.userId, role: user.role, email: user.email, ...tokenFields });
       return reply.redirect('/');
     }
@@ -227,6 +243,7 @@ export function registerAuth(
     if (!emailAllowed(claims.email, options.accountEmails)) {
       return reply.code(401).type('text/plain').send('Sign-in was rejected.');
     }
+    dropRequestSession(request);
     issue(reply, { email: claims.email, ...tokenFields });
     return reply.redirect('/');
   });
@@ -250,6 +267,7 @@ export function registerAuth(
     if (!id || !sessionLive(session) || !session || !sameToken(token, session.csrf)) {
       return reply.code(403).type('text/plain').send('Sign-out was rejected.');
     }
+    revokeUserSessions(sessions, { userId: session.userId, email: session.email });
     sessions.delete(id);
     reply.clearCookie(cookieName, {
       path: '/',
@@ -303,8 +321,24 @@ export function registerAuth(
     )
       return;
     const id = request.cookies[cookieName];
-    const session = id ? sessions.get(id) : undefined;
-    if (id && session && !sessionLive(session)) sessions.delete(id);
+    let session = id ? sessions.get(id) : undefined;
+    if (id && session && !sessionLive(session)) {
+      sessions.delete(id);
+      session = undefined;
+    }
+    if (users && id && session?.userId && sessionLive(session)) {
+      const row = users.getById(session.userId);
+      if (row?.status !== 'active') {
+        sessions.delete(id);
+        session = undefined;
+        reply.clearCookie(cookieName, {
+          path: '/',
+          httpOnly: true,
+          sameSite: 'lax',
+          secure: options.secure,
+        });
+      }
+    }
     const legacySession = !!session?.email && emailAllowed(session.email, legacyEmails);
     const valid = sessionLive(session) && (usersMode ? !!session?.userId || legacySession : !!session?.email);
     if (valid) return;

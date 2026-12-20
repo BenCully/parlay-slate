@@ -90,4 +90,7 @@ test('email_verified and sub shape the returned claims', async () => {
   assert.equal(await verifyCognitoIdToken(token({ ...claims, email_verified: undefined }), expected, keys), null);
   assert.equal(await verifyCognitoIdToken(token({ ...claims, sub: undefined }), expected, keys), null);
   assert.equal(await verifyCognitoIdToken(token({ ...claims, sub: '' }), expected, keys), null);
+  const pinned = { ...expected, userPoolId: 'us-east-1_abc123' };
+  assert.equal((await verifyCognitoIdToken(token(claims), pinned, keys))?.sub, claims.sub);
+  assert.equal(await verifyCognitoIdToken(token(claims), { ...expected, userPoolId: 'us-east-1_other' }, keys), null);
 });

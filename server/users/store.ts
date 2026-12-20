@@ -44,6 +44,7 @@ export interface UserStore {
   setStatus(userId: string, status: UserStatus): AppUser | null;
   setRole(userId: string, role: UserRole): AppUser | null;
   setMfaEnabled(userId: string, enabled: boolean): AppUser | null;
+  setCognitoSub(userId: string, cognitoSub: string): AppUser | null;
   touchLogin(userId: string, at?: string): void;
   listByStatus(status: UserStatus, limit?: number): AppUser[];
   audit(event: AuditEvent): void;
@@ -145,6 +146,19 @@ export function createMemoryUserStore(): UserStore & { auditEvents: AuditEvent[]
       if (!user) return null;
       user.mfaEnabled = enabled;
       user.updatedAt = nowIso();
+      return copy(user);
+    },
+
+    setCognitoSub(userId: string, cognitoSub: string): AppUser | null {
+      const user = byId.get(userId);
+      if (!user) return null;
+      if (user.cognitoSub === cognitoSub) return copy(user);
+      const taken = bySub.get(cognitoSub);
+      if (taken && taken.userId !== userId) return null;
+      bySub.delete(user.cognitoSub);
+      user.cognitoSub = cognitoSub;
+      user.updatedAt = nowIso();
+      bySub.set(cognitoSub, user);
       return copy(user);
     },
 

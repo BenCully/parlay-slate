@@ -429,8 +429,8 @@ export async function deleteParlaySlip(slipId: string) {
 // signed-in endpoints below ride apiGet/apiPost/apiSend, which add it.
 export type AuthLoginBody =
   | { email: string; password: string; next?: string }
-  | { email: string; challengeSession: string; newPassword: string }
-  | { email: string; challengeSession: string; totpCode: string };
+  | { email: string; challengeSession: string; newPassword: string; next?: string }
+  | { email: string; challengeSession: string; totpCode: string; next?: string };
 
 async function authPost<T>(path: string, body: unknown): Promise<T> {
   let response: Response;
@@ -494,6 +494,6 @@ export function mfaVerifySetup(code: string) {
   return apiPost<AuthOkDto>('/auth/api/mfa/verify-setup', { code });
 }
 
-export function mfaDisable() {
-  return apiPost<AuthOkDto>('/auth/api/mfa/disable', {});
+export function mfaDisable(body: { currentPassword: string }) {
+  return apiPost<AuthOkDto>('/auth/api/mfa/disable', body);
 }

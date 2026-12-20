@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { type FormEvent, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import type { LoginChallengeDto } from '../../../../shared/auth-contracts.js';
 import { authLogin } from '../../app/api';
@@ -34,9 +34,15 @@ export function LoginPage() {
     try {
       if (challenge) {
         const challengeEmail = challenge.email || email;
-        const result = challenge.challenge === 'new_password_required'
-          ? await authLogin({ email: challengeEmail, challengeSession: challenge.challengeSession, newPassword, next })
-          : await authLogin({ email: challengeEmail, challengeSession: challenge.challengeSession, totpCode, next });
+        const result =
+          challenge.challenge === 'new_password_required'
+            ? await authLogin({
+                email: challengeEmail,
+                challengeSession: challenge.challengeSession,
+                newPassword,
+                next,
+              })
+            : await authLogin({ email: challengeEmail, challengeSession: challenge.challengeSession, totpCode, next });
         await handleResult(result);
       } else {
         const result = await authLogin({ email, password, next });
@@ -54,7 +60,8 @@ export function LoginPage() {
       {challenge?.challenge === 'new_password_required' ? (
         <form className={styles.form} onSubmit={onSubmit}>
           <p className={styles.hint}>Choose a new password to finish signing in.</p>
-          <label className={styles.field} htmlFor="new-password">New password
+          <label className={styles.field} htmlFor="new-password">
+            New password
             <input
               id="new-password"
               data-glass="sunken"
@@ -67,12 +74,15 @@ export function LoginPage() {
           </label>
           <p className={styles.hint}>At least 12 characters with uppercase, lowercase, and a number.</p>
           <ErrorNote message={error} />
-          <Button type="submit" disabled={busy} aria-busy={busy}>{busy ? 'Signing in' : 'Set new password'}</Button>
+          <Button type="submit" disabled={busy} aria-busy={busy}>
+            {busy ? 'Signing in' : 'Set new password'}
+          </Button>
         </form>
       ) : challenge?.challenge === 'software_token_mfa' ? (
         <form className={styles.form} onSubmit={onSubmit}>
           <p className={styles.hint}>Enter the 6-digit code from your authenticator app.</p>
-          <label className={styles.field} htmlFor="totp-code">Authenticator code
+          <label className={styles.field} htmlFor="totp-code">
+            Authenticator code
             <input
               id="totp-code"
               data-glass="sunken"
@@ -85,11 +95,14 @@ export function LoginPage() {
             />
           </label>
           <ErrorNote message={error} />
-          <Button type="submit" disabled={busy} aria-busy={busy}>{busy ? 'Signing in' : 'Verify code'}</Button>
+          <Button type="submit" disabled={busy} aria-busy={busy}>
+            {busy ? 'Signing in' : 'Verify code'}
+          </Button>
         </form>
       ) : (
         <form className={styles.form} onSubmit={onSubmit}>
-          <label className={styles.field} htmlFor="email">Email
+          <label className={styles.field} htmlFor="email">
+            Email
             <input
               id="email"
               data-glass="sunken"
@@ -100,7 +113,8 @@ export function LoginPage() {
               onChange={(event) => setEmail(event.target.value)}
             />
           </label>
-          <label className={styles.field} htmlFor="password">Password
+          <label className={styles.field} htmlFor="password">
+            Password
             <input
               id="password"
               data-glass="sunken"
@@ -112,11 +126,14 @@ export function LoginPage() {
             />
           </label>
           <ErrorNote message={error} />
-          <Button type="submit" disabled={busy} aria-busy={busy}>{busy ? 'Signing in' : 'Sign in'}</Button>
+          <Button type="submit" disabled={busy} aria-busy={busy}>
+            {busy ? 'Signing in' : 'Sign in'}
+          </Button>
         </form>
       )}
       <div className={styles.links}>
         <Link to="/register">Create an account</Link>
+        <Link to="/confirm-email">Confirm your email</Link>
         <Link to="/forgot-password">Forgot password?</Link>
       </div>
     </AuthShell>

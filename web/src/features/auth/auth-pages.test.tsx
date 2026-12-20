@@ -30,7 +30,7 @@ function stubAssign() {
 
 function bodyOf(call: unknown[]): Record<string, unknown> {
   const init = call[1] as { body?: string } | undefined;
-  return init?.body ? JSON.parse(init.body) as Record<string, unknown> : {};
+  return init?.body ? (JSON.parse(init.body) as Record<string, unknown>) : {};
 }
 
 function renderPage(ui: ReactNode, entry = '/login') {
@@ -73,12 +73,13 @@ describe('LoginPage', () => {
       password: 'correct horse battery',
       next: '/runs',
     });
+    expect(screen.getByRole('link', { name: 'Confirm your email' }).getAttribute('href')).toBe('/confirm-email');
   });
 
   it('answers a software-token challenge with the code and challenge session', async () => {
     const assign = stubAssign();
     const fetchMock = vi.fn(async (_url: unknown, init?: { body?: string }) => {
-      const body = init?.body ? JSON.parse(init.body) as Record<string, unknown> : {};
+      const body = init?.body ? (JSON.parse(init.body) as Record<string, unknown>) : {};
       if (body.totpCode) return jsonResponse({ ok: true, location: '/' });
       return jsonResponse({
         challenge: 'software_token_mfa',
@@ -110,7 +111,9 @@ describe('LoginPage', () => {
 
   it('shows the API error message when sign-in is rejected', async () => {
     stubAssign();
-    const fetchMock = vi.fn(async () => jsonResponse({ code: 'UNAUTHORIZED', message: 'Email or password is incorrect.' }, 401));
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({ code: 'UNAUTHORIZED', message: 'Email or password is incorrect.' }, 401),
+    );
     globalThis.fetch = fetchMock as typeof fetch;
     const user = userEvent.setup();
     renderPage(<LoginPage />);
@@ -138,7 +141,10 @@ describe('AccountPage MFA', () => {
       const method = init?.method ?? 'GET';
       if (path === '/auth/api/me') return jsonResponse(me);
       if (path === '/auth/api/mfa/setup' && method === 'POST') {
-        return jsonResponse({ secretCode: 'SECRETCODE123', otpauthUri: 'otpauth://totp/Parlay%20Slate:ben%3Fsecret=SECRETCODE123' });
+        return jsonResponse({
+          secretCode: 'SECRETCODE123',
+          otpauthUri: 'otpauth://totp/Parlay%20Slate:ben%3Fsecret=SECRETCODE123',
+        });
       }
       if (path === '/auth/api/mfa/verify-setup' && method === 'POST') {
         me.mfaEnabled = true;

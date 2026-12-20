@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import http from 'node:http';
-import { mkdtemp, mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { createApp } from '../../server/app.js';
 import { hashIp, provisionForAuth, safeNextPath } from '../../server/auth.js';
-import { createMemoryUserStore } from '../../server/users/store.js';
+import { provisionByEmail } from '../../server/auth-session.js';
 import type { CognitoAuthClient, SignUpResult, SimpleResult } from '../../server/cognito-client.js';
 import type { RegistrationMode } from '../../server/exposure.js';
+import { createMemoryUserStore } from '../../server/users/store.js';
 
 const HOST = 'parlay.bencully.com';
 const ORIGIN = `https://${HOST}`;
@@ -18,15 +19,17 @@ const COOKIE = '__Host-ps_session';
 const previousTestDomain = process.env.PARLAY_COGNITO_TEST_DOMAIN;
 
 function makeIdToken(email: string, verified = true, extra: Record<string, unknown> = {}) {
-  const payload = Buffer.from(JSON.stringify({
-    aud: 'client',
-    email,
-    sub: `sub:${email}`,
-    email_verified: verified,
-    token_use: 'id',
-    nonce: 'ignored',
-    ...extra,
-  })).toString('base64url');
+  const payload = Buffer.from(
+    JSON.stringify({
+      aud: 'client',
+      email,
+      sub: `sub:${email}`,
+      email_verified: verified,
+      token_use: 'id',
+      nonce: 'ignored',
+      ...extra,
+    }),
+  ).toString('base64url');
   return `h.${payload}.s`;
 }
 
@@ -43,7 +46,11 @@ async function fakeVerify(token: string, expected: { clientId: string; nonce: st
   };
   if (claims.aud !== expected.clientId || claims.token_use !== 'id' || !claims.email) return null;
   if (expected.nonce !== null && claims.nonce !== expected.nonce) return null;
-  return { email: claims.email, sub: claims.sub, emailVerified: claims.email_verified === true || claims.email_verified === 'true' };
+  return {
+    email: claims.email,
+    sub: claims.sub,
+    emailVerified: claims.email_verified === true || claims.email_verified === 'true',
+  };
 }
 
 function makeFake() {
@@ -53,10 +60,13 @@ function makeFake() {
     expiresIn: 3600,
     changeResult: undefined as SimpleResult | undefined,
     refreshCalls: 0,
+    refreshUsernames: [] as string[],
+    refreshResult: undefined as { kind: 'error' } | undefined,
     lastChangeToken: '',
     updateCalls: [] as [string, string | null][],
     signOutTokens: [] as string[],
     setPrefCalls: [] as [string, boolean][],
+    prefResult: undefined as SimpleResult | undefined,
   };
   const tokensFor = (email: string, verified = true) => ({
     accessToken: `access:${email}`,
@@ -107,18 +117,22 @@ function makeFake() {
     },
     async changePassword(accessToken, currentPassword) {
       behavior.lastChangeToken = accessToken;
-      return behavior.changeResult ?? (currentPassword === 'correct-password' ? { kind: 'ok' } : { kind: 'unauthorized' });
+      return (
+        behavior.changeResult ?? (currentPassword === 'correct-password' ? { kind: 'ok' } : { kind: 'unauthorized' })
+      );
     },
     async updateUserAttributes(accessToken, displayName) {
       behavior.updateCalls.push([accessToken, displayName]);
       return { kind: 'ok' };
     },
-    async refreshTokens(refreshToken, email) {
+    async refreshTokens(refreshToken, username) {
       behavior.refreshCalls += 1;
+      behavior.refreshUsernames.push(username);
       assert.ok(refreshToken.startsWith('refresh:'));
+      if (behavior.refreshResult) return behavior.refreshResult;
       return {
         kind: 'tokens',
-        tokens: { accessToken: 'access-refreshed', idToken: makeIdToken(email), expiresIn: 3600 },
+        tokens: { accessToken: 'access-refreshed', idToken: makeIdToken('refreshed@example.com'), expiresIn: 3600 },
       };
     },
     async associateSoftwareToken() {
@@ -129,7 +143,7 @@ function makeFake() {
     },
     async setSoftwareTokenPreference(accessToken, enabled) {
       behavior.setPrefCalls.push([accessToken, enabled]);
-      return { kind: 'ok' as const };
+      return behavior.prefResult ?? { kind: 'ok' as const };
     },
     async globalSignOut(accessToken) {
       behavior.signOutTokens.push(accessToken);
@@ -139,7 +153,14 @@ function makeFake() {
 }
 
 type Ctx = Awaited<ReturnType<typeof build>>;
-type CallResult = { status: number; text: string; json: any; cookies: string[]; location: string };
+type CallResult = {
+  status: number;
+  text: string;
+  json: any;
+  cookies: string[];
+  location: string;
+  cacheControl: string;
+};
 
 async function build(mode: RegistrationMode = 'approval') {
   process.env.PARLAY_COGNITO_TEST_DOMAIN = '1';
@@ -179,7 +200,7 @@ function call(
   ctx: Ctx,
   method: string,
   path: string,
-  opts: { body?: unknown; cookie?: string; csrf?: string; origin?: string | false } = {},
+  opts: { body?: unknown; cookie?: string; csrf?: string; origin?: string | false; forwarded?: string } = {},
 ): Promise<CallResult> {
   return new Promise((resolve, reject) => {
     const headers: Record<string, string> = { host: HOST };
@@ -188,8 +209,12 @@ function call(
       payload = JSON.stringify(opts.body);
       headers['content-type'] = 'application/json';
     }
-    if (opts.origin === undefined) headers.origin = ORIGIN;
-    else if (opts.origin !== false) headers.origin = opts.origin;
+    // Browsers omit Origin on a same-origin GET. POST still sends it.
+    const isGet = method === 'GET' || method === 'HEAD';
+    if (opts.origin === undefined) {
+      if (!isGet) headers.origin = ORIGIN;
+    } else if (opts.origin !== false) headers.origin = opts.origin;
+    if (opts.forwarded) headers['x-forwarded-for'] = opts.forwarded;
     if (opts.cookie) headers.cookie = opts.cookie;
     if (opts.csrf) headers['x-csrf-token'] = opts.csrf;
     const req = http.request({ hostname: '127.0.0.1', port: ctx.port, path, method, headers }, (res) => {
@@ -210,6 +235,7 @@ function call(
           json,
           cookies: Array.isArray(raw) ? raw : [raw],
           location: String(res.headers.location ?? ''),
+          cacheControl: String(res.headers['cache-control'] ?? ''),
         });
       });
     });
@@ -250,7 +276,9 @@ test('approval mode: register, confirm, pending login rejected, activation, sess
     assert.equal(pending.cognitoSub, 'sub:new@example.com');
     assert.equal(pending.displayName, 'Neo');
 
-    const confirm = await call(ctx, 'POST', '/auth/api/confirm', { body: { email: 'new@example.com', code: '123456' } });
+    const confirm = await call(ctx, 'POST', '/auth/api/confirm', {
+      body: { email: 'new@example.com', code: '123456' },
+    });
     assert.equal(confirm.status, 200, confirm.text);
     assert.equal(ctx.users.getByEmail('new@example.com')?.status, 'pending');
 
@@ -308,7 +336,14 @@ test('approval mode: register, confirm, pending login rejected, activation, sess
     assert.deepEqual(changed.json, { ok: true });
 
     const types = ctx.users.auditEvents.map((event) => event.type);
-    for (const expected of ['register', 'confirm', 'login_failure', 'login_success', 'profile_updated', 'password_changed']) {
+    for (const expected of [
+      'register',
+      'confirm',
+      'login_failure',
+      'login_success',
+      'profile_updated',
+      'password_changed',
+    ]) {
       assert.ok(types.includes(expected), `missing audit ${expected}: ${types.join(',')}`);
     }
 
@@ -323,12 +358,18 @@ test('approval mode: register, confirm, pending login rejected, activation, sess
 
 test('provisionForAuth: legacy emails become active admins, others follow the mode', () => {
   const users = createMemoryUserStore();
-  const legacy = provisionForAuth(users, 'approval', ['ben@example.com'], { sub: 's-legacy', email: 'Ben@Example.com' });
+  const legacy = provisionForAuth(users, 'approval', ['ben@example.com'], {
+    sub: 's-legacy',
+    email: 'Ben@Example.com',
+  });
   assert.equal(legacy.role, 'admin');
   assert.equal(legacy.status, 'active');
   assert.equal(legacy.source, 'legacy_allowlist');
 
-  const pending = provisionForAuth(users, 'approval', ['ben@example.com'], { sub: 's-pending', email: 'p@example.com' });
+  const pending = provisionForAuth(users, 'approval', ['ben@example.com'], {
+    sub: 's-pending',
+    email: 'p@example.com',
+  });
   assert.equal(pending.role, 'user');
   assert.equal(pending.status, 'pending');
   assert.equal(pending.source, 'self_signup');
@@ -341,6 +382,14 @@ test('provisionForAuth: legacy emails become active admins, others follow the mo
 
   const again = provisionForAuth(users, 'open', [], { sub: 's-open', email: 'o@example.com' });
   assert.equal(again.userId, open.userId);
+
+  const placeholder = provisionByEmail(users, 'approval', [], 'pending@example.com');
+  assert.equal(placeholder.cognitoSub, 'pending:pending@example.com');
+  const reconciled = provisionForAuth(users, 'approval', [], { sub: 'real-sub', email: 'pending@example.com' });
+  assert.equal(reconciled.userId, placeholder.userId);
+  assert.equal(reconciled.cognitoSub, 'real-sub');
+  assert.equal(users.getBySub('real-sub')?.userId, placeholder.userId);
+  assert.equal(users.getBySub('pending:pending@example.com'), null);
 });
 
 test('open mode and legacy login provision active users; disabled users are rejected', async () => {
@@ -480,7 +529,23 @@ test('mfa setup, verify and disable ride the session and CSRF checks', async () 
     const me = await call(ctx, 'GET', '/auth/api/me', { cookie });
     assert.equal(me.json.mfaEnabled, true);
 
-    const disabled = await call(ctx, 'POST', '/auth/api/mfa/disable', { cookie, csrf, body: {} });
+    const missingPassword = await call(ctx, 'POST', '/auth/api/mfa/disable', { cookie, csrf, body: {} });
+    assert.equal(missingPassword.status, 400);
+    assert.equal(ctx.users.getByEmail('setup@example.com')?.mfaEnabled, true);
+
+    const wrongPassword = await call(ctx, 'POST', '/auth/api/mfa/disable', {
+      cookie,
+      csrf,
+      body: { currentPassword: 'nope' },
+    });
+    assert.equal(wrongPassword.status, 401);
+    assert.equal(ctx.users.getByEmail('setup@example.com')?.mfaEnabled, true);
+
+    const disabled = await call(ctx, 'POST', '/auth/api/mfa/disable', {
+      cookie,
+      csrf,
+      body: { currentPassword: 'correct-password' },
+    });
     assert.equal(disabled.status, 200, disabled.text);
     assert.equal(ctx.users.getByEmail('setup@example.com')?.mfaEnabled, false);
   } finally {
@@ -501,6 +566,7 @@ test('an expired access token is refreshed before a self-API call', async () => 
     });
     assert.equal(changed.status, 200, changed.text);
     assert.equal(ctx.behavior.refreshCalls, 1);
+    assert.deepEqual(ctx.behavior.refreshUsernames, ['sub:refresh@example.com']);
     assert.equal(ctx.behavior.lastChangeToken, 'access-refreshed');
   } finally {
     await ctx.close();
@@ -612,12 +678,15 @@ test('the hosted-ui callback provisions like the BFF login path', async () => {
   globalThis.fetch = async (input) => {
     if (String(input) === 'https://auth.example.test/oauth2/token') {
       const idToken = makeIdToken(currentEmail, true, { nonce: pendingNonce });
-      return new Response(JSON.stringify({
-        id_token: idToken,
-        access_token: `access:${currentEmail}`,
-        refresh_token: `refresh:${currentEmail}`,
-        expires_in: 3600,
-      }), { status: 200 });
+      return new Response(
+        JSON.stringify({
+          id_token: idToken,
+          access_token: `access:${currentEmail}`,
+          refresh_token: `refresh:${currentEmail}`,
+          expires_in: 3600,
+        }),
+        { status: 200 },
+      );
     }
     return original(input);
   };
@@ -655,6 +724,169 @@ test('the hosted-ui callback provisions like the BFF login path', async () => {
     assert.equal(ctx.users.getByEmail('ben@example.com')?.role, 'admin');
   } finally {
     globalThis.fetch = original;
+    await ctx.close();
+  }
+});
+
+test('GET /auth/api/me works without an Origin header and is not cached', async () => {
+  const ctx = await build('open');
+  try {
+    const { cookie } = await loginOk(ctx, 'me@example.com');
+    const me = await call(ctx, 'GET', '/auth/api/me', { cookie, origin: false });
+    assert.equal(me.status, 200, me.text);
+    assert.equal(me.json.email, 'me@example.com');
+    assert.equal(me.cacheControl, 'no-store');
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('closed registration never calls Cognito', async () => {
+  const ctx = await build('closed');
+  try {
+    const res = await call(ctx, 'POST', '/auth/api/register', {
+      body: { email: 'new@example.com', password: 'Password1!' },
+    });
+    assert.equal(res.status, 403);
+    assert.equal(res.json.code, 'REGISTRATION_CLOSED');
+    assert.equal(ctx.behavior.signUpCalls, 0);
+    assert.equal(ctx.users.getByEmail('new@example.com'), null);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('a disabled account loses its session on the next request', async () => {
+  const ctx = await build('open');
+  try {
+    const { cookie } = await loginOk(ctx, 'gone@example.com');
+    const user = ctx.users.getByEmail('gone@example.com');
+    assert.ok(user);
+    ctx.users.setStatus(user.userId, 'disabled');
+    const me = await call(ctx, 'GET', '/auth/api/me', { cookie });
+    assert.equal(me.status, 401);
+    const page = await call(ctx, 'GET', '/runs', { cookie });
+    assert.equal(page.status, 302);
+    assert.match(page.location, /^\/login/);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('password change and reset drop the other sessions for that account', async () => {
+  const ctx = await build('open');
+  try {
+    const first = await loginOk(ctx, 'multi@example.com');
+    const second = await loginOk(ctx, 'multi@example.com');
+    const csrf = await csrfFor(ctx, first.cookie);
+    const changed = await call(ctx, 'POST', '/auth/api/change-password', {
+      cookie: first.cookie,
+      csrf,
+      body: { currentPassword: 'correct-password', newPassword: 'NewPassword1!' },
+    });
+    assert.equal(changed.status, 200, changed.text);
+    assert.equal((await call(ctx, 'GET', '/auth/api/me', { cookie: first.cookie })).status, 200);
+    assert.equal((await call(ctx, 'GET', '/auth/api/me', { cookie: second.cookie })).status, 401);
+
+    const again = await loginOk(ctx, 'multi@example.com');
+    const reset = await call(ctx, 'POST', '/auth/api/reset', {
+      body: { email: 'multi@example.com', code: '123456', password: 'NewPassword1!' },
+    });
+    assert.equal(reset.status, 200, reset.text);
+    assert.equal((await call(ctx, 'GET', '/auth/api/me', { cookie: again.cookie })).status, 401);
+    assert.equal((await call(ctx, 'GET', '/auth/api/me', { cookie: first.cookie })).status, 401);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('signing in again replaces the session cookie that was sent', async () => {
+  const ctx = await build('open');
+  try {
+    const first = await loginOk(ctx, 'again@example.com');
+    const second = await call(ctx, 'POST', '/auth/api/login', {
+      cookie: first.cookie,
+      body: { email: 'again@example.com', password: 'correct-password' },
+    });
+    assert.equal(second.status, 200, second.text);
+    const next = sessionPair(second);
+    assert.notEqual(next, first.cookie);
+    assert.equal((await call(ctx, 'GET', '/auth/api/me', { cookie: first.cookie })).status, 401);
+    assert.equal((await call(ctx, 'GET', '/auth/api/me', { cookie: next })).status, 200);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('confirm and reset are rate limited per email', async () => {
+  const ctx = await build('approval');
+  try {
+    for (let i = 0; i < 10; i += 1) {
+      const res = await call(ctx, 'POST', '/auth/api/confirm', {
+        body: { email: 'codes@example.com', code: '999999' },
+      });
+      assert.equal(res.status, 400, res.text);
+    }
+    const limited = await call(ctx, 'POST', '/auth/api/confirm', {
+      body: { email: 'codes@example.com', code: '999999' },
+    });
+    assert.equal(limited.status, 429);
+    const other = await call(ctx, 'POST', '/auth/api/confirm', {
+      body: { email: 'other-codes@example.com', code: '123456' },
+    });
+    assert.equal(other.status, 200, other.text);
+
+    for (let i = 0; i < 10; i += 1) {
+      const res = await call(ctx, 'POST', '/auth/api/reset', {
+        body: { email: 'reset-limit@example.com', code: '999999', password: 'NewPassword1!' },
+      });
+      assert.equal(res.status, 400, res.text);
+    }
+    const resetLimited = await call(ctx, 'POST', '/auth/api/reset', {
+      body: { email: 'reset-limit@example.com', code: '123456', password: 'NewPassword1!' },
+    });
+    assert.equal(resetLimited.status, 429);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('a failed MFA preference change does not update the account row', async () => {
+  const ctx = await build('open');
+  try {
+    const { cookie } = await loginOk(ctx, 'mfa-fail@example.com');
+    const csrf = await csrfFor(ctx, cookie);
+    ctx.behavior.prefResult = { kind: 'error' };
+    const verified = await call(ctx, 'POST', '/auth/api/mfa/verify-setup', { cookie, csrf, body: { code: '123456' } });
+    assert.equal(verified.status, 502);
+    assert.equal(ctx.users.getByEmail('mfa-fail@example.com')?.mfaEnabled, false);
+
+    ctx.behavior.prefResult = { kind: 'ok' };
+    const enabled = await call(ctx, 'POST', '/auth/api/mfa/verify-setup', { cookie, csrf, body: { code: '123456' } });
+    assert.equal(enabled.status, 200, enabled.text);
+    ctx.behavior.prefResult = { kind: 'error' };
+    const disabled = await call(ctx, 'POST', '/auth/api/mfa/disable', {
+      cookie,
+      csrf,
+      body: { currentPassword: 'correct-password' },
+    });
+    assert.equal(disabled.status, 502);
+    assert.equal(ctx.users.getByEmail('mfa-fail@example.com')?.mfaEnabled, true);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('the audit IP follows X-Forwarded-For from the loopback proxy', async () => {
+  const ctx = await build('open');
+  try {
+    await call(ctx, 'POST', '/auth/api/login', {
+      forwarded: '203.0.113.9',
+      body: { email: 'ben@example.com', password: 'correct-password' },
+    });
+    const success = ctx.users.auditEvents.find((event) => event.type === 'login_success');
+    assert.equal(success?.ipHash, hashIp('203.0.113.9'));
+  } finally {
     await ctx.close();
   }
 });

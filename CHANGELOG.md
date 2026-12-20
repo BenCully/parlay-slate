@@ -6,6 +6,31 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-20T17:48:01-06:00
+
+The Cognito review findings are fixed before cutover. `SECRET_HASH` is now
+HMAC of `username + clientId`. A refresh uses the Cognito `sub`, and a
+`pending:` placeholder sub is replaced on the first login that knows the
+real one. `GET /auth/api/me` no longer requires an `Origin` header.
+`/auth/login` asks only for `openid email`. With a public host, Fastify
+trusts `X-Forwarded-For` from loopback and the Docker bridge gateway, so
+rate limits and audit hashes see the client address. `PARLAY_REGISTRATION_MODE=closed`
+rejects register before Cognito. A pending or disabled account loses its
+session on the next request. Password change keeps the current session and
+drops the others. Password reset and sign-out drop every session for that
+account. Signing in again drops the session cookie that was sent. MFA
+enable and disable update SQLite only after Cognito accepts the preference,
+and disable requires the current password. Confirm and reset are rate
+limited. The session cap is 500, and expired sessions are dropped before a
+live one is evicted. `/auth/*` responses are `Cache-Control: no-store`.
+`GET /api/v1/health` is open so the host restore check can succeed.
+`COGNITO_USER_POOL_ID`, when set, pins the id-token issuer. Risk-50 output
+is unchanged (no engine change).
+
+`npm run check`: typecheck, 444 unit tests (21.7s), 47 API tests (10.5s),
+lint, size budget. `npm run test:web`: 40 files, 328 tests (7.5s).
+`npm run build:web`, gzip budgets, and knip passed. No paid call was made.
+
 ## 2026-12-20T17:03:08-06:00
 
 The Linux runs-page baseline is back to the previous shot. One

@@ -5,8 +5,10 @@ import {
   provisionByEmail,
   provisionForAuth,
   readSession,
+  revokeUserSessions,
   safeNextPath,
   sameToken,
+  sessionCookieName,
   type VerifyIdToken,
 } from './auth-session.js';
 import type { CognitoAuthClient, CognitoTokens } from './cognito-client.js';
@@ -142,8 +144,8 @@ export function registerAccountApi(app: FastifyInstance, deps: AccountApiDeps) {
   function unauthenticated(request: FastifyRequest, reply: FastifyReply) {
     return fail(request, reply, 401, 'UNAUTHORIZED', 'Sign in to use Parlay Slate.');
   }
-  function relogin(request: FastifyRequest, reply: FastifyReply) {
-    return fail(request, reply, 401, 'UNAUTHORIZED', 'Sign in again to change your password.');
+  function relogin(request: FastifyRequest, reply: FastifyReply, message = 'Sign in again to change your password.') {
+    return fail(request, reply, 401, 'UNAUTHORIZED', message);
   }
   function incorrectCredentials(request: FastifyRequest, reply: FastifyReply) {
     return fail(request, reply, 401, 'UNAUTHORIZED', 'Email or password is incorrect.');
@@ -156,8 +158,11 @@ export function registerAccountApi(app: FastifyInstance, deps: AccountApiDeps) {
       return stored.accessToken;
     }
     if (!stored.refreshToken) return stored.accessToken ?? null;
+    const user = stored.userId ? store.getById(stored.userId) : null;
+    const username = user?.cognitoSub ?? '';
+    if (!username || username.startsWith('pending:')) return null;
     try {
-      const result = await client.refreshTokens(stored.refreshToken, stored.email ?? '');
+      const result = await client.refreshTokens(stored.refreshToken, username);
       if (result.kind !== 'tokens') return null;
       stored.accessToken = result.tokens.accessToken;
       if (result.tokens.refreshToken) stored.refreshToken = result.tokens.refreshToken;
@@ -178,7 +183,24 @@ export function registerAccountApi(app: FastifyInstance, deps: AccountApiDeps) {
       unauthenticated(request, reply);
       return null;
     }
+    const user = store.getById(session.userId);
+    if (user?.status !== 'active') {
+      sessions.delete(session.id);
+      reply.clearCookie(sessionCookieName(secure), {
+        path: '/',
+        httpOnly: true,
+        sameSite: 'lax',
+        secure,
+      });
+      unauthenticated(request, reply);
+      return null;
+    }
     return session;
+  }
+
+  function dropRequestSession(request: FastifyRequest) {
+    const prior = request.cookies[sessionCookieName(secure)];
+    if (prior) sessions.delete(prior);
   }
 
   function csrfPasses(request: FastifyRequest, session: AuthSession): boolean {
@@ -202,7 +224,12 @@ export function registerAccountApi(app: FastifyInstance, deps: AccountApiDeps) {
   ) {
     let claims: { email: string; sub?: string; emailVerified?: boolean } | null = null;
     try {
-      claims = await verify(tokens.idToken, { clientId: cognito.clientId, nonce: null, domain: cognito.domain });
+      claims = await verify(tokens.idToken, {
+        clientId: cognito.clientId,
+        nonce: null,
+        domain: cognito.domain,
+        ...(cognito.userPoolId ? { userPoolId: cognito.userPoolId } : {}),
+      });
     } catch {
       claims = null;
     }
@@ -230,6 +257,7 @@ export function registerAccountApi(app: FastifyInstance, deps: AccountApiDeps) {
       return incorrectCredentials(request, reply);
     }
     buckets.delete(`login-email:${emailNormalized}`);
+    dropRequestSession(request);
     audit(request, { userId: user.userId, emailNormalized, type: 'login_success' });
     try {
       store.touchLogin(user.userId);
@@ -284,6 +312,9 @@ export function registerAccountApi(app: FastifyInstance, deps: AccountApiDeps) {
 
   app.post('/auth/api/register', async (request, reply) => {
     if (!originOk(request)) return badOrigin(request, reply);
+    if (registrationMode === 'closed') {
+      return fail(request, reply, 403, 'REGISTRATION_CLOSED', 'Registration is closed.');
+    }
     const body = bodyRecord(request.body);
     if (!body) return invalid(request, reply);
     const email = emailField(body);
@@ -340,6 +371,13 @@ export function registerAccountApi(app: FastifyInstance, deps: AccountApiDeps) {
     if (!email || !codeRaw) return invalid(request, reply);
     const code = codeRaw.trim();
     if (!code) return invalid(request, reply);
+    if (
+      !tryRate([
+        { key: `confirm:ip:${request.ip}`, windowMs: LOGIN_WINDOW_MS, limit: 30 },
+        { key: `confirm:email:${email}`, windowMs: LOGIN_WINDOW_MS, limit: 10 },
+      ])
+    )
+      return rateLimited(request, reply);
     let result: Awaited<ReturnType<CognitoAuthClient['confirmSignUp']>>;
     try {
       result = await client.confirmSignUp(email, code);
@@ -474,6 +512,13 @@ export function registerAccountApi(app: FastifyInstance, deps: AccountApiDeps) {
     if (!email || !codeRaw || !password) return invalid(request, reply);
     const code = codeRaw.trim();
     if (!code) return invalid(request, reply);
+    if (
+      !tryRate([
+        { key: `reset:ip:${request.ip}`, windowMs: LOGIN_WINDOW_MS, limit: 30 },
+        { key: `reset:email:${email}`, windowMs: LOGIN_WINDOW_MS, limit: 10 },
+      ])
+    )
+      return rateLimited(request, reply);
     let result: Awaited<ReturnType<CognitoAuthClient['confirmForgotPassword']>>;
     try {
       result = await client.confirmForgotPassword(email, code, password);
@@ -490,8 +535,10 @@ export function registerAccountApi(app: FastifyInstance, deps: AccountApiDeps) {
       return fail(request, reply, 400, 'CODE_EXPIRED', 'That code has expired. Request a new one.');
     }
     if (result.kind === 'error') return unavailable(request, reply, 'Password reset is unavailable. Try again.');
+    const resetUser = store.getByEmail(email);
+    revokeUserSessions(sessions, { userId: resetUser?.userId, email });
     audit(request, {
-      userId: store.getByEmail(email)?.userId,
+      userId: resetUser?.userId,
       emailNormalized: email,
       type: 'password_reset',
     });
@@ -499,7 +546,7 @@ export function registerAccountApi(app: FastifyInstance, deps: AccountApiDeps) {
   });
 
   app.get('/auth/api/me', async (request, reply) => {
-    if (!originOk(request)) return badOrigin(request, reply);
+    // Browsers omit Origin on a same-origin GET. The session cookie is SameSite=Lax.
     const session = sessionUser(request, reply);
     if (!session) return;
     const user = store.getById(session.userId as string);
@@ -557,6 +604,7 @@ export function registerAccountApi(app: FastifyInstance, deps: AccountApiDeps) {
     }
     if (result.kind === 'unauthorized') return relogin(request, reply);
     if (result.kind === 'error') return unavailable(request, reply, 'Password change is unavailable. Try again.');
+    revokeUserSessions(sessions, { userId: session.userId, email: session.email }, session.id);
     audit(request, {
       userId: session.userId,
       emailNormalized: session.email,
@@ -616,11 +664,15 @@ export function registerAccountApi(app: FastifyInstance, deps: AccountApiDeps) {
     if (result.kind !== 'ok') {
       return fail(request, reply, 400, 'CODE_MISMATCH', "That code didn't match.");
     }
+    let preference: Awaited<ReturnType<CognitoAuthClient['setSoftwareTokenPreference']>>;
     try {
-      await client.setSoftwareTokenPreference(token, true);
+      preference = await client.setSoftwareTokenPreference(token, true);
     } catch {
-      // The verified enrollment still records below.
+      preference = { kind: 'error' };
     }
+    if (preference.kind === 'unauthorized')
+      return relogin(request, reply, 'Sign in again to change authenticator settings.');
+    if (preference.kind !== 'ok') return unavailable(request, reply, 'MFA setup is unavailable. Try again.');
     store.setMfaEnabled(session.userId as string, true);
     audit(request, {
       userId: session.userId,
@@ -635,14 +687,41 @@ export function registerAccountApi(app: FastifyInstance, deps: AccountApiDeps) {
     const session = sessionUser(request, reply);
     if (!session) return;
     if (!csrfPasses(request, session)) return badCsrf(request, reply);
-    const token = await validAccessToken(session).catch(() => null);
-    if (token) {
-      try {
-        await client.setSoftwareTokenPreference(token, false);
-      } catch {
-        // Best-effort.
-      }
+    const body = bodyRecord(request.body);
+    if (!body) return invalid(request, reply);
+    const currentPassword = stringField(body, 'currentPassword', 256);
+    if (!currentPassword) return invalid(request, reply, 'Enter your current password.');
+    const account = store.getById(session.userId as string);
+    const email = account?.email ?? session.email;
+    if (!email) return relogin(request, reply, 'Sign in again to change authenticator settings.');
+    let proof: Awaited<ReturnType<CognitoAuthClient['initiateAuth']>>;
+    try {
+      proof = await client.initiateAuth(email, currentPassword);
+    } catch {
+      proof = { kind: 'error' };
     }
+    if (proof.kind === 'invalid_credentials' || proof.kind === 'password_reset_required') {
+      return fail(request, reply, 401, 'UNAUTHORIZED', 'Current password is incorrect.');
+    }
+    if (
+      proof.kind !== 'tokens' &&
+      proof.kind !== 'software_token_mfa' &&
+      proof.kind !== 'new_password_required' &&
+      proof.kind !== 'mfa_setup'
+    ) {
+      return unavailable(request, reply, 'MFA change is unavailable. Try again.');
+    }
+    const token = await validAccessToken(session).catch(() => null);
+    if (!token) return relogin(request, reply, 'Sign in again to change authenticator settings.');
+    let preference: Awaited<ReturnType<CognitoAuthClient['setSoftwareTokenPreference']>>;
+    try {
+      preference = await client.setSoftwareTokenPreference(token, false);
+    } catch {
+      preference = { kind: 'error' };
+    }
+    if (preference.kind === 'unauthorized')
+      return relogin(request, reply, 'Sign in again to change authenticator settings.');
+    if (preference.kind !== 'ok') return unavailable(request, reply, 'MFA change is unavailable. Try again.');
     store.setMfaEnabled(session.userId as string, false);
     audit(request, {
       userId: session.userId,

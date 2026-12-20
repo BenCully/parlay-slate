@@ -27,6 +27,7 @@ import {
   sessionCookieName,
   type VerifyIdToken,
 } from './auth.js';
+import { trustHostProxy } from './auth-session.js';
 import { type CatalogEntry, listCatalog } from './catalog.js';
 import { type CognitoAuthClient, createCognitoAuthClient } from './cognito-client.js';
 import {
@@ -348,7 +349,10 @@ export async function createApp(options: AppOptions = {}) {
   const streams = new Map<string, number>();
 
   const app = Fastify({
-    trustProxy: false,
+    // Caddy is the only proxy, and it connects from loopback. Docker's port
+    // proxy presents that hop as the bridge gateway. trustHostProxy accepts
+    // those peers and nothing else.
+    trustProxy: publicHost ? trustHostProxy : false,
     logger: false,
     bodyLimit: 16 * 1024,
     ajv: { customOptions: { allErrors: true, removeAdditional: false, coerceTypes: false } },
@@ -408,7 +412,11 @@ export async function createApp(options: AppOptions = {}) {
         .code(400)
         .send(apiError('BAD_HOST', 'This server only accepts its configured local host.', request.id));
     }
-    reply.header('Cache-Control', request.url.startsWith('/api/') ? 'no-store' : 'no-cache');
+    const cachePath = request.url.split('?')[0] ?? '';
+    reply.header(
+      'Cache-Control',
+      cachePath.startsWith('/api/') || cachePath.startsWith('/auth/') ? 'no-store' : 'no-cache',
+    );
   });
 
   if (cognito && accountEmails.length) {

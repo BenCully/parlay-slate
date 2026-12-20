@@ -5,19 +5,14 @@
  * Local/staging: PARLAY_USERS_DB=/path/users.sqlite npm run auth -- list
  * The default path is users.sqlite under PARLAY_DATA_ROOT (or the repo root).
  *
- * Production: the file lives in the container at /data/users.sqlite, which
- * is the host's /var/lib/parlay/users.sqlite. SSH/SSM into the EC2 host.
- * The production image ships without tsx (it is a devDependency), so the
- * reliable host path today is python3's sqlite3 module against the host file
- * (docker exec works if a future image ships tsx):
- *   import sqlite3; from datetime import datetime, timezone
- *   db = sqlite3.connect('/var/lib/parlay/users.sqlite')
- *   now = datetime.now(timezone.utc).isoformat(timespec='milliseconds').replace('+00:00','Z')
- *   uid, = db.execute("SELECT user_id FROM users WHERE email_normalized='a@b.c'").fetchone()
- *   db.execute("UPDATE users SET status='active',updated_at=? WHERE user_id=?", (now, uid))
- *   db.execute("INSERT INTO audit_events (user_id,email_normalized,type,at) VALUES (?,?,?,?)", (uid, 'a@b.c', 'admin_activate', now))
- *   db.commit()
- * Swap in status='disabled', role='admin'/'user', and the matching admin_* type.
+ * Production: the image compiles this file to build/scripts/auth-admin.js.
+ * On the EC2 host:
+ *   docker exec parlay node build/scripts/auth-admin.js list
+ *   docker exec parlay node build/scripts/auth-admin.js activate <email>
+ * The container reads /data/users.sqlite, which is the host file
+ * /var/lib/parlay/users.sqlite. Do not edit that file with python's sqlite3
+ * module. A hand-written update can mistype a column or lock the WAL while
+ * the server is writing.
  */
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
