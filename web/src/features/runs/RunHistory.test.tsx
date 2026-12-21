@@ -283,6 +283,23 @@ describe('RunsPage', () => {
     expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
   });
 
+  it('draws named sports as chips and keeps a league scope as one line', async () => {
+    runs.mockResolvedValue({
+      runs: [summary({ scopeLabel: 'Football, Soccer, Formula 1' })],
+      nextCursor: null,
+    });
+    renderPage();
+    const list = await screen.findByRole('list', { name: 'Sports' });
+    expect(within(list).getByText('Football')).toBeTruthy();
+    expect(within(list).getByText('Soccer')).toBeTruthy();
+    expect(within(list).getByText('Formula 1')).toBeTruthy();
+    cleanup();
+    runs.mockResolvedValue({ runs: [summary({ scopeLabel: 'NFL, NCAAF' })], nextCursor: null });
+    renderPage();
+    expect(await screen.findByText('NFL, NCAAF')).toBeTruthy();
+    expect(screen.queryByRole('list', { name: 'Sports' })).toBeNull();
+  });
+
   it('distinguishes an empty filtered list from no runs at all', async () => {
     runs.mockResolvedValue({ runs: [], nextCursor: null });
     renderPage('/runs?model=jev');

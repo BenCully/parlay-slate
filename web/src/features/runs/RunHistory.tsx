@@ -1,15 +1,18 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { type CSSProperties, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { RunSummaryDto } from '../../../../shared/contracts.js';
 import { reviewRunIds, runs } from '../../app/api';
-import { Badge } from '../../components/Badge';
+import { Badge, type BadgeTone } from '../../components/Badge';
 import { Button, ButtonLink } from '../../components/Button';
 import { CopyButton } from '../../components/CopyButton';
 import { Skeleton } from '../../components/Skeleton';
+import { SportIcon } from '../../components/SportIcon';
 import { StateView } from '../../components/StateView';
 import shell from '../../styles/ui.module.css';
 import { dayLabel, displayTimeZone, savedClock, savedTime } from '../format';
+import { SPORT_ACCENT } from '../sport-accent';
+import type { SportId } from '../sport-id';
 import { useCatalogMasonry } from '../use-catalog-masonry';
 import styles from './runs.module.css';
 
@@ -53,16 +56,202 @@ function countsLine(run: RunSummaryDto) {
   return parts.join(' · ');
 }
 
-function usageLine(run: RunSummaryDto) {
-  if (!run.usageKnown) return 'Token usage not recorded for this run';
-  if (run.inputTokens != null || run.outputTokens != null) {
-    return `${run.inputTokens ?? '—'} in · ${run.outputTokens ?? '—'} out (${run.modelLabel ?? 'model'} tokens)`;
-  }
-  return 'Usage recorded';
-}
-
 function statusLabel(status: string) {
   return STATUS_OPTIONS.find(([value]) => value === status)?.[1] ?? status;
+}
+
+type CardTone = 'good' | 'warn' | 'bad' | 'neutral';
+
+function cardTone(status: string): CardTone {
+  if (status === 'succeeded' || status === 'stored') return 'good';
+  if (status === 'partial' || status === 'running') return 'warn';
+  if (status === 'failed' || status === 'cancelled' || status === 'interrupted') return 'bad';
+  return 'neutral';
+}
+
+function badgeTone(tone: CardTone): BadgeTone {
+  if (tone === 'good') return 'take';
+  if (tone === 'warn') return 'lean';
+  if (tone === 'bad') return 'call';
+  return 'neutral';
+}
+
+const SPORT_BY_LABEL: Record<string, SportId> = {
+  football: 'football',
+  soccer: 'soccer',
+  hockey: 'hockey',
+  basketball: 'basketball',
+  baseball: 'baseball',
+  'formula 1': 'f1',
+  f1: 'f1',
+};
+
+function scopeSports(label: string): { name: string; sport: SportId }[] | null {
+  const parts = label
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (!parts.length) return null;
+  const sports = parts.map((name) => {
+    const sport = SPORT_BY_LABEL[name.toLowerCase()];
+    return sport ? { name, sport } : null;
+  });
+  if (sports.some((sport) => !sport)) return null;
+  return sports as { name: string; sport: SportId }[];
+}
+
+type CardFace =
+  { kind: 'day'; month: string; dayNum: string; sub: string } | { kind: 'stamp'; hero: string; sub: string | null };
+
+function splitDay(value: string): { month: string; dayNum: string } | null {
+  const match = /^([A-Za-z]+)\s+(\d+)$/.exec(value);
+  if (!match?.[1] || !match[2]) return null;
+  return { month: match[1], dayNum: match[2] };
+}
+
+/** `Dec 20, 10:25 PM EST` from the saved clock, when the save has no odds day. */
+function splitClock(value: string): { month: string; dayNum: string; rest: string } | null {
+  const match = /^([A-Za-z]+)\s+(\d+),\s+(.+)$/.exec(value);
+  if (!match?.[1] || !match[2] || !match[3]) return null;
+  return { month: match[1], dayNum: match[2], rest: match[3] };
+}
+
+function cardFace(run: RunSummaryDto): CardFace {
+  const zone = displayTimeZone();
+  const stamp = run.savedAt ?? run.startedAt;
+  const when = run.savedAt ? 'Saved' : 'Started';
+  const day = run.oddsDay ? dayLabel(run.oddsDay) : null;
+  const clock = stamp ? (day ? savedTime(stamp, zone) : savedClock(stamp, zone)) : null;
+  if (day) {
+    const parts = splitDay(day);
+    const sub = clock ? `${when} ${clock}` : 'Time not recorded';
+    if (parts) return { kind: 'day', ...parts, sub };
+    return { kind: 'stamp', hero: day, sub };
+  }
+  if (clock) {
+    const parts = splitClock(clock);
+    if (parts) return { kind: 'day', month: parts.month, dayNum: parts.dayNum, sub: parts.rest };
+    return { kind: 'stamp', hero: clock, sub: null };
+  }
+  return { kind: 'stamp', hero: 'Time not recorded', sub: null };
+}
+
+function UsageLine({ run }: { run: RunSummaryDto }) {
+  if (!run.usageKnown) return <p className={styles.note}>Token usage not recorded for this run</p>;
+  if (run.inputTokens == null && run.outputTokens == null) return <p className={styles.note}>Usage recorded</p>;
+  const model = run.modelLabel ?? 'model';
+  return (
+    <p className={styles.usage}>{`${run.inputTokens ?? '—'} in · ${run.outputTokens ?? '—'} out (${model} tokens)`}</p>
+  );
+}
+
+function RunCard({ run, review }: { run: RunSummaryDto; review: boolean }) {
+  const tone = cardTone(run.status);
+  const face = cardFace(run);
+  const counts = countsLine(run);
+  const actor = actorLine(run);
+  const sports = scopeSports(run.scopeLabel);
+  const model = run.modelLabel ?? 'Saved';
+  const source = run.sourceLabel ?? 'Source not recorded';
+  return (
+    <article
+      className={`${shell.rowCard} ${shell.runCard} ${shell.compactCard} ${styles.card}`}
+      data-glass=""
+      data-tone={tone}
+      data-invalid={run.invalid ? '' : undefined}
+    >
+      <h2 className={`${shell.sectionTitle} sr`}>{cardTitle(run)}</h2>
+      <div className={styles.face}>
+        <div className={styles.mast}>
+          <div className={styles.when} aria-hidden="true">
+            {face.kind === 'day' ? (
+              <p className={styles.day}>
+                <span className={styles.dayMonth}>{face.month}</span>
+                <span className={styles.dayNum}>{face.dayNum}</span>
+              </p>
+            ) : (
+              <p className={styles.stamp}>{face.hero}</p>
+            )}
+            {face.sub ? <p className={styles.sub}>{face.sub}</p> : null}
+          </div>
+          <div className={styles.badgeSlot}>
+            <Badge tone={badgeTone(tone)} size="sm">
+              {statusLabel(run.status)}
+            </Badge>
+          </div>
+          <p className={styles.serial} aria-hidden="true">
+            {run.id.slice(-4)}
+          </p>
+        </div>
+        <div className={styles.meta}>
+          <p className={styles.modelLine} aria-hidden="true">
+            <span className={styles.model}>{model}</span>
+            <span className={styles.sep}>·</span>
+            <span className={styles.source}>{source}</span>
+          </p>
+          {actor ? <ActorChip run={run} label={actor} /> : null}
+        </div>
+        {sports ? (
+          <ul className={styles.sports} aria-label="Sports">
+            {sports.map((sport) => (
+              <li
+                key={sport.name}
+                className={styles.sport}
+                style={{ ['--sport' as string]: SPORT_ACCENT[sport.sport] } as CSSProperties}
+              >
+                <SportIcon sport={sport.sport} style={{ width: 14, height: 14, color: SPORT_ACCENT[sport.sport] }} />
+                {sport.name}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className={styles.scope}>{run.scopeLabel}</p>
+        )}
+        <div className={styles.stats}>
+          <p className={styles.facts}>
+            {run.immutable ? "Kept copy — this run's link never changes" : "Today's current run"}
+            {/* The age is server-computed per request and advances with real time;
+                the span keeps the visual freeze's mask exact (see visual.spec.ts). */}
+            {run.quoteAt != null ? <span> · Odds {run.quoteAge ?? 'not recorded'}</span> : null}
+          </p>
+          {counts ? <p className={styles.counts}>{counts}</p> : null}
+          <UsageLine run={run} />
+          <p className={`${shell.idLine} ${styles.idRow}`}>
+            <code className={shell.idText} title={run.id}>
+              {run.id}
+            </code>
+          </p>
+          {run.invalid ? <p className={shell.error}>This file is corrupt.</p> : null}
+        </div>
+      </div>
+      <div className={styles.dock}>
+        <div className={styles.dockCell}>
+          <CopyButton className={styles.dockButton} glass={false} text={run.id} label="Copy id" />
+        </div>
+        {run.invalid ? null : (
+          <div className={styles.dockCell}>
+            <ButtonLink className={`${styles.dockButton} ${styles.dockOpen}`} glass={false} to={`/runs/${run.id}`}>
+              Open
+            </ButtonLink>
+          </div>
+        )}
+        {!run.invalid && review ? (
+          <div className={styles.dockCell}>
+            <ButtonLink className={styles.dockButton} glass={false} variant="ghost" to={`/review/runs/${run.id}`}>
+              Review
+            </ButtonLink>
+          </div>
+        ) : null}
+        {run.invalid ? null : (
+          <div className={styles.dockCell}>
+            <ButtonLink className={styles.dockButton} glass={false} variant="ghost" to={`/compare?left=${run.id}`}>
+              Compare
+            </ButtonLink>
+          </div>
+        )}
+      </div>
+    </article>
+  );
 }
 
 const UUID_USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -236,48 +425,9 @@ export function RunsPage() {
       </div>
       <div className={shell.cardFrame}>
         <div ref={masonryRef} className={`${shell.catalog} ${shell.cardScroll}`}>
-          {items.map((run) => {
-            const counts = countsLine(run);
-            const actor = actorLine(run);
-            return (
-              <article key={run.id} className={`${shell.rowCard} ${shell.runCard} ${shell.compactCard}`} data-glass="">
-                <h2 className={shell.sectionTitle}>{cardTitle(run)}</h2>
-                <p>
-                  <Badge tone="neutral">{statusLabel(run.status)}</Badge>{' '}
-                  <span className={shell.help}>{run.scopeLabel}</span>
-                </p>
-                {actor ? <ActorChip run={run} label={actor} /> : null}
-                <p className={shell.help}>
-                  {run.immutable ? "Kept copy — this run's link never changes" : "Today's current run"}
-                  {/* The age is server-computed per request and advances with real time;
-                      the span keeps the visual freeze's mask exact (see visual.spec.ts). */}
-                  {run.quoteAt != null ? <span> · Odds {run.quoteAge ?? 'not recorded'}</span> : null}
-                </p>
-                {counts ? <p className={shell.help}>{counts}</p> : null}
-                <p className={shell.idLine}>
-                  <code className={shell.idText} title={run.id}>
-                    {run.id}
-                  </code>
-                </p>
-                <p className={shell.help}>{usageLine(run)}</p>
-                {run.invalid ? <p className={shell.error}>This file is corrupt.</p> : null}
-                <div className={shell.runActions}>
-                  <CopyButton text={run.id} label="Copy id" />
-                  {run.invalid ? null : <ButtonLink to={`/runs/${run.id}`}>Open</ButtonLink>}
-                  {!run.invalid && indexed.data?.runIds.includes(run.id) ? (
-                    <ButtonLink variant="ghost" to={`/review/runs/${run.id}`}>
-                      Review
-                    </ButtonLink>
-                  ) : null}
-                  {!run.invalid ? (
-                    <ButtonLink variant="ghost" to={`/compare?left=${run.id}`}>
-                      Compare
-                    </ButtonLink>
-                  ) : null}
-                </div>
-              </article>
-            );
-          })}
+          {items.map((run) => (
+            <RunCard key={run.id} run={run} review={indexed.data?.runIds.includes(run.id) ?? false} />
+          ))}
           {!items.length ? (
             <StateView
               kind="empty"

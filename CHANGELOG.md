@@ -6,6 +6,18 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-20T22:11:00-06:00
+
+Runs cards lead with the day and the clock, then the model, who ran it, and
+the sports. A mint edge marks a succeeded or stored run, gold marks one
+still going, and red marks a failed or corrupt file. Copy, Open, Review,
+and Compare sit in one bar on the bottom edge of the card. The card still
+shows the status, the scope, whether it is today's run, the odds age, the
+counts, the id, and token use. Risk-50 output is unchanged (no engine change).
+
+`npm run test:web`: 42 files, 343 tests. The darwin runs freeze shots were
+re-adopted. The linux runs shots still follow the visual baseline workflow.
+
 ## 2026-12-20T21:41:47-06:00
 
 User analytics sits under Analytics in the sidebar. It reads the run
