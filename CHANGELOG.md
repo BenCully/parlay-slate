@@ -6,6 +6,22 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-20T20:57:29-06:00
+
+Choosing a profile picture no longer fails under the page policy. The
+account page decodes the file through a `blob:` URL, and `img-src` did not
+allow that scheme, so the browser blocked the photo before it could be
+resized. `img-src` now allows `blob:` as well as `'self'`, ESPN crests, and
+`data:` QR codes. Scripts stay limited to `'self'`. A remote image is still
+blocked. Risk-50 output is unchanged (no engine change).
+
+`npm run check`: typecheck, 453 unit tests (20.1s), 51 API tests (10.8s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 41 files,
+338 tests (7.9s). In Chrome, the reported photo loaded from a `blob:` URL
+under the new policy, decoded at 1244×1160, and resized to a 13,870-byte
+JPEG. The same page still blocked `https://example.com` and still drew a
+`data:` image. No paid call was made.
+
 ## 2026-12-20T20:38:39-06:00
 
 Profile pictures and run chips from the review are fixed. A phone photo
