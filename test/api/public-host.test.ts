@@ -109,7 +109,7 @@ test('the public host is accepted and Cognito blocks anonymous API calls', async
     assert.match(secured.hsts, /max-age=/);
     assert.match(secured.csp, /default-src 'self'/);
     assert.match(secured.csp, /script-src 'self'/);
-    assert.match(secured.csp, /img-src 'self' https:\/\/a\.espncdn\.com data:/);
+    assert.match(secured.csp, /img-src 'self' https:\/\/a\.espncdn\.com data: blob:/);
     assert.match(secured.csp, /frame-ancestors 'none'/);
     process.env.PARLAY_TUNNEL = '1';
     assert.equal(await status(port, '/api/v1/health', 'slate.ngrok-free.app'), 400);
