@@ -6,6 +6,13 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-20T23:43:02-06:00
+
+Linux freeze shots for the Analytics and Review tables, and for the Parlay
+intelligence panes. Phone Analytics was already current. Risk-50 output is
+unchanged (no engine change). The shots came from the Visual baselines
+workflow on the fake engine. No paid call was made.
+
 ## 2026-12-20T23:38:10-06:00
 
 Parlay intelligence panes, price tiles, and dropdowns are rounded to the
