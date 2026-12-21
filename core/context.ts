@@ -1,4 +1,4 @@
-import type { RunFileStatus, SavedSlate } from '../shared/saved-slate.js';
+import type { RunActor, RunFileStatus, SavedSlate } from '../shared/saved-slate.js';
 import type { DataPaths } from './paths.js';
 import type { RunNote } from './progress.js';
 
@@ -26,6 +26,7 @@ export type RunContext = {
   runId: string;
   signal: AbortSignal;
   onProgress?: (note: RunNote) => void;
+  ranBy?: RunActor;
 };
 
 export type RunOutcome = {

@@ -11,8 +11,10 @@ import {
   sessionCookieName,
   type VerifyIdToken,
 } from './auth-session.js';
+import { registerAvatarRoutes } from './avatar-routes.js';
 import type { CognitoAuthClient, CognitoTokens } from './cognito-client.js';
 import type { CognitoConfig, RegistrationMode } from './exposure.js';
+import { mfaQrDataUrl } from './mfa-qr.js';
 import type { AppUser, UserStore } from './users/store.js';
 
 type CookieReply = {
@@ -51,7 +53,7 @@ type AccountApiDeps = {
 };
 
 /** Same-origin /auth/api/* routes. Tokens stay on the session; the browser never sees them. */
-export function registerAccountApi(app: FastifyInstance, deps: AccountApiDeps) {
+export async function registerAccountApi(app: FastifyInstance, deps: AccountApiDeps) {
   const { sessions, cognito, secure, origins, verify, store, client, registrationMode, legacyEmails, issue, audit } =
     deps;
 
@@ -581,6 +583,20 @@ export function registerAccountApi(app: FastifyInstance, deps: AccountApiDeps) {
     return reply.code(200).send(dtoFromUser(user));
   });
 
+  await registerAvatarRoutes(app, {
+    originOk,
+    sessionUser,
+    csrfPasses,
+    fail,
+    tryRate,
+    rateLimited,
+    badOrigin,
+    badCsrf,
+    unauthenticated,
+    store,
+    audit,
+  });
+
   app.post('/auth/api/change-password', async (request, reply) => {
     if (!originOk(request)) return badOrigin(request, reply);
     const session = sessionUser(request, reply);
@@ -630,6 +646,15 @@ export function registerAccountApi(app: FastifyInstance, deps: AccountApiDeps) {
     if (result.kind === 'error') return unavailable(request, reply, 'MFA setup is unavailable. Try again.');
     const user = store.getById(session.userId as string);
     const emailAddress = user?.email ?? session.email ?? '';
+    const otpauthUri =
+      `otpauth://totp/Parlay%20Slate:${encodeURIComponent(emailAddress)}` +
+      `?secret=${encodeURIComponent(result.secretCode)}&issuer=Parlay%20Slate`;
+    let qrCodeDataUrl: string;
+    try {
+      qrCodeDataUrl = mfaQrDataUrl(otpauthUri);
+    } catch {
+      return unavailable(request, reply, 'MFA setup is unavailable. Try again.');
+    }
     audit(request, {
       userId: session.userId,
       emailNormalized: user?.emailNormalized ?? session.email,
@@ -637,7 +662,8 @@ export function registerAccountApi(app: FastifyInstance, deps: AccountApiDeps) {
     });
     return reply.code(200).send({
       secretCode: result.secretCode,
-      otpauthUri: `otpauth://totp/Parlay%20Slate:${encodeURIComponent(emailAddress)}?secret=${result.secretCode}&issuer=Parlay%20Slate`,
+      otpauthUri,
+      qrCodeDataUrl,
     });
   });
 

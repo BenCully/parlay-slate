@@ -103,6 +103,7 @@ function printGroup(status: UserStatus, users: AppUser[]) {
       user.role,
       user.status,
       user.mfaEnabled ? 'mfa:on' : 'mfa:off',
+      user.hasAvatar ? 'avatar:on' : 'avatar:off',
       user.createdAt,
     ];
     console.log(`  ${columns.join('  ')}`);

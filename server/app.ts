@@ -419,18 +419,8 @@ export async function createApp(options: AppOptions = {}) {
     );
   });
 
-  if (cognito && accountEmails.length) {
-    registerAuth(app, sessions, cognito, {
-      secure: secureCookie,
-      accountEmails,
-      origins: allowedOrigin,
-      users,
-      cognitoClient,
-      registrationMode,
-      ...(options.verifyIdToken ? { verifyIdToken: options.verifyIdToken } : {}),
-    });
-  }
-
+  // Installed before routes. A route keeps the handler that was current when
+  // it was added, so a later setErrorHandler would miss /auth.
   app.setErrorHandler((error: unknown, request, reply) => {
     const err = error as {
       validation?: unknown;
@@ -441,14 +431,35 @@ export async function createApp(options: AppOptions = {}) {
     if (err.name === 'ContractError') console.error(err.message);
     const validation = Boolean(err.validation);
     const status = validation ? 400 : err.statusCode && err.statusCode >= 400 ? err.statusCode : 500;
-    const code = validation ? 'INVALID_OPTIONS' : status === 404 ? 'NOT_FOUND' : 'INTERNAL';
-    const message = validation
-      ? 'The request did not match the expected fields.'
-      : status === 404
-        ? 'That resource was not found.'
-        : 'The server could not complete that request.';
+    let code = 'INTERNAL';
+    let message = 'The server could not complete that request.';
+    if (validation) {
+      code = 'INVALID_OPTIONS';
+      message = 'The request did not match the expected fields.';
+    } else if (status === 404) {
+      code = 'NOT_FOUND';
+      message = 'That resource was not found.';
+    } else if (status === 413) {
+      code = 'PAYLOAD_TOO_LARGE';
+      message = 'That file is too large.';
+    } else if (status === 415) {
+      code = 'UNSUPPORTED_MEDIA';
+      message = 'That content type is not supported.';
+    }
     reply.code(status).send(apiError(code, message, request.id, false, null));
   });
+
+  if (cognito && accountEmails.length) {
+    await registerAuth(app, sessions, cognito, {
+      secure: secureCookie,
+      accountEmails,
+      origins: allowedOrigin,
+      users,
+      cognitoClient,
+      registrationMode,
+      ...(options.verifyIdToken ? { verifyIdToken: options.verifyIdToken } : {}),
+    });
+  }
 
   function sessionFor(request: { cookies: Record<string, string | undefined> }, reply: CookieReply) {
     const current = readSession(request, sessions, secureCookie);
@@ -609,9 +620,31 @@ export async function createApp(options: AppOptions = {}) {
     jobs,
     heartbeatMs,
     streams,
-    requireMutation: requireMutation as (request: unknown, reply: unknown) => { id: string } | null,
+    requireMutation: requireMutation as (
+      request: unknown,
+      reply: unknown,
+    ) => { id: string; userId?: string; email?: string } | null,
     entryById,
     apiError,
+    actorFor: (userId: string) => {
+      const user = users?.getById(userId);
+      if (!user) return null;
+      const name = user.displayName?.trim();
+      return {
+        displayName: name ? name.slice(0, 80) : null,
+        hasAvatar: user.hasAvatar,
+        avatarRevision: user.hasAvatar ? user.updatedAt : null,
+      };
+    },
+    getAvatar: (userId: string) => users?.getAvatar(userId) ?? null,
+    openSession: (request, reply) => sessionFor(request, reply),
+    ranByFor: (session) => {
+      if (!session.userId) return null;
+      const user = users?.getById(session.userId);
+      if (!user) return { userId: session.userId, displayName: null };
+      const name = user.displayName?.trim();
+      return { userId: user.userId, displayName: name ? name.slice(0, 80) : null };
+    },
   });
   registerSavedRoutes(app, { paths, entryById, apiError });
   registerParlayRoutes(app, {

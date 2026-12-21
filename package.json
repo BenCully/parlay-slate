@@ -49,6 +49,7 @@
     "@typesafe-ai/sdk": "0.6.0",
     "fastify": "^5.12.10",
     "jev-recipes": "0.9.17",
+    "qrcode-generator": "^2.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7"
@@ -65,6 +66,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "jsdom": "^31.3.0",
+    "jsqr": "^1.4.0",
     "knip": "^6.56.0",
     "lefthook": "^2.3.3",
     "playwright": "^1.65.1",

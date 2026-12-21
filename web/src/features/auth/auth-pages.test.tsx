@@ -47,6 +47,7 @@ afterEach(() => {
   globalThis.fetch = originalFetch;
   Object.defineProperty(window, 'location', { configurable: true, value: originalLocation });
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('LoginPage', () => {
@@ -135,6 +136,7 @@ describe('AccountPage MFA', () => {
       role: 'user' as const,
       status: 'active' as const,
       mfaEnabled: false,
+      avatarRevision: null,
     };
     const fetchMock = vi.fn(async (url: unknown, init?: { method?: string; body?: string }) => {
       const path = String(url);
@@ -143,7 +145,8 @@ describe('AccountPage MFA', () => {
       if (path === '/auth/api/mfa/setup' && method === 'POST') {
         return jsonResponse({
           secretCode: 'SECRETCODE123',
-          otpauthUri: 'otpauth://totp/Parlay%20Slate:ben%3Fsecret=SECRETCODE123',
+          otpauthUri: 'otpauth://totp/Parlay%20Slate:ben%40example.com?secret=SECRETCODE123&issuer=Parlay%20Slate',
+          qrCodeDataUrl: 'data:image/png;base64,aaaa',
         });
       }
       if (path === '/auth/api/mfa/verify-setup' && method === 'POST') {
@@ -160,7 +163,9 @@ describe('AccountPage MFA', () => {
     await user.click(await screen.findByRole('button', { name: 'Enable authenticator app' }));
 
     expect(await screen.findByText('SECRETCODE123')).toBeTruthy();
-    expect(screen.getByText(/otpauth:\/\//)).toBeTruthy();
+    const qr = screen.getByRole('img', { name: 'QR code for adding Parlay Slate to an authenticator app' });
+    expect(qr.getAttribute('src')).toBe('data:image/png;base64,aaaa');
+    expect(screen.queryByText(/otpauth:\/\//)).toBeNull();
     await user.type(screen.getByLabelText('Authenticator code'), '123456');
     await user.click(screen.getByRole('button', { name: 'Verify and enable' }));
 
@@ -169,5 +174,125 @@ describe('AccountPage MFA', () => {
     const verifyCall = fetchMock.mock.calls.find((call) => String(call[0]).includes('verify-setup'));
     expect(verifyCall).toBeTruthy();
     expect(bodyOf(verifyCall as unknown[])).toEqual({ code: '123456' });
+  });
+
+  it('does not render a setup image that is not a PNG data URL', async () => {
+    const fetchMock = vi.fn(async (url: unknown, init?: { method?: string }) => {
+      const path = String(url);
+      const method = init?.method ?? 'GET';
+      if (path === '/auth/api/me') {
+        return jsonResponse({
+          userId: 'user-1',
+          email: 'ben@example.com',
+          displayName: 'Ben',
+          role: 'user',
+          status: 'active',
+          mfaEnabled: false,
+          avatarRevision: null,
+        });
+      }
+      if (path === '/auth/api/mfa/setup' && method === 'POST') {
+        return jsonResponse({
+          secretCode: 'SECRETCODE123',
+          otpauthUri: 'otpauth://totp/Parlay%20Slate:ben%40example.com?secret=SECRETCODE123',
+          qrCodeDataUrl: 'javascript:alert(1)',
+        });
+      }
+      throw new Error(`Unexpected fetch ${method} ${path}`);
+    });
+    globalThis.fetch = fetchMock as typeof fetch;
+    const user = userEvent.setup();
+    renderPage(<AccountPage />, '/account');
+
+    await user.click(await screen.findByRole('button', { name: 'Enable authenticator app' }));
+
+    expect(await screen.findByText('The QR code could not be shown. Enter the setup key instead.')).toBeTruthy();
+    expect(screen.queryByRole('img', { name: /QR code/ })).toBeNull();
+    expect(screen.getByText('SECRETCODE123')).toBeTruthy();
+  });
+
+  it('saves a profile picture and then offers to remove it', async () => {
+    const me = {
+      userId: 'user-1',
+      email: 'ben@example.com',
+      displayName: 'Ben',
+      role: 'user' as const,
+      status: 'active' as const,
+      mfaEnabled: false,
+      avatarRevision: null as string | null,
+    };
+    const fetchMock = vi.fn(async (url: unknown, init?: { method?: string }) => {
+      const path = String(url);
+      const method = init?.method ?? 'GET';
+      if (path === '/auth/api/me') return jsonResponse(me);
+      if (path === '/auth/api/me/avatar' && method === 'POST') {
+        me.avatarRevision = '2026-12-20T00:00:00.000Z';
+        return jsonResponse(me);
+      }
+      throw new Error(`Unexpected fetch ${method} ${path}`);
+    });
+    globalThis.fetch = fetchMock as typeof fetch;
+    class FastFailImage {
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      set src(_value: string) {
+        this.onerror?.();
+      }
+    }
+    vi.stubGlobal('Image', FastFailImage);
+    const user = userEvent.setup();
+    const view = renderPage(<AccountPage />, '/account');
+
+    expect(await screen.findByText('B')).toBeTruthy();
+    const input = view.container.querySelector('input[type="file"]');
+    if (!(input instanceof HTMLInputElement)) throw new Error('missing file input');
+    const png = new File([Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])], 'me.png', {
+      type: 'image/png',
+    });
+    await user.upload(input, png);
+
+    const picture = await screen.findByRole('img', { name: 'Profile picture' });
+    expect(picture.getAttribute('src')).toBe('/auth/api/me/avatar?v=2026-12-20T00%3A00%3A00.000Z');
+    expect(screen.getByRole('button', { name: 'Remove picture' })).toBeTruthy();
+    const upload = fetchMock.mock.calls.find((call) => String(call[0]) === '/auth/api/me/avatar');
+    expect(upload?.[1]).toMatchObject({ method: 'POST' });
+  });
+
+  it('says Removing picture on the remove button only', async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const me = {
+      userId: 'user-1',
+      email: 'ben@example.com',
+      displayName: 'Ben',
+      role: 'user' as const,
+      status: 'active' as const,
+      mfaEnabled: false,
+      avatarRevision: '2026-12-20T00:00:00.000Z' as string | null,
+    };
+    const fetchMock = vi.fn(async (url: unknown, init?: { method?: string }) => {
+      const path = String(url);
+      const method = init?.method ?? 'GET';
+      if (path === '/auth/api/me') return jsonResponse(me);
+      if (path === '/auth/api/me/avatar' && method === 'DELETE') {
+        await gate;
+        me.avatarRevision = null;
+        return jsonResponse(me);
+      }
+      throw new Error(`Unexpected fetch ${method} ${path}`);
+    });
+    globalThis.fetch = fetchMock as typeof fetch;
+    const user = userEvent.setup();
+    renderPage(<AccountPage />, '/account');
+
+    await user.click(await screen.findByRole('button', { name: 'Remove picture' }));
+    expect(await screen.findByRole('button', { name: 'Removing picture' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Choose picture' })).toBeTruthy();
+    release();
+    expect(await screen.findByRole('button', { name: 'Choose picture' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Remove picture' })).toBeNull();
+    expect(screen.getByText('Profile picture removed.')).toBeTruthy();
   });
 });
