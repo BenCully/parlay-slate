@@ -15,8 +15,8 @@ and Compare sit in one bar on the bottom edge of the card. The card still
 shows the status, the scope, whether it is today's run, the odds age, the
 counts, the id, and token use. Risk-50 output is unchanged (no engine change).
 
-`npm run test:web`: 42 files, 343 tests. The darwin runs freeze shots were
-re-adopted. The linux runs shots still follow the visual baseline workflow.
+`npm run test:web`: 42 files, 343 tests. The darwin and linux runs freeze
+shots were re-adopted.
 
 ## 2026-12-20T21:41:47-06:00
 
