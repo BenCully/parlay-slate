@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
+import { ProfilePicture } from '../features/auth/ProfilePicture';
 import { useRunEvents } from '../features/runs/use-run-events';
 import { readSlateReturn } from '../features/slate/last-view';
 import { fadeRise } from '../motion/animate';
@@ -122,8 +123,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const { resolved, paused } = useMotion();
-  const accountName = boot.data?.user?.displayName || boot.data?.user?.email || boot.data?.accountEmail || null;
-  const accountEmailLine = boot.data?.user?.displayName ? boot.data.user.email : null;
+  const accountUser = boot.data?.user ?? null;
+  const accountName = accountUser?.displayName || accountUser?.email || boot.data?.accountEmail || null;
+  const accountEmailLine = accountUser?.displayName ? accountUser.email : null;
   const active = boot.data?.activeRunId;
   const onActiveRun = Boolean(active && location.pathname === `/runs/${active}`);
   // The banner names the sport while the worker moves. On the run page the page's own
@@ -325,6 +327,14 @@ export function AppShell({ children }: { children: ReactNode }) {
               </NavLink>
               {accountName ? (
                 <div className={styles.account}>
+                  {accountUser ? (
+                    <ProfilePicture
+                      name={accountUser.displayName || accountUser.email}
+                      revision={accountUser.avatarRevision}
+                      size={32}
+                      alt=""
+                    />
+                  ) : null}
                   <p className={styles.accountEmail}>{accountName}</p>
                   {accountEmailLine ? <p className={styles.accountEmail}>{accountEmailLine}</p> : null}
                   <NavLink

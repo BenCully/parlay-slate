@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { AvatarImage } from '../avatar.js';
 
 export type UserRole = 'admin' | 'user';
 export type UserStatus = 'pending' | 'active' | 'disabled';
@@ -16,6 +17,7 @@ export interface AppUser {
   updatedAt: string;
   lastLoginAt: string | null;
   mfaEnabled: boolean;
+  hasAvatar: boolean;
 }
 
 export interface NewUser {
@@ -41,6 +43,8 @@ export interface UserStore {
   getById(userId: string): AppUser | null;
   getByEmail(emailNormalized: string): AppUser | null;
   updateDisplayName(userId: string, displayName: string | null): AppUser | null;
+  setAvatar(userId: string, avatar: AvatarImage | null): AppUser | null;
+  getAvatar(userId: string): AvatarImage | null;
   setStatus(userId: string, status: UserStatus): AppUser | null;
   setRole(userId: string, role: UserRole): AppUser | null;
   setMfaEnabled(userId: string, enabled: boolean): AppUser | null;
@@ -67,6 +71,7 @@ export function createMemoryUserStore(): UserStore & { auditEvents: AuditEvent[]
   const byId = new Map<string, AppUser>();
   const bySub = new Map<string, AppUser>();
   const byEmail = new Map<string, AppUser>();
+  const avatars = new Map<string, AvatarImage>();
   const auditEvents: AuditEvent[] = [];
 
   const store: UserStore & { auditEvents: AuditEvent[] } = {
@@ -95,6 +100,7 @@ export function createMemoryUserStore(): UserStore & { auditEvents: AuditEvent[]
         updatedAt: at,
         lastLoginAt: null,
         mfaEnabled: false,
+        hasAvatar: false,
       };
       byId.set(user.userId, user);
       bySub.set(user.cognitoSub, user);
@@ -123,6 +129,21 @@ export function createMemoryUserStore(): UserStore & { auditEvents: AuditEvent[]
       user.displayName = displayName;
       user.updatedAt = nowIso();
       return copy(user);
+    },
+
+    setAvatar(userId: string, avatar: AvatarImage | null): AppUser | null {
+      const user = byId.get(userId);
+      if (!user) return null;
+      if (avatar) avatars.set(userId, { type: avatar.type, bytes: Buffer.from(avatar.bytes) });
+      else avatars.delete(userId);
+      user.hasAvatar = avatar !== null;
+      user.updatedAt = nowIso();
+      return copy(user);
+    },
+
+    getAvatar(userId: string): AvatarImage | null {
+      const avatar = avatars.get(userId);
+      return avatar ? { type: avatar.type, bytes: Buffer.from(avatar.bytes) } : null;
     },
 
     setStatus(userId: string, status: UserStatus): AppUser | null {

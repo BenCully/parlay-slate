@@ -189,6 +189,26 @@ describe('Sign out', () => {
     expect(screen.queryByRole('link', { name: 'Sign out' })).toBeNull();
   });
 
+  it('shows a profile picture beside the account name', async () => {
+    api.bootstrap.mockResolvedValue({
+      ...caps,
+      user: {
+        userId: 'user-1',
+        email: 'ben@example.com',
+        displayName: 'Ben',
+        role: 'user',
+        status: 'active',
+        mfaEnabled: false,
+        avatarRevision: '2026-12-20T00:00:00.000Z',
+      },
+    });
+    const view = renderShell();
+    expect(await screen.findByText('Ben')).toBeTruthy();
+    expect(view.container.querySelector('img')?.getAttribute('src')).toBe(
+      '/auth/api/me/avatar?v=2026-12-20T00%3A00%3A00.000Z',
+    );
+  });
+
   it('posts sign-out from the account control', async () => {
     api.bootstrap.mockResolvedValue({ ...caps, accountEmail: 'ben@example.com' });
     renderShell();

@@ -482,6 +482,30 @@ export function updateMe(displayName: string) {
   return apiSend<AuthMeDto>('PATCH', '/auth/api/me', { displayName });
 }
 
+export async function uploadAvatar(image: Blob) {
+  const type = image.type === 'image/png' || image.type === 'image/webp' ? image.type : 'image/jpeg';
+  let response: Response;
+  try {
+    response = await fetch('/auth/api/me/avatar', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': type,
+        'X-CSRF-Token': csrf,
+      },
+      body: image,
+    });
+  } catch (error) {
+    throw new ApiError(0, 'NETWORK', error instanceof Error ? error.message : 'The network request failed.', null);
+  }
+  return parse(response) as Promise<AuthMeDto>;
+}
+
+export function removeAvatar() {
+  return apiDelete<AuthMeDto>('/auth/api/me/avatar');
+}
+
 export function changePassword(body: { currentPassword: string; newPassword: string }) {
   return apiPost<AuthOkDto>('/auth/api/change-password', body);
 }

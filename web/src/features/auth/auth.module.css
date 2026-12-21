@@ -48,6 +48,21 @@
   overflow-wrap: break-word;
 }
 
+.profileRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.fileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
 .error {
   margin: 0;
   color: var(--danger);
@@ -106,6 +121,22 @@
   line-height: 1.5;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+
+/* Scanners need a light quiet zone. The page behind this card is dark. */
+.qrCard {
+  justify-self: start;
+  padding: 12px;
+  background: #fff;
+  border-radius: var(--radius-control);
+  line-height: 0;
+}
+
+.qr {
+  display: block;
+  width: 220px;
+  max-width: 100%;
+  height: auto;
 }
 
 .actions {

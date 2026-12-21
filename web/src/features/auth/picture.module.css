@@ -1,0 +1,12 @@
+.picture {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 650;
+  line-height: 1;
+  object-fit: cover;
+}

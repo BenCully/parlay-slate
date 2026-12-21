@@ -1,11 +1,22 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { type FormEvent, useEffect, useState } from 'react';
+import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from 'react';
 import type { MfaSetupDto } from '../../../../shared/auth-contracts.js';
-import { changePassword, fetchMe, mfaDisable, mfaSetup, mfaVerifySetup, updateMe } from '../../app/api';
+import {
+  changePassword,
+  fetchMe,
+  mfaDisable,
+  mfaSetup,
+  mfaVerifySetup,
+  removeAvatar,
+  updateMe,
+  uploadAvatar,
+} from '../../app/api';
 import { Button } from '../../components/Button';
 import { Skeleton } from '../../components/Skeleton';
 import shell from '../../styles/ui.module.css';
 import styles from './auth.module.css';
+import { prepareAvatar } from './avatar';
+import { ProfilePicture } from './ProfilePicture';
 import { ErrorNote, errorMessage, SuccessNote } from './shared';
 
 export function AccountPage() {
@@ -17,6 +28,8 @@ export function AccountPage() {
   const [profileError, setProfileError] = useState('');
   const [profileNote, setProfileNote] = useState('');
   const [profileBusy, setProfileBusy] = useState(false);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const avatarInput = useRef<HTMLInputElement>(null);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -25,6 +38,7 @@ export function AccountPage() {
   const [passwordBusy, setPasswordBusy] = useState(false);
 
   const [setup, setSetup] = useState<MfaSetupDto | null>(null);
+  const qrSrc = setup ? qrImageSrc(setup.qrCodeDataUrl) : null;
   const [setupCode, setSetupCode] = useState('');
   const [mfaError, setMfaError] = useState('');
   const [mfaNote, setMfaNote] = useState('');
@@ -54,6 +68,40 @@ export function AccountPage() {
       setProfileError(errorMessage(reason, 'Could not save your profile.'));
     } finally {
       setProfileBusy(false);
+    }
+  }
+
+  async function onAvatarFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || avatarBusy) return;
+    setProfileError('');
+    setProfileNote('');
+    setAvatarBusy(true);
+    try {
+      await uploadAvatar(await prepareAvatar(file));
+      await invalidate();
+      setProfileNote('Profile picture saved.');
+    } catch (reason) {
+      setProfileError(errorMessage(reason, 'Could not save that picture.'));
+    } finally {
+      setAvatarBusy(false);
+    }
+  }
+
+  async function onRemoveAvatar() {
+    if (avatarBusy) return;
+    setProfileError('');
+    setProfileNote('');
+    setAvatarBusy(true);
+    try {
+      await removeAvatar();
+      await invalidate();
+      setProfileNote('Profile picture removed.');
+    } catch (reason) {
+      setProfileError(errorMessage(reason, 'Could not remove the profile picture.'));
+    } finally {
+      setAvatarBusy(false);
     }
   }
 
@@ -144,6 +192,43 @@ export function AccountPage() {
 
       <section className={styles.section} data-pane="" aria-labelledby="profile-heading">
         <h2 id="profile-heading">Profile</h2>
+        <div className={styles.profileRow}>
+          <ProfilePicture
+            name={user.displayName || user.email}
+            revision={user.avatarRevision}
+            size={72}
+            alt="Profile picture"
+          />
+          <div className={styles.actions}>
+            <Button
+              type="button"
+              onClick={() => avatarInput.current?.click()}
+              disabled={avatarBusy}
+              aria-busy={avatarBusy}
+            >
+              {avatarBusy ? 'Saving picture' : 'Choose picture'}
+            </Button>
+            {user.avatarRevision ? (
+              <Button type="button" variant="ghost" onClick={() => void onRemoveAvatar()} disabled={avatarBusy}>
+                Remove picture
+              </Button>
+            ) : null}
+            <input
+              ref={avatarInput}
+              className={styles.fileInput}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              aria-hidden="true"
+              tabIndex={-1}
+              onChange={(event) => {
+                void onAvatarFile(event);
+              }}
+            />
+          </div>
+        </div>
+        <p className={styles.hint}>A JPEG, PNG, or WebP. It shows here and in the sidebar.</p>
+        <ErrorNote message={profileError} />
+        <SuccessNote message={profileNote} />
         <div>
           <p className={styles.hint}>Email</p>
           <p className={styles.readonly}>{user.email}</p>
@@ -160,8 +245,6 @@ export function AccountPage() {
               onChange={(event) => setDisplayName(event.target.value)}
             />
           </label>
-          <ErrorNote message={profileError} />
-          <SuccessNote message={profileNote} />
           <div className={styles.actions}>
             <Button type="submit" disabled={profileBusy} aria-busy={profileBusy}>
               {profileBusy ? 'Saving' : 'Save profile'}
@@ -239,14 +322,26 @@ export function AccountPage() {
           </form>
         ) : setup ? (
           <form className={styles.form} onSubmit={onVerifyMfa}>
-            <p className={styles.hint}>Add this secret to your authenticator app, then enter its 6-digit code.</p>
+            <p className={styles.hint}>
+              Scan this code with Google Authenticator or another authenticator app, then enter the 6-digit code.
+            </p>
+            {qrSrc ? (
+              <div className={styles.qrCard}>
+                <img
+                  className={styles.qr}
+                  src={qrSrc}
+                  width={220}
+                  height={220}
+                  alt="QR code for adding Parlay Slate to an authenticator app"
+                />
+              </div>
+            ) : (
+              <p className={styles.hint}>The QR code could not be shown. Enter the setup key instead.</p>
+            )}
             <div>
-              <p className={styles.hint}>Secret</p>
+              <p className={styles.hint}>Setup key</p>
               <code className={styles.codeBlock}>{setup.secretCode}</code>
-            </div>
-            <div>
-              <p className={styles.hint}>Setup URI</p>
-              <code className={styles.codeBlock}>{setup.otpauthUri}</code>
+              <p className={styles.hint}>Use this key if you cannot scan the code.</p>
             </div>
             <label className={styles.field} htmlFor="mfa-code">
               Authenticator code
@@ -291,4 +386,12 @@ export function AccountPage() {
       </section>
     </section>
   );
+}
+
+function qrImageSrc(value: string): string | null {
+  const prefix = 'data:image/png;base64,';
+  if (!value.startsWith(prefix)) return null;
+  const payload = value.slice(prefix.length);
+  if (!payload || !/^[A-Za-z0-9+/]+={0,2}$/.test(payload)) return null;
+  return value;
 }

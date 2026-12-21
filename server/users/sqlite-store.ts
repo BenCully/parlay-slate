@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
+import type { AvatarImage } from '../avatar.js';
+import { readAvatar } from '../avatar.js';
 import type { AppUser, AuditEvent, NewUser, UserRole, UserStatus, UserStore } from './store.js';
 
 type SqliteModule = typeof import('node:sqlite');
@@ -30,10 +32,11 @@ interface UserRow {
   updated_at: string;
   last_login_at: string | null;
   mfa_enabled: number;
+  avatar_type: string | null;
 }
 
 const USER_COLUMNS =
-  'user_id, cognito_sub, email, email_normalized, display_name, role, status, source, created_at, updated_at, last_login_at, mfa_enabled';
+  'user_id, cognito_sub, email, email_normalized, display_name, role, status, source, created_at, updated_at, last_login_at, mfa_enabled, avatar_type';
 
 function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
@@ -57,6 +60,7 @@ function rowToUser(row: UserRow): AppUser {
     updatedAt: row.updated_at,
     lastLoginAt: row.last_login_at,
     mfaEnabled: row.mfa_enabled !== 0,
+    hasAvatar: typeof row.avatar_type === 'string' && row.avatar_type.length > 0,
   };
 }
 
@@ -93,6 +97,11 @@ export function createSqliteUserStore(file: string): UserStore {
       mfa_enabled INTEGER NOT NULL DEFAULT 0
     )
   `);
+  const userColumns = new Set(
+    (db.prepare('PRAGMA table_info(users)').all() as { name: string }[]).map((column) => column.name),
+  );
+  if (!userColumns.has('avatar_type')) db.exec('ALTER TABLE users ADD COLUMN avatar_type TEXT');
+  if (!userColumns.has('avatar_bytes')) db.exec('ALTER TABLE users ADD COLUMN avatar_bytes BLOB');
   db.exec(`
     CREATE TABLE IF NOT EXISTS audit_events (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -149,13 +158,14 @@ export function createSqliteUserStore(file: string): UserStore {
         updatedAt: at,
         lastLoginAt: null,
         mfaEnabled: false,
+        hasAvatar: false,
       };
 
       db.exec('BEGIN IMMEDIATE');
       try {
         prepare(
           `INSERT INTO users (${USER_COLUMNS})
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         ).run(
           user.userId,
           user.cognitoSub,
@@ -169,6 +179,7 @@ export function createSqliteUserStore(file: string): UserStore {
           user.updatedAt,
           user.lastLoginAt,
           user.mfaEnabled ? 1 : 0,
+          null,
         );
         db.exec('COMMIT');
         return user;
@@ -204,6 +215,22 @@ export function createSqliteUserStore(file: string): UserStore {
         nowIso(),
         userId,
       ]);
+    },
+
+    setAvatar(userId: string, avatar: AvatarImage | null): AppUser | null {
+      return updateUser(
+        userId,
+        'UPDATE users SET avatar_type = ?, avatar_bytes = ?, updated_at = ? WHERE user_id = ?',
+        [avatar?.type ?? null, avatar ? Buffer.from(avatar.bytes) : null, nowIso(), userId],
+      );
+    },
+
+    getAvatar(userId: string): AvatarImage | null {
+      const row = prepare('SELECT avatar_type, avatar_bytes FROM users WHERE user_id = ?').get(userId) as
+        | { avatar_type: string | null; avatar_bytes: Uint8Array | null }
+        | undefined;
+      if (!row?.avatar_type || !row.avatar_bytes) return null;
+      return readAvatar(row.avatar_type, Buffer.from(row.avatar_bytes));
     },
 
     setStatus(userId: string, status: UserStatus): AppUser | null {

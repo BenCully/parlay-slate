@@ -10,6 +10,7 @@ import { hashIp, provisionForAuth, safeNextPath } from '../../server/auth.js';
 import { provisionByEmail } from '../../server/auth-session.js';
 import type { CognitoAuthClient, SignUpResult, SimpleResult } from '../../server/cognito-client.js';
 import type { RegistrationMode } from '../../server/exposure.js';
+import { mfaQrDataUrl } from '../../server/mfa-qr.js';
 import { createMemoryUserStore } from '../../server/users/store.js';
 
 const HOST = 'parlay.bencully.com';
@@ -156,6 +157,7 @@ type Ctx = Awaited<ReturnType<typeof build>>;
 type CallResult = {
   status: number;
   text: string;
+  bytes: Buffer;
   json: any;
   cookies: string[];
   location: string;
@@ -200,12 +202,23 @@ function call(
   ctx: Ctx,
   method: string,
   path: string,
-  opts: { body?: unknown; cookie?: string; csrf?: string; origin?: string | false; forwarded?: string } = {},
+  opts: {
+    body?: unknown;
+    raw?: Buffer;
+    contentType?: string;
+    cookie?: string;
+    csrf?: string;
+    origin?: string | false;
+    forwarded?: string;
+  } = {},
 ): Promise<CallResult> {
   return new Promise((resolve, reject) => {
     const headers: Record<string, string> = { host: HOST };
-    let payload = '';
-    if (opts.body !== undefined) {
+    let payload: string | Buffer = '';
+    if (opts.raw) {
+      payload = opts.raw;
+      headers['content-type'] = opts.contentType ?? 'application/octet-stream';
+    } else if (opts.body !== undefined) {
       payload = JSON.stringify(opts.body);
       headers['content-type'] = 'application/json';
     }
@@ -221,7 +234,8 @@ function call(
       const chunks: Buffer[] = [];
       res.on('data', (chunk: Buffer) => chunks.push(chunk));
       res.on('end', () => {
-        const text = Buffer.concat(chunks).toString('utf8');
+        const bytes = Buffer.concat(chunks);
+        const text = bytes.toString('utf8');
         let json: any = null;
         try {
           json = JSON.parse(text);
@@ -232,6 +246,7 @@ function call(
         resolve({
           status: res.statusCode ?? 0,
           text,
+          bytes,
           json,
           cookies: Array.isArray(raw) ? raw : [raw],
           location: String(res.headers.location ?? ''),
@@ -303,6 +318,7 @@ test('approval mode: register, confirm, pending login rejected, activation, sess
       role: 'user',
       status: 'active',
       mfaEnabled: false,
+      avatarRevision: null,
     });
 
     const boot = await call(ctx, 'GET', '/api/v1/bootstrap', { cookie });
@@ -512,10 +528,9 @@ test('mfa setup, verify and disable ride the session and CSRF checks', async () 
     const setup = await call(ctx, 'POST', '/auth/api/mfa/setup', { cookie, csrf, body: {} });
     assert.equal(setup.status, 200, setup.text);
     assert.equal(setup.json.secretCode, 'SECRET123');
-    assert.equal(
-      setup.json.otpauthUri,
-      'otpauth://totp/Parlay%20Slate:setup%40example.com?secret=SECRET123&issuer=Parlay%20Slate',
-    );
+    const otpauthUri = 'otpauth://totp/Parlay%20Slate:setup%40example.com?secret=SECRET123&issuer=Parlay%20Slate';
+    assert.equal(setup.json.otpauthUri, otpauthUri);
+    assert.equal(setup.json.qrCodeDataUrl, mfaQrDataUrl(otpauthUri));
 
     const wrong = await call(ctx, 'POST', '/auth/api/mfa/verify-setup', { cookie, csrf, body: { code: '000000' } });
     assert.equal(wrong.status, 400);
@@ -886,6 +901,60 @@ test('the audit IP follows X-Forwarded-For from the loopback proxy', async () =>
     });
     const success = ctx.users.auditEvents.find((event) => event.type === 'login_success');
     assert.equal(success?.ipHash, hashIp('203.0.113.9'));
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('a profile picture is stored, served, and removed', async () => {
+  const ctx = await build('open');
+  try {
+    const { cookie } = await loginOk(ctx, 'ada@example.com');
+    const csrf = await csrfFor(ctx, cookie);
+    const png = Buffer.alloc(20 * 1024, 0x01);
+    png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const missing = await call(ctx, 'GET', '/auth/api/me/avatar', { cookie });
+    assert.equal(missing.status, 404);
+
+    const noCsrf = await call(ctx, 'POST', '/auth/api/me/avatar', { cookie, raw: png, contentType: 'image/png' });
+    assert.equal(noCsrf.status, 403);
+
+    const wrong = await call(ctx, 'POST', '/auth/api/me/avatar', {
+      cookie,
+      csrf,
+      raw: Buffer.from('<svg></svg>'),
+      contentType: 'image/svg+xml',
+    });
+    assert.equal(wrong.status, 415);
+
+    const mismatch = await call(ctx, 'POST', '/auth/api/me/avatar', {
+      cookie,
+      csrf,
+      raw: png,
+      contentType: 'image/jpeg',
+    });
+    assert.equal(mismatch.status, 400);
+    assert.equal(mismatch.json.code, 'UNSUPPORTED_IMAGE');
+
+    const saved = await call(ctx, 'POST', '/auth/api/me/avatar', {
+      cookie,
+      csrf,
+      raw: png,
+      contentType: 'image/png',
+    });
+    assert.equal(saved.status, 200, saved.text);
+    assert.equal(typeof saved.json.avatarRevision, 'string');
+    assert.equal(ctx.users.getByEmail('ada@example.com')?.hasAvatar, true);
+
+    const image = await call(ctx, 'GET', '/auth/api/me/avatar', { cookie });
+    assert.equal(image.status, 200);
+    assert.equal(image.bytes.equals(png), true);
+    assert.match(image.cacheControl, /no-store/);
+
+    const removed = await call(ctx, 'DELETE', '/auth/api/me/avatar', { cookie, csrf });
+    assert.equal(removed.status, 200, removed.text);
+    assert.equal(removed.json.avatarRevision, null);
+    assert.equal((await call(ctx, 'GET', '/auth/api/me/avatar', { cookie })).status, 404);
   } finally {
     await ctx.close();
   }

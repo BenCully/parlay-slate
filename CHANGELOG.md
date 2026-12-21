@@ -6,6 +6,24 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-20T18:55:29-06:00
+
+Account authenticator setup now shows a QR code. Google Authenticator and
+other TOTP apps scan it. The setup key stays on the page for manual entry.
+The raw otpauth link is no longer shown. The setup response includes a PNG
+data URL of that link, and the page only draws a `data:image/png` URL.
+The Account page also stores a JPEG, PNG, or WebP profile picture, up to
+96 KB, and shows it in the sidebar. Until a picture is set, the circle
+shows the first letter of the name. An existing `users.sqlite` gains the
+avatar columns on open. Risk-50 output is unchanged (no engine change).
+
+`npm run check`: typecheck, 448 unit tests (19.4s), 48 API tests (10.3s),
+lint, size budget. `npm run test:web`: 40 files, 331 tests (6.8s). In the
+offline demo, the rendered QR was scanned at 1280 and 390 widths and decoded
+to the setup link. The same widths uploaded a picture, drew it in the
+profile section and the sidebar, and did not scroll sideways. No paid call
+was made.
+
 ## 2026-12-20T17:48:01-06:00
 
 The Cognito review findings are fixed before cutover. `SECRET_HASH` is now

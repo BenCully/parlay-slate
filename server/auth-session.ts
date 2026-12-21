@@ -113,6 +113,7 @@ export function dtoFromUser(user: AppUser): AuthMeDto {
     role: user.role,
     status: user.status,
     mfaEnabled: user.mfaEnabled,
+    avatarRevision: user.hasAvatar ? user.updatedAt : null,
   };
 }
 
