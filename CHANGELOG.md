@@ -6,6 +6,12 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-20T23:07:55-06:00
+
+The Linux desktop freeze shots now include the User analytics link in the
+sidebar. The phone shots were already current. Risk-50 output is unchanged
+(no engine change).
+
 ## 2026-12-20T22:11:00-06:00
 
 Runs cards lead with the day and the clock, then the model, who ran it, and
