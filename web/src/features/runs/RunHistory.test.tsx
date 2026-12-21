@@ -65,6 +65,14 @@ afterEach(() => {
 });
 
 describe('RunsPage', () => {
+  it('keeps the title and filters while history is loading', () => {
+    runs.mockReturnValue(new Promise(() => {}));
+    renderPage();
+    expect(screen.getByRole('heading', { name: 'Runs' })).toBeTruthy();
+    expect(screen.getByLabelText('Model')).toBeTruthy();
+    expect(screen.getByText('Loading history.')).toBeTruthy();
+  });
+
   it('keeps a corrupt file readable and appends the next page', async () => {
     const user = userEvent.setup();
     const corrupt = summary({

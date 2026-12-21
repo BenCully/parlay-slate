@@ -68,7 +68,7 @@ Closing the page does not cancel the run. Cancel run asks the worker to stop. A 
 
 A disconnected progress banner means the browser lost the event stream. It does not mean the worker stopped. Reload the run page to attach again.
 
-Start analysis opens the run page. Until the first board is saved, that page shows the run progress and a loading slate. A missing board is not a read failure. If the run finishes without a board, the page says so.
+Start analysis opens the run page. Until the first board is saved, that page shows the run progress and a loading field. A missing board is not a read failure. If the run finishes without a board, the page says so.
 
 ## History and compare
 

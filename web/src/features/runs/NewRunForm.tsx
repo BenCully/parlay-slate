@@ -242,20 +242,31 @@ export function NewRunPage() {
     return { mode: 'current', ...common, fresh };
   }, [caps, mode, day, oddsDay, model, sourceId, includeProps, fresh, scopeSet, riskValid, riskNumber]);
 
-  if (boot.isPending) return <Skeleton variant="form" label="Loading the run form." />;
-  if (!caps || !body)
+  if (boot.isPending || !caps || !body) {
     return (
-      <StateView
-        kind="error"
-        title="The API is disconnected."
-        body="Start it with npm run dev:web or npm run web."
-        action={
-          <Button variant="ghost" onClick={() => void boot.refetch()}>
-            Try again
-          </Button>
-        }
-      />
+      <section>
+        <h1 className={shell.pageTitle}>New run</h1>
+        <p className={shell.help}>
+          Opening or editing this form does not spend a model call. Start analysis can use model tokens. The scope is
+          shown before you submit.
+        </p>
+        {boot.isPending ? (
+          <Skeleton variant="form" label="Loading the run form." />
+        ) : (
+          <StateView
+            kind="error"
+            title="The API is disconnected."
+            body="Start it with npm run dev:web or npm run web."
+            action={
+              <Button variant="ghost" onClick={() => void boot.refetch()}>
+                Try again
+              </Button>
+            }
+          />
+        )}
+      </section>
     );
+  }
 
   const selectedModel = caps.models.find((item) => item.id === model);
   const modelUnconfigured = Boolean(selectedModel && !selectedModel.configured);

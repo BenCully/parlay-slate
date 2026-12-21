@@ -6,6 +6,22 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-21T00:33:58-06:00
+
+A small mint-and-ice point field (`FieldMark`) replaces the grey pulse bars
+while a region waits. Titles, filters, and the run-progress panel stay on
+screen. Section waits stay in that section. The field is about 168×64 (48px
+for breakdown and calibration), fades out in 180ms when the data arrives, and
+freezes under Pause and Reduced motion. Button waits and auth pages stay as
+label changes. The visual freeze still shoots settled pages. Risk-50 output
+is unchanged (no engine change).
+
+`npm run check`: typecheck, 456 unit tests (21.3s), 51 API tests (11.2s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 43 files,
+351 tests (10.6s). In the offline demo, delayed Runs kept the title and
+filters over a 5×4 field, delayed Analytics kept the title, and a settled
+slate had no field. No paid call was made.
+
 ## 2026-12-20T23:43:02-06:00
 
 Linux freeze shots for the Analytics and Review tables, and for the Parlay

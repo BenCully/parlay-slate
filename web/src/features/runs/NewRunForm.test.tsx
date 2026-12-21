@@ -102,8 +102,8 @@ describe('NewRunPage', () => {
     const user = userEvent.setup();
     api.bootstrap.mockResolvedValue(caps);
     renderPage();
-    expect(await screen.findByRole('heading', { name: 'New run' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Start analysis' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Start analysis' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'New run' })).toBeTruthy();
     expect(screen.getByRole('radiogroup', { name: 'Mode' })).toBeTruthy();
     const summary = within(screen.getByRole('complementary', { name: 'Run summary' }));
     expect(summary.getByText('Saved odds replay')).toBeTruthy();
@@ -138,7 +138,7 @@ describe('NewRunPage', () => {
     const user = userEvent.setup();
     api.bootstrap.mockResolvedValue(caps);
     renderPage();
-    await screen.findByRole('heading', { name: 'New run' });
+    await screen.findByRole('button', { name: 'Start analysis' });
     await user.click(screen.getByRole('radio', { name: /One Eastern day/ }));
     expect((screen.getByLabelText('Eastern day') as HTMLInputElement).value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
@@ -153,7 +153,7 @@ describe('NewRunPage', () => {
       slateUrl: '/slate',
     });
     renderPage();
-    await screen.findByRole('heading', { name: 'New run' });
+    await screen.findByRole('button', { name: 'Start analysis' });
     await user.click(screen.getByRole('button', { name: 'Start analysis' }));
     await vi.waitFor(() => expect(api.startRun).toHaveBeenCalledTimes(1));
     expect(api.startRun.mock.calls[0]![0].scope).toEqual({ type: 'all' });
@@ -170,7 +170,7 @@ describe('NewRunPage', () => {
       slateUrl: '/slate',
     });
     renderPage();
-    await screen.findByRole('heading', { name: 'New run' });
+    await screen.findByRole('button', { name: 'Start analysis' });
 
     await user.type(screen.getByLabelText('Search leagues'), 'soccer');
     expect(screen.queryByLabelText('NFL')).toBeNull();
@@ -205,7 +205,7 @@ describe('NewRunPage', () => {
     });
     const queryClient = renderPage();
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
-    await screen.findByRole('heading', { name: 'New run' });
+    await screen.findByRole('button', { name: 'Start analysis' });
     await user.click(screen.getByRole('button', { name: 'Start analysis' }));
     await vi.waitFor(() => expect(invalidate).toHaveBeenCalled());
     expect(invalidate).toHaveBeenCalledWith(expect.objectContaining({ queryKey: ['bootstrap'] }));
@@ -222,7 +222,7 @@ describe('NewRunPage', () => {
       slateUrl: '/slate',
     });
     renderPage();
-    await screen.findByRole('heading', { name: 'New run' });
+    await screen.findByRole('button', { name: 'Start analysis' });
     const risk = screen.getByLabelText('Risk') as HTMLInputElement;
     expect(risk.value).toBe('50');
     fireEvent.change(risk, { target: { value: '90' } });
@@ -235,7 +235,7 @@ describe('NewRunPage', () => {
     const user = userEvent.setup();
     api.bootstrap.mockResolvedValue(caps);
     renderPage('/runs/new');
-    await screen.findByRole('heading', { name: 'New run' });
+    await screen.findByRole('button', { name: 'Start analysis' });
     const risk = screen.getByLabelText('Risk') as HTMLInputElement;
     await user.click(screen.getByRole('button', { name: 'Conservative 25' }));
     expect(risk.value).toBe('25');
@@ -249,7 +249,7 @@ describe('NewRunPage', () => {
   it('does not pre-set risk from a URL link (L-11)', async () => {
     api.bootstrap.mockResolvedValue(caps);
     renderPage('/runs/new?risk=100');
-    await screen.findByRole('heading', { name: 'New run' });
+    await screen.findByRole('button', { name: 'Start analysis' });
     expect((screen.getByLabelText('Risk') as HTMLInputElement).value).toBe('50');
   });
 });

@@ -206,20 +206,24 @@ export function UsagePage() {
     setParams(next, { replace: true });
   }
 
-  if (report.isPending) return <Skeleton variant="list" label="Loading user analytics." />;
-  if (report.isError) {
-    const message = report.error instanceof ApiError ? report.error.message : 'User analytics could not be loaded.';
+  if (report.isPending || report.isError || !report.data) {
     return (
-      <StateView
-        kind="error"
-        title="User analytics could not be loaded."
-        body={message}
-        onRetry={() => void report.refetch()}
-      />
+      <section className={styles.page}>
+        <h1 className={shell.pageTitle}>User analytics</h1>
+        {report.isPending ? (
+          <Skeleton variant="list" label="Loading user analytics." />
+        ) : (
+          <StateView
+            kind="error"
+            title="User analytics could not be loaded."
+            body={report.error instanceof ApiError ? report.error.message : 'User analytics could not be loaded.'}
+            onRetry={() => void report.refetch()}
+          />
+        )}
+      </section>
     );
   }
   const body = report.data;
-  if (!body) return null;
   if (body.totals.runs === 0 && body.totals.accounts === 0) {
     return (
       <section className={styles.page}>

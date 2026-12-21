@@ -156,6 +156,15 @@ afterEach(() => {
 });
 
 describe('Analytics pages', () => {
+  it('keeps the title and filters while the overview is loading', () => {
+    analyticsOverview.mockReturnValue(new Promise(() => {}));
+    analyticsFilters.mockReturnValue(new Promise(() => {}));
+    renderAt('/analytics', <AnalyticsPage />);
+    expect(screen.getByRole('heading', { name: 'Analytics' })).toBeTruthy();
+    expect(screen.getByLabelText('From')).toBeTruthy();
+    expect(screen.getByText('Loading analytics.')).toBeTruthy();
+  });
+
   it('shows the Wilson interval, the gate banner, and the kept small-sample note', async () => {
     analyticsOverview.mockResolvedValue({
       totals: slice({

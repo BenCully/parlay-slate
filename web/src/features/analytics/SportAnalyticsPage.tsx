@@ -9,6 +9,7 @@ import {
   analyticsTrend,
 } from '../../app/api';
 import { Button, ButtonLink } from '../../components/Button';
+import { FieldMark } from '../../components/FieldMark';
 import { Skeleton } from '../../components/Skeleton';
 import { SportIcon } from '../../components/SportIcon';
 import { StateView } from '../../components/StateView';
@@ -155,6 +156,7 @@ export function SportAnalyticsPage() {
     setLive('Filters updated.');
   }
 
+  const label = SPORTS.find((item) => item.value === sportId)?.label ?? sportId;
   if (!known) return <StateView kind="empty" title="That sport is not on the slate." />;
   if (sport.isError) {
     return (
@@ -169,9 +171,16 @@ export function SportAnalyticsPage() {
       />
     );
   }
-  if (sport.isPending || !sport.data) return <Skeleton variant="list" label="Loading sport analytics." />;
+  if (sport.isPending || !sport.data) {
+    return (
+      <section className={styles.page}>
+        <ResultsSwitch />
+        <h1 className={shell.pageTitle}>{label}</h1>
+        <Skeleton variant="list" label="Loading sport analytics." />
+      </section>
+    );
+  }
   const data = sport.data;
-  const label = SPORTS.find((item) => item.value === sportId)?.label ?? sportId;
   const accent = SPORT_ACCENT[sportId as SportId];
   const tiers: string[] = [];
   for (const tier of TIER_ORDER) {
@@ -350,7 +359,7 @@ export function SportAnalyticsPage() {
             }
           />
         ) : trend.isPending ? (
-          <Skeleton variant="list" label="Loading trend chart." />
+          <Skeleton label="Loading trend chart." />
         ) : chart === 'chart' ? (
           <figure>
             <LineChart points={trendPoints} accent={accent} />
@@ -644,7 +653,7 @@ export function SportAnalyticsPage() {
             <figcaption>{gapLine(calibrationReport)}</figcaption>
           </figure>
         ) : calibration.isPending ? (
-          <p>Loading calibration.</p>
+          <FieldMark label="Loading calibration." size="compact" />
         ) : calibration.isError ? (
           <StateView
             kind="error"

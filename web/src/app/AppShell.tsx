@@ -87,7 +87,7 @@ const SETTINGS_LINK = {
 
 type NavIconName = 'slate' | 'parlays' | 'runs' | 'compare' | 'odds' | 'analytics' | 'users' | 'review' | 'settings';
 
-const SPORT_TITLE: Record<string, string> = {
+export const SPORT_TITLE: Record<string, string> = {
   football: 'Football',
   soccer: 'Soccer',
   hockey: 'Hockey',

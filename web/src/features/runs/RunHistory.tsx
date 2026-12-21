@@ -6,7 +6,7 @@ import { reviewRunIds, runs } from '../../app/api';
 import { Badge, type BadgeTone } from '../../components/Badge';
 import { Button, ButtonLink } from '../../components/Button';
 import { CopyButton } from '../../components/CopyButton';
-import { Skeleton } from '../../components/Skeleton';
+import { FieldSwap } from '../../components/FieldMark';
 import { SportIcon } from '../../components/SportIcon';
 import { StateView } from '../../components/StateView';
 import shell from '../../styles/ui.module.css';
@@ -362,19 +362,6 @@ export function RunsPage() {
   const loadMore = () => query.fetchNextPage();
   const items = query.data?.pages.flatMap((page) => page.runs) ?? [];
   const masonryRef = useCatalogMasonry(items.length);
-  if (query.isPending) return <Skeleton variant="list" label="Loading history." />;
-  if (!query.data)
-    return (
-      <StateView
-        kind="error"
-        title="Saved runs could not be read."
-        action={
-          <Button variant="ghost" onClick={() => void query.refetch()}>
-            Try again
-          </Button>
-        }
-      />
-    );
 
   return (
     <section className={`${shell.scrollPage} ${shell.cardPage}`}>
@@ -423,30 +410,49 @@ export function RunsPage() {
           </Button>
         ) : null}
       </div>
-      <div className={shell.cardFrame}>
-        <div ref={masonryRef} className={`${shell.catalog} ${shell.cardScroll}`}>
-          {items.map((run) => (
-            <RunCard key={run.id} run={run} review={indexed.data?.runIds.includes(run.id) ?? false} />
-          ))}
-          {!items.length ? (
-            <StateView
-              kind="empty"
-              heading="p"
-              title={hasFilters ? 'No runs match these filters.' : 'No saved runs yet.'}
-            />
-          ) : null}
-        </div>
-        {query.hasNextPage ? (
-          <div className={shell.actions}>
-            <Button variant="ghost" onClick={() => void loadMore()} disabled={query.isFetchingNextPage}>
-              Show more
-            </Button>
+      <FieldSwap pending={query.isPending} label="Loading history.">
+        {!query.data ? (
+          <StateView
+            kind="error"
+            title="Saved runs could not be read."
+            action={
+              <Button variant="ghost" onClick={() => void query.refetch()}>
+                Try again
+              </Button>
+            }
+          />
+        ) : (
+          <div className={shell.cardFrame}>
+            <div ref={masonryRef} className={`${shell.catalog} ${shell.cardScroll}`}>
+              {items.map((run) => (
+                <RunCard key={run.id} run={run} review={indexed.data?.runIds.includes(run.id) ?? false} />
+              ))}
+              {!items.length ? (
+                <StateView
+                  kind="empty"
+                  heading="p"
+                  title={hasFilters ? 'No runs match these filters.' : 'No saved runs yet.'}
+                />
+              ) : null}
+            </div>
+            {query.hasNextPage ? (
+              <div className={shell.actions}>
+                <Button variant="ghost" onClick={() => void loadMore()} disabled={query.isFetchingNextPage}>
+                  Show more
+                </Button>
+              </div>
+            ) : null}
+            {query.isFetchNextPageError ? (
+              <StateView
+                kind="error"
+                heading="p"
+                title="Older runs could not be read."
+                onRetry={() => void loadMore()}
+              />
+            ) : null}
           </div>
-        ) : null}
-        {query.isFetchNextPageError ? (
-          <StateView kind="error" heading="p" title="Older runs could not be read." onRetry={() => void loadMore()} />
-        ) : null}
-      </div>
+        )}
+      </FieldSwap>
     </section>
   );
 }

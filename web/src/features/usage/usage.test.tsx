@@ -134,7 +134,7 @@ describe('User analytics', () => {
     userUsage.mockResolvedValue(report());
     const user = userEvent.setup();
     renderPage();
-    expect(await screen.findByRole('heading', { name: 'User analytics' })).toBeTruthy();
+    expect(await screen.findByRole('combobox', { name: 'Range' })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Ada/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Not recorded/ })).toBeTruthy();
     expect(screen.getByText('1,200 in · 80 out')).toBeTruthy();
@@ -151,7 +151,7 @@ describe('User analytics', () => {
     userUsage.mockImplementation(async (range: string) => report({ range: range as UserUsageDto['range'] }));
     const user = userEvent.setup();
     renderPage();
-    expect(await screen.findByRole('heading', { name: 'User analytics' })).toBeTruthy();
+    expect(await screen.findByRole('combobox', { name: 'Range' })).toBeTruthy();
     await user.selectOptions(screen.getByRole('combobox', { name: 'Range' }), '30');
     expect(userUsage).toHaveBeenLastCalledWith('30');
   });

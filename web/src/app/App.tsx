@@ -1,5 +1,5 @@
-import { lazy, Suspense } from 'react';
-import { Outlet, Route, Routes } from 'react-router-dom';
+import { lazy, Suspense, ViewTransition } from 'react';
+import { Outlet, Route, Routes, useParams } from 'react-router-dom';
 import { AccountPage } from '../features/auth/AccountPage';
 import { ConfirmEmailPage } from '../features/auth/ConfirmEmailPage';
 import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage';
@@ -7,6 +7,7 @@ import { LoginPage } from '../features/auth/LoginPage';
 import { RegisterPage } from '../features/auth/RegisterPage';
 import { ResetPasswordPage } from '../features/auth/ResetPasswordPage';
 import { OddsPage } from '../features/odds/SavedOddsView';
+import { ResultsSwitch } from '../features/results/ResultsSwitch';
 import { NewRunPage } from '../features/runs/NewRunForm';
 import { RunsPage } from '../features/runs/RunHistory';
 import { SettingsPage } from '../features/settings/DisplaySettings';
@@ -32,17 +33,40 @@ const AnalyticsPage = lazy(loadAnalytics);
 const UsagePage = lazy(loadUsage);
 const SportAnalyticsPage = lazy(loadSportAnalytics);
 
-import { useParams } from 'react-router-dom';
 import { Button } from '../components/Button';
 import { Skeleton } from '../components/Skeleton';
 import { StateView } from '../components/StateView';
 import { DisplayPrefsProvider } from '../features/settings/display-prefs';
 import { MotionProvider } from '../motion/preferences';
-import { AppShell, useBootstrap } from './AppShell';
+import shell from '../styles/ui.module.css';
+import { AppShell, SPORT_TITLE, useBootstrap } from './AppShell';
+
+function RouteWait({ title, label, resultsSwitch = false }: { title: string; label: string; resultsSwitch?: boolean }) {
+  return (
+    <section className={shell.scrollPage}>
+      {resultsSwitch ? <ResultsSwitch /> : null}
+      <h1 className={shell.pageTitle}>{title}</h1>
+      <Skeleton label={label} />
+    </section>
+  );
+}
+
+function SportAnalyticsWait() {
+  const { sportId = '' } = useParams();
+  const title = SPORT_TITLE[sportId] ?? 'Analytics';
+  return <RouteWait title={title} label="Loading sport analytics." resultsSwitch />;
+}
 
 function HomePage() {
   const boot = useBootstrap();
-  if (boot.isPending) return <Skeleton variant="slate" label="Loading the saved slate." />;
+  if (boot.isPending) {
+    return (
+      <section>
+        <h1 className={shell.pageTitle}>Slate</h1>
+        <Skeleton variant="slate" label="Loading the saved slate." />
+      </section>
+    );
+  }
   if (boot.isError || !boot.data)
     return (
       <StateView
@@ -68,7 +92,14 @@ function ReviewRunRoute() {
 function RunPage() {
   const { runId = '' } = useParams();
   const boot = useBootstrap();
-  if (boot.isPending) return <Skeleton variant="slate" label="Loading the saved slate." />;
+  if (boot.isPending) {
+    return (
+      <section>
+        <h1 className={shell.pageTitle}>Slate</h1>
+        <Skeleton variant="slate" label="Loading the saved slate." />
+      </section>
+    );
+  }
   if (boot.isError || !boot.data)
     return (
       <StateView
@@ -108,17 +139,21 @@ export function App() {
             <Route
               path="/parlay-intelligence"
               element={
-                <Suspense fallback={<Skeleton variant="list" label="Loading parlay intelligence." />}>
-                  <ParlayIntelligencePage />
-                </Suspense>
+                <ViewTransition default="field-fade">
+                  <Suspense fallback={<RouteWait title="Parlay intelligence" label="Loading parlay intelligence." />}>
+                    <ParlayIntelligencePage />
+                  </Suspense>
+                </ViewTransition>
               }
             />
             <Route
               path="/parlay-intelligence/:slipId"
               element={
-                <Suspense fallback={<Skeleton variant="list" label="Loading parlay intelligence." />}>
-                  <ParlayIntelligencePage />
-                </Suspense>
+                <ViewTransition default="field-fade">
+                  <Suspense fallback={<RouteWait title="Parlay intelligence" label="Loading parlay intelligence." />}>
+                    <ParlayIntelligencePage />
+                  </Suspense>
+                </ViewTransition>
               }
             />
             <Route path="/runs" element={<RunsPage />} />
@@ -127,9 +162,11 @@ export function App() {
             <Route
               path="/compare"
               element={
-                <Suspense fallback={<Skeleton variant="compare" label="Loading compare." />}>
-                  <ComparePage />
-                </Suspense>
+                <ViewTransition default="field-fade">
+                  <Suspense fallback={<RouteWait title="Compare" label="Loading compare." />}>
+                    <ComparePage />
+                  </Suspense>
+                </ViewTransition>
               }
             />
             <Route path="/saved-odds" element={<OddsPage />} />
@@ -138,41 +175,51 @@ export function App() {
             <Route
               path="/review"
               element={
-                <Suspense fallback={<Skeleton variant="list" label="Loading review." />}>
-                  <ReviewPage />
-                </Suspense>
+                <ViewTransition default="field-fade">
+                  <Suspense fallback={<RouteWait title="Review" label="Loading review." resultsSwitch />}>
+                    <ReviewPage />
+                  </Suspense>
+                </ViewTransition>
               }
             />
             <Route
               path="/review/runs/:runId"
               element={
-                <Suspense fallback={<Skeleton variant="list" label="Loading the run review." />}>
-                  <ReviewRunRoute />
-                </Suspense>
+                <ViewTransition default="field-fade">
+                  <Suspense fallback={<RouteWait title="Review" label="Loading the run review." resultsSwitch />}>
+                    <ReviewRunRoute />
+                  </Suspense>
+                </ViewTransition>
               }
             />
             <Route
               path="/analytics"
               element={
-                <Suspense fallback={<Skeleton variant="list" label="Loading analytics." />}>
-                  <AnalyticsPage />
-                </Suspense>
+                <ViewTransition default="field-fade">
+                  <Suspense fallback={<RouteWait title="Analytics" label="Loading analytics." resultsSwitch />}>
+                    <AnalyticsPage />
+                  </Suspense>
+                </ViewTransition>
               }
             />
             <Route
               path="/user-analytics"
               element={
-                <Suspense fallback={<Skeleton variant="list" label="Loading user analytics." />}>
-                  <UsagePage />
-                </Suspense>
+                <ViewTransition default="field-fade">
+                  <Suspense fallback={<RouteWait title="User analytics" label="Loading user analytics." />}>
+                    <UsagePage />
+                  </Suspense>
+                </ViewTransition>
               }
             />
             <Route
               path="/analytics/:sportId"
               element={
-                <Suspense fallback={<Skeleton variant="list" label="Loading sport analytics." />}>
-                  <SportAnalyticsPage />
-                </Suspense>
+                <ViewTransition default="field-fade">
+                  <Suspense fallback={<SportAnalyticsWait />}>
+                    <SportAnalyticsPage />
+                  </Suspense>
+                </ViewTransition>
               }
             />
             <Route path="*" element={<NotFoundPage />} />

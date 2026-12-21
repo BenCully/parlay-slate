@@ -329,7 +329,14 @@ export function SlateRoute({
       />,
     );
   }
-  if (query.isPending) return withIndex(<Skeleton variant="slate" label="Loading the saved slate." />);
+  if (query.isPending) {
+    return withIndex(
+      <section>
+        <h1 className={shell.pageTitle}>Slate</h1>
+        <Skeleton variant="slate" label="Loading the saved slate." />
+      </section>,
+    );
+  }
   if (query.error instanceof ApiError && query.error.code === 'SAVED_DATA_INVALID') {
     return withIndex(
       <StateView
