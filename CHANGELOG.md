@@ -6,6 +6,21 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-20T19:44:07-06:00
+
+A run started while signed in records that account. Each Runs card shows a
+chip with that person's profile picture and display name. The picture is
+the account photo. With no photo, the chip shows the first letter of the
+label. With no display name, the label is the user id. The list reads the
+current display name, so a later rename shows up. Older saves and
+command-line runs have no chip. Risk-50 output is unchanged (no engine
+change).
+
+`npm run check`: typecheck, 448 unit tests (22.5s), 47 API tests (10.7s),
+lint, size budget. `npm run test:web`: 40 files, 329 tests (9.4s). In the
+offline demo, a photo chip and a letter chip were checked at 1280 and 390
+widths, with no horizontal overflow. No paid call was made.
+
 ## 2026-12-20T17:48:01-06:00
 
 The Cognito review findings are fixed before cutover. `SECRET_HASH` is now

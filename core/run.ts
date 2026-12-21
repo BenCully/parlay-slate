@@ -153,6 +153,7 @@ function currentSlate(
   status: SavedSlate['status'],
   source: string,
   policy: GatePolicy,
+  ranBy: SavedSlate['ranBy'],
 ): SavedSlate {
   const first = openedBoard(sports);
   const oddsAt = latestOddsAt(sports);
@@ -165,6 +166,7 @@ function currentSlate(
     status,
     startedAt,
     savedAt: new Date().toISOString(),
+    ...(ranBy ? { ranBy } : {}),
     model: options.model,
     risk: riskBlockOf(policy),
     ...(usageSummary.requests || usageSummary.cacheHits ? { usageSummary } : {}),
@@ -237,7 +239,7 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
   const policy = resolveRiskPolicy(options.risk);
   const remember = async (status: SavedSlate['status'], sport?: string) => {
     if (!built) return;
-    const saved = currentSlate(sports, options, context.runId, startedAt, status, source, policy);
+    const saved = currentSlate(sports, options, context.runId, startedAt, status, source, policy, context.ranBy);
     await writeJson(context.paths.lastRun, saved);
     await writeJson(`${context.paths.history}/${context.runId}/slate.json`, saved);
     await writeJson(`${context.paths.history}/${context.runId}/manifest.json`, {
@@ -352,7 +354,7 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
     }
 
     const status = failed ? 'partial' : 'succeeded';
-    const saved = currentSlate(sports, options, context.runId, startedAt, status, source, policy);
+    const saved = currentSlate(sports, options, context.runId, startedAt, status, source, policy, context.ranBy);
     await remember(status);
     // A scoped save keeps the sports and leagues it skipped from the previous
     // snapshot for this day and model, marked with their origin (R20). The
@@ -376,7 +378,9 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
     info(message, { stage: 'cancelled' });
     return {
       status: 'cancelled',
-      slate: built ? currentSlate(sports, options, context.runId, startedAt, 'cancelled', source, policy) : null,
+      slate: built
+        ? currentSlate(sports, options, context.runId, startedAt, 'cancelled', source, policy, context.ranBy)
+        : null,
       message,
       problems,
     };

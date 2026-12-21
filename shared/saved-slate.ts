@@ -277,6 +277,12 @@ export type SavedSport = {
 
 export type RunFileStatus = 'running' | 'succeeded' | 'partial' | 'failed' | 'cancelled' | 'interrupted';
 
+/** Who started the run. Older saves and command-line runs omit it. */
+export type RunActor = {
+  userId: string;
+  displayName: string | null;
+};
+
 export type SavedSlate = {
   savedAt: string;
   /** Present on saves written by the headless engine. Older files omit it. */
@@ -284,6 +290,8 @@ export type SavedSlate = {
   runId?: string;
   status?: RunFileStatus;
   startedAt?: string;
+  /** Signed-in account that started the run. Absent on older saves and on CLI runs. */
+  ranBy?: RunActor;
   model?: string;
   /** The run's risk level and resolved gates. Absent on a save from before levels existed. */
   risk?: SavedRisk;

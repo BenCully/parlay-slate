@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { RunSummaryDto } from '../../../../shared/contracts.js';
 import { reviewRunIds, runs } from '../../app/api';
@@ -62,6 +63,39 @@ function usageLine(run: RunSummaryDto) {
 
 function statusLabel(status: string) {
   return STATUS_OPTIONS.find(([value]) => value === status)?.[1] ?? status;
+}
+
+function actorLine(run: RunSummaryDto) {
+  const name = run.actorName?.trim();
+  if (name) return name;
+  const userId = run.actorUserId?.trim();
+  return userId || null;
+}
+
+function ActorChip({ run, label }: { run: RunSummaryDto; label: string }) {
+  const [failed, setFailed] = useState(false);
+  const userId = run.actorUserId?.trim() ?? '';
+  const showPhoto = Boolean(run.actorHasAvatar && userId && !failed);
+  const letter = (label.trim()[0] || '?').toUpperCase();
+  return (
+    <p className={styles.actorChip} title={label}>
+      {showPhoto ? (
+        <img
+          className={styles.actorPhoto}
+          src={`/api/v1/actors/${encodeURIComponent(userId)}/avatar`}
+          alt=""
+          width={22}
+          height={22}
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <span className={styles.actorLetter} aria-hidden="true">
+          {letter}
+        </span>
+      )}
+      <span className={styles.actorName}>{label}</span>
+    </p>
+  );
 }
 
 // The card names the odds day when the save has one, and always a clock when a timestamp exists.
@@ -199,6 +233,7 @@ export function RunsPage() {
         <div ref={masonryRef} className={`${shell.catalog} ${shell.cardScroll}`}>
           {items.map((run) => {
             const counts = countsLine(run);
+            const actor = actorLine(run);
             return (
               <article key={run.id} className={`${shell.rowCard} ${shell.runCard} ${shell.compactCard}`} data-glass="">
                 <h2 className={shell.sectionTitle}>{cardTitle(run)}</h2>
@@ -206,6 +241,7 @@ export function RunsPage() {
                   <Badge tone="neutral">{statusLabel(run.status)}</Badge>{' '}
                   <span className={shell.help}>{run.scopeLabel}</span>
                 </p>
+                {actor ? <ActorChip run={run} label={actor} /> : null}
                 <p className={shell.help}>
                   {run.immutable ? "Kept copy — this run's link never changes" : "Today's current run"}
                   {/* The age is server-computed per request and advances with real time;

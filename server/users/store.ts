@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { ActorAvatar } from '../actor-avatar.js';
 
 export type UserRole = 'admin' | 'user';
 export type UserStatus = 'pending' | 'active' | 'disabled';
@@ -46,6 +47,8 @@ export interface UserStore {
   setMfaEnabled(userId: string, enabled: boolean): AppUser | null;
   setCognitoSub(userId: string, cognitoSub: string): AppUser | null;
   touchLogin(userId: string, at?: string): void;
+  hasAvatar(userId: string): boolean;
+  getAvatar(userId: string): ActorAvatar | null;
   listByStatus(status: UserStatus, limit?: number): AppUser[];
   audit(event: AuditEvent): void;
   close(): void;
@@ -67,6 +70,7 @@ export function createMemoryUserStore(): UserStore & { auditEvents: AuditEvent[]
   const byId = new Map<string, AppUser>();
   const bySub = new Map<string, AppUser>();
   const byEmail = new Map<string, AppUser>();
+  const avatars = new Map<string, ActorAvatar>();
   const auditEvents: AuditEvent[] = [];
 
   const store: UserStore & { auditEvents: AuditEvent[] } = {
@@ -168,6 +172,15 @@ export function createMemoryUserStore(): UserStore & { auditEvents: AuditEvent[]
       const stamp = at ?? nowIso();
       user.lastLoginAt = stamp;
       user.updatedAt = stamp;
+    },
+
+    hasAvatar(userId: string): boolean {
+      return avatars.has(userId);
+    },
+
+    getAvatar(userId: string): ActorAvatar | null {
+      const avatar = avatars.get(userId);
+      return avatar ? { type: avatar.type, bytes: Buffer.from(avatar.bytes) } : null;
     },
 
     listByStatus(status: UserStatus, limit?: number): AppUser[] {

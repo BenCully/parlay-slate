@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
+import { actorAvatar } from '../actor-avatar.js';
 import type { AppUser, AuditEvent, NewUser, UserRole, UserStatus, UserStore } from './store.js';
 
 type SqliteModule = typeof import('node:sqlite');
@@ -105,6 +106,11 @@ export function createSqliteUserStore(file: string): UserStore {
     )
   `);
   db.exec('CREATE INDEX IF NOT EXISTS idx_users_status_created_at ON users(status, created_at)');
+  const userColumns = new Set(
+    (db.prepare('PRAGMA table_info(users)').all() as { name: string }[]).map((column) => column.name),
+  );
+  if (!userColumns.has('avatar_type')) db.exec('ALTER TABLE users ADD COLUMN avatar_type TEXT');
+  if (!userColumns.has('avatar_bytes')) db.exec('ALTER TABLE users ADD COLUMN avatar_bytes BLOB');
 
   let closed = false;
 
@@ -250,6 +256,21 @@ export function createSqliteUserStore(file: string): UserStore {
     touchLogin(userId: string, at?: string): void {
       const stamp = at ?? nowIso();
       prepare('UPDATE users SET last_login_at = ?, updated_at = ? WHERE user_id = ?').run(stamp, stamp, userId);
+    },
+
+    hasAvatar(userId: string): boolean {
+      const row = prepare('SELECT avatar_type FROM users WHERE user_id = ?').get(userId) as
+        | { avatar_type: string | null }
+        | undefined;
+      return typeof row?.avatar_type === 'string' && row.avatar_type.length > 0;
+    },
+
+    getAvatar(userId: string) {
+      const row = prepare('SELECT avatar_type, avatar_bytes FROM users WHERE user_id = ?').get(userId) as
+        | { avatar_type: string | null; avatar_bytes: Uint8Array | null }
+        | undefined;
+      if (!row?.avatar_bytes) return null;
+      return actorAvatar(row.avatar_type, row.avatar_bytes);
     },
 
     listByStatus(status: UserStatus, limit?: number): AppUser[] {
