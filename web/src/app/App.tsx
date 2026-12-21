@@ -20,6 +20,7 @@ const loadReview = () => import('../features/review/ReviewPage').then((mod) => (
 const loadRunReview = () => import('../features/review/RunReviewPage').then((mod) => ({ default: mod.RunReviewPage }));
 const loadAnalytics = () =>
   import('../features/analytics/AnalyticsPage').then((mod) => ({ default: mod.AnalyticsPage }));
+const loadUsage = () => import('../features/usage/UsagePage').then((mod) => ({ default: mod.UsagePage }));
 const loadSportAnalytics = () =>
   import('../features/analytics/SportAnalyticsPage').then((mod) => ({ default: mod.SportAnalyticsPage }));
 
@@ -28,6 +29,7 @@ const ComparePage = lazy(loadCompare);
 const ReviewPage = lazy(loadReview);
 const RunReviewPage = lazy(loadRunReview);
 const AnalyticsPage = lazy(loadAnalytics);
+const UsagePage = lazy(loadUsage);
 const SportAnalyticsPage = lazy(loadSportAnalytics);
 
 import { useParams } from 'react-router-dom';
@@ -154,6 +156,14 @@ export function App() {
               element={
                 <Suspense fallback={<Skeleton variant="list" label="Loading analytics." />}>
                   <AnalyticsPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/user-analytics"
+              element={
+                <Suspense fallback={<Skeleton variant="list" label="Loading user analytics." />}>
+                  <UsagePage />
                 </Suspense>
               }
             />

@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 import type { AvatarImage } from '../avatar.js';
 import { readAvatar } from '../avatar.js';
-import type { AppUser, AuditEvent, NewUser, UserRole, UserStatus, UserStore } from './store.js';
+import type { AppUser, AuditEvent, LoginFacts, NewUser, UserRole, UserStatus, UserStore } from './store.js';
 
 type SqliteModule = typeof import('node:sqlite');
 type SqliteDatabase = InstanceType<SqliteModule['DatabaseSync']>;
@@ -277,6 +277,22 @@ export function createSqliteUserStore(file: string): UserStore {
     touchLogin(userId: string, at?: string): void {
       const stamp = at ?? nowIso();
       prepare('UPDATE users SET last_login_at = ?, updated_at = ? WHERE user_id = ?').run(stamp, stamp, userId);
+    },
+
+    loginFacts(since: string | null): LoginFacts {
+      const failed = prepare(
+        "SELECT COUNT(*) AS n FROM audit_events WHERE type = 'login_failure' AND (? IS NULL OR at >= ?)",
+      ).get(since, since) as { n?: number | bigint } | undefined;
+      const rows = prepare(
+        `SELECT user_id AS userId, COUNT(*) AS n, MAX(at) AS lastAt
+         FROM audit_events
+         WHERE type = 'login_success' AND user_id IS NOT NULL AND (? IS NULL OR at >= ?)
+         GROUP BY user_id`,
+      ).all(since, since) as { userId: string; n: number | bigint; lastAt: string | null }[];
+      return {
+        failedSignIns: Number(failed?.n ?? 0),
+        signIns: rows.map((row) => ({ userId: row.userId, count: Number(row.n), lastAt: row.lastAt })),
+      };
     },
 
     listByStatus(status: UserStatus, limit?: number): AppUser[] {

@@ -37,6 +37,18 @@ export interface AuditEvent {
   detail?: Record<string, unknown> | null;
 }
 
+export interface LoginFact {
+  userId: string;
+  count: number;
+  lastAt: string | null;
+}
+
+/** Successful sign-ins grouped by account, plus a count of rejected attempts. */
+export interface LoginFacts {
+  signIns: LoginFact[];
+  failedSignIns: number;
+}
+
 export interface UserStore {
   provision(input: NewUser): AppUser;
   getBySub(sub: string): AppUser | null;
@@ -51,6 +63,8 @@ export interface UserStore {
   setCognitoSub(userId: string, cognitoSub: string): AppUser | null;
   touchLogin(userId: string, at?: string): void;
   listByStatus(status: UserStatus, limit?: number): AppUser[];
+  /** `since` is an ISO timestamp. Null counts the whole audit log. */
+  loginFacts(since: string | null): LoginFacts;
   audit(event: AuditEvent): void;
   close(): void;
 }
@@ -73,6 +87,7 @@ export function createMemoryUserStore(): UserStore & { auditEvents: AuditEvent[]
   const byEmail = new Map<string, AppUser>();
   const avatars = new Map<string, AvatarImage>();
   const auditEvents: AuditEvent[] = [];
+  const auditAt: string[] = [];
 
   const store: UserStore & { auditEvents: AuditEvent[] } = {
     auditEvents,
@@ -191,6 +206,35 @@ export function createMemoryUserStore(): UserStore & { auditEvents: AuditEvent[]
       user.updatedAt = stamp;
     },
 
+    loginFacts(since: string | null): LoginFacts {
+      let failedSignIns = 0;
+      const byUser = new Map<string, { count: number; lastAt: string }>();
+      for (let index = 0; index < auditEvents.length; index += 1) {
+        const event = auditEvents[index];
+        const at = auditAt[index] ?? '';
+        if (!event || (since && at < since)) continue;
+        if (event.type === 'login_failure') {
+          failedSignIns += 1;
+          continue;
+        }
+        if (event.type !== 'login_success' || !event.userId) continue;
+        const current = byUser.get(event.userId);
+        if (!current) byUser.set(event.userId, { count: 1, lastAt: at });
+        else {
+          current.count += 1;
+          if (at > current.lastAt) current.lastAt = at;
+        }
+      }
+      return {
+        failedSignIns,
+        signIns: [...byUser.entries()].map(([userId, fact]) => ({
+          userId,
+          count: fact.count,
+          lastAt: fact.lastAt || null,
+        })),
+      };
+    },
+
     listByStatus(status: UserStatus, limit?: number): AppUser[] {
       const rows = [...byId.values()]
         .filter((user) => user.status === status)
@@ -206,6 +250,7 @@ export function createMemoryUserStore(): UserStore & { auditEvents: AuditEvent[]
 
     audit(event: AuditEvent): void {
       auditEvents.push({ ...event });
+      auditAt.push(nowIso());
     },
 
     close(): void {

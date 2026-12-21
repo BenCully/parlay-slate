@@ -300,6 +300,9 @@ test('a missing page is 404 html and the favicon is served', async () => {
     assert.match(await reviewRun.text(), /Parlay Slate/);
     const analytics = await fetch(`${base}/analytics`, { headers });
     assert.equal(analytics.status, 200);
+    const userAnalytics = await fetch(`${base}/user-analytics`, { headers });
+    assert.equal(userAnalytics.status, 200);
+    assert.match(await userAnalytics.text(), /Parlay Slate/);
     const hockey = await fetch(`${base}/analytics/hockey`, { headers });
     assert.equal(hockey.status, 200);
     const apiReview = await fetch(`${base}/api/v1/review/runs`, { headers });
@@ -307,6 +310,13 @@ test('a missing page is 404 html and the favicon is served', async () => {
     assert.match(apiReview.headers.get('content-type') ?? '', /json/);
     const apiAnalytics = await fetch(`${base}/api/v1/analytics/overview`, { headers });
     assert.equal(apiAnalytics.status, 200);
+    const apiUsage = await fetch(`${base}/api/v1/user-analytics`, { headers });
+    assert.equal(apiUsage.status, 200);
+    const usageBody = (await apiUsage.json()) as { totals: { runs: number }; range: string };
+    assert.equal(usageBody.range, 'all');
+    assert.equal(typeof usageBody.totals.runs, 'number');
+    const badUsage = await fetch(`${base}/api/v1/user-analytics?range=2`, { headers });
+    assert.equal(badUsage.status, 400);
     assert.doesNotMatch(apiAnalytics.headers.get('content-type') ?? '', /text\/html/);
     const script = await fetch(`${base}/missing.js`, { headers });
     assert.equal(script.status, 404);

@@ -18,6 +18,7 @@ const ROUTES: ReadonlyArray<{ path: string; heading: string | RegExp }> = [
   { path: '/saved-odds', heading: 'Saved odds' },
   { path: '/settings', heading: 'Settings' },
   { path: '/analytics', heading: 'Analytics' },
+  { path: '/user-analytics', heading: 'User analytics' },
   { path: '/analytics/football', heading: 'Football' },
   // Filtered state: the active-filter chips only render with params, so the
   // matrix would otherwise never scan them (PR #45 review note). The from date

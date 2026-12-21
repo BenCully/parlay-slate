@@ -6,6 +6,24 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-20T21:41:47-06:00
+
+User analytics sits under Analytics in the sidebar. It reads the run
+catalog and the account store. Each account shows its runs, how they
+finished, token use, sports, models, a day chart, and the recent runs.
+Sign-in counts come from the audit log. A run started while signed in
+already stores that account, so new runs land on the right person. Saves
+from before that, and saves with no account, stay in Not recorded. The
+range (all, 90, 30, 7 days) filters runs only. Accounts and sign-ins stay
+the full record. A server with no account store still lists the runs and
+says sign-ins are not counted. Risk-50 output is unchanged (no engine change).
+
+`npm run check`: typecheck, 456 unit tests (19.1s), 51 API tests (11.1s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 42 files,
+342 tests (7.9s). In Chrome, the page at desktop and phone width listed
+the six local saves under Not recorded, opened one of those runs, and did
+not overflow the phone width. No paid call was made.
+
 ## 2026-12-20T20:57:29-06:00
 
 Choosing a profile picture no longer fails under the page policy. The

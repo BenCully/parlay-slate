@@ -34,6 +34,7 @@ import type {
   ReviewRunListDto,
   WhatIfDto,
 } from '../../../shared/review-contracts.js';
+import type { UserUsageDto } from '../../../shared/user-usage.js';
 
 export class ApiError extends Error {
   status: number;
@@ -348,6 +349,11 @@ export type WhatIfBody = {
 
 export function reviewWhatIf(body: WhatIfBody) {
   return apiPost<WhatIfDto>('/api/v1/review/whatif', body);
+}
+
+export function userUsage(range: UserUsageDto['range']) {
+  const query = range === 'all' ? '' : `?range=${range}`;
+  return apiGet<UserUsageDto>(`/api/v1/user-analytics${query}`);
 }
 
 export function analyticsOverview(search: string) {
