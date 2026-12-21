@@ -1,5 +1,5 @@
-import type { LeagueDef, Sport } from '../types.js';
 import { upcomingWindow } from '../../slate/window.js';
+import type { LeagueDef, Sport } from '../types.js';
 import { getBrief } from './brief.js';
 
 const SCOREBOARD = 'https://site.api.espn.com/apis/site/v2/sports/racing/f1/scoreboard';

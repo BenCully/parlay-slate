@@ -1,10 +1,10 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { resolveDataPaths } from '../core/paths.js';
-import { scrubError } from './scrub.js';
 import { backupDb } from '../review/backup.js';
 import { importAll, openReview } from '../review/import.js';
 import { exportRows } from '../review/repo/export.js';
+import { scrubError } from './scrub.js';
 
 const USAGE = `Usage: npm run review -- <command> [options]
 

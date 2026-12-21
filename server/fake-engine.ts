@@ -1,10 +1,10 @@
 import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { RunContext, RunOutcome, ValidatedRunOptions } from '../core/context.js';
+import { envValue } from '../core/env.js';
 import { writeAtomic } from '../scripts/snapshot.js';
 import { resolveRiskPolicy, riskBlockOf } from '../shared/risk.js';
 import type { SavedSlate } from '../shared/saved-slate.js';
-import { envValue } from '../core/env.js';
 
 /** Test seam. The server ignores PARLAY_ENGINE=fake unless the process is a test. It does not call a book or a model. */
 export async function runFake(options: ValidatedRunOptions, context: RunContext): Promise<RunOutcome> {

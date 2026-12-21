@@ -4,8 +4,8 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { easternDay } from '../slate/window.js';
 import { envValue } from '../core/env.js';
+import { easternDay } from '../slate/window.js';
 
 export const ESPN_INJURY_HOURS = 3;
 export const ESPN_DAY_HOURS = 18;

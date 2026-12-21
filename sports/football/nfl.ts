@@ -1,8 +1,8 @@
-import { injuryFor, teamAbbr, teamMark, getBrief } from '../../espn/evidence.js';
+import { getBrief, injuryFor, teamAbbr, teamMark } from '../../espn/evidence.js';
 import { loadNflPaceTable } from '../../espn/nfl-quarters.js';
 import { createPlayers } from '../../espn/players.js';
-import type { LeagueDef } from '../types.js';
 import { upcomingWindow } from '../../slate/window.js';
+import type { LeagueDef } from '../types.js';
 import { footballProfile } from './props.js';
 
 const SCOREBOARD = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';

@@ -1,6 +1,6 @@
 import type { DataPaths } from '../core/paths.js';
-import { headlineScore, type MetricLeg } from './metrics.js';
 import { openReview } from './import.js';
+import { headlineScore, type MetricLeg } from './metrics.js';
 import { createEspnProvider } from './outcomes/espn.js';
 import { fetchOutcomes } from './service.js';
 

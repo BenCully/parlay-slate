@@ -32,6 +32,7 @@ const claims = {
   token_use: 'id',
   email: 'ben@example.com',
   email_verified: true,
+  sub: '11111111-2222-3333-4444-555555555555',
   nonce: 'nonce-1',
 };
 
@@ -40,6 +41,8 @@ test('a signed Cognito id token is accepted and a forged one is not', async () =
   const expected = { clientId: 'client', nonce: 'nonce-1', domain };
   const ok = await verifyCognitoIdToken(token(claims), expected, keys);
   assert.equal(ok?.email, 'ben@example.com');
+  assert.equal(ok?.sub, '11111111-2222-3333-4444-555555555555');
+  assert.equal(ok?.emailVerified, true);
   const parts = token(claims).split('.');
   const signature = parts[2] ?? '';
   const forged = `${parts[0]}.${parts[1]}.${signature.slice(0, 8)}${signature[8] === 'A' ? 'B' : 'A'}${signature.slice(9)}`;
@@ -59,4 +62,35 @@ test('a signed Cognito id token is accepted and a forged one is not', async () =
     await verifyCognitoIdToken(token({ ...claims, iss: 'https://evil.example/pool' }), expected, keys),
     null,
   );
+});
+
+test('a null expected nonce skips the nonce check but keeps the other checks', async () => {
+  const keys = async () => [jwk];
+  const expected = { clientId: 'client', nonce: null, domain };
+  const ok = await verifyCognitoIdToken(token({ ...claims, nonce: 'anything' }), expected, keys);
+  assert.equal(ok?.email, 'ben@example.com');
+  assert.equal(ok?.sub, claims.sub);
+  assert.equal(await verifyCognitoIdToken(token({ ...claims, nonce: 'anything', aud: 'other' }), expected, keys), null);
+  assert.equal(
+    await verifyCognitoIdToken(token({ ...claims, nonce: 'anything', token_use: 'access' }), expected, keys),
+    null,
+  );
+  assert.equal(
+    (await verifyCognitoIdToken(token({ ...claims, nonce: undefined }), expected, keys))?.email,
+    'ben@example.com',
+  );
+});
+
+test('email_verified and sub shape the returned claims', async () => {
+  const keys = async () => [jwk];
+  const expected = { clientId: 'client', nonce: 'nonce-1', domain };
+  assert.equal(await verifyCognitoIdToken(token({ ...claims, email_verified: 'true' }), expected, keys), null);
+  assert.equal(await verifyCognitoIdToken(token({ ...claims, email_verified: false }), expected, keys), null);
+  assert.equal(await verifyCognitoIdToken(token({ ...claims, email_verified: 'false' }), expected, keys), null);
+  assert.equal(await verifyCognitoIdToken(token({ ...claims, email_verified: undefined }), expected, keys), null);
+  assert.equal(await verifyCognitoIdToken(token({ ...claims, sub: undefined }), expected, keys), null);
+  assert.equal(await verifyCognitoIdToken(token({ ...claims, sub: '' }), expected, keys), null);
+  const pinned = { ...expected, userPoolId: 'us-east-1_abc123' };
+  assert.equal((await verifyCognitoIdToken(token(claims), pinned, keys))?.sub, claims.sub);
+  assert.equal(await verifyCognitoIdToken(token(claims), { ...expected, userPoolId: 'us-east-1_other' }, keys), null);
 });

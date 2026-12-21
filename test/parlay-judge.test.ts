@@ -3,12 +3,12 @@ import test from 'node:test';
 import { resetDecisionBreaker, selectDecisionModel, verify } from '../decisions/judge.js';
 import { factsText, judgeState, type LegFacts } from '../intelligence/evidence.js';
 import {
-  judgeLeg,
-  judgePair,
-  judgementFrom,
-  legQuestions,
   type JudgeAnswer,
   type JudgeClient,
+  judgeLeg,
+  judgementFrom,
+  judgePair,
+  legQuestions,
 } from '../intelligence/judge.js';
 import { explainLeg } from '../intelligence/reasoning.js';
 import type { ResolvedLegDto } from '../shared/contracts.js';

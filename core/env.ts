@@ -60,6 +60,16 @@ export const ENV_REGISTRY = [
     group: 'env',
     description: 'Comma-separated account emails allowed to sign in (hosted mode).',
   },
+  {
+    name: 'PARLAY_REGISTRATION_MODE',
+    group: 'env',
+    description: 'Who can create an account: closed, approval (default when unset), or open.',
+  },
+  {
+    name: 'PARLAY_USERS_DB',
+    group: 'env',
+    description: 'SQLite file for the account store (default <data root>/users.sqlite).',
+  },
   { name: 'COGNITO_DOMAIN', group: 'env', description: 'Cognito issuer domain (hosted mode).' },
   { name: 'COGNITO_CLIENT_ID', group: 'env', description: 'Cognito app client id (hosted mode).' },
   {
@@ -72,6 +82,11 @@ export const ENV_REGISTRY = [
     name: 'COGNITO_REDIRECT_URI',
     group: 'env',
     description: 'OAuth redirect URI, https://<PARLAY_PUBLIC_HOST>/auth/callback.',
+  },
+  {
+    name: 'COGNITO_USER_POOL_ID',
+    group: 'env',
+    description: 'Optional Cognito user pool id. When set, id tokens must come from that pool.',
   },
   {
     name: 'PARLAY_TUNNEL',

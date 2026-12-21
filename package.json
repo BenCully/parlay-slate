@@ -20,6 +20,7 @@
     "doctor": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env.settings --env-file-if-exists=.env --import tsx scripts/doctor.ts",
     "capture": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env.settings --env-file-if-exists=.env --import tsx scripts/capture.ts",
     "review": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env.settings --env-file-if-exists=.env --import tsx scripts/review.ts",
+    "auth": "node --import tsx scripts/auth-admin.ts",
     "typecheck": "tsc --noEmit && tsc -p server/tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit",
     "test": "node --import ./test/setup/offline.mjs --import tsx --test --test-concurrency=1 test/*.test.ts test/unit/*.test.ts",
     "dev:web": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env.settings --env-file-if-exists=.env --import tsx scripts/web-dev.ts",
@@ -39,6 +40,7 @@
     "ui:shots": "node scripts/ui-shots.mjs"
   },
   "dependencies": {
+    "@aws-sdk/client-cognito-identity-provider": "^3.1191.0",
     "@fastify/cookie": "^11.1.5",
     "@fastify/static": "^11.0.0",
     "@fastify/type-provider-typebox": "^6.3.1",

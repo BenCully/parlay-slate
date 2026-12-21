@@ -1,6 +1,6 @@
 import type { SlipBook } from '../../shared/share-link.js';
 import { captureShareJson } from '../browser-resolver.js';
-import { guardedRequest, ShareUrlError, type LookupFn } from '../url-guard.js';
+import { guardedRequest, type LookupFn, ShareUrlError } from '../url-guard.js';
 import { resolveBetMgm } from './betmgm.js';
 import { resolveDraftKings } from './draftkings.js';
 import { resolveFanDuel } from './fanduel.js';

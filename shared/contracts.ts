@@ -1,4 +1,5 @@
 import { type Static, type TSchema, Type } from '@sinclair/typebox';
+import { AuthMeSchema } from './auth-contracts.js';
 
 const nul = <T extends TSchema>(schema: T) => Type.Union([schema, Type.Null()]);
 
@@ -410,6 +411,8 @@ export const CapabilitiesSchema = Type.Object(
     latestRunId: nul(Id),
     csrfToken: Type.String({ minLength: 16, maxLength: 128 }),
     accountEmail: nul(Type.String({ maxLength: 254 })),
+    authRequired: Type.Boolean(),
+    user: nul(AuthMeSchema),
     submissionTtlMs: Type.Integer({ minimum: 1 }),
     clockSkewMs: Type.Integer({ minimum: 0 }),
     riskDefault: Type.Integer({ minimum: 0, maximum: 100 }),

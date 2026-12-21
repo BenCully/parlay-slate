@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import { type ChildProcess, spawn } from 'node:child_process';
 import { envSnapshot, envValue } from '../core/env.js';
 
 const apiPort = envValue('PORT') ?? '8787';

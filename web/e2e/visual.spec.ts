@@ -35,9 +35,15 @@ const VIEWPORTS = [
 // the only variable between two runs.
 const SETTLED = { animations: 'disabled', caret: 'hide' } as const;
 
+// ubuntu-latest has redrawn the runs-card Compare labels by 56 pixels
+// between two otherwise identical renders. A real layout change is far
+// larger than this.
+const MAX_DIFF_PIXELS = 100;
+
 async function shot(page: Page, name: string, viewport: string, mask?: readonly Locator[]) {
   await expect(page).toHaveScreenshot(`${name}-${viewport}.png`, {
     ...SETTLED,
+    maxDiffPixels: MAX_DIFF_PIXELS,
     ...(mask ? { mask } : {}),
   });
 }

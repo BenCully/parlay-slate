@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RAIL_GLASS, RAIL_ORB_TINTS, nextOrbTint, orbTintHex, orbTintName } from './rail-orb';
+import { nextOrbTint, orbTintHex, orbTintName, RAIL_GLASS, RAIL_ORB_TINTS } from './rail-orb';
 
 describe('rail orb tints', () => {
   it('starts as glass and walks the neon rainbow back to glass', () => {

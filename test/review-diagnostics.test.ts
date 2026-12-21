@@ -3,11 +3,11 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import {
-  diagnose,
   type DiagnosticInput,
   type DiagnosticLeg,
   type DiagnosticParlay,
   type DiagnosticTagId,
+  diagnose,
 } from '../review/diagnostics.js';
 
 const leg = (partial: Partial<DiagnosticLeg> & Pick<DiagnosticLeg, 'legId'>): DiagnosticLeg => ({

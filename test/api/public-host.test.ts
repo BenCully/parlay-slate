@@ -49,7 +49,7 @@ test('the public host is accepted and Cognito blocks anonymous API calls', async
   const port = address && typeof address === 'object' ? address.port : 0;
   try {
     assert.equal(await status(port, '/api/v1/health', 'evil.example'), 400);
-    assert.equal(await status(port, '/api/v1/health', 'parlay.bencully.com'), 401);
+    assert.equal(await status(port, '/api/v1/health', 'parlay.bencully.com'), 200);
     assert.equal(await status(port, '/api/v1/review/runs', 'parlay.bencully.com'), 401);
     assert.equal(await status(port, '/api/v1/analytics/overview', 'parlay.bencully.com'), 401);
     // W18: unauthenticated streams and mutations are denied on the public host too.
@@ -83,6 +83,7 @@ test('the public host is accepted and Cognito blocks anonymous API calls', async
     assert.equal(login.status, 302);
     assert.match(login.location, /^https:\/\/auth\.example\.test\/oauth2\/authorize\?/);
     const authorize = new URL(login.location);
+    assert.equal(authorize.searchParams.get('scope'), 'openid email');
     assert.equal(authorize.searchParams.get('code_challenge_method'), 'S256');
     assert.ok(authorize.searchParams.get('code_challenge'));
     assert.ok(authorize.searchParams.get('nonce'));

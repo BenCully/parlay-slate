@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assertExposure, cognitoDomainError } from '../../server/exposure.js';
+import { assertExposure, cognitoDomainError, cognitoUserPoolIdError } from '../../server/exposure.js';
 
 const cognito = {
   COGNITO_DOMAIN: 'https://parlay.auth.us-east-1.amazoncognito.com',
@@ -66,6 +66,21 @@ test('a complete public config is accepted and a foreign domain is not', () => {
   });
   assert.equal(redirect.ok, false);
   if (!redirect.ok) assert.match(redirect.message, /COGNITO_REDIRECT_URI/);
+  const pinned = assertExposure({
+    host: '0.0.0.0',
+    publicHost: 'parlay.bencully.com',
+    env: { ...cognito, COGNITO_USER_POOL_ID: 'us-east-1_AbCdEf' },
+  });
+  assert.equal(pinned.ok, true);
+  if (pinned.ok) assert.equal(pinned.cognito?.userPoolId, 'us-east-1_AbCdEf');
+  const badPool = assertExposure({
+    host: '0.0.0.0',
+    publicHost: 'parlay.bencully.com',
+    env: { ...cognito, COGNITO_USER_POOL_ID: 'not a pool' },
+  });
+  assert.equal(badPool.ok, false);
+  if (!badPool.ok) assert.match(badPool.message, /COGNITO_USER_POOL_ID/);
+  assert.equal(cognitoUserPoolIdError(''), null);
 });
 
 test('a comma-separated account list keeps each address once', () => {

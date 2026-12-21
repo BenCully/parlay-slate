@@ -1,4 +1,5 @@
 import { envSnapshot, envValue } from '../core/env.js';
+
 // Decides whether this process may listen. A public bind with a partial Cognito
 // setup used to serve the API with no login. That path now refuses to start.
 
@@ -11,7 +12,27 @@ export type CognitoConfig = {
   clientId: string;
   clientSecret: string;
   redirectUri: string;
+  userPoolId?: string;
 };
+
+const USER_POOL_ID = /^[a-z0-9-]+_[A-Za-z0-9]+$/;
+
+/** Empty is allowed. A set value has to be a Cognito pool id such as `us-east-1_AbCdEf`. */
+export function cognitoUserPoolIdError(raw: string): string | null {
+  const value = raw.trim();
+  if (!value) return null;
+  if (!USER_POOL_ID.test(value)) return 'COGNITO_USER_POOL_ID must look like us-east-1_AbCdEf.';
+  return null;
+}
+
+export type RegistrationMode = 'closed' | 'approval' | 'open';
+
+/** Unset defaults to approval. A set-but-invalid value fails closed to `closed`. */
+export function parseRegistrationMode(raw: string | undefined | null): RegistrationMode {
+  const value = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if (value === 'closed' || value === 'approval' || value === 'open') return value;
+  return value ? 'closed' : 'approval';
+}
 
 export function isLoopbackHost(host: string) {
   const name = host
@@ -42,7 +63,10 @@ export function cognitoFields(env: NodeJS.ProcessEnv) {
     COGNITO_CLIENT_ID: blank(env.COGNITO_CLIENT_ID),
     COGNITO_CLIENT_SECRET: blank(env.COGNITO_CLIENT_SECRET),
     COGNITO_REDIRECT_URI: blank(env.COGNITO_REDIRECT_URI),
+    COGNITO_USER_POOL_ID: blank(env.COGNITO_USER_POOL_ID),
     PARLAY_ACCOUNT_EMAIL: blank(env.PARLAY_ACCOUNT_EMAIL),
+    PARLAY_REGISTRATION_MODE: blank(env.PARLAY_REGISTRATION_MODE),
+    PARLAY_USERS_DB: blank(env.PARLAY_USERS_DB),
   };
 }
 
@@ -105,6 +129,7 @@ export type Exposure =
       cognito: CognitoConfig | null;
       accountEmail: string | null;
       accountEmails: string[];
+      registrationMode: RegistrationMode;
     }
   | { ok: false; message: string };
 
@@ -118,10 +143,20 @@ export function assertExposure(input: { host: string; publicHost: string; env?: 
   const present = COGNITO_NAMES.filter((name) => fields[name]);
   const missing: string[] = COGNITO_NAMES.filter((name) => !fields[name]);
   if (!accountEmails.length && (reachable || present.length > 0)) missing.push('PARLAY_ACCOUNT_EMAIL');
-  if (!present.length && !reachable) return { ok: true, cognito: null, accountEmail: null, accountEmails: [] };
+  if (!present.length && !reachable) {
+    return {
+      ok: true,
+      cognito: null,
+      accountEmail: null,
+      accountEmails: [],
+      registrationMode: parseRegistrationMode(fields.PARLAY_REGISTRATION_MODE),
+    };
+  }
   if (missing.length) {
     return { ok: false, message: `Refusing to listen. Missing ${missing.join(', ')}.` };
   }
+  const poolError = cognitoUserPoolIdError(fields.COGNITO_USER_POOL_ID);
+  if (poolError) return { ok: false, message: `Refusing to listen. ${poolError}` };
   const domainError = cognitoDomainError(fields.COGNITO_DOMAIN, env);
   if (domainError) return { ok: false, message: `Refusing to listen. ${domainError}` };
   if (publicHost) {
@@ -135,8 +170,10 @@ export function assertExposure(input: { host: string; publicHost: string; env?: 
       clientId: fields.COGNITO_CLIENT_ID,
       clientSecret: fields.COGNITO_CLIENT_SECRET,
       redirectUri: fields.COGNITO_REDIRECT_URI,
+      ...(fields.COGNITO_USER_POOL_ID ? { userPoolId: fields.COGNITO_USER_POOL_ID } : {}),
     },
     accountEmail: accountEmails[0] ?? null,
     accountEmails,
+    registrationMode: parseRegistrationMode(fields.PARLAY_REGISTRATION_MODE),
   };
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { savedQuotesFor } from '../intelligence/crossbook.js';
-import { finishLeg, type DraftLeg } from '../intelligence/resolvers/shape.js';
+import { type DraftLeg, finishLeg } from '../intelligence/resolvers/shape.js';
 import type { OddsEvent } from '../odds/cache.js';
 
 const leg = (over: Partial<DraftLeg>): DraftLeg => ({

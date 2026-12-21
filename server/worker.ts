@@ -1,11 +1,11 @@
-import { executeSlate } from '../core/run.js';
 import type { RunContext, ValidatedRunOptions } from '../core/context.js';
+import { setEnv } from '../core/env.js';
 import { resolveDataPaths } from '../core/paths.js';
 import type { RunNote } from '../core/progress.js';
+import { executeSlate } from '../core/run.js';
 import { acquireRunLock } from '../scripts/lock.js';
 import { scrubError } from '../scripts/scrub.js';
 import { runFake } from './fake-engine.js';
-import { setEnv } from '../core/env.js';
 
 type Init = {
   type: 'init';

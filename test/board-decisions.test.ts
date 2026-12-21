@@ -499,7 +499,7 @@ test('a near pick em keeps one favorite and an outright keeps every driver (T8)'
     const file = sourceName === 'fanduel' ? `${dir}/${oddsCacheName(key.hash, 'fanduel')}` : `${dir}/${key.hash}.json`;
     await writeFile(
       file,
-      `${JSON.stringify({ savedAt: '2026-12-13T12:00:00.000Z', remaining: null, request: key.request, source: sourceName, body })}\n`,
+      `${JSON.stringify({ savedAt: new Date().toISOString(), remaining: null, request: key.request, source: sourceName, body })}\n`,
     );
   };
   const h2h = (id: string, home: string, homePrice: number, away: string, awayPrice: number) => ({
@@ -692,7 +692,7 @@ test('a contradicted spread saves its flip as a derivedFrom decision', async () 
   await writeFile(
     `${dir}/${key.hash}.json`,
     `${JSON.stringify({
-      savedAt: '2026-12-13T12:00:00.000Z',
+      savedAt: new Date().toISOString(),
       remaining: null,
       request: key.request,
       source: 'the-odds-api',
@@ -833,7 +833,7 @@ test('one failed game group leaves the other game checks in place', async () => 
   await writeFile(
     `${dir}/${key.hash}.json`,
     `${JSON.stringify({
-      savedAt: '2026-12-13T12:00:00.000Z',
+      savedAt: new Date().toISOString(),
       remaining: null,
       request: key.request,
       source: 'the-odds-api',

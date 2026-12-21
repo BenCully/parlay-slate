@@ -36,6 +36,8 @@ const caps: CapabilitiesDto = {
   latestRunId: null,
   csrfToken: 'csrf-token-value-ok',
   accountEmail: null,
+  authRequired: false,
+  user: null,
   submissionTtlMs: 1000,
   clockSkewMs: 0,
   curl: 'present',

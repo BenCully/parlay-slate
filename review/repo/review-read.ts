@@ -1,6 +1,6 @@
+import { labelForSport } from '../analytics/sports.js';
 import type { ReviewDb, SqlValue } from '../db.js';
 import type { GradeName } from '../grade.js';
-import { labelForSport } from '../analytics/sports.js';
 import { stampIso } from '../time.js';
 
 const RUN_ID = /^(?:run_[0-9a-f]{32}|file_[0-9a-f]{24})$/;

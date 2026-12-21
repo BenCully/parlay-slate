@@ -3,9 +3,9 @@
 // A 403 stops. Do not scrape a WAF token.
 import { randomUUID } from 'node:crypto';
 import { bookEventId, decodedEventId, placeholderEvent } from './direct.js';
-import { pickBalanced, teamResolver, type LineQuote } from './fanduel/index.js';
-import { americanPrice, BookError, fetchJson, inWindow, BROWSER } from './http.js';
-import { bookEvent, outcome, type Market, type Outcome } from './shape.js';
+import { type LineQuote, pickBalanced, teamResolver } from './fanduel/index.js';
+import { americanPrice, BookError, BROWSER, fetchJson, inWindow } from './http.js';
+import { bookEvent, type Market, type Outcome, outcome } from './shape.js';
 
 const BASE = 'https://api.americanwagering.com/regions/us/locations/il/brands/czr/sb';
 

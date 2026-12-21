@@ -1,6 +1,6 @@
 import { paintScreen, runPaint, schedulePaint, theme, withAltScreen } from '../term.js';
 import type { FormContext } from './commands.js';
-import { focusedHitId, headerLine, hintFor, layoutScreen, reduceForm, type Layout, type UiState } from './options.js';
+import { focusedHitId, headerLine, hintFor, type Layout, layoutScreen, reduceForm, type UiState } from './options.js';
 
 export type OptionsResult = { effect: 'quit' | 'interrupt' | 'run'; state: UiState };
 
