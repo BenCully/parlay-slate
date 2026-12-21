@@ -609,9 +609,28 @@ export async function createApp(options: AppOptions = {}) {
     jobs,
     heartbeatMs,
     streams,
-    requireMutation: requireMutation as (request: unknown, reply: unknown) => { id: string } | null,
+    requireMutation: requireMutation as (
+      request: unknown,
+      reply: unknown,
+    ) => { id: string; userId?: string; email?: string } | null,
     entryById,
     apiError,
+    actorName: (userId: string) => {
+      const user = users?.getById(userId);
+      if (!user) return undefined;
+      const name = user.displayName?.trim();
+      return name ? name.slice(0, 80) : null;
+    },
+    actorHasAvatar: (userId: string) => users?.getById(userId)?.hasAvatar ?? false,
+    getAvatar: (userId: string) => users?.getAvatar(userId) ?? null,
+    openSession: (request, reply) => sessionFor(request, reply),
+    ranByFor: (session) => {
+      if (!session.userId) return null;
+      const user = users?.getById(session.userId);
+      if (!user) return { userId: session.userId, displayName: null };
+      const name = user.displayName?.trim();
+      return { userId: user.userId, displayName: name ? name.slice(0, 80) : null };
+    },
   });
   registerSavedRoutes(app, { paths, entryById, apiError });
   registerParlayRoutes(app, {

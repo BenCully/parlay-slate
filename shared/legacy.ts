@@ -22,6 +22,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
+function isRunActor(value: unknown): boolean {
+  if (!isRecord(value) || typeof value.userId !== 'string') return false;
+  const userId = value.userId.trim();
+  if (userId.length < 1 || userId.length > 80) return false;
+  if (value.displayName == null) return true;
+  return typeof value.displayName === 'string' && value.displayName.length <= 80;
+}
+
 function isGroups(value: unknown): value is string[][][] {
   if (!Array.isArray(value)) return false;
   return value.every(
@@ -209,6 +217,8 @@ export function loadSavedSlate(value: unknown): SavedLoad {
   if (!isRecord(value)) return { ok: false, message: 'Invalid saved slate: this file is not a slate object.' };
   if (value.savedAt != null && typeof value.savedAt !== 'string')
     return { ok: false, message: 'Invalid saved slate: savedAt is unreadable.' };
+  if (value.ranBy != null && !isRunActor(value.ranBy))
+    return { ok: false, message: 'Invalid saved slate: the run owner is unreadable.' };
   if (value.groups != null && !isGroups(value.groups))
     return { ok: false, message: 'Invalid saved slate: the game rows are unreadable.' };
   if (value.ticketGroups != null && !isGroups(value.ticketGroups))

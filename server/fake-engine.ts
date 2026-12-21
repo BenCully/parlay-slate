@@ -46,6 +46,7 @@ export async function runFake(options: ValidatedRunOptions, context: RunContext)
     model: options.model,
     risk: riskBlock,
     oddsSource: options.source,
+    ...(context.ranBy ? { ranBy: context.ranBy } : {}),
     ...(options.oddsDay ? { oddsDay: options.oddsDay } : {}),
     title: 'Test engine slate',
     groups: [],

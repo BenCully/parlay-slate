@@ -110,6 +110,29 @@ describe('RunsPage', () => {
     expect(id?.contains(copy)).toBe(false);
   });
 
+  it('names the person who ran it, and uses the user id when they have no display name', async () => {
+    runs.mockResolvedValue({
+      runs: [
+        summary({ actorName: 'Ada', actorUserId: 'user-ada', actorHasAvatar: true }),
+        summary({
+          id: 'run_dddddddddddddddddddddddddddddddd',
+          actorName: null,
+          actorUserId: 'user-no-name',
+          actorHasAvatar: false,
+        }),
+        summary({ id: 'run_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee' }),
+      ],
+      nextCursor: null,
+    });
+    renderPage();
+    const named = (await screen.findByText('Ada')).closest('p');
+    expect(named?.querySelector('img')?.getAttribute('src')).toBe('/api/v1/actors/user-ada/avatar');
+    const unnamed = screen.getByText('user-no-name').closest('p');
+    expect(unnamed?.querySelector('img')).toBeNull();
+    expect(unnamed?.textContent).toContain('U');
+    expect(unnamed?.textContent).toContain('user-no-name');
+  });
+
   it('falls back to the saved clock when the save has no odds day', async () => {
     runs.mockResolvedValue({ runs: [summary({ oddsDay: null })], nextCursor: null });
     renderPage();
