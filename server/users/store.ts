@@ -37,7 +37,7 @@ export interface AuditEvent {
   detail?: Record<string, unknown> | null;
 }
 
-export interface LoginFact {
+interface LoginFact {
   userId: string;
   count: number;
   lastAt: string | null;

@@ -36,7 +36,7 @@ const UsageRunSchema = Type.Object(
   { additionalProperties: false },
 );
 
-export const UserUsageAccountSchema = Type.Object(
+const UserUsageAccountSchema = Type.Object(
   {
     userId: nul(Type.String({ minLength: 1, maxLength: 80 })),
     displayName: nul(Type.String({ maxLength: 80 })),
