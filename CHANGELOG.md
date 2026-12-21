@@ -6,6 +6,25 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-20T20:38:39-06:00
+
+Profile pictures and run chips from the review are fixed. A phone photo
+gets 10 seconds to decode. If that fails, a JPEG or WebP is not uploaded
+as the original file. A transparent picture is drawn on white before it
+becomes a JPEG. The server drops EXIF, XMP, and text chunks before it
+stores a picture, and again when it serves one. Only the picture routes
+accept a 96 KB image body. A larger upload says "That file is too large."
+Each account can change or remove its picture 20 times in 15 minutes.
+A run chip loads the picture with a revision, so a new photo replaces
+the old one. Saving the profile or the picture refreshes the runs list.
+An account with no display name shows "Member" when its id is a UUID.
+Risk-50 output is unchanged (no engine change).
+
+`npm run check`: typecheck, 453 unit tests (20.6s), 51 API tests (10.5s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 41 files,
+338 tests (8.8s). The account page tests were run again after the letter
+label. No paid call was made.
+
 ## 2026-12-20T19:44:07-06:00
 
 A run started while signed in records that account. Each Runs card shows a

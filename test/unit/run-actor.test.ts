@@ -87,7 +87,10 @@ test('a stored profile picture is readable for the run chip', () => {
       status: 'active',
       source: 'self_signup',
     });
-    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64',
+    );
     assert.equal(store.setAvatar(user.userId, { type: 'image/png', bytes: png })?.hasAvatar, true);
     assert.equal(store.getAvatar(user.userId)?.type, 'image/png');
     assert.equal(store.getById('missing'), null);

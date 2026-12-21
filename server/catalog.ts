@@ -145,6 +145,7 @@ function summaryFor(id: string, relativePath: string, slate: SavedSlate | null, 
   const usage = slate ? usageFor(slate) : null;
   const counts = slate ? countsFor(slate, id) : null;
   const scope = scopeOf(slate);
+  const actor = actorOf(slate);
   return {
     id,
     alias,
@@ -166,9 +167,10 @@ function summaryFor(id: string, relativePath: string, slate: SavedSlate | null, 
     usageKnown: usage?.usageKnown ?? false,
     inputTokens: usage?.inputTokens ?? null,
     outputTokens: usage?.outputTokens ?? null,
-    actorUserId: actorOf(slate).userId,
-    actorName: actorOf(slate).name,
+    actorUserId: actor.userId,
+    actorName: actor.name,
     actorHasAvatar: false,
+    actorAvatarRevision: null,
     ...(counts ? { counts } : {}),
     ...(scope ? { scope } : {}),
     invalid,

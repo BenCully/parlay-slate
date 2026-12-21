@@ -69,7 +69,7 @@ const OPEN_PATHS = new Set([
 
 const AUTH_PAGE_PATHS = new Set(['/login', '/register', '/confirm-email', '/forgot-password', '/reset-password']);
 
-export function registerAuth(
+export async function registerAuth(
   app: FastifyInstance,
   sessions: Map<string, AuthSession>,
   cognito: CognitoConfig,
@@ -293,7 +293,7 @@ export function registerAuth(
 
   if (users && cognitoClient) {
     const store = users;
-    registerAccountApi(app, {
+    await registerAccountApi(app, {
       sessions,
       cognito,
       secure: options.secure,

@@ -65,28 +65,33 @@ function statusLabel(status: string) {
   return STATUS_OPTIONS.find(([value]) => value === status)?.[1] ?? status;
 }
 
+const UUID_USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function actorLine(run: RunSummaryDto) {
   const name = run.actorName?.trim();
   if (name) return name;
   const userId = run.actorUserId?.trim();
-  return userId || null;
+  if (!userId) return null;
+  if (UUID_USER_ID.test(userId)) return 'Member';
+  return userId;
 }
 
 function ActorChip({ run, label }: { run: RunSummaryDto; label: string }) {
-  const [failed, setFailed] = useState(false);
+  const revision = run.actorAvatarRevision ?? '';
+  const [failedRevision, setFailedRevision] = useState<string | null>(null);
   const userId = run.actorUserId?.trim() ?? '';
-  const showPhoto = Boolean(run.actorHasAvatar && userId && !failed);
+  const showPhoto = Boolean(run.actorHasAvatar && userId && failedRevision !== revision);
   const letter = (label.trim()[0] || '?').toUpperCase();
   return (
     <p className={styles.actorChip} title={label}>
       {showPhoto ? (
         <img
           className={styles.actorPhoto}
-          src={`/api/v1/actors/${encodeURIComponent(userId)}/avatar`}
+          src={`/api/v1/actors/${encodeURIComponent(userId)}/avatar?v=${encodeURIComponent(revision)}`}
           alt=""
           width={22}
           height={22}
-          onError={() => setFailed(true)}
+          onError={() => setFailedRevision(revision)}
         />
       ) : (
         <span className={styles.actorLetter} aria-hidden="true">

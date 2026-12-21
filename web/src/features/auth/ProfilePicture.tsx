@@ -15,12 +15,16 @@ export function ProfilePicture({
   const [failedRevision, setFailedRevision] = useState<string | null>(null);
   const letter = (name.trim()[0] || '?').toUpperCase();
   if (!revision || failedRevision === revision) {
+    const style = { width: size, height: size, fontSize: Math.round(size * 0.4) };
+    if (!alt) {
+      return (
+        <span className={styles.picture} style={style} aria-hidden="true">
+          {letter}
+        </span>
+      );
+    }
     return (
-      <span
-        className={styles.picture}
-        style={{ width: size, height: size, fontSize: Math.round(size * 0.4) }}
-        aria-hidden={alt ? undefined : true}
-      >
+      <span className={styles.picture} style={style} role="img" aria-label={alt}>
         {letter}
       </span>
     );

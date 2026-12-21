@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { crc32 } from 'node:zlib';
+import { resolveDataPaths } from '../../core/paths.js';
 import { createApp } from '../../server/app.js';
 import { hashIp, provisionForAuth, safeNextPath } from '../../server/auth.js';
 import { provisionByEmail } from '../../server/auth-session.js';
@@ -162,6 +164,9 @@ type CallResult = {
   cookies: string[];
   location: string;
   cacheControl: string;
+  contentType: string;
+  nosniff: string;
+  corp: string;
 };
 
 async function build(mode: RegistrationMode = 'approval') {
@@ -195,7 +200,7 @@ async function build(mode: RegistrationMode = 'approval') {
     if (previousTestDomain == null) delete process.env.PARLAY_COGNITO_TEST_DOMAIN;
     else process.env.PARLAY_COGNITO_TEST_DOMAIN = previousTestDomain;
   }
-  return { app, users, behavior, port, close };
+  return { app, users, behavior, port, root, close };
 }
 
 function call(
@@ -210,6 +215,7 @@ function call(
     csrf?: string;
     origin?: string | false;
     forwarded?: string;
+    idempotency?: string;
   } = {},
 ): Promise<CallResult> {
   return new Promise((resolve, reject) => {
@@ -230,6 +236,7 @@ function call(
     if (opts.forwarded) headers['x-forwarded-for'] = opts.forwarded;
     if (opts.cookie) headers.cookie = opts.cookie;
     if (opts.csrf) headers['x-csrf-token'] = opts.csrf;
+    if (opts.idempotency) headers['idempotency-key'] = opts.idempotency;
     const req = http.request({ hostname: '127.0.0.1', port: ctx.port, path, method, headers }, (res) => {
       const chunks: Buffer[] = [];
       res.on('data', (chunk: Buffer) => chunks.push(chunk));
@@ -251,6 +258,9 @@ function call(
           cookies: Array.isArray(raw) ? raw : [raw],
           location: String(res.headers.location ?? ''),
           cacheControl: String(res.headers['cache-control'] ?? ''),
+          contentType: String(res.headers['content-type'] ?? ''),
+          nosniff: String(res.headers['x-content-type-options'] ?? ''),
+          corp: String(res.headers['cross-origin-resource-policy'] ?? ''),
         });
       });
     });
@@ -911,8 +921,7 @@ test('a profile picture is stored, served, and removed', async () => {
   try {
     const { cookie } = await loginOk(ctx, 'ada@example.com');
     const csrf = await csrfFor(ctx, cookie);
-    const png = Buffer.alloc(20 * 1024, 0x01);
-    png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const png = paddedPng(20 * 1024);
     const missing = await call(ctx, 'GET', '/auth/api/me/avatar', { cookie });
     assert.equal(missing.status, 404);
 
@@ -926,6 +935,7 @@ test('a profile picture is stored, served, and removed', async () => {
       contentType: 'image/svg+xml',
     });
     assert.equal(wrong.status, 415);
+    assert.equal(wrong.json.code, 'UNSUPPORTED_MEDIA');
 
     const mismatch = await call(ctx, 'POST', '/auth/api/me/avatar', {
       cookie,
@@ -950,6 +960,8 @@ test('a profile picture is stored, served, and removed', async () => {
     assert.equal(image.status, 200);
     assert.equal(image.bytes.equals(png), true);
     assert.match(image.cacheControl, /no-store/);
+    assert.equal(image.nosniff, 'nosniff');
+    assert.equal(image.corp, 'same-origin');
 
     const removed = await call(ctx, 'DELETE', '/auth/api/me/avatar', { cookie, csrf });
     assert.equal(removed.status, 200, removed.text);
@@ -959,3 +971,289 @@ test('a profile picture is stored, served, and removed', async () => {
     await ctx.close();
   }
 });
+
+test('avatar uploads drop metadata, reject an oversized body, and leave login at the small limit', async () => {
+  const ctx = await build('open');
+  try {
+    const { cookie } = await loginOk(ctx, 'ada@example.com');
+    const csrf = await csrfFor(ctx, cookie);
+    const jpeg = await call(ctx, 'POST', '/auth/api/me/avatar', {
+      cookie,
+      csrf,
+      raw: jpegWithExif(),
+      contentType: 'image/jpeg',
+    });
+    assert.equal(jpeg.status, 200, jpeg.text);
+    const storedJpeg = await call(ctx, 'GET', '/auth/api/me/avatar', { cookie });
+    assert.equal(storedJpeg.bytes.includes(Buffer.from('GPSFAKE')), false);
+    assert.equal(storedJpeg.bytes.includes(Buffer.from('Exif')), false);
+    assert.match(storedJpeg.contentType, /image\/jpeg/);
+
+    const webp = await call(ctx, 'POST', '/auth/api/me/avatar', {
+      cookie,
+      csrf,
+      raw: webpWithExif(),
+      contentType: 'image/webp',
+    });
+    assert.equal(webp.status, 200, webp.text);
+    const storedWebp = await call(ctx, 'GET', '/auth/api/me/avatar', { cookie });
+    assert.equal(storedWebp.bytes.includes(Buffer.from('GPSFAKE')), false);
+    assert.match(storedWebp.contentType, /image\/webp/);
+
+    const png = await call(ctx, 'POST', '/auth/api/me/avatar', {
+      cookie,
+      csrf,
+      raw: pngWithComment(),
+      contentType: 'image/png',
+    });
+    assert.equal(png.status, 200, png.text);
+    const storedPng = await call(ctx, 'GET', '/auth/api/me/avatar', { cookie });
+    assert.equal(storedPng.bytes.includes(Buffer.from('gps=1.2')), false);
+
+    const tooBig = await call(ctx, 'POST', '/auth/api/me/avatar', {
+      cookie,
+      csrf,
+      raw: Buffer.alloc(96 * 1024 + 1, 0xff),
+      contentType: 'image/jpeg',
+    });
+    assert.equal(tooBig.status, 413);
+    assert.equal(tooBig.json.code, 'PAYLOAD_TOO_LARGE');
+    assert.equal(tooBig.json.message, 'That file is too large.');
+
+    const loginBody = Buffer.alloc(8 * 1024, 0xff);
+    loginBody[0] = 0xff;
+    loginBody[1] = 0xd8;
+    loginBody[2] = 0xff;
+    const login = await call(ctx, 'POST', '/auth/api/login', { raw: loginBody, contentType: 'image/jpeg' });
+    assert.equal(login.status, 415);
+    assert.equal(login.json.code, 'UNSUPPORTED_MEDIA');
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('avatar writes are limited per account', async () => {
+  const ctx = await build('open');
+  try {
+    const { cookie } = await loginOk(ctx, 'ada@example.com');
+    const csrf = await csrfFor(ctx, cookie);
+    const png = paddedPng(0);
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      const saved = await call(ctx, 'POST', '/auth/api/me/avatar', {
+        cookie,
+        csrf,
+        raw: png,
+        contentType: 'image/png',
+      });
+      assert.equal(saved.status, 200, saved.text);
+    }
+    const limited = await call(ctx, 'DELETE', '/auth/api/me/avatar', { cookie, csrf });
+    assert.equal(limited.status, 429);
+    assert.equal(limited.json.code, 'RATE_LIMITED');
+    assert.equal((await call(ctx, 'GET', '/auth/api/me/avatar', { cookie })).status, 200);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('run chips follow the live account and serve that picture to a signed-in reader', async () => {
+  const previousKey = process.env.TYPESAFE_API_KEY;
+  process.env.TYPESAFE_API_KEY = 'synthetic-typesafe-key-do-not-leak';
+  const ctx = await build('open');
+  try {
+    const { cookie } = await loginOk(ctx, 'ada@example.com');
+    const csrf = await csrfFor(ctx, cookie);
+    const me = await call(ctx, 'GET', '/auth/api/me', { cookie });
+    const userId = me.json.userId as string;
+    const paths = resolveDataPaths(ctx.root);
+    await mkdir(paths.snapshots, { recursive: true });
+    await writeFile(
+      join(paths.snapshots, '2026-12-01-jev.json'),
+      JSON.stringify(slateBody('2026-12-01T18:00:00.000Z', { userId, displayName: 'Stale' })),
+    );
+    await writeFile(
+      join(paths.snapshots, '2026-12-02-jev.json'),
+      JSON.stringify(slateBody('2026-12-02T18:00:00.000Z', { userId: 'gone-user', displayName: 'Old Name' })),
+    );
+
+    const listed = await call(ctx, 'GET', '/api/v1/runs', { cookie });
+    assert.equal(listed.status, 200, listed.text);
+    const stale = listed.json.runs.find((run: { actorUserId?: string }) => run.actorUserId === userId);
+    const gone = listed.json.runs.find((run: { actorUserId?: string }) => run.actorUserId === 'gone-user');
+    assert.ok(stale);
+    assert.equal(stale.actorName, null);
+    assert.equal(stale.actorHasAvatar, false);
+    assert.equal(gone.actorName, 'Old Name');
+    assert.equal(gone.actorHasAvatar, false);
+    assert.equal(gone.actorAvatarRevision, null);
+
+    const anon = await call(ctx, 'GET', `/api/v1/actors/${encodeURIComponent(userId)}/avatar`);
+    assert.equal(anon.status, 401);
+    const missing = await call(ctx, 'GET', `/api/v1/actors/${encodeURIComponent(userId)}/avatar`, { cookie });
+    assert.equal(missing.status, 404);
+    const badId = await call(ctx, 'GET', '/api/v1/actors/nope~id/avatar', { cookie });
+    assert.equal(badId.status, 404);
+    assert.equal(badId.text, 'Not found');
+
+    const renamed = await call(ctx, 'PATCH', '/auth/api/me', { cookie, csrf, body: { displayName: 'Ada' } });
+    assert.equal(renamed.status, 200, renamed.text);
+    const named = await call(ctx, 'GET', '/api/v1/runs', { cookie });
+    const ada = named.json.runs.find((run: { actorUserId?: string }) => run.actorUserId === userId);
+    const stillGone = named.json.runs.find((run: { actorUserId?: string }) => run.actorUserId === 'gone-user');
+    assert.equal(ada.actorName, 'Ada');
+    assert.equal(stillGone.actorName, 'Old Name');
+
+    const cleared = await call(ctx, 'PATCH', '/auth/api/me', { cookie, csrf, body: { displayName: '   ' } });
+    assert.equal(cleared.status, 200, cleared.text);
+    const blank = await call(ctx, 'GET', '/api/v1/runs', { cookie });
+    const unnamed = blank.json.runs.find((run: { actorUserId?: string }) => run.actorUserId === userId);
+    assert.equal(unnamed.actorName, null);
+
+    const png = paddedPng(0);
+    const saved = await call(ctx, 'POST', '/auth/api/me/avatar', {
+      cookie,
+      csrf,
+      raw: png,
+      contentType: 'image/png',
+    });
+    assert.equal(saved.status, 200, saved.text);
+    const pictured = await call(ctx, 'GET', `/api/v1/runs/${stale.id}`, { cookie });
+    assert.equal(pictured.status, 200, pictured.text);
+    assert.equal(pictured.json.actorHasAvatar, true);
+    assert.equal(pictured.json.actorAvatarRevision, saved.json.avatarRevision);
+    assert.equal(pictured.json.actorName, null);
+
+    const { cookie: other } = await loginOk(ctx, 'other@example.com');
+    const shared = await call(ctx, 'GET', `/api/v1/actors/${encodeURIComponent(userId)}/avatar`, { cookie: other });
+    assert.equal(shared.status, 200);
+    assert.equal(shared.bytes.equals(png), true);
+    assert.match(shared.contentType, /image\/png/);
+    assert.match(shared.cacheControl, /no-store/);
+    assert.equal(shared.nosniff, 'nosniff');
+    assert.equal(shared.corp, 'same-origin');
+
+    const started = await call(ctx, 'POST', '/api/v1/runs', {
+      cookie,
+      csrf,
+      idempotency: `t${Date.now()}.actorRun000001`,
+      body: {
+        mode: 'current',
+        model: 'jev',
+        source: 'books',
+        scope: { type: 'all' },
+        includeProps: false,
+        fresh: false,
+      },
+    });
+    assert.equal(started.status, 202, started.text);
+    let finished: { actorUserId?: string; actorHasAvatar?: boolean; status?: string } | null = null;
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      const current = await call(ctx, 'GET', `/api/v1/runs/${started.json.runId}`, { cookie });
+      if (current.json?.status === 'succeeded') {
+        finished = current.json;
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    assert.ok(finished);
+    assert.equal(finished.actorUserId, userId);
+    assert.equal(finished.actorHasAvatar, true);
+  } finally {
+    if (previousKey == null) delete process.env.TYPESAFE_API_KEY;
+    else process.env.TYPESAFE_API_KEY = previousKey;
+    await ctx.close();
+  }
+});
+
+function pngChunk(type: string, data: Buffer): Buffer {
+  const head = Buffer.alloc(8);
+  head.writeUInt32BE(data.length, 0);
+  head.write(type, 4, 'ascii');
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), data])) >>> 0, 0);
+  return Buffer.concat([head, data, crc]);
+}
+
+function paddedPng(pad: number): Buffer {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(1, 0);
+  header.writeUInt32BE(1, 4);
+  header[8] = 8;
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    pngChunk('IHDR', header),
+    pngChunk('prIV', Buffer.alloc(pad, 1)),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+function pngWithComment(): Buffer {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(1, 0);
+  header.writeUInt32BE(1, 4);
+  header[8] = 8;
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    pngChunk('IHDR', header),
+    pngChunk('tEXt', Buffer.from('Comment\0gps=1.2,3.4')),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+function jpegWithExif(): Buffer {
+  const payload = Buffer.concat([Buffer.from('Exif\0\0', 'ascii'), Buffer.from('GPSFAKE')]);
+  const segment = Buffer.alloc(4 + payload.length);
+  segment[0] = 0xff;
+  segment[1] = 0xe1;
+  segment.writeUInt16BE(payload.length + 2, 2);
+  payload.copy(segment, 4);
+  return Buffer.concat([Buffer.from([0xff, 0xd8]), segment, Buffer.from([0xff, 0xd9])]);
+}
+
+function webpChunk(fourcc: string, data: Buffer): Buffer {
+  const header = Buffer.alloc(8);
+  header.write(fourcc, 0, 'ascii');
+  header.writeUInt32LE(data.length, 4);
+  const pad = data.length % 2 === 1 ? Buffer.from([0]) : Buffer.alloc(0);
+  return Buffer.concat([header, data, pad]);
+}
+
+function webpWithExif(): Buffer {
+  const flags = Buffer.alloc(10);
+  flags[0] = 0x08;
+  const body = Buffer.concat([
+    webpChunk('VP8X', flags),
+    webpChunk('EXIF', Buffer.from('GPSFAKE')),
+    webpChunk('VP8 ', Buffer.from('frame')),
+  ]);
+  const header = Buffer.alloc(12);
+  header.write('RIFF', 0, 'ascii');
+  header.writeUInt32LE(body.length + 4, 4);
+  header.write('WEBP', 8, 'ascii');
+  return Buffer.concat([header, body]);
+}
+
+function slateBody(savedAt: string, ranBy: { userId: string; displayName: string | null }) {
+  return {
+    schemaVersion: 1,
+    savedAt,
+    status: 'succeeded',
+    model: 'jev',
+    oddsSource: 'books',
+    title: 'Games',
+    groups: [],
+    ranBy,
+    sports: [
+      {
+        label: 'Football',
+        leagues: [
+          {
+            label: 'NFL',
+            games: { title: 'Games', groups: [] },
+            props: { title: 'Props', groups: [] },
+          },
+        ],
+      },
+    ],
+  };
+}

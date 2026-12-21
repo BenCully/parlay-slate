@@ -47,6 +47,7 @@ afterEach(() => {
   globalThis.fetch = originalFetch;
   Object.defineProperty(window, 'location', { configurable: true, value: originalLocation });
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('LoginPage', () => {
@@ -231,6 +232,14 @@ describe('AccountPage MFA', () => {
       throw new Error(`Unexpected fetch ${method} ${path}`);
     });
     globalThis.fetch = fetchMock as typeof fetch;
+    class FastFailImage {
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      set src(_value: string) {
+        this.onerror?.();
+      }
+    }
+    vi.stubGlobal('Image', FastFailImage);
     const user = userEvent.setup();
     const view = renderPage(<AccountPage />, '/account');
 
@@ -247,5 +256,43 @@ describe('AccountPage MFA', () => {
     expect(screen.getByRole('button', { name: 'Remove picture' })).toBeTruthy();
     const upload = fetchMock.mock.calls.find((call) => String(call[0]) === '/auth/api/me/avatar');
     expect(upload?.[1]).toMatchObject({ method: 'POST' });
+  });
+
+  it('says Removing picture on the remove button only', async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const me = {
+      userId: 'user-1',
+      email: 'ben@example.com',
+      displayName: 'Ben',
+      role: 'user' as const,
+      status: 'active' as const,
+      mfaEnabled: false,
+      avatarRevision: '2026-12-20T00:00:00.000Z' as string | null,
+    };
+    const fetchMock = vi.fn(async (url: unknown, init?: { method?: string }) => {
+      const path = String(url);
+      const method = init?.method ?? 'GET';
+      if (path === '/auth/api/me') return jsonResponse(me);
+      if (path === '/auth/api/me/avatar' && method === 'DELETE') {
+        await gate;
+        me.avatarRevision = null;
+        return jsonResponse(me);
+      }
+      throw new Error(`Unexpected fetch ${method} ${path}`);
+    });
+    globalThis.fetch = fetchMock as typeof fetch;
+    const user = userEvent.setup();
+    renderPage(<AccountPage />, '/account');
+
+    await user.click(await screen.findByRole('button', { name: 'Remove picture' }));
+    expect(await screen.findByRole('button', { name: 'Removing picture' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Choose picture' })).toBeTruthy();
+    release();
+    expect(await screen.findByRole('button', { name: 'Choose picture' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Remove picture' })).toBeNull();
+    expect(screen.getByText('Profile picture removed.')).toBeTruthy();
   });
 });

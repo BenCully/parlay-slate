@@ -340,6 +340,7 @@ export const RunSummarySchema = Type.Object(
     actorUserId: Type.Optional(nul(Type.String({ minLength: 1, maxLength: 80 }))),
     actorName: Type.Optional(nul(Type.String({ maxLength: 80 }))),
     actorHasAvatar: Type.Optional(Type.Boolean()),
+    actorAvatarRevision: Type.Optional(nul(Type.String({ minLength: 1, maxLength: 40 }))),
     counts: Type.Optional(CountsSchema),
     scope: Type.Optional(Type.Array(Type.String({ maxLength: 120 }), { maxItems: 24 })),
     invalid: Type.Boolean(),

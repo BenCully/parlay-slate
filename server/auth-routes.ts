@@ -11,7 +11,7 @@ import {
   sessionCookieName,
   type VerifyIdToken,
 } from './auth-session.js';
-import { readAvatar } from './avatar.js';
+import { registerAvatarRoutes } from './avatar-routes.js';
 import type { CognitoAuthClient, CognitoTokens } from './cognito-client.js';
 import type { CognitoConfig, RegistrationMode } from './exposure.js';
 import { mfaQrDataUrl } from './mfa-qr.js';
@@ -53,16 +53,9 @@ type AccountApiDeps = {
 };
 
 /** Same-origin /auth/api/* routes. Tokens stay on the session; the browser never sees them. */
-export function registerAccountApi(app: FastifyInstance, deps: AccountApiDeps) {
+export async function registerAccountApi(app: FastifyInstance, deps: AccountApiDeps) {
   const { sessions, cognito, secure, origins, verify, store, client, registrationMode, legacyEmails, issue, audit } =
     deps;
-
-  const avatarLimit = 96 * 1024;
-  for (const type of ['image/jpeg', 'image/png', 'image/webp']) {
-    app.addContentTypeParser(type, { parseAs: 'buffer', bodyLimit: avatarLimit }, (_request, body, done) => {
-      done(null, body);
-    });
-  }
 
   function fail(
     request: FastifyRequest,
@@ -590,52 +583,18 @@ export function registerAccountApi(app: FastifyInstance, deps: AccountApiDeps) {
     return reply.code(200).send(dtoFromUser(user));
   });
 
-  app.get('/auth/api/me/avatar', async (request, reply) => {
-    const session = sessionUser(request, reply);
-    if (!session) return;
-    const avatar = store.getAvatar(session.userId as string);
-    if (!avatar) return reply.code(404).type('text/plain').send('Not found');
-    return reply.type(avatar.type).send(avatar.bytes);
-  });
-
-  app.post('/auth/api/me/avatar', { bodyLimit: avatarLimit }, async (request, reply) => {
-    if (!originOk(request)) return badOrigin(request, reply);
-    const session = sessionUser(request, reply);
-    if (!session) return;
-    if (!csrfPasses(request, session)) return badCsrf(request, reply);
-    const bytes = Buffer.isBuffer(request.body)
-      ? request.body
-      : request.body instanceof Uint8Array
-        ? Buffer.from(request.body)
-        : null;
-    const header = typeof request.headers['content-type'] === 'string' ? request.headers['content-type'] : undefined;
-    const avatar = bytes ? readAvatar(header, bytes) : null;
-    if (!avatar) {
-      return fail(request, reply, 400, 'UNSUPPORTED_IMAGE', 'Use a JPEG, PNG, or WebP image under 96 KB.');
-    }
-    const user = store.setAvatar(session.userId as string, avatar);
-    if (!user) return unauthenticated(request, reply);
-    audit(request, {
-      userId: user.userId,
-      emailNormalized: user.emailNormalized,
-      type: 'avatar_updated',
-    });
-    return reply.code(200).send(dtoFromUser(user));
-  });
-
-  app.delete('/auth/api/me/avatar', async (request, reply) => {
-    if (!originOk(request)) return badOrigin(request, reply);
-    const session = sessionUser(request, reply);
-    if (!session) return;
-    if (!csrfPasses(request, session)) return badCsrf(request, reply);
-    const user = store.setAvatar(session.userId as string, null);
-    if (!user) return unauthenticated(request, reply);
-    audit(request, {
-      userId: user.userId,
-      emailNormalized: user.emailNormalized,
-      type: 'avatar_removed',
-    });
-    return reply.code(200).send(dtoFromUser(user));
+  await registerAvatarRoutes(app, {
+    originOk,
+    sessionUser,
+    csrfPasses,
+    fail,
+    tryRate,
+    rateLimited,
+    badOrigin,
+    badCsrf,
+    unauthenticated,
+    store,
+    audit,
   });
 
   app.post('/auth/api/change-password', async (request, reply) => {
@@ -687,7 +646,9 @@ export function registerAccountApi(app: FastifyInstance, deps: AccountApiDeps) {
     if (result.kind === 'error') return unavailable(request, reply, 'MFA setup is unavailable. Try again.');
     const user = store.getById(session.userId as string);
     const emailAddress = user?.email ?? session.email ?? '';
-    const otpauthUri = `otpauth://totp/Parlay%20Slate:${encodeURIComponent(emailAddress)}?secret=${result.secretCode}&issuer=Parlay%20Slate`;
+    const otpauthUri =
+      `otpauth://totp/Parlay%20Slate:${encodeURIComponent(emailAddress)}` +
+      `?secret=${encodeURIComponent(result.secretCode)}&issuer=Parlay%20Slate`;
     let qrCodeDataUrl: string;
     try {
       qrCodeDataUrl = mfaQrDataUrl(otpauthUri);

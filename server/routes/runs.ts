@@ -19,15 +19,20 @@ import { type CatalogEntry, listCatalog, pageRuns, slateFor } from '../catalog.j
 import type { JobRecord, JobSupervisor } from '../jobs.js';
 import { seal } from '../seal.js';
 
+export type ActorLive = {
+  displayName: string | null;
+  hasAvatar: boolean;
+  avatarRevision: string | null;
+};
+
 export type RunsRouteDeps = {
   paths: DataPaths;
   jobs: JobSupervisor;
   heartbeatMs: number;
   streams: Map<string, number>;
   requireMutation: (request: unknown, reply: unknown) => { id: string; userId?: string; email?: string } | null;
-  /** Current display name for a stored user. `undefined` means the account is gone. */
-  actorName?: (userId: string) => string | null | undefined;
-  actorHasAvatar?: (userId: string) => boolean;
+  /** Live account fields. `null` means that account is gone. */
+  actorFor?: (userId: string) => ActorLive | null;
   getAvatar?: (userId: string) => { type: string; bytes: Buffer } | null;
   openSession?: (
     request: { cookies: Record<string, string | undefined> },
@@ -180,6 +185,7 @@ function jobSummary(job: JobRecord) {
     actorUserId: job.ranBy?.userId ?? null,
     actorName: job.ranBy?.displayName ?? null,
     actorHasAvatar: false,
+    actorAvatarRevision: null,
     invalid: false,
   };
 }
@@ -193,21 +199,35 @@ export function registerRunsRoutes(app: FastifyInstance, deps: RunsRouteDeps) {
     requireMutation,
     entryById,
     apiError,
-    actorName,
-    actorHasAvatar,
+    actorFor,
     getAvatar,
     openSession,
     ranByFor,
   } = deps;
 
-  function withActor<T extends { actorUserId?: string | null; actorName?: string | null; actorHasAvatar?: boolean }>(
-    summary: T,
-  ): T {
+  function withActor<
+    T extends {
+      actorUserId?: string | null;
+      actorName?: string | null;
+      actorHasAvatar?: boolean;
+      actorAvatarRevision?: string | null;
+    },
+  >(summary: T, cache: Map<string, ActorLive | null>): T {
     const userId = summary.actorUserId;
-    if (!userId) return summary;
-    const live = actorName?.(userId);
-    const name = live === undefined ? summary.actorName : live;
-    return { ...summary, actorName: name, actorHasAvatar: actorHasAvatar?.(userId) ?? false };
+    if (!userId || !actorFor) return summary;
+    let live: ActorLive | null;
+    if (cache.has(userId)) live = cache.get(userId) ?? null;
+    else {
+      live = actorFor(userId);
+      cache.set(userId, live);
+    }
+    if (!live) return { ...summary, actorHasAvatar: false, actorAvatarRevision: null };
+    return {
+      ...summary,
+      actorName: live.displayName,
+      actorHasAvatar: live.hasAvatar,
+      actorAvatarRevision: live.avatarRevision,
+    };
   }
   app.get('/api/v1/runs', async (request, reply) => {
     const query = request.query as {
@@ -236,7 +256,8 @@ export function registerRunsRoutes(app: FastifyInstance, deps: RunsRouteDeps) {
       return reply
         .code(400)
         .send(apiError('INVALID_OPTIONS', page.error ?? 'That page cursor is not valid.', request.id));
-    return seal(RunListSchema, { ...page, runs: page.runs.map((run) => withActor(run)) }, 'runs');
+    const actors = new Map<string, ActorLive | null>();
+    return seal(RunListSchema, { ...page, runs: page.runs.map((run) => withActor(run, actors)) }, 'runs');
   });
 
   app.get('/api/v1/runs/:runId', async (request, reply) => {
@@ -248,10 +269,10 @@ export function registerRunsRoutes(app: FastifyInstance, deps: RunsRouteDeps) {
     const terminal = new Set(['succeeded', 'failed', 'cancelled', 'partial', 'interrupted']);
     if (!job || terminal.has(job.status)) {
       const entry = await entryById(runId);
-      if (entry) return seal(RunSummarySchema, withActor(entry.summary), 'run');
+      if (entry) return seal(RunSummarySchema, withActor(entry.summary, new Map()), 'run');
       if (!job) return reply.code(404).send(apiError('RUN_NOT_FOUND', 'No saved run uses that id.', request.id));
     }
-    return seal(RunSummarySchema, withActor(jobSummary(job)), 'run');
+    return seal(RunSummarySchema, withActor(jobSummary(job), new Map()), 'run');
   });
 
   app.get('/api/v1/actors/:userId/avatar', async (request, reply) => {
@@ -264,7 +285,7 @@ export function registerRunsRoutes(app: FastifyInstance, deps: RunsRouteDeps) {
     }
     const avatar = getAvatar?.(userId);
     if (!avatar) return reply.code(404).type('text/plain').send('Not found');
-    return reply.type(avatar.type).send(avatar.bytes);
+    return reply.header('Cross-Origin-Resource-Policy', 'same-origin').type(avatar.type).send(avatar.bytes);
   });
 
   app.get('/api/v1/runs/:runId/slate', async (request, reply) => {

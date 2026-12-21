@@ -28,7 +28,9 @@ export function AccountPage() {
   const [profileError, setProfileError] = useState('');
   const [profileNote, setProfileNote] = useState('');
   const [profileBusy, setProfileBusy] = useState(false);
-  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [avatarAction, setAvatarAction] = useState<'upload' | 'remove' | null>(null);
+  const [avatarError, setAvatarError] = useState('');
+  const [avatarNote, setAvatarNote] = useState('');
   const avatarInput = useRef<HTMLInputElement>(null);
 
   const [currentPassword, setCurrentPassword] = useState('');
@@ -52,6 +54,8 @@ export function AccountPage() {
   async function invalidate() {
     await queryClient.invalidateQueries({ queryKey: ['auth-me'] });
     await queryClient.invalidateQueries({ queryKey: ['bootstrap'] });
+    await queryClient.invalidateQueries({ queryKey: ['run-history'] });
+    await queryClient.invalidateQueries({ queryKey: ['run'] });
   }
 
   async function onProfileSubmit(event: FormEvent<HTMLFormElement>) {
@@ -74,34 +78,34 @@ export function AccountPage() {
   async function onAvatarFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = '';
-    if (!file || avatarBusy) return;
-    setProfileError('');
-    setProfileNote('');
-    setAvatarBusy(true);
+    if (!file || avatarAction) return;
+    setAvatarError('');
+    setAvatarNote('');
+    setAvatarAction('upload');
     try {
       await uploadAvatar(await prepareAvatar(file));
       await invalidate();
-      setProfileNote('Profile picture saved.');
+      setAvatarNote('Profile picture saved.');
     } catch (reason) {
-      setProfileError(errorMessage(reason, 'Could not save that picture.'));
+      setAvatarError(errorMessage(reason, 'Could not save that picture.'));
     } finally {
-      setAvatarBusy(false);
+      setAvatarAction(null);
     }
   }
 
   async function onRemoveAvatar() {
-    if (avatarBusy) return;
-    setProfileError('');
-    setProfileNote('');
-    setAvatarBusy(true);
+    if (avatarAction) return;
+    setAvatarError('');
+    setAvatarNote('');
+    setAvatarAction('remove');
     try {
       await removeAvatar();
       await invalidate();
-      setProfileNote('Profile picture removed.');
+      setAvatarNote('Profile picture removed.');
     } catch (reason) {
-      setProfileError(errorMessage(reason, 'Could not remove the profile picture.'));
+      setAvatarError(errorMessage(reason, 'Could not remove the profile picture.'));
     } finally {
-      setAvatarBusy(false);
+      setAvatarAction(null);
     }
   }
 
@@ -203,14 +207,20 @@ export function AccountPage() {
             <Button
               type="button"
               onClick={() => avatarInput.current?.click()}
-              disabled={avatarBusy}
-              aria-busy={avatarBusy}
+              disabled={avatarAction !== null}
+              aria-busy={avatarAction === 'upload'}
             >
-              {avatarBusy ? 'Saving picture' : 'Choose picture'}
+              {avatarAction === 'upload' ? 'Saving picture' : 'Choose picture'}
             </Button>
             {user.avatarRevision ? (
-              <Button type="button" variant="ghost" onClick={() => void onRemoveAvatar()} disabled={avatarBusy}>
-                Remove picture
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => void onRemoveAvatar()}
+                disabled={avatarAction !== null}
+                aria-busy={avatarAction === 'remove'}
+              >
+                {avatarAction === 'remove' ? 'Removing picture' : 'Remove picture'}
               </Button>
             ) : null}
             <input
@@ -227,8 +237,8 @@ export function AccountPage() {
           </div>
         </div>
         <p className={styles.hint}>A JPEG, PNG, or WebP. It shows here and in the sidebar.</p>
-        <ErrorNote message={profileError} />
-        <SuccessNote message={profileNote} />
+        <ErrorNote message={avatarError} />
+        <SuccessNote message={avatarNote} />
         <div>
           <p className={styles.hint}>Email</p>
           <p className={styles.readonly}>{user.email}</p>
@@ -245,6 +255,8 @@ export function AccountPage() {
               onChange={(event) => setDisplayName(event.target.value)}
             />
           </label>
+          <ErrorNote message={profileError} />
+          <SuccessNote message={profileNote} />
           <div className={styles.actions}>
             <Button type="submit" disabled={profileBusy} aria-busy={profileBusy}>
               {profileBusy ? 'Saving' : 'Save profile'}
