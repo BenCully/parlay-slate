@@ -427,39 +427,27 @@ export function ParlayIntelligencePage() {
             <>
               <div className={styles.metrics} aria-live="polite">
                 {slip.sharedParlayAmerican != null ? (
-                  <span>
-                    Quoted <strong>{formatAmerican(slip.sharedParlayAmerican)}</strong>
-                  </span>
+                  <Metric label="Quoted" value={formatAmerican(slip.sharedParlayAmerican)} />
                 ) : null}
                 {quote.calculatedAmerican != null ? (
-                  <span>
-                    Combined <strong>{formatAmerican(quote.calculatedAmerican)}</strong>
-                  </span>
+                  <Metric label="Combined" value={formatAmerican(quote.calculatedAmerican)} />
                 ) : null}
-                {quote.tenPayout != null ? (
-                  <span>
-                    $10 pays <strong>{formatMoney(quote.tenPayout)}</strong>
-                  </span>
-                ) : null}
+                {quote.tenPayout != null ? <Metric label="$10 pays" value={formatMoney(quote.tenPayout)} /> : null}
                 {quote.hundredPayout != null ? (
-                  <span>
-                    $100 pays <strong>{formatMoney(quote.hundredPayout)}</strong>
-                  </span>
+                  <Metric label="$100 pays" value={formatMoney(quote.hundredPayout)} />
                 ) : null}
                 {quote.fairCombinedWinProb != null ? (
-                  <span>
-                    {fairLabel} <strong>{formatPercent(quote.fairCombinedWinProb)}</strong>
-                  </span>
+                  <Metric label={fairLabel} value={formatPercent(quote.fairCombinedWinProb)} />
                 ) : null}
                 {quote.rawCombinedImpliedProb != null ? (
-                  <span>
-                    Break-even chance (incl. vig) <strong>{formatPercent(quote.rawCombinedImpliedProb)}</strong>
-                  </span>
+                  <Metric label="Break-even chance (incl. vig)" value={formatPercent(quote.rawCombinedImpliedProb)} />
                 ) : null}
                 {quote.estimatedHoldPct != null ? (
-                  <span title="What the book keeps on average, before your picks are graded">
-                    Book edge (hold) <strong>{formatPercent(quote.estimatedHoldPct)}</strong>
-                  </span>
+                  <Metric
+                    label="Book edge (hold)"
+                    value={formatPercent(quote.estimatedHoldPct)}
+                    title="What the book keeps on average, before your picks are graded"
+                  />
                 ) : null}
               </div>
               <p className={styles.headline}>{headline}</p>
@@ -472,15 +460,17 @@ export function ParlayIntelligencePage() {
           <div className={styles.actions}>
             <label className={styles.model}>
               Model
-              <select
-                data-glass="sunken"
-                aria-label="Model"
-                value={model}
-                onChange={(event) => setModel(event.target.value as 'jev' | 'tail-jev')}
-              >
-                <option value="jev">Jev</option>
-                <option value="tail-jev">Tail-Jev</option>
-              </select>
+              <span className={styles.selectWrap}>
+                <select
+                  data-glass="sunken"
+                  aria-label="Model"
+                  value={model}
+                  onChange={(event) => setModel(event.target.value as 'jev' | 'tail-jev')}
+                >
+                  <option value="jev">Jev</option>
+                  <option value="tail-jev">Tail-Jev</option>
+                </select>
+              </span>
             </label>
             <Button
               className={styles.analyze}
@@ -582,5 +572,16 @@ export function ParlayIntelligencePage() {
         }}
       />
     </section>
+  );
+}
+
+function Metric({ label, value, title }: { label: string; value: string; title?: string }) {
+  return (
+    <div className={styles.metric} title={title}>
+      <span className={styles.metricLabel} title={title}>
+        {label}
+      </span>
+      <strong>{value}</strong>
+    </div>
   );
 }

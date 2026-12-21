@@ -131,44 +131,50 @@ export function RecentSlips({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
-          <select
-            className={styles.picker}
-            data-glass="sunken"
-            aria-label="Filter slips"
-            value={stateFilter}
-            onChange={(event) => setStateFilter(event.target.value as 'all' | SlipState)}
-          >
-            <option value="all">All states</option>
-            <option value="Analyzed">Analyzed</option>
-            <option value="Read">Read</option>
-            <option value="Unpriced">Unpriced</option>
-            <option value="Not read">Not read</option>
-          </select>
-          <select
-            className={styles.picker}
-            data-glass="sunken"
-            aria-label="Filter book"
-            value={bookFilter}
-            onChange={(event) => setBookFilter(event.target.value as 'all' | SlipRow['book'])}
-          >
-            <option value="all">All books</option>
-            <option value="fanduel">FanDuel</option>
-            <option value="draftkings">DraftKings</option>
-            <option value="hardrock">Hard Rock Bet</option>
-            <option value="betmgm">BetMGM</option>
-          </select>
-          <select
-            className={styles.picker}
-            data-glass="sunken"
-            aria-label="Sort slips"
-            value={sort}
-            onChange={(event) => setSort(event.target.value as SortKey)}
-          >
-            <option value="newest">Newest</option>
-            <option value="oldest">Oldest</option>
-            <option value="legs">Most legs</option>
-            <option value="book">Book</option>
-          </select>
+          <span className={styles.selectWrap}>
+            <select
+              className={styles.picker}
+              data-glass="sunken"
+              aria-label="Filter slips"
+              value={stateFilter}
+              onChange={(event) => setStateFilter(event.target.value as 'all' | SlipState)}
+            >
+              <option value="all">All states</option>
+              <option value="Analyzed">Analyzed</option>
+              <option value="Read">Read</option>
+              <option value="Unpriced">Unpriced</option>
+              <option value="Not read">Not read</option>
+            </select>
+          </span>
+          <span className={styles.selectWrap}>
+            <select
+              className={styles.picker}
+              data-glass="sunken"
+              aria-label="Filter book"
+              value={bookFilter}
+              onChange={(event) => setBookFilter(event.target.value as 'all' | SlipRow['book'])}
+            >
+              <option value="all">All books</option>
+              <option value="fanduel">FanDuel</option>
+              <option value="draftkings">DraftKings</option>
+              <option value="hardrock">Hard Rock Bet</option>
+              <option value="betmgm">BetMGM</option>
+            </select>
+          </span>
+          <span className={styles.selectWrap}>
+            <select
+              className={styles.picker}
+              data-glass="sunken"
+              aria-label="Sort slips"
+              value={sort}
+              onChange={(event) => setSort(event.target.value as SortKey)}
+            >
+              <option value="newest">Newest</option>
+              <option value="oldest">Oldest</option>
+              <option value="legs">Most legs</option>
+              <option value="book">Book</option>
+            </select>
+          </span>
         </div>
       ) : null}
       {grouped ? (

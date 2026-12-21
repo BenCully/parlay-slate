@@ -6,6 +6,25 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-20T23:38:10-06:00
+
+Parlay intelligence panes, price tiles, and dropdowns are rounded to the
+same control radius as the rest of the app. The combined price, payouts,
+and chances sit in their own tiles. The model picker, the market picker,
+and the Recent slips filters use one sunken control with a chevron. Edit
+leg is a button beside Remove leg, and it opens the same fields. A long
+share URL stays inside the summary and ellipsizes. Risk-50 output is
+unchanged (no engine change).
+
+`npm run check`: typecheck, 456 unit tests (20.8s), 51 API tests (11.4s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 42 files,
+344 tests (12.4s). Playwright: 19 e2e tests (49.5s) and the visual freeze.
+Darwin freeze shots were re-adopted for Parlay intelligence, and the
+desktop shots now include the User analytics rail link the phone shots
+already had. In Chrome, the loaded slip at 1440, 390, and 320 showed the
+tiles and dropdowns inside the pane, with no horizontal overflow. No paid
+call was made.
+
 ## 2026-12-20T23:07:55-06:00
 
 The Linux desktop freeze shots now include the User analytics link in the

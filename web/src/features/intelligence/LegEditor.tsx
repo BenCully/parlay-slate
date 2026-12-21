@@ -27,6 +27,7 @@ export function LegCard({
   onChange: (leg: Leg) => void;
   onRemove: () => void;
 }) {
+  const [editing, setEditing] = useState(false);
   const analyzed = isAnalyzed(leg) && leg.grade != null;
   const longshot = leg.fairWinProb != null && leg.fairWinProb < 0.4;
   const weakest = activeLegCount > 1 && weakestLegId != null && leg.legId === weakestLegId;
@@ -105,21 +106,24 @@ export function LegCard({
           ))}
         </ul>
       ) : null}
-      {leg.status !== 'resolved' ? (
-        <Editor leg={leg} index={index} onChange={onChange} />
-      ) : (
-        <details className={styles.details}>
-          <summary className={styles.editSummary} data-glass="">
+      {leg.status !== 'resolved' ? <Editor leg={leg} index={index} onChange={onChange} /> : null}
+      <div className={styles.legActions}>
+        {leg.status === 'resolved' ? (
+          <button
+            type="button"
+            className={styles.editSummary}
+            data-glass=""
+            aria-expanded={editing}
+            onClick={() => setEditing((open) => !open)}
+          >
             Edit leg
-          </summary>
-          <Editor leg={leg} index={index} onChange={onChange} />
-        </details>
-      )}
-      <div className={styles.addRow}>
+          </button>
+        ) : null}
         <Button variant="ghost" type="button" onClick={onRemove}>
           Remove leg
         </Button>
       </div>
+      {leg.status === 'resolved' && editing ? <Editor leg={leg} index={index} onChange={onChange} /> : null}
       {analyzed && leg.verdict ? (
         <details className={styles.details}>
           <summary>Show model details</summary>
@@ -228,18 +232,20 @@ function Editor({ leg, index, onChange }: { leg: Leg; index: number; onChange: (
       </label>
       <label>
         Market *
-        <select
-          data-glass="sunken"
-          aria-label={`Leg ${index + 1} market`}
-          value={leg.market}
-          onChange={(event) => set({ market: event.target.value as Leg['market'] })}
-        >
-          {MARKETS.map((market) => (
-            <option key={market} value={market}>
-              {market}
-            </option>
-          ))}
-        </select>
+        <span className={styles.selectWrap}>
+          <select
+            data-glass="sunken"
+            aria-label={`Leg ${index + 1} market`}
+            value={leg.market}
+            onChange={(event) => set({ market: event.target.value as Leg['market'] })}
+          >
+            {MARKETS.map((market) => (
+              <option key={market} value={market}>
+                {market}
+              </option>
+            ))}
+          </select>
+        </span>
       </label>
       <label>
         Side
