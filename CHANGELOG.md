@@ -6,6 +6,19 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-21T00:49:57-06:00
+
+Axe waits until FieldMark is gone and enter fades have finished before it
+grades contrast. The loading title stays on screen, so a heading is not
+proof the board loaded; CI was scanning the run board mid-stagger and the
+Results switch mid-fade. FieldMark motion rules stay on the hashed classes.
+Risk-50 output is unchanged (no engine change).
+
+`npm run check`: typecheck, 456 unit tests (23.9s), 51 API tests (11.0s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 43 files,
+351 tests (10.1s). `npm run test:e2e`: 19 tests (58.7s) plus the Darwin
+visual freeze (2, 18.0s). No paid call was made.
+
 ## 2026-12-21T00:33:58-06:00
 
 A small mint-and-ice point field (`FieldMark`) replaces the grey pulse bars

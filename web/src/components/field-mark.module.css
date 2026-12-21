@@ -50,7 +50,7 @@
   min-width: 0;
 }
 
-:root:not([data-motion='reduced']):not([data-paused='on']) .mint {
+:global(:root:not([data-motion='reduced']):not([data-paused='on'])) .mint {
   opacity: 0.42;
 }
 
@@ -69,22 +69,22 @@
   to { transform: translate(4px, -3px); }
 }
 
-:root[data-motion='reduced'] .cloud,
-:root[data-motion='reduced'] .dot,
-:root[data-paused='on'] .cloud,
-:root[data-paused='on'] .dot { animation: none; }
+:global(:root[data-motion='reduced']) .cloud,
+:global(:root[data-motion='reduced']) .dot,
+:global(:root[data-paused='on']) .cloud,
+:global(:root[data-paused='on']) .dot { animation: none; }
 
-:root[data-motion='reduced'] .mint,
-:root[data-paused='on'] .mint { opacity: 0.7; }
+:global(:root[data-motion='reduced']) .mint,
+:global(:root[data-paused='on']) .mint { opacity: 0.7; }
 
-:root[data-motion='reduced'] .ice,
-:root[data-paused='on'] .ice { opacity: 0; }
+:global(:root[data-motion='reduced']) .ice,
+:global(:root[data-paused='on']) .ice { opacity: 0; }
 
 @media (prefers-reduced-motion: reduce) {
-  :root:not([data-motion='full']) .cloud,
-  :root:not([data-motion='full']) .dot { animation: none; }
-  :root:not([data-motion='full']) .mint { opacity: 0.7; }
-  :root:not([data-motion='full']) .ice { opacity: 0; }
+  :global(:root:not([data-motion='full'])) .cloud,
+  :global(:root:not([data-motion='full'])) .dot { animation: none; }
+  :global(:root:not([data-motion='full'])) .mint { opacity: 0.7; }
+  :global(:root:not([data-motion='full'])) .ice { opacity: 0; }
 }
 
 @media (forced-colors: active) {
