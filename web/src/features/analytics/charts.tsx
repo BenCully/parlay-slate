@@ -1,11 +1,41 @@
 import { Fragment, type ReactNode } from 'react';
 import styles from './analytics.module.css';
-import { lowSampleText, pct } from './analytics-format';
+import { lowSampleText, pct, wilsonCiText } from './analytics-format';
 
-/** Adjacent low-sample caveat for a hit ratio built on fewer than 15 decided picks. No ratio exists at n = 0, so no chip. */
+/**
+ * Adjacent low-sample caveat for a hit ratio built on fewer than 15 decided
+ * picks. The pill stays one token wide; the full sentence is in the name
+ * and the tooltip. No ratio exists at n = 0, so no chip.
+ */
 export function LowSampleChip({ n }: { n: number }) {
   if (n <= 0) return null;
-  return <span className={styles.lowChip}>{lowSampleText(n)}</span>;
+  const text = lowSampleText(n);
+  return (
+    <span className={styles.lowChip} title={text}>
+      <span aria-hidden="true">Low n · {n}</span>
+      <span className={styles.srOnly}>{text}</span>
+    </span>
+  );
+}
+
+type HitRow = {
+  hit: number | null;
+  ci?: readonly [number, number] | null;
+  n: number;
+  lowSample: boolean;
+};
+
+/** One hit cell (ANLY-09): percent, labelled Wilson interval, low-n pill. An em dash when n = 0. */
+export function HitCell({ row }: { row: HitRow }) {
+  if (row.n === 0) return <>{'\u2014'}</>;
+  const ci = wilsonCiText(row.ci);
+  return (
+    <span className={styles.hitLine}>
+      <span>{pct(row.hit)}</span>
+      {ci ? <span className={styles.ci}>{ci}</span> : null}
+      {row.lowSample ? <LowSampleChip n={row.n} /> : null}
+    </span>
+  );
 }
 
 /**

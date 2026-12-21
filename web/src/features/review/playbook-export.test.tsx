@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
@@ -66,6 +66,54 @@ describe('Runs empty states', () => {
     const search = screen.getByTestId('location-search').textContent ?? '';
     expect(search).toContain('view=runs');
     expect(search).not.toContain('tag=');
+  });
+});
+
+describe('Runs table', () => {
+  it('puts each save on one row', async () => {
+    reviewRuns.mockResolvedValue({
+      runs: [
+        {
+          runId: 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+          savedAt: '2026-12-21T18:00:00Z',
+          slateDay: '2026-12-21',
+          oddsDay: null,
+          model: 'jev',
+          oddsSource: null,
+          gradeState: 'partial',
+          provenance: 'saved',
+          riskLevel: 50,
+          policyVersion: null,
+          wins: 0,
+          losses: 1,
+          pushes: 0,
+          voids: 0,
+          pending: 3,
+          shadowWins: 1,
+          shadowLosses: 2,
+          unmatched: 4,
+          netUnits: -1,
+          parlayWins: 0,
+          parlayLosses: 1,
+          tagCount: 1,
+          criticalTags: 0,
+          sports: ['Football', 'Hockey'],
+          topTags: ['calibration_gap'],
+        },
+      ],
+      nextCursor: null,
+    });
+    renderReviewAt('/review?view=runs');
+    const link = await screen.findByRole('link', { name: 'Open review: 2026-12-21 Jev, Partial' });
+    const row = link.closest('tr');
+    expect(row).toBeTruthy();
+    expect(row?.textContent).toContain('Football, Hockey');
+    expect(row?.textContent).toContain('Calibration gap');
+    expect(row?.textContent).toContain('0W–1L');
+    expect(row?.textContent).toContain('-1.0');
+    expect(screen.getByRole('columnheader', { name: 'Need a match' })).toBeTruthy();
+    expect(within(row as HTMLElement).getByText('4')).toBeTruthy();
+    expect(within(row as HTMLElement).getByText('3')).toBeTruthy();
   });
 });
 

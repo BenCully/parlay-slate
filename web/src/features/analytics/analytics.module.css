@@ -13,16 +13,18 @@
   font-size: var(--fs-caption);
   font-weight: var(--fw);
 }
-/* ANLY-11: sport card name link stretches over the whole card. */
-.card { position: relative; }
-.card a::after {
-  content: "";
+/* Screen-reader-only caption or trend summary. Clip, don't display:none,
+   so the accessible name stays in the tree. */
+.srOnly {
   position: absolute;
-  inset: 0;
-}
-.card a:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 /* Grid items default to min-width:auto, so a wide table inside a section would
    size the page; let sections and their scroll wrappers shrink instead (RESP-01). */
@@ -51,47 +53,109 @@
   background: var(--glass-sunken);
   color: var(--text);
 }
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--space-3); }
-.card {
-  display: grid;
-  gap: var(--space-06);
-  min-width: 0;
-  min-height: 160px;
-  padding: var(--space-3);
-  border: 1px solid var(--border);
-  border-top-width: 4px;
-  border-radius: var(--radius-panel);
-  color: inherit;
-  text-decoration: none;
-  overflow-wrap: anywhere;
-}
-.hit { margin: 0; font-size: var(--fs-xl); font-variant-numeric: tabular-nums; }
-.hitLow { color: var(--muted); font-size: 24px; }
 .lowChip {
   display: inline-flex;
-  flex-wrap: wrap;
+  flex: none;
   align-items: center;
-  max-width: 100%;
-  padding: 2px var(--space-2);
+  padding: 1px var(--space-2);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-pill);
   color: var(--muted);
   font-size: var(--fs-caption);
   line-height: 1.35;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
-/* 0.45em of the hit figure, floored at the 12px caption step so the low-sample
-   (24px) variant never drops under the type scale (UI-POLISH-PASS-PLAN T5). */
-.ci { font-size: max(var(--fs-caption), 0.45em); color: var(--muted); }
-.spark { display: block; width: 60px; height: 20px; }
-.scroll { min-width: 0; max-width: 100%; overflow-x: auto; }
-.table caption { padding: var(--space-2); font-weight: 600; text-align: left; }
-.empty { opacity: 0.72; }
+.hitLine {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  align-items: center;
+  white-space: nowrap;
+}
+.sportCell {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+.sub {
+  display: block;
+  color: var(--muted);
+  font-size: var(--fs-caption);
+  font-weight: 400;
+}
+/* Floor at the caption step so the interval never drops under the type scale (T5). */
+.ci { font-size: var(--fs-caption); color: var(--muted); }
+.spark { display: inline-block; width: 60px; height: 20px; vertical-align: middle; }
+/* Hug the columns. A wider table scrolls inside the pane instead of
+   stretching gaps between short numbers. */
+.scroll {
+  width: fit-content;
+  min-width: 0;
+  max-width: 100%;
+  max-height: min(68vh, 36rem);
+  justify-self: start;
+  overflow: auto;
+  /* Paint containment keeps a wide table from widening the page (RESP-01). */
+  contain: paint;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+}
+.table caption { padding: var(--space-2) var(--space-3); font-weight: 600; text-align: left; white-space: normal; }
+.table caption.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
 .smallNote { margin: 0; color: var(--muted); font-size: var(--fs-label); }
-.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-3); }
-.tile { min-width: 0; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-panel); }
-.table { width: 100%; border-collapse: collapse; }
-.table th, .table td { padding: var(--space-2); text-align: left; }
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--space-3);
+  align-items: start;
+}
+.tile { min-width: 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-panel); }
+.table {
+  width: max-content;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.table th, .table td {
+  padding: var(--space-1) var(--space-3);
+  text-align: left;
+  vertical-align: middle;
+  background: var(--panel);
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border);
+}
+.table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--raised);
+  color: var(--muted);
+  font-size: var(--fs-label);
+  font-weight: var(--fw);
+}
+.table th:first-child,
+.table td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+.table thead th:first-child { z-index: 3; }
+.table tbody tr:hover td,
+.table tbody tr:hover th { background: var(--raised); }
+.table tbody tr:hover th:first-child,
+.table tbody tr:hover td:first-child { background: var(--raised); }
 .banner { padding: var(--space-2) var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius-control); }
 .chart { width: 100%; max-width: 100%; height: auto; }
 .calibrationChart { max-width: 560px; }
@@ -112,8 +176,22 @@
   white-space: nowrap;
 }
 .titleRow { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; justify-content: space-between; }
-.gateCurrent { background: var(--glass-sunken); box-shadow: inset 3px 0 0 var(--accent); }
-.whisker { position: relative; height: 12px; color: var(--text); }
+.table tbody tr.gateCurrent td,
+.table tbody tr.gateCurrent th {
+  background: color-mix(in srgb, var(--accent) 14%, var(--panel));
+}
+.table tbody tr.gateCurrent td:first-child,
+.table tbody tr.gateCurrent th:first-child {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.whisker {
+  position: relative;
+  display: inline-block;
+  flex: 0 0 72px;
+  width: 72px;
+  height: 12px;
+  color: var(--text);
+}
 .whiskerTrack { position: absolute; left: 0; right: 0; top: 5px; height: 2px; border-radius: var(--radius-pill); background: var(--border); }
 .whiskerInterval { position: absolute; top: 4px; height: 4px; border-radius: var(--radius-pill); background: currentColor; opacity: 0.75; }
 .whiskerMarker {
@@ -132,10 +210,7 @@
 .chartEndLabel { fill: var(--text); font-size: 8px; font-weight: var(--fw); }
 .chartLegend { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; margin: var(--space-2) 0; color: var(--muted); font-size: var(--fs-label); }
 .chartLegendItem { display: inline-flex; gap: var(--space-06); align-items: center; }
-@media (max-width: 560px) {
-  .cards { grid-template-columns: 1fr; }
-}
 @media (forced-colors: active) {
-  .card { border-top-color: CanvasText; }
+  .scroll, .table th, .table td { border-color: CanvasText; background: Canvas; }
   .whiskerInterval, .whiskerMarker { background: CanvasText; }
 }

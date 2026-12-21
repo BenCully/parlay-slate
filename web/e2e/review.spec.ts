@@ -51,7 +51,7 @@ test('the override dialog is keyboard only', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/review');
   await page
-    .locator('article')
+    .locator('tr')
     .filter({ hasText: /Partial|Graded/ })
     .getByRole('link', { name: 'Open review' })
     .click();

@@ -12,6 +12,25 @@ The Linux desktop freeze shots now include the User analytics link in the
 sidebar. The phone shots were already current. Risk-50 output is unchanged
 (no engine change).
 
+## 2026-12-20T22:57:56-06:00
+
+Analytics sports and Review runs are scrolling tables. A sport is one row
+(record, hit, Wilson interval, n, vs market, verdict, units, ROI, average
+price, Brier, trend) instead of a tall card, and the Cards/Table switch is
+gone. The Brier explanation is one footnote. A league with no graded picks
+shows an em dash, not the characters `\u2014`. Low-n stays a short pill; the
+full sentence is still in the name and the tooltip. Review lists one save
+per row, with grade, sports, tag, risk, taken, shadow, parlays, units,
+pending, and unmatched in columns. Wide tables scroll inside the pane and
+do not widen the page. Risk-50 output is unchanged (no engine change).
+
+`npm run check`: typecheck, 456 unit tests (21.9s), 51 API tests (11.2s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 42 files,
+344 tests (9.7s). Darwin analytics and review freeze shots were re-adopted.
+In Chrome, Review at 1440px showed every column, and Analytics and Review
+at 390px and 320px scrolled inside the table instead of the page. No paid
+call was made.
+
 ## 2026-12-20T22:11:00-06:00
 
 Runs cards lead with the day and the clock, then the model, who ran it, and

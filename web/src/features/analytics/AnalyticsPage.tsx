@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { formatAmerican } from '../../../../shared/parlay-math.js';
+import { useSearchParams } from 'react-router-dom';
 import {
   ApiError,
   analyticsBreakdowns,
@@ -13,39 +12,15 @@ import {
 } from '../../app/api';
 import { Button, ButtonLink } from '../../components/Button';
 import { Skeleton } from '../../components/Skeleton';
-import { SportIcon } from '../../components/SportIcon';
 import { StateView } from '../../components/StateView';
-import { TabBar } from '../../components/TabBar';
 import shell from '../../styles/ui.module.css';
 import { ResultsSwitch } from '../results/ResultsSwitch';
 import { sharedSearch } from '../results/search-params';
-import { SPORT_ACCENT } from '../sport-accent';
-import { type SportId, sportId } from '../sport-id';
 import { AnalyticsFilterBar } from './AnalyticsFilterBar';
 import styles from './analytics.module.css';
-import { pct, points, record, units, unitsLong, verdictText, wilsonCiText } from './analytics-format';
-import { LowSampleChip, ScrollRegion, WhiskerBar } from './charts';
-
-const CI_FOOTNOTE =
-  'Wilson CI is the range the true hit ratio plausibly falls in given this sample size. A wide range means few picks \u2014 check n before comparing sports.';
-
-/** One hit cell pattern (ANLY-09): pct + labelled Wilson CI + low-sample chip; `—` when n = 0. */
-function HitCell({ row }: { row: { hit: number | null; ci: [number, number] | null; n: number; lowSample: boolean } }) {
-  if (row.n === 0) return <>\u2014</>;
-  const ci = wilsonCiText(row.ci);
-  return (
-    <>
-      {pct(row.hit)}
-      {ci ? ` (${ci})` : ''}
-      {row.lowSample ? (
-        <>
-          {' '}
-          <LowSampleChip n={row.n} />
-        </>
-      ) : null}
-    </>
-  );
-}
+import { pct, record, units, unitsLong, verdictText } from './analytics-format';
+import { HitCell, LowSampleChip, ScrollRegion } from './charts';
+import { SportTable } from './SportTable';
 
 const ACTION_LABEL = { take: 'Take', lean: 'Lean', pass: 'Pass', dropped: 'Dropped' };
 const RISK_LABEL: Record<string, string> = {
@@ -66,29 +41,6 @@ const DIMENSIONS = [
   { value: 'model_prompt', label: 'Model + prompt' },
   { value: 'action', label: 'Action' },
 ] as const;
-
-function sparkValues(points: { cumulative: number }[]) {
-  const values = points.map((point) => point.cumulative);
-  if (!values.length || values.some((value) => typeof value !== 'number' || !Number.isFinite(value))) return null;
-  return values;
-}
-
-function Sparkline({ values }: { values: number[] }) {
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const span = max - min || 1;
-  const coords = values.map((value, index) => {
-    const x = values.length === 1 ? 30 : (index / (values.length - 1)) * 60;
-    const y = 18 - ((value - min) / span) * 16;
-    return `${x.toFixed(1)},${y.toFixed(1)}`;
-  });
-  const drawn = values.length === 1 ? `${coords[0]} ${coords[0]}` : coords.join(' ');
-  return (
-    <svg className={styles.spark} width="60" height="20" viewBox="0 0 60 20" aria-hidden="true" focusable="false">
-      <polyline fill="none" stroke="currentColor" strokeWidth="1.5" points={drawn} />
-    </svg>
-  );
-}
 
 function searchOf(params: URLSearchParams) {
   const next = sharedSearch(params, ['scope', 'groupBy', 'promptVersion', 'risk', 'mergePreRisk']);
@@ -140,19 +92,8 @@ function AnalyticsEmpty({ onDone }: { onDone: () => void }) {
 export function AnalyticsPage() {
   const [params, setParams] = useSearchParams();
   const search = searchOf(params);
-  // FLOW-05: layout mode + breakdown dimension are URL-backed so refresh,
-  // share, and rail round-trips restore them.
-  const mode = params.get('mode') === 'table' ? 'table' : 'cards';
-  const setMode = (value: string) =>
-    setParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        if (value === 'table') next.set('mode', 'table');
-        else next.delete('mode');
-        return next;
-      },
-      { replace: true },
-    );
+  // FLOW-05: the breakdown dimension is URL-backed so refresh, share, and
+  // rail round-trips restore it.
   const dimensionParam = params.get('dimension') ?? 'market';
   const dimension = (DIMENSIONS as readonly { value: string }[]).some((item) => item.value === dimensionParam)
     ? dimensionParam
@@ -338,148 +279,13 @@ export function AnalyticsPage() {
         />
       ) : (
         <>
-          <TabBar
-            variant="segment"
-            label="Layout"
-            semantics="radio"
-            value={mode}
-            options={[
-              { value: 'cards', label: 'Cards' },
-              { value: 'table', label: 'Table' },
-            ]}
-            onChange={setMode}
-          />
-          {mode === 'cards' ? (
-            <div className={styles.cards}>
-              {data.sports.map((sport) => {
-                const id = sportId(sport.label);
-                const empty = sport.n === 0 && sport.pending === 0;
-                const interval = wilsonCiText(sport.ci);
-                const spark = data.sparklines.find((row) => row.sportId === sport.key);
-                const trend = spark ? sparkValues(spark.points) : null;
-                const modelBrier = sport.brierModel == null ? '\u2014' : sport.brierModel.toFixed(3);
-                const marketBrier = sport.brierMarket == null ? '\u2014' : sport.brierMarket.toFixed(3);
-                return (
-                  <article
-                    key={sport.key}
-                    data-pane=""
-                    className={`${styles.card} ${empty ? styles.empty : ''}`}
-                    style={{ borderTopColor: SPORT_ACCENT[id as SportId] }}
-                  >
-                    <span>
-                      <SportIcon sport={id} />{' '}
-                      <Link
-                        to={`/analytics/${sport.key}?${search}`}
-                        aria-label={`${sport.label} analytics \u2014 hit ${pct(sport.hit)}, record ${record(sport)}`}
-                      >
-                        {sport.label}
-                      </Link>
-                    </span>
-                    {empty ? (
-                      <>
-                        <p>No graded {sport.label} picks in this range.</p>
-                        {spark ? (
-                          <p>
-                            {trend ? <Sparkline values={trend} /> : null}
-                            <span>{spark.summary}</span>
-                          </p>
-                        ) : null}
-                      </>
-                    ) : (
-                      <>
-                        <p className={`${styles.hit} ${sport.lowSample ? styles.hitLow : ''}`}>
-                          {pct(sport.hit)}
-                          {interval ? <span className={styles.ci}> {interval}</span> : null}
-                        </p>
-                        {sport.lowSample ? (
-                          <p>
-                            <LowSampleChip n={sport.n} />
-                          </p>
-                        ) : null}
-                        <WhiskerBar hit={sport.hit} ci={sport.ci} lowSample={sport.lowSample} />
-                        <p>{record(sport)}</p>
-                        <p>
-                          {points(sport.delta)} {'\u00b7'} {verdictText(sport.verdict)}
-                        </p>
-                        <p>
-                          {units(sport.netUnits)} {'\u00b7'} ROI {sport.roi == null ? '\u2014' : pct(sport.roi)} (net
-                          units per decided pick)
-                        </p>
-                        <p>
-                          Average price{' '}
-                          {sport.avgAmerican == null ? '\u2014' : formatAmerican(sport.avgAmerican) || '\u2014'}
-                        </p>
-                        <p>
-                          Brier score (model vs market): {modelBrier} vs {marketBrier} {'\u2014'} lower is better. The
-                          model half uses verify confidence as a probability proxy; it is not a calibrated win
-                          probability.
-                        </p>
-                        {spark ? (
-                          <p>
-                            {trend ? <Sparkline values={trend} /> : null}
-                            <span>{spark.summary}</span>
-                          </p>
-                        ) : null}
-                      </>
-                    )}
-                  </article>
-                );
-              })}
-            </div>
-          ) : (
-            <ScrollRegion>
-              <table className={styles.table}>
-                <caption>All sports in this range</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Sport</th>
-                    <th scope="col">Record (W–L–P)</th>
-                    <th scope="col">Hit</th>
-                    <th scope="col">n</th>
-                    <th scope="col">Verdict</th>
-                    <th scope="col">ROI</th>
-                    <th scope="col">Units</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.sports.map((sport) => (
-                    <tr key={sport.key}>
-                      <td>
-                        <Link className={styles.pageLink} to={`/analytics/${sport.key}?${search}`}>
-                          {sport.label}
-                        </Link>
-                      </td>
-                      <td>{record(sport)}</td>
-                      <td>
-                        <HitCell row={sport} />
-                      </td>
-                      <td>{sport.n}</td>
-                      <td>{verdictText(sport.verdict)}</td>
-                      <td>{sport.roi == null ? '\u2014' : pct(sport.roi)}</td>
-                      <td>{units(sport.netUnits)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </ScrollRegion>
-          )}
-          {mode === 'cards' ? (
-            <>
-              <p className={styles.help}>{CI_FOOTNOTE}</p>
-              <p className={styles.help}>
-                {'\u201c'}No clear edge yet{'\u201d'} means the Wilson CI includes the market{"'"}s expected hit rate
-                {'\u2014'} a points gap alone is not an edge.
-              </p>
-            </>
-          ) : (
-            <p className={styles.help}>{CI_FOOTNOTE}</p>
-          )}
+          <SportTable sports={data.sports} sparklines={data.sparklines} search={search} />
           {data.leagues.length > 0 ? (
             <section aria-labelledby="league-table-title">
               <h2 id="league-table-title">Leagues</h2>
               <ScrollRegion>
                 <table className={styles.table}>
-                  <caption>Leagues</caption>
+                  <caption className={styles.srOnly}>Leagues</caption>
                   <thead>
                     <tr>
                       <th scope="col">League</th>
@@ -506,7 +312,6 @@ export function AnalyticsPage() {
                   </tbody>
                 </table>
               </ScrollRegion>
-              <p className={styles.help}>{CI_FOOTNOTE}</p>
             </section>
           ) : null}
           <section aria-labelledby="parlays-title">
@@ -517,7 +322,7 @@ export function AnalyticsPage() {
             </p>
             <ScrollRegion>
               <table className={styles.table}>
-                <caption>Parlays</caption>
+                <caption className={styles.srOnly}>Parlays</caption>
                 <thead>
                   <tr>
                     <th scope="col">Scope</th>
@@ -534,13 +339,10 @@ export function AnalyticsPage() {
                       <td>{row.empty ? '—' : `${row.w}-${row.l}`}</td>
                       <td>{row.pending}</td>
                       <td>
-                        {pct(row.hit)}
-                        {row.lowSample ? (
-                          <>
-                            {' '}
-                            <LowSampleChip n={row.n} />
-                          </>
-                        ) : null}
+                        <span className={styles.hitLine}>
+                          {row.empty ? '\u2014' : pct(row.hit)}
+                          {row.lowSample && !row.empty ? <LowSampleChip n={row.n} /> : null}
+                        </span>
                       </td>
                       <td>{units(row.netUnits)}</td>
                     </tr>
@@ -623,7 +425,6 @@ export function AnalyticsPage() {
                   </tbody>
                 </table>
               </ScrollRegion>
-              <p className={styles.help}>{CI_FOOTNOTE}</p>
             </section>
           ) : null}
           <section aria-labelledby="breakdowns-title">
@@ -652,36 +453,33 @@ export function AnalyticsPage() {
               />
             ) : null}
             {breakdownRows.length ? (
-              <>
-                <ScrollRegion>
-                  <table className={styles.table}>
-                    <caption>{dimensionLabel} breakdown</caption>
-                    <thead>
-                      <tr>
-                        <th scope="col">{dimensionLabel}</th>
-                        <th scope="col">Record (W–L–P)</th>
-                        <th scope="col">Hit</th>
-                        <th scope="col">n</th>
-                        <th scope="col">Units</th>
+              <ScrollRegion>
+                <table className={styles.table}>
+                  <caption>{dimensionLabel} breakdown</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">{dimensionLabel}</th>
+                      <th scope="col">Record (W–L–P)</th>
+                      <th scope="col">Hit</th>
+                      <th scope="col">n</th>
+                      <th scope="col">Units</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {breakdownRows.map((row) => (
+                      <tr key={row.key}>
+                        <td>{row.label}</td>
+                        <td>{record(row)}</td>
+                        <td>
+                          <HitCell row={row} />
+                        </td>
+                        <td>{row.n}</td>
+                        <td>{units(row.netUnits)}</td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {breakdownRows.map((row) => (
-                        <tr key={row.key}>
-                          <td>{row.label}</td>
-                          <td>{record(row)}</td>
-                          <td>
-                            <HitCell row={row} />
-                          </td>
-                          <td>{row.n}</td>
-                          <td>{units(row.netUnits)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </ScrollRegion>
-                <p className={styles.help}>{CI_FOOTNOTE}</p>
-              </>
+                    ))}
+                  </tbody>
+                </table>
+              </ScrollRegion>
             ) : breakdowns.isPending || breakdowns.isError ? null : (
               <p>No breakdown rows in this range.</p>
             )}
@@ -694,7 +492,7 @@ export function AnalyticsPage() {
             {data.riskTiers.length ? (
               <ScrollRegion>
                 <table className={styles.table}>
-                  <caption>Risk tiers</caption>
+                  <caption className={styles.srOnly}>Risk tiers</caption>
                   <thead>
                     <tr>
                       <th scope="col">Risk tier</th>

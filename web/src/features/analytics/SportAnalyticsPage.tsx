@@ -32,28 +32,10 @@ import {
   verdictText,
   wilsonCiText,
 } from './analytics-format';
-import { CalibrationPlot, LineChart, LowSampleChip, ScrollRegion } from './charts';
+import { CalibrationPlot, HitCell, LineChart, LowSampleChip, ScrollRegion } from './charts';
 
 const CI_FOOTNOTE =
   'Wilson CI is the range the true hit ratio plausibly falls in given this sample size. A wide range means few picks \u2014 check n before comparing sports.';
-
-/** One hit cell pattern (ANLY-09): pct + labelled Wilson CI + low-sample chip; `—` when n = 0. */
-function HitCell({ row }: { row: { hit: number | null; ci: [number, number] | null; n: number; lowSample: boolean } }) {
-  if (row.n === 0) return <>\u2014</>;
-  const ci = wilsonCiText(row.ci);
-  return (
-    <>
-      {pct(row.hit)}
-      {ci ? ` (${ci})` : ''}
-      {row.lowSample ? (
-        <>
-          {' '}
-          <LowSampleChip n={row.n} />
-        </>
-      ) : null}
-    </>
-  );
-}
 
 const SPORTS = [
   { value: 'football', label: 'Football' },
@@ -333,12 +315,12 @@ export function SportAnalyticsPage() {
             {data.summary.brierModel == null ? '—' : data.summary.brierModel.toFixed(3)} vs market{' '}
             {data.summary.brierMarket == null ? '—' : data.summary.brierMarket.toFixed(3)} {'\u2014'} lower is better.
           </p>
-          <p>
-            Verify confidence is not a win probability. The model half uses verify confidence as a probability proxy; it
-            is not a calibrated win probability.
-          </p>
         </article>
       </div>
+      <p className={styles.help}>
+        The model half of the Brier score uses verify confidence as a probability proxy; it is not a calibrated win
+        probability.
+      </p>
       <p className={styles.help}>
         {'\u201c'}No clear edge yet{'\u201d'} means the Wilson CI includes the market{"'"}s expected hit rate
         {'\u2014'} a points gap alone is not an edge.
@@ -423,7 +405,7 @@ export function SportAnalyticsPage() {
         <h2 id="market-title">Markets</h2>
         <ScrollRegion>
           <table className={styles.table}>
-            <caption>Markets</caption>
+            <caption className={styles.srOnly}>Markets</caption>
             <thead>
               <tr>
                 <th scope="col">Market</th>
@@ -455,7 +437,7 @@ export function SportAnalyticsPage() {
           <h2 id="risk-title">Risk tiers</h2>
           <ScrollRegion>
             <table className={styles.table}>
-              <caption>Risk tiers</caption>
+              <caption className={styles.srOnly}>Risk tiers</caption>
               <thead>
                 <tr>
                   <th scope="col">Risk tier</th>
@@ -480,7 +462,6 @@ export function SportAnalyticsPage() {
               </tbody>
             </table>
           </ScrollRegion>
-          <p className={styles.help}>{CI_FOOTNOTE}</p>
         </section>
       ) : null}
       {tiers.length ? (
@@ -488,7 +469,7 @@ export function SportAnalyticsPage() {
           <h2 id="tier-title">By verify confidence</h2>
           <ScrollRegion>
             <table className={styles.table}>
-              <caption>By verify confidence</caption>
+              <caption className={styles.srOnly}>By verify confidence</caption>
               <thead>
                 <tr>
                   <th scope="col">Tier</th>
@@ -521,36 +502,33 @@ export function SportAnalyticsPage() {
       <section aria-labelledby="prompt-title">
         <h2 id="prompt-title">Model and prompt</h2>
         {data.modelPromptGrid.length ? (
-          <>
-            <ScrollRegion>
-              <table className={styles.table}>
-                <caption>Model and prompt</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Model · prompt</th>
-                    <th scope="col">Record (W–L–P)</th>
-                    <th scope="col">Hit</th>
-                    <th scope="col">n</th>
-                    <th scope="col">Units</th>
+          <ScrollRegion>
+            <table className={styles.table}>
+              <caption className={styles.srOnly}>Model and prompt</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Model · prompt</th>
+                  <th scope="col">Record (W–L–P)</th>
+                  <th scope="col">Hit</th>
+                  <th scope="col">n</th>
+                  <th scope="col">Units</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.modelPromptGrid.map((row) => (
+                  <tr key={row.key}>
+                    <td>{promptLabel(row.label)}</td>
+                    <td>{record(row)}</td>
+                    <td>
+                      <HitCell row={row} />
+                    </td>
+                    <td>{row.n}</td>
+                    <td>{units(row.netUnits)}</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {data.modelPromptGrid.map((row) => (
-                    <tr key={row.key}>
-                      <td>{promptLabel(row.label)}</td>
-                      <td>{record(row)}</td>
-                      <td>
-                        <HitCell row={row} />
-                      </td>
-                      <td>{row.n}</td>
-                      <td>{units(row.netUnits)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </ScrollRegion>
-            <p className={styles.help}>{CI_FOOTNOTE}</p>
-          </>
+                ))}
+              </tbody>
+            </table>
+          </ScrollRegion>
         ) : (
           <p>No model split in this range.</p>
         )}
@@ -561,7 +539,7 @@ export function SportAnalyticsPage() {
           <h2 id="league-title">Leagues</h2>
           <ScrollRegion>
             <table className={styles.table}>
-              <caption>Leagues</caption>
+              <caption className={styles.srOnly}>Leagues</caption>
               <thead>
                 <tr>
                   <th scope="col">League</th>
@@ -586,7 +564,6 @@ export function SportAnalyticsPage() {
               </tbody>
             </table>
           </ScrollRegion>
-          <p className={styles.help}>{CI_FOOTNOTE}</p>
         </section>
       ) : null}
       <section aria-labelledby="calibration-title">
