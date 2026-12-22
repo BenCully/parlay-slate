@@ -1,6 +1,6 @@
 # Loading field plan
 
-Status: **started.** FieldMark is on `user-analytics`. Risk gates stay put.
+Status: **done** on `user-analytics` (2026-12-21). `FieldMark` replaced the grey pulse bars. Titles, filters, and the run-progress panel stay put. Pause and reduced motion freeze the dots. Risk gates stay put.
 Branch: `user-analytics`. This is a look change only. Risk gates stay put.
 
 One small point field replaces the grey pulse bars. It sits in the slot
