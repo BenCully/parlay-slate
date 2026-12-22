@@ -12,7 +12,8 @@ Runs cards pack again after the loading field leaves. The masonry hook
 was measuring on the item count, and FieldSwap mounts the grid one render
 later, so each card stayed on a single 2px row and the next card painted
 on top of it. The hook now measures when the grid mounts. Dock buttons
-stay 44px. Risk-50 output is unchanged (no engine change).
+stay 44px. The Runs freeze shots were re-adopted on Darwin and on
+ubuntu-latest. Risk-50 output is unchanged (no engine change).
 
 `npm run check`: typecheck, 461 unit tests (20.9s), 52 API tests (10.5s),
 lint (6 pre-existing warnings), size budget. `npm run test:web`: 43 files,
