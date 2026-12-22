@@ -6,6 +6,17 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-21T20:45:09-06:00
+
+The desktop Linux freeze shots were re-adopted on ubuntu-latest for the
+Utilities group (Visual baselines run 50956460716). The phone shots stay as
+they were, because those views keep the menu closed. Risk-50 output is
+unchanged (no engine change).
+
+The code on this commit already passed the pre-push `npm run check` on
+24632f8: 461 unit tests (19.3s), 53 API tests (10.4s), lint (6 pre-existing
+warnings), size budget. No paid call was made.
+
 ## 2026-12-21T20:35:41-06:00
 
 The sidebar has a Utilities group. Settings and UI lab live there, with the
