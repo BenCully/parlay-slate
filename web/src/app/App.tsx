@@ -32,6 +32,9 @@ const RunReviewPage = lazy(loadRunReview);
 const AnalyticsPage = lazy(loadAnalytics);
 const UsagePage = lazy(loadUsage);
 const SportAnalyticsPage = lazy(loadSportAnalytics);
+const UiLabPage = import.meta.env.DEV
+  ? lazy(() => import('../features/settings/UiLabPage').then((mod) => ({ default: mod.UiLabPage })))
+  : null;
 
 import { Button } from '../components/Button';
 import { Skeleton } from '../components/Skeleton';
@@ -171,6 +174,16 @@ export function App() {
             />
             <Route path="/saved-odds" element={<OddsPage />} />
             <Route path="/settings" element={<SettingsPage />} />
+            {UiLabPage ? (
+              <Route
+                path="/settings/ui-lab"
+                element={
+                  <Suspense fallback={null}>
+                    <UiLabPage />
+                  </Suspense>
+                }
+              />
+            ) : null}
             <Route path="/account" element={<AccountPage />} />
             <Route
               path="/review"

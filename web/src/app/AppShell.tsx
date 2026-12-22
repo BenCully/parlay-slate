@@ -3,6 +3,8 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 're
 import { NavLink, useLocation } from 'react-router-dom';
 import { ProfilePicture } from '../features/auth/ProfilePicture';
 import { useRunEvents } from '../features/runs/use-run-events';
+import { useDeveloperMode } from '../features/settings/developer-mode';
+import { showUiLab, UI_LAB_PATH } from '../features/settings/ui-lab-gate';
 import { readSlateReturn } from '../features/slate/last-view';
 import { fadeRise } from '../motion/animate';
 import { useMotion } from '../motion/preferences';
@@ -17,6 +19,7 @@ function preloadRoutePath(pathname: string): void {
   else if (pathname === '/analytics' || pathname.startsWith('/analytics/'))
     void import('../features/analytics/AnalyticsPage');
   else if (pathname === '/user-analytics') void import('../features/usage/UsagePage');
+  else if (import.meta.env.DEV && pathname === UI_LAB_PATH) void import('../features/settings/UiLabPage');
   else if (pathname.startsWith('/parlay-intelligence')) void import('../features/intelligence/ParlayIntelligenceView');
 }
 
@@ -76,16 +79,18 @@ const NAV_GROUPS = [
       { to: '/review', label: 'Review', hint: 'Grade runs & lessons', end: false, icon: 'review' },
     ],
   },
+  {
+    id: 'utilities',
+    label: 'Utilities',
+    links: [
+      { to: '/settings', label: 'Settings', end: true, icon: 'settings' },
+      { to: UI_LAB_PATH, label: 'UI lab', end: true, icon: 'lab' },
+    ],
+  },
 ] as const;
 
-const SETTINGS_LINK = {
-  to: '/settings',
-  label: 'Settings',
-  end: true,
-  icon: 'settings',
-} as const;
-
-type NavIconName = 'slate' | 'parlays' | 'runs' | 'compare' | 'odds' | 'analytics' | 'users' | 'review' | 'settings';
+type NavIconName =
+  'slate' | 'parlays' | 'runs' | 'compare' | 'odds' | 'analytics' | 'users' | 'review' | 'settings' | 'lab';
 
 export const SPORT_TITLE: Record<string, string> = {
   football: 'Football',
@@ -113,6 +118,7 @@ export function pageTitle(pathname: string): string {
   if (pathname === '/compare') return 'Compare';
   if (pathname === '/saved-odds') return 'Saved odds';
   if (pathname === '/settings') return 'Settings';
+  if (pathname === UI_LAB_PATH) return 'UI lab';
   if (pathname === '/account') return 'Account';
   if (pathname === '/analytics') return 'Analytics';
   if (pathname === '/user-analytics') return 'User analytics';
@@ -132,6 +138,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const { resolved, paused } = useMotion();
+  const [developerMode] = useDeveloperMode();
+  const uiLab = showUiLab(undefined, undefined, developerMode);
   const accountUser = boot.data?.user ?? null;
   const accountName = accountUser?.displayName || accountUser?.email || boot.data?.accountEmail || null;
   const accountEmailLine = accountUser?.displayName ? accountUser.email : null;
@@ -274,23 +282,29 @@ export function AppShell({ children }: { children: ReactNode }) {
             {NAV_GROUPS.map((group) => {
               const actions = boot.data?.actions ?? [];
               const reviewOff = Boolean(boot.data) && !actions.includes('review') && !actions.includes('analytics');
-              const links =
-                group.id === 'results'
-                  ? group.links.filter((link) => {
-                      if (link.to === '/review') return actions.includes('review');
-                      if (link.to === '/analytics') return actions.includes('analytics');
-                      // The report lists every account's email and sign-ins; members cannot read it.
-                      if (link.to === '/user-analytics') return boot.data?.user?.role !== 'user';
-                      return true;
-                    })
-                  : group.links;
+              const links = group.links.filter((link) => {
+                if (group.id === 'results') {
+                  if (link.to === '/review') return actions.includes('review');
+                  if (link.to === '/analytics') return actions.includes('analytics');
+                  // The report lists every account's email and sign-ins; members cannot read it.
+                  if (link.to === '/user-analytics') return boot.data?.user?.role !== 'user';
+                }
+                if (link.to === UI_LAB_PATH) return uiLab;
+                return true;
+              });
               return (
                 // biome-ignore lint/a11y/useSemanticElements: nav link grouping is not a form control group; fieldset would need UA style resets (see web polish plan)
                 <div
                   key={group.id}
                   role="group"
                   aria-labelledby={`nav-${group.id}`}
-                  className={group.id === 'results' ? styles.resultsGroup : styles.navGroup}
+                  className={
+                    group.id === 'results'
+                      ? styles.resultsGroup
+                      : group.id === 'utilities'
+                        ? `${styles.navGroup} ${styles.utilitiesGroup}`
+                        : styles.navGroup
+                  }
                 >
                   <p id={`nav-${group.id}`} className={styles.navGroupLabel}>
                     {group.label}
@@ -327,17 +341,6 @@ export function AppShell({ children }: { children: ReactNode }) {
               );
             })}
             <div className={styles.navFooter}>
-              <NavLink
-                to={SETTINGS_LINK.to}
-                end={SETTINGS_LINK.end}
-                className={({ isActive }) =>
-                  `${styles.navLink} ${styles.settingsLink} ${isActive ? styles.active : ''}`
-                }
-                data-glass=""
-              >
-                <NavIcon name={SETTINGS_LINK.icon} />
-                <span>{SETTINGS_LINK.label}</span>
-              </NavLink>
               {accountName ? (
                 <div className={styles.account}>
                   {accountUser ? (
@@ -436,6 +439,13 @@ function NavIcon({ name }: { name: NavIconName }) {
           <path d="M4 8h16M4 16h16" />
           <circle cx="9" cy="8" r="2" />
           <circle cx="15" cy="16" r="2" />
+        </g>
+      ) : null}
+      {name === 'lab' ? (
+        <g fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round">
+          <path d="M9 3.5h6" />
+          <path d="M10 3.5v5.4L5.2 17.4A2.6 2.6 0 0 0 7.5 21h9a2.6 2.6 0 0 0 2.3-3.6L14 8.9V3.5" />
+          <path d="M7.2 15h9.6" />
         </g>
       ) : null}
       {name === 'analytics' ? (

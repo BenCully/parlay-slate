@@ -6,6 +6,74 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-21T20:45:09-06:00
+
+The desktop Linux freeze shots were re-adopted on ubuntu-latest for the
+Utilities group (Visual baselines run 50956460716). The phone shots stay as
+they were, because those views keep the menu closed. Risk-50 output is
+unchanged (no engine change).
+
+The code on this commit already passed the pre-push `npm run check` on
+24632f8: 461 unit tests (19.3s), 53 API tests (10.4s), lint (6 pre-existing
+warnings), size budget. No paid call was made.
+
+## 2026-12-21T20:35:41-06:00
+
+The sidebar has a Utilities group. Settings and UI lab live there, with the
+same icon gap as the other links. UI lab still appears only while Developer
+mode is on. Risk-50 output is unchanged (no engine change).
+
+`npm run check`: typecheck, 461 unit tests (20.9s), 53 API tests (11.1s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 46 files,
+359 tests (7.6s). No paid call was made.
+
+## 2026-12-21T20:32:18-06:00
+
+Settings has a Developer mode switch on the local Vite demo. It starts off.
+Turning it on shows the UI lab in the sidebar and opens the page; turning it
+off hides the link, and the address reads as a missing page. The choice stays
+in this browser. The production build still has no lab route. Risk-50 output
+is unchanged (no engine change).
+
+`npm run check`: typecheck, 461 unit tests (19.1s), 53 API tests (11.3s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 46 files,
+359 tests (8.3s). No paid call was made.
+
+## 2026-12-21T20:27:34-06:00
+
+The UI lab rail row uses the same padding, icon box, and 10px label gap as
+the other sidebar links. The extra left indent is gone. Risk-50 output is
+unchanged (no engine change).
+
+`npm run check`: typecheck, 461 unit tests (19.8s), 53 API tests (11.1s),
+lint (6 pre-existing warnings), size budget. No paid call was made.
+
+## 2026-12-21T20:25:51-06:00
+
+The UI lab sidebar link has a flask icon, drawn with the same stroke as the
+other rail icons. The link stays local to the Vite demo. Risk-50 output is
+unchanged (no engine change).
+
+`npm run check`: typecheck, 461 unit tests (20.7s), 53 API tests (11.3s),
+lint (6 pre-existing warnings), size budget. `AppShell` web tests: 14
+(170ms). No paid call was made.
+
+## 2026-12-21T20:24:27-06:00
+
+A local UI lab sits under Settings in the sidebar. It is a scratch pad with a
+dropdown of every loader that has been built: the default and compact point
+fields, the compare overlay, the 180ms field swap, the lazy-route waits, the
+retired grey bars (list, form, slate, compare, and the scene bar that was
+never mounted), the run-progress panel, the in-progress banner, and the
+button label waits. The production bundle drops the route, the built server
+404s `/settings/ui-lab`, and an automated browser does not get the sidebar
+link, so the visual freeze stays on the rail that ships. Risk-50 output is
+unchanged (no engine change).
+
+`npm run check`: typecheck, 461 unit tests (20.2s), 53 API tests (11.1s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 45 files,
+356 tests (8.0s). No paid call was made.
+
 ## 2026-12-21T19:55:50-06:00
 
 Edit leg points at its editor only while that editor is open, so a closed
