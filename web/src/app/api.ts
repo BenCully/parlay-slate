@@ -351,9 +351,12 @@ export function reviewWhatIf(body: WhatIfBody) {
   return apiPost<WhatIfDto>('/api/v1/review/whatif', body);
 }
 
-export function userUsage(range: UserUsageDto['range']) {
-  const query = range === 'all' ? '' : `?range=${range}`;
-  return apiGet<UserUsageDto>(`/api/v1/user-analytics${query}`);
+export function userUsage(range: UserUsageDto['range'], zone: string) {
+  const params = new URLSearchParams();
+  if (range !== 'all') params.set('range', range);
+  if (zone) params.set('zone', zone);
+  const query = params.toString();
+  return apiGet<UserUsageDto>(`/api/v1/user-analytics${query ? `?${query}` : ''}`);
 }
 
 export function analyticsOverview(search: string) {

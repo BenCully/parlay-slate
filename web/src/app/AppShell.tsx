@@ -279,6 +279,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                   ? group.links.filter((link) => {
                       if (link.to === '/review') return actions.includes('review');
                       if (link.to === '/analytics') return actions.includes('analytics');
+                      // The report lists every account's email and sign-ins; members cannot read it.
+                      if (link.to === '/user-analytics') return boot.data?.user?.role !== 'user';
                       return true;
                     })
                   : group.links;

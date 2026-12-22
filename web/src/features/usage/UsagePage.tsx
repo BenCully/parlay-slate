@@ -112,7 +112,11 @@ function Detail({ account, zone }: { account: UserUsageAccountDto; zone: string 
     <section className={styles.detail} data-pane="" aria-labelledby="usage-detail-title">
       <div>
         <div className={styles.meta}>
-          <AccountMark account={account} label={label} />
+          <AccountMark
+            key={`${account.userId ?? 'unrecorded'}:${account.avatarRevision ?? ''}`}
+            account={account}
+            label={label}
+          />
           <h2 id="usage-detail-title">{label}</h2>
           <Badge tone="neutral" size="sm">
             {accountStatus(account.accountStatus)}
@@ -161,7 +165,11 @@ function Detail({ account, zone }: { account: UserUsageAccountDto; zone: string 
               <div key={day.day} className={styles.day}>
                 <span>{day.day}</span>
                 <span className={styles.track}>
-                  <span className={styles.bar} style={{ width: `${busiest ? (day.runs / busiest) * 100 : 0}%` }} />
+                  <span
+                    className={styles.bar}
+                    aria-hidden="true"
+                    style={{ width: `${busiest ? (day.runs / busiest) * 100 : 0}%` }}
+                  />
                 </span>
                 <span>
                   {number(day.runs)} {day.runs === 1 ? 'run' : 'runs'}
@@ -200,8 +208,8 @@ export function UsagePage() {
   const range = rangeOf(params);
   const zone = displayTimeZone();
   const report = useQuery({
-    queryKey: ['user-usage', range],
-    queryFn: () => userUsage(range),
+    queryKey: ['user-usage', range, zone],
+    queryFn: () => userUsage(range, zone),
   });
 
   function setRange(value: string) {
@@ -304,14 +312,16 @@ export function UsagePage() {
               {body.omittedAccounts ? <p>{number(body.omittedAccounts)} more accounts are not shown.</p> : null}
             </div>
             <div className={styles.layout}>
-              <div className={styles.scroll}>
+              {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable regions must stay keyboard-focusable */}
+              <div className={styles.scroll} tabIndex={0}>
                 <table className={`${table.table} ${table.compact} ${table.ruled}`}>
+                  <caption className="sr">Accounts</caption>
                   <thead>
                     <tr>
-                      <th>Account</th>
-                      <th>Runs</th>
-                      <th>Last run</th>
-                      <th>Sign-ins</th>
+                      <th scope="col">Account</th>
+                      <th scope="col">Runs</th>
+                      <th scope="col">Last run</th>
+                      <th scope="col">Sign-ins</th>
                     </tr>
                   </thead>
                   <tbody>

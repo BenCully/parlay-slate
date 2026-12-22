@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { crc32 } from 'node:zlib';
+import { Value } from '@sinclair/typebox/value';
 import { resolveDataPaths } from '../../core/paths.js';
 import { createApp } from '../../server/app.js';
 import { hashIp, provisionForAuth, safeNextPath } from '../../server/auth.js';
@@ -14,6 +15,7 @@ import type { CognitoAuthClient, SignUpResult, SimpleResult } from '../../server
 import type { RegistrationMode } from '../../server/exposure.js';
 import { mfaQrDataUrl } from '../../server/mfa-qr.js';
 import { createMemoryUserStore } from '../../server/users/store.js';
+import { UserUsageSchema } from '../../shared/user-usage.js';
 
 const HOST = 'parlay.bencully.com';
 const ORIGIN = `https://${HOST}`;
@@ -742,6 +744,13 @@ test('the hosted-ui callback provisions like the BFF login path', async () => {
     const me = await call(ctx, 'GET', '/auth/api/me', { cookie });
     assert.equal(me.status, 200, me.text);
     assert.equal(me.json.email, 'callback@example.com');
+    const hostedSignIn = ctx.users.auditEvents.find(
+      (event) => event.type === 'login_success' && event.userId === row?.userId,
+    );
+    assert.ok(
+      hostedSignIn,
+      `missing hosted login_success: ${ctx.users.auditEvents.map((event) => event.type).join(',')}`,
+    );
 
     currentEmail = 'ben@example.com';
     const legacy = await callbackFlow();
@@ -1268,15 +1277,39 @@ test('user analytics stays admin-only when the account store is configured', asy
     assert.equal(denied.json.code, 'FORBIDDEN');
     assert.equal(denied.json.message, 'User analytics is only available to administrators.');
 
+    ctx.users.provision({
+      cognitoSub: 'sub-pending-usage',
+      email: 'pending@example.com',
+      displayName: 'Pending',
+      role: 'user',
+      status: 'pending',
+      source: 'test',
+    });
+    ctx.users.provision({
+      cognitoSub: 'sub-disabled-usage',
+      email: 'disabled@example.com',
+      displayName: 'Disabled',
+      role: 'user',
+      status: 'disabled',
+      source: 'test',
+    });
+
     // The legacy allowlist account is an admin and gets the full report.
     const { cookie: admin } = await loginOk(ctx, 'ben@example.com');
     const allowed = await call(ctx, 'GET', '/api/v1/user-analytics', { cookie: admin });
     assert.equal(allowed.status, 200, allowed.text);
+    assert.equal(Value.Check(UserUsageSchema, allowed.json), true);
     assert.equal(allowed.json.accountsConfigured, true);
-    assert.equal(allowed.json.totals.accounts, 2);
+    assert.equal(allowed.json.totals.accounts, 4);
     const emails = allowed.json.users.map((user: { email: string | null }) => user.email);
     assert.ok(emails.includes('member@example.com'));
     assert.ok(emails.includes('ben@example.com'));
+    assert.ok(emails.includes('pending@example.com'));
+    assert.ok(emails.includes('disabled@example.com'));
+    const week = await call(ctx, 'GET', '/api/v1/user-analytics?range=7&zone=America/Chicago', { cookie: admin });
+    assert.equal(week.status, 200, week.text);
+    assert.equal(week.json.range, '7');
+    assert.equal(Value.Check(UserUsageSchema, week.json), true);
 
     // The role is resolved from the store on each request: promoting an account
     // takes effect on the next call, without signing in again.
@@ -1285,7 +1318,7 @@ test('user analytics stays admin-only when the account store is configured', asy
     ctx.users.setRole(memberRow.userId, 'admin');
     const promoted = await call(ctx, 'GET', '/api/v1/user-analytics', { cookie: member });
     assert.equal(promoted.status, 200, promoted.text);
-    assert.equal(promoted.json.totals.accounts, 2);
+    assert.equal(promoted.json.totals.accounts, 4);
   } finally {
     await ctx.close();
   }

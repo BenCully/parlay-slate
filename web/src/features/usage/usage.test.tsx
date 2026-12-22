@@ -155,7 +155,7 @@ describe('User analytics', () => {
     renderPage();
     expect(await screen.findByRole('combobox', { name: 'Range' })).toBeTruthy();
     await user.selectOptions(screen.getByRole('combobox', { name: 'Range' }), '30');
-    expect(userUsage).toHaveBeenLastCalledWith('30');
+    expect(userUsage).toHaveBeenLastCalledWith('30', 'America/New_York');
   });
 
   it('explains an empty record', async () => {
@@ -177,6 +177,7 @@ describe('User analytics', () => {
       }),
     );
     renderPage();
+    expect(await screen.findByRole('combobox', { name: 'Range' })).toBeTruthy();
     expect(await screen.findByText('No usage recorded yet.')).toBeTruthy();
   });
 

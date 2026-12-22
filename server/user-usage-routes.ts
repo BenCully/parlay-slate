@@ -5,7 +5,7 @@ import { UserUsageSchema } from '../shared/user-usage.js';
 import { type AuthSession, emailAllowed, readSession } from './auth-session.js';
 import { listCatalog } from './catalog.js';
 import { seal } from './seal.js';
-import { buildUserUsage, type UsageAccount } from './user-usage.js';
+import { buildUserUsage, resolveUsageZone, type UsageAccount } from './user-usage.js';
 import type { UserStatus, UserStore } from './users/store.js';
 
 const RANGES = new Set(['all', '7', '30', '90']);
@@ -66,11 +66,12 @@ export function registerUserUsageRoutes(
         .code(403)
         .send(options.apiError('FORBIDDEN', 'User analytics is only available to administrators.', request.id));
     }
-    const query = request.query as { range?: string };
+    const query = request.query as { range?: string; zone?: string };
     const range = query.range ?? 'all';
     if (!RANGES.has(range)) {
       return reply.code(400).send(options.apiError('INVALID_OPTIONS', 'Range must be all, 7, 30, or 90.', request.id));
     }
+    const zone = resolveUsageZone(query.zone);
     const entries = await listCatalog(options.paths);
     const directory = options.users ? accountsOf(options.users) : { accounts: [], failedSignIns: 0 };
     return seal(
@@ -78,6 +79,7 @@ export function registerUserUsageRoutes(
       buildUserUsage({
         now: new Date().toISOString(),
         range: range as 'all' | '7' | '30' | '90',
+        zone,
         accountsConfigured: options.users != null,
         failedSignIns: directory.failedSignIns,
         accounts: directory.accounts,

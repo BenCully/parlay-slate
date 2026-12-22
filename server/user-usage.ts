@@ -55,13 +55,49 @@ function runAt(run: UsageRun): string | null {
 
 function inWindow(at: string | null, since: string | null): boolean {
   if (!since) return true;
-  if (at == null) return false;
+  // A save with no timestamp (corrupt or legacy) cannot be placed in a window,
+  // so it stays in every range instead of disappearing from 7/30/90 days.
+  if (at == null) return true;
   // Compare parsed instants, not strings: a saved timestamp carrying an offset
   // (for example -06:00) sorts wrongly against a UTC Z string lexicographically.
   const atMs = Date.parse(at);
   const sinceMs = Date.parse(since);
   if (Number.isNaN(atMs) || Number.isNaN(sinceMs)) return at >= since;
   return atMs >= sinceMs;
+}
+
+const ZONE_NAME = /^[A-Za-z0-9_+\-/]{1,80}$/;
+
+/** Accept a real IANA zone; anything else buckets in UTC. */
+export function resolveUsageZone(raw: unknown): string {
+  if (typeof raw !== 'string' || !ZONE_NAME.test(raw)) return 'UTC';
+  try {
+    new Intl.DateTimeFormat('en-CA', { timeZone: raw }).format(0);
+    return raw;
+  } catch {
+    return 'UTC';
+  }
+}
+
+/** Calendar day in `zone`, so the chart matches Last run / Recent runs. */
+function dayInZone(at: string, zone: string): string | null {
+  const ms = Date.parse(at);
+  if (Number.isNaN(ms)) {
+    const fallback = at.slice(0, 10);
+    return /^\d{4}-\d{2}-\d{2}$/.test(fallback) ? fallback : null;
+  }
+  try {
+    const day = new Intl.DateTimeFormat('en-CA', {
+      timeZone: zone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date(ms));
+    return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null;
+  } catch {
+    const fallback = at.slice(0, 10);
+    return /^\d{4}-\d{2}-\d{2}$/.test(fallback) ? fallback : null;
+  }
 }
 
 function sportsOf(run: UsageRun): string[] {
@@ -88,7 +124,7 @@ function ranked(counts: Map<string, number>, limit: number): { label: string; ru
     .map(([label, runs]) => ({ label, runs }));
 }
 
-function accountOf(bucket: Bucket, accounts: Map<string, UsageAccount>): UserUsageAccountDto {
+function accountOf(bucket: Bucket, accounts: Map<string, UsageAccount>, zone: string): UserUsageAccountDto {
   const account = bucket.userId ? accounts.get(bucket.userId) : undefined;
   const savedName = clip(bucket.savedName, 80);
   const liveName = clip(account?.displayName, 80);
@@ -119,8 +155,8 @@ function accountOf(bucket: Bucket, accounts: Map<string, UsageAccount>): UserUsa
     if (at) {
       if (!firstRunAt || at < firstRunAt) firstRunAt = at;
       if (!lastRunAt || at > lastRunAt) lastRunAt = at;
-      const day = at.slice(0, 10);
-      if (/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+      const day = dayInZone(at, zone);
+      if (day) {
         const current = days.get(day) ?? { runs: 0, inputTokens: 0 };
         current.runs += 1;
         current.inputTokens += input ?? 0;
@@ -183,7 +219,10 @@ export function buildUserUsage(input: {
   failedSignIns: number;
   runs: readonly UsageRun[];
   accounts: readonly UsageAccount[];
+  /** IANA zone for the day chart. Omit to bucket in UTC. */
+  zone?: string;
 }): UserUsageDto {
+  const zone = input.zone ?? 'UTC';
   const days = input.range === 'all' ? null : Number(input.range);
   const since = days == null ? null : new Date(Date.parse(input.now) - days * DAY_MS).toISOString();
   const runs = input.runs.filter((run) => inWindow(runAt(run), since));
@@ -217,7 +256,7 @@ export function buildUserUsage(input: {
     }
   }
   const users = [...byUser.values()]
-    .map((bucket) => accountOf(bucket, accounts))
+    .map((bucket) => accountOf(bucket, accounts, zone))
     .sort((a, b) => {
       const left = a.lastRunAt ?? a.lastLoginAt ?? a.memberSince ?? '';
       const right = b.lastRunAt ?? b.lastLoginAt ?? b.memberSince ?? '';
@@ -244,6 +283,6 @@ export function buildUserUsage(input: {
       signIns: input.accounts.reduce((sum, account) => sum + Math.max(0, account.signIns), 0),
     },
     users: users.slice(0, 100),
-    unattributed: unattributed.runs.length ? accountOf(unattributed, accounts) : null,
+    unattributed: unattributed.runs.length ? accountOf(unattributed, accounts, zone) : null,
   };
 }

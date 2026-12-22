@@ -140,9 +140,35 @@ test('a bounded range drops older runs and keeps the account', () => {
       run({ id: 'run_cccccccccccccccccccccccccccccccc', savedAt: null, startedAt: null }),
     ],
   });
-  assert.equal(report.totals.runs, 1);
+  // The November run is outside the window. The undated save stays, so it does
+  // not vanish when switching off All time.
+  assert.equal(report.totals.runs, 2);
   assert.equal(report.users[0]?.runs, 1);
-  assert.equal(report.unattributed, null);
+  assert.equal(report.unattributed?.runs, 1);
+});
+
+test('the day chart buckets a late-evening Central run on the local calendar day', () => {
+  const report = buildUserUsage({
+    now: NOW,
+    range: 'all',
+    zone: 'America/Chicago',
+    accountsConfigured: true,
+    failedSignIns: 0,
+    accounts: [],
+    runs: [
+      run({
+        id: 'run_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
+        actorUserId: 'user-ada',
+        // 2026-12-21T03:30:00Z is 9:30 PM CST on Dec 20.
+        savedAt: '2026-12-21T03:30:00.000Z',
+      }),
+    ],
+  });
+  const ada = report.users.find((user) => user.userId === 'user-ada');
+  assert.deepEqual(
+    ada?.days.map((day) => day.day),
+    ['2026-12-20'],
+  );
 });
 
 test('a saved timestamp with an offset is compared by instant, not by string', () => {
@@ -246,4 +272,34 @@ test('the sqlite account store answers loginFacts unbounded and bounded', () => 
   } finally {
     users.close();
   }
+});
+
+test('more than 100 accounts omit the extras and keep the first 100 in sort order', () => {
+  const accounts = Array.from({ length: 101 }, (_, index) =>
+    account({
+      userId: `user-${String(index).padStart(3, '0')}`,
+      email: `u${String(index).padStart(3, '0')}@example.com`,
+      displayName: `User ${index}`,
+      lastLoginAt: '2026-12-01T00:00:00.000Z',
+      signIns: 0,
+      hasAvatar: false,
+      avatarRevision: null,
+    }),
+  );
+  const report = buildUserUsage({
+    now: NOW,
+    range: 'all',
+    accountsConfigured: true,
+    failedSignIns: 0,
+    accounts,
+    runs: [],
+  });
+  assert.equal(report.omittedAccounts, 1);
+  assert.equal(report.users.length, 100);
+  assert.equal(report.users[0]?.email, 'u000@example.com');
+  assert.equal(report.users[99]?.email, 'u099@example.com');
+  assert.equal(
+    report.users.some((user) => user.email === 'u100@example.com'),
+    false,
+  );
 });

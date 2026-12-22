@@ -6,6 +6,22 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-21T19:11:54-06:00
+
+User analytics buckets Runs by day in the display time zone, so a late
+evening Central run sits on the same calendar day as Last run. Hosted
+Cognito callback sign-ins write `login_success` like the password path.
+The User analytics rail link is hidden from member-role accounts. The
+accounts table has a caption, column scopes, and a keyboard scroll
+region. Undated saves stay in every range. Axe waits two frames before
+asserting the loading field is gone, and it no longer finishes
+view-transition animations. Edit leg points at the editor it opens.
+Risk-50 output is unchanged (no engine change).
+
+`npm run check`: typecheck, 461 unit tests (20.7s), 52 API tests (10.3s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 43 files,
+352 tests (7.7s). Playwright axe: 3 tests (22.2s). No paid call was made.
+
 ## 2026-12-21T19:03:40-06:00
 
 User analytics is admin-only when the account store is on. A member

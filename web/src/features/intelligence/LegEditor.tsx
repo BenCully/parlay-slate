@@ -114,6 +114,7 @@ export function LegCard({
             className={styles.editSummary}
             data-glass=""
             aria-expanded={editing}
+            aria-controls={`leg-editor-${leg.legId}`}
             onClick={() => setEditing((open) => !open)}
           >
             Edit leg
@@ -123,7 +124,11 @@ export function LegCard({
           Remove leg
         </Button>
       </div>
-      {leg.status === 'resolved' && editing ? <Editor leg={leg} index={index} onChange={onChange} /> : null}
+      {leg.status === 'resolved' && editing ? (
+        <div id={`leg-editor-${leg.legId}`}>
+          <Editor leg={leg} index={index} onChange={onChange} />
+        </div>
+      ) : null}
       {analyzed && leg.verdict ? (
         <details className={styles.details}>
           <summary>Show model details</summary>

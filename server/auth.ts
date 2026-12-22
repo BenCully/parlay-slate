@@ -234,6 +234,11 @@ export async function registerAuth(
       } catch {
         // Best-effort.
       }
+      auditBestEffort(users, request, {
+        userId: user.userId,
+        emailNormalized: user.emailNormalized,
+        type: 'login_success',
+      });
       dropRequestSession(request);
       issue(reply, { userId: user.userId, role: user.role, email: user.email, ...tokenFields });
       return reply.redirect('/');

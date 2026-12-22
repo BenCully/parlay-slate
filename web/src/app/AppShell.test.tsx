@@ -182,6 +182,43 @@ describe('Navigation groups', () => {
     expect(screen.getByRole('link', { name: /User analytics/ })).toBeTruthy();
     expect(screen.queryByRole('link', { name: /Review/ })).toBeNull();
   });
+
+  it('hides User analytics from a member-role account', async () => {
+    api.bootstrap.mockResolvedValue({
+      ...caps,
+      actions: ['review', 'analytics'],
+      user: {
+        userId: 'user-1',
+        email: 'ada@example.com',
+        displayName: 'Ada',
+        role: 'user',
+        status: 'active',
+        mfaEnabled: false,
+        avatarRevision: null,
+      },
+    });
+    renderShell();
+    expect(await screen.findByRole('link', { name: /^Analytics\./ })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /User analytics/ })).toBeNull();
+  });
+
+  it('keeps User analytics for an admin account', async () => {
+    api.bootstrap.mockResolvedValue({
+      ...caps,
+      actions: ['review', 'analytics'],
+      user: {
+        userId: 'user-1',
+        email: 'ben@example.com',
+        displayName: 'Ben',
+        role: 'admin',
+        status: 'active',
+        mfaEnabled: false,
+        avatarRevision: null,
+      },
+    });
+    renderShell();
+    expect(await screen.findByRole('link', { name: /User analytics/ })).toBeTruthy();
+  });
 });
 
 describe('Sign out', () => {
