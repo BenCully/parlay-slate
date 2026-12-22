@@ -63,7 +63,7 @@ function HomePage() {
     return (
       <section>
         <h1 className={shell.pageTitle}>Slate</h1>
-        <Skeleton variant="slate" label="Loading the saved slate." />
+        <Skeleton label="Loading the saved slate." />
       </section>
     );
   }
@@ -96,7 +96,7 @@ function RunPage() {
     return (
       <section>
         <h1 className={shell.pageTitle}>Slate</h1>
-        <Skeleton variant="slate" label="Loading the saved slate." />
+        <Skeleton label="Loading the saved slate." />
       </section>
     );
   }

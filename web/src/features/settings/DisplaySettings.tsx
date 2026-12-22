@@ -209,7 +209,7 @@ export function SettingsPage() {
         <section className={styles.group} data-pane="">
           <h2>Diagnostics</h2>
           {boot.isPending && !caps ? (
-            <Skeleton variant="form" label="Loading diagnostics." />
+            <Skeleton label="Loading diagnostics." />
           ) : !caps ? (
             <StateView
               kind="error"

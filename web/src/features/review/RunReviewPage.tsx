@@ -303,7 +303,7 @@ export function RunReviewPage() {
             All reviews
           </Link>
         </p>
-        <Skeleton variant="list" label="Loading the run review." />
+        <Skeleton label="Loading the run review." />
       </section>
     );
   }
@@ -654,7 +654,7 @@ export function RunReviewPage() {
         </div>
         <div className={styles.sideColumn}>
           <ViewTransition default="field-fade">
-            <Suspense fallback={<Skeleton variant="form" label="Loading the postmortem panel." />}>
+            <Suspense fallback={<Skeleton label="Loading the postmortem panel." />}>
               <PostmortemPanel
                 layerA={data.layerA}
                 critiques={data.critiques}

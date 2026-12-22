@@ -73,7 +73,7 @@ function RunLoading({
         startedAt={startedAt}
         leagues={leagues}
       />
-      <Skeleton variant="slate" label="Waiting for the first saved board." />
+      <Skeleton label="Waiting for the first saved board." />
     </section>
   );
 }
@@ -333,7 +333,7 @@ export function SlateRoute({
     return withIndex(
       <section>
         <h1 className={shell.pageTitle}>Slate</h1>
-        <Skeleton variant="slate" label="Loading the saved slate." />
+        <Skeleton label="Loading the saved slate." />
       </section>,
     );
   }

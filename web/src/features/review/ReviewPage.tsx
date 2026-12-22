@@ -233,7 +233,7 @@ export function ReviewPage() {
             </Button>
           </div>
           {actionNote ? <p role="status">{actionNote}</p> : null}
-          {runs.isPending ? <Skeleton variant="list" label="Loading review runs." /> : null}
+          {runs.isPending ? <Skeleton label="Loading review runs." /> : null}
           {runs.isError ? (
             <StateView
               kind="error"
@@ -383,7 +383,7 @@ export function ReviewPage() {
           </div>
           {exportNote ? <p role="status">{exportNote}</p> : null}
           {actionNote ? <p role="status">{actionNote}</p> : null}
-          {lessons.isPending ? <Skeleton variant="list" label="Loading lessons." /> : null}
+          {lessons.isPending ? <Skeleton label="Loading lessons." /> : null}
           {lessons.isError ? (
             <StateView
               kind="error"

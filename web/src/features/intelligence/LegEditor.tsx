@@ -114,7 +114,7 @@ export function LegCard({
             className={styles.editSummary}
             data-glass=""
             aria-expanded={editing}
-            aria-controls={`leg-editor-${leg.legId}`}
+            aria-controls={editing ? `leg-editor-${leg.legId}` : undefined}
             onClick={() => setEditing((open) => !open)}
           >
             Edit leg

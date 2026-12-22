@@ -6,6 +6,23 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-21T19:55:50-06:00
+
+Edit leg points at its editor only while that editor is open, so a closed
+leg no longer names an id that is not in the page. User analytics tests
+now cover a demoted admin (403 on the same cookie), a disabled admin (401,
+session dropped), and a legacy allowlist session with no account row (200).
+The Runs masonry hook counts a newly attached grid only, so a ref identity
+change does not measure the same node twice. Axe waits for finite enter
+fades to finish instead of skipping them to the end. The unused Skeleton
+`variant` prop is gone. Risk-50 output is unchanged (no engine change).
+
+`npm run check`: typecheck, 461 unit tests (18.6s), 53 API tests (10.3s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 43 files,
+353 tests (6.8s). `npm run build:web` passed. Gzip: main 145,579,
+analytics 9,676, review 11,823, compare 4,638. Playwright: 22 e2e tests
+(1.2m) plus the Darwin visual freeze (2, 28.0s). No paid call was made.
+
 ## 2026-12-21T19:27:34-06:00
 
 Runs cards pack again after the loading field leaves. The masonry hook

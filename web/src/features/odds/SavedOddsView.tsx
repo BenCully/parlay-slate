@@ -102,7 +102,7 @@ export function OddsPage() {
         Replay fills the New run form with this day&apos;s saved prices. Nothing is fetched or called until you start a
         run.
       </p>
-      {query.isPending ? <Skeleton variant="list" label="Loading saved odds. This does not call a book." /> : null}
+      {query.isPending ? <Skeleton label="Loading saved odds. This does not call a book." /> : null}
       {query.isError || (!query.isPending && !query.data) ? (
         <StateView
           kind="error"

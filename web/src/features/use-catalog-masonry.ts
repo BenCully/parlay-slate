@@ -45,9 +45,16 @@ export function useCatalogMasonry(itemCount: number) {
   // changes the count. Watching only itemCount then leaves every card on one
   // 2px row, and the next card paints on top of the one above it.
   const [mounted, setMounted] = useState(0);
+  // Count a new grid node only. React calls this with null and then the
+  // same node again when the callback identity changes; counting that
+  // would re-run the layout effect. The empty dependency list keeps the
+  // identity stable on an ordinary render.
+  const attached = useRef<HTMLDivElement | null>(null);
   const setRef = useCallback((node: HTMLDivElement | null) => {
     ref.current = node;
-    if (node) setMounted((count) => count + 1);
+    if (!node || node === attached.current) return;
+    attached.current = node;
+    setMounted((count) => count + 1);
   }, []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: itemCount and mount re-attach the observer when the catalog or its children are replaced
   useLayoutEffect(() => {

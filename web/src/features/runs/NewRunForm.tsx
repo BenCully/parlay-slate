@@ -251,7 +251,7 @@ export function NewRunPage() {
           shown before you submit.
         </p>
         {boot.isPending ? (
-          <Skeleton variant="form" label="Loading the run form." />
+          <Skeleton label="Loading the run form." />
         ) : (
           <StateView
             kind="error"

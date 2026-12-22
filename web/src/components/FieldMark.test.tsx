@@ -25,7 +25,7 @@ describe('FieldMark', () => {
   });
 
   it('lets Skeleton keep the existing screen-reader sentences', () => {
-    render(<Skeleton variant="form" label="Loading diagnostics." />);
+    render(<Skeleton label="Loading diagnostics." />);
     expect(screen.getByText('Loading diagnostics.')).toBeTruthy();
   });
 

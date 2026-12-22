@@ -1319,7 +1319,77 @@ test('user analytics stays admin-only when the account store is configured', asy
     const promoted = await call(ctx, 'GET', '/api/v1/user-analytics', { cookie: member });
     assert.equal(promoted.status, 200, promoted.text);
     assert.equal(promoted.json.totals.accounts, 4);
+
+    // The same cookie loses access as soon as the store role changes.
+    ctx.users.setRole(memberRow.userId, 'user');
+    const demoted = await call(ctx, 'GET', '/api/v1/user-analytics', { cookie: member });
+    assert.equal(demoted.status, 403, demoted.text);
+    assert.equal(demoted.json.code, 'FORBIDDEN');
+    assert.equal(demoted.json.users, undefined);
+
+    // A disabled admin is dropped by the session hook before the route runs.
+    const adminRow = ctx.users.getByEmail('ben@example.com');
+    assert.ok(adminRow);
+    ctx.users.setStatus(adminRow.userId, 'disabled');
+    const disabled = await call(ctx, 'GET', '/api/v1/user-analytics', { cookie: admin });
+    assert.equal(disabled.status, 401, disabled.text);
+    assert.equal(disabled.json.code, 'UNAUTHORIZED');
+    assert.equal(disabled.json.users, undefined);
   } finally {
+    await ctx.close();
+  }
+});
+
+test('a legacy allowlist session with no user row can read user analytics', async () => {
+  const ctx = await build('open');
+  const original = globalThis.fetch;
+  let pendingNonce = '';
+  let currentEmail = 'outsider@example.com';
+  globalThis.fetch = async (input) => {
+    if (String(input) === 'https://auth.example.test/oauth2/token') {
+      // No `sub`: verifiers that predate it issue an email-only session.
+      const idToken = makeIdToken(currentEmail, true, { nonce: pendingNonce, sub: undefined });
+      return new Response(
+        JSON.stringify({
+          id_token: idToken,
+          access_token: `access:${currentEmail}`,
+          refresh_token: `refresh:${currentEmail}`,
+          expires_in: 3600,
+        }),
+        { status: 200 },
+      );
+    }
+    return original(input);
+  };
+  try {
+    async function callbackFlow() {
+      const login = await call(ctx, 'GET', '/auth/login');
+      assert.equal(login.status, 302);
+      const pairs = login.cookies;
+      const pair = (name: string) => (pairs.find((item) => item.startsWith(`${name}=`)) ?? '').split(';')[0] ?? '';
+      pendingNonce = pair('ps_oauth_nonce').slice('ps_oauth_nonce='.length);
+      const state = pair('ps_oauth_state').slice('ps_oauth_state='.length);
+      return call(ctx, 'GET', `/auth/callback?code=abc&state=${state}`, {
+        cookie: [pair('ps_oauth_state'), pair('ps_oauth_verifier'), pair('ps_oauth_nonce')].join('; '),
+      });
+    }
+
+    const outsider = await callbackFlow();
+    assert.equal(outsider.status, 401, outsider.text);
+    assert.equal(ctx.users.getByEmail('outsider@example.com'), null);
+
+    currentEmail = 'ben@example.com';
+    const legacy = await callbackFlow();
+    assert.equal(legacy.status, 302, legacy.text);
+    assert.equal(ctx.users.getByEmail('ben@example.com'), null);
+    const cookie = sessionPair(legacy);
+    assert.ok(cookie.startsWith(`${COOKIE}=`));
+    const allowed = await call(ctx, 'GET', '/api/v1/user-analytics', { cookie });
+    assert.equal(allowed.status, 200, allowed.text);
+    assert.equal(allowed.json.accountsConfigured, true);
+    assert.equal(allowed.json.totals.accounts, 0);
+  } finally {
+    globalThis.fetch = original;
     await ctx.close();
   }
 });

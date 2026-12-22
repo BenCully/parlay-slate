@@ -186,7 +186,7 @@ export function AccountPage() {
       <section className={styles.accountPage}>
         <h1 className={shell.pageTitle}>Account</h1>
         {me.isPending ? (
-          <Skeleton variant="form" label="Loading your account." />
+          <Skeleton label="Loading your account." />
         ) : (
           <ErrorNote message={errorMessage(me.error, 'Could not load your account.')} />
         )}
