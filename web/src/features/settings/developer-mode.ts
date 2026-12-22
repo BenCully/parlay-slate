@@ -17,7 +17,7 @@ function emit() {
   for (const listener of listeners) listener();
 }
 
-export function developerModeEnabled(): boolean {
+function developerModeEnabled(): boolean {
   return enabled;
 }
 
