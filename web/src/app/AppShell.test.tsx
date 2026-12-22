@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CapabilitiesDto } from '../../../shared/contracts.js';
+import { setDeveloperMode } from '../features/settings/developer-mode';
 import { MotionProvider } from '../motion/preferences';
 import { AppShell, isBootGated, pageTitle } from './AppShell';
 
@@ -65,6 +66,7 @@ function renderShell(path = '/') {
 afterEach(() => {
   cleanup();
   api.bootstrap.mockReset();
+  setDeveloperMode(false);
 });
 
 describe('Page title', () => {
@@ -78,6 +80,7 @@ describe('Page title', () => {
     expect(pageTitle('/compare')).toBe('Compare');
     expect(pageTitle('/saved-odds')).toBe('Saved odds');
     expect(pageTitle('/settings')).toBe('Settings');
+    expect(pageTitle('/settings/ui-lab')).toBe('UI lab');
     expect(pageTitle('/analytics')).toBe('Analytics');
     expect(pageTitle('/user-analytics')).toBe('User analytics');
     expect(pageTitle('/analytics/hockey')).toBe('Analytics · Hockey');
@@ -152,12 +155,13 @@ describe('Disconnected banner suppression', () => {
 });
 
 describe('Navigation groups', () => {
-  it('keeps Slate, Results, and Settings in visual order', async () => {
+  it('keeps Slate, Results, and Utilities in visual order', async () => {
     api.bootstrap.mockResolvedValue({ ...caps, actions: ['review', 'analytics'] });
     renderShell();
     expect(await screen.findByText('Hit ratio by sport')).toBeTruthy();
     expect(screen.getByText('Slate', { selector: 'p' })).toBeTruthy();
     expect(screen.getByText('Results')).toBeTruthy();
+    expect(screen.getByText('Utilities')).toBeTruthy();
     expect(screen.getByText('Grade runs & lessons')).toBeTruthy();
     const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
     expect(hrefs).toEqual([
@@ -172,6 +176,19 @@ describe('Navigation groups', () => {
       '/review',
       '/settings',
     ]);
+  });
+
+  it('shows UI lab only while developer mode is on', async () => {
+    api.bootstrap.mockResolvedValue(caps);
+    setDeveloperMode(false);
+    const view = renderShell();
+    await screen.findByRole('link', { name: 'Settings' });
+    expect(screen.queryByRole('link', { name: 'UI lab' })).toBeNull();
+    setDeveloperMode(true);
+    expect(await screen.findByRole('link', { name: 'UI lab' })).toBeTruthy();
+    setDeveloperMode(false);
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'UI lab' })).toBeNull());
+    view.unmount();
   });
 
   it('says the review database is off when those actions are missing', async () => {

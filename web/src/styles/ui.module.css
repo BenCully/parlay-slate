@@ -130,7 +130,7 @@
 
 .navFooter { display: contents; }
 
-.settingsLink { margin-top: auto; }
+.utilitiesGroup { margin-top: auto; }
 
 .primaryMenu { display: contents; }
 
@@ -781,7 +781,7 @@
     align-items: center;
     gap: var(--space-2);
   }
-  .menuOpen .settingsLink { width: auto; margin-top: 0; }
+  .menuOpen .utilitiesGroup { margin-top: 0; }
   .menuOpen .account {
     margin-left: 0;
     justify-content: space-between;

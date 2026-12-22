@@ -73,6 +73,7 @@ const CLIENT_EXACT = new Set([
   '/compare',
   '/saved-odds',
   '/settings',
+  // /settings/ui-lab is a Vite-only scratch pad. It stays off this list so the built server 404s it.
   '/parlay-intelligence',
   '/review',
   '/analytics',
