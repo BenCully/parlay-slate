@@ -1,5 +1,7 @@
+import { cleanup, render, screen } from '@testing-library/react';
+import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { frameCoalescer, masonrySpan } from './use-catalog-masonry';
+import { frameCoalescer, masonrySpan, useCatalogMasonry } from './use-catalog-masonry';
 
 describe('masonrySpan', () => {
   it('rounds a card up to the next row, counting the gap', () => {
@@ -44,6 +46,51 @@ describe('frameCoalescer (M2)', () => {
     schedule();
     cancel();
     expect(caf).toHaveBeenCalledWith(1);
+  });
+
+  it('places the cards when the grid mounts after the count is already known', () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+      display: 'grid',
+      gridAutoRows: '2px',
+      rowGap: '10px',
+    } as CSSStyleDeclaration);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      height: 164,
+      width: 0,
+      top: 0,
+      left: 0,
+      bottom: 0,
+      right: 0,
+      x: 0,
+      y: 0,
+      toJSON() {
+        return {};
+      },
+    });
+
+    function Host({ show }: { show: boolean }) {
+      const ref = useCatalogMasonry(2);
+      if (!show) return createElement('p', null, 'waiting');
+      return createElement(
+        'div',
+        { ref },
+        createElement('article', { 'data-testid': 'card' }, 'One'),
+        createElement('article', null, 'Two'),
+      );
+    }
+
+    const view = render(createElement(Host, { show: false }));
+    view.rerender(createElement(Host, { show: true }));
+    expect(screen.getByTestId('card').style.gridRowEnd).toBe('span 15');
+    cleanup();
+    vi.restoreAllMocks();
   });
 
   it('places synchronously when requestAnimationFrame is missing', () => {

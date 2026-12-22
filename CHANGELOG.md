@@ -6,6 +6,18 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-21T19:27:34-06:00
+
+Runs cards pack again after the loading field leaves. The masonry hook
+was measuring on the item count, and FieldSwap mounts the grid one render
+later, so each card stayed on a single 2px row and the next card painted
+on top of it. The hook now measures when the grid mounts. Dock buttons
+stay 44px. Risk-50 output is unchanged (no engine change).
+
+`npm run check`: typecheck, 461 unit tests (20.9s), 52 API tests (10.5s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 43 files,
+353 tests (8.1s). No paid call was made.
+
 ## 2026-12-21T19:11:54-06:00
 
 User analytics buckets Runs by day in the display time zone, so a late
