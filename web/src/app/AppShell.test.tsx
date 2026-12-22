@@ -79,6 +79,7 @@ describe('Page title', () => {
     expect(pageTitle('/saved-odds')).toBe('Saved odds');
     expect(pageTitle('/settings')).toBe('Settings');
     expect(pageTitle('/analytics')).toBe('Analytics');
+    expect(pageTitle('/user-analytics')).toBe('User analytics');
     expect(pageTitle('/analytics/hockey')).toBe('Analytics · Hockey');
     expect(pageTitle('/review')).toBe('Review');
     expect(pageTitle('/review/runs/run_abcdef0123456789abcdef0123456789')).toBe('Review · run 456789');
@@ -167,6 +168,7 @@ describe('Navigation groups', () => {
       '/compare',
       '/saved-odds',
       '/analytics',
+      '/user-analytics',
       '/review',
       '/settings',
     ]);
@@ -176,8 +178,46 @@ describe('Navigation groups', () => {
     api.bootstrap.mockResolvedValue(caps);
     renderShell();
     expect(await screen.findByText('Review database is off')).toBeTruthy();
-    expect(screen.queryByRole('link', { name: /Analytics/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Analytics\./ })).toBeNull();
+    expect(screen.getByRole('link', { name: /User analytics/ })).toBeTruthy();
     expect(screen.queryByRole('link', { name: /Review/ })).toBeNull();
+  });
+
+  it('hides User analytics from a member-role account', async () => {
+    api.bootstrap.mockResolvedValue({
+      ...caps,
+      actions: ['review', 'analytics'],
+      user: {
+        userId: 'user-1',
+        email: 'ada@example.com',
+        displayName: 'Ada',
+        role: 'user',
+        status: 'active',
+        mfaEnabled: false,
+        avatarRevision: null,
+      },
+    });
+    renderShell();
+    expect(await screen.findByRole('link', { name: /^Analytics\./ })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /User analytics/ })).toBeNull();
+  });
+
+  it('keeps User analytics for an admin account', async () => {
+    api.bootstrap.mockResolvedValue({
+      ...caps,
+      actions: ['review', 'analytics'],
+      user: {
+        userId: 'user-1',
+        email: 'ben@example.com',
+        displayName: 'Ben',
+        role: 'admin',
+        status: 'active',
+        mfaEnabled: false,
+        avatarRevision: null,
+      },
+    });
+    renderShell();
+    expect(await screen.findByRole('link', { name: /User analytics/ })).toBeTruthy();
   });
 });
 

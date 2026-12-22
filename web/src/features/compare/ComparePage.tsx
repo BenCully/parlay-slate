@@ -5,7 +5,7 @@ import type { CompareDto } from '../../../../shared/contracts.js';
 import { compare, runs } from '../../app/api';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
-import { Skeleton } from '../../components/Skeleton';
+import { FieldOverlay, FieldSwap, fieldResultsClass } from '../../components/FieldMark';
 import { StateView } from '../../components/StateView';
 import { fadeRise } from '../../motion/animate';
 import { useMotion } from '../../motion/preferences';
@@ -355,7 +355,6 @@ export function ComparePage() {
         Comparing saved runs is free. Agreement is shown only when the selection, line, and stored evidence identity
         match.
       </p>
-      {list.isPending ? <Skeleton variant="form" label="Loading history." /> : null}
       {list.isError ? (
         <StateView kind="error" heading="p" title="Saved runs could not be read." onRetry={() => void list.refetch()} />
       ) : null}
@@ -418,159 +417,168 @@ export function ComparePage() {
           </select>
         </label>
       </form>
-      {query.isPending && left && right && left !== right ? (
-        <Skeleton variant="compare" label="Loading the comparison." />
-      ) : null}
-      {query.isError ? (
-        <StateView
-          kind="error"
-          heading="p"
-          title="The comparison could not be read."
-          onRetry={() => void query.refetch()}
-        />
-      ) : null}
-      {query.data ? (
-        <div
-          ref={regionRef}
-          className={`${shell.scrollBody} ${styles.region} ${query.isFetching ? styles.dim : ''}`}
-          aria-busy={query.isFetching}
+      <div className={fieldResultsClass}>
+        {query.isError ? (
+          <StateView
+            kind="error"
+            heading="p"
+            title="The comparison could not be read."
+            onRetry={() => void query.refetch()}
+          />
+        ) : null}
+        <FieldSwap
+          pending={Boolean(
+            (list.isPending && !query.data) || (query.isPending && left && right && left !== right && !query.data),
+          )}
+          label={query.isPending && left && right && left !== right ? 'Loading the comparison.' : 'Loading history.'}
         >
-          {query.data.agreement.comparable === 0 ? (
-            <section aria-label="Runs are not directly comparable" className={styles.notComparable}>
-              <h2>These runs aren&apos;t directly comparable</h2>
-              {query.data.inputMismatch.length ? (
-                <ul>
+          {query.data ? (
+            <div
+              ref={regionRef}
+              className={`${shell.scrollBody} ${styles.region} ${query.isFetching ? styles.dim : ''}`}
+              aria-busy={query.isFetching}
+            >
+              <FieldOverlay show={query.isFetching && !query.isPending} label="Loading the comparison." />
+              {query.data.agreement.comparable === 0 ? (
+                <section aria-label="Runs are not directly comparable" className={styles.notComparable}>
+                  <h2>These runs aren&apos;t directly comparable</h2>
+                  {query.data.inputMismatch.length ? (
+                    <ul>
+                      {query.data.inputMismatch.map((line) => (
+                        <li key={line}>{line}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  <p>No rows were comparable, so no agreement rate is shown.</p>
+                </section>
+              ) : (
+                <>
                   {query.data.inputMismatch.map((line) => (
-                    <li key={line}>{line}</li>
+                    <p key={line}>{line}</p>
                   ))}
+                  <p className={styles.agreement}>{agreementText(query.data.agreement)}</p>
+                </>
+              )}
+              {rows.length > 0 && query.data.agreement.comparable > 0 ? (
+                <>
+                  <div className={styles.segmentBar}>
+                    {partition
+                      .filter((segment) => segment.count > 0)
+                      .map((segment) => (
+                        <div
+                          key={segment.id}
+                          className={`${styles.segment} ${segment.className}`}
+                          style={{ width: `${totalRows ? (segment.count / totalRows) * 100 : 0}%` }}
+                          title={`${segment.label}: ${segment.count}`}
+                        />
+                      ))}
+                  </div>
+                  <ul className={styles.legend} aria-label="Agreement breakdown">
+                    {partition
+                      .filter((segment) => segment.count > 0)
+                      .map((segment) => (
+                        <li key={segment.id}>
+                          <span className={`${styles.swatch} ${segment.className}`} aria-hidden="true" />
+                          <span>{segment.label}</span>
+                          <span>{segment.count}</span>
+                        </li>
+                      ))}
+                  </ul>
+                  {sportRollup.filter((entry) => entry.comparable > 0).length > 1 ? (
+                    <table className={styles.sportTable}>
+                      <thead>
+                        <tr>
+                          <th scope="col">Sport</th>
+                          <th scope="col">Comparable</th>
+                          <th scope="col">Agreed</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {sportRollup
+                          .filter((entry) => entry.comparable > 0)
+                          .map((entry) => (
+                            <tr key={entry.sport}>
+                              <td>{entry.sport}</td>
+                              <td>{entry.comparable}</td>
+                              <td>{entry.agreed}</td>
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+                  ) : null}
+                </>
+              ) : null}
+              {rows.length > 0 && query.data.agreement.comparable > 0 ? (
+                <ul className={styles.chips} aria-label="Compare row states">
+                  {chips
+                    .filter((chip) => chip.id === 'all' || chip.count > 0)
+                    .map((chip) => {
+                      const pressed = stateFilter === chip.id;
+                      return (
+                        <li key={chip.id} className={styles.chip} data-glass="still">
+                          <button
+                            type="button"
+                            className={styles.chipButton}
+                            aria-pressed={pressed}
+                            onClick={() => {
+                              setStateFilter(pressed ? 'all' : chip.id);
+                              setShown(PAGE);
+                            }}
+                          >
+                            <Badge>{chip.label}</Badge> <span>{chip.count}</span>
+                          </button>
+                        </li>
+                      );
+                    })}
                 </ul>
               ) : null}
-              <p>No rows were comparable, so no agreement rate is shown.</p>
-            </section>
-          ) : (
-            <>
-              {query.data.inputMismatch.map((line) => (
-                <p key={line}>{line}</p>
-              ))}
-              <p className={styles.agreement}>{agreementText(query.data.agreement)}</p>
-            </>
-          )}
-          {rows.length > 0 && query.data.agreement.comparable > 0 ? (
-            <>
-              <div className={styles.segmentBar}>
-                {partition
-                  .filter((segment) => segment.count > 0)
-                  .map((segment) => (
-                    <div
-                      key={segment.id}
-                      className={`${styles.segment} ${segment.className}`}
-                      style={{ width: `${totalRows ? (segment.count / totalRows) * 100 : 0}%` }}
-                      title={`${segment.label}: ${segment.count}`}
-                    />
-                  ))}
-              </div>
-              <ul className={styles.legend} aria-label="Agreement breakdown">
-                {partition
-                  .filter((segment) => segment.count > 0)
-                  .map((segment) => (
-                    <li key={segment.id}>
-                      <span className={`${styles.swatch} ${segment.className}`} aria-hidden="true" />
-                      <span>{segment.label}</span>
-                      <span>{segment.count}</span>
-                    </li>
-                  ))}
-              </ul>
-              {sportRollup.filter((entry) => entry.comparable > 0).length > 1 ? (
-                <table className={styles.sportTable}>
-                  <thead>
-                    <tr>
-                      <th scope="col">Sport</th>
-                      <th scope="col">Comparable</th>
-                      <th scope="col">Agreed</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {sportRollup
-                      .filter((entry) => entry.comparable > 0)
-                      .map((entry) => (
-                        <tr key={entry.sport}>
-                          <td>{entry.sport}</td>
-                          <td>{entry.comparable}</td>
-                          <td>{entry.agreed}</td>
-                        </tr>
-                      ))}
-                  </tbody>
-                </table>
+              {showConfidenceCaption ? (
+                <p className={styles.confidenceCaption}>
+                  Confidence is confidence in the verdict, not a win probability.
+                </p>
               ) : null}
-            </>
+              <div className={styles.list}>
+                {visible.map((group) => (
+                  <section
+                    key={`${group.sport}\u0000${group.league}`}
+                    className={styles.group}
+                    aria-label={`${group.sport} · ${group.league}`}
+                  >
+                    <h2 className={styles.groupHead}>
+                      {group.sport} · {group.league}
+                    </h2>
+                    {group.rows.map((row) => {
+                      const diff = diffSideTokens(row.left, row.right);
+                      return (
+                        <article key={row.key} className={styles.card} data-glass="">
+                          <Badge>{stateLabel(row)}</Badge>
+                          <p className={styles.note}>{row.note}</p>
+                          <div className={styles.pair}>
+                            <CompareSide title="Left" side={row.left} diff={diff} />
+                            <CompareSide title="Right" side={row.right} diff={diff} />
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </section>
+                ))}
+              </div>
+              <div className={styles.moreRow}>
+                <p className={shell.help}>
+                  {stateFilter !== 'all'
+                    ? `Showing ${visibleRows} of ${filteredTotal} (filtered from ${totalRows} total).`
+                    : `Showing ${visibleRows} of ${totalRows}.`}
+                </p>
+                {visibleRows < filteredTotal ? (
+                  <Button variant="ghost" onClick={() => setShown((value) => value + PAGE)}>
+                    Show more
+                  </Button>
+                ) : null}
+              </div>
+            </div>
           ) : null}
-          {rows.length > 0 && query.data.agreement.comparable > 0 ? (
-            <ul className={styles.chips} aria-label="Compare row states">
-              {chips
-                .filter((chip) => chip.id === 'all' || chip.count > 0)
-                .map((chip) => {
-                  const pressed = stateFilter === chip.id;
-                  return (
-                    <li key={chip.id} className={styles.chip} data-glass="still">
-                      <button
-                        type="button"
-                        className={styles.chipButton}
-                        aria-pressed={pressed}
-                        onClick={() => {
-                          setStateFilter(pressed ? 'all' : chip.id);
-                          setShown(PAGE);
-                        }}
-                      >
-                        <Badge>{chip.label}</Badge> <span>{chip.count}</span>
-                      </button>
-                    </li>
-                  );
-                })}
-            </ul>
-          ) : null}
-          {showConfidenceCaption ? (
-            <p className={styles.confidenceCaption}>Confidence is confidence in the verdict, not a win probability.</p>
-          ) : null}
-          <div className={styles.list}>
-            {visible.map((group) => (
-              <section
-                key={`${group.sport}\u0000${group.league}`}
-                className={styles.group}
-                aria-label={`${group.sport} · ${group.league}`}
-              >
-                <h2 className={styles.groupHead}>
-                  {group.sport} · {group.league}
-                </h2>
-                {group.rows.map((row) => {
-                  const diff = diffSideTokens(row.left, row.right);
-                  return (
-                    <article key={row.key} className={styles.card} data-glass="">
-                      <Badge>{stateLabel(row)}</Badge>
-                      <p className={styles.note}>{row.note}</p>
-                      <div className={styles.pair}>
-                        <CompareSide title="Left" side={row.left} diff={diff} />
-                        <CompareSide title="Right" side={row.right} diff={diff} />
-                      </div>
-                    </article>
-                  );
-                })}
-              </section>
-            ))}
-          </div>
-          <div className={styles.moreRow}>
-            <p className={shell.help}>
-              {stateFilter !== 'all'
-                ? `Showing ${visibleRows} of ${filteredTotal} (filtered from ${totalRows} total).`
-                : `Showing ${visibleRows} of ${totalRows}.`}
-            </p>
-            {visibleRows < filteredTotal ? (
-              <Button variant="ghost" onClick={() => setShown((value) => value + PAGE)}>
-                Show more
-              </Button>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
+        </FieldSwap>
+      </div>
     </section>
   );
 }

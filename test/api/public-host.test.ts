@@ -52,6 +52,7 @@ test('the public host is accepted and Cognito blocks anonymous API calls', async
     assert.equal(await status(port, '/api/v1/health', 'parlay.bencully.com'), 200);
     assert.equal(await status(port, '/api/v1/review/runs', 'parlay.bencully.com'), 401);
     assert.equal(await status(port, '/api/v1/analytics/overview', 'parlay.bencully.com'), 401);
+    assert.equal(await status(port, '/api/v1/user-analytics', 'parlay.bencully.com'), 401);
     // W18: unauthenticated streams and mutations are denied on the public host too.
     assert.equal(
       await status(port, '/api/v1/runs/run_0123456789abcdef0123456789abcdef/events', 'parlay.bencully.com'),

@@ -94,21 +94,7 @@ export function OddsPage() {
     staleTime: 60_000,
     refetchOnWindowFocus: false,
   });
-  if (query.isPending) return <Skeleton variant="list" label="Loading saved odds. This does not call a book." />;
-  if (query.isError || !query.data)
-    return (
-      <StateView
-        kind="error"
-        heading="p"
-        title="Saved odds could not be read. This does not call a book."
-        action={
-          <Button variant="ghost" onClick={() => void query.refetch()}>
-            Try again
-          </Button>
-        }
-      />
-    );
-  const groups = groupBySource(query.data.days);
+  const groups = query.data ? groupBySource(query.data.days) : [];
   return (
     <section className={`${shell.scrollPage} ${shell.cardPage}`}>
       <h1 className={shell.pageTitle}>Saved odds</h1>
@@ -116,28 +102,45 @@ export function OddsPage() {
         Replay fills the New run form with this day&apos;s saved prices. Nothing is fetched or called until you start a
         run.
       </p>
-      {groups.length > 1 ? (
-        <nav className={styles.jumpChips} aria-label="Saved odds sources">
-          {groups.map((group) => (
-            <span key={group.source} className={styles.key}>
-              <a href={`#saved-odds-${group.source}`}>{group.sourceLabel}</a>
-            </span>
-          ))}
-        </nav>
+      {query.isPending ? <Skeleton label="Loading saved odds. This does not call a book." /> : null}
+      {query.isError || (!query.isPending && !query.data) ? (
+        <StateView
+          kind="error"
+          heading="p"
+          title="Saved odds could not be read. This does not call a book."
+          action={
+            <Button variant="ghost" onClick={() => void query.refetch()}>
+              Try again
+            </Button>
+          }
+        />
       ) : null}
-      {query.data.days[0]?.f1Note ? <p className={shell.help}>{query.data.days[0].f1Note}</p> : null}
-      <div className={shell.cardFrame}>
-        {groups.map((group) => (
-          <SourceSection key={group.source} group={group} />
-        ))}
-        {!query.data.days.length ? (
-          <StateView
-            kind="empty"
-            heading="p"
-            title="No saved odds yet. A slate run stores prices in the local cache."
-          />
-        ) : null}
-      </div>
+      {query.data ? (
+        <>
+          {groups.length > 1 ? (
+            <nav className={styles.jumpChips} aria-label="Saved odds sources">
+              {groups.map((group) => (
+                <span key={group.source} className={styles.key}>
+                  <a href={`#saved-odds-${group.source}`}>{group.sourceLabel}</a>
+                </span>
+              ))}
+            </nav>
+          ) : null}
+          {query.data.days[0]?.f1Note ? <p className={shell.help}>{query.data.days[0].f1Note}</p> : null}
+          <div className={shell.cardFrame}>
+            {groups.map((group) => (
+              <SourceSection key={group.source} group={group} />
+            ))}
+            {!query.data.days.length ? (
+              <StateView
+                kind="empty"
+                heading="p"
+                title="No saved odds yet. A slate run stores prices in the local cache."
+              />
+            ) : null}
+          </div>
+        </>
+      ) : null}
     </section>
   );
 }

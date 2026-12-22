@@ -480,6 +480,13 @@
 
 .catalog > .compactCard > .runActions { padding-top: var(--space-1); }
 
+/* Run cards own their padding so the action bar can sit on the bottom edge. */
+.catalog > .runCard {
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
 .pageTitle {
   width: fit-content;
   max-width: calc(100% / 1.1);

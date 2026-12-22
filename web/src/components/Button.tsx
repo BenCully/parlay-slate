@@ -8,12 +8,14 @@ export function Button({
   variant = 'primary',
   className,
   type = 'button',
+  glass,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; glass?: boolean }) {
+  const glassy = glass ?? variant === 'ghost';
   return (
     <button
       type={type}
-      data-glass={variant === 'ghost' ? '' : undefined}
+      data-glass={glassy ? '' : undefined}
       className={`${styles.button} ${styles[variant]} ${className ?? ''}`}
       {...props}
     />
@@ -23,17 +25,22 @@ export function Button({
 export function ButtonLink({
   to,
   variant = 'primary',
+  className,
+  glass,
   children,
 }: {
   to: string;
   variant?: Variant;
+  className?: string;
+  glass?: boolean;
   children: ReactNode;
 }) {
+  const glassy = glass ?? variant === 'ghost';
   return (
     <NavLink
       to={to}
-      data-glass={variant === 'ghost' ? '' : undefined}
-      className={`${styles.button} ${styles[variant]}`}
+      data-glass={glassy ? '' : undefined}
+      className={`${styles.button} ${styles[variant]} ${className ?? ''}`}
     >
       {children}
     </NavLink>
