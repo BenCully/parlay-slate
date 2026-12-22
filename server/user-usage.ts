@@ -55,7 +55,13 @@ function runAt(run: UsageRun): string | null {
 
 function inWindow(at: string | null, since: string | null): boolean {
   if (!since) return true;
-  return at != null && at >= since;
+  if (at == null) return false;
+  // Compare parsed instants, not strings: a saved timestamp carrying an offset
+  // (for example -06:00) sorts wrongly against a UTC Z string lexicographically.
+  const atMs = Date.parse(at);
+  const sinceMs = Date.parse(since);
+  if (Number.isNaN(atMs) || Number.isNaN(sinceMs)) return at >= since;
+  return atMs >= sinceMs;
 }
 
 function sportsOf(run: UsageRun): string[] {
@@ -152,21 +158,21 @@ function accountOf(bucket: Bucket, accounts: Map<string, UsageAccount>): UserUsa
       .sort((a, b) => b[0].localeCompare(a[0]))
       .slice(0, 21)
       .map(([day, value]) => ({ day, runs: value.runs, inputTokens: value.inputTokens })),
-    recent: recent.slice(0, 8).flatMap((run) => {
-      if (!RUN_ID.test(run.id)) return [];
-      return [
-        {
-          id: run.id,
-          at: runAt(run),
-          status: clip(run.status, 40) ?? 'stored',
-          modelLabel: clip(run.modelLabel, 40),
-          sourceLabel: clip(run.sourceLabel, 120),
-          scopeLabel: clip(run.scopeLabel, 160) ?? 'Saved slate',
-          inputTokens: run.usageKnown ? whole(run.inputTokens) : null,
-          outputTokens: run.usageKnown ? whole(run.outputTokens) : null,
-        },
-      ];
-    }),
+    // Filter on the id shape before slicing, so a malformed id drops out
+    // instead of consuming one of the eight slots.
+    recent: recent
+      .filter((run) => RUN_ID.test(run.id))
+      .slice(0, 8)
+      .map((run) => ({
+        id: run.id,
+        at: runAt(run),
+        status: clip(run.status, 40) ?? 'stored',
+        modelLabel: clip(run.modelLabel, 40),
+        sourceLabel: clip(run.sourceLabel, 120),
+        scopeLabel: clip(run.scopeLabel, 160) ?? 'Saved slate',
+        inputTokens: run.usageKnown ? whole(run.inputTokens) : null,
+        outputTokens: run.usageKnown ? whole(run.outputTokens) : null,
+      })),
   };
 }
 
@@ -224,6 +230,8 @@ export function buildUserUsage(input: {
     accountsConfigured: input.accountsConfigured,
     omittedAccounts: Math.max(0, users.length - 100),
     failedSignIns: Math.max(0, input.failedSignIns),
+    // `accounts` counts the configured account rows, while `users` also carries
+    // unknown `actorUserId`s from saved runs, so the two can differ.
     totals: {
       accounts: input.accounts.length,
       activeAccounts,

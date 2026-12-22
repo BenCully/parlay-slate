@@ -669,7 +669,14 @@ export async function createApp(options: AppOptions = {}) {
     activeRunId: () => jobs.activeJob()?.id ?? null,
   });
   registerAnalyticsRoutes(app, { db: reviewDb, apiError });
-  registerUserUsageRoutes(app, { paths, users, apiError });
+  registerUserUsageRoutes(app, {
+    paths,
+    users,
+    sessions,
+    secure: secureCookie,
+    legacyEmails: accountEmails,
+    apiError,
+  });
 
   const webRoot = options.webRoot === undefined ? null : options.webRoot;
   if (webRoot) {

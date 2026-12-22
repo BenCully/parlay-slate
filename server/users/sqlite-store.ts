@@ -114,6 +114,9 @@ export function createSqliteUserStore(file: string): UserStore {
     )
   `);
   db.exec('CREATE INDEX IF NOT EXISTS idx_users_status_created_at ON users(status, created_at)');
+  // loginFacts scans audit_events by type and window; without this index every
+  // /api/v1/user-analytics request runs two full table scans.
+  db.exec('CREATE INDEX IF NOT EXISTS idx_audit_events_type_at ON audit_events(type, at)');
 
   let closed = false;
 

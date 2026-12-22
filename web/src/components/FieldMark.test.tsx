@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { FIELD_FADE_MS, FieldMark, FieldSwap } from './FieldMark';
+import { FieldMark, FieldSwap } from './FieldMark';
 import { Skeleton } from './Skeleton';
 
 afterEach(() => cleanup());
@@ -22,16 +22,6 @@ describe('FieldMark', () => {
     expect(
       container.querySelector('svg')?.className.baseVal ?? container.querySelector('svg')?.getAttribute('class'),
     ).toContain('compact');
-  });
-
-  it('cross-fades the slot in 180ms on the existing ease, and Pause freezes the dots', () => {
-    expect(FIELD_FADE_MS).toBe(180);
-    document.documentElement.dataset.paused = 'on';
-    const { container } = render(<FieldMark label="Loading history." />);
-    const cloud = container.querySelector('svg g');
-    expect(cloud).toBeTruthy();
-    expect(getComputedStyle(cloud as Element).animationName).toBe('none');
-    delete document.documentElement.dataset.paused;
   });
 
   it('lets Skeleton keep the existing screen-reader sentences', () => {

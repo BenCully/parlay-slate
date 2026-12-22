@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Value } from '@sinclair/typebox/value';
 import { buildUserUsage, type UsageAccount, type UsageRun } from '../../server/user-usage.js';
+import { createSqliteUserStore } from '../../server/users/sqlite-store.js';
 import { createMemoryUserStore } from '../../server/users/store.js';
 import { UserUsageSchema } from '../../shared/user-usage.js';
 
@@ -144,6 +145,54 @@ test('a bounded range drops older runs and keeps the account', () => {
   assert.equal(report.unattributed, null);
 });
 
+test('a saved timestamp with an offset is compared by instant, not by string', () => {
+  const report = buildUserUsage({
+    now: NOW,
+    range: '7',
+    accountsConfigured: true,
+    failedSignIns: 0,
+    accounts: [],
+    runs: [
+      run({
+        id: 'run_dddddddddddddddddddddddddddddddd',
+        actorUserId: 'user-ada',
+        savedAt: '2026-12-13T12:00:00-06:00',
+      }),
+    ],
+  });
+  // 2026-12-13T12:00:00-06:00 is exactly 2026-12-13T18:00:00.000Z, the
+  // start of the 7-day window, so the run is on the boundary and counts.
+  // A lexicographic compare of the raw strings would drop it: '-06:00' sorts
+  // before '.000Z' at the same instant.
+  assert.equal(report.totals.runs, 1);
+  assert.equal(report.totals.attributedRuns, 1);
+});
+
+test('a malformed run id drops out before slicing, so eight recent slots stay filled', () => {
+  // The malformed id is the newest, so it sorts first. Slicing before filtering
+  // would let it consume one of the eight slots and return only seven runs.
+  const report = buildUserUsage({
+    now: NOW,
+    range: 'all',
+    accountsConfigured: true,
+    failedSignIns: 0,
+    accounts: [],
+    runs: [
+      run({ id: 'NOT-A-VALID-RUN-ID', actorUserId: 'user-ada', savedAt: NOW }),
+      ...Array.from({ length: 8 }, (_, i) =>
+        run({
+          id: `run_${String(i).padStart(32, '0')}`,
+          actorUserId: 'user-ada',
+          savedAt: `2026-12-${String(19 - i).padStart(2, '0')}T00:00:00.000Z`,
+        }),
+      ),
+    ],
+  });
+  const ada = report.users.find((user) => user.userId === 'user-ada');
+  assert.equal(ada?.recent.length, 8);
+  assert.ok(ada?.recent.every((entry) => /^run_[a-z0-9_]+$/.test(entry.id)));
+});
+
 test('the memory account store counts sign-ins without listing rejected attempts', () => {
   const users = createMemoryUserStore();
   const ada = users.provision({
@@ -163,4 +212,38 @@ test('the memory account store counts sign-ins without listing rejected attempts
   assert.equal(facts.signIns[0]?.userId, ada.userId);
   assert.equal(facts.signIns[0]?.count, 2);
   assert.equal(users.loginFacts('2999-01-01T00:00:00.000Z').signIns.length, 0);
+});
+
+test('the sqlite account store answers loginFacts unbounded and bounded', () => {
+  const users = createSqliteUserStore(':memory:');
+  try {
+    const ada = users.provision({
+      cognitoSub: 'sub-ada-sqlite',
+      email: 'ada@example.com',
+      displayName: 'Ada',
+      role: 'user',
+      status: 'active',
+      source: 'test',
+    });
+    users.audit({ userId: ada.userId, type: 'login_success' });
+    users.audit({ userId: ada.userId, type: 'login_success' });
+    users.audit({ type: 'login_failure', emailNormalized: 'ada@example.com' });
+    const facts = users.loginFacts(null);
+    assert.equal(facts.failedSignIns, 1);
+    assert.equal(facts.signIns.length, 1);
+    assert.equal(facts.signIns[0]?.userId, ada.userId);
+    assert.equal(facts.signIns[0]?.count, 2);
+    assert.ok(facts.signIns[0]?.lastAt);
+    // A window past every event counts nothing; a window before all of them
+    // counts everything, matching the memory store.
+    const future = users.loginFacts('2999-01-01T00:00:00.000Z');
+    assert.equal(future.failedSignIns, 0);
+    assert.equal(future.signIns.length, 0);
+    const past = users.loginFacts('2000-01-01T00:00:00.000Z');
+    assert.equal(past.failedSignIns, 1);
+    assert.equal(past.signIns.length, 1);
+    assert.equal(past.signIns[0]?.count, 2);
+  } finally {
+    users.close();
+  }
 });

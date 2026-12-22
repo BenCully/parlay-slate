@@ -1257,3 +1257,36 @@ function slateBody(savedAt: string, ranBy: { userId: string; displayName: string
     ],
   };
 }
+
+test('user analytics stays admin-only when the account store is configured', async () => {
+  const ctx = await build('open');
+  try {
+    // A 'user'-role account is rejected and sees no emails or audit totals.
+    const { cookie: member } = await loginOk(ctx, 'member@example.com');
+    const denied = await call(ctx, 'GET', '/api/v1/user-analytics', { cookie: member });
+    assert.equal(denied.status, 403, denied.text);
+    assert.equal(denied.json.code, 'FORBIDDEN');
+    assert.equal(denied.json.message, 'User analytics is only available to administrators.');
+
+    // The legacy allowlist account is an admin and gets the full report.
+    const { cookie: admin } = await loginOk(ctx, 'ben@example.com');
+    const allowed = await call(ctx, 'GET', '/api/v1/user-analytics', { cookie: admin });
+    assert.equal(allowed.status, 200, allowed.text);
+    assert.equal(allowed.json.accountsConfigured, true);
+    assert.equal(allowed.json.totals.accounts, 2);
+    const emails = allowed.json.users.map((user: { email: string | null }) => user.email);
+    assert.ok(emails.includes('member@example.com'));
+    assert.ok(emails.includes('ben@example.com'));
+
+    // The role is resolved from the store on each request: promoting an account
+    // takes effect on the next call, without signing in again.
+    const memberRow = ctx.users.getByEmail('member@example.com');
+    assert.ok(memberRow);
+    ctx.users.setRole(memberRow.userId, 'admin');
+    const promoted = await call(ctx, 'GET', '/api/v1/user-analytics', { cookie: member });
+    assert.equal(promoted.status, 200, promoted.text);
+    assert.equal(promoted.json.totals.accounts, 2);
+  } finally {
+    await ctx.close();
+  }
+});

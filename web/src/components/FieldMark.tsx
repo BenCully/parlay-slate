@@ -1,8 +1,5 @@
-import { type CSSProperties, type ReactNode, ViewTransition } from 'react';
+import { type CSSProperties, type ReactNode, useDeferredValue, ViewTransition } from 'react';
 import styles from './field-mark.module.css';
-
-/** Slot cross-fade. Matches `--dur-hover` (180ms) on `--ease-out`. */
-export const FIELD_FADE_MS = 180;
 
 const COLS = 5;
 const ROWS = 4;
@@ -57,9 +54,14 @@ export function FieldSwap({
   size?: 'default' | 'compact';
   children: ReactNode;
 }) {
+  // A <ViewTransition> only fires on an async update, and a query flag flips
+  // synchronously. Deferring the flag by one render keeps the swap inside a
+  // transition, so the slot always cross-fades on `--dur-hover` (180ms) on
+  // the existing ease, whatever committed the change.
+  const deferredPending = useDeferredValue(pending);
   return (
     <ViewTransition name="auto" default="field-fade">
-      {pending ? <FieldMark label={label} size={size} /> : children}
+      {deferredPending ? <FieldMark label={label} size={size} /> : children}
     </ViewTransition>
   );
 }

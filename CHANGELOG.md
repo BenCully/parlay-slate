@@ -6,6 +6,28 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-21T19:03:40-06:00
+
+User analytics is admin-only when the account store is on. A member
+session gets 403, and the role is read from the store on each request, so
+a promotion takes effect without signing in again. The page header and
+Range stay while the report loads in FieldSwap. Avatars retry after a
+failed photo, the selection bar sits on the first cell, and narrowing
+Range with Not recorded selected falls back to the first account. FieldSwap
+defers the query flag so a TanStack load cross-fades. Pause and reduced
+motion freeze the field in Playwright. Runs dock buttons are 44px. The
+sqlite audit table is indexed on `(type, at)`. Offset timestamps compare
+by instant. A malformed run id drops out before the recent-eight slice.
+Profile edits refresh the usage query. Sport analytics keeps the sport
+tabs and filters while the report loads. Risk-50 output is unchanged
+(no engine change). Darwin Runs freeze shots were re-adopted for the
+taller dock; Linux shots still need the Visual baselines workflow.
+
+`npm run check`: typecheck, 459 unit tests (19.4s), 52 API tests (10.4s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 43 files,
+350 tests (8.7s). Playwright: 22 e2e tests plus the Darwin visual freeze
+(2, 18.0s). No paid call was made.
+
 ## 2026-12-21T00:49:57-06:00
 
 Axe waits until FieldMark is gone and enter fades have finished before it

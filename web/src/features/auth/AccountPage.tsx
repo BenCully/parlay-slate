@@ -56,6 +56,7 @@ export function AccountPage() {
     await queryClient.invalidateQueries({ queryKey: ['bootstrap'] });
     await queryClient.invalidateQueries({ queryKey: ['run-history'] });
     await queryClient.invalidateQueries({ queryKey: ['run'] });
+    await queryClient.invalidateQueries({ queryKey: ['user-usage'] });
   }
 
   async function onProfileSubmit(event: FormEvent<HTMLFormElement>) {

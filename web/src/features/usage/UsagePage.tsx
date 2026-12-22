@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import type { UserUsageAccountDto, UserUsageDto } from '../../../../shared/user-usage.js';
 import { ApiError, userUsage } from '../../app/api';
 import { Badge } from '../../components/Badge';
-import { Skeleton } from '../../components/Skeleton';
+import { FieldSwap } from '../../components/FieldMark';
 import { StateView } from '../../components/StateView';
 import table from '../../components/table.module.css';
 import shell from '../../styles/ui.module.css';
@@ -78,18 +78,23 @@ function tokenLine(account: UserUsageAccountDto) {
 }
 
 function AccountMark({ account, label }: { account: UserUsageAccountDto; label: string }) {
-  const [failed, setFailed] = useState(false);
+  // Track the revision that failed, not a bare boolean: switching to another
+  // account brings a different revision, so the photo is retried instead of
+  // staying hidden behind the previous account's error (matches ActorChip).
+  const [failedRevision, setFailedRevision] = useState<string | null>(null);
   const letter = (label.trim()[0] || '?').toUpperCase();
-  const userId = account.userId;
-  if (account.hasAvatar && userId && account.avatarRevision && !failed) {
+  const userId = account.userId?.trim() ?? '';
+  const revision = account.avatarRevision ?? '';
+  const showPhoto = Boolean(account.hasAvatar && userId && revision && failedRevision !== revision);
+  if (showPhoto) {
     return (
       <img
         className={styles.photo}
         alt=""
         width={28}
         height={28}
-        src={`/api/v1/actors/${encodeURIComponent(userId)}/avatar?v=${encodeURIComponent(account.avatarRevision)}`}
-        onError={() => setFailed(true)}
+        src={`/api/v1/actors/${encodeURIComponent(userId)}/avatar?v=${encodeURIComponent(revision)}`}
+        onError={() => setFailedRevision(revision)}
       />
     );
   }
@@ -206,43 +211,14 @@ export function UsagePage() {
     setParams(next, { replace: true });
   }
 
-  if (report.isPending || report.isError || !report.data) {
-    return (
-      <section className={styles.page}>
-        <h1 className={shell.pageTitle}>User analytics</h1>
-        {report.isPending ? (
-          <Skeleton variant="list" label="Loading user analytics." />
-        ) : (
-          <StateView
-            kind="error"
-            title="User analytics could not be loaded."
-            body={report.error instanceof ApiError ? report.error.message : 'User analytics could not be loaded.'}
-            onRetry={() => void report.refetch()}
-          />
-        )}
-      </section>
-    );
-  }
   const body = report.data;
-  if (body.totals.runs === 0 && body.totals.accounts === 0) {
-    return (
-      <section className={styles.page}>
-        <h1 className={shell.pageTitle}>User analytics</h1>
-        <StateView
-          kind="empty"
-          title="No usage recorded yet."
-          body="A run started while someone is signed in shows up here with their name, picture, and token use."
-        />
-      </section>
-    );
-  }
-
   const requested = params.get('account');
-  const selected =
-    requested === 'unrecorded'
-      ? body.unattributed
-      : (body.users.find((user) => user.userId === requested) ?? body.users[0] ?? body.unattributed);
-  const rows = body.unattributed ? [...body.users, body.unattributed] : body.users;
+  const selected = body
+    ? requested === 'unrecorded'
+      ? (body.unattributed ?? body.users[0])
+      : (body.users.find((user) => user.userId === requested) ?? body.users[0] ?? body.unattributed)
+    : null;
+  const rows = body ? (body.unattributed ? [...body.users, body.unattributed] : body.users) : [];
 
   return (
     <section className={styles.page}>
@@ -265,97 +241,118 @@ export function UsagePage() {
           </select>
         </label>
       </div>
-      <div className={styles.stats}>
-        <article className={styles.stat} data-pane="">
-          <p className={styles.statLabel}>Accounts</p>
-          <p className={styles.statValue}>{number(body.totals.accounts)}</p>
-        </article>
-        <article className={styles.stat} data-pane="">
-          <p className={styles.statLabel}>Runs</p>
-          <p className={styles.statValue}>{number(body.totals.runs)}</p>
-        </article>
-        <article className={styles.stat} data-pane="">
-          <p className={styles.statLabel}>Attributed</p>
-          <p className={styles.statValue}>{number(body.totals.attributedRuns)}</p>
-        </article>
-        <article className={styles.stat} data-pane="">
-          <p className={styles.statLabel}>Not recorded</p>
-          <p className={styles.statValue}>{number(body.totals.unattributedRuns)}</p>
-        </article>
-        <article className={styles.stat} data-pane="">
-          <p className={styles.statLabel}>Tokens in</p>
-          <p className={styles.statValue}>{number(body.totals.inputTokens)}</p>
-        </article>
-        <article className={styles.stat} data-pane="">
-          <p className={styles.statLabel}>Sign-ins</p>
-          <p className={styles.statValue}>{number(body.totals.signIns)}</p>
-        </article>
-      </div>
-      <div className={styles.notes}>
-        {body.totals.unattributedRuns ? (
-          <p>
-            {number(body.totals.unattributedRuns)} {body.totals.unattributedRuns === 1 ? 'run was' : 'runs were'} saved
-            before an account was recorded, or without one. They stay under Not recorded.
-          </p>
-        ) : null}
-        {body.accountsConfigured ? null : (
-          <p>This server has no account store. Names are whatever the save recorded, and sign-ins are not counted.</p>
+      <FieldSwap pending={report.isPending} label="Loading user analytics.">
+        {report.isError || !body ? (
+          <StateView
+            kind="error"
+            title="User analytics could not be loaded."
+            body={report.error instanceof ApiError ? report.error.message : 'User analytics could not be loaded.'}
+            onRetry={() => void report.refetch()}
+          />
+        ) : body.totals.runs === 0 && body.totals.accounts === 0 ? (
+          <StateView
+            kind="empty"
+            title="No usage recorded yet."
+            body="A run started while someone is signed in shows up here with their name, picture, and token use."
+          />
+        ) : (
+          <>
+            <div className={styles.stats}>
+              <article className={styles.stat} data-pane="">
+                <p className={styles.statLabel}>Accounts</p>
+                <p className={styles.statValue}>{number(body.totals.accounts)}</p>
+              </article>
+              <article className={styles.stat} data-pane="">
+                <p className={styles.statLabel}>Runs</p>
+                <p className={styles.statValue}>{number(body.totals.runs)}</p>
+              </article>
+              <article className={styles.stat} data-pane="">
+                <p className={styles.statLabel}>Attributed</p>
+                <p className={styles.statValue}>{number(body.totals.attributedRuns)}</p>
+              </article>
+              <article className={styles.stat} data-pane="">
+                <p className={styles.statLabel}>Not recorded</p>
+                <p className={styles.statValue}>{number(body.totals.unattributedRuns)}</p>
+              </article>
+              <article className={styles.stat} data-pane="">
+                <p className={styles.statLabel}>Tokens in</p>
+                <p className={styles.statValue}>{number(body.totals.inputTokens)}</p>
+              </article>
+              <article className={styles.stat} data-pane="">
+                <p className={styles.statLabel}>Sign-ins</p>
+                <p className={styles.statValue}>{number(body.totals.signIns)}</p>
+              </article>
+            </div>
+            <div className={styles.notes}>
+              {body.totals.unattributedRuns ? (
+                <p>
+                  {number(body.totals.unattributedRuns)} {body.totals.unattributedRuns === 1 ? 'run was' : 'runs were'}{' '}
+                  saved before an account was recorded, or without one. They stay under Not recorded.
+                </p>
+              ) : null}
+              {body.accountsConfigured ? null : (
+                <p>
+                  This server has no account store. Names are whatever the save recorded, and sign-ins are not counted.
+                </p>
+              )}
+              {body.failedSignIns ? (
+                <p>
+                  {number(body.failedSignIns)} rejected {body.failedSignIns === 1 ? 'sign-in' : 'sign-ins'}{' '}
+                  {body.failedSignIns === 1 ? 'is' : 'are'} not tied to an account.
+                </p>
+              ) : null}
+              {body.omittedAccounts ? <p>{number(body.omittedAccounts)} more accounts are not shown.</p> : null}
+            </div>
+            <div className={styles.layout}>
+              <div className={styles.scroll}>
+                <table className={`${table.table} ${table.compact} ${table.ruled}`}>
+                  <thead>
+                    <tr>
+                      <th>Account</th>
+                      <th>Runs</th>
+                      <th>Last run</th>
+                      <th>Sign-ins</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((account) => {
+                      const label = personLabel(account);
+                      const key = account.userId ?? 'unrecorded';
+                      const on = selected === account;
+                      return (
+                        <tr key={key} className={on ? styles.selected : undefined}>
+                          <td>
+                            <button
+                              type="button"
+                              className={`${styles.person} ${on ? styles.personOn : ''}`}
+                              aria-pressed={on}
+                              onClick={() => {
+                                const next = new URLSearchParams(params);
+                                next.set('account', key);
+                                setParams(next, { replace: true });
+                              }}
+                            >
+                              <AccountMark account={account} label={label} />
+                              <span className={styles.identity}>
+                                <span className={styles.name}>{label}</span>
+                                {account.email ? <span className={styles.email}>{account.email}</span> : null}
+                              </span>
+                            </button>
+                          </td>
+                          <td>{number(account.runs)}</td>
+                          <td>{when(account.lastRunAt, zone)}</td>
+                          <td>{account.accountStatus === 'unrecorded' ? '—' : number(account.signIns)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              {selected ? <Detail account={selected} zone={zone} /> : null}
+            </div>
+          </>
         )}
-        {body.failedSignIns ? (
-          <p>
-            {number(body.failedSignIns)} rejected {body.failedSignIns === 1 ? 'sign-in' : 'sign-ins'}{' '}
-            {body.failedSignIns === 1 ? 'is' : 'are'} not tied to an account.
-          </p>
-        ) : null}
-        {body.omittedAccounts ? <p>{number(body.omittedAccounts)} more accounts are not shown.</p> : null}
-      </div>
-      <div className={styles.layout}>
-        <div className={styles.scroll}>
-          <table className={`${table.table} ${table.compact} ${table.ruled}`}>
-            <thead>
-              <tr>
-                <th>Account</th>
-                <th>Runs</th>
-                <th>Last run</th>
-                <th>Sign-ins</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((account) => {
-                const label = personLabel(account);
-                const key = account.userId ?? 'unrecorded';
-                const on = selected === account;
-                return (
-                  <tr key={key} className={on ? styles.selected : undefined}>
-                    <td>
-                      <button
-                        type="button"
-                        className={`${styles.person} ${on ? styles.personOn : ''}`}
-                        aria-pressed={on}
-                        onClick={() => {
-                          const next = new URLSearchParams(params);
-                          next.set('account', key);
-                          setParams(next, { replace: true });
-                        }}
-                      >
-                        <AccountMark account={account} label={label} />
-                        <span className={styles.identity}>
-                          <span className={styles.name}>{label}</span>
-                          {account.email ? <span className={styles.email}>{account.email}</span> : null}
-                        </span>
-                      </button>
-                    </td>
-                    <td>{number(account.runs)}</td>
-                    <td>{when(account.lastRunAt, zone)}</td>
-                    <td>{account.accountStatus === 'unrecorded' ? '—' : number(account.signIns)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        {selected ? <Detail account={selected} zone={zone} /> : null}
-      </div>
+      </FieldSwap>
     </section>
   );
 }
