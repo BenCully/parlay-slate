@@ -5,6 +5,7 @@
 // real content to scan.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
+import { waitUntilLoaded } from './loaded';
 
 const RUN = '/runs/run_e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e0';
 
@@ -18,6 +19,7 @@ const ROUTES: ReadonlyArray<{ path: string; heading: string | RegExp }> = [
   { path: '/saved-odds', heading: 'Saved odds' },
   { path: '/settings', heading: 'Settings' },
   { path: '/analytics', heading: 'Analytics' },
+  { path: '/user-analytics', heading: 'User analytics' },
   { path: '/analytics/football', heading: 'Football' },
   // Filtered state: the active-filter chips only render with params, so the
   // matrix would otherwise never scan them (PR #45 review note). The from date
@@ -129,15 +131,16 @@ async function scan(page: Page, label: string) {
         bad.push(`${item.id} (${item.impact}) in ${label} — decision-row exemption denied: ${reason}`);
         continue;
       }
-      bad.push(`${item.id} (${item.impact}) in ${label}`);
+      const where = (node.target ?? []).join(' ');
+      const why = node.failureSummary?.replace(/\s+/g, ' ').trim() ?? node.html ?? '';
+      bad.push(`${item.id} (${item.impact}) in ${label}${where ? ` [${where}]` : ''}${why ? ` — ${why}` : ''}`);
     }
   }
   expect(bad).toEqual([]);
 }
 
-/** Same wait contract as the visual spec: heading on screen means loaded. */
 async function ready(page: Page, heading: string | RegExp) {
-  await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+  await waitUntilLoaded(page, heading);
   await page.waitForTimeout(150);
 }
 
@@ -155,6 +158,7 @@ for (const vp of VIEWPORTS) {
 test('the open decision dialog stays axe-clean', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(RUN);
+  await ready(page, /Slate/);
   await expect(page.getByRole('button', { name: /Coastal Ravens/ })).toBeVisible();
   await page.getByRole('button', { name: /Coastal Ravens/ }).click();
   await expect(page.locator('dialog')).toBeVisible();

@@ -47,6 +47,7 @@ import { registerReviewRoutes } from './review-routes.js';
 import { modelChoices, registerRunsRoutes, sportCatalog } from './routes/runs.js';
 import { registerSavedRoutes } from './routes/saved.js';
 import { seal } from './seal.js';
+import { registerUserUsageRoutes } from './user-usage-routes.js';
 import { createSqliteUserStore } from './users/sqlite-store.js';
 import type { UserStore } from './users/store.js';
 
@@ -72,9 +73,11 @@ const CLIENT_EXACT = new Set([
   '/compare',
   '/saved-odds',
   '/settings',
+  // /settings/ui-lab is a Vite-only scratch pad. It stays off this list so the built server 404s it.
   '/parlay-intelligence',
   '/review',
   '/analytics',
+  '/user-analytics',
   '/account',
   '/login',
   '/register',
@@ -667,6 +670,14 @@ export async function createApp(options: AppOptions = {}) {
     activeRunId: () => jobs.activeJob()?.id ?? null,
   });
   registerAnalyticsRoutes(app, { db: reviewDb, apiError });
+  registerUserUsageRoutes(app, {
+    paths,
+    users,
+    sessions,
+    secure: secureCookie,
+    legacyEmails: accountEmails,
+    apiError,
+  });
 
   const webRoot = options.webRoot === undefined ? null : options.webRoot;
   if (webRoot) {

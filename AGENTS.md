@@ -20,6 +20,7 @@ Prices come from the books, never from a paid odds feed.
   (see Changelog below and the `changelog-entry` skill).
 - Never use `--no-verify` on a commit. Do not commit or push unless asked. Pre-push runs `npm run check`;
   `LEFTHOOK=0 git push` is the documented local opt-out (CI still gates).
+- Linked worktrees go in `/Users/bencully/BensCodeStuff/_worktrees/<name>`. Do not add a checkout beside this repo or elsewhere in BensCodeStuff.
 - Imports are NodeNext with `.js` suffixes; `verbatimModuleSyntax` is on.
 
 ## Commands

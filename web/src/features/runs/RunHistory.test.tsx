@@ -65,6 +65,14 @@ afterEach(() => {
 });
 
 describe('RunsPage', () => {
+  it('keeps the title and filters while history is loading', () => {
+    runs.mockReturnValue(new Promise(() => {}));
+    renderPage();
+    expect(screen.getByRole('heading', { name: 'Runs' })).toBeTruthy();
+    expect(screen.getByLabelText('Model')).toBeTruthy();
+    expect(screen.getByText('Loading history.')).toBeTruthy();
+  });
+
   it('keeps a corrupt file readable and appends the next page', async () => {
     const user = userEvent.setup();
     const corrupt = summary({
@@ -281,6 +289,23 @@ describe('RunsPage', () => {
     expect((screen.getByLabelText('Source') as HTMLSelectElement).value).toBe('');
     expect(runs).toHaveBeenCalledWith(null, { model: '', status: '', source: '' });
     expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
+  });
+
+  it('draws named sports as chips and keeps a league scope as one line', async () => {
+    runs.mockResolvedValue({
+      runs: [summary({ scopeLabel: 'Football, Soccer, Formula 1' })],
+      nextCursor: null,
+    });
+    renderPage();
+    const list = await screen.findByRole('list', { name: 'Sports' });
+    expect(within(list).getByText('Football')).toBeTruthy();
+    expect(within(list).getByText('Soccer')).toBeTruthy();
+    expect(within(list).getByText('Formula 1')).toBeTruthy();
+    cleanup();
+    runs.mockResolvedValue({ runs: [summary({ scopeLabel: 'NFL, NCAAF' })], nextCursor: null });
+    renderPage();
+    expect(await screen.findByText('NFL, NCAAF')).toBeTruthy();
+    expect(screen.queryByRole('list', { name: 'Sports' })).toBeNull();
   });
 
   it('distinguishes an empty filtered list from no runs at all', async () => {

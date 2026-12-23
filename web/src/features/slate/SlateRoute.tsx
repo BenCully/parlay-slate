@@ -73,7 +73,7 @@ function RunLoading({
         startedAt={startedAt}
         leagues={leagues}
       />
-      <Skeleton variant="slate" label="Waiting for the first saved board." />
+      <Skeleton label="Waiting for the first saved board." />
     </section>
   );
 }
@@ -329,7 +329,14 @@ export function SlateRoute({
       />,
     );
   }
-  if (query.isPending) return withIndex(<Skeleton variant="slate" label="Loading the saved slate." />);
+  if (query.isPending) {
+    return withIndex(
+      <section>
+        <h1 className={shell.pageTitle}>Slate</h1>
+        <Skeleton label="Loading the saved slate." />
+      </section>,
+    );
+  }
   if (query.error instanceof ApiError && query.error.code === 'SAVED_DATA_INVALID') {
     return withIndex(
       <StateView

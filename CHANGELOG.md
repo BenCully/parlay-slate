@@ -6,6 +6,252 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-21T20:45:09-06:00
+
+The desktop Linux freeze shots were re-adopted on ubuntu-latest for the
+Utilities group (Visual baselines run 50956460716). The phone shots stay as
+they were, because those views keep the menu closed. Risk-50 output is
+unchanged (no engine change).
+
+The code on this commit already passed the pre-push `npm run check` on
+24632f8: 461 unit tests (19.3s), 53 API tests (10.4s), lint (6 pre-existing
+warnings), size budget. No paid call was made.
+
+## 2026-12-21T20:35:41-06:00
+
+The sidebar has a Utilities group. Settings and UI lab live there, with the
+same icon gap as the other links. UI lab still appears only while Developer
+mode is on. Risk-50 output is unchanged (no engine change).
+
+`npm run check`: typecheck, 461 unit tests (20.9s), 53 API tests (11.1s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 46 files,
+359 tests (7.6s). No paid call was made.
+
+## 2026-12-21T20:32:18-06:00
+
+Settings has a Developer mode switch on the local Vite demo. It starts off.
+Turning it on shows the UI lab in the sidebar and opens the page; turning it
+off hides the link, and the address reads as a missing page. The choice stays
+in this browser. The production build still has no lab route. Risk-50 output
+is unchanged (no engine change).
+
+`npm run check`: typecheck, 461 unit tests (19.1s), 53 API tests (11.3s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 46 files,
+359 tests (8.3s). No paid call was made.
+
+## 2026-12-21T20:27:34-06:00
+
+The UI lab rail row uses the same padding, icon box, and 10px label gap as
+the other sidebar links. The extra left indent is gone. Risk-50 output is
+unchanged (no engine change).
+
+`npm run check`: typecheck, 461 unit tests (19.8s), 53 API tests (11.1s),
+lint (6 pre-existing warnings), size budget. No paid call was made.
+
+## 2026-12-21T20:25:51-06:00
+
+The UI lab sidebar link has a flask icon, drawn with the same stroke as the
+other rail icons. The link stays local to the Vite demo. Risk-50 output is
+unchanged (no engine change).
+
+`npm run check`: typecheck, 461 unit tests (20.7s), 53 API tests (11.3s),
+lint (6 pre-existing warnings), size budget. `AppShell` web tests: 14
+(170ms). No paid call was made.
+
+## 2026-12-21T20:24:27-06:00
+
+A local UI lab sits under Settings in the sidebar. It is a scratch pad with a
+dropdown of every loader that has been built: the default and compact point
+fields, the compare overlay, the 180ms field swap, the lazy-route waits, the
+retired grey bars (list, form, slate, compare, and the scene bar that was
+never mounted), the run-progress panel, the in-progress banner, and the
+button label waits. The production bundle drops the route, the built server
+404s `/settings/ui-lab`, and an automated browser does not get the sidebar
+link, so the visual freeze stays on the rail that ships. Risk-50 output is
+unchanged (no engine change).
+
+`npm run check`: typecheck, 461 unit tests (20.2s), 53 API tests (11.1s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 45 files,
+356 tests (8.0s). No paid call was made.
+
+## 2026-12-21T19:55:50-06:00
+
+Edit leg points at its editor only while that editor is open, so a closed
+leg no longer names an id that is not in the page. User analytics tests
+now cover a demoted admin (403 on the same cookie), a disabled admin (401,
+session dropped), and a legacy allowlist session with no account row (200).
+The Runs masonry hook counts a newly attached grid only, so a ref identity
+change does not measure the same node twice. Axe waits for finite enter
+fades to finish instead of skipping them to the end. The unused Skeleton
+`variant` prop is gone. Risk-50 output is unchanged (no engine change).
+
+`npm run check`: typecheck, 461 unit tests (18.6s), 53 API tests (10.3s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 43 files,
+353 tests (6.8s). `npm run build:web` passed. Gzip: main 145,579,
+analytics 9,676, review 11,823, compare 4,638. Playwright: 22 e2e tests
+(1.2m) plus the Darwin visual freeze (2, 28.0s). No paid call was made.
+
+## 2026-12-21T19:27:34-06:00
+
+Runs cards pack again after the loading field leaves. The masonry hook
+was measuring on the item count, and FieldSwap mounts the grid one render
+later, so each card stayed on a single 2px row and the next card painted
+on top of it. The hook now measures when the grid mounts. Dock buttons
+stay 44px. The Runs freeze shots were re-adopted on Darwin and on
+ubuntu-latest. Risk-50 output is unchanged (no engine change).
+
+`npm run check`: typecheck, 461 unit tests (20.9s), 52 API tests (10.5s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 43 files,
+353 tests (8.1s). No paid call was made.
+
+## 2026-12-21T19:11:54-06:00
+
+User analytics buckets Runs by day in the display time zone, so a late
+evening Central run sits on the same calendar day as Last run. Hosted
+Cognito callback sign-ins write `login_success` like the password path.
+The User analytics rail link is hidden from member-role accounts. The
+accounts table has a caption, column scopes, and a keyboard scroll
+region. Undated saves stay in every range. Axe waits two frames before
+asserting the loading field is gone, and it no longer finishes
+view-transition animations. Edit leg points at the editor it opens.
+Risk-50 output is unchanged (no engine change).
+
+`npm run check`: typecheck, 461 unit tests (20.7s), 52 API tests (10.3s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 43 files,
+352 tests (7.7s). Playwright axe: 3 tests (22.2s). No paid call was made.
+
+## 2026-12-21T19:03:40-06:00
+
+User analytics is admin-only when the account store is on. A member
+session gets 403, and the role is read from the store on each request, so
+a promotion takes effect without signing in again. The page header and
+Range stay while the report loads in FieldSwap. Avatars retry after a
+failed photo, the selection bar sits on the first cell, and narrowing
+Range with Not recorded selected falls back to the first account. FieldSwap
+defers the query flag so a TanStack load cross-fades. Pause and reduced
+motion freeze the field in Playwright. Runs dock buttons are 44px. The
+sqlite audit table is indexed on `(type, at)`. Offset timestamps compare
+by instant. A malformed run id drops out before the recent-eight slice.
+Profile edits refresh the usage query. Sport analytics keeps the sport
+tabs and filters while the report loads. Risk-50 output is unchanged
+(no engine change). Darwin Runs freeze shots were re-adopted for the
+taller dock; Linux shots still need the Visual baselines workflow.
+
+`npm run check`: typecheck, 459 unit tests (19.4s), 52 API tests (10.4s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 43 files,
+350 tests (8.7s). Playwright: 22 e2e tests plus the Darwin visual freeze
+(2, 18.0s). No paid call was made.
+
+## 2026-12-21T00:49:57-06:00
+
+Axe waits until FieldMark is gone and enter fades have finished before it
+grades contrast. The loading title stays on screen, so a heading is not
+proof the board loaded; CI was scanning the run board mid-stagger and the
+Results switch mid-fade. FieldMark motion rules stay on the hashed classes.
+Risk-50 output is unchanged (no engine change).
+
+`npm run check`: typecheck, 456 unit tests (23.9s), 51 API tests (11.0s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 43 files,
+351 tests (10.1s). `npm run test:e2e`: 19 tests (58.7s) plus the Darwin
+visual freeze (2, 18.0s). No paid call was made.
+
+## 2026-12-21T00:33:58-06:00
+
+A small mint-and-ice point field (`FieldMark`) replaces the grey pulse bars
+while a region waits. Titles, filters, and the run-progress panel stay on
+screen. Section waits stay in that section. The field is about 168×64 (48px
+for breakdown and calibration), fades out in 180ms when the data arrives, and
+freezes under Pause and Reduced motion. Button waits and auth pages stay as
+label changes. The visual freeze still shoots settled pages. Risk-50 output
+is unchanged (no engine change).
+
+`npm run check`: typecheck, 456 unit tests (21.3s), 51 API tests (11.2s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 43 files,
+351 tests (10.6s). In the offline demo, delayed Runs kept the title and
+filters over a 5×4 field, delayed Analytics kept the title, and a settled
+slate had no field. No paid call was made.
+
+## 2026-12-20T23:43:02-06:00
+
+Linux freeze shots for the Analytics and Review tables, and for the Parlay
+intelligence panes. Phone Analytics was already current. Risk-50 output is
+unchanged (no engine change). The shots came from the Visual baselines
+workflow on the fake engine. No paid call was made.
+
+## 2026-12-20T23:38:10-06:00
+
+Parlay intelligence panes, price tiles, and dropdowns are rounded to the
+same control radius as the rest of the app. The combined price, payouts,
+and chances sit in their own tiles. The model picker, the market picker,
+and the Recent slips filters use one sunken control with a chevron. Edit
+leg is a button beside Remove leg, and it opens the same fields. A long
+share URL stays inside the summary and ellipsizes. Risk-50 output is
+unchanged (no engine change).
+
+`npm run check`: typecheck, 456 unit tests (20.8s), 51 API tests (11.4s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 42 files,
+344 tests (12.4s). Playwright: 19 e2e tests (49.5s) and the visual freeze.
+Darwin freeze shots were re-adopted for Parlay intelligence, and the
+desktop shots now include the User analytics rail link the phone shots
+already had. In Chrome, the loaded slip at 1440, 390, and 320 showed the
+tiles and dropdowns inside the pane, with no horizontal overflow. No paid
+call was made.
+
+## 2026-12-20T23:07:55-06:00
+
+The Linux desktop freeze shots now include the User analytics link in the
+sidebar. The phone shots were already current. Risk-50 output is unchanged
+(no engine change).
+
+## 2026-12-20T22:57:56-06:00
+
+Analytics sports and Review runs are scrolling tables. A sport is one row
+(record, hit, Wilson interval, n, vs market, verdict, units, ROI, average
+price, Brier, trend) instead of a tall card, and the Cards/Table switch is
+gone. The Brier explanation is one footnote. A league with no graded picks
+shows an em dash, not the characters `\u2014`. Low-n stays a short pill; the
+full sentence is still in the name and the tooltip. Review lists one save
+per row, with grade, sports, tag, risk, taken, shadow, parlays, units,
+pending, and unmatched in columns. Wide tables scroll inside the pane and
+do not widen the page. Risk-50 output is unchanged (no engine change).
+
+`npm run check`: typecheck, 456 unit tests (21.9s), 51 API tests (11.2s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 42 files,
+344 tests (9.7s). Darwin analytics and review freeze shots were re-adopted.
+In Chrome, Review at 1440px showed every column, and Analytics and Review
+at 390px and 320px scrolled inside the table instead of the page. No paid
+call was made.
+
+## 2026-12-20T22:11:00-06:00
+
+Runs cards lead with the day and the clock, then the model, who ran it, and
+the sports. A mint edge marks a succeeded or stored run, gold marks one
+still going, and red marks a failed or corrupt file. Copy, Open, Review,
+and Compare sit in one bar on the bottom edge of the card. The card still
+shows the status, the scope, whether it is today's run, the odds age, the
+counts, the id, and token use. Risk-50 output is unchanged (no engine change).
+
+`npm run test:web`: 42 files, 343 tests. The darwin and linux runs freeze
+shots were re-adopted.
+
+## 2026-12-20T21:41:47-06:00
+
+User analytics sits under Analytics in the sidebar. It reads the run
+catalog and the account store. Each account shows its runs, how they
+finished, token use, sports, models, a day chart, and the recent runs.
+Sign-in counts come from the audit log. A run started while signed in
+already stores that account, so new runs land on the right person. Saves
+from before that, and saves with no account, stay in Not recorded. The
+range (all, 90, 30, 7 days) filters runs only. Accounts and sign-ins stay
+the full record. A server with no account store still lists the runs and
+says sign-ins are not counted. Risk-50 output is unchanged (no engine change).
+
+`npm run check`: typecheck, 456 unit tests (19.1s), 51 API tests (11.1s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 42 files,
+342 tests (7.9s). In Chrome, the page at desktop and phone width listed
+the six local saves under Not recorded, opened one of those runs, and did
+not overflow the phone width. No paid call was made.
+
 ## 2026-12-20T20:57:29-06:00
 
 Choosing a profile picture no longer fails under the page policy. The

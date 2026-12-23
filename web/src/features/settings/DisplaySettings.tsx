@@ -19,8 +19,10 @@ import {
   viewerTimeZone,
   writeTimeSetting,
 } from '../format';
+import { useDeveloperMode } from './developer-mode';
 import { type Density, type TransparencySetting, useDisplayPrefs } from './display-prefs';
 import styles from './settings.module.css';
+import { developerModeAvailable } from './ui-lab-gate';
 
 // Diagnostics ride the shared CapabilitiesDto contract (optional field);
 // read them straight off the bootstrap payload.
@@ -70,6 +72,8 @@ export function SettingsPage() {
   const boot = useBootstrap();
   const motion = useMotion();
   const display = useDisplayPrefs();
+  const [developerMode, setDeveloperMode] = useDeveloperMode();
+  const offerDeveloperMode = developerModeAvailable();
   const [zone, setZone] = useState<TimeSetting>(readTimeSetting);
   const [now, setNow] = useState(() => new Date());
   const [resetNotice, setResetNotice] = useState('');
@@ -206,10 +210,28 @@ export function SettingsPage() {
             {resetNotice}
           </p>
         </div>
+        {offerDeveloperMode ? (
+          <section className={styles.group} data-pane="">
+            <h2>Developer</h2>
+            <label className={shell.check}>
+              <input
+                type="checkbox"
+                role="switch"
+                aria-checked={developerMode}
+                checked={developerMode}
+                onChange={(event) => setDeveloperMode(event.target.checked)}
+              />
+              Developer mode
+            </label>
+            <p className={shell.help}>
+              Shows the UI lab in Utilities on this browser. It starts off, and it does not change a run.
+            </p>
+          </section>
+        ) : null}
         <section className={styles.group} data-pane="">
           <h2>Diagnostics</h2>
           {boot.isPending && !caps ? (
-            <Skeleton variant="form" label="Loading diagnostics." />
+            <Skeleton label="Loading diagnostics." />
           ) : !caps ? (
             <StateView
               kind="error"

@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { crc32 } from 'node:zlib';
+import { Value } from '@sinclair/typebox/value';
 import { resolveDataPaths } from '../../core/paths.js';
 import { createApp } from '../../server/app.js';
 import { hashIp, provisionForAuth, safeNextPath } from '../../server/auth.js';
@@ -14,6 +15,7 @@ import type { CognitoAuthClient, SignUpResult, SimpleResult } from '../../server
 import type { RegistrationMode } from '../../server/exposure.js';
 import { mfaQrDataUrl } from '../../server/mfa-qr.js';
 import { createMemoryUserStore } from '../../server/users/store.js';
+import { UserUsageSchema } from '../../shared/user-usage.js';
 
 const HOST = 'parlay.bencully.com';
 const ORIGIN = `https://${HOST}`;
@@ -742,6 +744,13 @@ test('the hosted-ui callback provisions like the BFF login path', async () => {
     const me = await call(ctx, 'GET', '/auth/api/me', { cookie });
     assert.equal(me.status, 200, me.text);
     assert.equal(me.json.email, 'callback@example.com');
+    const hostedSignIn = ctx.users.auditEvents.find(
+      (event) => event.type === 'login_success' && event.userId === row?.userId,
+    );
+    assert.ok(
+      hostedSignIn,
+      `missing hosted login_success: ${ctx.users.auditEvents.map((event) => event.type).join(',')}`,
+    );
 
     currentEmail = 'ben@example.com';
     const legacy = await callbackFlow();
@@ -1257,3 +1266,130 @@ function slateBody(savedAt: string, ranBy: { userId: string; displayName: string
     ],
   };
 }
+
+test('user analytics stays admin-only when the account store is configured', async () => {
+  const ctx = await build('open');
+  try {
+    // A 'user'-role account is rejected and sees no emails or audit totals.
+    const { cookie: member } = await loginOk(ctx, 'member@example.com');
+    const denied = await call(ctx, 'GET', '/api/v1/user-analytics', { cookie: member });
+    assert.equal(denied.status, 403, denied.text);
+    assert.equal(denied.json.code, 'FORBIDDEN');
+    assert.equal(denied.json.message, 'User analytics is only available to administrators.');
+
+    ctx.users.provision({
+      cognitoSub: 'sub-pending-usage',
+      email: 'pending@example.com',
+      displayName: 'Pending',
+      role: 'user',
+      status: 'pending',
+      source: 'test',
+    });
+    ctx.users.provision({
+      cognitoSub: 'sub-disabled-usage',
+      email: 'disabled@example.com',
+      displayName: 'Disabled',
+      role: 'user',
+      status: 'disabled',
+      source: 'test',
+    });
+
+    // The legacy allowlist account is an admin and gets the full report.
+    const { cookie: admin } = await loginOk(ctx, 'ben@example.com');
+    const allowed = await call(ctx, 'GET', '/api/v1/user-analytics', { cookie: admin });
+    assert.equal(allowed.status, 200, allowed.text);
+    assert.equal(Value.Check(UserUsageSchema, allowed.json), true);
+    assert.equal(allowed.json.accountsConfigured, true);
+    assert.equal(allowed.json.totals.accounts, 4);
+    const emails = allowed.json.users.map((user: { email: string | null }) => user.email);
+    assert.ok(emails.includes('member@example.com'));
+    assert.ok(emails.includes('ben@example.com'));
+    assert.ok(emails.includes('pending@example.com'));
+    assert.ok(emails.includes('disabled@example.com'));
+    const week = await call(ctx, 'GET', '/api/v1/user-analytics?range=7&zone=America/Chicago', { cookie: admin });
+    assert.equal(week.status, 200, week.text);
+    assert.equal(week.json.range, '7');
+    assert.equal(Value.Check(UserUsageSchema, week.json), true);
+
+    // The role is resolved from the store on each request: promoting an account
+    // takes effect on the next call, without signing in again.
+    const memberRow = ctx.users.getByEmail('member@example.com');
+    assert.ok(memberRow);
+    ctx.users.setRole(memberRow.userId, 'admin');
+    const promoted = await call(ctx, 'GET', '/api/v1/user-analytics', { cookie: member });
+    assert.equal(promoted.status, 200, promoted.text);
+    assert.equal(promoted.json.totals.accounts, 4);
+
+    // The same cookie loses access as soon as the store role changes.
+    ctx.users.setRole(memberRow.userId, 'user');
+    const demoted = await call(ctx, 'GET', '/api/v1/user-analytics', { cookie: member });
+    assert.equal(demoted.status, 403, demoted.text);
+    assert.equal(demoted.json.code, 'FORBIDDEN');
+    assert.equal(demoted.json.users, undefined);
+
+    // A disabled admin is dropped by the session hook before the route runs.
+    const adminRow = ctx.users.getByEmail('ben@example.com');
+    assert.ok(adminRow);
+    ctx.users.setStatus(adminRow.userId, 'disabled');
+    const disabled = await call(ctx, 'GET', '/api/v1/user-analytics', { cookie: admin });
+    assert.equal(disabled.status, 401, disabled.text);
+    assert.equal(disabled.json.code, 'UNAUTHORIZED');
+    assert.equal(disabled.json.users, undefined);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('a legacy allowlist session with no user row can read user analytics', async () => {
+  const ctx = await build('open');
+  const original = globalThis.fetch;
+  let pendingNonce = '';
+  let currentEmail = 'outsider@example.com';
+  globalThis.fetch = async (input) => {
+    if (String(input) === 'https://auth.example.test/oauth2/token') {
+      // No `sub`: verifiers that predate it issue an email-only session.
+      const idToken = makeIdToken(currentEmail, true, { nonce: pendingNonce, sub: undefined });
+      return new Response(
+        JSON.stringify({
+          id_token: idToken,
+          access_token: `access:${currentEmail}`,
+          refresh_token: `refresh:${currentEmail}`,
+          expires_in: 3600,
+        }),
+        { status: 200 },
+      );
+    }
+    return original(input);
+  };
+  try {
+    async function callbackFlow() {
+      const login = await call(ctx, 'GET', '/auth/login');
+      assert.equal(login.status, 302);
+      const pairs = login.cookies;
+      const pair = (name: string) => (pairs.find((item) => item.startsWith(`${name}=`)) ?? '').split(';')[0] ?? '';
+      pendingNonce = pair('ps_oauth_nonce').slice('ps_oauth_nonce='.length);
+      const state = pair('ps_oauth_state').slice('ps_oauth_state='.length);
+      return call(ctx, 'GET', `/auth/callback?code=abc&state=${state}`, {
+        cookie: [pair('ps_oauth_state'), pair('ps_oauth_verifier'), pair('ps_oauth_nonce')].join('; '),
+      });
+    }
+
+    const outsider = await callbackFlow();
+    assert.equal(outsider.status, 401, outsider.text);
+    assert.equal(ctx.users.getByEmail('outsider@example.com'), null);
+
+    currentEmail = 'ben@example.com';
+    const legacy = await callbackFlow();
+    assert.equal(legacy.status, 302, legacy.text);
+    assert.equal(ctx.users.getByEmail('ben@example.com'), null);
+    const cookie = sessionPair(legacy);
+    assert.ok(cookie.startsWith(`${COOKIE}=`));
+    const allowed = await call(ctx, 'GET', '/api/v1/user-analytics', { cookie });
+    assert.equal(allowed.status, 200, allowed.text);
+    assert.equal(allowed.json.accountsConfigured, true);
+    assert.equal(allowed.json.totals.accounts, 0);
+  } finally {
+    globalThis.fetch = original;
+    await ctx.close();
+  }
+});

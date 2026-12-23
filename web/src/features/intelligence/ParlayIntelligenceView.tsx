@@ -9,6 +9,7 @@ import { useBootstrap } from '../../app/AppShell';
 import { ApiError, analyzeParlaySlip, getParlaySlip, listParlaySlips, resolveParlayLink } from '../../app/api';
 import { Button } from '../../components/Button';
 import { CopyButton } from '../../components/CopyButton';
+import { FieldSwap } from '../../components/FieldMark';
 import shell from '../../styles/ui.module.css';
 import { displayTimeZone } from '../format';
 import styles from './intelligence.module.css';
@@ -404,173 +405,168 @@ export function ParlayIntelligencePage() {
           That saved slip could not be opened.
         </p>
       ) : null}
-      {slip ? (
-        <section className={styles.summary} data-pane="" data-book={slip.book} aria-label="Extracted slip">
-          <div className={styles.titleRow}>
-            <h2>
-              {resolvedCount
-                ? `${checkedLegs.length} checked leg${checkedLegs.length === 1 ? '' : 's'}`
-                : 'No priced legs yet'}
-            </h2>
-          </div>
-          <p className={styles.source}>
-            {kickoffLabel(slip.createdAt, displayTimeZone()) || slip.createdAt} · saved from {slip.bookLabel}
-          </p>
-          {slip.sourceUrl ? (
+      <FieldSwap
+        pending={Boolean(saved.isPending && /^slip_[a-f0-9]{16}$/.test(slipId) && !slip && !deletedIds.has(slipId))}
+        label="Loading parlay intelligence."
+      >
+        {slip ? (
+          <section className={styles.summary} data-pane="" data-book={slip.book} aria-label="Extracted slip">
+            <div className={styles.titleRow}>
+              <h2>
+                {resolvedCount
+                  ? `${checkedLegs.length} checked leg${checkedLegs.length === 1 ? '' : 's'}`
+                  : 'No priced legs yet'}
+              </h2>
+            </div>
             <p className={styles.source}>
-              <a className={styles.sourceUrl} href={slip.sourceUrl} title={slip.sourceUrl}>
-                {slip.sourceUrl}
-              </a>
+              {kickoffLabel(slip.createdAt, displayTimeZone()) || slip.createdAt} · saved from {slip.bookLabel}
             </p>
-          ) : null}
-          {resolvedCount ? (
-            <>
-              <div className={styles.metrics} aria-live="polite">
-                {slip.sharedParlayAmerican != null ? (
-                  <span>
-                    Quoted <strong>{formatAmerican(slip.sharedParlayAmerican)}</strong>
-                  </span>
-                ) : null}
-                {quote.calculatedAmerican != null ? (
-                  <span>
-                    Combined <strong>{formatAmerican(quote.calculatedAmerican)}</strong>
-                  </span>
-                ) : null}
-                {quote.tenPayout != null ? (
-                  <span>
-                    $10 pays <strong>{formatMoney(quote.tenPayout)}</strong>
-                  </span>
-                ) : null}
-                {quote.hundredPayout != null ? (
-                  <span>
-                    $100 pays <strong>{formatMoney(quote.hundredPayout)}</strong>
-                  </span>
-                ) : null}
-                {quote.fairCombinedWinProb != null ? (
-                  <span>
-                    {fairLabel} <strong>{formatPercent(quote.fairCombinedWinProb)}</strong>
-                  </span>
-                ) : null}
-                {quote.rawCombinedImpliedProb != null ? (
-                  <span>
-                    Break-even chance (incl. vig) <strong>{formatPercent(quote.rawCombinedImpliedProb)}</strong>
-                  </span>
-                ) : null}
-                {quote.estimatedHoldPct != null ? (
-                  <span title="What the book keeps on average, before your picks are graded">
-                    Book edge (hold) <strong>{formatPercent(quote.estimatedHoldPct)}</strong>
-                  </span>
-                ) : null}
-              </div>
-              <p className={styles.headline}>{headline}</p>
-            </>
-          ) : (
-            <p className={`${styles.headline} ${styles.miss}`}>
-              {slip.notice ?? 'The link did not include a readable line.'}
-            </p>
-          )}
-          <div className={styles.actions}>
-            <label className={styles.model}>
-              Model
-              <select
-                data-glass="sunken"
-                aria-label="Model"
-                value={model}
-                onChange={(event) => setModel(event.target.value as 'jev' | 'tail-jev')}
-              >
-                <option value="jev">Jev</option>
-                <option value="tail-jev">Tail-Jev</option>
-              </select>
-            </label>
-            <Button
-              className={styles.analyze}
-              variant="primary"
-              type="button"
-              aria-label={analyzeName}
-              aria-describedby={analyzeDescribedBy}
-              disabled={!analyzable || analyze.isPending || !selectedModelConfigured}
-              onClick={() => analyze.mutate()}
-            >
-              {analyze.isPending ? 'Analyzing' : 'Analyze parlay'}
-            </Button>
-            <Button variant="ghost" type="button" onClick={() => navigate('/parlay-intelligence')}>
-              Clear
-            </Button>
-            {slip ? <CopyButton text={summaryText} label="Copy summary" /> : null}
-            {selectedModel && !selectedModel.configured ? (
-              <p className={shell.help} id="intel-model-note">
-                Set {selectedModel.missing.join(' and ')} in .env before {selectedModel.label} can analyze.
+            {slip.sourceUrl ? (
+              <p className={styles.source}>
+                <a className={styles.sourceUrl} href={slip.sourceUrl} title={slip.sourceUrl}>
+                  {slip.sourceUrl}
+                </a>
               </p>
             ) : null}
-          </div>
-          {!analyzable && !analyze.isPending ? (
-            <p className={shell.help} id="intel-ready-note">
-              Complete each checked leg first: selection, market, league, and American price.
-            </p>
-          ) : null}
-          {resolvedCount && slip.notice ? <p className={styles.note}>{slip.notice}</p> : null}
-          {(display?.summary.sameGameGroups ?? slip.summary.sameGameGroups).map((group) => (
-            <p key={group.matchup} className={styles.note}>
-              {group.matchup}: {group.note}
-            </p>
-          ))}
-          {quote.dropWeakest ? (
-            <p className={styles.note}>
-              Dropping {quote.dropWeakest.legLabel} leaves a {formatPercent(quote.dropWeakest.newFairWinProb)} fair hit
-              chance at {formatAmerican(quote.dropWeakest.newAmericanPrice)}.
-            </p>
-          ) : null}
-        </section>
-      ) : null}
-      {legs.length > 0 || slip ? (
-        <div className={styles.legsBlock} ref={legsBlockRef}>
-          {legs.map((leg, index) => (
-            <LegCard
-              key={leg.legId}
-              leg={leg}
-              index={index}
-              checked={checked[leg.legId] !== false}
-              weakestLegId={quote.weakestLegId}
-              activeLegCount={quote.activeLegCount}
-              onChecked={(value) => {
-                dirtyRef.current = true;
-                const nextChecked = { ...checked, [leg.legId]: value };
-                setChecked(nextChecked);
-                rememberDraft(legs, nextChecked);
-              }}
-              onChange={(next) => {
-                dirtyRef.current = true;
-                const nextLegs = legs.map((item) => (item.legId === leg.legId ? next : item));
-                setLegs(nextLegs);
-                rememberDraft(nextLegs, checked);
-              }}
-              onRemove={() => {
-                dirtyRef.current = true;
-                const nextLegs = legs.filter((item) => item.legId !== leg.legId);
-                setLegs(nextLegs);
-                rememberDraft(nextLegs, checked);
-              }}
-            />
-          ))}
-          {slip ? (
-            <div className={styles.addLeg}>
+            {resolvedCount ? (
+              <>
+                <div className={styles.metrics} aria-live="polite">
+                  {slip.sharedParlayAmerican != null ? (
+                    <Metric label="Quoted" value={formatAmerican(slip.sharedParlayAmerican)} />
+                  ) : null}
+                  {quote.calculatedAmerican != null ? (
+                    <Metric label="Combined" value={formatAmerican(quote.calculatedAmerican)} />
+                  ) : null}
+                  {quote.tenPayout != null ? <Metric label="$10 pays" value={formatMoney(quote.tenPayout)} /> : null}
+                  {quote.hundredPayout != null ? (
+                    <Metric label="$100 pays" value={formatMoney(quote.hundredPayout)} />
+                  ) : null}
+                  {quote.fairCombinedWinProb != null ? (
+                    <Metric label={fairLabel} value={formatPercent(quote.fairCombinedWinProb)} />
+                  ) : null}
+                  {quote.rawCombinedImpliedProb != null ? (
+                    <Metric label="Break-even chance (incl. vig)" value={formatPercent(quote.rawCombinedImpliedProb)} />
+                  ) : null}
+                  {quote.estimatedHoldPct != null ? (
+                    <Metric
+                      label="Book edge (hold)"
+                      value={formatPercent(quote.estimatedHoldPct)}
+                      title="What the book keeps on average, before your picks are graded"
+                    />
+                  ) : null}
+                </div>
+                <p className={styles.headline}>{headline}</p>
+              </>
+            ) : (
+              <p className={`${styles.headline} ${styles.miss}`}>
+                {slip.notice ?? 'The link did not include a readable line.'}
+              </p>
+            )}
+            <div className={styles.actions}>
+              <label className={styles.model}>
+                Model
+                <span className={styles.selectWrap}>
+                  <select
+                    data-glass="sunken"
+                    aria-label="Model"
+                    value={model}
+                    onChange={(event) => setModel(event.target.value as 'jev' | 'tail-jev')}
+                  >
+                    <option value="jev">Jev</option>
+                    <option value="tail-jev">Tail-Jev</option>
+                  </select>
+                </span>
+              </label>
               <Button
-                variant="ghost"
+                className={styles.analyze}
+                variant="primary"
                 type="button"
-                onClick={() => {
+                aria-label={analyzeName}
+                aria-describedby={analyzeDescribedBy}
+                disabled={!analyzable || analyze.isPending || !selectedModelConfigured}
+                onClick={() => analyze.mutate()}
+              >
+                {analyze.isPending ? 'Analyzing' : 'Analyze parlay'}
+              </Button>
+              <Button variant="ghost" type="button" onClick={() => navigate('/parlay-intelligence')}>
+                Clear
+              </Button>
+              {slip ? <CopyButton text={summaryText} label="Copy summary" /> : null}
+              {selectedModel && !selectedModel.configured ? (
+                <p className={shell.help} id="intel-model-note">
+                  Set {selectedModel.missing.join(' and ')} in .env before {selectedModel.label} can analyze.
+                </p>
+              ) : null}
+            </div>
+            {!analyzable && !analyze.isPending ? (
+              <p className={shell.help} id="intel-ready-note">
+                Complete each checked leg first: selection, market, league, and American price.
+              </p>
+            ) : null}
+            {resolvedCount && slip.notice ? <p className={styles.note}>{slip.notice}</p> : null}
+            {(display?.summary.sameGameGroups ?? slip.summary.sameGameGroups).map((group) => (
+              <p key={group.matchup} className={styles.note}>
+                {group.matchup}: {group.note}
+              </p>
+            ))}
+            {quote.dropWeakest ? (
+              <p className={styles.note}>
+                Dropping {quote.dropWeakest.legLabel} leaves a {formatPercent(quote.dropWeakest.newFairWinProb)} fair
+                hit chance at {formatAmerican(quote.dropWeakest.newAmericanPrice)}.
+              </p>
+            ) : null}
+          </section>
+        ) : null}
+        {legs.length > 0 || slip ? (
+          <div className={styles.legsBlock} ref={legsBlockRef}>
+            {legs.map((leg, index) => (
+              <LegCard
+                key={leg.legId}
+                leg={leg}
+                index={index}
+                checked={checked[leg.legId] !== false}
+                weakestLegId={quote.weakestLegId}
+                activeLegCount={quote.activeLegCount}
+                onChecked={(value) => {
                   dirtyRef.current = true;
-                  scrollNewLeg.current = true;
-                  const nextLegs = [...legs, blankLeg(legs.length + 1)];
+                  const nextChecked = { ...checked, [leg.legId]: value };
+                  setChecked(nextChecked);
+                  rememberDraft(legs, nextChecked);
+                }}
+                onChange={(next) => {
+                  dirtyRef.current = true;
+                  const nextLegs = legs.map((item) => (item.legId === leg.legId ? next : item));
                   setLegs(nextLegs);
                   rememberDraft(nextLegs, checked);
                 }}
-              >
-                Add leg
-              </Button>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
+                onRemove={() => {
+                  dirtyRef.current = true;
+                  const nextLegs = legs.filter((item) => item.legId !== leg.legId);
+                  setLegs(nextLegs);
+                  rememberDraft(nextLegs, checked);
+                }}
+              />
+            ))}
+            {slip ? (
+              <div className={styles.addLeg}>
+                <Button
+                  variant="ghost"
+                  type="button"
+                  onClick={() => {
+                    dirtyRef.current = true;
+                    scrollNewLeg.current = true;
+                    const nextLegs = [...legs, blankLeg(legs.length + 1)];
+                    setLegs(nextLegs);
+                    rememberDraft(nextLegs, checked);
+                  }}
+                >
+                  Add leg
+                </Button>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </FieldSwap>
       <RecentSlips
         slips={recent.data?.slips ?? []}
         ready={recent.data != null}
@@ -582,5 +578,16 @@ export function ParlayIntelligencePage() {
         }}
       />
     </section>
+  );
+}
+
+function Metric({ label, value, title }: { label: string; value: string; title?: string }) {
+  return (
+    <div className={styles.metric} title={title}>
+      <span className={styles.metricLabel} title={title}>
+        {label}
+      </span>
+      <strong>{value}</strong>
+    </div>
   );
 }

@@ -2,7 +2,17 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from './Button';
 import styles from './copy.module.css';
 
-export function CopyButton({ text, label = 'Copy ticket text' }: { text: string; label?: string }) {
+export function CopyButton({
+  text,
+  label = 'Copy ticket text',
+  className,
+  glass,
+}: {
+  text: string;
+  label?: string;
+  className?: string;
+  glass?: boolean;
+}) {
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const timer = useRef<number | null>(null);
   const empty = text.trim() === '' || text.trim() === 'Pass';
@@ -32,7 +42,7 @@ export function CopyButton({ text, label = 'Copy ticket text' }: { text: string;
   const idle = empty ? 'No slip to copy' : label;
   return (
     <span className={styles.copy}>
-      <Button variant="ghost" onClick={() => void copy()} disabled={empty}>
+      <Button variant="ghost" className={className} glass={glass} onClick={() => void copy()} disabled={empty}>
         {state === 'copied' ? 'Copied' : state === 'failed' ? 'Copy failed' : idle}
       </Button>
       <span className={styles.live} aria-live="polite">

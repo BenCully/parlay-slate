@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { waitUntilLoaded } from './loaded';
 
 async function expectNoScroll(page: import('@playwright/test').Page) {
   const overflow = await page.evaluate(() => ({
@@ -18,7 +19,7 @@ async function serious(page: import('@playwright/test').Page) {
 test('grade a run, write a lesson, and keep the phone layout', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/review');
-  await expect(page.getByRole('heading', { level: 1, name: 'Review' })).toBeVisible();
+  await waitUntilLoaded(page, 'Review');
   await page.getByRole('link', { name: 'Open review' }).first().click();
   await page.getByRole('button', { name: 'Fetch outcomes' }).click();
   await expect(page.getByRole('status')).toContainText(/Settled \d+ legs/);
@@ -41,7 +42,7 @@ test('grade a run, write a lesson, and keep the phone layout', async ({ page }) 
   for (const width of [1024, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/review');
-    await expect(page.getByRole('heading', { level: 1, name: 'Review' })).toBeVisible();
+    await waitUntilLoaded(page, 'Review');
     await expectNoScroll(page);
     if (width === 320) await serious(page);
   }
@@ -51,7 +52,7 @@ test('the override dialog is keyboard only', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/review');
   await page
-    .locator('article')
+    .locator('tr')
     .filter({ hasText: /Partial|Graded/ })
     .getByRole('link', { name: 'Open review' })
     .click();
@@ -73,6 +74,6 @@ test('reduced motion still shows the review', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto('/review');
-  await expect(page.getByRole('heading', { name: 'Review' })).toBeVisible();
+  await waitUntilLoaded(page, 'Review');
   await expectNoScroll(page);
 });

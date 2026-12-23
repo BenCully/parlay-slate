@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   ApiError,
@@ -76,6 +76,15 @@ function playbookMarkdown(
     }
   }
   return `${lines.join('\n')}\n`;
+}
+
+function RunScroll({ children }: { children: ReactNode }) {
+  return (
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: a sideways-scrolling table needs a keyboard stop
+    <div className={styles.scroll} tabIndex={0}>
+      {children}
+    </div>
+  );
 }
 
 function gradeLabel(state: string) {
@@ -224,7 +233,7 @@ export function ReviewPage() {
             </Button>
           </div>
           {actionNote ? <p role="status">{actionNote}</p> : null}
-          {runs.isPending ? <Skeleton variant="list" label="Loading review runs." /> : null}
+          {runs.isPending ? <Skeleton label="Loading review runs." /> : null}
           {runs.isError ? (
             <StateView
               kind="error"
@@ -260,55 +269,92 @@ export function ReviewPage() {
               </StateView>
             )
           ) : null}
-          <div className={styles.stack}>
-            {rows.map((run) => {
-              const day = run.slateDay ?? 'Saved run';
-              const model =
-                run.model === 'jev'
-                  ? 'Jev'
-                  : run.model === 'tail-jev'
-                    ? 'Tail-Jev'
-                    : (run.model ?? 'Model not recorded');
-              const grade = gradeLabel(run.gradeState);
-              const record = aggregateRecord(run.wins, run.losses);
-              const topTag = run.topTags?.[0];
-              return (
-                <article key={run.runId} data-pane="" className={styles.catalogRow}>
-                  <Link to={`/review/runs/${run.runId}`} aria-label={`Open review: ${day} ${model}, ${grade}`}>
-                    {day} · {model}
-                  </Link>
-                  <span>
-                    {grade}{' '}
-                    <Badge tone={record.tone} size="sm">
-                      {record.label}
-                    </Badge>
-                  </span>
-                  {run.sports?.length ? <span>{run.sports.join(', ')}</span> : null}
-                  {topTag ? (
-                    <Badge tone="neutral" size="sm">
-                      {tagLabel(topTag)}
-                    </Badge>
-                  ) : null}
-                  <span>{run.riskLevel == null ? 'Risk: not recorded' : `Risk ${run.riskLevel}`}</span>
-                  <span>
-                    Taken {run.wins}W–{run.losses}L
-                  </span>
-                  <span>
-                    Shadow {run.shadowWins}-{run.shadowLosses}
-                  </span>
-                  <span>
-                    Parlays {run.parlayWins}W–{run.parlayLosses}L
-                  </span>
-                  <span>
-                    {run.netUnits >= 0 ? '+' : ''}
-                    {run.netUnits.toFixed(1)} units
-                  </span>
-                  {run.pending > 0 ? <span>{run.pending} pending</span> : null}
-                  {run.unmatched > 0 ? <span>{run.unmatched} need a match</span> : null}
-                </article>
-              );
-            })}
-          </div>
+          {rows.length ? (
+            <RunScroll>
+              <table className={styles.dataTable}>
+                <caption className={styles.srOnly}>Imported runs</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Run</th>
+                    <th scope="col">Grade</th>
+                    <th scope="col">Sports</th>
+                    <th scope="col">Tag</th>
+                    <th scope="col">Risk</th>
+                    <th scope="col">Taken</th>
+                    <th scope="col">Shadow</th>
+                    <th scope="col">Parlays</th>
+                    <th scope="col">Units</th>
+                    <th scope="col">Pending</th>
+                    <th scope="col">Need a match</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((run) => {
+                    const day = run.slateDay ?? 'Saved run';
+                    const model =
+                      run.model === 'jev'
+                        ? 'Jev'
+                        : run.model === 'tail-jev'
+                          ? 'Tail-Jev'
+                          : (run.model ?? 'Model not recorded');
+                    const grade = gradeLabel(run.gradeState);
+                    const record = aggregateRecord(run.wins, run.losses);
+                    const topTag = run.topTags?.[0];
+                    const units = `${run.netUnits >= 0 ? '+' : ''}${run.netUnits.toFixed(1)}`;
+                    return (
+                      <tr key={run.runId}>
+                        <th scope="row">
+                          <Link to={`/review/runs/${run.runId}`} aria-label={`Open review: ${day} ${model}, ${grade}`}>
+                            {day} · {model}
+                          </Link>
+                        </th>
+                        <td>
+                          <span className={styles.gradeCell}>
+                            <span>{grade}</span>
+                            <Badge tone={record.tone} size="sm">
+                              {record.label}
+                            </Badge>
+                          </span>
+                        </td>
+                        <td className={styles.sportsCell}>{run.sports?.length ? run.sports.join(', ') : '\u2014'}</td>
+                        <td>
+                          {topTag ? (
+                            <Badge tone="neutral" size="sm">
+                              {tagLabel(topTag)}
+                            </Badge>
+                          ) : (
+                            '\u2014'
+                          )}
+                        </td>
+                        <td>
+                          {run.riskLevel == null ? (
+                            <>
+                              {'\u2014'}
+                              <span className={styles.srOnly}>Not recorded</span>
+                            </>
+                          ) : (
+                            run.riskLevel
+                          )}
+                        </td>
+                        <td>
+                          {run.wins}W–{run.losses}L
+                        </td>
+                        <td>
+                          {run.shadowWins}-{run.shadowLosses}
+                        </td>
+                        <td>
+                          {run.parlayWins}W–{run.parlayLosses}L
+                        </td>
+                        <td>{units}</td>
+                        <td>{run.pending > 0 ? run.pending : '\u2014'}</td>
+                        <td>{run.unmatched > 0 ? run.unmatched : '\u2014'}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </RunScroll>
+          ) : null}
           {rows.length ? (
             <div className={styles.row}>
               <span>Showing {rows.length} run(s)</span>
@@ -337,7 +383,7 @@ export function ReviewPage() {
           </div>
           {exportNote ? <p role="status">{exportNote}</p> : null}
           {actionNote ? <p role="status">{actionNote}</p> : null}
-          {lessons.isPending ? <Skeleton variant="list" label="Loading lessons." /> : null}
+          {lessons.isPending ? <Skeleton label="Loading lessons." /> : null}
           {lessons.isError ? (
             <StateView
               kind="error"

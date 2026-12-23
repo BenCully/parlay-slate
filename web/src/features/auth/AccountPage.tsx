@@ -56,6 +56,7 @@ export function AccountPage() {
     await queryClient.invalidateQueries({ queryKey: ['bootstrap'] });
     await queryClient.invalidateQueries({ queryKey: ['run-history'] });
     await queryClient.invalidateQueries({ queryKey: ['run'] });
+    await queryClient.invalidateQueries({ queryKey: ['user-usage'] });
   }
 
   async function onProfileSubmit(event: FormEvent<HTMLFormElement>) {
@@ -180,12 +181,15 @@ export function AccountPage() {
     }
   }
 
-  if (me.isPending) return <Skeleton variant="form" label="Loading your account." />;
-  if (!user) {
+  if (me.isPending || !user) {
     return (
       <section className={styles.accountPage}>
         <h1 className={shell.pageTitle}>Account</h1>
-        <ErrorNote message={errorMessage(me.error, 'Could not load your account.')} />
+        {me.isPending ? (
+          <Skeleton label="Loading your account." />
+        ) : (
+          <ErrorNote message={errorMessage(me.error, 'Could not load your account.')} />
+        )}
       </section>
     );
   }

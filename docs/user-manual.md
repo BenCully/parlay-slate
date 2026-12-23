@@ -37,7 +37,7 @@ There is no odds key. ESPN's public site is the evidence source and does not nee
 
 Analytics and Review are the Results pages. Analytics answers how graded picks did across runs. Review answers what happened on one run. Grading reads ESPN. It does not change a gate.
 
-Read a sport card as a group, not as a single percentage. The big number is the hit ratio: wins divided by wins plus losses. Pushes, voids, and games that have not finished are listed beside that record and are not in the percentage. The range under it is a 95% Wilson interval. A small sample stays dim and says so. The points next to the ratio are the beat-the-market delta: the hit ratio minus the average price of those same legs. Hitting 78% on short favorites can still be trailing the market. The chip says "Beating the market", "Trailing the market", or "Within noise".
+Read a sport row as a group, not as a single percentage. Hit is wins divided by wins plus losses. Pushes, voids, and games that have not finished sit in the record and are not in the percentage. The range beside the hit is a 95% Wilson interval. A small sample is marked Low n. Vs market is the beat-the-market delta: the hit ratio minus the average price of those same legs. Hitting 78% on short favorites can still be trailing the market. The verdict says "Ahead of the market", "Behind the market", or "No clear edge yet". The sports and runs tables scroll inside the pane when the row is wider than the window.
 
 ROI is one unit flat on each Take. A win at plus money pays the plus price in units. A win at minus money pays 100 divided by the absolute price. A loss is minus one unit. Leans and passes are shadow results. They are not in the default ROI. Including them labels the units as shadow units.
 
