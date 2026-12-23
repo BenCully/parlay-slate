@@ -146,6 +146,23 @@ test('supported at 0.80 is a take and a lower support is a lean', async () => {
   );
 });
 
+test('null token counts stay unknown and numeric counts still map', () => {
+  const numeric = judgementFrom(answer('supported', 0.9));
+  assert.equal(numeric.grade, 'take');
+  assert.equal(numeric.inputTokens, 20);
+  assert.equal(numeric.outputTokens, 8);
+
+  const missing = judgementFrom({
+    ...answer('supported', 0.9),
+    usage: { input_tokens: null, output_tokens: null },
+  });
+  assert.equal(missing.grade, numeric.grade);
+  assert.equal(missing.verdict, numeric.verdict);
+  assert.equal(missing.confidence, numeric.confidence);
+  assert.equal(missing.inputTokens, null);
+  assert.equal(missing.outputTokens, null);
+});
+
 test('an unsupported sport does not call Jev', async () => {
   let called = false;
   const result = await judgeLeg('Player wins', { ...facts, covered: false }, 'other', {
