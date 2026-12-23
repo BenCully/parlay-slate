@@ -26,6 +26,7 @@ export function claimsFor(row: Built): Claim[] {
         id: row.id,
         claim: claimText(row.player.name, row.info, row.side, row.point, row.opponent, row.commence),
         evidence: row.brief.evidence,
+        eventId: row.eventId,
       },
     ];
   }
@@ -34,11 +35,13 @@ export function claimsFor(row: Built): Claim[] {
       id: row.overId,
       claim: claimText(row.player.name, row.info, 'Over', row.point, row.opponent, row.commence),
       evidence: row.overBrief.evidence,
+      eventId: row.eventId,
     },
     {
       id: row.underId,
       claim: claimText(row.player.name, row.info, 'Under', row.point, row.opponent, row.commence),
       evidence: row.underBrief.evidence,
+      eventId: row.eventId,
     },
   ];
 }

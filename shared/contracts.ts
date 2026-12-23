@@ -1,5 +1,6 @@
 import { type Static, type TSchema, Type } from '@sinclair/typebox';
 import { AuthMeSchema } from './auth-contracts.js';
+import { WeatherBlockSchema, WeatherSummarySchema } from './weather.js';
 
 const nul = <T extends TSchema>(schema: T) => Type.Union([schema, Type.Null()]);
 
@@ -49,6 +50,8 @@ const runFields = {
   scope: ScopeSchema,
   includeProps: Type.Boolean(),
   risk: Type.Optional(Type.Integer({ minimum: 0, maximum: 100 })),
+  /** Factor venue weather into the evidence. Missing means off, and off is not remembered. */
+  weather: Type.Optional(Type.Boolean()),
 };
 
 export const RunRequestSchema = Type.Union([
@@ -311,6 +314,7 @@ export const SlateSchema = Type.Object(
     sports: Type.Array(SportSchema),
     counts: CountsSchema,
     warnings: Type.Array(Type.String({ maxLength: 400 })),
+    weather: Type.Optional(WeatherBlockSchema),
   },
   { additionalProperties: false },
 );
@@ -343,6 +347,7 @@ export const RunSummarySchema = Type.Object(
     actorAvatarRevision: Type.Optional(nul(Type.String({ minLength: 1, maxLength: 40 }))),
     counts: Type.Optional(CountsSchema),
     scope: Type.Optional(Type.Array(Type.String({ maxLength: 120 }), { maxItems: 24 })),
+    weather: Type.Optional(WeatherSummarySchema),
     invalid: Type.Boolean(),
   },
   { additionalProperties: false },

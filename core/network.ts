@@ -4,15 +4,17 @@ import { envValue } from './env.js';
 // throw OfflineError before any network traffic. ESPN is free evidence and
 // stays allowed unless PARLAY_OFFLINE_ESPN=1. Production never sets either
 // variable, so production behavior is unchanged.
-export type NetworkKind = 'typesafe' | 'autojev' | 'odds' | 'espn';
+export type NetworkKind = 'typesafe' | 'autojev' | 'odds' | 'espn' | 'weather';
+
+function offlineMessage(kind: NetworkKind) {
+  if (kind === 'espn') return 'Offline: ESPN reads are disabled (PARLAY_OFFLINE_ESPN=1).';
+  if (kind === 'weather') return 'Offline: weather reads are disabled (PARLAY_OFFLINE_WEATHER=1).';
+  return 'Offline: paid calls are disabled (PARLAY_OFFLINE=1).';
+}
 
 export class OfflineError extends Error {
   constructor(kind: NetworkKind) {
-    super(
-      kind === 'espn'
-        ? 'Offline: ESPN reads are disabled (PARLAY_OFFLINE_ESPN=1).'
-        : 'Offline: paid calls are disabled (PARLAY_OFFLINE=1).',
-    );
+    super(offlineMessage(kind));
     this.name = 'OfflineError';
   }
 }
@@ -37,6 +39,10 @@ function fetchIsTestStubbed(): boolean {
 export function assertNetworkAllowed(kind: NetworkKind): void {
   if (kind === 'espn') {
     if (envValue('PARLAY_OFFLINE_ESPN') === '1') throw new OfflineError(kind);
+    return;
+  }
+  if (kind === 'weather') {
+    if (envValue('PARLAY_OFFLINE_WEATHER') === '1') throw new OfflineError(kind);
     return;
   }
   if (offlineMode() && !fetchIsTestStubbed()) throw new OfflineError(kind);

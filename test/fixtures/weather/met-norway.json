@@ -1,0 +1,25 @@
+{
+  "properties": {
+    "timeseries": [
+      {
+        "time": "2026-12-27T18:00:00Z",
+        "data": {
+          "instant": {
+            "details": {
+              "air_temperature": 8,
+              "relative_humidity": 80,
+              "wind_from_direction": 220,
+              "wind_speed": 8,
+              "wind_speed_of_gust": 12,
+              "cloud_area_fraction": 90
+            }
+          },
+          "next_1_hours": {
+            "summary": { "symbol_code": "rain" },
+            "details": { "precipitation_amount": 1.2, "probability_of_precipitation": 60 }
+          }
+        }
+      }
+    ]
+  }
+}

@@ -4,7 +4,69 @@ import type { RunContext, RunOutcome, ValidatedRunOptions } from '../core/contex
 import { envValue } from '../core/env.js';
 import { writeAtomic } from '../scripts/snapshot.js';
 import { resolveRiskPolicy, riskBlockOf } from '../shared/risk.js';
-import type { SavedSlate } from '../shared/saved-slate.js';
+import type { SavedSlate, SavedWeather } from '../shared/saved-slate.js';
+
+function fakeWeather(): SavedWeather {
+  return {
+    enabled: true,
+    version: 'weather-v1',
+    counts: { used: 1, notApplicable: 1, unavailable: 1 },
+    games: [
+      {
+        eventId: 'harbor-event',
+        league: 'NFL',
+        venueId: '3933',
+        venueName: 'Soldier Field',
+        coordsSource: 'table',
+        status: 'used',
+        kind: 'forecast',
+        provider: 'open-meteo',
+        fetchedAt: '2026-12-23T18:00:00Z',
+        timezone: 'America/Chicago',
+        values: {
+          tempF: 31,
+          tempFMin: 31,
+          tempFMax: 34,
+          windMphMax: 18,
+          gustMphMax: 29,
+          windDirDeg: 225,
+          precipInTotal: 0,
+          precipProbMax: 10,
+          snowInTotal: 0,
+          humidityPct: 60,
+          feelsLikeFMin: 22,
+          feelsLikeFMax: 24,
+          cloudCoverPct: 80,
+          conditions: 'Cloudy',
+          sunset: '4:23 PM',
+          sunsetDuringGame: false,
+        },
+        sentence:
+          'Weather forecast for kickoff at Soldier Field: 31°F, wind 18 mph from the southwest gusting to 29 mph, precipitation chance 10%, no snow expected.',
+      },
+      {
+        eventId: 'dome-event',
+        league: 'NFL',
+        venueId: '3812',
+        venueName: 'Lucas Oil Stadium',
+        coordsSource: 'table',
+        status: 'not-applicable',
+        reason: 'indoor',
+        sentence: null,
+      },
+      {
+        eventId: 'miss-event',
+        league: 'NFL',
+        venueId: null,
+        venueName: null,
+        coordsSource: null,
+        status: 'unavailable',
+        reason: 'fetch-failed',
+        sentence: 'Weather forecast unavailable for this game.',
+      },
+    ],
+  };
+}
 
 /** Test seam. The server ignores PARLAY_ENGINE=fake unless the process is a test. It does not call a book or a model. */
 export async function runFake(options: ValidatedRunOptions, context: RunContext): Promise<RunOutcome> {
@@ -48,6 +110,7 @@ export async function runFake(options: ValidatedRunOptions, context: RunContext)
     oddsSource: options.source,
     ...(context.ranBy ? { ranBy: context.ranBy } : {}),
     ...(options.oddsDay ? { oddsDay: options.oddsDay } : {}),
+    ...(options.weather ? { weather: fakeWeather() } : {}),
     title: 'Test engine slate',
     groups: [],
     sports: [

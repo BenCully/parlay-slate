@@ -186,6 +186,16 @@ export const ENV_REGISTRY = [
     description: 'Set to 1 to block free-evidence reads (ESPN/FotMob) in code (core/network.ts).',
   },
   {
+    name: 'PARLAY_OFFLINE_WEATHER',
+    group: 'runtime',
+    description: 'Set to 1 to block weather reads (Open-Meteo, NWS, MET Norway) in code (core/network.ts).',
+  },
+  {
+    name: 'PARLAY_WEATHER_FIXTURE',
+    group: 'runtime',
+    description: 'Directory of weather JSON fixtures. When set, weather reads that directory instead of the network.',
+  },
+  {
     name: 'PARLAY_SLATE_NO_ANIM',
     group: 'runtime',
     description: 'Set to anything but 0 to hold the launcher logo still instead of animating it.',

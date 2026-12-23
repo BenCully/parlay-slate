@@ -25,6 +25,18 @@ test('start a fake run, land on the board, and see Start locked while it runs', 
   await expect(page.getByRole('button', { name: /Harbor FC/ })).toBeVisible();
 });
 
+test('a weather-on fake run shows the matchup forecast and the partial chip', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/runs/new');
+  await page.getByRole('checkbox', { name: 'Factor weather into decisions' }).check();
+  await page.getByRole('button', { name: 'Start analysis' }).click();
+  await expect(page.getByRole('button', { name: /Harbor FC/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /31°F/ })).toBeVisible();
+  await expect(page.getByText('Weather used · partial')).toBeVisible();
+  await page.getByRole('button', { name: /31°F/ }).click();
+  await expect(page.getByRole('region', { name: 'Weather at the game' }).getByText('Soldier Field')).toBeVisible();
+});
+
 test('cancel a fake run inside the window, and send nothing off localhost', async ({ page }) => {
   const offSite: string[] = [];
   page.on('request', (request) => {

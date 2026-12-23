@@ -1,5 +1,7 @@
-import { Fragment, memo, type ReactNode, useEffect, useRef } from 'react';
+import { Fragment, memo, type ReactNode, useEffect, useRef, useState } from 'react';
 import type { RowDto } from '../../../../shared/contracts.js';
+import type { SavedWeatherGame } from '../../../../shared/saved-slate.js';
+import { weatherHeaderText } from '../../../../shared/weather.js';
 import { Badge, type BadgeTone } from '../../components/Badge';
 import { MOTION, staggerIn } from '../../motion/animate';
 import { useMotion } from '../../motion/preferences';
@@ -20,6 +22,7 @@ import { resolveCrest, type TeamMark, useCrestVersion } from './crests';
 import type { SlateGroup } from './grouping';
 import { METER_LEGEND_TEXT, Meter, meterSummaryText, percentText, twoDecimalText } from './meters';
 import styles from './slate.module.css';
+import { gameWeather, WeatherAtGame } from './WeatherFacts';
 
 const TONE: Record<string, BadgeTone> = { take: 'take', lean: 'lean', pass: 'pass', call: 'call' };
 
@@ -37,6 +40,7 @@ export function DecisionList({
   sport,
   query,
   onOpen,
+  weatherGames,
 }: {
   id?: string;
   label: string;
@@ -51,8 +55,11 @@ export function DecisionList({
   sport: string;
   query: string;
   onOpen: (row: RowDto, trigger: HTMLButtonElement) => void;
+  /** Games from a weather-on run. Omitted when weather was off. */
+  weatherGames?: readonly SavedWeatherGame[];
 }) {
   const crestVersion = useCrestVersion();
+  const [openWeather, setOpenWeather] = useState<string | null>(null);
   const ref = useRef<HTMLElement>(null);
   const { resolved, paused } = useMotion();
   // biome-ignore lint/correctness/useExhaustiveDependencies: staggerKey is the entrance trigger; search/action filters must not replay it
@@ -96,6 +103,7 @@ export function DecisionList({
         ? groups.map((group) => {
             const inProps = propsMode && group.header;
             const subheadTeams = new Set(Object.values(group.subheadBefore ?? {}));
+            const headEvent = group.headerRow && !group.headerRow.legacy ? group.headerRow.eventId : undefined;
             const body: ReactNode[] = [];
             for (const row of group.rows) {
               const subhead = inProps ? group.subheadBefore?.[row.id] : undefined;
@@ -133,10 +141,25 @@ export function DecisionList({
                       sport={sport}
                       title={group.headerLabel}
                       crests={propsGroupCrests(group, league, sport)}
+                      game={gameWeather(weatherGames, headEvent)}
+                      open={openWeather === group.key}
+                      onToggle={() => setOpenWeather((current) => (current === group.key ? null : group.key))}
                     />
                   ) : (
-                    <GroupHead row={group.headerRow} league={league} sport={sport} />
+                    <GroupHead
+                      row={group.headerRow}
+                      league={league}
+                      sport={sport}
+                      game={gameWeather(weatherGames, headEvent)}
+                      open={openWeather === group.key}
+                      onToggle={() => setOpenWeather((current) => (current === group.key ? null : group.key))}
+                    />
                   )
+                ) : null}
+                {openWeather === group.key ? (
+                  <div className={styles.wxOpen}>
+                    <WeatherAtGame game={gameWeather(weatherGames, headEvent)} off={!weatherGames} />
+                  </div>
                 ) : null}
                 {body}
               </div>
@@ -310,19 +333,37 @@ function GroupHead({
   sport,
   title,
   crests,
+  game,
+  open,
+  onToggle,
 }: {
   row: StructuredRow;
   league: string;
   sport: string;
   title?: string;
   crests?: readonly ReturnType<typeof resolveCrest>[];
+  game?: SavedWeatherGame;
+  open?: boolean;
+  onToggle?: () => void;
 }) {
   const formula = sport === 'Formula 1';
+  const summary = game ? weatherHeaderText(game) : null;
+  const indoor = game?.status === 'not-applicable';
   return (
     <div className={styles.groupHead}>
       {formula ? null : <CrestMark crests={crests ?? matchupCrests(row, league)} />}
       <span className={styles.groupMatch}>{formula ? row.opponent : (title ?? row.matchup)}</span>
       <span className={styles.groupKick}>{kickoffText(row)}</span>
+      {summary && onToggle ? (
+        <button
+          type="button"
+          className={indoor ? `${styles.wxButton} ${styles.wxButtonIndoor}` : styles.wxButton}
+          aria-expanded={open === true}
+          onClick={onToggle}
+        >
+          {summary}
+        </button>
+      ) : null}
     </div>
   );
 }

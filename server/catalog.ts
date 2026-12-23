@@ -8,6 +8,7 @@ import type { CompareDto, RunSummaryDto, SlateDto } from '../shared/contracts.js
 import { loadSavedSlate, modelLabel, slateDto, sourceLabel } from '../shared/legacy.js';
 import { type SavedSlate, sportsOf } from '../shared/saved-slate.js';
 import { quoteAge } from '../shared/time.js';
+import { weatherSummary } from '../shared/weather.js';
 
 export type CatalogEntry = {
   id: string;
@@ -146,6 +147,7 @@ function summaryFor(id: string, relativePath: string, slate: SavedSlate | null, 
   const counts = slate ? countsFor(slate, id) : null;
   const scope = scopeOf(slate);
   const actor = actorOf(slate);
+  const weather = weatherSummary(slate?.weather);
   return {
     id,
     alias,
@@ -173,6 +175,7 @@ function summaryFor(id: string, relativePath: string, slate: SavedSlate | null, 
     actorAvatarRevision: null,
     ...(counts ? { counts } : {}),
     ...(scope ? { scope } : {}),
+    ...(weather ? { weather } : {}),
     invalid,
   };
 }

@@ -20,6 +20,7 @@ import { groupPropRows, partitionPropGroups, propStatsFromGroups } from './slate
 import styles from './slate/slate.module.css';
 import { TicketPanel } from './slate/TicketPanel';
 import { useMinWidth } from './slate/use-min-width';
+import { gameWeather, WeatherBadge, WeatherPanel } from './slate/WeatherFacts';
 import { SPORT_ACCENT } from './sport-accent';
 import { sportId } from './sport-id';
 
@@ -317,7 +318,16 @@ export function SlateView({
             <span className={styles.contextBit}>{item.text}</span>
           </Fragment>
         ))}
+        <span className={styles.contextSep} aria-hidden="true">
+          ·
+        </span>
+        {slate.weather ? (
+          <WeatherBadge weather={slate.weather} />
+        ) : (
+          <span className={styles.contextBit}>Weather off</span>
+        )}
       </section>
+      {slate.weather ? <WeatherPanel weather={slate.weather} /> : null}
       <div className={styles.mast}>
         <div className={styles.notice}>
           <DataNotice warnings={notices.all} critical={notices.critical} />
@@ -582,6 +592,7 @@ export function SlateView({
               sport={sport}
               query={query}
               onOpen={openRow}
+              weatherGames={slate.weather?.games}
             />
           </>
         ) : null}
@@ -597,7 +608,15 @@ export function SlateView({
         meta={selected && !selected.legacy ? <DecisionHeadMeta row={selected} /> : null}
         onClose={closeDetail}
       >
-        {selected ? <DecisionDetail row={selected} league={selectedLeague?.label ?? ''} sport={sport} /> : null}
+        {selected ? (
+          <DecisionDetail
+            row={selected}
+            league={selectedLeague?.label ?? ''}
+            sport={sport}
+            weatherOff={!slate.weather}
+            weatherGame={selected.legacy ? undefined : gameWeather(slate.weather?.games, selected.eventId)}
+          />
+        ) : null}
       </DetailDialog>
     </div>
   );

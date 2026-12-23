@@ -1,0 +1,12 @@
+{
+  "results": [
+    {
+      "name": "Chicago",
+      "country_code": "US",
+      "admin1": "Illinois",
+      "latitude": 41.85,
+      "longitude": -87.65,
+      "timezone": "America/Chicago"
+    }
+  ]
+}

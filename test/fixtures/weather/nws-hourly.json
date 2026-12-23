@@ -1,0 +1,16 @@
+{
+  "properties": {
+    "periods": [
+      {
+        "startTime": "2026-12-27T12:00:00-06:00",
+        "temperature": 31,
+        "temperatureUnit": "F",
+        "windSpeed": "18 mph",
+        "windDirection": "SW",
+        "probabilityOfPrecipitation": { "value": 10 },
+        "relativeHumidity": { "value": 55 },
+        "shortForecast": "Cloudy"
+      }
+    ]
+  }
+}
