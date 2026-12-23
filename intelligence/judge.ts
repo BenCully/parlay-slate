@@ -68,7 +68,7 @@ export type LegJudgement = {
 
 export type JudgeAnswer = {
   answers: Record<string, unknown>;
-  usage?: { input_tokens?: number; output_tokens?: number } | null;
+  usage?: { input_tokens?: number | null; output_tokens?: number | null } | null;
 };
 
 export type JudgeClient = {

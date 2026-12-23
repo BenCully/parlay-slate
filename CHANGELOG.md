@@ -6,6 +6,12 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-23T12:55:25-06:00
+
+The production dependency group moved to `@aws-sdk/client-cognito-identity-provider` 3.1194.0, `@fastify/cookie` 11.1.6, `@tanstack/react-query` 5.108.9, `@typesafe-ai/sdk` 0.7.0, and `react-router-dom` 7.18.8. `JudgeAnswer` now accepts `null` token counts, which SDK 0.7.0 can return. A null count still stores as unknown, the same as a missing count, so grades and saved token numbers do not change. `jev-recipes` keeps its own SDK 0.6.0. Risk-50 output is unchanged.
+
+`npm ci` found 0 vulnerabilities. `npm run check`: typecheck, 462 unit tests (23.1s), 53 API tests (12.1s), lint (6 pre-existing warnings), size budget. `npm run test:web`: 46 files, 359 tests (7.7s). `npm run build:web`, gzip budgets, and knip passed. No paid call was made.
+
 ## 2026-12-21T20:45:09-06:00
 
 The desktop Linux freeze shots were re-adopted on ubuntu-latest for the

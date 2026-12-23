@@ -40,19 +40,19 @@
     "ui:shots": "node scripts/ui-shots.mjs"
   },
   "dependencies": {
-    "@aws-sdk/client-cognito-identity-provider": "^3.1191.0",
-    "@fastify/cookie": "^11.1.5",
+    "@aws-sdk/client-cognito-identity-provider": "^3.1194.0",
+    "@fastify/cookie": "^11.1.6",
     "@fastify/static": "^11.0.0",
     "@fastify/type-provider-typebox": "^6.3.1",
     "@sinclair/typebox": "^0.34.52",
-    "@tanstack/react-query": "^5.108.7",
-    "@typesafe-ai/sdk": "0.6.0",
+    "@tanstack/react-query": "^5.108.9",
+    "@typesafe-ai/sdk": "0.7.0",
     "fastify": "^5.12.10",
     "jev-recipes": "0.9.17",
     "qrcode-generator": "^2.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.7"
+    "react-router-dom": "^7.18.8"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
