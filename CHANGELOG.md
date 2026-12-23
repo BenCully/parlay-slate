@@ -6,6 +6,12 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-23T14:21:14-06:00
+
+The Linux visual baselines now include the Weather off line. Home, the Games, Props, and Tickets tabs, and the phone bet dialog were regenerated on ubuntu-latest. The other fifteen linux snapshots were unchanged, and the desktop bet dialog stayed inside the pixel budget. Risk-50 output is unchanged.
+
+`npm run check`: typecheck, 476 unit tests (25.1s), 54 API tests (13.0s), lint (6 pre-existing warnings), size budget. No paid call was made.
+
 ## 2026-12-23T13:58:21-06:00
 
 A run can factor venue weather into the evidence sent to Jev. It stays off unless that run asks for it (`weather=on`, the launcher Weather row, or "Factor weather into decisions" on New run), and the choice is not remembered. With it off, the evidence text and risk-50 output are unchanged. With it on, each outdoor game adds one factual forecast sentence. Indoor and retractable-roof games are skipped. A missed lookup does not fail the run. Open-Meteo is the source. The National Weather Service covers a future US venue when that fails, and MET Norway covers a venue outside the US. A game that has already started uses an archived forecast. Formula 1 stays unavailable until there is a circuit table. Parlay Intelligence is unchanged. A saved run shows Weather used, Weather used · partial, Weather unavailable, or Weather on · no outdoor games. The slate puts a short forecast on each matchup and the full block in the bet details. Older saves show Weather off.
