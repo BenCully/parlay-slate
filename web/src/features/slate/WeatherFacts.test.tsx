@@ -6,6 +6,7 @@ import type { SavedWeatherGame } from '../../../../shared/saved-slate.js';
 import { MotionProvider } from '../../motion/preferences';
 import { DecisionList } from './DecisionList';
 import { groupRows } from './grouping';
+import { WeatherPanel } from './WeatherFacts';
 
 type StructuredRow = Extract<RowDto, { legacy: false }>;
 
@@ -118,5 +119,46 @@ describe('matchup weather', () => {
       </MotionProvider>,
     );
     expect(screen.queryByRole('button', { name: /31°F/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Weather data by Open-Meteo.com' })).toBeNull();
+  });
+
+  it('credits Open-Meteo beside the forecast and skips the credit when no game used it', async () => {
+    const user = userEvent.setup();
+    const rows = [row()];
+    const { rerender } = render(
+      <MotionProvider>
+        <DecisionList
+          label="Games"
+          rows={rows}
+          groups={groupRows(rows, 'Football')}
+          selectedId={null}
+          staggerKey="credit"
+          league="NFL"
+          sport="Football"
+          query=""
+          onOpen={() => {}}
+          weatherGames={[game]}
+        />
+      </MotionProvider>,
+    );
+    await user.click(screen.getByRole('button', { name: /31°F/ }));
+    const credit = screen.getByRole('link', { name: 'Weather data by Open-Meteo.com' });
+    expect(credit.getAttribute('href')).toBe('https://open-meteo.com/');
+    expect(screen.getByRole('link', { name: 'CC BY 4.0' }).getAttribute('href')).toBe(
+      'https://creativecommons.org/licenses/by/4.0/',
+    );
+    expect(screen.getByText(/Summarized for the game window/)).toBeTruthy();
+
+    rerender(
+      <WeatherPanel
+        weather={{
+          enabled: true,
+          version: 'weather-v1',
+          counts: { used: 0, notApplicable: 1, unavailable: 0 },
+          games: [{ ...game, status: 'not-applicable', provider: undefined, values: undefined, sentence: null }],
+        }}
+      />,
+    );
+    expect(screen.queryByRole('link', { name: 'Weather data by Open-Meteo.com' })).toBeNull();
   });
 });

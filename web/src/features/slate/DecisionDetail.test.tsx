@@ -173,6 +173,11 @@ describe('DecisionDetail weather', () => {
     expect(screen.getByText('10%')).toBeTruthy();
     expect(screen.getByText('4:23 PM · during the game')).toBeTruthy();
     expect(screen.getByText('Cloudy')).toBeTruthy();
+    const credit = screen.getByRole('link', { name: 'Weather data by Open-Meteo.com' });
+    expect(credit.getAttribute('href')).toBe('https://open-meteo.com/');
+    expect(screen.getByRole('link', { name: 'CC BY 4.0' }).getAttribute('href')).toBe(
+      'https://creativecommons.org/licenses/by/4.0/',
+    );
   });
 });
 

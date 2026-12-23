@@ -6,6 +6,12 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-23T14:31:19-06:00
+
+When a slate shows Open-Meteo numbers, it shows the credit their licence requires. The line is "Weather data by Open-Meteo.com", linked to Open-Meteo, plus the CC BY 4.0 licence and a note that the numbers are summarized for the game window. It sits on the slate, and again inside that game's forecast, including the bet dialog. A run that did not use Open-Meteo does not show the credit. Risk-50 output is unchanged.
+
+`npm run check`: typecheck, 476 unit tests (25.8s), 54 API tests (13.3s), lint (6 pre-existing warnings), size budget. WeatherFacts and DecisionDetail: 19 tests. The weather-on end-to-end test passed. No paid call was made.
+
 ## 2026-12-23T14:21:14-06:00
 
 The Linux visual baselines now include the Weather off line. Home, the Games, Props, and Tickets tabs, and the phone bet dialog were regenerated on ubuntu-latest. The other fifteen linux snapshots were unchanged, and the desktop bet dialog stayed inside the pixel budget. Risk-50 output is unchanged.

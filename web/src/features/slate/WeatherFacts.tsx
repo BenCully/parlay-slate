@@ -102,6 +102,7 @@ export function WeatherAtGame({ game, off }: { game: SavedWeatherGame | undefine
         {values?.humidityPct != null ? tile('Humidity', `${values.humidityPct}%`) : null}
         {values?.cloudCoverPct != null ? tile('Cloud cover', `${values.cloudCoverPct}%`) : null}
       </div>
+      {game.provider === 'open-meteo' ? <OpenMeteoCredit /> : null}
     </section>
   );
 }
@@ -118,39 +119,43 @@ function providerName(provider: NonNullable<SavedWeatherGame['provider']>) {
   return 'Open-Meteo';
 }
 
+/** CC BY 4.0 credit. Open-Meteo requires this link next to their data. */
+function OpenMeteoCredit() {
+  return (
+    <p className={styles.wxCredit}>
+      <a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a>
+      {' · '}
+      <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
+      {' · Summarized for the game window.'}
+    </p>
+  );
+}
+
 export function WeatherPanel({ weather }: { weather: SavedWeather }) {
   const providers = new Set(weather.games.map((game) => game.provider).filter(Boolean));
+  const fallback = providers.has('nws') || providers.has('met-norway');
   return (
-    <details className={styles.wxPanel}>
-      <summary>Weather for this run</summary>
-      <ul className={styles.wxList}>
-        {weather.games.map((game) => (
-          <li key={game.eventId}>
-            <span className={styles.wxListName}>{game.venueName ?? game.league}</span>
-            <span>{weatherHeaderText(game)}</span>
-          </li>
-        ))}
-      </ul>
-      <p className={styles.wxCredit}>
-        {providers.has('open-meteo') || providers.size === 0 ? (
-          <>
-            Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a>
-          </>
+    <div className={styles.wxCreditBlock}>
+      {providers.has('open-meteo') ? <OpenMeteoCredit /> : null}
+      <details className={styles.wxPanel}>
+        <summary>Weather for this run</summary>
+        <ul className={styles.wxList}>
+          {weather.games.map((game) => (
+            <li key={game.eventId}>
+              <span className={styles.wxListName}>{game.venueName ?? game.league}</span>
+              <span>{weatherHeaderText(game)}</span>
+            </li>
+          ))}
+        </ul>
+        {fallback ? (
+          <p className={styles.wxCredit}>
+            {providers.has('nws') ? <a href="https://www.weather.gov/">National Weather Service</a> : null}
+            {providers.has('nws') && providers.has('met-norway') ? ' · ' : null}
+            {providers.has('met-norway') ? <a href="https://api.met.no/">MET Norway</a> : null}
+          </p>
         ) : null}
-        {providers.has('nws') ? (
-          <>
-            {' '}
-            · <a href="https://www.weather.gov/">National Weather Service</a>
-          </>
-        ) : null}
-        {providers.has('met-norway') ? (
-          <>
-            {' '}
-            · <a href="https://api.met.no/">MET Norway</a>
-          </>
-        ) : null}
-      </p>
-    </details>
+      </details>
+    </div>
   );
 }
 

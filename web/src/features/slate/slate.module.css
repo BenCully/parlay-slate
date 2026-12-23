@@ -412,8 +412,9 @@
 .wxList { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
 .wxList li { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; }
 .wxListName { color: var(--text); font-weight: 650; }
-.wxCredit { margin: 0; }
-.wxCredit a { color: inherit; }
+.wxCreditBlock { margin: 0 0 var(--space-10); }
+.wxCredit { margin: 0 0 8px; color: var(--muted); font-size: var(--fs-label); }
+.wxCredit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 @media (max-width: 720px) {
   .wxGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
