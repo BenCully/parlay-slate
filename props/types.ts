@@ -39,7 +39,7 @@ export type PropCheck = {
   executionMs?: number | null;
 };
 
-export type Claim = { id: string; claim: string; evidence: string };
+export type Claim = { id: string; claim: string; evidence: string; eventId?: string };
 
 export type SideName = 'Over' | 'Under' | 'Yes';
 

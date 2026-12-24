@@ -23,6 +23,7 @@ const SRC_DIRS = [
   'sports',
   'ui',
   'web/src',
+  'weather',
 ];
 const PATTERNS: Record<string, Record<string, string>> = {
   'api.typesafe': {},
@@ -115,6 +116,7 @@ test('paid endpoints appear only in allow-listed, gated files', () => {
 test('PARLAY_OFFLINE=1 blocks paid kinds with the documented message; ESPN needs its own flag', () => {
   const previousOffline = process.env.PARLAY_OFFLINE;
   const previousEspn = process.env.PARLAY_OFFLINE_ESPN;
+  const previousWeather = process.env.PARLAY_OFFLINE_WEATHER;
   try {
     process.env.PARLAY_OFFLINE = '1';
     delete process.env.PARLAY_OFFLINE_ESPN;
@@ -126,8 +128,13 @@ test('PARLAY_OFFLINE=1 blocks paid kinds with the documented message; ESPN needs
       );
     }
     assertNetworkAllowed('espn');
+    assertNetworkAllowed('weather');
     process.env.PARLAY_OFFLINE_ESPN = '1';
     assert.throws(() => assertNetworkAllowed('espn'), /PARLAY_OFFLINE_ESPN=1/);
+    assertNetworkAllowed('weather');
+    process.env.PARLAY_OFFLINE_WEATHER = '1';
+    assert.throws(() => assertNetworkAllowed('weather'), /PARLAY_OFFLINE_WEATHER=1/);
+    delete process.env.PARLAY_OFFLINE_WEATHER;
     process.env.PARLAY_OFFLINE = '0';
     delete process.env.PARLAY_OFFLINE_ESPN;
     assertNetworkAllowed('typesafe');
@@ -136,5 +143,7 @@ test('PARLAY_OFFLINE=1 blocks paid kinds with the documented message; ESPN needs
     else process.env.PARLAY_OFFLINE = previousOffline;
     if (previousEspn == null) delete process.env.PARLAY_OFFLINE_ESPN;
     else process.env.PARLAY_OFFLINE_ESPN = previousEspn;
+    if (previousWeather == null) delete process.env.PARLAY_OFFLINE_WEATHER;
+    else process.env.PARLAY_OFFLINE_WEATHER = previousWeather;
   }
 });

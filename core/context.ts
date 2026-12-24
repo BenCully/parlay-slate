@@ -18,6 +18,8 @@ export type ValidatedRunOptions = {
   /** Bypass and overwrite the exact decision cache (R19). Separate from
    *  `fresh`, which refreshes prices only. Omitted means cached. */
   decisionsFresh?: boolean;
+  /** Factor venue weather into the evidence. Omitted means off, and off is not saved. */
+  weather?: boolean;
   risk: number;
 };
 

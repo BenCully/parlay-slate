@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { BoardDto, RowDto, SlateDto } from '../../../shared/contracts.js';
+import { weatherOffForLeague } from '../../../shared/weather.js';
 import { Badge, type BadgeTone } from '../components/Badge';
 import { Button, ButtonLink } from '../components/Button';
 import { Chip } from '../components/Chip';
@@ -20,6 +21,7 @@ import { groupPropRows, partitionPropGroups, propStatsFromGroups } from './slate
 import styles from './slate/slate.module.css';
 import { TicketPanel } from './slate/TicketPanel';
 import { useMinWidth } from './slate/use-min-width';
+import { gameWeather, WeatherBadge, WeatherPanel } from './slate/WeatherFacts';
 import { SPORT_ACCENT } from './sport-accent';
 import { sportId } from './sport-id';
 
@@ -266,6 +268,7 @@ export function SlateView({
   // The board the source-health strip and the sticky bar describe: props on
   // the Props view, games otherwise (Tickets read the games board).
   const sourceBoard = view === 'props' ? selectedLeague?.props : selectedLeague?.games;
+  const forecastOff = weatherOffForLeague(slate.weather?.games, selectedLeague?.label ?? '');
   const contextItems = [
     { id: 'model', text: slate.modelLabel ? `Model ${slate.modelLabel}` : 'Model not recorded' },
     { id: 'source', text: slate.oddsSourceLabel ?? 'Source not recorded' },
@@ -317,7 +320,16 @@ export function SlateView({
             <span className={styles.contextBit}>{item.text}</span>
           </Fragment>
         ))}
+        <span className={styles.contextSep} aria-hidden="true">
+          ·
+        </span>
+        {slate.weather && !forecastOff ? (
+          <WeatherBadge weather={slate.weather} />
+        ) : (
+          <span className={styles.contextBit}>Weather off</span>
+        )}
       </section>
+      {slate.weather && !forecastOff ? <WeatherPanel weather={slate.weather} /> : null}
       <div className={styles.mast}>
         <div className={styles.notice}>
           <DataNotice warnings={notices.all} critical={notices.critical} />
@@ -582,6 +594,7 @@ export function SlateView({
               sport={sport}
               query={query}
               onOpen={openRow}
+              weatherGames={slate.weather?.games}
             />
           </>
         ) : null}
@@ -597,7 +610,15 @@ export function SlateView({
         meta={selected && !selected.legacy ? <DecisionHeadMeta row={selected} /> : null}
         onClose={closeDetail}
       >
-        {selected ? <DecisionDetail row={selected} league={selectedLeague?.label ?? ''} sport={sport} /> : null}
+        {selected ? (
+          <DecisionDetail
+            row={selected}
+            league={selectedLeague?.label ?? ''}
+            sport={sport}
+            weatherOff={forecastOff}
+            weatherGame={selected.legacy ? undefined : gameWeather(slate.weather?.games, selected.eventId)}
+          />
+        ) : null}
       </DetailDialog>
     </div>
   );

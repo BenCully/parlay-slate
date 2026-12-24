@@ -3,7 +3,15 @@
 import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { SavedLeague, SavedSlate, SavedSport } from '../shared/saved-slate.js';
+import type {
+  SavedBoard,
+  SavedLeague,
+  SavedSlate,
+  SavedSport,
+  SavedWeather,
+  SavedWeatherGame,
+} from '../shared/saved-slate.js';
+import { weatherCounts } from '../weather/run.js';
 
 export async function writeAtomic(path: string, body: string) {
   const temp = `${path}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
@@ -63,6 +71,66 @@ function originOf(previous: SavedSlate, entry: OriginMark): OriginMark {
   };
 }
 
+function eventIdsOf(board: SavedBoard | undefined) {
+  const ids: string[] = [];
+  for (const decision of board?.decisions ?? []) {
+    if (decision.eventId) ids.push(decision.eventId);
+  }
+  for (const decision of board?.derivedDecisions ?? []) {
+    if (decision.eventId) ids.push(decision.eventId);
+  }
+  return ids;
+}
+
+/** Retained boards keep the earlier run's mark. A whole retained sport marks every league. */
+function retainedBoards(sports: SavedSport[]) {
+  const retained = new Set<string>();
+  const fresh = new Set<string>();
+  for (const sport of sports) {
+    const sportKept = Boolean(sport.fromSavedAt);
+    const leagues = sport.leagues?.length
+      ? sport.leagues
+      : [{ games: sport.games, props: sport.props, fromSavedAt: sport.fromSavedAt }];
+    for (const league of leagues) {
+      const target = sportKept || league.fromSavedAt ? retained : fresh;
+      for (const id of [...eventIdsOf(league.games), ...eventIdsOf(league.props)]) target.add(id);
+    }
+  }
+  return { retained, fresh };
+}
+
+/**
+ * Weather follows the boards that remain. A kept board keeps the forecast rows
+ * for its events. A board this run rebuilt uses this run's weather, including
+ * none. A weather-off rebuild does not drop forecasts still on a kept board,
+ * and a weather-on rebuild does not describe a kept weather-off board as a miss.
+ */
+function mergedWeather(previous: SavedSlate, next: SavedSlate, sports: SavedSport[]): SavedWeather | undefined {
+  const { retained, fresh } = retainedBoards(sports);
+  const games: SavedWeatherGame[] = [];
+  const seen = new Set<string>();
+  const take = (game: SavedWeatherGame, keep: boolean) => {
+    if (!game.eventId || seen.has(game.eventId) || !keep) return;
+    seen.add(game.eventId);
+    games.push(game);
+  };
+  if (next.weather?.enabled) {
+    for (const game of next.weather.games) take(game, true);
+  }
+  if (previous.weather?.enabled) {
+    for (const game of previous.weather.games) {
+      take(game, retained.has(game.eventId) && !fresh.has(game.eventId));
+    }
+  }
+  if (games.length) {
+    return { enabled: true, version: 'weather-v1', counts: weatherCounts(games), games };
+  }
+  // The fresh run asked for weather and classified nothing. Keep that block
+  // so the chip does not say the toggle was off.
+  if (next.weather?.enabled) return next.weather;
+  return undefined;
+}
+
 /**
  * Fold a scoped save into the previous save for the same day and model (R20).
  * Sports and leagues this run built replace the old ones. Skipped sports and
@@ -103,7 +171,11 @@ export function mergeScopedSnapshot(previous: SavedSlate, next: SavedSlate): Sav
   for (const sport of next.sports ?? []) {
     if (!previous.sports.some((prev) => prev.label === sport.label)) sports.push(sport);
   }
-  return { ...next, sports };
+  const weather = mergedWeather(previous, next, sports);
+  const merged: SavedSlate = { ...next, sports };
+  if (weather) merged.weather = weather;
+  else delete merged.weather;
+  return merged;
 }
 
 async function archivePrevious(dir: string, fileName: string, nextBody: string) {

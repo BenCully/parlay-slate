@@ -17,6 +17,7 @@ async function perform(state: UiState): Promise<{ ok: boolean; interrupt: boolea
         risk: state.risk,
         sports: state.sports,
         props: state.props,
+        weather: state.weather,
         fromLauncher: true,
         ...(state.action === 'replay' ? { odds: state.oddsDay } : state.dateMode === 'day' ? { day: state.day } : {}),
       });

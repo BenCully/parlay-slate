@@ -86,6 +86,7 @@ export function readStartArgs(argv: string[]) {
   let risk: number | undefined;
   let sports: string[] | undefined;
   let props: false | undefined;
+  let weather = false;
   const positional: string[] = [];
   for (const arg of argv) {
     if (arg === '--') continue;
@@ -131,6 +132,15 @@ export function readStartArgs(argv: string[]) {
       decisionsFresh = true;
       continue;
     }
+    const weatherArg = /^(?:--)?weather=(.*)$/.exec(arg);
+    if (weatherArg) {
+      const value = (weatherArg[1] ?? '').trim().toLowerCase();
+      if (value !== 'on') {
+        throw new Error(`Unknown weather value "${(weatherArg[1] ?? '').trim()}". The only valid value is weather=on.`);
+      }
+      weather = true;
+      continue;
+    }
     const riskArg = /^(?:--)?risk=(.*)$/.exec(arg);
     if (riskArg) {
       const text = (riskArg[1] ?? '').trim();
@@ -143,7 +153,9 @@ export function readStartArgs(argv: string[]) {
       continue;
     }
     if (arg.startsWith('--'))
-      throw new Error(`Unknown option "${arg}". Use --fresh, model=, odds=, risk=, sports=, props=, or decisions=.`);
+      throw new Error(
+        `Unknown option "${arg}". Use --fresh, model=, odds=, risk=, sports=, props=, decisions=, or weather=.`,
+      );
     positional.push(arg);
   }
   const dates = positional.filter((arg) => !arg.endsWith('.json'));
@@ -163,6 +175,7 @@ export function readStartArgs(argv: string[]) {
     ...(sports ? { sports } : {}),
     ...(props != null ? { props } : {}),
     ...(decisionsFresh ? { decisionsFresh: true } : {}),
+    ...(weather ? { weather: true } : {}),
   };
 }
 

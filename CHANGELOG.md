@@ -6,6 +6,30 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-24T12:02:19-06:00
+
+The weather review's seven gaps are fixed. `PARLAY_OFFLINE_WEATHER=1` now records `offline` on that game. A scoped save keeps each board's own forecast: a weather-off rebuild no longer drops the sentences on a kept board, and a weather-on rebuild no longer calls a kept weather-off board a missed forecast. Forecast lookups for the games on one board run together, so one stalled provider does not add its timeout once per game. A US city whose geocode omits the country code stays on the National Weather Service fallback. A blank country code does not call MET Norway. A null country still does. The fake weather-on board shows the indoor game and the missed game, so those headers are on the Games tab. An enabled weather block that classified no games says Weather unavailable. It does not say Weather on · no outdoor games. Risk-50 output is unchanged.
+
+`npm run check`: typecheck, 482 unit tests (22.4s), 54 API tests (11.7s), lint (6 pre-existing warnings), size budget. WeatherFacts and DecisionDetail: 19 tests. `web/e2e/run.spec.ts`: 3 passed, including the indoor and missed-forecast headers. No paid call was made.
+
+## 2026-12-23T14:31:19-06:00
+
+When a slate shows Open-Meteo numbers, it shows the credit their licence requires. The line is "Weather data by Open-Meteo.com", linked to Open-Meteo, plus the CC BY 4.0 licence and a note that the numbers are summarized for the game window. It sits on the slate, and again inside that game's forecast, including the bet dialog. A run that did not use Open-Meteo does not show the credit. Risk-50 output is unchanged.
+
+`npm run check`: typecheck, 476 unit tests (25.8s), 54 API tests (13.3s), lint (6 pre-existing warnings), size budget. WeatherFacts and DecisionDetail: 19 tests. The weather-on end-to-end test passed. No paid call was made.
+
+## 2026-12-23T14:21:14-06:00
+
+The Linux visual baselines now include the Weather off line. Home, the Games, Props, and Tickets tabs, and the phone bet dialog were regenerated on ubuntu-latest. The other fifteen linux snapshots were unchanged, and the desktop bet dialog stayed inside the pixel budget. Risk-50 output is unchanged.
+
+`npm run check`: typecheck, 476 unit tests (25.1s), 54 API tests (13.0s), lint (6 pre-existing warnings), size budget. No paid call was made.
+
+## 2026-12-23T13:58:21-06:00
+
+A run can factor venue weather into the evidence sent to Jev. It stays off unless that run asks for it (`weather=on`, the launcher Weather row, or "Factor weather into decisions" on New run), and the choice is not remembered. With it off, the evidence text and risk-50 output are unchanged. With it on, each outdoor game adds one factual forecast sentence. Indoor and retractable-roof games are skipped. A missed lookup does not fail the run. Open-Meteo is the source. The National Weather Service covers a future US venue when that fails, and MET Norway covers a venue outside the US. A game that has already started uses an archived forecast. Formula 1 stays unavailable until there is a circuit table. Parlay Intelligence is unchanged. A saved run shows Weather used, Weather used · partial, Weather unavailable, or Weather on · no outdoor games. The slate puts a short forecast on each matchup and the full block in the bet details. Older saves show Weather off.
+
+`npm run check`: typecheck, 476 unit tests (25.5s), 54 API tests (13.1s), lint (6 pre-existing warnings), size budget. `npm run test:web`: 47 files, 364 tests (6.4s). `npm run build:web` and gzip budgets passed. `npm run test:e2e`: 23 passed, plus 2 visual tests after the darwin snapshots picked up the Weather off line. knip passed. No paid call was made.
+
 ## 2026-12-23T12:55:25-06:00
 
 The production dependency group moved to `@aws-sdk/client-cognito-identity-provider` 3.1194.0, `@fastify/cookie` 11.1.6, `@tanstack/react-query` 5.108.9, `@typesafe-ai/sdk` 0.7.0, and `react-router-dom` 7.18.8. `JudgeAnswer` now accepts `null` token counts, which SDK 0.7.0 can return. A null count still stores as unknown, the same as a missing count, so grades and saved token numbers do not change. `jev-recipes` keeps its own SDK 0.6.0. Risk-50 output is unchanged.

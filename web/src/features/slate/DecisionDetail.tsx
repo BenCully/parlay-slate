@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { RowDto } from '../../../../shared/contracts.js';
+import type { SavedWeatherGame } from '../../../../shared/saved-slate.js';
 import { Badge, type BadgeTone } from '../../components/Badge';
 import { CopyButton } from '../../components/CopyButton';
 import {
@@ -19,6 +20,7 @@ import { CrestMark } from './Crest';
 import { resolveCrest, useCrestVersion } from './crests';
 import { clamp01, Meter, percentText, twoDecimalText } from './meters';
 import styles from './slate.module.css';
+import { WeatherAtGame } from './WeatherFacts';
 
 const TONE: Record<string, BadgeTone> = { take: 'take', lean: 'lean', pass: 'pass', call: 'call' };
 
@@ -63,10 +65,24 @@ export function DecisionHeadMeta({ row }: { row: StructuredRow }) {
   );
 }
 
-export function DecisionDetail({ row, league, sport }: { row: RowDto; league: string; sport: string }) {
+export function DecisionDetail({
+  row,
+  league,
+  sport,
+  weatherGame,
+  weatherOff = true,
+}: {
+  row: RowDto;
+  league: string;
+  sport: string;
+  weatherGame?: SavedWeatherGame;
+  /** True when the run did not factor weather. Older saves are off. */
+  weatherOff?: boolean;
+}) {
   return (
     <div className={styles.detail}>
       {row.legacy ? <LegacyDetail row={row} /> : <StructuredDetail row={row} league={league} sport={sport} />}
+      <WeatherAtGame game={weatherGame} off={weatherOff} />
     </div>
   );
 }

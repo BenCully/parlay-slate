@@ -131,6 +131,7 @@ function normalizeRequest(body: RunRequest) {
       scope: body.scope,
       includeProps: body.includeProps,
       fresh: body.mode === 'odds-replay' ? false : body.fresh,
+      ...(body.weather === true ? { weather: true } : {}),
       risk,
     },
   };

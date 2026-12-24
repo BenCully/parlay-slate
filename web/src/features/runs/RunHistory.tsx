@@ -11,6 +11,7 @@ import { SportIcon } from '../../components/SportIcon';
 import { StateView } from '../../components/StateView';
 import shell from '../../styles/ui.module.css';
 import { dayLabel, displayTimeZone, savedClock, savedTime } from '../format';
+import { weatherTone } from '../slate/WeatherFacts';
 import { SPORT_ACCENT } from '../sport-accent';
 import type { SportId } from '../sport-id';
 import { useCatalogMasonry } from '../use-catalog-masonry';
@@ -189,6 +190,11 @@ function RunCard({ run, review }: { run: RunSummaryDto; review: boolean }) {
             <span className={styles.sep}>·</span>
             <span className={styles.source}>{source}</span>
           </p>
+          {run.weather ? (
+            <Badge tone={weatherTone(run.weather.state)} size="sm">
+              <span title={run.weather.detail ?? undefined}>{run.weather.label}</span>
+            </Badge>
+          ) : null}
           {actor ? <ActorChip run={run} label={actor} /> : null}
         </div>
         {sports ? (

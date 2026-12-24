@@ -7,6 +7,7 @@ last-run.json
 /runs/
 odds-cache/
 espn-cache/
+weather-cache/
 snapshots/
 grades/
 local-scratch/

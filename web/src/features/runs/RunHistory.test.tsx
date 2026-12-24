@@ -73,6 +73,28 @@ describe('RunsPage', () => {
     expect(screen.getByText('Loading history.')).toBeTruthy();
   });
 
+  it('shows a weather chip only when that run used weather', async () => {
+    runs.mockResolvedValue({
+      runs: [
+        summary({
+          weather: {
+            state: 'partial',
+            label: 'Weather used · partial',
+            detail: '3 of 5 outdoor games',
+            used: 3,
+            notApplicable: 1,
+            unavailable: 2,
+          },
+        }),
+        summary({ id: 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' }),
+      ],
+      nextCursor: null,
+    });
+    renderPage();
+    expect(await screen.findByText('Weather used · partial')).toBeTruthy();
+    expect(screen.getAllByText('Weather used · partial')).toHaveLength(1);
+  });
+
   it('keeps a corrupt file readable and appends the next page', async () => {
     const user = userEvent.setup();
     const corrupt = summary({
