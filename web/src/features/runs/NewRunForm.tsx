@@ -10,6 +10,7 @@ import { Button, ButtonLink } from '../../components/Button';
 import { Skeleton } from '../../components/Skeleton';
 import { StateView } from '../../components/StateView';
 import shell from '../../styles/ui.module.css';
+import { trackUsage } from '../../telemetry/usage';
 import styles from './runs.module.css';
 
 type Mode = 'current' | 'day' | 'odds-replay';
@@ -339,6 +340,16 @@ export function NewRunPage() {
           if (mutation.isPending || caps.activeRunId) return;
           setError('');
           setBusyId(null);
+          const sportCount =
+            body.scope.type === 'all'
+              ? caps.sports.length
+              : new Set(body.scope.leagues.map((league) => league.sport)).size;
+          trackUsage('run_started', {
+            mode: body.mode,
+            sport_count: Math.min(24, Math.max(0, sportCount)),
+            weather: body.weather === true,
+            props: body.includeProps,
+          });
           mutation.mutate(body);
         }}
       >
@@ -484,7 +495,10 @@ export function NewRunPage() {
               className={styles.checkInput}
               type="checkbox"
               checked={weather}
-              onChange={(event) => setWeather(event.target.checked)}
+              onChange={(event) => {
+                setWeather(event.target.checked);
+                trackUsage('weather_toggled', { on: event.target.checked });
+              }}
             />
             Factor weather into decisions
           </label>

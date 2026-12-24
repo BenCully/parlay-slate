@@ -6,6 +6,30 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-24T14:32:58-06:00
+
+Usage events are opt-in. When Umami is configured, the app loads `script.js` (and `recorder.js` only if `UMAMI_REPLAY=1`) after setting `window.umamiConfig` with performance, excluded search, and do-not-track. Custom events cover a run starting, a run finishing, the Games/Props/Tickets tab, a bet detail, the weather checkbox, a weather panel, a saved run opened from home or history, Compare, and a copied book share link. Event data is only enums, booleans, and counts. Page views stay on Umami's history tracking. `web/index.html` is unchanged. Telemetry stays off unless configured, including under offline, fake-engine, end-to-end, and test modes. Risk-50 output is unchanged.
+
+`npm run check`: typecheck, 490 unit tests (20.8s), 55 API tests (11.9s), lint (6 pre-existing warnings), size budget. `npm run test:web`: 48 files, 372 tests (6.7s). `npm run build:web` and gzip budgets passed. Main chunk gzip 158,412 → 162,047 bytes. `@sentry/react` is its own chunk, imported only when error reporting starts. Analytics gzip 9,597 → 9,596, review 11,715 → 11,721, compare 4,601 → 4,621. `npm run test:e2e`: 23 passed. The runs visual snapshots differ by 943 desktop and 958 mobile pixels on this Mac, and the same diff is already there on unmodified main (the Status and Source selects). knip passed. No paid call was made.
+
+## 2026-12-24T14:31:58-06:00
+
+Browser crash reporting is opt-in. `@sentry/react` loads only after the telemetry meta tag is present and a Bugsink web DSN is configured. Tracing, profiling, and replay stay off. Sentry 11.29 uses `dataCollection` instead of `sendDefaultPii`; every collection category is off, and `beforeSend` still strips cookies, auth headers, query strings, bodies, emails, JWTs, and user identity. A render crash shows "Something went wrong." with Reload only when that meta tag is present. With telemetry off, the app renders as it does today. Risk-50 output is unchanged.
+
+`npm run check`: typecheck, 490 unit tests (20.8s), 55 API tests (11.9s), lint (6 pre-existing warnings), size budget. `npm run test:web`: 48 files, 372 tests (6.7s). Gzip budgets passed. `npm run test:e2e`: 23 passed. knip passed. No paid call was made.
+
+## 2026-12-24T14:30:58-06:00
+
+The API can report errors to Bugsink when `BUGSINK_DSN` is set and no off switch is on. `@sentry/node` loads only after that gate. Node 26 deprecates `module.register()`, so the server imports `@sentry/node/import` directly, which runs the same hook, before Fastify loads. Tracing stays off (`tracesSampleRate: 0`). A 500 and a failed or interrupted worker are reported after scrubbing. Shutdown flushes for at most 2 seconds. The log line is `Error reporting: on` and does not include the DSN. The worker env allow-list is unchanged. Telemetry stays off unless configured. Risk-50 output is unchanged.
+
+`npm run check`: typecheck, 490 unit tests (20.8s), 55 API tests (11.9s), lint (6 pre-existing warnings), size budget. `npm run test:web`: 48 files, 372 tests (6.7s). Gzip budgets passed. `npm run test:e2e`: 23 passed. knip passed. No paid call was made.
+
+## 2026-12-24T14:29:58-06:00
+
+Telemetry configuration is opt-in. New env names are registered and documented. `GET /api/v1/telemetry` is public and returns only the browser DSN, the Umami origin, and the website id. The server adds `<meta name="parlay-telemetry" content="on">` when it serves `index.html` and telemetry is configured. Vite adds that tag in dev only when the `VITE_*` values are set and offline, fake-engine, and end-to-end mode are not. Content-Security-Policy gains the telemetry origins on `script-src` and `connect-src` only when those origins exist. With telemetry off, the header and the HTML match today. Risk-50 output is unchanged.
+
+`npm run check`: typecheck, 490 unit tests (20.8s), 55 API tests (11.9s), lint (6 pre-existing warnings), size budget. `npm run test:web`: 48 files, 372 tests (6.7s). Gzip budgets passed. `npm run test:e2e`: 23 passed. knip passed. No paid call was made.
+
 ## 2026-12-24T12:02:19-06:00
 
 The weather review's seven gaps are fixed. `PARLAY_OFFLINE_WEATHER=1` now records `offline` on that game. A scoped save keeps each board's own forecast: a weather-off rebuild no longer drops the sentences on a kept board, and a weather-on rebuild no longer calls a kept weather-off board a missed forecast. Forecast lookups for the games on one board run together, so one stalled provider does not add its timeout once per game. A US city whose geocode omits the country code stays on the National Weather Service fallback. A blank country code does not call MET Norway. A null country still does. The fake weather-on board shows the indoor game and the missed game, so those headers are on the Games tab. An enabled weather block that classified no games says Weather unavailable. It does not say Weather on · no outdoor games. Risk-50 output is unchanged.

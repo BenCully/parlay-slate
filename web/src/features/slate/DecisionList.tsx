@@ -5,6 +5,7 @@ import { weatherHeaderText, weatherOffForLeague } from '../../../../shared/weath
 import { Badge, type BadgeTone } from '../../components/Badge';
 import { MOTION, staggerIn } from '../../motion/animate';
 import { useMotion } from '../../motion/preferences';
+import { trackUsage } from '../../telemetry/usage';
 import {
   actionClass,
   badgeActionLabel,
@@ -70,6 +71,14 @@ export function DecisionList({
     staggerIn(nodes, resolved, paused);
     // Search and action filters must not replay this entrance.
   }, [staggerKey, resolved, paused]);
+
+  function toggleWeather(key: string) {
+    setOpenWeather((current) => {
+      const next = current === key ? null : key;
+      if (next) trackUsage('weather_panel_opened', { place: 'header' });
+      return next;
+    });
+  }
 
   const grouped = groups !== undefined;
   const shown = grouped ? groups.reduce((count, group) => count + group.rows.length, 0) : rows.length;
@@ -143,7 +152,7 @@ export function DecisionList({
                       crests={propsGroupCrests(group, league, sport)}
                       game={gameWeather(weatherGames, headEvent)}
                       open={openWeather === group.key}
-                      onToggle={() => setOpenWeather((current) => (current === group.key ? null : group.key))}
+                      onToggle={() => toggleWeather(group.key)}
                     />
                   ) : (
                     <GroupHead
@@ -152,7 +161,7 @@ export function DecisionList({
                       sport={sport}
                       game={gameWeather(weatherGames, headEvent)}
                       open={openWeather === group.key}
-                      onToggle={() => setOpenWeather((current) => (current === group.key ? null : group.key))}
+                      onToggle={() => toggleWeather(group.key)}
                     />
                   )
                 ) : null}

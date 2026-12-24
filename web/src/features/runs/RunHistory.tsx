@@ -10,6 +10,7 @@ import { FieldSwap } from '../../components/FieldMark';
 import { SportIcon } from '../../components/SportIcon';
 import { StateView } from '../../components/StateView';
 import shell from '../../styles/ui.module.css';
+import { trackUsage } from '../../telemetry/usage';
 import { dayLabel, displayTimeZone, savedClock, savedTime } from '../format';
 import { weatherTone } from '../slate/WeatherFacts';
 import { SPORT_ACCENT } from '../sport-accent';
@@ -236,7 +237,12 @@ function RunCard({ run, review }: { run: RunSummaryDto; review: boolean }) {
         </div>
         {run.invalid ? null : (
           <div className={styles.dockCell}>
-            <ButtonLink className={`${styles.dockButton} ${styles.dockOpen}`} glass={false} to={`/runs/${run.id}`}>
+            <ButtonLink
+              className={`${styles.dockButton} ${styles.dockOpen}`}
+              glass={false}
+              to={`/runs/${run.id}`}
+              onClick={() => trackUsage('saved_run_opened', { source: 'history' })}
+            >
               Open
             </ButtonLink>
           </div>
