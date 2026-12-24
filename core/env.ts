@@ -94,6 +94,36 @@ export const ENV_REGISTRY = [
     description: 'Set to 1 so a loopback server with Cognito unset accepts an ngrok host.',
   },
   {
+    name: 'BUGSINK_DSN',
+    group: 'env',
+    description: 'Bugsink DSN for the API project parlay-slate-api. Unset disables server error reporting.',
+  },
+  {
+    name: 'BUGSINK_WEB_DSN',
+    group: 'env',
+    description: 'Bugsink DSN for the browser project parlay-slate-web. Served by GET /api/v1/telemetry.',
+  },
+  {
+    name: 'UMAMI_URL',
+    group: 'env',
+    description: 'Umami origin, such as https://analytics.example.com. No path, query, or credentials.',
+  },
+  {
+    name: 'UMAMI_WEBSITE_ID',
+    group: 'env',
+    description: 'Umami website id. Usage tracking stays off until UMAMI_URL is set too.',
+  },
+  {
+    name: 'UMAMI_REPLAY',
+    group: 'env',
+    description: 'Set to 1 to also load the Umami session recorder. Requires the website id and URL.',
+  },
+  {
+    name: 'SENTRY_RELEASE',
+    group: 'env',
+    description: 'Optional release label sent with error reports, such as the deploy git SHA.',
+  },
+  {
     name: 'ODDS_CACHE_HOURS',
     group: 'settings',
     description: 'How long a saved odds response is reused, in hours (default 168).',
@@ -224,6 +254,36 @@ export const ENV_REGISTRY = [
     name: 'PARLAY_COGNITO_TEST_DOMAIN',
     group: 'runtime',
     description: 'Test-only: accept the auth.example.test Cognito domain under the test runner.',
+  },
+  {
+    name: 'PARLAY_TELEMETRY_CONFIGURED',
+    group: 'runtime',
+    description: 'Set to 1 by the server process when telemetry is configured. Not an input.',
+  },
+  {
+    name: 'VITE_BUGSINK_DSN',
+    group: 'runtime',
+    description: 'Build-time browser DSN for Vite dev. Production reads BUGSINK_WEB_DSN at runtime.',
+  },
+  {
+    name: 'VITE_UMAMI_URL',
+    group: 'runtime',
+    description: 'Build-time Umami origin for Vite dev. Production reads UMAMI_URL at runtime.',
+  },
+  {
+    name: 'VITE_UMAMI_WEBSITE_ID',
+    group: 'runtime',
+    description: 'Build-time Umami website id for Vite dev. Production reads UMAMI_WEBSITE_ID at runtime.',
+  },
+  {
+    name: 'VITE_UMAMI_REPLAY',
+    group: 'runtime',
+    description: 'Set to 1 so Vite dev also loads the Umami recorder. Production reads UMAMI_REPLAY.',
+  },
+  {
+    name: 'VITE_APP_VERSION',
+    group: 'runtime',
+    description: 'Build-time release label for Vite dev. Production reads SENTRY_RELEASE at runtime.',
   },
   {
     name: 'PATH',
