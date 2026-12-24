@@ -199,6 +199,41 @@ function countryCode(country: string) {
   return COUNTRY_CODE[country.trim().toLowerCase()] ?? '';
 }
 
+const US_STATE = new Set(
+  'AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(
+    ' ',
+  ),
+);
+
+/** Time zones that belong to the United States. Canadian and Mexican zones stay off this list. */
+function usTimezone(tz: string) {
+  if (tz === 'Pacific/Honolulu') return true;
+  if (!tz.startsWith('America/')) return false;
+  const zone = tz.slice('America/'.length);
+  if (zone.startsWith('Indiana/') || zone.startsWith('Kentucky/') || zone.startsWith('North_Dakota/')) return true;
+  return (
+    zone === 'New_York' ||
+    zone === 'Chicago' ||
+    zone === 'Denver' ||
+    zone === 'Los_Angeles' ||
+    zone === 'Phoenix' ||
+    zone === 'Anchorage' ||
+    zone === 'Adak' ||
+    zone === 'Boise' ||
+    zone === 'Detroit' ||
+    zone === 'Juneau' ||
+    zone === 'Menominee' ||
+    zone === 'Metlakatla' ||
+    zone === 'Nome' ||
+    zone === 'Sitka' ||
+    zone === 'Yakutat'
+  );
+}
+
+function wantedCountry(address: VenueAddress) {
+  return countryCode(address.country) || (US_STATE.has(address.state.trim().toUpperCase()) ? 'US' : '');
+}
+
 type GeoHit = {
   name?: unknown;
   country_code?: unknown;
@@ -219,10 +254,12 @@ export async function geocodeCity(address: VenueAddress): Promise<{
   const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(address.city)}&count=8&language=en&format=json`;
   const body = (await weatherGet(url)) as { results?: GeoHit[] };
   const results = Array.isArray(body?.results) ? body.results : [];
-  const wanted = countryCode(address.country);
+  const wanted = wantedCountry(address);
   const ranked = results.filter((hit) => {
     if (!wanted) return true;
-    return text(hit.country_code).toUpperCase() === wanted;
+    const code = text(hit.country_code).toUpperCase();
+    // A hit that omits country_code still counts when the address already names the country.
+    return code === '' || code === wanted;
   });
   const state = address.state.toLowerCase();
   const city = matchKey(address.city);
@@ -233,10 +270,12 @@ export async function geocodeCity(address: VenueAddress): Promise<{
     ranked.find((hit) => matchKey(text(hit.name)) === city) ??
     ranked[0];
   if (!pick || typeof pick.latitude !== 'number' || typeof pick.longitude !== 'number') return null;
+  const tz = typeof pick.timezone === 'string' ? pick.timezone : '';
+  const country = text(pick.country_code).toUpperCase() || wanted || (usTimezone(tz) ? 'US' : '');
   return {
     lat: pick.latitude,
     lon: pick.longitude,
-    tz: typeof pick.timezone === 'string' ? pick.timezone : null,
-    country: text(pick.country_code).toUpperCase() || wanted,
+    tz: tz || null,
+    country,
   };
 }

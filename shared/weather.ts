@@ -133,14 +133,29 @@ export function weatherSummary(weather: SavedWeather | undefined | null): Weathe
   if (unavailable > 0) {
     return { state: 'unavailable', label: 'Weather unavailable', detail: null, used, notApplicable, unavailable };
   }
-  return {
-    state: 'indoor-only',
-    label: 'Weather on · no outdoor games',
-    detail: null,
-    used,
-    notApplicable,
-    unavailable,
-  };
+  if (notApplicable > 0) {
+    return {
+      state: 'indoor-only',
+      label: 'Weather on · no outdoor games',
+      detail: null,
+      used,
+      notApplicable,
+      unavailable,
+    };
+  }
+  // Nothing was classified. That is not "no outdoor games": the games may have been dropped.
+  return { state: 'unavailable', label: 'Weather unavailable', detail: null, used, notApplicable, unavailable };
+}
+
+/**
+ * A scoped merge can keep one league from a weather-off run and another from a weather-on run.
+ * The league with no rows was built with weather off. An enabled block that classified nothing
+ * is not off: the slate still asked for weather.
+ */
+export function weatherOffForLeague(games: readonly SavedWeatherGame[] | undefined, league: string): boolean {
+  if (!games) return true;
+  if (!league || games.length === 0) return false;
+  return !games.some((game) => game.league === league);
 }
 
 /** Compact matchup-header line. Indoor and unavailable have fixed wording. */

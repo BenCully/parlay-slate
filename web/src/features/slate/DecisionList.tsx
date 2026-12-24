@@ -1,7 +1,7 @@
 import { Fragment, memo, type ReactNode, useEffect, useRef, useState } from 'react';
 import type { RowDto } from '../../../../shared/contracts.js';
 import type { SavedWeatherGame } from '../../../../shared/saved-slate.js';
-import { weatherHeaderText } from '../../../../shared/weather.js';
+import { weatherHeaderText, weatherOffForLeague } from '../../../../shared/weather.js';
 import { Badge, type BadgeTone } from '../../components/Badge';
 import { MOTION, staggerIn } from '../../motion/animate';
 import { useMotion } from '../../motion/preferences';
@@ -158,7 +158,10 @@ export function DecisionList({
                 ) : null}
                 {openWeather === group.key ? (
                   <div className={styles.wxOpen}>
-                    <WeatherAtGame game={gameWeather(weatherGames, headEvent)} off={!weatherGames} />
+                    <WeatherAtGame
+                      game={gameWeather(weatherGames, headEvent)}
+                      off={weatherOffForLeague(weatherGames, league)}
+                    />
                   </div>
                 ) : null}
                 {body}

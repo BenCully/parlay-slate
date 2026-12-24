@@ -11,7 +11,8 @@ import { oddsRequestKey, setOddsFresh, setOddsReplay } from '../odds/cache.js';
 import { isSlateArg } from '../scripts/route.js';
 import { mergeScopedSnapshot, saveDecisionSnapshot } from '../scripts/snapshot.js';
 import { loadSavedSlate } from '../shared/legacy.js';
-import type { SavedSlate } from '../shared/saved-slate.js';
+import type { SavedDecision, SavedSlate, SavedWeatherGame } from '../shared/saved-slate.js';
+import { weatherOffForLeague } from '../shared/weather.js';
 import { easternDay, easternRange, oddsStamp } from '../slate/window.js';
 import {
   allLeagueIds,
@@ -181,6 +182,181 @@ test('R20 snapshot merge keeps skipped sports and leagues with their origin, nev
   // A full save is returned untouched.
   const full: SavedSlate = { ...next, scope: undefined };
   assert.equal(mergeScopedSnapshot(previous, full), full);
+});
+
+function weatherDecision(eventId: string, comment: string): SavedDecision {
+  return {
+    id: eventId,
+    eventId,
+    market: 'moneyline',
+    matchup: eventId,
+    team: 'Home',
+    opponent: 'Away',
+    player: null,
+    side: null,
+    point: null,
+    kickoff: '2026-12-27T18:00:00Z',
+    book: null,
+    americanPrice: -150,
+    implied: 0.6,
+    action: 'take',
+    actionLabel: 'Take',
+    slip: 'Take',
+    comment,
+    relevance: null,
+    verdict: null,
+    confidence: null,
+    eligibility: '',
+    evidenceHash: null,
+    warning: null,
+  };
+}
+
+function forecastRow(eventId: string, league: string, sentence: string): SavedWeatherGame {
+  return {
+    eventId,
+    league,
+    venueId: null,
+    venueName: 'Soldier Field',
+    coordsSource: 'table',
+    status: 'used',
+    sentence,
+  };
+}
+
+const FORECAST = 'Weather forecast for kickoff at Soldier Field: 31°F, wind 18 mph from the southwest.';
+
+test('R20 a weather-off scoped merge keeps forecasts on the boards it retained', () => {
+  const previous: SavedSlate = {
+    schemaVersion: 1,
+    runId: 'run_oldoldoldoldoldoldoldoldold1',
+    savedAt: '2026-11-15T10:00:00.000Z',
+    model: 'jev',
+    title: '',
+    groups: [],
+    weather: {
+      enabled: true,
+      version: 'weather-v1',
+      counts: { used: 2, notApplicable: 0, unavailable: 0 },
+      games: [forecastRow('nfl-1', 'NFL', FORECAST), forecastRow('nba-1', 'NBA', FORECAST)],
+    },
+    sports: [
+      {
+        label: 'Football',
+        leagues: [
+          {
+            label: 'NFL',
+            games: { title: 'NFL', groups: [], decisions: [weatherDecision('nfl-1', FORECAST)] },
+            props: { title: 'Props', groups: [] },
+          },
+        ],
+      },
+      {
+        label: 'Basketball',
+        leagues: [
+          {
+            label: 'NBA',
+            games: { title: 'NBA', groups: [], decisions: [weatherDecision('nba-1', FORECAST)] },
+            props: { title: 'Props', groups: [] },
+          },
+        ],
+      },
+    ],
+  };
+  const next: SavedSlate = {
+    ...previous,
+    runId: 'run_newnewnewnewnewnewnewnewnew1',
+    savedAt: '2026-11-15T18:00:00.000Z',
+    weather: undefined,
+    scope: { type: 'leagues', leagues: [{ sport: 'Basketball', league: 'NBA' }] },
+    sports: [
+      {
+        label: 'Basketball',
+        leagues: [
+          {
+            label: 'NBA',
+            games: { title: 'NBA fresh', groups: [], decisions: [weatherDecision('nba-1', 'No forecast.')] },
+            props: { title: 'Props', groups: [] },
+          },
+        ],
+      },
+    ],
+  };
+  const merged = mergeScopedSnapshot(previous, next);
+  assert.deepEqual(
+    merged.weather?.games.map((game) => game.eventId),
+    ['nfl-1'],
+  );
+  assert.equal(merged.weather?.counts.used, 1);
+  const nfl = merged.sports?.find((sport) => sport.label === 'Football')?.leagues?.[0]?.games.decisions?.[0];
+  assert.match(nfl?.comment ?? '', /Soldier Field/);
+  assert.equal(weatherOffForLeague(merged.weather?.games, 'NFL'), false);
+  assert.equal(weatherOffForLeague(merged.weather?.games, 'NBA'), true);
+});
+
+test('R20 a weather-on scoped merge does not call a kept weather-off board a miss', () => {
+  const previous: SavedSlate = {
+    schemaVersion: 1,
+    runId: 'run_oldoldoldoldoldoldoldoldold1',
+    savedAt: '2026-11-15T10:00:00.000Z',
+    model: 'jev',
+    title: '',
+    groups: [],
+    sports: [
+      {
+        label: 'Football',
+        leagues: [
+          {
+            label: 'NFL',
+            games: { title: 'NFL', groups: [], decisions: [weatherDecision('nfl-1', 'No forecast.')] },
+            props: { title: 'Props', groups: [] },
+          },
+        ],
+      },
+      {
+        label: 'Basketball',
+        leagues: [
+          {
+            label: 'NBA',
+            games: { title: 'NBA', groups: [], decisions: [weatherDecision('nba-1', 'No forecast.')] },
+            props: { title: 'Props', groups: [] },
+          },
+        ],
+      },
+    ],
+  };
+  const next: SavedSlate = {
+    ...previous,
+    runId: 'run_newnewnewnewnewnewnewnewnew1',
+    savedAt: '2026-11-15T18:00:00.000Z',
+    scope: { type: 'leagues', leagues: [{ sport: 'Football', league: 'NFL' }] },
+    weather: {
+      enabled: true,
+      version: 'weather-v1',
+      counts: { used: 1, notApplicable: 0, unavailable: 0 },
+      games: [forecastRow('nfl-1', 'NFL', FORECAST)],
+    },
+    sports: [
+      {
+        label: 'Football',
+        leagues: [
+          {
+            label: 'NFL',
+            games: { title: 'NFL fresh', groups: [], decisions: [weatherDecision('nfl-1', FORECAST)] },
+            props: { title: 'Props', groups: [] },
+          },
+        ],
+      },
+    ],
+  };
+  const merged = mergeScopedSnapshot(previous, next);
+  assert.equal(merged.weather?.enabled, true);
+  assert.equal(
+    merged.weather?.games.some((game) => game.eventId === 'nba-1'),
+    false,
+  );
+  assert.equal(weatherOffForLeague(merged.weather?.games, 'NBA'), true);
+  assert.equal(weatherOffForLeague(merged.weather?.games, 'NFL'), false);
 });
 
 test('R20 old saves, full saves, and marked scoped saves all load; a bad scope does not', () => {

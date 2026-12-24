@@ -3,8 +3,9 @@ import { dirname } from 'node:path';
 import type { RunContext, RunOutcome, ValidatedRunOptions } from '../core/context.js';
 import { envValue } from '../core/env.js';
 import { writeAtomic } from '../scripts/snapshot.js';
+import type { GatePolicy } from '../shared/risk.js';
 import { resolveRiskPolicy, riskBlockOf } from '../shared/risk.js';
-import type { SavedSlate, SavedWeather } from '../shared/saved-slate.js';
+import type { SavedDecision, SavedSlate, SavedWeather } from '../shared/saved-slate.js';
 
 function fakeWeather(): SavedWeather {
   return {
@@ -65,6 +66,41 @@ function fakeWeather(): SavedWeather {
         sentence: 'Weather forecast unavailable for this game.',
       },
     ],
+  };
+}
+
+function fakeDecision(
+  policy: GatePolicy,
+  row: Pick<
+    SavedDecision,
+    'id' | 'eventId' | 'matchup' | 'team' | 'opponent' | 'action' | 'actionLabel' | 'slip' | 'comment'
+  >,
+): SavedDecision {
+  return {
+    ...row,
+    market: 'moneyline',
+    player: null,
+    side: null,
+    point: null,
+    kickoff: '2026-11-22T18:00:00Z',
+    book: 'FanDuel',
+    americanPrice: -150,
+    implied: 0.6,
+    relevance: 0.9,
+    verdict: 'supported',
+    confidence: 0.91,
+    eligibility: `Verify supports the win at 0.91, which clears ${policy.verifyMin.toFixed(2)}.`,
+    evidenceHash: 'testengine',
+    warning: null,
+    gates: {
+      favoriteMin: policy.minImplied,
+      rerankMin: policy.rerankMin,
+      topK: policy.rerankTopK,
+      verifyMin: policy.verifyMin,
+      ticketSizes: [...policy.ticketSizes],
+      maxTickets: policy.maxTickets,
+      propMinSampleGames: policy.propMinSampleGames,
+    },
   };
 }
 
@@ -137,40 +173,39 @@ export async function runFake(options: ValidatedRunOptions, context: RunContext)
               ],
               availability: 'ready',
               decisions: [
-                {
+                fakeDecision(policy, {
                   id: 'harbor:moneyline',
                   eventId: 'harbor-event',
-                  market: 'moneyline',
                   matchup: 'Harbor FC vs Inland',
                   team: 'Harbor FC',
                   opponent: 'Inland',
-                  player: null,
-                  side: null,
-                  point: null,
-                  kickoff: '2026-11-22T18:00:00Z',
-                  book: 'FanDuel',
-                  americanPrice: -150,
-                  implied: 0.6,
                   action: 'take',
                   actionLabel: 'Ready 0.91',
                   slip: 'Take Harbor FC -150',
                   comment: 'Test engine. Verification confidence is not a win probability.',
-                  relevance: 0.9,
-                  verdict: 'supported',
-                  confidence: 0.91,
-                  eligibility: `Verify supports the win at 0.91, which clears ${policy.verifyMin.toFixed(2)}.`,
-                  evidenceHash: 'testengine',
-                  warning: null,
-                  gates: {
-                    favoriteMin: policy.minImplied,
-                    rerankMin: policy.rerankMin,
-                    topK: policy.rerankTopK,
-                    verifyMin: policy.verifyMin,
-                    ticketSizes: [...policy.ticketSizes],
-                    maxTickets: policy.maxTickets,
-                    propMinSampleGames: policy.propMinSampleGames,
-                  },
-                },
+                }),
+                fakeDecision(policy, {
+                  id: 'dome:moneyline',
+                  eventId: 'dome-event',
+                  matchup: 'Dome FC vs Roof',
+                  team: 'Dome FC',
+                  opponent: 'Roof',
+                  action: 'pass',
+                  actionLabel: 'Pass',
+                  slip: 'Pass Dome FC',
+                  comment: 'Test engine. Indoor venue.',
+                }),
+                fakeDecision(policy, {
+                  id: 'miss:moneyline',
+                  eventId: 'miss-event',
+                  matchup: 'Ghost FC vs Missing',
+                  team: 'Ghost FC',
+                  opponent: 'Missing',
+                  action: 'pass',
+                  actionLabel: 'Pass',
+                  slip: 'Pass Ghost FC',
+                  comment: 'Test engine. Forecast missing.',
+                }),
               ],
             },
             props: {

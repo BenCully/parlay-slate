@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { SavedWeather, SavedWeatherGame } from '../../shared/saved-slate.js';
-import { weatherHeaderText, weatherSummary } from '../../shared/weather.js';
+import { weatherHeaderText, weatherOffForLeague, weatherSummary } from '../../shared/weather.js';
 import { UNAVAILABLE_SENTENCE, weatherSentence } from '../../weather/sentence.js';
 import { hoursInWindow, roundStep, summarizeWindow } from '../../weather/summary.js';
 
@@ -148,6 +148,12 @@ test('chip text follows used, partial, unavailable, and indoor-only', () => {
     weatherSummary(block({ used: 0, notApplicable: 4, unavailable: 0 }))?.label,
     'Weather on · no outdoor games',
   );
+  assert.equal(weatherSummary(block({ used: 0, notApplicable: 0, unavailable: 0 }))?.label, 'Weather unavailable');
+  const nflOnly = [used()];
+  assert.equal(weatherOffForLeague(undefined, 'NFL'), true);
+  assert.equal(weatherOffForLeague(nflOnly, 'NFL'), false);
+  assert.equal(weatherOffForLeague(nflOnly, 'NBA'), true);
+  assert.equal(weatherOffForLeague([], 'NFL'), false);
   assert.match(weatherHeaderText(used()), /31°F · Wind 18 mph SW · Precip 10% · Sunset 4:23 PM/);
   assert.equal(weatherHeaderText({ ...used(), status: 'not-applicable' }), 'Indoor');
 });

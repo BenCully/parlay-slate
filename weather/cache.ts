@@ -1,6 +1,6 @@
 // Forecasts stay fresh for an hour. Archived forecasts stay for 30 days.
 // A failure is not stored, so the next run tries again.
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { envValue } from '../core/env.js';
@@ -54,7 +54,7 @@ export async function writeWeatherCache(key: string, body: ForecastRead, savedAt
   const file = cacheFile(key);
   try {
     await mkdir(cacheDir(), { recursive: true });
-    const temp = `${file}.${process.pid}.tmp`;
+    const temp = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
     const record: Cached = { savedAt, kind: body.kind, body };
     await writeFile(temp, `${JSON.stringify(record)}\n`);
     await rename(temp, file);

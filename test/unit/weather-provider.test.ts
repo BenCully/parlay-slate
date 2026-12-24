@@ -154,3 +154,84 @@ test('city geocoding records a city coordinate and a fixture directory skips the
     else process.env.PARLAY_WEATHER_FIXTURE = previousFixture;
   }
 });
+
+test('a US city whose geocode omits the country code stays on the US fallback', async () => {
+  const hit = {
+    name: 'Chicago',
+    admin1: 'Illinois',
+    latitude: 41.85,
+    longitude: -87.65,
+    timezone: 'America/Chicago',
+  };
+  const previous = globalThis.fetch;
+  const calls: string[] = [];
+  globalThis.fetch = (async (input: string | URL) => {
+    const url = String(input);
+    calls.push(url);
+    if (url.includes('geocoding-api.open-meteo.com')) return json({ results: [hit] });
+    if (url.includes('api.open-meteo.com')) return json({ message: 'no' }, 503, { 'retry-after': '0' });
+    if (url.includes('api.weather.gov')) {
+      if (url.includes('/points/')) {
+        return json({ properties: { forecastHourly: 'https://api.weather.gov/gridpoints/LOT/75,72/forecast/hourly' } });
+      }
+      return json({
+        properties: {
+          periods: [
+            {
+              startTime: '2026-12-27T18:00:00Z',
+              temperature: 31,
+              windSpeed: '18 mph',
+              windDirection: 'SW',
+              probabilityOfPrecipitation: { value: 10 },
+              shortForecast: 'Cloudy',
+            },
+          ],
+        },
+      });
+    }
+    return json({ message: 'no' }, 404);
+  }) as typeof fetch;
+  const root = await mkdtemp(join(tmpdir(), 'parlay-weather-'));
+  const previousRoot = process.env.PARLAY_DATA_ROOT;
+  process.env.PARLAY_DATA_ROOT = root;
+  try {
+    const named = await geocodeCity({ city: 'Chicago', state: 'IL', country: 'USA' });
+    assert.equal(named?.country, 'US');
+    const blank = await geocodeCity({ city: 'Chicago', state: '', country: '' });
+    assert.equal(blank?.country, 'US');
+    calls.length = 0;
+    const read = await readForecast({
+      lat: blank?.lat ?? 41.85,
+      lon: blank?.lon ?? -87.65,
+      country: blank?.country ?? '',
+      kickoffMs: Date.parse('2026-12-27T18:30:00Z'),
+      now: Date.parse('2026-12-23T12:00:00Z'),
+    });
+    assert.equal(read.provider, 'nws');
+    assert.equal(
+      calls.some((url) => url.includes('met.no')),
+      false,
+    );
+    calls.length = 0;
+    await assert.rejects(
+      () =>
+        readForecast({
+          lat: 41.85,
+          lon: -87.65,
+          country: '',
+          kickoffMs: Date.parse('2026-12-28T18:30:00Z'),
+          now: Date.parse('2026-12-23T12:00:00Z'),
+        }),
+      /Weather request failed/,
+    );
+    assert.equal(
+      calls.some((url) => url.includes('met.no') || url.includes('weather.gov')),
+      false,
+    );
+  } finally {
+    globalThis.fetch = previous;
+    if (previousRoot == null) delete process.env.PARLAY_DATA_ROOT;
+    else process.env.PARLAY_DATA_ROOT = previousRoot;
+    await rm(root, { recursive: true, force: true });
+  }
+});

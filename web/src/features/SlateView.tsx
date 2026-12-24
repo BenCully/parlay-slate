@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { BoardDto, RowDto, SlateDto } from '../../../shared/contracts.js';
+import { weatherOffForLeague } from '../../../shared/weather.js';
 import { Badge, type BadgeTone } from '../components/Badge';
 import { Button, ButtonLink } from '../components/Button';
 import { Chip } from '../components/Chip';
@@ -267,6 +268,7 @@ export function SlateView({
   // The board the source-health strip and the sticky bar describe: props on
   // the Props view, games otherwise (Tickets read the games board).
   const sourceBoard = view === 'props' ? selectedLeague?.props : selectedLeague?.games;
+  const forecastOff = weatherOffForLeague(slate.weather?.games, selectedLeague?.label ?? '');
   const contextItems = [
     { id: 'model', text: slate.modelLabel ? `Model ${slate.modelLabel}` : 'Model not recorded' },
     { id: 'source', text: slate.oddsSourceLabel ?? 'Source not recorded' },
@@ -321,13 +323,13 @@ export function SlateView({
         <span className={styles.contextSep} aria-hidden="true">
           ·
         </span>
-        {slate.weather ? (
+        {slate.weather && !forecastOff ? (
           <WeatherBadge weather={slate.weather} />
         ) : (
           <span className={styles.contextBit}>Weather off</span>
         )}
       </section>
-      {slate.weather ? <WeatherPanel weather={slate.weather} /> : null}
+      {slate.weather && !forecastOff ? <WeatherPanel weather={slate.weather} /> : null}
       <div className={styles.mast}>
         <div className={styles.notice}>
           <DataNotice warnings={notices.all} critical={notices.critical} />
@@ -613,7 +615,7 @@ export function SlateView({
             row={selected}
             league={selectedLeague?.label ?? ''}
             sport={sport}
-            weatherOff={!slate.weather}
+            weatherOff={forecastOff}
             weatherGame={selected.legacy ? undefined : gameWeather(slate.weather?.games, selected.eventId)}
           />
         ) : null}

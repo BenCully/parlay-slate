@@ -34,7 +34,10 @@ export async function readForecast(input: {
     return read;
   } catch (error) {
     if (past) throw error;
-    const us = (input.country ?? '').toUpperCase() === 'US';
+    // Null means the venue named no country, so the non-US fallback applies.
+    // A blank code means the lookup omitted it. That is not evidence the site is abroad.
+    const country = input.country == null ? null : input.country.trim().toUpperCase();
+    const us = country === 'US';
     if (us && withinNwsHorizon(input.kickoffMs, now)) {
       const key = weatherCacheKey({ provider: 'nws', lat: input.lat, lon: input.lon, day, kind: 'forecast' });
       const saved = await readWeatherCache(key, now);
@@ -43,7 +46,7 @@ export async function readForecast(input: {
       await writeWeatherCache(key, read, read.fetchedAt);
       return read;
     }
-    if (!us) {
+    if (country == null || (country !== '' && !us)) {
       const key = weatherCacheKey({ provider: 'met-norway', lat: input.lat, lon: input.lon, day, kind: 'forecast' });
       const saved = await readWeatherCache(key, now);
       if (saved) return saved;

@@ -44,6 +44,12 @@ test('a weather-on fake run shows the matchup forecast and the partial chip', as
     'href',
     'https://creativecommons.org/licenses/by/4.0/',
   );
+  await page.getByRole('button', { name: 'Indoor' }).click();
+  await expect(page.getByRole('region', { name: 'Weather at the game' })).toContainText('Indoor');
+  await expect(page.getByRole('region', { name: 'Weather at the game' })).not.toContainText('31°F');
+  await page.getByRole('button', { name: 'Weather unavailable' }).click();
+  await expect(page.getByRole('region', { name: 'Weather at the game' })).toContainText('Weather unavailable');
+  await expect(page.getByRole('region', { name: 'Weather at the game' })).not.toContainText('Soldier Field');
 });
 
 test('cancel a fake run inside the window, and send nothing off localhost', async ({ page }) => {

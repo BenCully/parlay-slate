@@ -1,5 +1,6 @@
 // One board's weather. A venue miss, a timeout, or a provider error marks that
 // game unavailable and never fails the run. Indoor and retractable roofs add no sentence.
+import { OfflineError } from '../core/network.js';
 import type { SavedWeatherGame, WeatherReason, WeatherValues } from '../shared/saved-slate.js';
 import { readForecast } from './forecast.js';
 import { weatherSentence } from './sentence.js';
@@ -164,7 +165,8 @@ async function oneGame(
     return used;
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
-    const reason: WeatherReason = message === 'beyond-horizon' ? 'beyond-horizon' : 'fetch-failed';
+    const reason: WeatherReason =
+      message === 'beyond-horizon' ? 'beyond-horizon' : error instanceof OfflineError ? 'offline' : 'fetch-failed';
     return withReason(row, reason, weatherSentence({ ...row, status: 'unavailable' }, oddsKey));
   }
 }
@@ -229,23 +231,22 @@ export async function collectWeather(input: {
     }
     const located = await Promise.all(places.map((place) => placeWithCoords(place)));
     const byId = new Map(located.map((place) => [place.eventId, place]));
-    const rows: SavedWeatherGame[] = [];
-    for (const game of games) {
-      const place = byId.get(game.eventId);
-      if (!place) continue;
-      try {
-        rows.push(await oneGame(game, place, input.league, input.oddsKey, now));
-      } catch {
-        rows.push(
-          withReason(
+    const rows = await Promise.all(
+      games.map(async (game) => {
+        const place = byId.get(game.eventId);
+        if (!place) return null;
+        try {
+          return await oneGame(game, place, input.league, input.oddsKey, now);
+        } catch {
+          return withReason(
             baseGame(game, input.league, 'unavailable'),
             'fetch-failed',
             weatherSentence({ status: 'unavailable', venueName: null, values: undefined }, input.oddsKey),
-          ),
-        );
-      }
-    }
-    return rows;
+          );
+        }
+      }),
+    );
+    return rows.filter((row): row is SavedWeatherGame => row != null);
   } catch {
     return games.map((game) =>
       withReason(

@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { Value } from '@sinclair/typebox/value';
-import { WeatherBlockSchema } from '../../shared/weather.js';
-import { collectWeather } from '../../weather/run.js';
+import { WeatherBlockSchema, weatherSummary } from '../../shared/weather.js';
+import { collectWeather, weatherCounts } from '../../weather/run.js';
 
 const nfl = JSON.parse(
   readFileSync(new URL('../fixtures/weather/espn-nfl-scoreboard-venues.json', import.meta.url), 'utf8'),
@@ -128,4 +128,112 @@ test('a forecast sentence is saved and passes the slate contract', async () => {
     else process.env.PARLAY_DATA_ROOT = previousRoot;
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test('PARLAY_OFFLINE_WEATHER records offline instead of a failed fetch', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'parlay-weather-run-'));
+  const previousRoot = process.env.PARLAY_DATA_ROOT;
+  const previousGate = process.env.PARLAY_OFFLINE_WEATHER;
+  process.env.PARLAY_DATA_ROOT = root;
+  process.env.PARLAY_OFFLINE_WEATHER = '1';
+  const previous = globalThis.fetch;
+  const calls: string[] = [];
+  globalThis.fetch = (async (input: string | URL) => {
+    const url = String(input);
+    calls.push(url);
+    if (url.includes('espn.com')) return new Response(JSON.stringify(nfl), { status: 200 });
+    return new Response('no', { status: 503 });
+  }) as typeof fetch;
+  try {
+    const games = await collectWeather({
+      oddsKey: 'americanfootball_nfl',
+      league: 'NFL',
+      scoreboard: 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard',
+      games: [{ eventId: 'bears', home: 'Chicago Bears', away: 'Green Bay Packers', commence: '2026-12-27T18:30:00Z' }],
+      now: Date.parse('2026-12-23T12:00:00Z'),
+    });
+    assert.equal(games[0]?.status, 'unavailable');
+    assert.equal(games[0]?.reason, 'offline');
+    assert.equal(games[0]?.sentence, 'Weather forecast unavailable for this game.');
+    assert.equal(
+      calls.some((url) => url.includes('open-meteo.com') || url.includes('weather.gov') || url.includes('met.no')),
+      false,
+    );
+  } finally {
+    globalThis.fetch = previous;
+    if (previousRoot == null) delete process.env.PARLAY_DATA_ROOT;
+    else process.env.PARLAY_DATA_ROOT = previousRoot;
+    if (previousGate == null) delete process.env.PARLAY_OFFLINE_WEATHER;
+    else process.env.PARLAY_OFFLINE_WEATHER = previousGate;
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('forecast lookups for several games overlap', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'parlay-weather-run-'));
+  const previousRoot = process.env.PARLAY_DATA_ROOT;
+  process.env.PARLAY_DATA_ROOT = root;
+  const previous = globalThis.fetch;
+  let inflight = 0;
+  let peak = 0;
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  globalThis.fetch = (async (input: string | URL) => {
+    const url = String(input);
+    if (url.includes('espn.com')) return new Response(JSON.stringify(nfl), { status: 200 });
+    inflight += 1;
+    peak = Math.max(peak, inflight);
+    await gate;
+    inflight -= 1;
+    return new Response(JSON.stringify(forecast), { status: 200 });
+  }) as typeof fetch;
+  try {
+    const pending = collectWeather({
+      oddsKey: 'americanfootball_nfl',
+      league: 'NFL',
+      scoreboard: 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard',
+      games: ['a', 'b', 'c', 'd'].map((eventId) => ({
+        eventId,
+        home: 'Chicago Bears',
+        away: 'Green Bay Packers',
+        commence: '2026-12-27T18:30:00Z',
+      })),
+      now: Date.parse('2026-12-23T12:00:00Z'),
+    });
+    const deadline = Date.now() + 1000;
+    while (peak < 2 && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    assert.ok(peak >= 2, `peak inflight ${peak}`);
+    release();
+    const games = await pending;
+    assert.equal(games.length, 4);
+    assert.equal(
+      games.every((game) => game.status === 'used'),
+      true,
+    );
+  } finally {
+    release();
+    globalThis.fetch = previous;
+    if (previousRoot == null) delete process.env.PARLAY_DATA_ROOT;
+    else process.env.PARLAY_DATA_ROOT = previousRoot;
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('games with no event id are not labeled as an indoor-only run', async () => {
+  const games = await collectWeather({
+    oddsKey: 'americanfootball_nfl',
+    league: 'NFL',
+    games: [
+      { eventId: '', home: 'Chicago Bears', away: 'Green Bay Packers', commence: '2026-12-27T18:30:00Z' },
+      { eventId: '', home: 'Dallas Cowboys', away: 'New York Giants', commence: '2026-12-27T18:30:00Z' },
+    ],
+  });
+  assert.equal(games.length, 0);
+  const counts = weatherCounts(games);
+  assert.deepEqual(counts, { used: 0, notApplicable: 0, unavailable: 0 });
+  assert.equal(weatherSummary({ enabled: true, version: 'weather-v1', counts, games })?.label, 'Weather unavailable');
 });
