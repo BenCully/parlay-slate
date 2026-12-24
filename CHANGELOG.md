@@ -6,6 +6,12 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-24T13:21:19-06:00
+
+The visual freeze matches the bug-hunt copy. The slate context bar says "Saved day … Eastern (odds capture not recorded)" when the odds day comes from the save time. That line is on home, the Games, Props, and Tickets tabs, and the desktop bet dialog. Analytics says "Catalog totals (all actions, all time)" and the pending counts that follow. The Darwin runs and review shots catch up to the current take, favorite, pending, and need-a-match counts. The Linux shots were regenerated on ubuntu-latest (workflow run 51651387071). Risk-50 output is unchanged. `shared/risk.ts` was not edited.
+
+`npm run check` on this code: typecheck, 497 unit tests (22.1s), 54 API tests (12.2s), lint (6 pre-existing warnings), size budget. `npm run test:e2e:visual:update` rewrote the Darwin shots and passed 2 tests. No paid call was made.
+
 ## 2026-12-24T13:13:04-06:00
 
 The pull-request checks that failed on the bug-hunt branch are fixed. The phone layout test waits until the selected Hockey tab sits inside the sports bar. A loading heading of "Slate" is no longer treated as the board. The review leg-table test opens the run from the imported-runs table. The review gzip ceiling is 13 KB. ReviewPage and RunReviewPage measure 12008 bytes, past the old 12 KB line, after the filter errors, the fetch-outcomes alert, and the derived-flip scorecard. Risk-50 output is unchanged. `shared/risk.ts` was not edited.
