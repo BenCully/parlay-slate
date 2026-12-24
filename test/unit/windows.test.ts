@@ -536,4 +536,17 @@ test('alias spellings, swapped sides, and dates keep one canonical event identit
       commence_time: wednesday,
     }),
   );
+  // A doubleheader shares teams and Eastern day; its kickoff keeps the two games distinct.
+  assert.notEqual(
+    eventKeyOf('basketball_nba', {
+      home_team: 'LA Clippers',
+      away_team: 'Sacramento Kings',
+      commence_time: '2026-11-18T01:00:00Z',
+    }),
+    eventKeyOf('basketball_nba', {
+      home_team: 'LA Clippers',
+      away_team: 'Sacramento Kings',
+      commence_time: '2026-11-18T04:00:00Z',
+    }),
+  );
 });

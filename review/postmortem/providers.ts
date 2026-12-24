@@ -46,7 +46,10 @@ export function templateCritique(packet: CritiquePacket): PostmortemCritique {
     )
     .slice(0, 8);
   return {
-    summary: (tags.length ? `${tags.length} pattern(s) flagged in this run.` : 'No diagnostic tags.').slice(0, 600),
+    summary: (tags.length
+      ? `${tags.length} ${tags.length === 1 ? 'pattern' : 'patterns'} flagged in this run.`
+      : 'No diagnostic tags.'
+    ).slice(0, 600),
     key_misses: misses,
     what_worked: [],
     concrete_adjustments: tags.slice(0, 5).map((tag) => ({

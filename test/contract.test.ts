@@ -29,6 +29,22 @@ test('a top-level NFL save stays legacy text', () => {
   assert.equal(dto.sports[0]?.label, 'Football');
 });
 
+test('a saved-day odds fallback is marked apart from a recorded odds day', () => {
+  const fallback = slateDto(legacyTop, { runId: 'file_0123456789abcdef01234567' });
+  assert.equal(fallback.oddsDay, '2026-11-15');
+  assert.equal(fallback.oddsDayFromSavedAt, true);
+  const explicit = slateDto({ ...legacyTop, oddsDay: '2026-11-14' }, { runId: 'file_0123456789abcdef01234567' });
+  assert.equal(explicit.oddsDay, '2026-11-14');
+  assert.equal(explicit.oddsDayFromSavedAt, undefined);
+  const captured = slateDto(
+    { ...legacyTop, oddsAt: '2026-11-15T18:00:00Z' },
+    { runId: 'file_0123456789abcdef01234567' },
+  );
+  assert.equal(captured.oddsDay, '2026-11-15');
+  assert.equal(captured.oddsDayFromSavedAt, undefined);
+  assert.equal(Value.Check(SlateSchema, fallback), true);
+});
+
 test('corrupt JSON is rejected and a nested save round-trips', () => {
   assert.equal(loadSavedSlate('nope').ok, false);
   assert.equal(loadSavedSlate({ savedAt: '2026-11-15T18:00:00.000Z', groups: 'bad' }).ok, false);

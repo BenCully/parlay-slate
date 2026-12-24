@@ -8,7 +8,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { envSnapshot, envValue, setEnv } from '../core/env.js';
-import type { SavedDecision, SavedSlate } from '../shared/saved-slate.js';
+import { STRUCTURED_ID, structuredSlateFixture } from './demo-fixtures.js';
 
 setEnv('PARLAY_OFFLINE', '1');
 const vitePort = envValue('PARLAY_E2E_PORT') || '5173';
@@ -31,208 +31,7 @@ await writeFile(
   ),
 );
 
-// A second, structured save. Football (NFL and NCAA) and one soccer league, with a take,
-// a pass, a prop, and one ticket. web/e2e/slate.spec.ts and web/e2e/layout.spec.ts open it.
-const STRUCTURED_ID = 'run_e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e0';
-const baseDecision: SavedDecision = {
-  id: '',
-  eventId: '',
-  market: 'moneyline',
-  matchup: '',
-  team: '',
-  opponent: '',
-  player: null,
-  side: null,
-  point: null,
-  kickoff: '2026-11-22T18:00:00Z',
-  book: 'FanDuel',
-  americanPrice: -150,
-  implied: 0.6,
-  action: 'take',
-  actionLabel: 'Ready 0.91',
-  slip: '',
-  comment: '',
-  relevance: 0.9,
-  verdict: 'supported',
-  confidence: 0.91,
-  eligibility: '',
-  evidenceHash: 'e2e-structured',
-  warning: null,
-};
-const decision = (over: Partial<SavedDecision>): SavedDecision => ({ ...baseDecision, ...over });
-const structuredSlate: SavedSlate = {
-  schemaVersion: 1,
-  runId: STRUCTURED_ID,
-  status: 'succeeded',
-  startedAt: '2026-11-22T17:30:00.000Z',
-  savedAt: '2026-11-22T18:00:00.000Z',
-  model: 'jev',
-  oddsSource: 'books',
-  oddsAt: '2026-11-22T17:45:00.000Z',
-  title: 'Structured e2e slate',
-  groups: [],
-  sports: [
-    {
-      label: 'Football',
-      leagues: [
-        {
-          label: 'NFL',
-          short: 'NFL',
-          games: {
-            title: 'NFL',
-            groups: [],
-            availability: 'ready',
-            decisions: [
-              decision({
-                id: 'e2e-nfl-take',
-                eventId: 'e2e-event-1',
-                matchup: 'Coastal Ravens @ Inland Kings',
-                team: 'Coastal Ravens',
-                opponent: 'Inland Kings',
-                slip: 'Take Coastal Ravens -150',
-                comment: 'Take row for the structured spec.',
-                eligibility: 'Verify supports the win at 0.91, which clears 0.80.',
-              }),
-              decision({
-                id: 'e2e-nfl-pass',
-                eventId: 'e2e-event-2',
-                matchup: 'Gridiron Bears @ Harbor FC',
-                team: 'Gridiron Bears',
-                opponent: 'Harbor FC',
-                americanPrice: 180,
-                implied: 0.357,
-                action: 'pass',
-                actionLabel: 'Pass 0.44',
-                verdict: 'unsupported',
-                confidence: 0.44,
-                relevance: 0.44,
-                slip: 'Pass Gridiron Bears +180',
-                comment: 'Underdog that misses the 0.60 gate.',
-                eligibility: 'The market implied chance is 0.357, under the 0.60 gate.',
-              }),
-            ],
-            tickets: [
-              {
-                id: 'e2e-ticket-1',
-                legs: [
-                  {
-                    decisionId: 'e2e-nfl-take',
-                    eventId: 'e2e-event-1',
-                    team: 'Coastal Ravens',
-                    book: 'FanDuel',
-                    americanPrice: -150,
-                    kickoff: '2026-11-22T18:00:00Z',
-                  },
-                  {
-                    decisionId: null,
-                    eventId: 'e2e-event-2',
-                    team: 'Harbor FC',
-                    book: 'FanDuel',
-                    americanPrice: -120,
-                    kickoff: '2026-11-22T21:30:00Z',
-                  },
-                ],
-                marketProduct: 0.45,
-                decimalProduct: 6.0,
-                assumptions: ['Structured e2e ticket. Prices are fixtures.'],
-                comment: 'One ticket for the structured spec.',
-              },
-            ],
-          },
-          props: {
-            title: 'Player props',
-            groups: [],
-            availability: 'empty',
-            note: 'No NFL props in this fixture.',
-          },
-        },
-        {
-          label: 'NCAA',
-          short: 'NCAA',
-          games: {
-            title: 'NCAA',
-            groups: [],
-            availability: 'ready',
-            decisions: [
-              decision({
-                id: 'e2e-ncaa-take',
-                eventId: 'e2e-event-3',
-                matchup: 'State College @ Bay Hawks',
-                team: 'State College',
-                opponent: 'Bay Hawks',
-                kickoff: '2026-11-22T20:00:00Z',
-                slip: 'Take State College -140',
-                comment: 'College row so the league switch has a board.',
-                eligibility: 'Verify supports the win at 0.91, which clears 0.80.',
-              }),
-            ],
-          },
-          props: {
-            title: 'Player props',
-            groups: [],
-            availability: 'empty',
-            note: 'College props are a note on this slate.',
-          },
-        },
-      ],
-    },
-    {
-      label: 'Soccer',
-      leagues: [
-        {
-          label: 'Premier League',
-          short: 'EPL',
-          games: {
-            title: 'Premier League',
-            groups: [],
-            availability: 'ready',
-            decisions: [
-              decision({
-                id: 'e2e-epl-take',
-                eventId: 'e2e-event-4',
-                matchup: 'Brentford @ Arsenal',
-                team: 'Arsenal',
-                opponent: 'Brentford',
-                kickoff: '2026-11-23T17:30:00Z',
-                slip: 'Take Arsenal -130',
-                comment: 'Soccer row for the structured spec.',
-                eligibility: 'Verify supports the win at 0.91, which clears 0.80.',
-              }),
-            ],
-          },
-          props: {
-            title: 'Player props',
-            groups: [],
-            availability: 'ready',
-            decisions: [
-              decision({
-                id: 'e2e-epl-prop',
-                eventId: 'e2e-event-4',
-                market: 'prop',
-                matchup: 'Brentford @ Arsenal',
-                team: 'Arsenal',
-                opponent: 'Brentford',
-                player: 'Declan Rice',
-                side: 'Over',
-                point: 2.5,
-                americanPrice: -115,
-                implied: 0.535,
-                action: 'lean',
-                actionLabel: 'Review 0.72',
-                verdict: 'supported',
-                confidence: 0.72,
-                relevance: 0.72,
-                slip: 'Lean Declan Rice Over 2.5 Shots -115',
-                comment: 'A prop so the props tab has a row.',
-                eligibility: 'Verify supports the verdict at 0.72.',
-              }),
-            ],
-          },
-        },
-      ],
-    },
-  ],
-};
+const structuredSlate = structuredSlateFixture;
 // FLOW-08: one saved-odds record so /saved-odds is populated on the fake
 // engine and the odds-replay form prefill is e2e-reachable. The record shape
 // and request string mirror a real books save: odds/cache.ts store() writes
@@ -285,7 +84,7 @@ await writeFile(
                   key: 'h2h',
                   outcomes: [
                     { name: 'Gridiron Bears', price: 180 },
-                    { name: 'Harbor FC', price: -120 },
+                    { name: 'Harbor FC', price: -150 },
                   ],
                 },
               ],

@@ -191,6 +191,7 @@ const StructuredRowSchema = Type.Object(
     providerModel: Type.Optional(Type.String({ maxLength: 120 })),
     promptVersion: Type.Optional(Type.String({ maxLength: 40 })),
     marketKey: Type.Optional(Type.String({ maxLength: 120 })),
+    derivedFrom: Type.Optional(nul(Type.String({ maxLength: 40 }))),
   },
   { additionalProperties: false },
 );
@@ -310,6 +311,7 @@ export const SlateSchema = Type.Object(
     oddsSourceLabel: nul(Type.String({ maxLength: 120 })),
     oddsDay: nul(Type.String({ maxLength: 40 })),
     oddsAt: nul(Type.String({ maxLength: 40 })),
+    oddsDayFromSavedAt: Type.Optional(Type.Boolean()),
     provenance: Type.Union([Type.Literal('structured'), Type.Literal('legacy'), Type.Literal('mixed')]),
     sports: Type.Array(SportSchema),
     counts: CountsSchema,

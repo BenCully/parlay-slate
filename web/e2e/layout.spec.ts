@@ -55,8 +55,32 @@ test('three widths hold the board, the dialog, and the phone bar', async ({ page
   await page.getByRole('button', { name: 'Close' }).click();
   await expect(dialog).toBeHidden();
 
+  // Phone: a deep-linked selected sport tab is scrolled into the visible bar.
+  // The route paints an h1 of "Slate" while bootstrap and the run summary are
+  // still loading, so the heading is not proof the sports bar exists.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${RUN}?sport=Hockey`);
+  const sports = page.getByRole('tablist', { name: 'Sports' });
+  const selectedTab = sports.getByRole('tab', { selected: true });
+  await expect(selectedTab).toContainText('Hockey');
+  await expect
+    .poll(
+      async () => {
+        const bar = await sports.boundingBox();
+        const tab = await selectedTab.boundingBox();
+        if (!bar || !tab) return 'missing';
+        if (tab.x < bar.x - 1) return 'left';
+        if (tab.x + tab.width > bar.x + bar.width + 1) return 'right';
+        return 'inside';
+      },
+      { message: 'selected Hockey tab stays inside the sports bar' },
+    )
+    .toBe('inside');
+
   // Tablet: the dialog is a centered card narrower than the viewport.
   await page.setViewportSize({ width: 820, height: 1100 });
+  await page.goto(RUN);
+  await expect(page.getByRole('heading', { level: 1, name: /Slate/ })).toBeVisible();
   await page.getByRole('button', { name: /Coastal Ravens/ }).click();
   await expect(dialog).toBeVisible();
   const card = await dialog.boundingBox();

@@ -57,9 +57,16 @@ function summary(status: RunSummaryDto['status']): RunSummaryDto {
 }
 
 class FakeSource {
+  static instances: FakeSource[] = [];
   onerror: (() => void) | null = null;
+  closed = false;
+  constructor(readonly url: string) {
+    FakeSource.instances.push(this);
+  }
   addEventListener() {}
-  close() {}
+  close() {
+    this.closed = true;
+  }
 }
 
 function renderRoute() {
@@ -83,6 +90,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  FakeSource.instances = [];
   api.slate.mockReset();
   api.runSummary.mockReset();
   vi.unstubAllGlobals();
@@ -281,6 +289,17 @@ describe('SlateRoute', () => {
     expect(await screen.findByRole('heading', { name: 'This run finished without a board.' })).toBeTruthy();
     expect(screen.getByText('The run failed.')).toBeTruthy();
     expect(screen.queryByText('The slate could not be read.')).toBeNull();
+  });
+
+  it('closes the progress stream and drops Try again when a cancelled run never saved a board', async () => {
+    vi.stubGlobal('EventSource', FakeSource);
+    api.slate.mockRejectedValue(new ApiError(404, 'SLATE_NOT_READY', 'That run has not saved a board yet.', null));
+    api.runSummary.mockResolvedValue(summary('cancelled'));
+    renderRoute();
+    expect(await screen.findByRole('heading', { name: 'This run finished without a board.' })).toBeTruthy();
+    expect(screen.getByText('The run was cancelled.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(FakeSource.instances.filter((source) => !source.closed)).toHaveLength(0);
   });
 
   it('says the run was not found and does not retry', async () => {
@@ -540,6 +559,18 @@ describe('SlateRoute', () => {
     expect(buttons[1]!.textContent).toContain('LowTeam');
   });
 
+  it('labels a saved-day odds fallback separately from a recorded odds capture', async () => {
+    const slate = {
+      ...oneLeagueSlate(),
+      oddsAt: null,
+      oddsDayFromSavedAt: true,
+    };
+    api.slate.mockResolvedValue(slate);
+    renderRouteAt('');
+    expect(await screen.findByText('Saved day 2026-12-01 Eastern (odds capture not recorded)')).toBeTruthy();
+    expect(screen.getByText('Odds captured: not recorded')).toBeTruthy();
+  });
+
   it('shows only spread rows for ?market=spread and reset clears the facet', async () => {
     const user = userEvent.setup();
     const moneyline = { ...row, id: 'r-ml' };
@@ -558,6 +589,49 @@ describe('SlateRoute', () => {
     await vi.waitFor(() => {
       expect(screen.getByLabelText('Current address').textContent ?? '').not.toContain('market=');
     });
+  });
+
+  it('Reset filters clears sort=implied back to Kickoff', async () => {
+    const user = userEvent.setup();
+    api.slate.mockResolvedValue(oneLeagueSlate());
+    renderSwitch('?sort=implied&action=pass');
+    expect(await screen.findByText('0 of 1 shown')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Reset filters' }));
+    expect(await screen.findByText('1 shown')).toBeTruthy();
+    await vi.waitFor(() => {
+      const address = screen.getByLabelText('Current address').textContent ?? '';
+      expect(address).not.toContain('sort=');
+    });
+    expect((screen.getByLabelText('Sort') as HTMLSelectElement).value).toBe('kickoff');
+  });
+
+  it('Tickets view keeps tickets visible and stops claiming an action filter applies', async () => {
+    const slate = oneLeagueSlate();
+    const ticket = {
+      legacy: false as const,
+      id: 't1',
+      summary: 'Coastal Ravens -150 + Harbor FC -150',
+      legs: [
+        {
+          team: 'Coastal Ravens',
+          priceText: '-150',
+          book: 'FanDuel',
+          kickoff: '2026-12-01T18:00:00Z',
+          eventId: 'e1',
+          decisionId: 'r1',
+        },
+      ],
+      marketProduct: 0.36,
+      decimalProduct: 2.78,
+      assumptions: [],
+      comment: null,
+    };
+    (slate.sports[0]!.leagues[0]!.games as unknown as { tickets: unknown[] }).tickets = [ticket];
+    api.slate.mockResolvedValue(slate);
+    renderRouteAt('?view=tickets&action=pass');
+    expect(await screen.findByText('Coastal Ravens -150 + Harbor FC -150')).toBeTruthy();
+    expect(screen.queryByText('Filtered: Pass')).toBeNull();
+    expect(screen.getByText('Action filter does not apply to tickets.')).toBeTruthy();
   });
 
   it('shows only points rows for ?propMarket=player_points on props and reset clears it', async () => {

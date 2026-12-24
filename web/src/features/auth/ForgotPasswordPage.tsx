@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { type FormEvent, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { authForgot } from '../../app/api';
 import { Button } from '../../components/Button';
@@ -30,7 +30,8 @@ export function ForgotPasswordPage() {
     <AuthShell title="Forgot password">
       <form className={styles.form} onSubmit={onSubmit}>
         <p className={styles.hint}>Enter your email and we&apos;ll send a reset code.</p>
-        <label className={styles.field} htmlFor="email">Email
+        <label className={styles.field} htmlFor="email">
+          Email
           <input
             id="email"
             data-glass="sunken"
@@ -42,7 +43,9 @@ export function ForgotPasswordPage() {
           />
         </label>
         <ErrorNote message={error} />
-        <Button type="submit" disabled={busy} aria-busy={busy}>{busy ? 'Sending code' : 'Send reset code'}</Button>
+        <Button type="submit" disabled={busy} aria-busy={busy}>
+          {busy ? 'Sending code' : 'Send reset code'}
+        </Button>
       </form>
       <div className={styles.links}>
         <Link to="/login">Sign in</Link>

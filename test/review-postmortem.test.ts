@@ -35,6 +35,27 @@ test('the template critique is schema-valid and deterministic, and the packet is
   assert.equal(Value.Check(PostmortemCritiqueSchema, first), true);
 });
 
+test('the template critique singularizes one diagnostic pattern', () => {
+  const packet = buildPacket({
+    tags: [
+      {
+        tag: 'clean_run',
+        severity: 'info',
+        scope: 'run',
+        legIds: [leg.legId],
+        parlayIds: [],
+        metric: { name: 'n', value: 1, threshold: 1 },
+        evidence: 'ok',
+        suggestion: 'ok',
+      },
+    ],
+    legs: [leg],
+  });
+  const critique = templateCritique(packet);
+  assert.equal(critique.summary, '1 pattern flagged in this run.');
+  assert.equal(critique.summary.includes('pattern(s)'), false);
+});
+
 test('an unknown leg id is stripped and invalid JSON is stored without throwing', () => {
   const packet = buildPacket({
     tags: [

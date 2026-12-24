@@ -169,6 +169,9 @@ export function useRunEvents(runId: string, live: boolean) {
     });
     source.addEventListener('reset', () => {
       invalidateSlate();
+      // The server ends a reset stream; closing here stops the browser from
+      // reconnecting with the same stale cursor and looping the invalidation.
+      stop();
     });
     source.onerror = () => {
       if (!closed) setDisconnected(true);

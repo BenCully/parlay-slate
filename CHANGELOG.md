@@ -6,6 +6,24 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-24T13:21:19-06:00
+
+The visual freeze matches the bug-hunt copy. The slate context bar says "Saved day … Eastern (odds capture not recorded)" when the odds day comes from the save time. That line is on home, the Games, Props, and Tickets tabs, and the desktop bet dialog. Analytics says "Catalog totals (all actions, all time)" and the pending counts that follow. The Darwin runs and review shots catch up to the current take, favorite, pending, and need-a-match counts. The Linux shots were regenerated on ubuntu-latest (workflow run 51651387071). Risk-50 output is unchanged. `shared/risk.ts` was not edited.
+
+`npm run check` on this code: typecheck, 497 unit tests (22.1s), 54 API tests (12.2s), lint (6 pre-existing warnings), size budget. `npm run test:e2e:visual:update` rewrote the Darwin shots and passed 2 tests. No paid call was made.
+
+## 2026-12-24T13:13:04-06:00
+
+The pull-request checks that failed on the bug-hunt branch are fixed. The phone layout test waits until the selected Hockey tab sits inside the sports bar. A loading heading of "Slate" is no longer treated as the board. The review leg-table test opens the run from the imported-runs table. The review gzip ceiling is 13 KB. ReviewPage and RunReviewPage measure 12008 bytes, past the old 12 KB line, after the filter errors, the fetch-outcomes alert, and the derived-flip scorecard. Risk-50 output is unchanged. `shared/risk.ts` was not edited.
+
+`npm run check`: typecheck, 497 unit tests (22.1s), 54 API tests (12.2s), lint (6 pre-existing warnings), size budget. `npm run build:web` and the gzip budget passed (review 12008 of 13000). Playwright `layout.spec.ts` and `review.spec.ts`: 5 passed. No paid call was made.
+
+## 2026-12-24T12:55:51-06:00
+
+Replayed the 2026-12-17 bug-hunt fixes onto current main. The merge kept main's later analytics, Parlay Intelligence, and New run structure, and put the still-missing fixes back on that code. A validation error names the field. Payload and media-type errors keep their own codes. An invalid analytics range keeps the filter bar. Catalog totals say they count all actions. Failure tags and a 2-leg ticket size use the singular. The trend caption separates its sentences. Parlay Intelligence titles count priced legs, and an edit clears a stale analysis. A same-day doubleheader keeps kickoff in the event key. The doubleheader test uses a future Eastern day, so a game that has already started is not counted. DEC-03 stays open: Review settlement is still not aligned with grading CLI R25, and this change does not alter that policy. Risk-50 output is unchanged. `shared/risk.ts` was not edited.
+
+`npm run check`: typecheck, 497 unit tests (24.4s), 54 API tests (11.9s), lint (6 pre-existing warnings), size budget. `npm run test:web`: 47 files, 389 tests (7.2s). No paid call was made.
+
 ## 2026-12-24T12:02:19-06:00
 
 The weather review's seven gaps are fixed. `PARLAY_OFFLINE_WEATHER=1` now records `offline` on that game. A scoped save keeps each board's own forecast: a weather-off rebuild no longer drops the sentences on a kept board, and a weather-on rebuild no longer calls a kept weather-off board a missed forecast. Forecast lookups for the games on one board run together, so one stalled provider does not add its timeout once per game. A US city whose geocode omits the country code stays on the National Weather Service fallback. A blank country code does not call MET Norway. A null country still does. The fake weather-on board shows the indoor game and the missed game, so those headers are on the Games tab. An enabled weather block that classified no games says Weather unavailable. It does not say Weather on · no outdoor games. Risk-50 output is unchanged.
@@ -419,6 +437,17 @@ unchanged (no engine change).
 
 `npm run check` passed: 439 unit tests, 26 API tests, lint clean over 397
 files. The image build runs only in the Deploy workflow.
+
+## 2026-12-18T01:43:32-06:00
+
+Bug hunt follow-up fixed 38 of 39 findings from `plan files/wip/bug-hunt-2026-12-17.md`; DEC-03 stays open pending approval of the Review DB settlement policy vs grading CLI R25, with no schema/result-enum change made.
+
+- **UI**: analytics zero-sample cells render an em dash instead of literal `\u2014`; Review run table fits desktop widths so Actions stays visible; a deep-linked sport tab scrolls horizontally into the mobile tab bar without moving the page; single-point chart end label no longer overlaps the tick and figcaption sentences are separated; singular grammar for weeks, legs, patterns, ticket size, and single-period headline copy; league-aware Tickets empty copy. Analytics inverted ranges keep the filter bar and show an alert; pending/unmatched counts use take-only semantics; Fetch outcomes 429 clears stale success status; Playbook view survives Analytics; source URL sync uses the effective source; blank risk stays invalid; what-if validation is field-specific client and server-side; Review inverted filters alert and return 400; Reset filters clears sort; Tickets action filter is not applied; Review loads all legs up to 5000.
+- **Workflow/data**: terminal no-board runs stop the EventSource reconnect loop and remove dead Try again; Parlay Intelligence clears stale saved analysis and recomputes headline/same-game groups from current priced legs; priced-leg title and line validation reject invalid text and moneyline lines.
+- **Math/review/events**: demo fixture ticket math derives combined `+178`, market `0.36`, decimal `2.777…` from its legs; Harbor FC `-150` clears the favorite floor and has a decision row; EPL prop shares the game kickoff. Analytics sparklines exclude derived flips, CSV export includes derived rows, raw-onesided is labeled vig-included, and saved-day odds copy notes capture not recorded. Structured web DTO/rows/counts/Compare carry derived flips; Review scorecard separates derived flips into flip columns (migration 6 rebuilds `leg_outcomes`, preserving check metadata and allowing `kickoff-exact`). `eventKeyOf` includes kickoff time, alias favorite dedupe uses canonical `eventKey`, and Review outcome matching uses exact-kickoff fallback matching grading CLI.
+- **Behavior changes**: Review DB userVersion is 6; derived flips appear in structured DTO rows/counts/Compare and are separated in Review scorecards; event keys include commence time; duplicate alias listings collapse to one favorite row; Review outcome matching can settle kickoff-exact doubleheaders.
+- **Risk-50 parity**: `shared/risk.ts` is untouched and risk-50 output is unchanged; golden-board and risk-parity suites are green.
+- **Verification**: offline only, no paid call. `npm run check:full` exits 0 — 454 unit, 26 API, 341 web, 17 Playwright e2e; lint clean; gzip budgets main 138357, analytics 9995, review 11990, compare 4590; knip clean.
 
 ## 2026-12-18T00:19:05-06:00
 

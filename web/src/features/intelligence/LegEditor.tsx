@@ -154,20 +154,29 @@ export function LegCard({
   );
 }
 
-/** The line input. The raw text stands in while the person types, so a leading minus stays. */
+const COMPLETE_LINE = /^-?\d+(\.\d+)?$/;
+// Partial numeric text may stand in while typing, so a leading minus and a trailing dot stay.
+const TYPING_LINE = /^-?(?:\d+(?:\.\d*)?)?$/;
+
+/** The line input. Invalid text is rejected; a moneyline keeps the field blank and disabled. */
 function LineField({ leg, index, onChange }: { leg: Leg; index: number; onChange: (leg: Leg) => void }) {
+  const moneyline = leg.market === 'moneyline';
   const [raw, setRaw] = useState<string | null>(null);
-  const typed = raw != null && /^-?\d+(\.\d+)?$/.test(raw.trim()) ? Number(raw) : null;
+  const trimmed = raw?.trim() ?? '';
+  const typed = raw != null && COMPLETE_LINE.test(trimmed) ? Number(trimmed) : null;
   const stale = raw != null && typed != null && leg.point != null && typed !== leg.point;
-  const shown = raw == null || stale ? (leg.point == null ? '' : String(leg.point)) : raw;
+  const shown = moneyline ? '' : raw == null || stale ? (leg.point == null ? '' : String(leg.point)) : raw;
   const setLine = (text: string) => {
-    setRaw(text);
-    const trimmed = text.trim();
-    if (trimmed === '') {
+    if (moneyline) return;
+    const next = text.trim();
+    if (next === '') {
+      setRaw('');
       onChange(applyLeg(leg, { point: null }, true));
       return;
     }
-    if (/^-?\d+(\.\d+)?$/.test(trimmed)) onChange(applyLeg(leg, { point: Number(trimmed) }, true));
+    if (!TYPING_LINE.test(next)) return;
+    setRaw(text);
+    if (COMPLETE_LINE.test(next)) onChange(applyLeg(leg, { point: Number(next) }, true));
   };
   return (
     <label>
@@ -175,6 +184,7 @@ function LineField({ leg, index, onChange }: { leg: Leg; index: number; onChange
       <input
         data-glass="sunken"
         aria-label={`Leg ${index + 1} line`}
+        disabled={moneyline}
         value={shown}
         onChange={(event) => setLine(event.target.value)}
       />
@@ -242,7 +252,10 @@ function Editor({ leg, index, onChange }: { leg: Leg; index: number; onChange: (
             data-glass="sunken"
             aria-label={`Leg ${index + 1} market`}
             value={leg.market}
-            onChange={(event) => set({ market: event.target.value as Leg['market'] })}
+            onChange={(event) => {
+              const market = event.target.value as Leg['market'];
+              set({ market, point: market === 'moneyline' ? null : leg.point });
+            }}
           >
             {MARKETS.map((market) => (
               <option key={market} value={market}>

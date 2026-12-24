@@ -97,6 +97,7 @@ function gradeLabel(state: string) {
 function reviewError(error: unknown) {
   if (error instanceof ApiError && error.status === 503) return 'Review needs the review database.';
   if (error instanceof ApiError && error.status === 429) return 'Too many requests. Wait a minute and try again.';
+  if (error instanceof ApiError && error.status === 400) return error.message || 'Review filters are not valid.';
   if (error instanceof ApiError && (error.status === 0 || error.code === 'NETWORK'))
     return 'The network request failed.';
   return 'Review could not be loaded.';
@@ -107,6 +108,7 @@ function reviewErrorBody(error: unknown) {
   if (error instanceof ApiError && error.status === 503) return 'Review storage is off or unavailable on this server.';
   if (error instanceof ApiError && error.status === 429)
     return 'Wait a minute, then try again — outcome fetching is limited to one try per run a minute.';
+  if (error instanceof ApiError && error.status === 400) return 'Correct the filter fields above, then try again.';
   if (error instanceof ApiError && (error.status === 0 || error.code === 'NETWORK'))
     return 'Couldn’t reach the local server. Check it’s running, then try again.';
   return 'Something went wrong while loading Review. Try again.';

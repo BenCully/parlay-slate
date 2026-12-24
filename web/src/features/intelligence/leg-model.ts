@@ -1,5 +1,5 @@
 import type { AnalyzedLegDto, ResolvedLegDto } from '../../../../shared/contracts.js';
-import type { SlipQuote } from '../../../../shared/parlay-math.js';
+import { formatPercent, type SlipQuote } from '../../../../shared/parlay-math.js';
 import type { BadgeTone } from '../../components/Badge';
 
 export type Leg = ResolvedLegDto | AnalyzedLegDto;
@@ -39,6 +39,26 @@ export function priced(leg: Leg) {
   return leg.status === 'resolved' && leg.effectiveAmericanPrice != null;
 }
 
+const ANALYSIS_FIELDS = [
+  'grade',
+  'gradeLabel',
+  'headline',
+  'bullets',
+  'verdict',
+  'confidence',
+  'probabilities',
+  'evidenceStrength',
+  'rawEvidenceBrief',
+] as const;
+
+/** A changed slip no longer carries the saved model analysis on its legs. */
+export function clearAnalysisFields(leg: Leg): ResolvedLegDto {
+  if (!isAnalyzed(leg)) return leg;
+  const out: Record<string, unknown> = { ...leg };
+  for (const key of ANALYSIS_FIELDS) delete out[key];
+  return out as unknown as ResolvedLegDto;
+}
+
 /** Short names for the fields `ready()` still lacks, in `ready()` order. */
 export function missingLegFields(leg: Leg) {
   const missing: string[] = [];
@@ -61,7 +81,30 @@ export async function readClipboard() {
 export function previewHeadline(quote: SlipQuote) {
   if (quote.fairCombinedWinProb == null) return 'The link did not include a readable line.';
   if (quote.oneInN == null) return 'The link did not include a readable line.';
-  return `(~1 in ${quote.oneInN} to hit)`;
+  return `${formatPercent(quote.fairCombinedWinProb)} fair chance (~1 in ${quote.oneInN} to hit)`;
+}
+
+export type PreviewSameGameGroup = { matchup: string; note: string };
+
+/** Same-game grouping over the current priced legs, used before or after edits. */
+export function previewSameGameGroups(legs: Leg[]): PreviewSameGameGroup[] {
+  const groups = new Map<string, Leg[]>();
+  for (const leg of legs) {
+    const key = [leg.eventId, leg.matchup, leg.kickoff?.slice(0, 16) ?? ''].filter(Boolean).join('|');
+    if (!key) continue;
+    const list = groups.get(key) ?? [];
+    list.push(leg);
+    groups.set(key, list);
+  }
+  const rows: PreviewSameGameGroup[] = [];
+  for (const list of groups.values()) {
+    if (list.length < 2) continue;
+    rows.push({
+      matchup: list[0]?.matchup ?? 'Same game',
+      note: 'Same game. Correlation is checked when you analyze.',
+    });
+  }
+  return rows;
 }
 
 function composed(leg: Leg) {

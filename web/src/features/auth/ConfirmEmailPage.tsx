@@ -1,17 +1,15 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { authConfirm, authResend } from '../../app/api';
 import { Button } from '../../components/Button';
 import styles from './auth.module.css';
-import { AuthShell, ErrorNote, SuccessNote, errorMessage } from './shared';
+import { AuthShell, ErrorNote, errorMessage, SuccessNote } from './shared';
 
 export function ConfirmEmailPage() {
   const location = useLocation();
   const [params] = useSearchParams();
   const state = location.state as { email?: unknown } | null;
-  const initialEmail = typeof state?.email === 'string' && state.email
-    ? state.email
-    : params.get('email') ?? '';
+  const initialEmail = typeof state?.email === 'string' && state.email ? state.email : (params.get('email') ?? '');
   const [email, setEmail] = useState(initialEmail);
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
@@ -22,9 +20,12 @@ export function ConfirmEmailPage() {
   const [resendCooldown, setResendCooldown] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -77,7 +78,8 @@ export function ConfirmEmailPage() {
         {initialEmail ? (
           <p className={styles.readonly}>We sent a code to {initialEmail}.</p>
         ) : (
-          <label className={styles.field} htmlFor="email">Email
+          <label className={styles.field} htmlFor="email">
+            Email
             <input
               id="email"
               data-glass="sunken"
@@ -89,7 +91,8 @@ export function ConfirmEmailPage() {
             />
           </label>
         )}
-        <label className={styles.field} htmlFor="confirmation-code">Confirmation code
+        <label className={styles.field} htmlFor="confirmation-code">
+          Confirmation code
           <input
             id="confirmation-code"
             data-glass="sunken"
@@ -103,10 +106,19 @@ export function ConfirmEmailPage() {
         </label>
         <ErrorNote message={error} />
         <SuccessNote message={notice} />
-        <Button type="submit" disabled={busy} aria-busy={busy}>{busy ? 'Confirming' : 'Confirm email'}</Button>
+        <Button type="submit" disabled={busy} aria-busy={busy}>
+          {busy ? 'Confirming' : 'Confirm email'}
+        </Button>
       </form>
       <div className={styles.actions}>
-        <Button type="button" variant="ghost" onClick={() => { void onResend(); }} disabled={resendBusy || resendCooldown || !email}>
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => {
+            void onResend();
+          }}
+          disabled={resendBusy || resendCooldown || !email}
+        >
           {resendCooldown ? 'Code resent' : 'Resend code'}
         </Button>
       </div>

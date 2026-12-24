@@ -294,4 +294,18 @@ describe('useRunEvents', () => {
     expect(result.current.disconnected).toBe(true);
     expect(source?.closed).toBe(false);
   });
+
+  it('closes the stream when the server sends a reset instead of reconnecting', () => {
+    vi.stubGlobal('EventSource', FakeSource);
+    const { invalidate, wrapper } = client();
+    renderHook(() => useRunEvents('run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', true), { wrapper });
+    const source = FakeSource.instances[0];
+    act(() => {
+      source?.emit('reset', { runId: 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' });
+    });
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ['slate', 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'],
+    });
+    expect(source?.closed).toBe(true);
+  });
 });

@@ -203,7 +203,7 @@ test('the terminal compare shows both total sides, scores the flip, and leaves e
   assert.match(oneSidedText, /0 🤝 agreed, 0 ❌ disagreed\./);
 });
 
-test('a flip in derivedDecisions keeps terminal compare keyed by event and web rows aligned (M-6)', () => {
+test('a derived flip stays in the sibling save array and reaches the web DTO, counts, and compare rows', () => {
   const decision = (
     id: string,
     eventId: string,
@@ -252,7 +252,19 @@ test('a flip in derivedDecisions keeps terminal compare keyed by event and web r
       decision('ev1:Chiefs:spread', 'ev1', 'Chiefs', 'spread', 'pass', 'Take Bills +3.5', 'hash-1'),
     ],
     derivedDecisions: [
-      decision('ev1:Chiefs:spread-flip', 'ev1', 'Bills', 'spread', 'take', 'Take Bills +3.5', 'hash-1', 'spread-flip'),
+      {
+        ...decision(
+          'ev1:Chiefs:spread-flip',
+          'ev1',
+          'Bills',
+          'spread',
+          'take',
+          'Take Bills +3.5',
+          'hash-1',
+          'spread-flip',
+        ),
+        point: 3.5,
+      },
     ],
   };
   const rightBoard: SavedBoard = {
@@ -283,13 +295,26 @@ test('a flip in derivedDecisions keeps terminal compare keyed by event and web r
     now: Date.parse('2026-11-21T06:00:00Z'),
   });
   const rows = dto.sports[0]?.leagues[0]?.games.rows ?? [];
-  assert.equal(rows.length, 2);
-  assert.equal(
-    rows.some((row) => row.id === 'ev1:Chiefs:spread-flip'),
-    false,
-  );
+  assert.equal(rows.length, 3);
+  const flipRow = rows.find((row) => row.id === 'ev1:Chiefs:spread-flip');
+  assert.ok(flipRow && !flipRow.legacy);
+  assert.equal(flipRow.derivedFrom, 'spread-flip');
+  assert.equal(flipRow.action, 'take');
+  assert.equal(flipRow.slip, 'Take Bills +3.5');
+  assert.equal(dto.counts.take, 2);
+  assert.equal(dto.counts.pass, 1);
   assert.equal(rows[1]?.legacy, false);
   if (!rows[1]?.legacy) assert.equal(rows[1]?.slip, 'Take Bills +3.5');
+  const rightDto = slateDto(slate(rightBoard), {
+    runId: 'file_abcdef0123456789abcdef01',
+    timeZone: 'America/New_York',
+    now: Date.parse('2026-11-21T06:00:00Z'),
+  });
+  const compared = compareSlates(dto, rightDto, { left: 'left', right: 'right' });
+  const flipCompared = compared.rows.find((row) => row.key === 'ev1|spread|||3.5');
+  assert.ok(flipCompared, 'Compare carries the derived flip row');
+  assert.equal(flipCompared.state, 'one-missing');
+  assert.equal(flipCompared.left?.action, 'take');
 });
 
 test('compare header shows both risk levels (L-15)', () => {

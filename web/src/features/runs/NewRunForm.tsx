@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { CapabilitiesDto, RunRequest } from '../../../../shared/contracts.js';
 import { RISK_PRESETS, resolveRiskPolicy, riskTier } from '../../../../shared/risk.js';
@@ -150,6 +150,12 @@ export function NewRunPage() {
   );
   const riskErrorId = useId();
   const modelNoteId = useId();
+  const caps = boot.data;
+  const capsReady = caps != null;
+  // The select and summary show the effective source; URL sync must write that
+  // same value instead of a stale or unsupported ?source= param.
+  const choices = caps ? visibleSources(caps, mode) : [];
+  const sourceId = choices.some((item) => item.id === source) ? source : (choices[0]?.id ?? 'books');
   useEffect(() => {
     setParams(
       (current) => {
@@ -159,8 +165,10 @@ export function NewRunPage() {
         else next.set('mode', mode);
         if (model === 'jev') next.delete('model');
         else next.set('model', model);
-        if (source === 'books') next.delete('source');
-        else next.set('source', source);
+        if (capsReady) {
+          if (sourceId === 'books') next.delete('source');
+          else next.set('source', sourceId);
+        }
         if (mode === 'day' && day) next.set('day', day);
         else next.delete('day');
         if (mode === 'odds-replay' && oddsDay) next.set('oddsDay', oddsDay);
@@ -177,9 +185,10 @@ export function NewRunPage() {
       },
       { replace: true },
     );
-  }, [mode, model, source, day, oddsDay, includeProps, fresh, weather, scopeSet, setParams]);
+  }, [mode, model, capsReady, sourceId, day, oddsDay, includeProps, fresh, weather, scopeSet, setParams]);
   // Risk is the user's choice only: the form starts at the server default and ignores any ?risk= link prefill.
   const [risk, setRisk] = useState('');
+  const riskTouched = useRef(false);
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
   const urlDay = params.get('day');
@@ -191,9 +200,10 @@ export function NewRunPage() {
     if (mode === 'odds-replay' && oddsDay === '' && urlOddsDay == null) setOddsDay(easternDay());
   }, [mode, day, oddsDay, urlDay, urlOddsDay]);
 
-  const caps = boot.data;
   useEffect(() => {
-    if (caps && risk === '') setRisk(String(caps.riskDefault));
+    // Only the initial empty field takes the server default. A user-cleared
+    // blank field stays blank and reads as invalid instead of silently snapping.
+    if (caps && risk === '' && !riskTouched.current) setRisk(String(caps.riskDefault));
   }, [caps, risk]);
   // FLOW-02: URL-restored scope keys the current catalog does not know drop out.
   useEffect(() => {
@@ -226,8 +236,6 @@ export function NewRunPage() {
     },
   });
 
-  const choices = caps ? visibleSources(caps, mode) : [];
-  const sourceId = choices.some((item) => item.id === source) ? source : (choices[0]?.id ?? 'books');
   const riskNumber = Number(risk);
   const riskValid =
     caps != null && risk.trim() !== '' && Number.isInteger(riskNumber) && riskNumber >= 0 && riskNumber <= caps.riskMax;
@@ -432,14 +440,19 @@ export function NewRunPage() {
               value={risk}
               aria-invalid={!riskValid || undefined}
               aria-describedby={!riskValid ? riskErrorId : undefined}
-              onChange={(event) => setRisk(event.target.value)}
+              onChange={(event) => {
+                riskTouched.current = true;
+                setRisk(event.target.value);
+              }}
             />
           </label>
           {policy ? (
             <p className={`${shell.help} ${styles.span}`}>
               Risk {policy.riskPct} ({tierLabel(policy.riskPct)}): stricter favorites, {policy.maxTickets} tickets of{' '}
-              {policy.ticketSizes[0]}–{policy.ticketSizes[policy.ticketSizes.length - 1]} legs. Risk 50 (Balanced) is
-              the usual setting; changing it never carries over to your next run.
+              {policy.ticketSizes.length === 1
+                ? `${policy.ticketSizes[0]} legs`
+                : `${policy.ticketSizes[0]}–${policy.ticketSizes[policy.ticketSizes.length - 1]} legs`}
+              . Risk 50 (Balanced) is the usual setting; changing it never carries over to your next run.
             </p>
           ) : null}
           <p className={`${shell.help} ${styles.span}`}>
@@ -459,7 +472,10 @@ export function NewRunPage() {
                 className={riskValid && riskNumber === value ? styles.presetOn : undefined}
                 aria-pressed={riskValid && riskNumber === value}
                 disabled={value > caps.riskMax}
-                onClick={() => setRisk(String(value))}
+                onClick={() => {
+                  riskTouched.current = true;
+                  setRisk(String(value));
+                }}
               >
                 {label} {value}
               </Button>

@@ -26,10 +26,18 @@ export function AuthShell({ title, children }: { title: string; children: ReactN
 
 export function ErrorNote({ message }: { message: string }) {
   if (!message) return null;
-  return <p className={styles.error} role="alert">{message}</p>;
+  return (
+    <p className={styles.error} role="alert">
+      {message}
+    </p>
+  );
 }
 
 export function SuccessNote({ message }: { message: string }) {
   if (!message) return null;
-  return <p className={styles.success} role="status">{message}</p>;
+  return (
+    <p className={styles.success} role="status">
+      {message}
+    </p>
+  );
 }

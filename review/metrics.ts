@@ -10,6 +10,7 @@ export type MetricLeg = {
   action: string;
   american: number | null;
   fairProb: number | null;
+  fairMethod?: string | null;
   impliedProb: number | null;
   modelProb: number | null;
 };
@@ -124,7 +125,7 @@ export function scoreLegs(legs: MetricLeg[], minSample = 15): LegScore {
   const market = decided
     .map((leg) => ({
       p: leg.fairProb ?? leg.impliedProb,
-      kind: leg.fairProb == null ? ('vig-included' as const) : ('fair' as const),
+      kind: leg.fairProb == null || leg.fairMethod === 'raw-onesided' ? ('vig-included' as const) : ('fair' as const),
       y: (leg.result === 'win' ? 1 : 0) as 0 | 1,
     }))
     .filter((row): row is { p: number; kind: 'fair' | 'vig-included'; y: 0 | 1 } => row.p != null);
