@@ -6,6 +6,12 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-24T13:13:04-06:00
+
+The pull-request checks that failed on the bug-hunt branch are fixed. The phone layout test waits until the selected Hockey tab sits inside the sports bar. A loading heading of "Slate" is no longer treated as the board. The review leg-table test opens the run from the imported-runs table. The review gzip ceiling is 13 KB. ReviewPage and RunReviewPage measure 12008 bytes, past the old 12 KB line, after the filter errors, the fetch-outcomes alert, and the derived-flip scorecard. Risk-50 output is unchanged. `shared/risk.ts` was not edited.
+
+`npm run check`: typecheck, 497 unit tests (22.1s), 54 API tests (12.2s), lint (6 pre-existing warnings), size budget. `npm run build:web` and the gzip budget passed (review 12008 of 13000). Playwright `layout.spec.ts` and `review.spec.ts`: 5 passed. No paid call was made.
+
 ## 2026-12-24T12:55:51-06:00
 
 Replayed the 2026-12-17 bug-hunt fixes onto current main. The merge kept main's later analytics, Parlay Intelligence, and New run structure, and put the still-missing fixes back on that code. A validation error names the field. Payload and media-type errors keep their own codes. An invalid analytics range keeps the filter bar. Catalog totals say they count all actions. Failure tags and a 2-leg ticket size use the singular. The trend caption separates its sentences. Parlay Intelligence titles count priced legs, and an edit clears a stale analysis. A same-day doubleheader keeps kickoff in the event key. The doubleheader test uses a future Eastern day, so a game that has already started is not counted. DEC-03 stays open: Review settlement is still not aligned with grading CLI R25, and this change does not alter that policy. Risk-50 output is unchanged. `shared/risk.ts` was not edited.

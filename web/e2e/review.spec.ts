@@ -51,8 +51,9 @@ test('grade a run, write a lesson, and keep the phone layout', async ({ page }) 
 test('the review leg table fits desktop widths and shows the Actions column', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/review');
+  await waitUntilLoaded(page, 'Review');
   await page
-    .locator('article')
+    .locator('tr')
     .filter({ hasText: /Partial|Graded/ })
     .getByRole('link', { name: 'Open review' })
     .first()
