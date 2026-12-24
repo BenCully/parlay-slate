@@ -1,0 +1,20 @@
+{
+  "events": [
+    {
+      "date": "2026-12-26T15:00:00Z",
+      "competitions": [
+        {
+          "venue": {
+            "id": "192",
+            "fullName": "Anfield",
+            "address": { "city": "Liverpool", "country": "England" }
+          },
+          "competitors": [
+            { "homeAway": "home", "team": { "displayName": "Liverpool" } },
+            { "homeAway": "away", "team": { "displayName": "Arsenal" } }
+          ]
+        }
+      ]
+    }
+  ]
+}

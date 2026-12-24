@@ -1,6 +1,6 @@
-import { createEvidence, COLLEGE_HOCKEY_EVIDENCE } from '../../espn/evidence.js';
-import type { LeagueDef } from '../types.js';
+import { COLLEGE_HOCKEY_EVIDENCE, createEvidence } from '../../espn/evidence.js';
 import { upcomingWindow } from '../../slate/window.js';
+import type { LeagueDef } from '../types.js';
 
 const PROPS_NOTE = 'US books are not posting college hockey player props, so this tab makes no prop request.';
 

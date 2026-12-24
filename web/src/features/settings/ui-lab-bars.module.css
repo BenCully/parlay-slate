@@ -1,0 +1,93 @@
+.slate,
+.list,
+.form,
+.compare {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.bar,
+.row,
+.title,
+.scene,
+.pill,
+.noteBar,
+.sideBar,
+.compareCard {
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius-control);
+  background: var(--glass-fill);
+  box-shadow: inset 0 1px 0 var(--glass-edge-top);
+}
+
+.slate .bar,
+.slate .row,
+.slate .title {
+  background: var(--glass-sunken);
+}
+
+.tabs { height: 44px; }
+.groupHead { height: 20px; }
+.title { height: 28px; width: min(280px, 70%); }
+.scene { height: 96px; width: min(280px, 100%); }
+.bar { height: 14px; }
+.row { height: var(--row-min-h); width: 100%; }
+.wide { width: 100%; }
+.mid { width: min(420px, 80%); }
+
+.compareCard {
+  display: grid;
+  gap: var(--space-10);
+  padding: var(--space-3) var(--space-14);
+  border-radius: var(--radius-panel);
+}
+
+.pill { height: 24px; width: min(140px, 45%); border-radius: var(--radius-pill); }
+.noteBar { height: 14px; width: min(420px, 80%); }
+
+.comparePair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.sideBar { height: 40px; width: 100%; }
+
+@media (max-width: 720px) {
+  .comparePair { grid-template-columns: minmax(0, 1fr); }
+}
+
+:global(:root:not([data-motion='reduced']):not([data-paused='on'])) .bar,
+:global(:root:not([data-motion='reduced']):not([data-paused='on'])) .row,
+:global(:root:not([data-motion='reduced']):not([data-paused='on'])) .title,
+:global(:root:not([data-motion='reduced']):not([data-paused='on'])) .scene,
+:global(:root:not([data-motion='reduced']):not([data-paused='on'])) .compareCard {
+  animation: pulse 1.1s ease-in-out infinite;
+}
+
+:global(:root[data-motion='reduced']) .bar,
+:global(:root[data-motion='reduced']) .row,
+:global(:root[data-motion='reduced']) .title,
+:global(:root[data-motion='reduced']) .scene,
+:global(:root[data-motion='reduced']) .compareCard,
+:global(:root[data-paused='on']) .bar,
+:global(:root[data-paused='on']) .row,
+:global(:root[data-paused='on']) .title,
+:global(:root[data-paused='on']) .scene,
+:global(:root[data-paused='on']) .compareCard { animation: none; }
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global(:root:not([data-motion='full'])) .bar,
+  :global(:root:not([data-motion='full'])) .row,
+  :global(:root:not([data-motion='full'])) .title,
+  :global(:root:not([data-motion='full'])) .scene,
+  :global(:root:not([data-motion='full'])) .compareCard { animation: none; }
+}

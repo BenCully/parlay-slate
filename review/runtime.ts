@@ -1,9 +1,9 @@
+import { envIs } from '../core/env.js';
 import type { DataPaths } from '../core/paths.js';
 import { scrubError } from '../scripts/scrub.js';
-import { ingestAfterSnapshot } from './ingest.js';
 import { openReview } from './import.js';
+import { ingestAfterSnapshot } from './ingest.js';
 import { startOutcomeAutoFetch } from './service.js';
-import { envIs } from '../core/env.js';
 
 /** Import once, check the database, and grade finished games. Daily backups stay on the CLI. */
 export function startReviewRuntime(paths: DataPaths, activeRun: () => boolean = () => false) {

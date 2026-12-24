@@ -58,6 +58,8 @@ const caps: CapabilitiesDto = {
   latestRunId: null,
   csrfToken: 'csrf-token-value-ok',
   accountEmail: null,
+  authRequired: false,
+  user: null,
   submissionTtlMs: 1000,
   clockSkewMs: 0,
   riskDefault: 50,
@@ -111,8 +113,8 @@ describe('NewRunPage', () => {
     const user = userEvent.setup();
     api.bootstrap.mockResolvedValue(caps);
     renderPage();
-    expect(await screen.findByRole('heading', { name: 'New run' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Start analysis' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Start analysis' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'New run' })).toBeTruthy();
     expect(screen.getByRole('radiogroup', { name: 'Mode' })).toBeTruthy();
     const summary = within(screen.getByRole('complementary', { name: 'Run summary' }));
     expect(summary.getByText('Saved odds replay')).toBeTruthy();
@@ -147,7 +149,7 @@ describe('NewRunPage', () => {
     const user = userEvent.setup();
     api.bootstrap.mockResolvedValue(caps);
     renderPage();
-    await screen.findByRole('heading', { name: 'New run' });
+    await screen.findByRole('button', { name: 'Start analysis' });
     await user.click(screen.getByRole('radio', { name: /One Eastern day/ }));
     expect((screen.getByLabelText('Eastern day') as HTMLInputElement).value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
@@ -162,7 +164,7 @@ describe('NewRunPage', () => {
       slateUrl: '/slate',
     });
     renderPage();
-    await screen.findByRole('heading', { name: 'New run' });
+    await screen.findByRole('button', { name: 'Start analysis' });
     await user.click(screen.getByRole('button', { name: 'Start analysis' }));
     await vi.waitFor(() => expect(api.startRun).toHaveBeenCalledTimes(1));
     expect(api.startRun.mock.calls[0]![0].scope).toEqual({ type: 'all' });
@@ -179,7 +181,7 @@ describe('NewRunPage', () => {
       slateUrl: '/slate',
     });
     renderPage();
-    await screen.findByRole('heading', { name: 'New run' });
+    await screen.findByRole('button', { name: 'Start analysis' });
 
     await user.type(screen.getByLabelText('Search leagues'), 'soccer');
     expect(screen.queryByLabelText('NFL')).toBeNull();
@@ -214,7 +216,7 @@ describe('NewRunPage', () => {
     });
     const queryClient = renderPage();
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
-    await screen.findByRole('heading', { name: 'New run' });
+    await screen.findByRole('button', { name: 'Start analysis' });
     await user.click(screen.getByRole('button', { name: 'Start analysis' }));
     await vi.waitFor(() => expect(invalidate).toHaveBeenCalled());
     expect(invalidate).toHaveBeenCalledWith(expect.objectContaining({ queryKey: ['bootstrap'] }));
@@ -231,20 +233,43 @@ describe('NewRunPage', () => {
       slateUrl: '/slate',
     });
     renderPage();
-    await screen.findByRole('heading', { name: 'New run' });
+    await screen.findByRole('button', { name: 'Start analysis' });
     const risk = screen.getByLabelText('Risk') as HTMLInputElement;
     expect(risk.value).toBe('50');
     fireEvent.change(risk, { target: { value: '90' } });
     await user.click(screen.getByRole('button', { name: 'Start analysis' }));
     await vi.waitFor(() => expect(api.startRun).toHaveBeenCalled());
     expect(api.startRun).toHaveBeenCalledWith(expect.objectContaining({ risk: 90 }), expect.any(String));
+    expect(api.startRun.mock.calls[0]?.[0].weather).toBeUndefined();
+  });
+
+  it('sends weather only when the box is checked and does not remember it', async () => {
+    const user = userEvent.setup();
+    api.bootstrap.mockResolvedValue(caps);
+    api.startRun.mockResolvedValue({
+      runId: 'run_new0001',
+      status: 'started',
+      eventsUrl: '/events',
+      slateUrl: '/slate',
+    });
+    renderPage('/runs/new');
+    await screen.findByRole('button', { name: 'Start analysis' });
+    const box = screen.getByRole('checkbox', { name: 'Factor weather into decisions' });
+    expect((box as HTMLInputElement).checked).toBe(false);
+    const summary = within(screen.getByRole('complementary', { name: 'Run summary' }));
+    expect(summary.getByText('Weather').nextElementSibling?.textContent).toBe('Off');
+    await user.click(box);
+    expect(summary.getByText('Weather').nextElementSibling?.textContent).toBe('On');
+    await user.click(screen.getByRole('button', { name: 'Start analysis' }));
+    await vi.waitFor(() => expect(api.startRun).toHaveBeenCalled());
+    expect(api.startRun).toHaveBeenCalledWith(expect.objectContaining({ weather: true }), expect.any(String));
   });
 
   it('offers the same 25/50/75 risk presets as the TUI (N-6)', async () => {
     const user = userEvent.setup();
     api.bootstrap.mockResolvedValue(caps);
     renderPage('/runs/new');
-    await screen.findByRole('heading', { name: 'New run' });
+    await screen.findByRole('button', { name: 'Start analysis' });
     const risk = screen.getByLabelText('Risk') as HTMLInputElement;
     await user.click(screen.getByRole('button', { name: 'Conservative 25' }));
     expect(risk.value).toBe('25');
@@ -258,7 +283,7 @@ describe('NewRunPage', () => {
   it('drops a stale source param that maps to the default books source', async () => {
     api.bootstrap.mockResolvedValue(caps);
     renderPage('/runs/new?mode=current&source=the-odds-api');
-    await screen.findByRole('heading', { name: 'New run' });
+    await screen.findByRole('button', { name: 'Start analysis' });
     expect((screen.getByLabelText('Source') as HTMLSelectElement).value).toBe('books');
     const summary = within(screen.getByRole('complementary', { name: 'Run summary' }));
     expect(summary.getByText('All books')).toBeTruthy();
@@ -270,7 +295,7 @@ describe('NewRunPage', () => {
   it('keeps a user-cleared blank risk blank and invalid instead of snapping to 50', async () => {
     api.bootstrap.mockResolvedValue(caps);
     renderPage('/runs/new');
-    await screen.findByRole('heading', { name: 'New run' });
+    await screen.findByRole('button', { name: 'Start analysis' });
     const risk = screen.getByLabelText('Risk') as HTMLInputElement;
     expect(risk.value).toBe('50');
     fireEvent.change(risk, { target: { value: '' } });
@@ -285,7 +310,7 @@ describe('NewRunPage', () => {
   it('uses singular ticket-size wording when the risk level allows only 2-leg tickets', async () => {
     api.bootstrap.mockResolvedValue(caps);
     renderPage('/runs/new');
-    await screen.findByRole('heading', { name: 'New run' });
+    await screen.findByRole('button', { name: 'Start analysis' });
     const risk = screen.getByLabelText('Risk') as HTMLInputElement;
     fireEvent.change(risk, { target: { value: '19' } });
     expect(screen.getByText(/stricter favorites, 6 tickets of 2 legs\./)).toBeTruthy();
@@ -295,7 +320,7 @@ describe('NewRunPage', () => {
   it('does not pre-set risk from a URL link (L-11)', async () => {
     api.bootstrap.mockResolvedValue(caps);
     renderPage('/runs/new?risk=100');
-    await screen.findByRole('heading', { name: 'New run' });
+    await screen.findByRole('button', { name: 'Start analysis' });
     expect((screen.getByLabelText('Risk') as HTMLInputElement).value).toBe('50');
   });
 });

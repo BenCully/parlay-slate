@@ -1,5 +1,5 @@
-import { parseOddsBody, type OddsEvent } from '../odds/cache.js';
 import { readdir, readFile } from 'node:fs/promises';
+import { type OddsEvent, parseOddsBody } from '../odds/cache.js';
 import { matchKey } from '../shared/names.js';
 import type { BookQuote, DraftLeg } from './resolvers/shape.js';
 

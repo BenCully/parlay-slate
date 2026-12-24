@@ -4,9 +4,9 @@
 // two seconds so a writer can finish the file, then taken over. Release deletes
 // the file only when the ownership token matches.
 import { execFile } from 'node:child_process';
-import { mkdir, open, readFile, rm, stat, type FileHandle } from 'node:fs/promises';
-import { readFileSync, rmSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
+import { readFileSync, rmSync } from 'node:fs';
+import { type FileHandle, mkdir, open, readFile, rm, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 

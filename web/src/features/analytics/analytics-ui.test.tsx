@@ -157,6 +157,15 @@ afterEach(() => {
 });
 
 describe('Analytics pages', () => {
+  it('keeps the title and filters while the overview is loading', () => {
+    analyticsOverview.mockReturnValue(new Promise(() => {}));
+    analyticsFilters.mockReturnValue(new Promise(() => {}));
+    renderAt('/analytics', <AnalyticsPage />);
+    expect(screen.getByRole('heading', { name: 'Analytics' })).toBeTruthy();
+    expect(screen.getByLabelText('From')).toBeTruthy();
+    expect(screen.getByText('Loading analytics.')).toBeTruthy();
+  });
+
   it('shows the Wilson interval, the gate banner, and the kept small-sample note', async () => {
     analyticsOverview.mockResolvedValue({
       totals: slice({
@@ -288,13 +297,15 @@ describe('Analytics pages', () => {
         "Simulation only. These runs recorded verify gates of 0.80, 0.85. Each cutoff below re-scores the same picks against that run's own recorded gate \u2014 no gate is changed.",
       ),
     ).toBeTruthy();
+    expect(screen.getByRole('cell', { name: '0.180 / 0.220' })).toBeTruthy();
     expect(
       screen.getByText(
-        'Brier score (model vs market): 0.180 vs 0.220 \u2014 lower is better. The model half uses verify confidence as a probability proxy; it is not a calibrated win probability.',
+        'Brier score is model versus market. Lower is better. The model half uses verify confidence as a probability proxy; it is not a calibrated win probability.',
       ),
     ).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Spread flips' })).toBeNull();
-    expect(screen.getByText('Average price -135')).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'Avg price' })).toBeTruthy();
+    expect(screen.getByRole('cell', { name: '-135' })).toBeTruthy();
     expect(screen.getByText('Units trend: up 1.5 over 2 weeks')).toBeTruthy();
     expect(
       screen.getByText(
@@ -320,7 +331,8 @@ describe('Analytics pages', () => {
     expect(document.querySelector('svg[width="60"]')?.getAttribute('aria-hidden')).toBe('true');
     expect(screen.getByRole('heading', { name: 'What if the verify bar were different?' })).toBeTruthy();
     expect(document.querySelector('tr[aria-label="unchanged gate"]')).toBeNull();
-    expect(screen.getByText(/ROI 15\.0% \(net units per decided pick\)/)).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'ROI' }).getAttribute('title')).toBe('Net units per decided pick');
+    expect(screen.getByRole('cell', { name: '15.0%' })).toBeTruthy();
     expect(screen.getByText('Catalog totals (all actions, all time): Graded 42 · Pending 3')).toBeTruthy();
     expect(screen.getByLabelText('From').getAttribute('min')).toBe('2026-01-01');
     expect(screen.getByLabelText('To').getAttribute('max')).toBe('2026-12-31');

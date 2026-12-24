@@ -65,6 +65,36 @@ afterEach(() => {
 });
 
 describe('RunsPage', () => {
+  it('keeps the title and filters while history is loading', () => {
+    runs.mockReturnValue(new Promise(() => {}));
+    renderPage();
+    expect(screen.getByRole('heading', { name: 'Runs' })).toBeTruthy();
+    expect(screen.getByLabelText('Model')).toBeTruthy();
+    expect(screen.getByText('Loading history.')).toBeTruthy();
+  });
+
+  it('shows a weather chip only when that run used weather', async () => {
+    runs.mockResolvedValue({
+      runs: [
+        summary({
+          weather: {
+            state: 'partial',
+            label: 'Weather used · partial',
+            detail: '3 of 5 outdoor games',
+            used: 3,
+            notApplicable: 1,
+            unavailable: 2,
+          },
+        }),
+        summary({ id: 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' }),
+      ],
+      nextCursor: null,
+    });
+    renderPage();
+    expect(await screen.findByText('Weather used · partial')).toBeTruthy();
+    expect(screen.getAllByText('Weather used · partial')).toHaveLength(1);
+  });
+
   it('keeps a corrupt file readable and appends the next page', async () => {
     const user = userEvent.setup();
     const corrupt = summary({
@@ -108,6 +138,43 @@ describe('RunsPage', () => {
     const id = card?.querySelector('code');
     expect(id?.textContent).toBe('run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
     expect(id?.contains(copy)).toBe(false);
+  });
+
+  it('names the person who ran it, and uses the user id when they have no display name', async () => {
+    runs.mockResolvedValue({
+      runs: [
+        summary({
+          actorName: 'Ada',
+          actorUserId: 'user-ada',
+          actorHasAvatar: true,
+          actorAvatarRevision: 'rev-ada',
+        }),
+        summary({
+          id: 'run_dddddddddddddddddddddddddddddddd',
+          actorName: null,
+          actorUserId: 'user-no-name',
+          actorHasAvatar: false,
+        }),
+        summary({
+          id: 'run_ffffffffffffffffffffffffffffffff',
+          actorName: null,
+          actorUserId: '550e8400-e29b-41d4-a716-446655440000',
+          actorHasAvatar: false,
+        }),
+        summary({ id: 'run_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee' }),
+      ],
+      nextCursor: null,
+    });
+    renderPage();
+    const named = (await screen.findByText('Ada')).closest('p');
+    expect(named?.querySelector('img')?.getAttribute('src')).toBe('/api/v1/actors/user-ada/avatar?v=rev-ada');
+    const unnamed = screen.getByText('user-no-name').closest('p');
+    expect(unnamed?.querySelector('img')).toBeNull();
+    expect(unnamed?.textContent).toContain('U');
+    expect(unnamed?.textContent).toContain('user-no-name');
+    const member = screen.getByText('Member').closest('p');
+    expect(member?.textContent).toContain('M');
+    expect(member?.textContent).not.toContain('550e8400');
   });
 
   it('falls back to the saved clock when the save has no odds day', async () => {
@@ -244,6 +311,23 @@ describe('RunsPage', () => {
     expect((screen.getByLabelText('Source') as HTMLSelectElement).value).toBe('');
     expect(runs).toHaveBeenCalledWith(null, { model: '', status: '', source: '' });
     expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
+  });
+
+  it('draws named sports as chips and keeps a league scope as one line', async () => {
+    runs.mockResolvedValue({
+      runs: [summary({ scopeLabel: 'Football, Soccer, Formula 1' })],
+      nextCursor: null,
+    });
+    renderPage();
+    const list = await screen.findByRole('list', { name: 'Sports' });
+    expect(within(list).getByText('Football')).toBeTruthy();
+    expect(within(list).getByText('Soccer')).toBeTruthy();
+    expect(within(list).getByText('Formula 1')).toBeTruthy();
+    cleanup();
+    runs.mockResolvedValue({ runs: [summary({ scopeLabel: 'NFL, NCAAF' })], nextCursor: null });
+    renderPage();
+    expect(await screen.findByText('NFL, NCAAF')).toBeTruthy();
+    expect(screen.queryByRole('list', { name: 'Sports' })).toBeNull();
   });
 
   it('distinguishes an empty filtered list from no runs at all', async () => {

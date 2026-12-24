@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 const RUN = '/runs/run_e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e0';
 
@@ -9,8 +9,11 @@ async function railAfterScroll(page: Page) {
   return page.evaluate(() => {
     const nav = document.querySelector('nav');
     const style = nav ? getComputedStyle(nav) : null;
+    const raw = nav ? nav.getBoundingClientRect().top : null;
+    const rounded = raw == null ? null : Math.round(raw);
+    // Math.round of a fraction above the viewport is -0, which toBe(0) rejects.
     return {
-      top: nav ? Math.round(nav.getBoundingClientRect().top) : null,
+      top: rounded === 0 ? 0 : rounded,
       position: style?.position ?? '',
       scrollY: window.scrollY,
     };

@@ -17,9 +17,11 @@ forked worker. Browser contracts live in `shared/contracts.ts` and
 
 ## Auth and exposure
 
-- Cognito-backed auth lives here (`auth.ts`, `id-token.ts`); id tokens
-  verify against the issuer JWKS (`webcrypto.JsonWebKey`). Never log a
-  token, key, or a URL containing one.
+- Cognito-backed auth lives here. `auth.ts` is the hosted-UI session.
+  `auth-session.ts` is the session record and the user row.
+  `auth-routes.ts` is `/auth/api/*`. `id-token.ts` verifies id tokens
+  against the issuer JWKS (`webcrypto.JsonWebKey`). Never log a token,
+  key, or a URL containing one.
 - Loopback by default. Public exposure requires the configured host and
   account allow-list; the exposure assert fails startup closed.
 

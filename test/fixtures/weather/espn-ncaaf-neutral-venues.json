@@ -1,0 +1,22 @@
+{
+  "events": [
+    {
+      "date": "2026-12-31T21:00:00Z",
+      "competitions": [
+        {
+          "neutralSite": true,
+          "venue": {
+            "id": "3493",
+            "fullName": "Caesars Superdome",
+            "indoor": true,
+            "address": { "city": "New Orleans", "state": "LA", "country": "USA" }
+          },
+          "competitors": [
+            { "homeAway": "home", "team": { "displayName": "Alabama Crimson Tide" } },
+            { "homeAway": "away", "team": { "displayName": "Michigan Wolverines" } }
+          ]
+        }
+      ]
+    }
+  ]
+}

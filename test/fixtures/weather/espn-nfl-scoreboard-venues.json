@@ -1,0 +1,40 @@
+{
+  "events": [
+    {
+      "date": "2026-12-27T18:00:00Z",
+      "competitions": [
+        {
+          "neutralSite": false,
+          "venue": {
+            "id": "3933",
+            "fullName": "Soldier Field",
+            "indoor": false,
+            "address": { "city": "Chicago", "state": "IL", "country": "USA" }
+          },
+          "competitors": [
+            { "homeAway": "home", "team": { "displayName": "Chicago Bears" } },
+            { "homeAway": "away", "team": { "displayName": "Green Bay Packers" } }
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2026-12-27T21:00:00Z",
+      "competitions": [
+        {
+          "neutralSite": false,
+          "venue": {
+            "id": "3812",
+            "fullName": "Lucas Oil Stadium",
+            "indoor": true,
+            "address": { "city": "Indianapolis", "state": "IN", "country": "USA" }
+          },
+          "competitors": [
+            { "homeAway": "home", "team": { "displayName": "Indianapolis Colts" } },
+            { "homeAway": "away", "team": { "displayName": "Cincinnati Bengals" } }
+          ]
+        }
+      ]
+    }
+  ]
+}

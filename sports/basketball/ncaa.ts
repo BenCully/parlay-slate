@@ -1,7 +1,7 @@
-import { createEvidence, COLLEGE_BASKETBALL_EVIDENCE } from '../../espn/evidence.js';
+import { COLLEGE_BASKETBALL_EVIDENCE, createEvidence } from '../../espn/evidence.js';
 import { createPlayers } from '../../espn/players.js';
-import type { LeagueDef } from '../types.js';
 import { upcomingWindow } from '../../slate/window.js';
+import type { LeagueDef } from '../types.js';
 import { basketballProfile } from './props.js';
 
 function collegeLeague(options: {

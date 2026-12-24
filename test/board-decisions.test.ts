@@ -308,7 +308,8 @@ test('a same-teams doubleheader stays two games, and a ticket pairs one leg per 
   const previousUrl = process.env.AUTOJEV_URL;
   const previousKey = process.env.AUTOJEV_API_KEY;
   const original = globalThis.fetch;
-  const day = '2026-12-20';
+  // A fixed December 2026 day is already in the past, and started games are dropped.
+  const day = easternDay(new Date(Date.now() + 3 * 24 * 60 * 60 * 1000));
   const { from, to } = easternRange(day);
   const oddsKey = 'basketball_nba';
   const url = `https://api.the-odds-api.com/v4/sports/${oddsKey}/odds?regions=us&markets=h2h,spreads,totals&oddsFormat=american&commenceTimeFrom=${from}&commenceTimeTo=${to}`;
@@ -347,7 +348,7 @@ test('a same-teams doubleheader stays two games, and a ticket pairs one leg per 
       savedAt: new Date().toISOString(),
       remaining: null,
       request: key.request,
-      body: [game('dh-early', '2026-12-20T18:00:00Z'), game('dh-late', '2026-12-20T22:00:00Z')],
+      body: [game('dh-early', `${day}T18:00:00Z`), game('dh-late', `${day}T23:00:00Z`)],
     })}\n`,
   );
   globalThis.fetch = async (_input, init) => {
@@ -615,7 +616,7 @@ test('a near pick em keeps one favorite and an outright keeps every driver (T8)'
     const file = sourceName === 'fanduel' ? `${dir}/${oddsCacheName(key.hash, 'fanduel')}` : `${dir}/${key.hash}.json`;
     await writeFile(
       file,
-      `${JSON.stringify({ savedAt: '2026-12-13T12:00:00.000Z', remaining: null, request: key.request, source: sourceName, body })}\n`,
+      `${JSON.stringify({ savedAt: new Date().toISOString(), remaining: null, request: key.request, source: sourceName, body })}\n`,
     );
   };
   const h2h = (id: string, home: string, homePrice: number, away: string, awayPrice: number) => ({
@@ -808,7 +809,7 @@ test('a contradicted spread saves its flip as a derivedFrom decision', async () 
   await writeFile(
     `${dir}/${key.hash}.json`,
     `${JSON.stringify({
-      savedAt: '2026-12-13T12:00:00.000Z',
+      savedAt: new Date().toISOString(),
       remaining: null,
       request: key.request,
       source: 'the-odds-api',
@@ -949,7 +950,7 @@ test('one failed game group leaves the other game checks in place', async () => 
   await writeFile(
     `${dir}/${key.hash}.json`,
     `${JSON.stringify({
-      savedAt: '2026-12-13T12:00:00.000Z',
+      savedAt: new Date().toISOString(),
       remaining: null,
       request: key.request,
       source: 'the-odds-api',

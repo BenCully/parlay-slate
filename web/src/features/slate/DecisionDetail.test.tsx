@@ -93,6 +93,94 @@ function renderStructured(row: StructuredFixture) {
 
 afterEach(() => cleanup());
 
+describe('DecisionDetail weather', () => {
+  it('says weather was off, unavailable, or indoor, and shows the forecast tiles', () => {
+    const row = structured();
+    const { rerender } = render(
+      <MotionProvider>
+        <DecisionDetail row={row} league="NFL" sport="Football" />
+      </MotionProvider>,
+    );
+    expect(screen.getByText('Weather off')).toBeTruthy();
+    rerender(
+      <MotionProvider>
+        <DecisionDetail row={row} league="NFL" sport="Football" weatherOff={false} />
+      </MotionProvider>,
+    );
+    expect(screen.getByText('Weather unavailable')).toBeTruthy();
+    rerender(
+      <MotionProvider>
+        <DecisionDetail
+          row={row}
+          league="NFL"
+          sport="Football"
+          weatherOff={false}
+          weatherGame={{
+            eventId: 'e1',
+            league: 'NFL',
+            venueId: '3812',
+            venueName: 'Lucas Oil Stadium',
+            coordsSource: 'table',
+            status: 'not-applicable',
+            reason: 'indoor',
+            sentence: null,
+          }}
+        />
+      </MotionProvider>,
+    );
+    expect(screen.getByText('Indoor')).toBeTruthy();
+    rerender(
+      <MotionProvider>
+        <DecisionDetail
+          row={row}
+          league="NFL"
+          sport="Football"
+          weatherOff={false}
+          weatherGame={{
+            eventId: 'e1',
+            league: 'NFL',
+            venueId: '3933',
+            venueName: 'Soldier Field',
+            coordsSource: 'table',
+            status: 'used',
+            kind: 'forecast',
+            provider: 'open-meteo',
+            sentence: 'Weather forecast for kickoff at Soldier Field: 31°F.',
+            values: {
+              tempF: 31,
+              tempFMin: 31,
+              tempFMax: 31,
+              windMphMax: 18,
+              gustMphMax: 29,
+              windDirDeg: 225,
+              precipInTotal: 0,
+              precipProbMax: 10,
+              snowInTotal: 0,
+              humidityPct: 60,
+              feelsLikeFMin: 22,
+              feelsLikeFMax: 22,
+              cloudCoverPct: 80,
+              conditions: 'Cloudy',
+              sunset: '4:23 PM',
+              sunsetDuringGame: true,
+            },
+          }}
+        />
+      </MotionProvider>,
+    );
+    expect(screen.getByText('31°F')).toBeTruthy();
+    expect(screen.getByText('18 mph SW')).toBeTruthy();
+    expect(screen.getByText('10%')).toBeTruthy();
+    expect(screen.getByText('4:23 PM · during the game')).toBeTruthy();
+    expect(screen.getByText('Cloudy')).toBeTruthy();
+    const credit = screen.getByRole('link', { name: 'Weather data by Open-Meteo.com' });
+    expect(credit.getAttribute('href')).toBe('https://open-meteo.com/');
+    expect(screen.getByRole('link', { name: 'CC BY 4.0' }).getAttribute('href')).toBe(
+      'https://creativecommons.org/licenses/by/4.0/',
+    );
+  });
+});
+
 describe('DecisionDetail head and facts', () => {
   it('shows the badge and the copy action once, in the head, and keeps the slip as plain body text', async () => {
     const user = userEvent.setup();

@@ -8,7 +8,7 @@ import { closeReviewDb } from '../review/db.js';
 import { openReview } from '../review/import.js';
 import { createLesson, setLessonStatus } from '../review/lessons.js';
 import { writePlaybook } from '../review/playbook.js';
-import { whatIf, type WhatIfLeg } from '../review/whatif.js';
+import { type WhatIfLeg, whatIf } from '../review/whatif.js';
 
 test('what-if matches a hand-computed before and after', () => {
   const wins: WhatIfLeg[] = [0, 1, 2, 3].map((index) => ({

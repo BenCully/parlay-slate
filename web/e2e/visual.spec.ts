@@ -11,6 +11,7 @@
 // pair. Fixture data is local and fixed, so two runs of the same platform
 // must produce identical shots.
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { waitUntilLoaded } from './loaded';
 
 const RUN = '/runs/run_e2e0e2e0e2e0e2e0e2e0e2e0e2e0e2e0';
 
@@ -35,16 +36,22 @@ const VIEWPORTS = [
 // the only variable between two runs.
 const SETTLED = { animations: 'disabled', caret: 'hide' } as const;
 
+// ubuntu-latest has redrawn the runs-card Compare labels by 56 pixels
+// between two otherwise identical renders. A real layout change is far
+// larger than this.
+const MAX_DIFF_PIXELS = 100;
+
 async function shot(page: Page, name: string, viewport: string, mask?: readonly Locator[]) {
   await expect(page).toHaveScreenshot(`${name}-${viewport}.png`, {
     ...SETTLED,
+    maxDiffPixels: MAX_DIFF_PIXELS,
     ...(mask ? { mask } : {}),
   });
 }
 
 /** Wait until the route's data is on screen: heading plus known content. */
 async function ready(page: Page, heading: RegExp | string, content?: { gone?: string; shown?: RegExp }) {
-  await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+  await waitUntilLoaded(page, heading);
   if (content?.gone) await expect(page.getByText(content.gone)).toHaveCount(0);
   if (content?.shown) await expect(page.getByRole('button', { name: content.shown }).first()).toBeVisible();
   // The fixture is local; one settle frame keeps a skeleton out of the shot.

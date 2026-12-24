@@ -1,4 +1,5 @@
 import { envRaw } from '../core/env.js';
+
 /** Names whose values must not appear in a printed error or a saved board note. */
 const SECRET_VARS = [
   'TYPESAFE_API_KEY',

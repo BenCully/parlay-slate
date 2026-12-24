@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RowDto } from '../../../../shared/contracts.js';
-import { groupKey, groupRows, sortGroups, type SlateGroup } from './grouping';
+import { groupKey, groupRows, type SlateGroup, sortGroups } from './grouping';
 
 type StructuredRow = Extract<RowDto, { legacy: false }>;
 

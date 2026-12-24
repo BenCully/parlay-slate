@@ -21,4 +21,6 @@ Three ways to look at prices again: `npm run view` reopens the exact stored slat
 
 The browser app is separate from the launcher. `npm run dev:web` opens http://127.0.0.1:5173. It can show a saved slate without a model call. Starting an analysis is a button on the New run page. See [the web guide](docs/web-app.md).
 
+Weather is off unless a run asks for it (`weather=on` on the command line, the Weather row in the launcher, or "Factor weather into decisions" on New run). It is not remembered. With it off, the evidence and the decisions match a run that has no weather. When it is on, outdoor games add a forecast sentence from Open-Meteo. The slate shows "Weather data by Open-Meteo.com" next to those numbers, with the CC BY 4.0 licence. A saved run shows whether weather was used.
+
 Book fixtures under `test/fixtures/books/` are hand-authored and synthetic. Refreshing them from live books is a manual step (`npm run capture -- <book> <sport>`, never run by CI); read every sanitized file before committing it. A screenshot refresh is deferred (R26) — the picture above is a saved slate whose stored slips use the older wording the manual calls out.

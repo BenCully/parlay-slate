@@ -23,6 +23,7 @@ const DIRS = [
   'slate',
   'sports',
   'ui',
+  'weather',
 ];
 const ALLOWED = new Set(['core/env.ts', 'core/risk-env.ts']);
 

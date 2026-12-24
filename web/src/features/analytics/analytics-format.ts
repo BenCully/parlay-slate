@@ -44,13 +44,13 @@ export function record(row: { w: number; l: number; p: number; v?: number; pendi
 }
 
 /** Wilson interval as whole percents, for example 62–78%. */
-function wilson(ci: [number, number] | null) {
+function wilson(ci: readonly [number, number] | null | undefined) {
   if (!ci) return null;
   return `${Math.round(ci[0] * 100)}\u2013${Math.round(ci[1] * 100)}%`;
 }
 
 /** Labelled Wilson interval for hit cells, for example `95% Wilson CI 62–78%` (copy pass #2). */
-export function wilsonCiText(ci: [number, number] | null) {
+export function wilsonCiText(ci: readonly [number, number] | null | undefined) {
   const range = wilson(ci);
   return range ? `95% Wilson CI ${range}` : null;
 }

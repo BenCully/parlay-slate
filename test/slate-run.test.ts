@@ -6,8 +6,8 @@ import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { runSlate, slateRunResult } from '../scripts/parlays.js';
 import type { RunOutcome } from '../core/run.js';
+import { runSlate, slateRunResult } from '../scripts/parlays.js';
 
 const cancelledOutcome = (slate: unknown): RunOutcome => ({
   status: 'cancelled',

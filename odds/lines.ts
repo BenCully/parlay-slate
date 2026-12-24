@@ -1,6 +1,6 @@
 // Pair the two sides of a ladder, then keep the pair closest to even.
 // The score lives in pickBalanced. Do not copy it.
-import { pickBalanced, type LineQuote } from './fanduel/index.js';
+import { type LineQuote, pickBalanced } from './fanduel/index.js';
 
 export type PricedSide = { name: string; price: number; point: number };
 

@@ -3,12 +3,12 @@ import test from 'node:test';
 import { resetDecisionBreaker, selectDecisionModel, verify } from '../decisions/judge.js';
 import { factsText, judgeState, type LegFacts } from '../intelligence/evidence.js';
 import {
-  judgeLeg,
-  judgePair,
-  judgementFrom,
-  legQuestions,
   type JudgeAnswer,
   type JudgeClient,
+  judgeLeg,
+  judgementFrom,
+  judgePair,
+  legQuestions,
 } from '../intelligence/judge.js';
 import { explainLeg } from '../intelligence/reasoning.js';
 import type { ResolvedLegDto } from '../shared/contracts.js';
@@ -144,6 +144,23 @@ test('supported at 0.80 is a take and a lower support is a lean', async () => {
     card.bullets.some((bullet) => bullet.label === 'Recent form'),
     true,
   );
+});
+
+test('null token counts stay unknown and numeric counts still map', () => {
+  const numeric = judgementFrom(answer('supported', 0.9));
+  assert.equal(numeric.grade, 'take');
+  assert.equal(numeric.inputTokens, 20);
+  assert.equal(numeric.outputTokens, 8);
+
+  const missing = judgementFrom({
+    ...answer('supported', 0.9),
+    usage: { input_tokens: null, output_tokens: null },
+  });
+  assert.equal(missing.grade, numeric.grade);
+  assert.equal(missing.verdict, numeric.verdict);
+  assert.equal(missing.confidence, numeric.confidence);
+  assert.equal(missing.inputTokens, null);
+  assert.equal(missing.outputTokens, null);
 });
 
 test('an unsupported sport does not call Jev', async () => {

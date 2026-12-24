@@ -275,7 +275,71 @@ export type SavedSport = {
   fromRunId?: string;
 };
 
+type WeatherGameStatus = 'used' | 'not-applicable' | 'unavailable';
+
+export type WeatherReason =
+  | 'indoor'
+  | 'retractable-roof'
+  | 'venue-not-found'
+  | 'no-coordinates'
+  | 'beyond-horizon'
+  | 'fetch-failed'
+  | 'no-venue'
+  | 'offline';
+
+export type WeatherValues = {
+  /** Temperature at the kickoff hour, whole °F. */
+  tempF: number | null;
+  tempFMin: number | null;
+  tempFMax: number | null;
+  windMphMax: number | null;
+  gustMphMax: number | null;
+  windDirDeg: number | null;
+  precipInTotal: number | null;
+  precipProbMax: number | null;
+  snowInTotal: number | null;
+  humidityPct: number | null;
+  feelsLikeFMin: number | null;
+  feelsLikeFMax: number | null;
+  cloudCoverPct: number | null;
+  conditions: string | null;
+  /** Sunset in the venue's local time, such as "4:23 PM". */
+  sunset: string | null;
+  sunsetDuringGame: boolean | null;
+};
+
+/** One game's weather on a run that asked for it. Absent fields stay off older saves. */
+export type SavedWeatherGame = {
+  eventId: string;
+  league: string;
+  venueId: string | null;
+  venueName: string | null;
+  coordsSource: 'table' | 'city' | null;
+  status: WeatherGameStatus;
+  reason?: WeatherReason;
+  kind?: 'forecast' | 'archived';
+  provider?: 'open-meteo' | 'nws' | 'met-norway';
+  fetchedAt?: string;
+  timezone?: string | null;
+  values?: WeatherValues;
+  /** The sentence appended to the evidence, or null when nothing was appended. */
+  sentence: string | null;
+};
+
+export type SavedWeather = {
+  enabled: boolean;
+  version: 'weather-v1';
+  counts: { used: number; notApplicable: number; unavailable: number };
+  games: SavedWeatherGame[];
+};
+
 export type RunFileStatus = 'running' | 'succeeded' | 'partial' | 'failed' | 'cancelled' | 'interrupted';
+
+/** Who started the run. Older saves and command-line runs omit it. */
+export type RunActor = {
+  userId: string;
+  displayName: string | null;
+};
 
 export type SavedSlate = {
   savedAt: string;
@@ -284,6 +348,8 @@ export type SavedSlate = {
   runId?: string;
   status?: RunFileStatus;
   startedAt?: string;
+  /** Signed-in account that started the run. Absent on older saves and on CLI runs. */
+  ranBy?: RunActor;
   model?: string;
   /** The run's risk level and resolved gates. Absent on a save from before levels existed. */
   risk?: SavedRisk;
@@ -297,6 +363,8 @@ export type SavedSlate = {
   usageSummary?: SavedUsageSummary;
   /** Scope this save was built under (R20). Absent on a full run and on older saves. */
   scope?: SavedScope;
+  /** Weather factored into the evidence. Absent when the toggle was off and on older saves. */
+  weather?: SavedWeather;
   title: string;
   groups: string[][][];
   note?: string;

@@ -1,11 +1,12 @@
-import { executeSlate } from '../core/run.js';
 import type { RunContext, ValidatedRunOptions } from '../core/context.js';
+import { setEnv } from '../core/env.js';
 import { resolveDataPaths } from '../core/paths.js';
 import type { RunNote } from '../core/progress.js';
+import { executeSlate } from '../core/run.js';
 import { acquireRunLock } from '../scripts/lock.js';
 import { scrubError } from '../scripts/scrub.js';
+import type { RunActor } from '../shared/saved-slate.js';
 import { runFake } from './fake-engine.js';
-import { setEnv } from '../core/env.js';
 
 type Init = {
   type: 'init';
@@ -13,6 +14,7 @@ type Init = {
   dataRoot: string;
   request: ValidatedRunOptions;
   engine: 'real' | 'fake';
+  ranBy?: RunActor;
 };
 
 let release: (() => Promise<void>) | undefined;
@@ -69,6 +71,7 @@ async function start(message: Init) {
     runId: message.runId,
     signal: controller.signal,
     onProgress: (note: RunNote) => send({ type: 'progress', note }),
+    ...(message.ranBy ? { ranBy: message.ranBy } : {}),
   };
   try {
     const outcome =

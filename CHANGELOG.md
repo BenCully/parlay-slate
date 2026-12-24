@@ -6,6 +6,413 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-24T12:55:51-06:00
+
+Replayed the 2026-12-17 bug-hunt fixes onto current main. The merge kept main's later analytics, Parlay Intelligence, and New run structure, and put the still-missing fixes back on that code. A validation error names the field. Payload and media-type errors keep their own codes. An invalid analytics range keeps the filter bar. Catalog totals say they count all actions. Failure tags and a 2-leg ticket size use the singular. The trend caption separates its sentences. Parlay Intelligence titles count priced legs, and an edit clears a stale analysis. A same-day doubleheader keeps kickoff in the event key. The doubleheader test uses a future Eastern day, so a game that has already started is not counted. DEC-03 stays open: Review settlement is still not aligned with grading CLI R25, and this change does not alter that policy. Risk-50 output is unchanged. `shared/risk.ts` was not edited.
+
+`npm run check`: typecheck, 497 unit tests (24.4s), 54 API tests (11.9s), lint (6 pre-existing warnings), size budget. `npm run test:web`: 47 files, 389 tests (7.2s). No paid call was made.
+
+## 2026-12-24T12:02:19-06:00
+
+The weather review's seven gaps are fixed. `PARLAY_OFFLINE_WEATHER=1` now records `offline` on that game. A scoped save keeps each board's own forecast: a weather-off rebuild no longer drops the sentences on a kept board, and a weather-on rebuild no longer calls a kept weather-off board a missed forecast. Forecast lookups for the games on one board run together, so one stalled provider does not add its timeout once per game. A US city whose geocode omits the country code stays on the National Weather Service fallback. A blank country code does not call MET Norway. A null country still does. The fake weather-on board shows the indoor game and the missed game, so those headers are on the Games tab. An enabled weather block that classified no games says Weather unavailable. It does not say Weather on · no outdoor games. Risk-50 output is unchanged.
+
+`npm run check`: typecheck, 482 unit tests (22.4s), 54 API tests (11.7s), lint (6 pre-existing warnings), size budget. WeatherFacts and DecisionDetail: 19 tests. `web/e2e/run.spec.ts`: 3 passed, including the indoor and missed-forecast headers. No paid call was made.
+
+## 2026-12-23T14:31:19-06:00
+
+When a slate shows Open-Meteo numbers, it shows the credit their licence requires. The line is "Weather data by Open-Meteo.com", linked to Open-Meteo, plus the CC BY 4.0 licence and a note that the numbers are summarized for the game window. It sits on the slate, and again inside that game's forecast, including the bet dialog. A run that did not use Open-Meteo does not show the credit. Risk-50 output is unchanged.
+
+`npm run check`: typecheck, 476 unit tests (25.8s), 54 API tests (13.3s), lint (6 pre-existing warnings), size budget. WeatherFacts and DecisionDetail: 19 tests. The weather-on end-to-end test passed. No paid call was made.
+
+## 2026-12-23T14:21:14-06:00
+
+The Linux visual baselines now include the Weather off line. Home, the Games, Props, and Tickets tabs, and the phone bet dialog were regenerated on ubuntu-latest. The other fifteen linux snapshots were unchanged, and the desktop bet dialog stayed inside the pixel budget. Risk-50 output is unchanged.
+
+`npm run check`: typecheck, 476 unit tests (25.1s), 54 API tests (13.0s), lint (6 pre-existing warnings), size budget. No paid call was made.
+
+## 2026-12-23T13:58:21-06:00
+
+A run can factor venue weather into the evidence sent to Jev. It stays off unless that run asks for it (`weather=on`, the launcher Weather row, or "Factor weather into decisions" on New run), and the choice is not remembered. With it off, the evidence text and risk-50 output are unchanged. With it on, each outdoor game adds one factual forecast sentence. Indoor and retractable-roof games are skipped. A missed lookup does not fail the run. Open-Meteo is the source. The National Weather Service covers a future US venue when that fails, and MET Norway covers a venue outside the US. A game that has already started uses an archived forecast. Formula 1 stays unavailable until there is a circuit table. Parlay Intelligence is unchanged. A saved run shows Weather used, Weather used · partial, Weather unavailable, or Weather on · no outdoor games. The slate puts a short forecast on each matchup and the full block in the bet details. Older saves show Weather off.
+
+`npm run check`: typecheck, 476 unit tests (25.5s), 54 API tests (13.1s), lint (6 pre-existing warnings), size budget. `npm run test:web`: 47 files, 364 tests (6.4s). `npm run build:web` and gzip budgets passed. `npm run test:e2e`: 23 passed, plus 2 visual tests after the darwin snapshots picked up the Weather off line. knip passed. No paid call was made.
+
+## 2026-12-23T12:55:25-06:00
+
+The production dependency group moved to `@aws-sdk/client-cognito-identity-provider` 3.1194.0, `@fastify/cookie` 11.1.6, `@tanstack/react-query` 5.108.9, `@typesafe-ai/sdk` 0.7.0, and `react-router-dom` 7.18.8. `JudgeAnswer` now accepts `null` token counts, which SDK 0.7.0 can return. A null count still stores as unknown, the same as a missing count, so grades and saved token numbers do not change. `jev-recipes` keeps its own SDK 0.6.0. Risk-50 output is unchanged.
+
+`npm ci` found 0 vulnerabilities. `npm run check`: typecheck, 462 unit tests (23.1s), 53 API tests (12.1s), lint (6 pre-existing warnings), size budget. `npm run test:web`: 46 files, 359 tests (7.7s). `npm run build:web`, gzip budgets, and knip passed. No paid call was made.
+
+## 2026-12-21T20:45:09-06:00
+
+The desktop Linux freeze shots were re-adopted on ubuntu-latest for the
+Utilities group (Visual baselines run 50956460716). The phone shots stay as
+they were, because those views keep the menu closed. Risk-50 output is
+unchanged (no engine change).
+
+The code on this commit already passed the pre-push `npm run check` on
+24632f8: 461 unit tests (19.3s), 53 API tests (10.4s), lint (6 pre-existing
+warnings), size budget. No paid call was made.
+
+## 2026-12-21T20:35:41-06:00
+
+The sidebar has a Utilities group. Settings and UI lab live there, with the
+same icon gap as the other links. UI lab still appears only while Developer
+mode is on. Risk-50 output is unchanged (no engine change).
+
+`npm run check`: typecheck, 461 unit tests (20.9s), 53 API tests (11.1s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 46 files,
+359 tests (7.6s). No paid call was made.
+
+## 2026-12-21T20:32:18-06:00
+
+Settings has a Developer mode switch on the local Vite demo. It starts off.
+Turning it on shows the UI lab in the sidebar and opens the page; turning it
+off hides the link, and the address reads as a missing page. The choice stays
+in this browser. The production build still has no lab route. Risk-50 output
+is unchanged (no engine change).
+
+`npm run check`: typecheck, 461 unit tests (19.1s), 53 API tests (11.3s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 46 files,
+359 tests (8.3s). No paid call was made.
+
+## 2026-12-21T20:27:34-06:00
+
+The UI lab rail row uses the same padding, icon box, and 10px label gap as
+the other sidebar links. The extra left indent is gone. Risk-50 output is
+unchanged (no engine change).
+
+`npm run check`: typecheck, 461 unit tests (19.8s), 53 API tests (11.1s),
+lint (6 pre-existing warnings), size budget. No paid call was made.
+
+## 2026-12-21T20:25:51-06:00
+
+The UI lab sidebar link has a flask icon, drawn with the same stroke as the
+other rail icons. The link stays local to the Vite demo. Risk-50 output is
+unchanged (no engine change).
+
+`npm run check`: typecheck, 461 unit tests (20.7s), 53 API tests (11.3s),
+lint (6 pre-existing warnings), size budget. `AppShell` web tests: 14
+(170ms). No paid call was made.
+
+## 2026-12-21T20:24:27-06:00
+
+A local UI lab sits under Settings in the sidebar. It is a scratch pad with a
+dropdown of every loader that has been built: the default and compact point
+fields, the compare overlay, the 180ms field swap, the lazy-route waits, the
+retired grey bars (list, form, slate, compare, and the scene bar that was
+never mounted), the run-progress panel, the in-progress banner, and the
+button label waits. The production bundle drops the route, the built server
+404s `/settings/ui-lab`, and an automated browser does not get the sidebar
+link, so the visual freeze stays on the rail that ships. Risk-50 output is
+unchanged (no engine change).
+
+`npm run check`: typecheck, 461 unit tests (20.2s), 53 API tests (11.1s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 45 files,
+356 tests (8.0s). No paid call was made.
+
+## 2026-12-21T19:55:50-06:00
+
+Edit leg points at its editor only while that editor is open, so a closed
+leg no longer names an id that is not in the page. User analytics tests
+now cover a demoted admin (403 on the same cookie), a disabled admin (401,
+session dropped), and a legacy allowlist session with no account row (200).
+The Runs masonry hook counts a newly attached grid only, so a ref identity
+change does not measure the same node twice. Axe waits for finite enter
+fades to finish instead of skipping them to the end. The unused Skeleton
+`variant` prop is gone. Risk-50 output is unchanged (no engine change).
+
+`npm run check`: typecheck, 461 unit tests (18.6s), 53 API tests (10.3s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 43 files,
+353 tests (6.8s). `npm run build:web` passed. Gzip: main 145,579,
+analytics 9,676, review 11,823, compare 4,638. Playwright: 22 e2e tests
+(1.2m) plus the Darwin visual freeze (2, 28.0s). No paid call was made.
+
+## 2026-12-21T19:27:34-06:00
+
+Runs cards pack again after the loading field leaves. The masonry hook
+was measuring on the item count, and FieldSwap mounts the grid one render
+later, so each card stayed on a single 2px row and the next card painted
+on top of it. The hook now measures when the grid mounts. Dock buttons
+stay 44px. The Runs freeze shots were re-adopted on Darwin and on
+ubuntu-latest. Risk-50 output is unchanged (no engine change).
+
+`npm run check`: typecheck, 461 unit tests (20.9s), 52 API tests (10.5s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 43 files,
+353 tests (8.1s). No paid call was made.
+
+## 2026-12-21T19:11:54-06:00
+
+User analytics buckets Runs by day in the display time zone, so a late
+evening Central run sits on the same calendar day as Last run. Hosted
+Cognito callback sign-ins write `login_success` like the password path.
+The User analytics rail link is hidden from member-role accounts. The
+accounts table has a caption, column scopes, and a keyboard scroll
+region. Undated saves stay in every range. Axe waits two frames before
+asserting the loading field is gone, and it no longer finishes
+view-transition animations. Edit leg points at the editor it opens.
+Risk-50 output is unchanged (no engine change).
+
+`npm run check`: typecheck, 461 unit tests (20.7s), 52 API tests (10.3s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 43 files,
+352 tests (7.7s). Playwright axe: 3 tests (22.2s). No paid call was made.
+
+## 2026-12-21T19:03:40-06:00
+
+User analytics is admin-only when the account store is on. A member
+session gets 403, and the role is read from the store on each request, so
+a promotion takes effect without signing in again. The page header and
+Range stay while the report loads in FieldSwap. Avatars retry after a
+failed photo, the selection bar sits on the first cell, and narrowing
+Range with Not recorded selected falls back to the first account. FieldSwap
+defers the query flag so a TanStack load cross-fades. Pause and reduced
+motion freeze the field in Playwright. Runs dock buttons are 44px. The
+sqlite audit table is indexed on `(type, at)`. Offset timestamps compare
+by instant. A malformed run id drops out before the recent-eight slice.
+Profile edits refresh the usage query. Sport analytics keeps the sport
+tabs and filters while the report loads. Risk-50 output is unchanged
+(no engine change). Darwin Runs freeze shots were re-adopted for the
+taller dock; Linux shots still need the Visual baselines workflow.
+
+`npm run check`: typecheck, 459 unit tests (19.4s), 52 API tests (10.4s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 43 files,
+350 tests (8.7s). Playwright: 22 e2e tests plus the Darwin visual freeze
+(2, 18.0s). No paid call was made.
+
+## 2026-12-21T00:49:57-06:00
+
+Axe waits until FieldMark is gone and enter fades have finished before it
+grades contrast. The loading title stays on screen, so a heading is not
+proof the board loaded; CI was scanning the run board mid-stagger and the
+Results switch mid-fade. FieldMark motion rules stay on the hashed classes.
+Risk-50 output is unchanged (no engine change).
+
+`npm run check`: typecheck, 456 unit tests (23.9s), 51 API tests (11.0s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 43 files,
+351 tests (10.1s). `npm run test:e2e`: 19 tests (58.7s) plus the Darwin
+visual freeze (2, 18.0s). No paid call was made.
+
+## 2026-12-21T00:33:58-06:00
+
+A small mint-and-ice point field (`FieldMark`) replaces the grey pulse bars
+while a region waits. Titles, filters, and the run-progress panel stay on
+screen. Section waits stay in that section. The field is about 168×64 (48px
+for breakdown and calibration), fades out in 180ms when the data arrives, and
+freezes under Pause and Reduced motion. Button waits and auth pages stay as
+label changes. The visual freeze still shoots settled pages. Risk-50 output
+is unchanged (no engine change).
+
+`npm run check`: typecheck, 456 unit tests (21.3s), 51 API tests (11.2s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 43 files,
+351 tests (10.6s). In the offline demo, delayed Runs kept the title and
+filters over a 5×4 field, delayed Analytics kept the title, and a settled
+slate had no field. No paid call was made.
+
+## 2026-12-20T23:43:02-06:00
+
+Linux freeze shots for the Analytics and Review tables, and for the Parlay
+intelligence panes. Phone Analytics was already current. Risk-50 output is
+unchanged (no engine change). The shots came from the Visual baselines
+workflow on the fake engine. No paid call was made.
+
+## 2026-12-20T23:38:10-06:00
+
+Parlay intelligence panes, price tiles, and dropdowns are rounded to the
+same control radius as the rest of the app. The combined price, payouts,
+and chances sit in their own tiles. The model picker, the market picker,
+and the Recent slips filters use one sunken control with a chevron. Edit
+leg is a button beside Remove leg, and it opens the same fields. A long
+share URL stays inside the summary and ellipsizes. Risk-50 output is
+unchanged (no engine change).
+
+`npm run check`: typecheck, 456 unit tests (20.8s), 51 API tests (11.4s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 42 files,
+344 tests (12.4s). Playwright: 19 e2e tests (49.5s) and the visual freeze.
+Darwin freeze shots were re-adopted for Parlay intelligence, and the
+desktop shots now include the User analytics rail link the phone shots
+already had. In Chrome, the loaded slip at 1440, 390, and 320 showed the
+tiles and dropdowns inside the pane, with no horizontal overflow. No paid
+call was made.
+
+## 2026-12-20T23:07:55-06:00
+
+The Linux desktop freeze shots now include the User analytics link in the
+sidebar. The phone shots were already current. Risk-50 output is unchanged
+(no engine change).
+
+## 2026-12-20T22:57:56-06:00
+
+Analytics sports and Review runs are scrolling tables. A sport is one row
+(record, hit, Wilson interval, n, vs market, verdict, units, ROI, average
+price, Brier, trend) instead of a tall card, and the Cards/Table switch is
+gone. The Brier explanation is one footnote. A league with no graded picks
+shows an em dash, not the characters `\u2014`. Low-n stays a short pill; the
+full sentence is still in the name and the tooltip. Review lists one save
+per row, with grade, sports, tag, risk, taken, shadow, parlays, units,
+pending, and unmatched in columns. Wide tables scroll inside the pane and
+do not widen the page. Risk-50 output is unchanged (no engine change).
+
+`npm run check`: typecheck, 456 unit tests (21.9s), 51 API tests (11.2s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 42 files,
+344 tests (9.7s). Darwin analytics and review freeze shots were re-adopted.
+In Chrome, Review at 1440px showed every column, and Analytics and Review
+at 390px and 320px scrolled inside the table instead of the page. No paid
+call was made.
+
+## 2026-12-20T22:11:00-06:00
+
+Runs cards lead with the day and the clock, then the model, who ran it, and
+the sports. A mint edge marks a succeeded or stored run, gold marks one
+still going, and red marks a failed or corrupt file. Copy, Open, Review,
+and Compare sit in one bar on the bottom edge of the card. The card still
+shows the status, the scope, whether it is today's run, the odds age, the
+counts, the id, and token use. Risk-50 output is unchanged (no engine change).
+
+`npm run test:web`: 42 files, 343 tests. The darwin and linux runs freeze
+shots were re-adopted.
+
+## 2026-12-20T21:41:47-06:00
+
+User analytics sits under Analytics in the sidebar. It reads the run
+catalog and the account store. Each account shows its runs, how they
+finished, token use, sports, models, a day chart, and the recent runs.
+Sign-in counts come from the audit log. A run started while signed in
+already stores that account, so new runs land on the right person. Saves
+from before that, and saves with no account, stay in Not recorded. The
+range (all, 90, 30, 7 days) filters runs only. Accounts and sign-ins stay
+the full record. A server with no account store still lists the runs and
+says sign-ins are not counted. Risk-50 output is unchanged (no engine change).
+
+`npm run check`: typecheck, 456 unit tests (19.1s), 51 API tests (11.1s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 42 files,
+342 tests (7.9s). In Chrome, the page at desktop and phone width listed
+the six local saves under Not recorded, opened one of those runs, and did
+not overflow the phone width. No paid call was made.
+
+## 2026-12-20T20:57:29-06:00
+
+Choosing a profile picture no longer fails under the page policy. The
+account page decodes the file through a `blob:` URL, and `img-src` did not
+allow that scheme, so the browser blocked the photo before it could be
+resized. `img-src` now allows `blob:` as well as `'self'`, ESPN crests, and
+`data:` QR codes. Scripts stay limited to `'self'`. A remote image is still
+blocked. Risk-50 output is unchanged (no engine change).
+
+`npm run check`: typecheck, 453 unit tests (20.1s), 51 API tests (10.8s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 41 files,
+338 tests (7.9s). In Chrome, the reported photo loaded from a `blob:` URL
+under the new policy, decoded at 1244×1160, and resized to a 13,870-byte
+JPEG. The same page still blocked `https://example.com` and still drew a
+`data:` image. No paid call was made.
+
+## 2026-12-20T20:38:39-06:00
+
+Profile pictures and run chips from the review are fixed. A phone photo
+gets 10 seconds to decode. If that fails, a JPEG or WebP is not uploaded
+as the original file. A transparent picture is drawn on white before it
+becomes a JPEG. The server drops EXIF, XMP, and text chunks before it
+stores a picture, and again when it serves one. Only the picture routes
+accept a 96 KB image body. A larger upload says "That file is too large."
+Each account can change or remove its picture 20 times in 15 minutes.
+A run chip loads the picture with a revision, so a new photo replaces
+the old one. Saving the profile or the picture refreshes the runs list.
+An account with no display name shows "Member" when its id is a UUID.
+Risk-50 output is unchanged (no engine change).
+
+`npm run check`: typecheck, 453 unit tests (20.6s), 51 API tests (10.5s),
+lint (6 pre-existing warnings), size budget. `npm run test:web`: 41 files,
+338 tests (8.8s). The account page tests were run again after the letter
+label. No paid call was made.
+
+## 2026-12-20T19:44:07-06:00
+
+A run started while signed in records that account. Each Runs card shows a
+chip with that person's profile picture and display name. The picture is
+the account photo. With no photo, the chip shows the first letter of the
+label. With no display name, the label is the user id. The list reads the
+current display name, so a later rename shows up. Older saves and
+command-line runs have no chip. Risk-50 output is unchanged (no engine
+change).
+
+`npm run check`: typecheck, 452 unit tests (22.8s), 48 API tests (10.8s),
+lint, size budget. `npm run test:web`: 40 files, 332 tests (9.2s). In the
+offline demo, a photo chip and a letter chip were checked at 1280 and 390
+widths, with no horizontal overflow. No paid call was made.
+
+## 2026-12-20T18:55:29-06:00
+
+Account authenticator setup now shows a QR code. Google Authenticator and
+other TOTP apps scan it. The setup key stays on the page for manual entry.
+The raw otpauth link is no longer shown. The setup response includes a PNG
+data URL of that link, and the page only draws a `data:image/png` URL.
+The Account page also stores a JPEG, PNG, or WebP profile picture, up to
+96 KB, and shows it in the sidebar. Until a picture is set, the circle
+shows the first letter of the name. An existing `users.sqlite` gains the
+avatar columns on open. Risk-50 output is unchanged (no engine change).
+
+`npm run check`: typecheck, 448 unit tests (19.4s), 48 API tests (10.3s),
+lint, size budget. `npm run test:web`: 40 files, 331 tests (6.8s). In the
+offline demo, the rendered QR was scanned at 1280 and 390 widths and decoded
+to the setup link. The same widths uploaded a picture, drew it in the
+profile section and the sidebar, and did not scroll sideways. No paid call
+was made.
+
+## 2026-12-20T17:48:01-06:00
+
+The Cognito review findings are fixed before cutover. `SECRET_HASH` is now
+HMAC of `username + clientId`. A refresh uses the Cognito `sub`, and a
+`pending:` placeholder sub is replaced on the first login that knows the
+real one. `GET /auth/api/me` no longer requires an `Origin` header.
+`/auth/login` asks only for `openid email`. With a public host, Fastify
+trusts `X-Forwarded-For` from loopback and the Docker bridge gateway, so
+rate limits and audit hashes see the client address. `PARLAY_REGISTRATION_MODE=closed`
+rejects register before Cognito. A pending or disabled account loses its
+session on the next request. Password change keeps the current session and
+drops the others. Password reset and sign-out drop every session for that
+account. Signing in again drops the session cookie that was sent. MFA
+enable and disable update SQLite only after Cognito accepts the preference,
+and disable requires the current password. Confirm and reset are rate
+limited. The session cap is 500, and expired sessions are dropped before a
+live one is evicted. `/auth/*` responses are `Cache-Control: no-store`.
+`GET /api/v1/health` is open so the host restore check can succeed.
+`COGNITO_USER_POOL_ID`, when set, pins the id-token issuer. Risk-50 output
+is unchanged (no engine change).
+
+`npm run check`: typecheck, 444 unit tests (21.7s), 47 API tests (10.5s),
+lint, size budget. `npm run test:web`: 40 files, 328 tests (7.5s).
+`npm run build:web`, gzip budgets, and knip passed. No paid call was made.
+
+## 2026-12-20T17:03:08-06:00
+
+The Linux runs-page baseline is back to the previous shot. One
+`ubuntu-latest` run redrew the Compare labels by 56 pixels, and the next
+run matched the old baseline byte for byte. The freeze now allows 100
+differing pixels so that glyph redraw does not fail the check. A real
+layout change is much larger. Risk-50 output is unchanged (no engine
+change).
+
+## 2026-12-20T16:59:28-06:00
+
+The check reached knip once `server/auth.ts` was under the size budget.
+Knip treats `shared/auth-contracts.ts` as an entry, so the account
+contract stays exported. Cognito result types and the secret-hash helper
+are no longer exported. They are only used inside the client. The Linux
+runs-page baseline was re-adopted from the current `ubuntu-latest` render:
+the Compare labels differed by 56 pixels and the page itself did not
+change. Risk-50 output is unchanged (no engine change).
+
+## 2026-12-20T16:51:52-06:00
+
+The check failed because `server/auth.ts` was 1,036 lines, over the 900-line
+size budget. The hosted-UI session stays in `server/auth.ts`. The session
+record and user-row helpers are in `server/auth-session.ts`. The same-origin
+`/auth/api/*` routes are in `server/auth-routes.ts`. Sign-in behavior is
+unchanged. Risk-50 output is unchanged (no engine change).
+
+Golden board and prop fixtures still quote 2026-12-13. Those two tests hold
+`ODDS_CACHE_HOURS` at 87600 so the default 168-hour window does not drop
+them. Three decision tests that used the same saved stamp now stamp the
+cache with the current time.
+
 ## 2026-12-18T12:09:00-06:00
 
 Deploy builds the arm64 image on a native `ubuntu-24.04-arm` runner and no
@@ -938,6 +1345,10 @@ Added `shared/risk.ts` as the single source of the gates. A risk level is a whol
 ## 2026-12-14T18:20:00Z
 
 Jev verify now gates on the chosen option's probability, the same as Tail-Jev. Before, model=jev gated on the provider's separate confidence field. That value is now kept in providerConfidence. No gate value changed: the 0.60 favorite gate, the 0.60 and top 8 rerank, and the 0.80 verify gate stay. A local read of the 3 `runs/history/*/slate.json` files and the 10 `snapshots/*.json` files found 1085 decision objects with a verdict: 1076 in history and 9 in `snapshots/2026-12-01-jev.json`. The other snapshot files had none. All 1085 have a numeric confidence. None have a probabilities field, so none have both confidence and probabilities[verdict], and the historical difference was not counted. `npm test` (259) and `npm run typecheck` pass.
+
+## 2026-12-16T03:06:52Z
+
+Own login and registration pages on Cognito, with a SQLite user store. `/login`, `/register`, `/confirm-email`, `/forgot-password`, and `/reset-password` render outside the shell and call new same-origin `/auth/api/*` endpoints; the server calls Cognito (`USER_PASSWORD_AUTH` on the existing confidential client, code/TOTP challenges, forgot/reset) and keeps tokens in the in-memory session only. Users are provisioned into `users.sqlite` (UUID primary key, unique `cognito_sub`/email, role, status, display name, audit events) from `server/users/`; the Hosted UI code flow provisions the same way and stays as a fallback. `PARLAY_REGISTRATION_MODE` is `approval` by default — confirmed accounts stay `pending` until `npm run auth -- activate` — or `open`/`closed`; an invalid value fails closed. Transitional `PARLAY_ACCOUNT_EMAIL` addresses auto-provision as active admins. The Account page edits the display name, changes the password, and enrolls/removes optional TOTP MFA (`/auth/api/mfa/*`); bootstrap now carries `authRequired` and `user`. Sessions still last eight hours and local loopback mode without Cognito is unchanged. No gate, bound, or market changed. `npm test` (257), `npm run typecheck`, `npm run test:api` (32), `npm run test:web` (135), and `npm run build:web` pass. The full design is `plan files/wip/COGNITO-CUSTOM-AUTH-PLAN.md`; the Terraform changes (pool schema/policy, TOTP MFA, self-signup flip at cutover) live in `bensaws-infra` `stacks/parlays/cognito.tf` and are not applied yet.
 
 ## 2026-12-13T18:26:50Z
 

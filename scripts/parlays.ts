@@ -36,6 +36,8 @@ export type RunSlateOptions = {
   fromLauncher?: boolean;
   /** False runs Games only, with no Props odds, rosters, or verify calls. Default true. */
   props?: boolean;
+  /** Factor venue weather into the evidence. Omitted means off. */
+  weather?: boolean;
   /** Sets ODDS_SOURCE for this run only, then restores the previous value. */
   source?: string;
   /** Cancels the run from outside the signal handlers; tests use this. */
@@ -104,6 +106,7 @@ export async function runSlate(options: RunSlateOptions = {}): Promise<SlateRunR
         includeProps,
         fresh: Boolean(options.fresh),
         ...(options.decisionsFresh ? { decisionsFresh: true } : {}),
+        ...(options.weather ? { weather: true } : {}),
         risk: requestedRisk,
       },
       {
@@ -154,6 +157,7 @@ if (isDirectRun(import.meta.url)) {
     ...(args.decisionsFresh ? { decisionsFresh: true } : {}),
     ...(args.sports ? { sports: args.sports } : {}),
     ...(args.props != null ? { props: args.props } : {}),
+    ...(args.weather ? { weather: true } : {}),
   }).catch((error) => {
     console.error(scrubError(error, 'The slate failed.'));
     process.exit(1);

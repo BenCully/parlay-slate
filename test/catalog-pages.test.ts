@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { resolveDataPaths } from '../core/paths.js';
-import { listCatalog, pageRuns, type CatalogEntry } from '../server/catalog.js';
+import { type CatalogEntry, listCatalog, pageRuns } from '../server/catalog.js';
 import { slateDto } from '../shared/legacy.js';
 import type { SavedSlate } from '../shared/saved-slate.js';
 

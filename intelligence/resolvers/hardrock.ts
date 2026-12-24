@@ -1,10 +1,10 @@
 import {
   fetchHardRockSelections,
+  type HardRockSelection,
   hardRockSelectionIds,
   readHardRockSelections,
-  type HardRockSelection,
 } from '../../odds/hardrock.js';
-import { classifySelection, renderedLegs, splitMatchup, type DraftLeg } from './shape.js';
+import { classifySelection, type DraftLeg, renderedLegs, splitMatchup } from './shape.js';
 import type { ShareFetch } from './transport.js';
 
 export function legsFromHardRock(ids: string[], selections: HardRockSelection[]): DraftLeg[] {

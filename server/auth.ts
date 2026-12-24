@@ -1,49 +1,39 @@
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import type { FastifyInstance } from 'fastify';
+import { createHash, randomBytes } from 'node:crypto';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import '@fastify/cookie';
-import { type IdTokenCheck, verifyCognitoIdToken } from './id-token.js';
+import { registerAccountApi } from './auth-routes.js';
+import {
+  type AuthSession,
+  emailAllowed,
+  hashIp,
+  provisionForAuth,
+  remember,
+  revokeUserSessions,
+  SESSION_MAX_AGE_MS,
+  safeNextPath,
+  sameToken,
+  sessionCookieName,
+  sessionLive,
+  type VerifyIdToken,
+} from './auth-session.js';
+import type { CognitoAuthClient } from './cognito-client.js';
+import type { CognitoConfig, RegistrationMode } from './exposure.js';
+import { verifyCognitoIdToken } from './id-token.js';
+import type { AppUser, UserStore } from './users/store.js';
 
+export type { AuthSession, VerifyIdToken } from './auth-session.js';
+export {
+  dtoFromUser,
+  hashIp,
+  provisionForAuth,
+  readSession,
+  SESSION_CAP,
+  SESSION_MAX_AGE_MS,
+  safeNextPath,
+  sameToken,
+  sessionCookieName,
+} from './auth-session.js';
 export type { CognitoConfig } from './exposure.js';
-
-import type { CognitoConfig } from './exposure.js';
-
-export type AuthSession = { csrf: string; email?: string; createdAt: number };
-
-export const SESSION_MAX_AGE_MS = 8 * 60 * 60 * 1000;
-export const SESSION_CAP = 20;
-
-const OPEN_PATHS = new Set(['/auth/login', '/auth/callback', '/auth/logout']);
-
-export type VerifyIdToken = (token: string, expected: IdTokenCheck) => Promise<{ email: string } | null>;
-
-export function sessionCookieName(secure: boolean) {
-  return secure ? '__Host-ps_session' : 'ps_session';
-}
-
-export function sameToken(left: string, right: string) {
-  const a = Buffer.from(left);
-  const b = Buffer.from(right);
-  if (a.length === 0 || a.length !== b.length) return false;
-  return timingSafeEqual(a, b);
-}
-
-function sessionLive(session: AuthSession | undefined, now = Date.now()) {
-  return !!session && now - session.createdAt < SESSION_MAX_AGE_MS;
-}
-
-function remember(sessions: Map<string, AuthSession>, id: string, session: AuthSession) {
-  sessions.set(id, session);
-  while (sessions.size > SESSION_CAP) {
-    const oldest = sessions.keys().next().value;
-    if (!oldest) break;
-    sessions.delete(oldest);
-  }
-}
-
-function emailAllowed(email: string, allowed: readonly string[]) {
-  const value = email.trim().toLowerCase();
-  return value.length > 0 && allowed.includes(value);
-}
 
 type CookieReply = {
   setCookie: (name: string, value: string, options: Record<string, unknown>) => void;
@@ -53,16 +43,37 @@ type CookieReply = {
   send: (body: unknown) => unknown;
 };
 
-export function registerAuth(
+type AuthOptions = {
+  secure: boolean;
+  accountEmails: readonly string[];
+  origins: () => Set<string>;
+  verifyIdToken?: VerifyIdToken;
+  users?: UserStore | null;
+  cognitoClient?: CognitoAuthClient | null;
+  registrationMode?: RegistrationMode;
+};
+
+const OPEN_PATHS = new Set([
+  '/auth/login',
+  '/auth/callback',
+  '/auth/logout',
+  '/auth/api/login',
+  '/auth/api/register',
+  '/auth/api/confirm',
+  '/auth/api/resend-code',
+  '/auth/api/forgot',
+  '/auth/api/reset',
+  // The host restore script polls this with no session.
+  '/api/v1/health',
+]);
+
+const AUTH_PAGE_PATHS = new Set(['/login', '/register', '/confirm-email', '/forgot-password', '/reset-password']);
+
+export async function registerAuth(
   app: FastifyInstance,
   sessions: Map<string, AuthSession>,
   cognito: CognitoConfig,
-  options: {
-    secure: boolean;
-    accountEmails: readonly string[];
-    origins: () => Set<string>;
-    verifyIdToken?: VerifyIdToken;
-  },
+  options: AuthOptions,
 ) {
   const cookieName = sessionCookieName(options.secure);
   const cookieBase = {
@@ -72,12 +83,67 @@ export function registerAuth(
     path: '/',
   };
   const verify = options.verifyIdToken ?? verifyCognitoIdToken;
+  const users = options.users ?? null;
+  const cognitoClient = options.cognitoClient ?? null;
+  const registrationMode: RegistrationMode = options.registrationMode ?? 'approval';
+  const legacyEmails = options.accountEmails;
 
-  function issue(reply: CookieReply, email: string) {
+  function tokenCheck(nonce: string | null) {
+    return {
+      clientId: cognito.clientId,
+      nonce,
+      domain: cognito.domain,
+      ...(cognito.userPoolId ? { userPoolId: cognito.userPoolId } : {}),
+    };
+  }
+
+  function dropRequestSession(request: FastifyRequest) {
+    const prior = request.cookies[cookieName];
+    if (prior) sessions.delete(prior);
+  }
+
+  function issue(
+    reply: CookieReply,
+    fields: {
+      userId?: string;
+      role?: string;
+      email: string;
+      accessToken?: string;
+      refreshToken?: string;
+      accessTokenExpiresAt?: number;
+    },
+  ) {
     const id = randomBytes(24).toString('hex');
     const csrf = randomBytes(24).toString('hex');
-    remember(sessions, id, { csrf, email, createdAt: Date.now() });
+    remember(sessions, id, {
+      csrf,
+      email: fields.email,
+      createdAt: Date.now(),
+      userId: fields.userId,
+      role: fields.role,
+      accessToken: fields.accessToken,
+      refreshToken: fields.refreshToken,
+      accessTokenExpiresAt: fields.accessTokenExpiresAt,
+    });
     reply.setCookie(cookieName, id, { ...cookieBase, maxAge: SESSION_MAX_AGE_MS / 1000 });
+  }
+
+  function auditBestEffort(
+    store: UserStore,
+    request: FastifyRequest,
+    event: { userId?: string | null; emailNormalized?: string; type: string; detail?: Record<string, unknown> },
+  ) {
+    try {
+      store.audit({
+        userId: event.userId ?? null,
+        emailNormalized: event.emailNormalized,
+        type: event.type,
+        ipHash: hashIp(request.ip ?? ''),
+        detail: event.detail ?? null,
+      });
+    } catch {
+      // Audit writes never block auth.
+    }
   }
 
   app.get('/auth/login', async (_request, reply) => {
@@ -109,7 +175,7 @@ export function registerAuth(
     reply.clearCookie('ps_oauth_state', { path: '/auth' });
     reply.clearCookie('ps_oauth_verifier', { path: '/auth' });
     reply.clearCookie('ps_oauth_nonce', { path: '/auth' });
-    if (!query.code || !query.state || !verifier || !nonce || query.state !== expected) {
+    if (!query.code || !query.state || !expected || !verifier || !nonce || !sameToken(query.state, expected)) {
       return reply.code(400).type('text/plain').send('The sign-in attempt did not match. Start again.');
     }
     const body = new URLSearchParams({
@@ -136,14 +202,54 @@ export function registerAuth(
     if (token.status >= 300 && token.status < 400)
       return reply.code(401).type('text/plain').send('Sign-in was rejected.');
     if (!token.ok) return reply.code(401).type('text/plain').send('Sign-in was rejected.');
-    const json = (await token.json()) as { id_token?: string };
-    const claims = json.id_token
-      ? await verify(json.id_token, { clientId: cognito.clientId, nonce, domain: cognito.domain })
-      : null;
-    if (!claims || !emailAllowed(claims.email, options.accountEmails)) {
+    const json = (await token.json()) as {
+      id_token?: string;
+      access_token?: string;
+      refresh_token?: string;
+      expires_in?: unknown;
+    };
+    const claims = json.id_token ? await verify(json.id_token, tokenCheck(nonce)).catch(() => null) : null;
+    if (!claims) {
       return reply.code(401).type('text/plain').send('Sign-in was rejected.');
     }
-    issue(reply, claims.email);
+    const accessTokenExpiresAt =
+      typeof json.expires_in === 'number' && json.expires_in > 0 ? Date.now() + json.expires_in * 1000 : undefined;
+    const tokenFields = {
+      accessToken: typeof json.access_token === 'string' ? json.access_token : undefined,
+      refreshToken: typeof json.refresh_token === 'string' ? json.refresh_token : undefined,
+      accessTokenExpiresAt,
+    };
+    if (users && claims.sub) {
+      let user: AppUser;
+      try {
+        user = provisionForAuth(users, registrationMode, legacyEmails, { sub: claims.sub, email: claims.email });
+      } catch {
+        return reply.code(401).type('text/plain').send('Sign-in was rejected.');
+      }
+      if (user.status !== 'active') {
+        return reply.code(401).type('text/plain').send('Sign-in was rejected.');
+      }
+      try {
+        users.touchLogin(user.userId);
+      } catch {
+        // Best-effort.
+      }
+      auditBestEffort(users, request, {
+        userId: user.userId,
+        emailNormalized: user.emailNormalized,
+        type: 'login_success',
+      });
+      dropRequestSession(request);
+      issue(reply, { userId: user.userId, role: user.role, email: user.email, ...tokenFields });
+      return reply.redirect('/');
+    }
+    // Legacy allowlist path. Verifiers that predate `sub` (the existing
+    // public-host test doubles) land here with an email-only session.
+    if (!emailAllowed(claims.email, options.accountEmails)) {
+      return reply.code(401).type('text/plain').send('Sign-in was rejected.');
+    }
+    dropRequestSession(request);
+    issue(reply, { email: claims.email, ...tokenFields });
     return reply.redirect('/');
   });
 
@@ -166,6 +272,7 @@ export function registerAuth(
     if (!id || !sessionLive(session) || !session || !sameToken(token, session.csrf)) {
       return reply.code(403).type('text/plain').send('Sign-out was rejected.');
     }
+    revokeUserSessions(sessions, { userId: session.userId, email: session.email });
     sessions.delete(id);
     reply.clearCookie(cookieName, {
       path: '/',
@@ -173,20 +280,74 @@ export function registerAuth(
       sameSite: 'lax',
       secure: options.secure,
     });
+    if (users && session.userId) {
+      auditBestEffort(users, request, { userId: session.userId, emailNormalized: session.email, type: 'logout' });
+    }
+    if (cognitoClient && session.accessToken) {
+      try {
+        await cognitoClient.globalSignOut(session.accessToken);
+      } catch {
+        // Best-effort: the local session is already gone.
+      }
+    }
     const url = new URL(`${cognito.domain}/logout`);
     url.searchParams.set('client_id', cognito.clientId);
     url.searchParams.set('logout_uri', new URL('/', cognito.redirectUri).toString());
     return reply.send({ location: url.toString() });
   });
 
+  if (users && cognitoClient) {
+    const store = users;
+    await registerAccountApi(app, {
+      sessions,
+      cognito,
+      secure: options.secure,
+      origins: options.origins,
+      verify,
+      store,
+      client: cognitoClient,
+      registrationMode,
+      legacyEmails,
+      issue,
+      audit: (request, event) => auditBestEffort(store, request, event),
+    });
+  }
+
   app.addHook('onRequest', async (request, reply) => {
     const path = request.url.split('?')[0] ?? '/';
     if (OPEN_PATHS.has(path)) return;
+    const usersMode = !!users;
+    if (
+      usersMode &&
+      (AUTH_PAGE_PATHS.has(path) ||
+        path.startsWith('/assets/') ||
+        path === '/favicon.svg' ||
+        path === '/apple-touch-icon.png')
+    )
+      return;
     const id = request.cookies[cookieName];
-    const session = id ? sessions.get(id) : undefined;
-    if (id && session && !sessionLive(session)) sessions.delete(id);
-    if (sessionLive(session) && session?.email) return;
-    if (path.startsWith('/api/')) {
+    let session = id ? sessions.get(id) : undefined;
+    if (id && session && !sessionLive(session)) {
+      sessions.delete(id);
+      session = undefined;
+    }
+    if (users && id && session?.userId && sessionLive(session)) {
+      const row = users.getById(session.userId);
+      if (row?.status !== 'active') {
+        sessions.delete(id);
+        session = undefined;
+        reply.clearCookie(cookieName, {
+          path: '/',
+          httpOnly: true,
+          sameSite: 'lax',
+          secure: options.secure,
+        });
+      }
+    }
+    const legacySession = !!session?.email && emailAllowed(session.email, legacyEmails);
+    const valid = sessionLive(session) && (usersMode ? !!session?.userId || legacySession : !!session?.email);
+    if (valid) return;
+    if (path.startsWith('/api/') || path.startsWith('/auth/api/')) {
       return reply.code(401).send({
         code: 'UNAUTHORIZED',
         message: 'Sign in to use Parlay Slate.',
@@ -195,20 +356,6 @@ export function registerAuth(
         runId: null,
       });
     }
-    return reply.redirect('/auth/login');
+    return reply.redirect(usersMode ? `/login?next=${encodeURIComponent(safeNextPath(path))}` : '/auth/login');
   });
-}
-
-export function readSession(
-  request: { cookies: Record<string, string | undefined> },
-  sessions: Map<string, AuthSession>,
-  secure: boolean,
-) {
-  const id = request.cookies[sessionCookieName(secure)];
-  const session = id ? sessions.get(id) : undefined;
-  if (!id || !sessionLive(session) || !session) {
-    if (id && session) sessions.delete(id);
-    return null;
-  }
-  return { id, ...session };
 }

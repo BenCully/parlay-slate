@@ -13,10 +13,12 @@ import { type DataPaths, resolveDataPaths } from '../core/paths.js';
 import { defaultRisk, riskCeiling } from '../core/risk-env.js';
 import { playwrightState } from '../intelligence/browser-resolver.js';
 import type { ReviewDb } from '../review/db.js';
+import type { AuthMeDto } from '../shared/auth-contracts.js';
 import { type ApiError, CapabilitiesSchema, HealthSchema } from '../shared/contracts.js';
 import { registerAnalyticsRoutes } from './analytics-routes.js';
 import {
   type AuthSession,
+  dtoFromUser,
   readSession,
   registerAuth,
   SESSION_CAP,
@@ -25,7 +27,9 @@ import {
   sessionCookieName,
   type VerifyIdToken,
 } from './auth.js';
+import { trustHostProxy } from './auth-session.js';
 import { type CatalogEntry, listCatalog } from './catalog.js';
+import { type CognitoAuthClient, createCognitoAuthClient } from './cognito-client.js';
 import {
   type CognitoConfig,
   cognitoDomainError,
@@ -33,6 +37,8 @@ import {
   isLoopbackHost,
   isNodeTest,
   parseAccountEmails,
+  parseRegistrationMode,
+  type RegistrationMode,
   redirectUriError,
 } from './exposure.js';
 import { registerParlayRoutes } from './intelligence-routes.js';
@@ -41,6 +47,9 @@ import { registerReviewRoutes } from './review-routes.js';
 import { modelChoices, registerRunsRoutes, sportCatalog } from './routes/runs.js';
 import { registerSavedRoutes } from './routes/saved.js';
 import { seal } from './seal.js';
+import { registerUserUsageRoutes } from './user-usage-routes.js';
+import { createSqliteUserStore } from './users/sqlite-store.js';
+import type { UserStore } from './users/store.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -64,9 +73,17 @@ const CLIENT_EXACT = new Set([
   '/compare',
   '/saved-odds',
   '/settings',
+  // /settings/ui-lab is a Vite-only scratch pad. It stays off this list so the built server 404s it.
   '/parlay-intelligence',
   '/review',
   '/analytics',
+  '/user-analytics',
+  '/account',
+  '/login',
+  '/register',
+  '/confirm-email',
+  '/forgot-password',
+  '/reset-password',
 ]);
 const CLIENT_ONE = [
   /^\/runs\/[^/]+$/,
@@ -106,7 +123,28 @@ export type AppOptions = {
   webRoot?: string | null;
   engine?: 'real' | 'fake';
   heartbeatMs?: number;
+  users?: UserStore | null;
+  cognitoClient?: CognitoAuthClient | null;
+  registrationMode?: RegistrationMode;
+  usersDbFile?: string;
 };
+
+/** `parlay.auth.us-east-1.amazoncognito.com` -> `us-east-1`. Test hosts return null. */
+function regionFromDomain(domain: string): string | null {
+  try {
+    const host = new URL(domain).hostname.toLowerCase();
+    const match = /.*\.auth\.([a-z0-9-]+)\.amazoncognito\.com$/.exec(host);
+    return match?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function dtoForSessionUser(users: UserStore | null, userId: string | undefined): AuthMeDto | null {
+  if (!users || !userId) return null;
+  const user = users.getById(userId);
+  return user ? dtoFromUser(user) : null;
+}
 
 /** ngrok's public host. A lookalike such as ngrok-free.app.evil.example does not match. */
 function isTunnelHost(host: string) {
@@ -253,6 +291,30 @@ export async function createApp(options: AppOptions = {}) {
     ? parseAccountEmails(options.accountEmails.join(','))
     : parseAccountEmails(options.accountEmail ?? cognitoFields(envSnapshot()).PARLAY_ACCOUNT_EMAIL);
   if (cognito && !accountEmails.length) throw new Error('Refusing to start. Missing PARLAY_ACCOUNT_EMAIL.');
+  const registrationMode: RegistrationMode =
+    options.registrationMode ?? parseRegistrationMode(envValue('PARLAY_REGISTRATION_MODE'));
+  let users: UserStore | null = null;
+  let ownsUsers = false;
+  let cognitoClient: CognitoAuthClient | null = null;
+  if (cognito) {
+    try {
+      users =
+        options.users ??
+        createSqliteUserStore(
+          options.usersDbFile ?? (envValue('PARLAY_USERS_DB')?.trim() || join(paths.root, 'users.sqlite')),
+        );
+      ownsUsers = !options.users;
+    } catch {
+      throw new Error('Refusing to start. The user store could not be opened.');
+    }
+    cognitoClient =
+      options.cognitoClient ??
+      createCognitoAuthClient({
+        clientId: cognito.clientId,
+        clientSecret: cognito.clientSecret,
+        region: regionFromDomain(cognito.domain) ?? 'us-east-1',
+      });
+  }
   const engine = selectEngine(options, publicHost);
   const jobs = new JobSupervisor(paths, engine);
   await jobs.reconcile();
@@ -290,7 +352,10 @@ export async function createApp(options: AppOptions = {}) {
   const streams = new Map<string, number>();
 
   const app = Fastify({
-    trustProxy: false,
+    // Caddy is the only proxy, and it connects from loopback. Docker's port
+    // proxy presents that hop as the bridge gateway. trustHostProxy accepts
+    // those peers and nothing else.
+    trustProxy: publicHost ? trustHostProxy : false,
     logger: false,
     bodyLimit: 16 * 1024,
     ajv: { customOptions: { allErrors: true, removeAdditional: false, coerceTypes: false } },
@@ -336,9 +401,11 @@ export async function createApp(options: AppOptions = {}) {
 
   app.addHook('onRequest', async (request, reply) => {
     reply.header('X-Content-Type-Options', 'nosniff');
+    // blob: is the chosen profile photo while the account page decodes it.
+    // data: is the authenticator QR. https://a.espncdn.com is team crests.
     reply.header(
       'Content-Security-Policy',
-      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://a.espncdn.com data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://a.espncdn.com data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
     );
     reply.header('Referrer-Policy', 'no-referrer');
     reply.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
@@ -350,18 +417,15 @@ export async function createApp(options: AppOptions = {}) {
         .code(400)
         .send(apiError('BAD_HOST', 'This server only accepts its configured local host.', request.id));
     }
-    reply.header('Cache-Control', request.url.startsWith('/api/') ? 'no-store' : 'no-cache');
+    const cachePath = request.url.split('?')[0] ?? '';
+    reply.header(
+      'Cache-Control',
+      cachePath.startsWith('/api/') || cachePath.startsWith('/auth/') ? 'no-store' : 'no-cache',
+    );
   });
 
-  if (cognito && accountEmails.length) {
-    registerAuth(app, sessions, cognito, {
-      secure: secureCookie,
-      accountEmails,
-      origins: allowedOrigin,
-      ...(options.verifyIdToken ? { verifyIdToken: options.verifyIdToken } : {}),
-    });
-  }
-
+  // Installed before routes. A route keeps the handler that was current when
+  // it was added, so a later setErrorHandler would miss /auth.
   app.setErrorHandler((error: unknown, request, reply) => {
     const err = error as {
       validation?: unknown;
@@ -372,43 +436,64 @@ export async function createApp(options: AppOptions = {}) {
     if (err.name === 'ContractError') console.error(err.message);
     const validation = Boolean(err.validation);
     const status = validation ? 400 : err.statusCode && err.statusCode >= 400 ? err.statusCode : 500;
-    const code = validation ? 'INVALID_OPTIONS' : status === 404 ? 'NOT_FOUND' : 'INTERNAL';
-    let validationMessage = 'The request did not match the expected fields.';
-    if (validation && Array.isArray(err.validation)) {
-      const entries = err.validation
-        .map((entry) => {
-          const item = entry as { instancePath?: unknown; message?: unknown; keyword?: unknown } | null;
-          return {
-            field: typeof item?.instancePath === 'string' ? item.instancePath.replace(/^\/+/, '').slice(0, 80) : '',
-            detail: typeof item?.message === 'string' ? item.message.slice(0, 120) : '',
-            keyword: typeof item?.keyword === 'string' ? item.keyword : '',
-          };
-        })
-        .filter((item) => item.field || item.detail);
-      // A Type.Union reports failing branches too; prefer a concrete range
-      // error (maximum/minimum) over a branch's type/additional-property note.
-      const priority = (keyword: string) => {
-        if (keyword === 'maximum' || keyword === 'minimum') return 0;
-        if (keyword === 'type' || keyword === 'enum' || keyword === 'pattern') return 1;
-        return 2;
-      };
-      entries.sort((a, b) => priority(a.keyword) - priority(b.keyword) || b.field.length - a.field.length);
-      const first = entries[0];
-      if (first) {
-        validationMessage =
-          `The request did not match the expected fields: ${[first.field, first.detail].filter(Boolean).join(' ')}.`.slice(
-            0,
-            400,
-          );
+    let code = 'INTERNAL';
+    let message = 'The server could not complete that request.';
+    if (validation) {
+      code = 'INVALID_OPTIONS';
+      let validationMessage = 'The request did not match the expected fields.';
+      if (Array.isArray(err.validation)) {
+        const entries = err.validation
+          .map((entry) => {
+            const item = entry as { instancePath?: unknown; message?: unknown; keyword?: unknown } | null;
+            return {
+              field: typeof item?.instancePath === 'string' ? item.instancePath.replace(/^\/+/, '').slice(0, 80) : '',
+              detail: typeof item?.message === 'string' ? item.message.slice(0, 120) : '',
+              keyword: typeof item?.keyword === 'string' ? item.keyword : '',
+            };
+          })
+          .filter((item) => item.field || item.detail);
+        // A Type.Union reports failing branches too; prefer a concrete range
+        // error (maximum/minimum) over a branch's type/additional-property note.
+        const priority = (keyword: string) => {
+          if (keyword === 'maximum' || keyword === 'minimum') return 0;
+          if (keyword === 'type' || keyword === 'enum' || keyword === 'pattern') return 1;
+          return 2;
+        };
+        entries.sort((a, b) => priority(a.keyword) - priority(b.keyword) || b.field.length - a.field.length);
+        const first = entries[0];
+        if (first) {
+          validationMessage =
+            `The request did not match the expected fields: ${[first.field, first.detail].filter(Boolean).join(' ')}.`.slice(
+              0,
+              400,
+            );
+        }
       }
+      message = validationMessage;
+    } else if (status === 404) {
+      code = 'NOT_FOUND';
+      message = 'That resource was not found.';
+    } else if (status === 413) {
+      code = 'PAYLOAD_TOO_LARGE';
+      message = 'That file is too large.';
+    } else if (status === 415) {
+      code = 'UNSUPPORTED_MEDIA';
+      message = 'That content type is not supported.';
     }
-    const message = validation
-      ? validationMessage
-      : status === 404
-        ? 'That resource was not found.'
-        : 'The server could not complete that request.';
     reply.code(status).send(apiError(code, message, request.id, false, null));
   });
+
+  if (cognito && accountEmails.length) {
+    await registerAuth(app, sessions, cognito, {
+      secure: secureCookie,
+      accountEmails,
+      origins: allowedOrigin,
+      users,
+      cognitoClient,
+      registrationMode,
+      ...(options.verifyIdToken ? { verifyIdToken: options.verifyIdToken } : {}),
+    });
+  }
 
   function sessionFor(request: { cookies: Record<string, string | undefined> }, reply: CookieReply) {
     const current = readSession(request, sessions, secureCookie);
@@ -545,6 +630,8 @@ export async function createApp(options: AppOptions = {}) {
         latestRunId: latest?.id ?? null,
         csrfToken: session.csrf,
         accountEmail: session.email ?? null,
+        authRequired: !!cognito,
+        user: dtoForSessionUser(users, session.userId),
         submissionTtlMs: SUBMISSION_TTL_MS,
         clockSkewMs: CLOCK_SKEW_MS,
         riskDefault: startupRiskDefault,
@@ -567,9 +654,31 @@ export async function createApp(options: AppOptions = {}) {
     jobs,
     heartbeatMs,
     streams,
-    requireMutation: requireMutation as (request: unknown, reply: unknown) => { id: string } | null,
+    requireMutation: requireMutation as (
+      request: unknown,
+      reply: unknown,
+    ) => { id: string; userId?: string; email?: string } | null,
     entryById,
     apiError,
+    actorFor: (userId: string) => {
+      const user = users?.getById(userId);
+      if (!user) return null;
+      const name = user.displayName?.trim();
+      return {
+        displayName: name ? name.slice(0, 80) : null,
+        hasAvatar: user.hasAvatar,
+        avatarRevision: user.hasAvatar ? user.updatedAt : null,
+      };
+    },
+    getAvatar: (userId: string) => users?.getAvatar(userId) ?? null,
+    openSession: (request, reply) => sessionFor(request, reply),
+    ranByFor: (session) => {
+      if (!session.userId) return null;
+      const user = users?.getById(session.userId);
+      if (!user) return { userId: session.userId, displayName: null };
+      const name = user.displayName?.trim();
+      return { userId: user.userId, displayName: name ? name.slice(0, 80) : null };
+    },
   });
   registerSavedRoutes(app, { paths, entryById, apiError });
   registerParlayRoutes(app, {
@@ -590,6 +699,14 @@ export async function createApp(options: AppOptions = {}) {
     activeRunId: () => jobs.activeJob()?.id ?? null,
   });
   registerAnalyticsRoutes(app, { db: reviewDb, apiError });
+  registerUserUsageRoutes(app, {
+    paths,
+    users,
+    sessions,
+    secure: secureCookie,
+    legacyEmails: accountEmails,
+    apiError,
+  });
 
   const webRoot = options.webRoot === undefined ? null : options.webRoot;
   if (webRoot) {
@@ -620,6 +737,11 @@ export async function createApp(options: AppOptions = {}) {
   }
 
   app.addHook('onClose', async () => {
+    try {
+      if (ownsUsers) users?.close();
+    } catch {
+      // The store is already closed.
+    }
     stopReview();
     const { closeReviewDb } = await import('../review/db.js');
     closeReviewDb();

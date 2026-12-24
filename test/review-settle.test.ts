@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { decimalToAmerican, toDecimal } from '../shared/parlay-math.js';
 import { settleTicket } from '../review/settle.js';
+import { decimalToAmerican, toDecimal } from '../shared/parlay-math.js';
 
 test('settles the worked example, a single remaining leg, and a near miss', () => {
   const chiefs = toDecimal(-250)!;

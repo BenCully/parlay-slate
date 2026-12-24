@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import styles from './crest.module.css';
-import { initialsOf, type Crest as CrestView } from './crests';
+import { type Crest as CrestView, initialsOf } from './crests';
 
 export function CrestMark({ crests, small = false }: { crests: readonly CrestView[]; small?: boolean }) {
   // Decorative: the team name is always text beside the mark, and the initials would

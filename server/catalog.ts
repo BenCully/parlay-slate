@@ -8,6 +8,7 @@ import type { CompareDto, RunSummaryDto, SlateDto } from '../shared/contracts.js
 import { loadSavedSlate, modelLabel, slateDto, sourceLabel } from '../shared/legacy.js';
 import { type SavedSlate, sportsOf } from '../shared/saved-slate.js';
 import { quoteAge } from '../shared/time.js';
+import { weatherSummary } from '../shared/weather.js';
 
 export type CatalogEntry = {
   id: string;
@@ -16,6 +17,14 @@ export type CatalogEntry = {
   summary: RunSummaryDto;
   invalid: boolean;
 };
+
+function actorOf(slate: SavedSlate | null): { userId: string | null; name: string | null } {
+  const actor = slate?.ranBy;
+  if (!actor) return { userId: null, name: null };
+  const userId = actor.userId.trim();
+  const name = actor.displayName?.trim() ?? '';
+  return { userId, name: name ? name.slice(0, 80) : null };
+}
 
 function leaguesOf(slate: SavedSlate) {
   return sportsOf(slate).flatMap(
@@ -137,6 +146,8 @@ function summaryFor(id: string, relativePath: string, slate: SavedSlate | null, 
   const usage = slate ? usageFor(slate) : null;
   const counts = slate ? countsFor(slate, id) : null;
   const scope = scopeOf(slate);
+  const actor = actorOf(slate);
+  const weather = weatherSummary(slate?.weather);
   return {
     id,
     alias,
@@ -158,8 +169,13 @@ function summaryFor(id: string, relativePath: string, slate: SavedSlate | null, 
     usageKnown: usage?.usageKnown ?? false,
     inputTokens: usage?.inputTokens ?? null,
     outputTokens: usage?.outputTokens ?? null,
+    actorUserId: actor.userId,
+    actorName: actor.name,
+    actorHasAvatar: false,
+    actorAvatarRevision: null,
     ...(counts ? { counts } : {}),
     ...(scope ? { scope } : {}),
+    ...(weather ? { weather } : {}),
     invalid,
   };
 }

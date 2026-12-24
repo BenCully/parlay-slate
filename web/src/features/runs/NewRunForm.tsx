@@ -144,6 +144,7 @@ export function NewRunPage() {
   const [source, setSource] = useState(params.get('source') ?? 'books');
   const [includeProps, setIncludeProps] = useState(params.get('props') !== '0');
   const [fresh, setFresh] = useState(params.get('fresh') === '1');
+  const [weather, setWeather] = useState(params.get('weather') === '1');
   const [scopeSet, setScopeSet] = useState<ReadonlySet<string>>(
     () => new Set((params.get('scope') ?? '').split(',').filter(Boolean)),
   );
@@ -176,13 +177,15 @@ export function NewRunPage() {
         else next.set('props', '0');
         if (fresh) next.set('fresh', '1');
         else next.delete('fresh');
+        if (weather) next.set('weather', '1');
+        else next.delete('weather');
         if (scopeSet.size) next.set('scope', [...scopeSet].join(','));
         else next.delete('scope');
         return next;
       },
       { replace: true },
     );
-  }, [mode, model, capsReady, sourceId, day, oddsDay, includeProps, fresh, scopeSet, setParams]);
+  }, [mode, model, capsReady, sourceId, day, oddsDay, includeProps, fresh, weather, scopeSet, setParams]);
   // Risk is the user's choice only: the form starts at the server default and ignores any ?risk= link prefill.
   const [risk, setRisk] = useState('');
   const riskTouched = useRef(false);
@@ -244,26 +247,38 @@ export function NewRunPage() {
       scope: leagueScope(scopeSet, caps.sports),
       includeProps,
       risk: riskValid ? riskNumber : caps.riskDefault,
+      ...(weather ? { weather: true as const } : {}),
     };
     if (mode === 'day') return { mode, day, ...common, fresh };
     if (mode === 'odds-replay') return { mode, oddsDay, ...common };
     return { mode: 'current', ...common, fresh };
-  }, [caps, mode, day, oddsDay, model, sourceId, includeProps, fresh, scopeSet, riskValid, riskNumber]);
+  }, [caps, mode, day, oddsDay, model, sourceId, includeProps, fresh, weather, scopeSet, riskValid, riskNumber]);
 
-  if (boot.isPending) return <Skeleton variant="form" label="Loading the run form." />;
-  if (!caps || !body)
+  if (boot.isPending || !caps || !body) {
     return (
-      <StateView
-        kind="error"
-        title="The API is disconnected."
-        body="Start it with npm run dev:web or npm run web."
-        action={
-          <Button variant="ghost" onClick={() => void boot.refetch()}>
-            Try again
-          </Button>
-        }
-      />
+      <section>
+        <h1 className={shell.pageTitle}>New run</h1>
+        <p className={shell.help}>
+          Opening or editing this form does not spend a model call. Start analysis can use model tokens. The scope is
+          shown before you submit.
+        </p>
+        {boot.isPending ? (
+          <Skeleton label="Loading the run form." />
+        ) : (
+          <StateView
+            kind="error"
+            title="The API is disconnected."
+            body="Start it with npm run dev:web or npm run web."
+            action={
+              <Button variant="ghost" onClick={() => void boot.refetch()}>
+                Try again
+              </Button>
+            }
+          />
+        )}
+      </section>
     );
+  }
 
   const selectedModel = caps.models.find((item) => item.id === model);
   const modelUnconfigured = Boolean(selectedModel && !selectedModel.configured);
@@ -308,6 +323,7 @@ export function NewRunPage() {
     ['Scope', scopeLabel],
     ['Risk', riskValid ? (presetLabel ? `${riskNumber} · ${presetLabel}` : String(riskNumber)) : 'Invalid'],
     ['Props', includeProps ? 'On' : 'Off'],
+    ['Weather', weather ? 'On' : 'Off'],
   ];
 
   return (
@@ -478,6 +494,15 @@ export function NewRunPage() {
               onChange={(event) => setIncludeProps(event.target.checked)}
             />
             Include props
+          </label>
+          <label className={shell.check}>
+            <input
+              className={styles.checkInput}
+              type="checkbox"
+              checked={weather}
+              onChange={(event) => setWeather(event.target.checked)}
+            />
+            Factor weather into decisions
           </label>
           {mode === 'odds-replay' ? (
             <p className={`${shell.help} ${styles.span}`}>

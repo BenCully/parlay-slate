@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises';
 import http from 'node:http';
-import { mkdtemp, mkdir, readFile, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import test from 'node:test';
@@ -300,6 +300,9 @@ test('a missing page is 404 html and the favicon is served', async () => {
     assert.match(await reviewRun.text(), /Parlay Slate/);
     const analytics = await fetch(`${base}/analytics`, { headers });
     assert.equal(analytics.status, 200);
+    const userAnalytics = await fetch(`${base}/user-analytics`, { headers });
+    assert.equal(userAnalytics.status, 200);
+    assert.match(await userAnalytics.text(), /Parlay Slate/);
     const hockey = await fetch(`${base}/analytics/hockey`, { headers });
     assert.equal(hockey.status, 200);
     const apiReview = await fetch(`${base}/api/v1/review/runs`, { headers });
@@ -307,6 +310,13 @@ test('a missing page is 404 html and the favicon is served', async () => {
     assert.match(apiReview.headers.get('content-type') ?? '', /json/);
     const apiAnalytics = await fetch(`${base}/api/v1/analytics/overview`, { headers });
     assert.equal(apiAnalytics.status, 200);
+    const apiUsage = await fetch(`${base}/api/v1/user-analytics`, { headers });
+    assert.equal(apiUsage.status, 200);
+    const usageBody = (await apiUsage.json()) as { totals: { runs: number }; range: string };
+    assert.equal(usageBody.range, 'all');
+    assert.equal(typeof usageBody.totals.runs, 'number');
+    const badUsage = await fetch(`${base}/api/v1/user-analytics?range=2`, { headers });
+    assert.equal(badUsage.status, 400);
     assert.doesNotMatch(apiAnalytics.headers.get('content-type') ?? '', /text\/html/);
     const script = await fetch(`${base}/missing.js`, { headers });
     assert.equal(script.status, 404);
@@ -388,6 +398,67 @@ async function waitSaved(root: string, runId: string) {
   }
   throw new Error(`Run ${runId} did not finish.`);
 }
+
+test('weather is optional, off saves nothing, and a bad type is rejected', async () => {
+  const server = await listen();
+  try {
+    const opened = await session(server.base);
+    const send = (key: string, body: unknown) =>
+      fetch(`${server.base}/api/v1/runs`, {
+        method: 'POST',
+        headers: {
+          host: new URL(server.base).host,
+          origin: server.base,
+          'content-type': 'application/json',
+          'x-csrf-token': opened.token,
+          cookie: opened.cookie,
+          'idempotency-key': key,
+        },
+        body: JSON.stringify(body),
+      });
+    const base = {
+      mode: 'current' as const,
+      model: 'jev' as const,
+      source: 'books' as const,
+      scope: { type: 'all' as const },
+      includeProps: false,
+      fresh: false,
+    };
+    const rejected = await send(`t${Date.now()}.weatherBadKey1`, { ...base, weather: 'yes' });
+    assert.equal(rejected.status, 400);
+    const rejectedBody = (await rejected.json()) as { message?: string };
+    assert.equal((rejectedBody.message ?? '').includes('idempotency'), false);
+    const plain = await send(`t${Date.now()}.weatherOffKey1`, base);
+    assert.equal(plain.status, 202);
+    const plainRun = (await plain.json()) as { runId: string };
+    await waitSaved(server.root, plainRun.runId);
+    const off = JSON.parse(
+      await readFile(join(server.root, 'runs', 'history', plainRun.runId, 'slate.json'), 'utf8'),
+    ) as { weather?: unknown };
+    assert.equal(off.weather, undefined);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    const on = await send(`t${Date.now()}.weatherOnKey01`, { ...base, weather: true });
+    assert.equal(on.status, 202);
+    const onRun = (await on.json()) as { runId: string };
+    await waitSaved(server.root, onRun.runId);
+    const saved = JSON.parse(
+      await readFile(join(server.root, 'runs', 'history', onRun.runId, 'slate.json'), 'utf8'),
+    ) as { weather?: { counts: { used: number; unavailable: number } } };
+    assert.equal(saved.weather?.counts.used, 1);
+    assert.equal(saved.weather?.counts.unavailable, 1);
+    const slate = await fetch(`${server.base}/api/v1/runs/${onRun.runId}/slate`, {
+      headers: { host: new URL(server.base).host },
+    });
+    assert.equal(slate.status, 200);
+    const dto = (await slate.json()) as { weather?: { games: Array<{ eventId: string; status: string }> } };
+    assert.equal(dto.weather?.games.find((game) => game.eventId === 'harbor-event')?.status, 'used');
+    const listed = await fetch(`${server.base}/api/v1/runs`, { headers: { host: new URL(server.base).host } });
+    const page = (await listed.json()) as { runs: Array<{ id: string; weather?: { label: string } }> };
+    assert.equal(page.runs.find((run) => run.id === onRun.runId)?.weather?.label, 'Weather used · partial');
+  } finally {
+    await server.close();
+  }
+});
 
 test('a run request carries its chosen risk, the server default, and rejects above the ceiling', async () => {
   const server = await listen();

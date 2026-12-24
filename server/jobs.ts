@@ -10,7 +10,7 @@ import type { RunNote } from '../core/progress.js';
 import { scrubError, scrubText } from '../scripts/scrub.js';
 import { writeAtomic } from '../scripts/snapshot.js';
 import type { ProgressDto, RunStatus } from '../shared/contracts.js';
-import type { SavedSlate } from '../shared/saved-slate.js';
+import type { RunActor, SavedSlate } from '../shared/saved-slate.js';
 import { DATA_BUDGET_BYTES, savedDataBytes } from './budget.js';
 
 export const SUBMISSION_TTL_MS = 15 * 60 * 1000;
@@ -23,6 +23,7 @@ export type JobRecord = {
   id: string;
   status: RunStatus;
   request: ValidatedRunOptions;
+  ranBy: RunActor | null;
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;
@@ -171,6 +172,7 @@ export class JobSupervisor {
   async admit(
     key: string,
     request: ValidatedRunOptions,
+    ranBy: RunActor | null = null,
   ): Promise<
     | { ok: true; job: JobRecord; created: boolean }
     | { ok: false; code: string; message: string; runId: string | null; status: number }
@@ -234,6 +236,7 @@ export class JobSupervisor {
       id: newRunId(),
       status: 'starting',
       request,
+      ranBy,
       createdAt: new Date().toISOString(),
       startedAt: null,
       finishedAt: null,
@@ -259,6 +262,7 @@ export class JobSupervisor {
         dataRoot: this.paths.root,
         request,
         engine: this.engine,
+        ...(ranBy ? { ranBy } : {}),
       });
       const ready = await pending;
       if (ready === 'busy' || ready === 'timeout' || ready === 'exit') {
@@ -516,7 +520,9 @@ export class JobSupervisor {
   private async readJob(id: string): Promise<JobRecord | null> {
     if (!/^run_[0-9a-f]{32}$/.test(id)) return null;
     try {
-      return JSON.parse(await readFile(join(this.paths.jobs, `${id}.json`), 'utf8')) as JobRecord;
+      const job = JSON.parse(await readFile(join(this.paths.jobs, `${id}.json`), 'utf8')) as JobRecord;
+      job.ranBy = job.ranBy ?? null;
+      return job;
     } catch {
       return null;
     }
@@ -581,6 +587,8 @@ const WORKER_ENV = [
   'ODDS_SOURCE',
   'PARLAY_OFFLINE',
   'PARLAY_OFFLINE_ESPN',
+  'PARLAY_OFFLINE_WEATHER',
+  'PARLAY_WEATHER_FIXTURE',
   'ODDS_CACHE',
   'ODDS_CACHE_HOURS',
   'ODDS_CACHE_DIR',

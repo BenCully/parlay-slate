@@ -42,6 +42,8 @@ const caps = {
   latestRunId: null,
   csrfToken: 'csrf-token-value-ok',
   accountEmail: null,
+  authRequired: false,
+  user: null,
   submissionTtlMs: 1000,
   clockSkewMs: 0,
   riskDefault: 50,
@@ -369,7 +371,12 @@ describe('Parlay intelligence', () => {
     api.getParlaySlip.mockResolvedValue({ slip, analysis: null });
     renderPage(`/parlay-intelligence/${slip.slipId}`);
     expect(await screen.findByRole('checkbox', { name: /leg 1/i })).toBeTruthy();
-    await user.click(screen.getAllByText('Edit leg')[0]!);
+    const edit = screen.getAllByRole('button', { name: 'Edit leg' })[0]!;
+    expect(edit.getAttribute('aria-expanded')).toBe('false');
+    expect(edit.hasAttribute('aria-controls')).toBe(false);
+    await user.click(edit);
+    expect(edit.getAttribute('aria-expanded')).toBe('true');
+    expect(document.getElementById(edit.getAttribute('aria-controls') ?? '')).toBeTruthy();
     expect(
       screen.getAllByText(
         'Required fields are marked *. Changes update the payout preview immediately and are kept on this device until you analyze, delete, or load the slip again.',

@@ -45,6 +45,8 @@ test('three widths hold the board, the dialog, and the phone bar', async ({ page
   const tileIcon = slateTile.locator('svg').first();
   const iconBox = await tileIcon.boundingBox();
   expect(iconBox && iconBox.width > 0, 'menu tile icon visible').toBeTruthy();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Menu' })).toHaveAttribute('aria-expanded', 'false');
   await page.getByRole('button', { name: /Coastal Ravens/ }).click();
   const dialog = page.locator('dialog');
   await expect(dialog).toBeVisible();

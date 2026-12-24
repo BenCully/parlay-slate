@@ -1,4 +1,6 @@
 import { type Static, type TSchema, Type } from '@sinclair/typebox';
+import { AuthMeSchema } from './auth-contracts.js';
+import { WeatherBlockSchema, WeatherSummarySchema } from './weather.js';
 
 const nul = <T extends TSchema>(schema: T) => Type.Union([schema, Type.Null()]);
 
@@ -48,6 +50,8 @@ const runFields = {
   scope: ScopeSchema,
   includeProps: Type.Boolean(),
   risk: Type.Optional(Type.Integer({ minimum: 0, maximum: 100 })),
+  /** Factor venue weather into the evidence. Missing means off, and off is not remembered. */
+  weather: Type.Optional(Type.Boolean()),
 };
 
 export const RunRequestSchema = Type.Union([
@@ -312,6 +316,7 @@ export const SlateSchema = Type.Object(
     sports: Type.Array(SportSchema),
     counts: CountsSchema,
     warnings: Type.Array(Type.String({ maxLength: 400 })),
+    weather: Type.Optional(WeatherBlockSchema),
   },
   { additionalProperties: false },
 );
@@ -338,8 +343,13 @@ export const RunSummarySchema = Type.Object(
     usageKnown: Type.Boolean(),
     inputTokens: nul(Type.Integer({ minimum: 0 })),
     outputTokens: nul(Type.Integer({ minimum: 0 })),
+    actorUserId: Type.Optional(nul(Type.String({ minLength: 1, maxLength: 80 }))),
+    actorName: Type.Optional(nul(Type.String({ maxLength: 80 }))),
+    actorHasAvatar: Type.Optional(Type.Boolean()),
+    actorAvatarRevision: Type.Optional(nul(Type.String({ minLength: 1, maxLength: 40 }))),
     counts: Type.Optional(CountsSchema),
     scope: Type.Optional(Type.Array(Type.String({ maxLength: 120 }), { maxItems: 24 })),
+    weather: Type.Optional(WeatherSummarySchema),
     invalid: Type.Boolean(),
   },
   { additionalProperties: false },
@@ -412,6 +422,8 @@ export const CapabilitiesSchema = Type.Object(
     latestRunId: nul(Id),
     csrfToken: Type.String({ minLength: 16, maxLength: 128 }),
     accountEmail: nul(Type.String({ maxLength: 254 })),
+    authRequired: Type.Boolean(),
+    user: nul(AuthMeSchema),
     submissionTtlMs: Type.Integer({ minimum: 1 }),
     clockSkewMs: Type.Integer({ minimum: 0 }),
     riskDefault: Type.Integer({ minimum: 0, maximum: 100 }),

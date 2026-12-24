@@ -1,8 +1,8 @@
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
-import type { DataPaths } from '../core/paths.js';
 import { envValue } from '../core/env.js';
+import type { DataPaths } from '../core/paths.js';
 
 type SqliteModule = typeof import('node:sqlite');
 type SqliteDatabase = InstanceType<SqliteModule['DatabaseSync']>;
