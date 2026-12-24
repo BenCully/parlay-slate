@@ -3,7 +3,7 @@
 pre-commit:
   jobs:
     - name: biome
-      run: npx biome check --staged
+      run: npx biome check --staged --no-errors-on-unmatched
     - name: agents-guard
       run: node --import ./test/setup/offline.mjs --import tsx --test --test-concurrency=1 test/agents-guard.test.ts
 pre-push:
