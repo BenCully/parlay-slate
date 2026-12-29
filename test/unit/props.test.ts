@@ -7,6 +7,9 @@ import { createEvidence, NFL_EVIDENCE, nameKey } from '../../espn/evidence.js';
 import { createPlayers } from '../../espn/players.js';
 import { oddsRequestKey, setOddsReplay } from '../../odds/cache.js';
 import { loadPropBoard, type PropProfile } from '../../props/board.js';
+import { finishBoard } from '../../props/decisions.js';
+import { extraRow } from '../../props/rows.js';
+import type { MarketInfo, SlateGame } from '../../props/types.js';
 import { realExtra as nhlRealExtra } from '../../sports/hockey/index.js';
 
 process.env.QUOTA_LOG ??= '0';
@@ -1022,4 +1025,140 @@ test('gamelogs combine categories by game, keep derived stats honest, and name t
     else process.env.ESPN_CACHE_DIR = previousCache;
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test('a two-sided extra stores a devigged fair chance; yes-only and one-sided overs stay raw', async () => {
+  const receptions: MarketInfo = {
+    market: 'player_receptions',
+    label: 'Receptions',
+    phrase: 'receptions',
+    stat: 'receptions',
+  };
+  const anytime: MarketInfo = {
+    market: 'player_anytime_td',
+    label: 'Anytime TD',
+    phrase: 'rushing or receiving touchdowns',
+    stat: 'touchdowns',
+    yes: {
+      slip: (who, price) => `Take ${who} anytime TD ${price}`,
+      thing: 'anytime touchdown',
+      claim: (player, opponent, when) => `${player} scores a touchdown against ${opponent} on ${when}.`,
+    },
+  };
+  const completions: MarketInfo = {
+    market: 'player_pass_completions',
+    label: 'Completions',
+    phrase: 'completions',
+    stat: 'completions',
+  };
+  const profile: PropProfile = {
+    sport: 'americanfootball_nfl',
+    markets: [receptions.market, anytime.market, completions.market],
+    core: [],
+    extra: [receptions, anytime, completions],
+    title: 'Props',
+    note: 'Props.',
+    loadRosters: async () => ({ match: () => null, failed: [] }),
+    injuryFor: async () => ({ state: 'notListed', text: null, reason: null }),
+    recentStat: async () => () => ({ text: 'no recent games', games: 5 }),
+    realExtra: () => true,
+    featureExtra: () => true,
+  };
+  const game: SlateGame = {
+    eventId: 'fair-extra',
+    home: 'Chiefs',
+    away: 'Bills',
+    commence: '2026-12-28T18:00:00Z',
+    homeImplied: 0.6,
+    awayImplied: 0.4,
+  };
+  const team = { name: 'Chiefs', home: true, opponent: 'Bills' };
+  const quote = { at: '2026-12-28T17:00:00Z', state: 'cached' as const };
+  const match = (_team: string, player: string) => ({ id: player, name: player, pos: 'WR', team: 'Chiefs' });
+  const lines = (
+    key: string,
+    posted: {
+      playerName: string;
+      point: number | null;
+      overPrice: number | null;
+      underPrice: number | null;
+      yesPrice: number | null;
+      book: string;
+    },
+  ) => new Map([[key, { lines: [posted], posted: true }]]);
+  const both = await extraRow(
+    game,
+    team,
+    lines(receptions.market, {
+      playerName: 'Travis Kelce',
+      point: 4.5,
+      overPrice: -150,
+      underPrice: 130,
+      yesPrice: null,
+      book: 'FanDuel',
+    }),
+    match,
+    new Set(),
+    profile,
+    (name) => name,
+    quote,
+    false,
+  );
+  const yesOnly = await extraRow(
+    game,
+    team,
+    lines(anytime.market, {
+      playerName: 'Isiah Pacheco',
+      point: null,
+      overPrice: null,
+      underPrice: null,
+      yesPrice: -150,
+      book: 'FanDuel',
+    }),
+    match,
+    new Set(),
+    profile,
+    (name) => name,
+    quote,
+    false,
+  );
+  const oneSide = await extraRow(
+    game,
+    team,
+    lines(completions.market, {
+      playerName: 'Patrick Mahomes',
+      point: 22.5,
+      overPrice: -200,
+      underPrice: null,
+      yesPrice: null,
+      book: 'FanDuel',
+    }),
+    match,
+    new Set(),
+    profile,
+    (name) => name,
+    quote,
+    false,
+  );
+  assert.ok(both.kind === 'single');
+  assert.ok(yesOnly.kind === 'single');
+  assert.ok(oneSide.kind === 'single');
+  assert.equal(both.side, 'Over');
+  assert.equal(both.overPrice, -150);
+  assert.equal(both.underPrice, 130);
+  assert.equal(yesOnly.side, 'Yes');
+  assert.equal(yesOnly.overPrice, undefined);
+  assert.equal(yesOnly.underPrice, undefined);
+  assert.equal(oneSide.side, 'Over');
+  assert.equal(oneSide.overPrice, undefined);
+  assert.equal(oneSide.underPrice, undefined);
+  const board = await finishBoard([[both, yesOnly, oneSide]], new Map(), [], profile, new Map(), new Map());
+  const byMarket = new Map(board.decisions.map((row) => [row.marketKey, row]));
+  const extra = byMarket.get(receptions.market);
+  assert.equal(extra?.fairMethod, 'devig-2way');
+  assert.ok(extra?.fairProb != null && extra.fairProb > 0 && extra.fairProb < 1);
+  assert.equal(byMarket.get(anytime.market)?.fairMethod, 'raw-onesided');
+  assert.equal(byMarket.get(anytime.market)?.fairProb, null);
+  assert.equal(byMarket.get(completions.market)?.fairMethod, 'raw-onesided');
+  assert.equal(byMarket.get(completions.market)?.fairProb, null);
 });

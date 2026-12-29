@@ -240,12 +240,16 @@ describe('DecisionDetail head and facts', () => {
         chosenProbability: 0.82,
       }),
     );
-    expect(view.container.textContent).toContain('57.2% (no-vig), book hold 4.3%.');
-    expect(view.container.textContent).toContain('Model check 0.82 vs fair 57%.');
+    expect(view.container.textContent).not.toContain('vs fair');
+    const fact = screen.getByText(/\(no-vig\)/);
+    expect(fact.textContent).toBe('57.2% (no-vig), book hold 4.3%.');
     const gates = screen.getByRole('region', { name: 'Gates' });
-    expect(within(gates).getByText('Fair chance')).toBeTruthy();
-    expect(gates.textContent).toContain('57%');
-    expect(gates.textContent).not.toContain('57% bar');
+    const fairMeter = within(gates).getByText('Fair chance').parentElement;
+    const factPercent = fact.textContent?.match(/[\d.]+%/)?.[0];
+    const meterPercent = fairMeter?.textContent?.match(/[\d.]+%/)?.[0];
+    expect(factPercent).toBe('57.2%');
+    expect(meterPercent).toBe(factPercent);
+    expect(gates.textContent).not.toContain('57.2% bar');
     cleanup();
     renderStructured(structured({ fairProb: null, holdPct: null, fairMethod: 'raw-onesided' }));
     expect(screen.getByText('Fair chance unavailable.')).toBeTruthy();

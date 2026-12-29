@@ -144,6 +144,13 @@ function applySampleGate(input: {
   };
 }
 
+/** Yard rows and two-sided extras pass both posted prices. Yes-only and one-sided lines stay one price. */
+function fairSides(row: YardRow | SingleRow, price: number) {
+  if (row.kind === 'yard') return [row.overPrice, row.underPrice];
+  if (row.overPrice != null && row.underPrice != null) return [row.overPrice, row.underPrice];
+  return [price];
+}
+
 function propDecision(
   row: Built,
   verdicts: Map<string, PropCheck>,
@@ -264,7 +271,7 @@ function propDecision(
     book: row.book,
     americanPrice: price,
     implied: implied(price),
-    ...fairFields(price, row.kind === 'yard' ? [row.overPrice, row.underPrice] : [price]),
+    ...fairFields(price, fairSides(row, price)),
     action: gated.action,
     actionLabel: gated.label,
     slip: gated.slip,

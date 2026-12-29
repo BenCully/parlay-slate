@@ -101,6 +101,12 @@ export type SingleRow = {
   point: number | null;
   price: number;
   implied: number;
+  /**
+   * Posted over and under, when the book priced both. Absent on a yes-only
+   * market and on a line that posted only one side.
+   */
+  overPrice?: number;
+  underPrice?: number;
   id: string;
   extra: boolean;
   brief: Brief;

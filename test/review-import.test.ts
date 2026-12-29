@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { resolveDataPaths } from '../core/paths.js';
 import { closeReviewDb } from '../review/db.js';
 import { importAll, openReview } from '../review/import.js';
-import { fairFromSides } from '../shared/parlay-math.js';
+import { fairFields, fairFromSides, implied } from '../shared/parlay-math.js';
 
 const FIXTURES = join(process.cwd(), 'test', 'fixtures', 'review');
 const RUN = 'run_11111111111111111111111111111111';
@@ -433,6 +433,199 @@ test('a derived spread flip is imported and graded as the flipped bet', async ()
     assert.equal(Number(leg?.gradeable), 1);
     assert.equal(leg?.derived_from, 'spread-flip');
     assert.equal(leg?.verify_min, 0.8);
+  } finally {
+    closeReviewDb(paths.reviewDb);
+    if (previous === undefined) delete process.env.PARLAY_REVIEW_DB;
+    else process.env.PARLAY_REVIEW_DB = previous;
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('import keeps a saved devig fair and still recomputes a save that has none', async () => {
+  const soccer = fairFields(-120, [-120, 280, 250]);
+  const total = fairFields(-110, [-110, -105]);
+  assert.equal(soccer.fairMethod, 'devig-3way');
+  assert.equal(total.fairMethod, 'devig-2way');
+  assert.ok(soccer.fairProb != null && soccer.holdPct != null);
+  assert.ok(total.fairProb != null && total.holdPct != null);
+  const soccerImplied = implied(-120);
+  const totalImplied = implied(-110);
+  assert.ok(soccerImplied != null && Math.abs(soccer.fairProb - soccerImplied) > 0.01);
+  assert.ok(totalImplied != null && Math.abs(total.fairProb - totalImplied) > 0.01);
+  const root = await mkdtemp(join(tmpdir(), 'parlay-review-fair-'));
+  const history = join(root, 'runs', 'history');
+  const run = `run_${'a'.repeat(32)}`;
+  await mkdir(join(history, run), { recursive: true });
+  await mkdir(join(root, 'snapshots'), { recursive: true });
+  const leg = (over: Record<string, unknown>) => ({
+    player: null,
+    side: null,
+    point: null,
+    book: 'FanDuel',
+    action: 'pass',
+    actionLabel: 'Pass',
+    slip: 'Pass',
+    comment: 'note',
+    relevance: null,
+    verdict: null,
+    confidence: null,
+    eligibility: 'ready',
+    evidenceHash: null,
+    warning: null,
+    kickoff: '2026-12-28T18:00:00Z',
+    opponent: 'Other',
+    matchup: 'Match',
+    ...over,
+  });
+  await writeFile(
+    join(history, run, 'slate.json'),
+    JSON.stringify({
+      savedAt: '2026-12-28T18:00:00Z',
+      schemaVersion: 1,
+      runId: run,
+      model: 'jev',
+      oddsSource: 'books',
+      title: 'Fair',
+      groups: [],
+      sports: [
+        {
+          label: 'Soccer',
+          leagues: [
+            {
+              label: 'Premier League',
+              games: {
+                title: 'EPL',
+                groups: [],
+                decisions: [
+                  leg({
+                    id: 'epl:Arsenal',
+                    eventId: 'epl',
+                    market: 'moneyline',
+                    team: 'Arsenal',
+                    opponent: 'Chelsea',
+                    matchup: 'Arsenal vs Chelsea',
+                    americanPrice: -120,
+                    implied: soccerImplied,
+                    fairProb: soccer.fairProb,
+                    holdPct: soccer.holdPct,
+                    fairMethod: 'devig-3way',
+                  }),
+                ],
+              },
+              props: { title: 'Props', groups: [] },
+            },
+          ],
+        },
+        {
+          label: 'Football',
+          leagues: [
+            {
+              label: 'NFL',
+              games: {
+                title: 'NFL',
+                groups: [],
+                decisions: [
+                  leg({
+                    id: 'nfl-total:Chiefs:total',
+                    eventId: 'nfl-total',
+                    market: 'total',
+                    team: 'Chiefs',
+                    opponent: 'Bills',
+                    matchup: 'Bills @ Chiefs',
+                    side: 'Over',
+                    point: 47.5,
+                    americanPrice: -110,
+                    implied: totalImplied,
+                    fairProb: total.fairProb,
+                    holdPct: total.holdPct,
+                    fairMethod: 'devig-2way',
+                    quotedAlternatives: [
+                      { market: 'total', side: 'Over', book: 'FanDuel', americanPrice: -110, point: 47.5 },
+                    ],
+                  }),
+                  leg({
+                    id: 'nfl-old:Chiefs',
+                    eventId: 'nfl-old',
+                    market: 'moneyline',
+                    team: 'Chiefs',
+                    opponent: 'Bills',
+                    matchup: 'Bills @ Chiefs',
+                    americanPrice: -150,
+                    implied: implied(-150),
+                  }),
+                  leg({
+                    id: 'nfl-old:Bills',
+                    eventId: 'nfl-old',
+                    market: 'moneyline',
+                    team: 'Bills',
+                    opponent: 'Chiefs',
+                    matchup: 'Bills @ Chiefs',
+                    americanPrice: 130,
+                    implied: implied(130),
+                  }),
+                  leg({
+                    id: 'nfl-raw:Home',
+                    eventId: 'nfl-raw',
+                    market: 'moneyline',
+                    team: 'Home',
+                    opponent: 'Away',
+                    matchup: 'Away @ Home',
+                    americanPrice: -160,
+                    implied: implied(-160),
+                    fairProb: implied(-160),
+                    fairMethod: 'raw-onesided',
+                  }),
+                  leg({
+                    id: 'nfl-raw:Away',
+                    eventId: 'nfl-raw',
+                    market: 'moneyline',
+                    team: 'Away',
+                    opponent: 'Home',
+                    matchup: 'Away @ Home',
+                    americanPrice: 140,
+                    implied: implied(140),
+                    fairProb: implied(140),
+                    fairMethod: 'raw-onesided',
+                  }),
+                ],
+              },
+              props: { title: 'Props', groups: [] },
+            },
+          ],
+        },
+      ],
+    }),
+  );
+  const previous = process.env.PARLAY_REVIEW_DB;
+  delete process.env.PARLAY_REVIEW_DB;
+  const paths = resolveDataPaths(root);
+  const db = openReview(paths);
+  assert.ok(db);
+  try {
+    const report = await importAll(paths, db);
+    assert.equal(report.imported, 1);
+    const read = (id: string) =>
+      db.get<{ fair_prob: number | null; fair_method: string | null; hold_pct: number | null }>(
+        'SELECT fair_prob, fair_method, hold_pct FROM predicted_legs WHERE run_id = ? AND decision_id = ?',
+        [run, id],
+      );
+    const arsenal = read('epl:Arsenal');
+    assert.equal(arsenal?.fair_method, 'devig-3way');
+    assert.ok(arsenal && Math.abs((arsenal.fair_prob ?? 0) - soccer.fairProb) < 1e-12);
+    assert.ok(arsenal && Math.abs((arsenal.hold_pct ?? 0) - soccer.holdPct) < 1e-12);
+    const over = read('nfl-total:Chiefs:total');
+    assert.equal(over?.fair_method, 'devig-2way');
+    assert.ok(over && Math.abs((over.fair_prob ?? 0) - total.fairProb) < 1e-12);
+    assert.ok(over && totalImplied != null && Math.abs((over.fair_prob ?? 0) - totalImplied) > 0.01);
+    const oldFair = fairFromSides(-150, [-150, 130]);
+    const chiefs = read('nfl-old:Chiefs');
+    assert.equal(chiefs?.fair_method, 'devig-2way');
+    assert.ok(chiefs && Math.abs((chiefs.fair_prob ?? 0) - (oldFair.fairWinProb ?? 0)) < 1e-12);
+    const rawFair = fairFromSides(-160, [-160, 140]);
+    const home = read('nfl-raw:Home');
+    assert.equal(home?.fair_method, 'devig-2way');
+    assert.ok(home && Math.abs((home.fair_prob ?? 0) - (rawFair.fairWinProb ?? 0)) < 1e-12);
+    assert.ok(home && implied(-160) != null && Math.abs((home.fair_prob ?? 0) - (implied(-160) ?? 0)) > 0.01);
   } finally {
     closeReviewDb(paths.reviewDb);
     if (previous === undefined) delete process.env.PARLAY_REVIEW_DB;
