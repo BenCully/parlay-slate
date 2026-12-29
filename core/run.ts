@@ -90,6 +90,7 @@ async function runLeague(
   sport: string,
   policy: GatePolicy,
   weather: boolean,
+  schedule: boolean,
 ): Promise<{ league: SavedLeague; built: boolean; weatherGames?: SavedWeatherGame[] }> {
   throwIfStopped();
   info(league.label, { stage: 'league', sport, league: league.label });
@@ -99,6 +100,7 @@ async function runLeague(
       league: league.label,
       policy,
       weather,
+      schedule,
     });
     info(`${league.label} saved.`, { stage: 'league-saved', sport, league: league.label });
     return {
@@ -326,6 +328,7 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
             league: sport.label,
             policy,
             weather: options.weather === true,
+            schedule: options.schedule === true,
           });
           if (board.weatherGames) weatherGames.push(...board.weatherGames);
           built = true;
@@ -364,6 +367,7 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
           sport.label,
           policy,
           options.weather === true,
+          options.schedule === true,
         );
         if (result.weatherGames) weatherGames.push(...result.weatherGames);
         built = built || result.built;

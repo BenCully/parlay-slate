@@ -1,5 +1,6 @@
 import { type Static, type TSchema, Type } from '@sinclair/typebox';
 import { AuthMeSchema } from './auth-contracts.js';
+import { ScheduleSpotSchema } from './schedule.js';
 import { WeatherBlockSchema, WeatherSummarySchema } from './weather.js';
 
 const nul = <T extends TSchema>(schema: T) => Type.Union([schema, Type.Null()]);
@@ -50,8 +51,9 @@ const runFields = {
   scope: ScopeSchema,
   includeProps: Type.Boolean(),
   risk: Type.Optional(Type.Integer({ minimum: 0, maximum: 100 })),
-  /** Factor venue weather into the evidence. Missing means off, and off is not remembered. */
+  /** Factor weather or schedule into the evidence. Missing means off, and off is not remembered. */
   weather: Type.Optional(Type.Boolean()),
+  schedule: Type.Optional(Type.Boolean()),
 };
 
 export const RunRequestSchema = Type.Union([
@@ -192,6 +194,7 @@ const StructuredRowSchema = Type.Object(
     promptVersion: Type.Optional(Type.String({ maxLength: 40 })),
     marketKey: Type.Optional(Type.String({ maxLength: 120 })),
     derivedFrom: Type.Optional(nul(Type.String({ maxLength: 40 }))),
+    schedule: Type.Optional(nul(ScheduleSpotSchema)),
   },
   { additionalProperties: false },
 );

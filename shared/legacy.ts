@@ -9,6 +9,7 @@ import type {
   SourceCoverage,
 } from './saved-slate.js';
 import { rowsHaveDate, sportsOf } from './saved-slate.js';
+import { readScheduleSpot } from './schedule.js';
 import { easternDay, kickoffLabel, quoteAge } from './time.js';
 import { weatherBlockForDto } from './weather.js';
 
@@ -466,7 +467,13 @@ function structuredRow(decision: SavedDecision, timeZone: string): StructuredRow
     ...(typeof decision.derivedFrom === 'string' && decision.derivedFrom.length <= 40
       ? { derivedFrom: decision.derivedFrom }
       : {}),
+    ...scheduleField(decision.schedule),
   };
+}
+
+function scheduleField(value: unknown) {
+  const spot = readScheduleSpot(value);
+  return spot ? { schedule: spot } : {};
 }
 
 function legacyTicket(group: string[][], index: number): TicketDto {

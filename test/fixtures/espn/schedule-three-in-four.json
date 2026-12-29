@@ -1,0 +1,55 @@
+{
+  "events": [
+    {
+      "date": "2026-12-13T00:00:00Z",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "homeAway": "home",
+              "team": { "displayName": "Boston Celtics", "abbreviation": "BOS" }
+            },
+            {
+              "homeAway": "away",
+              "team": { "displayName": "Chicago Bulls", "abbreviation": "CHI" }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2026-12-14T00:00:00Z",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "homeAway": "home",
+              "team": { "displayName": "Milwaukee Bucks", "abbreviation": "MIL" }
+            },
+            {
+              "homeAway": "away",
+              "team": { "displayName": "Boston Celtics", "abbreviation": "BOS" }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2026-12-16T00:00:00Z",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "homeAway": "home",
+              "team": { "displayName": "Boston Celtics", "abbreviation": "BOS" }
+            },
+            {
+              "homeAway": "away",
+              "team": { "displayName": "New York Knicks", "abbreviation": "NYK" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

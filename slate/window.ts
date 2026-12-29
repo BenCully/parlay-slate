@@ -1,5 +1,6 @@
 import { assertNetworkAllowed } from '../core/network.js';
 import { linkedTimeout, rethrowIfStopped } from '../core/progress.js';
+import { noteLoadedScoreboard } from '../espn/loaded-board.js';
 
 // Eastern slate windows. A sport picks the scoreboard and how far past the last kickoff to look.
 
@@ -169,6 +170,7 @@ export async function scoreboardEvents(url: string, failure: (status: number) =>
     console.error(`ESPN ${scoreboardLabel(url)} returned an unreadable body.`);
     return empty;
   }
+  noteLoadedScoreboard(url, board);
   const stamps = (board.events ?? []).map((event) => Date.parse(event.date ?? '')).filter(Number.isFinite);
   return { board, stamps };
 }

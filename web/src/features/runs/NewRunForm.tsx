@@ -146,6 +146,7 @@ export function NewRunPage() {
   const [includeProps, setIncludeProps] = useState(params.get('props') !== '0');
   const [fresh, setFresh] = useState(params.get('fresh') === '1');
   const [weather, setWeather] = useState(params.get('weather') === '1');
+  const [schedule, setSchedule] = useState(params.get('schedule') === '1');
   const [scopeSet, setScopeSet] = useState<ReadonlySet<string>>(
     () => new Set((params.get('scope') ?? '').split(',').filter(Boolean)),
   );
@@ -180,13 +181,15 @@ export function NewRunPage() {
         else next.delete('fresh');
         if (weather) next.set('weather', '1');
         else next.delete('weather');
+        if (schedule) next.set('schedule', '1');
+        else next.delete('schedule');
         if (scopeSet.size) next.set('scope', [...scopeSet].join(','));
         else next.delete('scope');
         return next;
       },
       { replace: true },
     );
-  }, [mode, model, capsReady, sourceId, day, oddsDay, includeProps, fresh, weather, scopeSet, setParams]);
+  }, [mode, model, capsReady, sourceId, day, oddsDay, includeProps, fresh, weather, schedule, scopeSet, setParams]);
   // Risk is the user's choice only: the form starts at the server default and ignores any ?risk= link prefill.
   const [risk, setRisk] = useState('');
   const riskTouched = useRef(false);
@@ -249,11 +252,26 @@ export function NewRunPage() {
       includeProps,
       risk: riskValid ? riskNumber : caps.riskDefault,
       ...(weather ? { weather: true as const } : {}),
+      ...(schedule ? { schedule: true as const } : {}),
     };
     if (mode === 'day') return { mode, day, ...common, fresh };
     if (mode === 'odds-replay') return { mode, oddsDay, ...common };
     return { mode: 'current', ...common, fresh };
-  }, [caps, mode, day, oddsDay, model, sourceId, includeProps, fresh, weather, scopeSet, riskValid, riskNumber]);
+  }, [
+    caps,
+    mode,
+    day,
+    oddsDay,
+    model,
+    sourceId,
+    includeProps,
+    fresh,
+    weather,
+    schedule,
+    scopeSet,
+    riskValid,
+    riskNumber,
+  ]);
 
   if (boot.isPending || !caps || !body) {
     return (
@@ -325,6 +343,7 @@ export function NewRunPage() {
     ['Risk', riskValid ? (presetLabel ? `${riskNumber} · ${presetLabel}` : String(riskNumber)) : 'Invalid'],
     ['Props', includeProps ? 'On' : 'Off'],
     ['Weather', weather ? 'On' : 'Off'],
+    ['Schedule', schedule ? 'On' : 'Off'],
   ];
 
   return (
@@ -517,6 +536,15 @@ export function NewRunPage() {
               }}
             />
             Factor weather into decisions
+          </label>
+          <label className={shell.check}>
+            <input
+              className={styles.checkInput}
+              type="checkbox"
+              checked={schedule}
+              onChange={(event) => setSchedule(event.target.checked)}
+            />
+            Factor schedule into decisions
           </label>
           {mode === 'odds-replay' ? (
             <p className={`${shell.help} ${styles.span}`}>

@@ -38,6 +38,8 @@ export type SlateForm = {
   props: boolean;
   /** Factor weather into the evidence. Starts off and is not saved in tui-settings. */
   weather: boolean;
+  /** Append a schedule sentence. Starts off and is not saved in tui-settings. */
+  schedule: boolean;
 };
 
 export type OddsChoice = { day: string; source: string; label: string };
@@ -69,6 +71,7 @@ export function defaultForm(today: string, source: OddsSourceId): SlateForm {
     sports: normalizeLeagueIds(undefined),
     props: true,
     weather: false,
+    schedule: false,
   };
 }
 
@@ -89,6 +92,7 @@ export function formFromSettings(settings: TuiSettings, today: string): SlateFor
     sports: normalizeLeagueIds(settings.sports),
     props: settings.props ?? true,
     weather: false,
+    schedule: false,
   };
 }
 
@@ -164,6 +168,7 @@ export function commandPreview(form: SlateForm, envSource: string) {
   if (sports) parts.push(`sports=${sports}`);
   if (!form.props) parts.push('props=off');
   if (form.weather) parts.push('weather=on');
+  if (form.schedule) parts.push('schedule=on');
   if (form.action === 'start' && form.fresh) parts.push('--fresh');
   const command = `npm run slate -- ${parts.join(' ')}`;
   return form.oddsSource === envSource ? command : `ODDS_SOURCE=${form.oddsSource} ${command}`;
@@ -267,6 +272,11 @@ export function applyPrefill(form: SlateForm, argv: string[]): { form: SlateForm
     const weatherArg = /^(?:--)?weather=(.*)$/.exec(arg);
     if (weatherArg) {
       next.weather = true;
+      continue;
+    }
+    const scheduleArg = /^(?:--)?schedule=(.*)$/.exec(arg);
+    if (scheduleArg) {
+      next.schedule = true;
       continue;
     }
     if (isCalendarDay(arg)) {
