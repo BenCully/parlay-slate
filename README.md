@@ -1,10 +1,16 @@
 # Parlays
 
-Finds 2- and 3-leg moneyline parlays for the NFL, NCAA football, seven soccer leagues, the NHL, NCAA men's and women's hockey, the NBA, NCAA men's and women's basketball, MLB, and Formula 1. Prices come from FanDuel, DraftKings, BetMGM, and Caesars. A decision model keeps a favorite only when the ESPN brief supports it.
+Finds 2- and 3-leg moneyline parlays for the NFL, NCAA football, seven soccer leagues, the NHL, NCAA men's and women's hockey, the NBA, NCAA men's and women's basketball, MLB, and Formula 1. Prices come from FanDuel, DraftKings, BetMGM, and Caesars. A decision model keeps a favorite only when the brief supports it.
 
-The [user manual](docs/user-manual.md) covers setup, the launcher, the slate screen, tickets, props, and compare.
+The same boards open in the terminal and in the browser. At the default risk level, 50, a moneyline has to be priced at 60% or better, and a ticket leg has to clear a 0.80 check. Another risk level moves those gates. It does not change the questions or the evidence. One supported leg is a normal result: there is no parlay until two legs clear.
 
-![NFL Games for the week of 2026-11-20. Football, NFL, and Games are selected. The odds source is FanDuel, DraftKings, BetMGM, and Caesars. The Bills are -1600, Review 0.38.](docs/screenshots/nfl-games.png)
+The [user manual](docs/user-manual.md) covers setup, the launcher, the slate, tickets, props, and compare. The [browser guide](docs/web-app.md) covers New run, Review, and Analytics.
+
+![Soccer, La Liga, Games, filtered to Take. A saved 2026-12-01 board. Barcelona is -800 at DraftKings, price chance 89%, check 0.97, action Take. The note says only Barcelona cleared 0.80, so there is no parlay.](docs/screenshots/web-la-liga.png)
+
+![Basketball, NBA, Games, filtered to Take. The same saved board. The Knicks are -330 at FanDuel, check 0.82, action Take. The note says only the Knicks cleared 0.80.](docs/screenshots/web-nba.png)
+
+These two pictures are one saved run for 2026-12-01 Eastern, opened in the browser on 2026-12-28 and filtered to Take. The "27 days old" and "saved 7m ago" lines are from that viewing. The terminal pictures in the manual are older saves. A slip stored before the Lean wording can still say Take for a pick the model supported under 0.80. A run today says Lean for that pick, and Take only when the check clears 0.80.
 
 ```bash
 npm install
@@ -13,14 +19,14 @@ cp .env.settings.example .env.settings
 npm start
 ```
 
-Put `TYPESAFE_API_KEY` in `.env` before a Jev run. `npm start` opens the launcher. You need Node 26 or newer (`nvm use` reads `.nvmrc`); CI installs the same version from `.nvmrc`.
+Put `TYPESAFE_API_KEY` in `.env` before a Jev run. `npm start` opens the launcher. You need Node 26 or newer (`nvm use` reads `.nvmrc`). CI installs the same version.
 
-Before a long run, `npm run doctor` checks the Node version, which env keys are present (never their values), `.env.settings`, the data folders, the run lock, and that saved slates still load. It is offline by default and exits non-zero only when a data folder is unwritable or `runs/last-run.json` is corrupt. `--json` prints a machine-readable report, `--root <dir>` points it at another data root, and `--network` opts into one bounded ESPN read. The manual's [doctor section](docs/user-manual.md#diagnose-with-npm-run-doctor) details each check, including the preview-only size report.
+`npm run dev:web` opens the browser app at http://127.0.0.1:5173. Browsing a saved slate does not call a book or a model. A new analysis starts only from New run.
 
-Three ways to look at prices again: `npm run view` reopens the exact stored slate for free (frozen prices and decisions). `npm start -- odds=YYYY-MM-DD` reuses that Eastern day's frozen prices but gathers fresh ESPN evidence and makes fresh model calls. `--fresh` does the opposite direction: it re-reads the books, then re-decides. There is no decision-only refresh yet; that is R19 in the [reliability plan](docs/plans/PARLAY-SLATE-RELIABILITY-AND-DECISION-QUALITY-PLAN.md).
+Before a long run, `npm run doctor` checks the Node version, which env keys are present (never their values), `.env.settings`, the data folders, the run lock, and that saved slates still load. It is offline by default. The manual's [doctor section](docs/user-manual.md#diagnose-with-npm-run-doctor) lists each check.
 
-The browser app is separate from the launcher. `npm run dev:web` opens http://127.0.0.1:5173. It can show a saved slate without a model call. Starting an analysis is a button on the New run page. See [the web guide](docs/web-app.md).
+Three ways to look again without treating it as a new slate: `npm run view` reopens the stored slate for free. `npm start -- odds=YYYY-MM-DD` reuses that Eastern day's frozen prices, gathers fresh evidence, and makes fresh model calls. `decisions=fresh` asks the model again when the price and the brief match a cached decision. `--fresh` re-reads the books, then decides again.
 
-Weather is off unless a run asks for it (`weather=on` on the command line, the Weather row in the launcher, or "Factor weather into decisions" on New run). It is not remembered. With it off, the evidence and the decisions match a run that has no weather. When it is on, outdoor games add a forecast sentence from Open-Meteo. The slate shows "Weather data by Open-Meteo.com" next to those numbers, with the CC BY 4.0 licence. A saved run shows whether weather was used.
+Weather stays off unless that run asks for it (`weather=on`, the launcher Weather row, or "Factor weather into decisions" on New run). It is not remembered. With it on, outdoor games add one forecast sentence. The slate credits Open-Meteo when those numbers are shown.
 
-Book fixtures under `test/fixtures/books/` are hand-authored and synthetic. Refreshing them from live books is a manual step (`npm run capture -- <book> <sport>`, never run by CI); read every sanitized file before committing it. A screenshot refresh is deferred (R26) — the picture above is a saved slate whose stored slips use the older wording the manual calls out.
+Book fixtures under `test/fixtures/books/` are hand-authored and synthetic. Refreshing them from live books is a manual step (`npm run capture -- <book> <sport>`, never run by CI). Read every sanitized file before committing it.
