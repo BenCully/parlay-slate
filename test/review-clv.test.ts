@@ -193,6 +193,203 @@ test('a graded leg stores CLV from the closing price and null when no close exis
   }
 });
 
+function insertLeg(
+  db: ReviewDb,
+  input: {
+    id: string;
+    eventId: string;
+    espnId: string;
+    team: string;
+    opponent: string;
+    market: 'moneyline' | 'spread' | 'total';
+    side: string | null;
+    line?: number | null;
+    marketKey?: string | null;
+    sport?: string;
+    league?: string;
+    oddsKey?: string;
+    price?: number;
+    impliedProb?: number;
+  },
+) {
+  const sport = input.sport ?? 'Football';
+  const league = input.league ?? 'NFL';
+  const oddsKey = input.oddsKey ?? 'americanfootball_nfl';
+  db.run(
+    `INSERT INTO predicted_legs (
+      leg_id, run_id, decision_id, board_kind, sport, league, odds_key, event_id, espn_event_id, kickoff,
+      matchup, team, opponent, market, market_key, selection, side, line, action, confidence_tier, slip,
+      rationale, eligibility, gradeable, book, american_price, implied_prob
+    ) VALUES (
+      ?, ?, ?, 'games', ?, ?, ?, ?, ?, '2026-12-20T18:00:00Z',
+      'm', ?, ?, ?, ?, ?, ?, ?, 'take', 'ge90', 'Take', '', '', 1, 'FanDuel', ?, ?
+    )`,
+    [
+      input.id,
+      RUN,
+      input.id,
+      sport,
+      league,
+      oddsKey,
+      input.eventId,
+      input.espnId,
+      input.team,
+      input.opponent,
+      input.market,
+      input.marketKey ?? null,
+      input.team,
+      input.side,
+      input.line ?? null,
+      input.price ?? -150,
+      input.impliedProb ?? 0.6,
+    ],
+  );
+  db.run(
+    `INSERT INTO espn_events (
+      espn_event_id, odds_key, scoreboard_day, start_at, state, status_name, completed,
+      home_name, away_name, home_score, away_score, fetched_at, final_at, final_refetched
+    ) VALUES (?, ?, '20261220', '2026-12-20T18:00:00Z', 'post', 'STATUS_FINAL', 1,
+      ?, ?, 10, 20, '2026-12-21T00:00:00Z', '2026-12-21T00:00:00Z', 1)`,
+    [input.espnId, oddsKey, input.opponent, input.team],
+  );
+}
+
+test('a spread favorite stores CLV from the team price at that point', async () => {
+  const opened = open();
+  try {
+    insertRun(opened.db);
+    insertLeg(opened.db, {
+      id: 'leg_spread_favorite_close',
+      eventId: 'evt-spread',
+      espnId: '501',
+      team: 'Kansas City Chiefs',
+      opponent: 'Las Vegas Raiders',
+      market: 'spread',
+      side: 'favorite',
+      line: -3.5,
+    });
+    insertLeg(opened.db, {
+      id: 'leg_spread_other_point',
+      eventId: 'evt-spread',
+      espnId: '502',
+      team: 'Kansas City Chiefs',
+      opponent: 'Las Vegas Raiders',
+      market: 'spread',
+      side: 'favorite',
+      line: -7.5,
+    });
+    const record: OddsCacheRecordLike = {
+      savedAt: '2026-12-20T17:45:00Z',
+      request: '/v4/sports/americanfootball_nfl/odds?regions=us&markets=spreads',
+      source: 'books',
+      body: [
+        {
+          id: 'evt-spread',
+          commence_time: '2026-12-20T18:00:00Z',
+          home_team: 'Las Vegas Raiders',
+          away_team: 'Kansas City Chiefs',
+          bookmakers: [
+            {
+              key: 'fanduel',
+              title: 'FanDuel',
+              markets: [
+                {
+                  key: 'spreads',
+                  outcomes: [
+                    { name: 'Kansas City Chiefs', price: -160, point: -3.5 },
+                    { name: 'Las Vegas Raiders', price: -110, point: 3.5 },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    await fetchOutcomes(opened.db, createFakeProvider({ events: [] }), { runId: RUN, closingRecords: [record] });
+    const priced = opened.db.get<{ clv_pct: number | null; beat_close: number | null }>(
+      'SELECT clv_pct, beat_close FROM predicted_legs WHERE leg_id = ?',
+      ['leg_spread_favorite_close'],
+    );
+    assert.ok(priced?.clv_pct != null && Math.abs(priced.clv_pct - 100 / 65) < 1e-9);
+    assert.equal(priced?.beat_close, 1);
+    const other = opened.db.get<{ clv_pct: number | null; beat_close: number | null }>(
+      'SELECT clv_pct, beat_close FROM predicted_legs WHERE leg_id = ?',
+      ['leg_spread_other_point'],
+    );
+    assert.equal(other?.clv_pct, null);
+    assert.equal(other?.beat_close, null);
+  } finally {
+    opened.restore();
+  }
+});
+
+test('a podium pick does not take the race-win price, and the same phrase still closes', async () => {
+  const opened = open();
+  try {
+    insertRun(opened.db);
+    const phrase = 'to finish on the podium';
+    const driver = 'Max Verstappen';
+    const race = 'Monaco Grand Prix';
+    const leg = {
+      team: driver,
+      opponent: race,
+      market: 'moneyline' as const,
+      side: phrase,
+      marketKey: 'podium',
+      sport: 'Formula 1',
+      league: 'F1',
+      oddsKey: 'motorsport_f1',
+      price: -300,
+      impliedProb: 0.75,
+    };
+    insertLeg(opened.db, {
+      ...leg,
+      id: 'leg_f1_podium_close',
+      eventId: 'race:podium',
+      espnId: '601',
+    });
+    insertLeg(opened.db, {
+      ...leg,
+      id: 'leg_f1_podium_win_event',
+      eventId: 'race:win',
+      espnId: '602',
+    });
+    const outcome = (price: number, description: string) => ({ name: driver, price, description });
+    const event = (id: string, outcomes: { name: string; price: number; description: string }[]) => ({
+      id,
+      commence_time: '2026-12-20T18:00:00Z',
+      home_team: driver,
+      away_team: race,
+      bookmakers: [{ key: 'fanduel', title: 'FanDuel', markets: [{ key: 'h2h', outcomes }] }],
+    });
+    const record: OddsCacheRecordLike = {
+      savedAt: '2026-12-20T17:45:00Z',
+      request: '/v4/sports/motorsport_f1/odds?regions=us&markets=h2h',
+      source: 'books',
+      body: [
+        event('race:win', [outcome(-150, 'to win the race')]),
+        event('race:podium', [outcome(-200, 'to win the race'), outcome(-400, phrase)]),
+      ],
+    };
+    await fetchOutcomes(opened.db, createFakeProvider({ events: [] }), { runId: RUN, closingRecords: [record] });
+    const priced = opened.db.get<{ clv_pct: number | null; beat_close: number | null }>(
+      'SELECT clv_pct, beat_close FROM predicted_legs WHERE leg_id = ?',
+      ['leg_f1_podium_close'],
+    );
+    assert.ok(priced?.clv_pct != null && Math.abs(priced.clv_pct - 5) < 1e-9);
+    assert.equal(priced?.beat_close, 1);
+    const winEvent = opened.db.get<{ clv_pct: number | null; beat_close: number | null }>(
+      'SELECT clv_pct, beat_close FROM predicted_legs WHERE leg_id = ?',
+      ['leg_f1_podium_win_event'],
+    );
+    assert.equal(winEvent?.clv_pct, null);
+    assert.equal(winEvent?.beat_close, null);
+  } finally {
+    opened.restore();
+  }
+});
+
 const FILTER = {
   from: '2026-06-01',
   to: '2026-06-30',

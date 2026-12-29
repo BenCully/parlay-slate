@@ -153,7 +153,8 @@ function storeClosingValue(db: ReviewDb, leg: OpenLeg, records: OddsCacheRecordL
     {
       market: leg.market,
       marketKey: leg.market_key,
-      side: leg.side,
+      // Spread rows store favorite or underdog. The cached outcome is the team at this point.
+      side: leg.market === 'spread' ? null : leg.side,
       point: leg.line,
       team: leg.team,
       opponent: leg.opponent,

@@ -6,6 +6,12 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-28T22:00:41-06:00
+
+Closing-line value now stores a spread when the cached outcome is that team at the same point. Saved spread rows keep `side` as `favorite` or `underdog`; the close match uses the team and the point instead, and a different point stays null. A Formula 1 close must be the same cached event id and the same outright phrase (`to win the race`, `to finish top 2`, `to finish on the podium`). A podium leg no longer takes the race-win price of the same driver, including when both prices share an event. A game market with no outright phrase still matches on the name key. A null close stays null. Risk-50 gates and tickets are unchanged. Risk-50 slate output is unchanged. `shared/risk.ts` was not edited.
+
+`npm run check`: typecheck, 513 unit tests (30.0s), 56 API tests (16.2s), lint (6 pre-existing warnings), size budget. No paid call was made.
+
 ## 2026-12-28T20:50:04-06:00
 
 Review now stores closing-line value when it grades a leg. Migration 7 (user_version 7) adds nullable `clv_pct` and `beat_close` on predicted legs and on the analytics fact copy. Existing rows stay, with those columns null until a later grade. The numbers come from `grading/clv.ts`: percentage points of closing implied minus pick implied, and whether that move beat the close. No closing record stores null. A review leg shows `CLV +3.2% (beat the close)`, `CLV −1.1%` (Unicode minus), or `CLV not available`. Analytics shows the average and the beat-close rate in SQL, only over legs that have a CLV, with the same sport and window filters the page already uses, and the sample size. When no leg in the filter has a close, it says `CLV not available` and does not invent a zero. Gates, actions, tickets, evidence, and `shared/risk.ts` are unchanged. Risk-50 slate output is unchanged. `DECISION_PROMPT_VERSION` was not bumped.
