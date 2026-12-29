@@ -17,7 +17,7 @@ import {
   scheduleSpot,
 } from '../../shared/schedule.js';
 import { buildBoard } from '../../slate/board/index.js';
-import { easternRange } from '../../slate/window.js';
+import { addDays, easternDay, easternRange } from '../../slate/window.js';
 import type { BoardSource } from '../../sports/types.js';
 import { defaultForm, formFromSettings, settingsFromForm } from '../../ui/tui/commands.js';
 
@@ -90,7 +90,45 @@ test('a back-to-back, a three-in-four, and a week off come from the scoreboard f
   );
 });
 
-test('a missing scoreboard does not throw, and other leagues do not fetch a range', async () => {
+/** Eastern days from 7 before the first kickoff through 7 after the last. */
+function windowDays(kickoffs: string[]) {
+  const days = kickoffs
+    .map((iso) => easternDay(iso))
+    .filter((day) => /^\d{4}-\d{2}-\d{2}$/.test(day))
+    .sort();
+  const first = days[0];
+  const last = days[days.length - 1];
+  if (!first || !last) return [];
+  const out: string[] = [];
+  for (let day = addDays(first, -7); day <= addDays(last, 7); day = addDays(day, 1)) out.push(day);
+  return out;
+}
+
+function stampOf(day: string) {
+  return day.replaceAll('-', '');
+}
+
+/** Events whose Eastern day is `stamp`. A hyphenated dates value is not a board. */
+function eventsOnStamp(body: unknown, stamp: string) {
+  const events =
+    body && typeof body === 'object' && Array.isArray((body as { events?: unknown }).events)
+      ? ((body as { events: { date?: string }[] }).events ?? [])
+      : [];
+  if (!/^\d{8}$/.test(stamp)) return { events: [] };
+  const day = `${stamp.slice(0, 4)}-${stamp.slice(4, 6)}-${stamp.slice(6)}`;
+  return {
+    events: events.filter((event) => {
+      const at = Date.parse(event.date ?? '');
+      return Number.isFinite(at) && new Date(at).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }) === day;
+    }),
+  };
+}
+
+function datesParam(input: Parameters<typeof fetch>[0]) {
+  return new URL(String(input)).searchParams.get('dates') ?? '';
+}
+
+test('a missing scoreboard does not throw, and other leagues do not fetch days', async () => {
   const dir = await mkdtemp(`${tmpdir()}/parlay-schedule-cache-`);
   const previousCache = process.env.ESPN_CACHE_DIR;
   const previousFetch = globalThis.fetch;
@@ -136,20 +174,78 @@ test('a missing scoreboard does not throw, and other leagues do not fetch a rang
     const kickoffs = Array.from({ length: 15 }, (_, index) =>
       new Date(Date.parse(KICKOFF) + index * 86_400_000).toISOString(),
     );
-    let rangeCalls = 0;
+    const days = windowDays(kickoffs);
+    const expected = days.map(stampOf);
+    assert.ok(days.length >= 15);
+    const played = days.slice(8, 10);
+    const missing = days.at(-1) ?? '';
+    const partialBoard = 'https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard';
+    const partialDates: string[] = [];
+    globalThis.fetch = async (input) => {
+      const dates = datesParam(input);
+      partialDates.push(dates);
+      // A hyphenated dates range is an ESPN 400. It is not a successful read.
+      if (dates.includes('-') || !/^\d{8}$/.test(dates)) return new Response('bad range', { status: 400 });
+      if (dates === stampOf(missing)) return new Response('no', { status: 400 });
+      if (!played.some((day) => stampOf(day) === dates)) return Response.json({ events: [] });
+      const day = `${dates.slice(0, 4)}-${dates.slice(4, 6)}-${dates.slice(6)}`;
+      return Response.json({
+        events: [
+          {
+            date: `${day}T22:00:00Z`,
+            competitions: [
+              {
+                competitors: [
+                  { homeAway: 'home', team: { displayName: HOME } },
+                  { homeAway: 'away', team: { displayName: AWAY } },
+                ],
+              },
+            ],
+          },
+        ],
+      });
+    };
+    const partialRead = await loadScheduleEvents({
+      oddsKey: 'baseball_mlb',
+      scoreboard: partialBoard,
+      kickoffs,
+    });
+    assert.deepEqual([...partialDates].sort(), [...expected].sort());
+    assert.equal(partialDates.length, days.length);
+    assert.equal(partialRead?.covered, false);
+    assert.deepEqual(
+      partialRead?.events.map((event) => event.day),
+      played,
+    );
+    const partialSpot = scheduleSpot(partialRead?.events ?? [], HOME, `${played[1]}T22:00:00Z`, '12-8', false);
+    assert.equal(partialSpot?.backToBack, true);
+    assert.equal(partialSpot?.restDays, 1);
+    assert.equal(partialSpot?.gamesLast7, null);
+    assert.equal(partialSpot?.gamesNext7, null);
+
+    const requested: string[] = [];
+    let okReads = 0;
     globalThis.fetch = async (input) => {
       const url = String(input);
+      const dates = datesParam(input);
+      requested.push(dates);
       assert.equal(url.includes('site.api.espn.com'), true);
-      assert.match(url, /dates=\d{8}-\d{8}/);
-      assert.equal(url.includes('limit=1000'), true);
-      rangeCalls += 1;
-      return Response.json(b2bBody);
+      // A hyphenated dates range is an ESPN 400. It must not count as a read.
+      if (dates.includes('-') || !/^\d{8}$/.test(dates)) return new Response('bad range', { status: 400 });
+      okReads += 1;
+      return Response.json(eventsOnStamp(b2bBody, dates));
     };
     const first = await loadScheduleEvents({ oddsKey: 'baseball_mlb', scoreboard: SCOREBOARD, kickoffs });
+    const fetched = requested.length;
     const second = await loadScheduleEvents({ oddsKey: 'baseball_mlb', scoreboard: SCOREBOARD, kickoffs });
-    assert.equal(rangeCalls, 1);
+    assert.deepEqual([...requested].sort(), [...expected].sort());
+    assert.equal(requested.length, fetched);
+    assert.equal(okReads, days.length);
+    for (const dates of requested) assert.match(dates, /^\d{8}$/);
     assert.equal(first?.covered, true);
     assert.equal(second?.covered, true);
+    assert.deepEqual(first?.events, eventsFromScoreboard(b2bBody));
+    assert.deepEqual(second?.events, first?.events);
   } finally {
     globalThis.fetch = previousFetch;
     clearLoadedScoreboards();
@@ -288,7 +384,9 @@ test('schedule off matches omitted evidence, and schedule on appends one sentenc
       const target = String(input);
       if (target.includes('site.api.espn.com')) {
         if (mode === 'miss') throw new Error('scoreboard down');
-        return Response.json(boardBody);
+        const dates = new URL(target).searchParams.get('dates') ?? '';
+        if (dates.includes('-') || !/^\d{8}$/.test(dates)) return new Response('bad range', { status: 400 });
+        return Response.json(eventsOnStamp(boardBody, dates));
       }
       const body = JSON.parse(String(init?.body ?? '{}')) as {
         state?: {
@@ -332,6 +430,10 @@ test('schedule off matches omitted evidence, and schedule on appends one sentenc
     assert.deepEqual(off.texts, omitted.texts);
     assert.equal(off.moneyline?.evidenceHash, omitted.moneyline?.evidenceHash);
     assert.equal(off.moneyline?.schedule?.backToBack, true);
+    assert.equal(off.moneyline?.schedule?.threeInFour, false);
+    assert.equal(off.moneyline?.schedule?.restDays, 1);
+    assert.equal(off.moneyline?.schedule?.gamesLast7, 1);
+    assert.equal(off.moneyline?.schedule?.gamesNext7, 0);
     assert.equal(off.moneyline?.schedule?.record, '12-8');
     assert.deepEqual(off.moneyline?.schedule, omitted.moneyline?.schedule);
     assert.equal(on.texts.length, off.texts.length);

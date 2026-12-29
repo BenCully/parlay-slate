@@ -6,6 +6,12 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-28T22:00:27-06:00
+
+NBA, NHL, and MLB schedule spots read one cached ESPN scoreboard per Eastern day (`dates=YYYYMMDD`) and merge those bodies. A hyphenated `dates=` range is an HTTP 400 on those scoreboards, so the old range read missed and a real back-to-back was left off. `covered` is set only when every day in the window was read. A failed day is left out and the partial window is not a full read. Other leagues still use a scoreboard the run already loaded. Risk-50 gates and tickets are unchanged. Evidence text with schedule omitted is unchanged. `shared/risk.ts` was not edited.
+
+`npm run check`: typecheck, 512 unit tests (30.1s), 57 API tests (17.4s), lint (6 pre-existing warnings), size budget. No paid call was made.
+
 ## 2026-12-28T20:53:40-06:00
 
 Bet detail shows rest, a back-to-back, a third game in four days, games in the last 7 and the next 7, and the record already on the brief. NBA, NHL, and MLB read that from one cached ESPN scoreboard range. Other leagues use a scoreboard the run already loaded, and only for rest. A missed read is left off the decision. An unknown count stays null instead of becoming zero. The evidence sentence is appended only when the run asks for `schedule=on` (CLI, launcher row, or the New run checkbox and `schedule=1` URL param). The choice is not remembered. `DECISION_PROMPT_VERSION` was not bumped. With schedule off or omitted, the evidence text is the same as today, so risk-50 evidence is unchanged when schedule is off. Golden board parity strips the new display field. Gates are unchanged. `shared/risk.ts` was not edited.
