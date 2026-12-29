@@ -3,6 +3,7 @@ import { lstat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { betterEntry, fileId, listSlateFiles, readContained, runIdOf } from '../core/catalog-files.js';
 import type { DataPaths } from '../core/paths.js';
+import { staleHours } from '../odds/history.js';
 import { compareSlates } from '../shared/compare-rows.js';
 import type { CompareDto, RunSummaryDto, SlateDto } from '../shared/contracts.js';
 import { loadSavedSlate, modelLabel, slateDto, sourceLabel } from '../shared/legacy.js';
@@ -121,7 +122,7 @@ function mirrorCounts(slate: SavedSlate): SlateDto['counts'] {
 
 function countsFor(slate: SavedSlate, id: string): SlateDto['counts'] {
   try {
-    return slateDto(slate, { runId: id }).counts;
+    return slateDto(slate, { runId: id, staleAfterHours: staleHours() }).counts;
   } catch {
     return mirrorCounts(slate);
   }
@@ -306,7 +307,7 @@ export async function slateFor(
   const loaded = await readEntry(paths, entry);
   if (!loaded) return { error: 'That saved file is no longer available.' };
   if (!loaded.ok) return { error: loaded.message };
-  return slateDto(loaded.slate, { runId: entry.id, timeZone });
+  return slateDto(loaded.slate, { runId: entry.id, timeZone, staleAfterHours: staleHours() });
 }
 
 export function pageRuns(entries: CatalogEntry[], cursor: string | null, limit: number) {

@@ -42,3 +42,23 @@ export function quoteAge(iso: string | null | undefined, now = Date.now()) {
   if (hours < 48) return `${hours} hr old`;
   return `${Math.round(hours / 24)} days old`;
 }
+
+/** "Prices 6h old" once a quote is older than `staleAfterHours`. Null when it is not, or the time is missing. */
+export function stalePriceLabel(iso: string | null | undefined, now = Date.now(), staleAfterHours = 3) {
+  if (!iso) return null;
+  const then = Date.parse(iso);
+  if (!Number.isFinite(then)) return null;
+  const age = (now - then) / 3_600_000;
+  if (!(age > staleAfterHours)) return null;
+  return `Prices ${Math.max(1, Math.round(age))}h old`;
+}
+
+/** The quote-age line, with the stale warning appended when the quote is past the threshold. */
+export function quoteAgeLabel(iso: string | null | undefined, now = Date.now(), staleAfterHours = 3) {
+  const age = quoteAge(iso, now);
+  if (!age) return null;
+  const stale = stalePriceLabel(iso, now, staleAfterHours);
+  if (!stale) return age;
+  const text = `${age} · ${stale}`;
+  return text.length <= 40 ? text : age;
+}

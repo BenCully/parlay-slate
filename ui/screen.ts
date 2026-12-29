@@ -1,5 +1,7 @@
 import { oddsSourceLabel } from '../odds/cache.js';
+import { staleHours } from '../odds/history.js';
 import { rowsHaveDate, type SavedBoard, type SavedSlate, sportsOf } from '../shared/saved-slate.js';
+import { stalePriceLabel } from '../shared/time.js';
 import { easternDay } from '../slate/window.js';
 import { SPORTS } from '../sports/index.js';
 import { headerText, presentScreen, renderTable, type ScreenFilter, type ScreenPage, wrapParagraph } from './table.js';
@@ -39,8 +41,16 @@ function filterActive(filter?: ScreenFilter) {
   return Boolean(filter && (filter.text || filter.takeOnly));
 }
 
+function titleLines(title: string, oddsAt: string | undefined, width: number) {
+  const lines = [...wrapParagraph(title, width)];
+  const stale = stalePriceLabel(oddsAt, Date.now(), staleHours());
+  if (stale) lines.push(...wrapParagraph(stale, width));
+  lines.push('');
+  return lines;
+}
+
 export function renderBoard(board: SavedBoard, width: number, filter?: ScreenFilter) {
-  const lines = [...wrapParagraph(board.title, width), ''];
+  const lines = titleLines(board.title, board.oddsAt, width);
   const groups = filterGroups(board.groups, filter);
   if (groups.length) {
     const dated = rowsHaveDate(groups);
@@ -79,7 +89,7 @@ function renderProps(props: SavedBoard | undefined, width: number, filter?: Scre
       width,
     );
   }
-  const lines = [...wrapParagraph(props.title, width), ''];
+  const lines = titleLines(props.title, props.oddsAt, width);
   const groups = filterGroups(props.groups, filter);
   if (groups.length) {
     const dated = rowsHaveDate(groups);

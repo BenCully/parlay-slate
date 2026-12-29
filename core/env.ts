@@ -139,6 +139,16 @@ export const ENV_REGISTRY = [
     description: 'Folder for saved odds responses (default <data root>/odds-cache).',
   },
   {
+    name: 'ODDS_HISTORY_DAYS',
+    group: 'settings',
+    description: 'Days of append-only price history to keep under odds-cache/history (default 14).',
+  },
+  {
+    name: 'STALE_HOURS',
+    group: 'settings',
+    description: 'Hours after which a saved quote is called old at view time (default 3). Not stored on the slate.',
+  },
+  {
     name: 'QUOTA_LOG',
     group: 'settings',
     description: 'Quota log switch: 0 off, 1 default file, a path is used as the file (prefer QUOTA_LOG_PATH).',

@@ -9,7 +9,7 @@ import type {
   SourceCoverage,
 } from './saved-slate.js';
 import { rowsHaveDate, sportsOf } from './saved-slate.js';
-import { easternDay, kickoffLabel, quoteAge } from './time.js';
+import { easternDay, kickoffLabel, quoteAgeLabel } from './time.js';
 import { weatherBlockForDto } from './weather.js';
 
 const GAME_DATED = ['Team', 'Date', 'Price', 'Market', 'Decision', 'Slip', 'Comment'];
@@ -207,7 +207,19 @@ function isDecision(value: unknown): value is SavedDecision {
     const raw = value[field];
     if (raw != null && typeof raw !== 'string') return false;
   }
+  if (value.firstSeen != null && !isPricePoint(value.firstSeen)) return false;
+  if (value.priceHistory != null) {
+    if (!Array.isArray(value.priceHistory) || value.priceHistory.length > 20) return false;
+    if (!value.priceHistory.every((point) => isPricePoint(point))) return false;
+  }
   return true;
+}
+
+function isPricePoint(value: unknown) {
+  if (!isRecord(value)) return false;
+  if (typeof value.at !== 'string' || !value.at || Number.isNaN(Date.parse(value.at))) return false;
+  if (typeof value.americanPrice !== 'number' || !Number.isFinite(value.americanPrice)) return false;
+  return value.point == null || (typeof value.point === 'number' && Number.isFinite(value.point));
 }
 
 /**
@@ -373,6 +385,39 @@ function priceText(price: number | null) {
   return `${price > 0 ? '+' : ''}${price}`;
 }
 
+function seenPoint(point: number | null | undefined) {
+  return typeof point === 'number' && Number.isFinite(point) ? point : null;
+}
+
+/** Copy a valid history onto the row. A bad point is dropped instead of failing the seal. */
+function priceSeenFields(decision: SavedDecision) {
+  const seen = decision.firstSeen;
+  const firstSeen =
+    seen &&
+    typeof seen.at === 'string' &&
+    seen.at.length > 0 &&
+    seen.at.length <= 40 &&
+    typeof seen.americanPrice === 'number' &&
+    Number.isFinite(seen.americanPrice)
+      ? { americanPrice: seen.americanPrice, point: seenPoint(seen.point), at: seen.at }
+      : null;
+  const priceHistory = (decision.priceHistory ?? [])
+    .filter(
+      (point) =>
+        typeof point.at === 'string' &&
+        point.at.length > 0 &&
+        point.at.length <= 40 &&
+        typeof point.americanPrice === 'number' &&
+        Number.isFinite(point.americanPrice),
+    )
+    .slice(0, 20)
+    .map((point) => ({ at: point.at, americanPrice: point.americanPrice, point: seenPoint(point.point) }));
+  return {
+    ...(firstSeen ? { firstSeen } : {}),
+    ...(priceHistory.length ? { priceHistory } : {}),
+  };
+}
+
 function structuredRow(decision: SavedDecision, timeZone: string): StructuredRowDto {
   const confidence = typeof decision.confidence === 'number' ? decision.confidence : null;
   const pickedProbabilities: { supported?: number; contradicted?: number; unsupported?: number } = {};
@@ -452,6 +497,7 @@ function structuredRow(decision: SavedDecision, timeZone: string): StructuredRow
     ...(decision.dropReason === 'gate' || decision.dropReason === 'cap' ? { dropReason: decision.dropReason } : {}),
     ...(typeof decision.quoteAt === 'string' && decision.quoteAt.length <= 40 ? { quoteAt: decision.quoteAt } : {}),
     ...(decision.quoteState === 'cached' || decision.quoteState === 'live' ? { quoteState: decision.quoteState } : {}),
+    ...priceSeenFields(decision),
     ...(quotedAlternatives != null ? { quotedAlternatives } : {}),
     ...(typeof decision.evidenceObservedAt === 'string' && decision.evidenceObservedAt.length <= 40
       ? { evidenceObservedAt: decision.evidenceObservedAt }
@@ -546,6 +592,7 @@ function boardDto(
   prefix: string,
   timeZone: string,
   now: number,
+  staleAfterHours: number,
 ): BoardDto {
   const source = board ?? { title: kind === 'props' ? 'Props' : 'Games', groups: [] };
   const tickets =
@@ -573,7 +620,7 @@ function boardDto(
     rows: boardRows(source, kind, prefix, timeZone),
     tickets,
     quoteAt: source.oddsAt ?? null,
-    quoteAge: quoteAge(source.oddsAt, now),
+    quoteAge: quoteAgeLabel(source.oddsAt, now, staleAfterHours),
     cached: typeof source.cached === 'boolean' ? source.cached : null,
     sourceHealth: coverage ? 'recorded' : 'not-recorded',
     booksAnswered: coverage ? bookLabels(coverage.answered) : null,
@@ -660,12 +707,15 @@ export type SlateViewOptions = {
   revision?: number;
   timeZone?: string;
   now?: number;
+  /** Hours after which the quote-age line adds "Prices Nh old". Default 3. */
+  staleAfterHours?: number;
 };
 
 /** Adapt a save for the browser. Legacy rows keep their stored text and do not gain numeric fields. */
 export function slateDto(saved: SavedSlate, options: SlateViewOptions): SlateDto {
   const timeZone = options.timeZone === 'local' ? Intl.DateTimeFormat().resolvedOptions().timeZone : 'America/New_York';
   const now = options.now ?? Date.now();
+  const staleAfterHours = options.staleAfterHours ?? 3;
   const sports = sportsOf(saved);
   const dtoSports = sports.map((sport) => ({
     label: sport.label,
@@ -681,8 +731,8 @@ export function slateDto(saved: SavedSlate, options: SlateViewOptions): SlateDto
     ).map((league) => ({
       label: league.label,
       short: league.short ?? null,
-      games: boardDto(league.games, 'games', `${sport.label}-${league.label}-games`, timeZone, now),
-      props: boardDto(league.props, 'props', `${sport.label}-${league.label}-props`, timeZone, now),
+      games: boardDto(league.games, 'games', `${sport.label}-${league.label}-games`, timeZone, now, staleAfterHours),
+      props: boardDto(league.props, 'props', `${sport.label}-${league.label}-props`, timeZone, now, staleAfterHours),
     })),
   }));
   const provenance = provenanceOf(sports, dtoSports, saved.schemaVersion);

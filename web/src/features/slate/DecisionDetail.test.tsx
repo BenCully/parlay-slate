@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LegacyRowDto, RowDto, TicketDto } from '../../../../shared/contracts.js';
 import { MotionProvider } from '../../motion/preferences';
-import { displayTimeZone, savedClock } from '../format';
+import { displayTimeZone, priceMovementText, savedClock } from '../format';
 import { DecisionDetail, DecisionHeadMeta } from './DecisionDetail';
 import styles from './slate.module.css';
 import { TicketPanel } from './TicketPanel';
@@ -260,6 +260,26 @@ describe('DecisionDetail head and facts', () => {
     expect(gates.textContent).not.toContain('/');
     expect(gates.textContent).toContain('60%');
     expect(gates.textContent).toContain('0.91');
+  });
+});
+
+describe('DecisionDetail price history', () => {
+  it('shows movement since first seen and leaves an older save unchanged', () => {
+    const plain = renderStructured(structured());
+    expect(plain.container.textContent).not.toContain('First seen');
+    plain.unmount();
+    const row = structured({
+      americanPrice: -165,
+      priceText: '-165',
+      firstSeen: { americanPrice: -150, point: null, at: '2026-12-01T14:02:00Z' },
+      priceHistory: [
+        { at: '2026-12-01T14:02:00Z', americanPrice: -150, point: null },
+        { at: '2026-12-01T16:45:00Z', americanPrice: -165, point: null },
+      ],
+    });
+    const view = renderStructured(row);
+    expect(priceMovementText(row, 'America/New_York')).toBe('First seen -150 at 9:02 AM → now -165');
+    expect(view.container.textContent).toContain(priceMovementText(row));
   });
 });
 

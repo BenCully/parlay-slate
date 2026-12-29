@@ -6,6 +6,12 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-28T20:30:25-06:00
+
+A successful live odds store still overwrites the request file, and it also appends compact rows to gitignored `odds-cache/history/<sport>-<easternDay>.jsonl`: saved time, event key, book, market, side, point, and price. A cache hit and an `odds=` replay do not write that log, and the body a run uses stays the last stored response. `ODDS_HISTORY_DAYS` (default 14) deletes older day files on the next live store. Saved decisions may carry optional `firstSeen` and `priceHistory` (at most 20 points, with the earliest kept). Older saves omit them and render as before. The bet detail shows movement since first seen, for example "First seen -150 at 9:02 AM → now -165". The slate's existing odds-captured line adds "Prices Nh old" when the quote is older than `STALE_HOURS` (default 3). That label is computed when the slate is shown, not stored. The terminal board title does the same. The runs list keeps the plain quote age. Golden comparison ignores `firstSeen` and `priceHistory`. Risk-50 output is unchanged apart from those optional fields. Actions, gates, tickets, evidence, and `shared/risk.ts` are unchanged. `DECISION_PROMPT_VERSION` was not bumped.
+
+`npm run check`: typecheck, 513 unit tests (30.0s), 56 API tests (16.1s), lint (6 pre-existing warnings), size budget. `npm run test:web`: 48 files, 397 tests (7.1s). `npm run build:web` and gzip budgets passed (main 162463, analytics 9768, review 12024 of 13000, compare 4622). knip passed. `npm run test:e2e`: 24 passed. The two Darwin runs snapshots differ by 943 desktop and 958 mobile pixels, the same diff already recorded on unmodified main. No paid call was made.
+
 ## 2026-12-28T18:22:15-06:00
 
 The same-day closing-line fallback compares the Eastern day and the two participant names. It no longer requires the commence-time strings to be identical, so a cached record with a different event id still matches when the start time or the ISO format differs. The event-id path and the exact event key are unchanged. Review loads at most 5000 legs, the same cap as the response schema. The spread-flip note now says the slate and review rows include `derivedFrom`. Risk-50 output is unchanged. `shared/risk.ts` and `core/risk-env.ts` were not edited.

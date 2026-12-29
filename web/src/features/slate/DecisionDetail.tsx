@@ -11,6 +11,7 @@ import {
   isSpreadFlip,
   kickoffText,
   marketLine,
+  priceMovementText,
   printedAction,
   rowTitle,
   SPREAD_FLIP_TEXT,
@@ -144,6 +145,7 @@ function StructuredDetail({ row, league, sport }: { row: StructuredRow; league: 
           ? 'Unsupported — the evidence does not back this pick'
           : 'Not recorded';
   const flip = isSpreadFlip(row);
+  const movement = priceMovementText(row);
   return (
     <div className={styles.detailFade}>
       <GateVisualizer row={row} />
@@ -190,6 +192,12 @@ function StructuredDetail({ row, league, sport }: { row: StructuredRow; league: 
               : `${(row.implied * 100).toFixed(1)}% — from the posted price, including the book's margin.`}
           </dd>
         </div>
+        {movement ? (
+          <div>
+            <dt>Since first seen</dt>
+            <dd>{movement}</dd>
+          </div>
+        ) : null}
         <div>
           <dt>Opponent</dt>
           <dd className={styles.person}>

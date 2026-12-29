@@ -1,5 +1,6 @@
 import { decisionModel, PROPS_PROMPT_VERSION } from '../decisions/judge.js';
 import { nameKey } from '../espn/evidence.js';
+import { stampDecisions } from '../odds/history.js';
 import { implied } from '../shared/parlay-math.js';
 import { type GatePolicy, LEGACY_POLICY } from '../shared/risk.js';
 import type { DecisionAction, SavedDecision, SavedTeamMark, SourceCoverage } from '../shared/saved-slate.js';
@@ -78,7 +79,12 @@ export async function finishBoard(
 ) {
   const rows = groups.map((group) => group.map((row) => paint(row, verdicts, shorts, policy)));
   const marks = await propMarks(groups, profile);
-  const decisions = groups.flat().map((row) => propDecision(row, verdicts, shorts, marks, profile, claimOf, policy));
+  const flat = groups.flat();
+  const decisions = await stampDecisions(
+    flat.map((row) => propDecision(row, verdicts, shorts, marks, profile, claimOf, policy)),
+    profile.sport,
+    flat.map((row) => (row.kind === 'missing' ? undefined : { home: row.team, away: row.opponent })),
+  );
   const extra = notes.filter(Boolean);
   return {
     title: profile.title,
