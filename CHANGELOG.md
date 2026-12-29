@@ -6,6 +6,12 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-28T22:00:50-06:00
+
+Total consensus now keeps Over and Under apart. The quote list stores one Over and one Under per book, and a book that did not post a side is left out instead of stored as 0. `marketConsensus` counts a total quote only when its side matches the row, so Over and Under at the same point are not one median. An Under row medians the other books' Unders at that point. A no-call total passes no quotes, so it does not publish a mixed median. Moneyline and spread quotes are unchanged. `fairConsensus` stays null. Risk-50 gates and tickets are unchanged. Verdicts and evidence hashes are unchanged. The only risk-50 output change is the display-only total consensus: an Under uses the posted Unders, and a no-call total omits the field instead of mixing the two sides. `shared/risk.ts` was not edited.
+
+`npm run check`: typecheck, 516 unit tests (27.7s), 56 API tests (15.9s), lint (6 pre-existing warnings), size budget. No paid call was made.
+
 ## 2026-12-28T20:08:45-06:00
 
 A saved decision can carry an optional `consensus` block: how many books quoted that selection, the median implied probability, the gap between the highest and lowest implied probability, and `fairConsensus` left null. The quotes are one side only, so this does not invent a no-vig number. It is computed for a games row, and for a props row when that row has quotes, from prices whose market and point match the row, including the row's own price when that book is not already listed. Fewer than two prices omits the field. The decision detail shows "Consensus across N books: X.X% implied (median). This book Y.Y%." When the row's implied probability is at least 3 points from the median, it adds "This book is Z.Z points off the median." An older save without the field renders as it does today. Gates, tickets, actions, evidence, groups, and slip text are unchanged. `shared/risk.ts` was not edited, and `DECISION_PROMPT_VERSION` was not bumped. Risk-50 output is unchanged apart from the optional field.

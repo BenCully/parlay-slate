@@ -19,6 +19,7 @@ type ConsensusQuote = {
   book: string;
   americanPrice: number;
   point: number | null;
+  side?: string | null;
 };
 
 function samePoint(left: number | null, right: number | null) {
@@ -27,13 +28,25 @@ function samePoint(left: number | null, right: number | null) {
 }
 
 /**
+ * A total is two selections at one point. Moneyline and spread quotes are already one team.
+ * A missing total side does not match: it is not filled in, and it is not treated as either side.
+ */
+function sameTotalSide(market: string, rowSide: string | null | undefined, altSide: string | null | undefined) {
+  if (market !== 'total') return true;
+  if (rowSide == null || rowSide === '' || altSide == null || altSide === '') return false;
+  return rowSide === altSide;
+}
+
+/**
  * Median implied probability of one side across books.
+ * A total quote counts only when its side is the row's side. Over and Under at the same point stay apart.
  * fairConsensus stays null: these quotes are not both sides of a market, so there is no no-vig number.
  * The field is omitted when fewer than two prices have an implied probability.
  */
 export function marketConsensus(row: {
   market: string;
   point: number | null;
+  side?: string | null;
   book: string | null;
   americanPrice: number | null;
   quotedAlternatives?: readonly ConsensusQuote[] | null;
@@ -41,7 +54,9 @@ export function marketConsensus(row: {
   const seen = new Set<string>();
   const probs: number[] = [];
   for (const alt of row.quotedAlternatives ?? []) {
-    if (alt.market !== row.market || !samePoint(alt.point, row.point) || seen.has(alt.book)) continue;
+    if (alt.market !== row.market || !samePoint(alt.point, row.point)) continue;
+    if (!sameTotalSide(row.market, row.side, alt.side)) continue;
+    if (seen.has(alt.book)) continue;
     const probability = implied(alt.americanPrice);
     if (probability == null) continue;
     seen.add(alt.book);
@@ -677,7 +692,8 @@ function totalDecision(
       probabilities: null,
       chosenProbability: null,
       dropReason: null,
-      quotedAlternatives: leg.alternatives.filter((alt) => alt.market === 'total'),
+      // Side is null. An Over quote and an Under quote at this point are not one selection.
+      quotedAlternatives: [],
       claim: null,
     });
   }
