@@ -18,7 +18,7 @@ import { ResultsSwitch } from '../results/ResultsSwitch';
 import { sharedSearch } from '../results/search-params';
 import { AnalyticsFilterBar } from './AnalyticsFilterBar';
 import styles from './analytics.module.css';
-import { pct, record, units, unitsLong, verdictText } from './analytics-format';
+import { clvSummaryLines, pct, record, units, unitsLong, verdictText } from './analytics-format';
 import { HitCell, LowSampleChip, ScrollRegion } from './charts';
 import { SportTable } from './SportTable';
 
@@ -296,6 +296,14 @@ export function AnalyticsPage() {
                 <LowSampleChip n={data.totals.n} />
               </p>
             ) : null}
+            <section aria-labelledby="clv-title">
+              <h2 id="clv-title">Closing line value</h2>
+              {clvSummaryLines(data.clv).map((line) => (
+                <p key={line} className={styles.help}>
+                  {line}
+                </p>
+              ))}
+            </section>
             {filteredEmpty ? (
               <StateView
                 kind="empty"

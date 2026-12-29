@@ -148,6 +148,29 @@ function asSlice(key: string, label: string, row: AggRow | undefined, minSample:
   };
 }
 
+export type ClosingLineSummary = {
+  avgPct: number | null;
+  beatRate: number | null;
+  n: number;
+};
+
+/** Average CLV and beat-close rate over legs that have a close. Same filters as the other slices. */
+export function closingLineSummary(db: ReviewDb, filter: AnalyticsFilter): ClosingLineSummary {
+  const sport = filter.sportId ? ' AND f.sport_id = :sport' : '';
+  const row = db.get<{ avg_pct: number | null; beat: number | null; n: number | null }>(
+    `SELECT AVG(f.clv_pct) AS avg_pct,
+            SUM(CASE WHEN f.beat_close = 1 THEN 1 ELSE 0 END) AS beat,
+            COUNT(f.clv_pct) AS n
+     FROM analytics_leg_facts f
+     WHERE ${legWhere(filter)}${sport} AND f.clv_pct IS NOT NULL`,
+    bind(filter, filter.sportId ? { sport: filter.sportId } : {}),
+  );
+  const n = num(row?.n);
+  const avg = maybe(row?.avg_pct);
+  if (n < 1 || avg == null) return { avgPct: null, beatRate: null, n: 0 };
+  return { avgPct: avg, beatRate: num(row?.beat) / n, n };
+}
+
 export function headline(db: ReviewDb, filter: AnalyticsFilter) {
   const sport = filter.sportId ? ' AND f.sport_id = :sport' : '';
   const row = db.get<AggRow>(

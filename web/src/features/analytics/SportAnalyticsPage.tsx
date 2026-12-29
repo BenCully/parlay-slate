@@ -22,6 +22,7 @@ import type { SportId } from '../sport-id';
 import { AnalyticsFilterBar } from './AnalyticsFilterBar';
 import styles from './analytics.module.css';
 import {
+  clvSummaryLines,
   marketLabel,
   pct,
   points,
@@ -291,6 +292,14 @@ export function SportAnalyticsPage() {
                 ? `Filters updated. Showing ${label}: record ${record(data.summary)} \u00b7 hit ratio ${pct(data.summary.hit)} \u00b7 ${verdictText(data.summary.verdict).toLowerCase()} \u00b7 ${unitsLong(data.summary.netUnits)}.`
                 : ''}
             </p>
+            <section aria-labelledby="clv-title">
+              <h2 id="clv-title">Closing line value</h2>
+              {clvSummaryLines(data.clv).map((line) => (
+                <p key={line} className={styles.help}>
+                  {line}
+                </p>
+              ))}
+            </section>
             <div className={styles.kpis}>
               <article className={styles.tile} data-pane="">
                 <p className={styles.tileLabel}>Record</p>

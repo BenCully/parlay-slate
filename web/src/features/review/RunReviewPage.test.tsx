@@ -694,6 +694,39 @@ describe('Match to ESPN event and outcome dialog', () => {
   });
 });
 
+describe('Closing line value', () => {
+  it('prints a beat, a miss, and a missing close', async () => {
+    const id = 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    reviewRun.mockResolvedValue({
+      ...richRun(id, ''),
+      parlays: [],
+      legs: [
+        leg({ clvPct: 3.2, beatClose: true, team: 'Beat FC', selection: 'Beat FC' }),
+        leg({
+          legId: 'leg_bbbbbbbbbbbbbbbbbbbbbbbb',
+          clvPct: -1.1,
+          beatClose: false,
+          team: 'Miss FC',
+          selection: 'Miss FC',
+          espnEventId: '401000002',
+        }),
+        leg({
+          legId: 'leg_cccccccccccccccccccccccc',
+          clvPct: null,
+          beatClose: null,
+          team: 'Open FC',
+          selection: 'Open FC',
+          espnEventId: '401000003',
+        }),
+      ],
+    });
+    renderAt(`/review/runs/${id}`);
+    expect(await screen.findByText('CLV +3.2% (beat the close)')).toBeTruthy();
+    expect(screen.getByText('CLV \u22121.1%')).toBeTruthy();
+    expect(screen.getByText('CLV not available')).toBeTruthy();
+  });
+});
+
 describe('Postmortem actions', () => {
   it('shows Jev and Tail-Jev as not configured and never calls them', async () => {
     const user = userEvent.setup();

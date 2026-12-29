@@ -292,6 +292,8 @@ export function legDto(leg: Record<string, unknown>) {
     derivedFrom: leg.derived_from == null ? null : text(leg.derived_from, 40),
     espnEventId:
       leg.espn_event_id == null || !/^\d{1,20}$/.test(String(leg.espn_event_id)) ? null : String(leg.espn_event_id),
+    clvPct: num(leg.clv_pct),
+    beatClose: leg.beat_close == null || num(leg.clv_pct) == null ? null : Number(leg.beat_close) === 1,
   };
 }
 

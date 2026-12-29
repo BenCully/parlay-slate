@@ -77,10 +77,29 @@ function eventsOf(body: unknown): CachedEvent[] {
   return [];
 }
 
+/** FanDuel phrase on an outright (`to win the race`, top 2, podium), not a game side. */
+function outrightPhrase(decision: ClvDecision): string | null {
+  for (const candidate of [decision.phrase, decision.side]) {
+    const text = candidate?.trim() ?? '';
+    if (!text) continue;
+    const key = f1MarketKey({
+      market: decision.market,
+      team: decision.team,
+      opponent: decision.opponent,
+      side: text,
+    });
+    if (key) return text;
+  }
+  return null;
+}
+
 /** Canonical event identity for a cached odds event vs a pick (eventKeyOf rules). */
 function sameEvent(event: CachedEvent, decision: ClvDecision, oddsKey: string): boolean {
   const eventId = typeof event.id === 'string' ? event.id : '';
   const wantedId = (decision as { eventId?: string }).eventId ?? '';
+  // Another outright in the same race has its own id. Do not use the name key
+  // for that id. A game market with no outright phrase still matches on names.
+  if (f1MarketKey(decision) != null && eventId && eventId !== wantedId) return false;
   if (eventId && wantedId && eventId === wantedId) return true;
   const home = typeof event.home_team === 'string' ? event.home_team : '';
   const away = typeof event.away_team === 'string' ? event.away_team : '';
@@ -140,6 +159,8 @@ function priceInRecord(
             if (decision.point != null && point != null && point !== decision.point) continue;
           } else if (outright) {
             if (name !== decision.team) continue;
+            const phrase = outrightPhrase(decision);
+            if (phrase && description.trim() !== phrase) continue;
           } else if (decision.market === 'moneyline') {
             if (name !== (decision.side ?? decision.team)) continue;
           } else {
@@ -205,6 +226,22 @@ export function findClosingLine(
     savedAt: null,
     family: null,
   };
+}
+
+export type StoredClv = {
+  /** Closing implied minus pick implied, in percentage points. Null when no close was found. */
+  clvPct: number | null;
+  /** 1 when that move is positive, 0 when a close exists and it is not, null when there is no close. */
+  beatClose: 0 | 1 | null;
+};
+
+/** The two review columns for one closing line. No close, or a close with no move, stores nulls. */
+export function storedClv(line: ClosingLine): StoredClv {
+  if (line.status !== 'ok' || line.move == null || !Number.isFinite(line.move)) {
+    return { clvPct: null, beatClose: null };
+  }
+  const clvPct = line.move * 100;
+  return { clvPct, beatClose: clvPct > 0 ? 1 : 0 };
 }
 
 export type ClvSummaryEntry = { slip: string; model: string; closing: ClosingLine };

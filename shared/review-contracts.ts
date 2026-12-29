@@ -227,6 +227,8 @@ const LegDto = Type.Object(
     tags: Type.Array(Short, { maxItems: 16 }),
     derivedFrom: Type.Optional(nul(Type.String({ maxLength: 40 }))),
     espnEventId: nul(Type.String({ maxLength: 20 })),
+    clvPct: nul(Type.Number()),
+    beatClose: nul(Type.Boolean()),
   },
   { additionalProperties: false },
 );

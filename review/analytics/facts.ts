@@ -30,6 +30,8 @@ type LegSource = {
   derived_from: string | null;
   favorite_min: number | null;
   verify_min: number | null;
+  clv_pct: number | null;
+  beat_close: number | null;
   result: GradeName | null;
   settled_at: string | null;
 };
@@ -73,7 +75,7 @@ export function refreshLegFacts(db: ReviewDb, legIds: string[]) {
     `SELECT l.leg_id, l.run_id, l.sport, l.league, l.market, l.market_key, l.action, l.american_price,
             l.implied_prob, l.fair_prob, l.fair_method, l.model_prob, l.confidence, l.provider_model, l.prompt_version, l.kickoff,
             r.model, r.risk_level, r.policy_version,
-            l.derived_from,
+            l.derived_from, l.clv_pct, l.beat_close,
             COALESCE(l.favorite_min, CASE
               WHEN r.gates_json IS NOT NULL AND json_valid(r.gates_json)
                 THEN json_extract(r.gates_json, '$.favoriteMin') ELSE NULL END) AS favorite_min,
@@ -241,18 +243,20 @@ function insertLeg(db: ReviewDb, row: LegSource) {
     derived_from: row.derived_from,
     favorite_min: row.favorite_min,
     verify_min: row.verify_min,
+    clv_pct: row.clv_pct,
+    beat_close: row.beat_close,
   };
   db.run(
     `INSERT INTO analytics_leg_facts (
       leg_id, run_id, sport_id, sport, league, market, market_key, action, result, y, profit_units,
       decimal_price, american_price, implied_prob, market_prob, market_prob_kind, model_prob, confidence,
       confidence_tier, odds_bucket, model, provider_model, prompt_version, kickoff, kickoff_day, settled_at,
-      risk_level, policy_version, derived_from, favorite_min, verify_min
+      risk_level, policy_version, derived_from, favorite_min, verify_min, clv_pct, beat_close
     ) VALUES (
       :leg_id, :run_id, :sport_id, :sport, :league, :market, :market_key, :action, :result, :y, :profit_units,
       :decimal_price, :american_price, :implied_prob, :market_prob, :market_prob_kind, :model_prob, :confidence,
       :confidence_tier, :odds_bucket, :model, :provider_model, :prompt_version, :kickoff, :kickoff_day, :settled_at,
-      :risk_level, :policy_version, :derived_from, :favorite_min, :verify_min
+      :risk_level, :policy_version, :derived_from, :favorite_min, :verify_min, :clv_pct, :beat_close
     )`,
     params,
   );
