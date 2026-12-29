@@ -14,6 +14,86 @@ import type { Check } from './verify.js';
 
 type DropReason = 'gate' | 'cap';
 
+type ConsensusQuote = {
+  market: string;
+  book: string;
+  americanPrice: number;
+  point: number | null;
+  side?: string | null;
+};
+
+function samePoint(left: number | null, right: number | null) {
+  if (left == null || right == null) return left == null && right == null;
+  return left === right;
+}
+
+/**
+ * A total is two selections at one point. Moneyline and spread quotes are already one team.
+ * A missing total side does not match: it is not filled in, and it is not treated as either side.
+ */
+function sameTotalSide(market: string, rowSide: string | null | undefined, altSide: string | null | undefined) {
+  if (market !== 'total') return true;
+  if (rowSide == null || rowSide === '' || altSide == null || altSide === '') return false;
+  return rowSide === altSide;
+}
+
+/**
+ * Median implied probability of one side across books.
+ * A total quote counts only when its side is the row's side. Over and Under at the same point stay apart.
+ * fairConsensus stays null: these quotes are not both sides of a market, so there is no no-vig number.
+ * The field is omitted when fewer than two prices have an implied probability.
+ */
+export function marketConsensus(row: {
+  market: string;
+  point: number | null;
+  side?: string | null;
+  book: string | null;
+  americanPrice: number | null;
+  quotedAlternatives?: readonly ConsensusQuote[] | null;
+}): NonNullable<SavedDecision['consensus']> | undefined {
+  const seen = new Set<string>();
+  const probs: number[] = [];
+  for (const alt of row.quotedAlternatives ?? []) {
+    if (alt.market !== row.market || !samePoint(alt.point, row.point)) continue;
+    if (!sameTotalSide(row.market, row.side, alt.side)) continue;
+    if (seen.has(alt.book)) continue;
+    const probability = implied(alt.americanPrice);
+    if (probability == null) continue;
+    seen.add(alt.book);
+    probs.push(probability);
+  }
+  const ownBook = row.book;
+  if (row.americanPrice != null && (ownBook == null || !seen.has(ownBook))) {
+    const probability = implied(row.americanPrice);
+    if (probability != null) probs.push(probability);
+  }
+  if (probs.length < 2) return undefined;
+  const sorted = [...probs].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  const later = sorted[mid];
+  const earlier = sorted[mid - 1];
+  const first = sorted[0];
+  const last = sorted[sorted.length - 1];
+  if (later == null || first == null || last == null) return undefined;
+  if (sorted.length % 2 === 0 && earlier == null) return undefined;
+  const medianImplied = sorted.length % 2 === 1 ? later : ((earlier ?? later) + later) / 2;
+  return {
+    books: probs.length,
+    medianImplied,
+    fairConsensus: null,
+    spreadImplied: last - first,
+  };
+}
+
+export function attachConsensus<T extends Parameters<typeof marketConsensus>[0]>(row: T): T {
+  const consensus = marketConsensus(row);
+  return consensus ? { ...row, consensus } : row;
+}
+
+function recorded(input: Parameters<typeof decisionRecord>[0]) {
+  return attachConsensus(decisionRecord(input));
+}
+
 export type Judgment =
   | { kind: 'dropped'; relevance: number | null; reason: DropReason }
   | { kind: 'missed'; stage: 'rerank' | 'verify' }
@@ -352,7 +432,7 @@ export function gameDecisions(
   // A failed injury report rides on the affected pick, not only stderr (R02).
   const injuryWarning =
     [brief.pick.injury, brief.opponent.injury].find((injury) => injury.includes('injury report unavailable')) ?? null;
-  const moneyline = decisionRecord({
+  const moneyline = recorded({
     id: leg.id,
     eventId: leg.eventId,
     market: 'moneyline',
@@ -405,7 +485,7 @@ export function gameDecisions(
   });
   if (outright) return { decisions: [stampMarks(moneyline, brief)], derived: [] };
   const spread = !leg.spread
-    ? decisionRecord({
+    ? recorded({
         id: `${leg.id}:spread`,
         eventId: leg.eventId,
         market: 'spread',
@@ -440,7 +520,7 @@ export function gameDecisions(
         quotedAlternatives: [],
         claim: null,
       })
-    : decisionRecord({
+    : recorded({
         id: `${leg.id}:spread`,
         eventId: leg.eventId,
         market: 'spread',
@@ -477,7 +557,7 @@ export function gameDecisions(
       });
   const spreadFlip =
     leg.spread && spreadCheck?.verdict === 'contradicted'
-      ? decisionRecord({
+      ? recorded({
           id: `${leg.id}:spread-flip`,
           eventId: leg.eventId,
           market: 'spread',
@@ -564,7 +644,7 @@ function totalDecision(
     quotedAlternatives: [] as SavedQuoteAlt[],
   };
   if (!leg.total) {
-    return decisionRecord({
+    return recorded({
       ...base,
       side: null,
       point: null,
@@ -590,7 +670,7 @@ function totalDecision(
     });
   }
   if (!overCheck || !underCheck) {
-    return decisionRecord({
+    return recorded({
       ...base,
       side: null,
       point: leg.total.point,
@@ -612,7 +692,8 @@ function totalDecision(
       probabilities: null,
       chosenProbability: null,
       dropReason: null,
-      quotedAlternatives: leg.alternatives.filter((alt) => alt.market === 'total'),
+      // Side is null. An Over quote and an Under quote at this point are not one selection.
+      quotedAlternatives: [],
       claim: null,
     });
   }
@@ -625,7 +706,7 @@ function totalDecision(
       ? ({ ...check.probabilities } as Record<string, number>)
       : null;
   const pace = paceTotal?.[side] ?? null;
-  return decisionRecord({
+  return recorded({
     ...base,
     side,
     point: leg.total.point,

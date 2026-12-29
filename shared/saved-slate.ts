@@ -131,6 +131,17 @@ export type SavedDecision = {
   quoteState?: 'cached' | 'live' | null;
   /** Other books' quotes for the same selection, in book order. */
   quotedAlternatives?: SavedQuoteAlt[];
+  /**
+   * Median implied probability across books quoting this selection.
+   * Absent when fewer than two quotes match. Display only, not a gate.
+   * fairConsensus stays null: the quotes are one side, not a no-vig price.
+   */
+  consensus?: {
+    books: number;
+    medianImplied: number;
+    fairConsensus: number | null;
+    spreadImplied: number;
+  } | null;
   /** When the evidence text was read. Separate from the kickoff and the cutoff. */
   evidenceObservedAt?: string | null;
   /** Observations at or after this instant are excluded from the evidence. Null when there is no cutoff. */

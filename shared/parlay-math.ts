@@ -70,6 +70,13 @@ export function formatPercent(probability: number) {
   return `${(probability * 100).toFixed(1)}%`;
 }
 
+/** Percentage points from the median, one decimal, or null when the gap is under 3 points. */
+export function pointsOffMedian(rowImplied: number, medianImplied: number) {
+  const gap = Math.abs(rowImplied - medianImplied);
+  if (gap < 0.03) return null;
+  return (gap * 100).toFixed(1);
+}
+
 export function formatMoney(amount: number) {
   return `$${amount.toFixed(2)}`;
 }

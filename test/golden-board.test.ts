@@ -24,7 +24,9 @@ const ADDITIVE_FIELDS = new Set(['gates', 'inputHash', 'promptVersion', 'executi
  * fields are pinned by the provenance assertions in test/board.test.ts.
  */
 const POST_GOLDEN_MAIN_FIELDS = new Set(['chosenProbability', 'quotedAlternatives']);
-const COMPARE_FIELDS = new Set([...ADDITIVE_FIELDS, ...POST_GOLDEN_MAIN_FIELDS]);
+/** Display-only. Stripped before compare so groups, slips, actions, and ticket text stay the check. */
+const DISPLAY_ONLY_FIELDS = new Set(['consensus']);
+const COMPARE_FIELDS = new Set([...ADDITIVE_FIELDS, ...POST_GOLDEN_MAIN_FIELDS, ...DISPLAY_ONLY_FIELDS]);
 
 type VerifyRule = {
   contains: string;

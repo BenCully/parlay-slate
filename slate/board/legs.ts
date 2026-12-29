@@ -229,8 +229,13 @@ export async function getLegs(
             quote.name === outcome.name && typeof quote.point === 'number' ? outcome.name : null,
           )
         : [];
+      // One Over and one Under per book. altsOf stops at the first match, so each side is its own call.
+      // A book that did not post a side is skipped. The missing side is not stored as 0.
       const totalAlts = total
-        ? altsOf('total', (quote) => (quote.name === 'Over' || quote.name === 'Under' ? quote.name : null))
+        ? [
+            ...altsOf('total', (quote) => (quote.name === 'Over' ? quote.name : null)),
+            ...altsOf('total', (quote) => (quote.name === 'Under' ? quote.name : null)),
+          ]
         : [];
       return [
         {
