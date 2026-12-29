@@ -348,6 +348,54 @@ test('CLV: newest same-book record before kickoff moves implied; other book neve
   assert.equal(byName.status, 'ok');
 });
 
+test('CLV same-day fallback matches when the commence time string differs', () => {
+  const shifted = oddsRecord('2026-12-20T17:45:00Z', -160);
+  const event = shifted.body[0] as { id: string; commence_time: string };
+  event.id = 'some-other-book-id';
+  event.commence_time = '2026-12-20T18:05:00Z';
+  const closing = findClosingLine(clvPick, [shifted], { source: 'books', oddsKey: 'americanfootball_nfl' });
+  assert.equal(closing.status, 'ok');
+  assert.equal(closing.americanPrice, -160);
+});
+
+test('CLV same-day fallback matches a commence time with milliseconds', () => {
+  const millis = oddsRecord('2026-12-20T17:45:00Z', -155);
+  const event = millis.body[0] as { id: string; commence_time: string };
+  event.id = 'some-other-book-id';
+  event.commence_time = '2026-12-20T18:00:00.000Z';
+  const closing = findClosingLine(clvPick, [millis], { source: 'books', oddsKey: 'americanfootball_nfl' });
+  assert.equal(closing.status, 'ok');
+  assert.equal(closing.americanPrice, -155);
+});
+
+test('CLV doubleheader still prefers event id and an exact commence time', () => {
+  const early = oddsRecord('2026-12-20T17:30:00Z', -150);
+  const late = oddsRecord('2026-12-20T22:00:00Z', -180);
+  (early.body[0] as { id: string }).id = 'early-id';
+  (early.body[0] as { commence_time: string }).commence_time = '2026-12-20T18:00:00Z';
+  (late.body[0] as { id: string }).id = 'late-id';
+  (late.body[0] as { commence_time: string }).commence_time = '2026-12-20T23:00:00Z';
+  const options = { source: 'books', oddsKey: 'americanfootball_nfl' };
+
+  const byId = findClosingLine(
+    { ...clvPick, eventId: 'late-id', kickoff: '2026-12-20T23:00:00Z' },
+    [early, late],
+    options,
+  );
+  assert.equal(byId.status, 'ok');
+  assert.equal(byId.americanPrice, -180);
+
+  // The 23:00 snapshot is after this kickoff, so it is not a closing candidate.
+  // The 18:00 record matches on the exact event key.
+  const byExactKey = findClosingLine(
+    { ...clvPick, eventId: 'no-such-id', kickoff: '2026-12-20T18:00:00Z' },
+    [early, late],
+    options,
+  );
+  assert.equal(byExactKey.status, 'ok');
+  assert.equal(byExactKey.americanPrice, -150);
+});
+
 test('CLV through a temp ODDS_CACHE_DIR catalog (readCatalog export)', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'r25-clv-'));
   const previous = process.env.ODDS_CACHE_DIR;

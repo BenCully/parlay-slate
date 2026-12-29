@@ -87,7 +87,8 @@ export function loadLegs(db: ReviewDb, runId: string) {
      FROM predicted_legs l
      LEFT JOIN leg_outcomes o ON o.leg_id = l.leg_id
      WHERE l.run_id = ? AND l.removed_at IS NULL
-     ORDER BY l.kickoff, l.leg_id`,
+     ORDER BY l.kickoff, l.leg_id
+     LIMIT 5000`,
     [runId],
   );
 }

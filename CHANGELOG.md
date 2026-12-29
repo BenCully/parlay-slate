@@ -6,6 +6,12 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-28T18:22:15-06:00
+
+The same-day closing-line fallback compares the Eastern day and the two participant names. It no longer requires the commence-time strings to be identical, so a cached record with a different event id still matches when the start time or the ISO format differs. The event-id path and the exact event key are unchanged. Review loads at most 5000 legs, the same cap as the response schema. The spread-flip note now says the slate and review rows include `derivedFrom`. Risk-50 output is unchanged. `shared/risk.ts` and `core/risk-env.ts` were not edited.
+
+`npm run check`: typecheck, 508 unit tests (32.8s), 56 API tests (16.5s), lint (6 pre-existing warnings), size budget. `npm run test:web`: 48 files, 396 tests (6.6s). `npm run build:web` and gzip budgets passed (main 161873, analytics 9770, review 12024 of 13000, compare 4615). knip passed. Golden board, risk parity, CLV export, and review DB: 19 passed, including review user_version 6. Telemetry API tests: 2 passed. `npm run test:e2e`: 24 passed. The two Darwin runs snapshots differ by 943 desktop and 958 mobile pixels, the same diff already recorded on unmodified main. No paid call was made.
+
 ## 2026-12-28T18:01:00-06:00
 
 Signed-out browsers can read `GET /api/v1/telemetry` when Cognito sign-in is on. The route is on the auth open list, so a crash on `/login` and the other signed-out pages can still be reported. Other `/api/` routes still require a session. With the telemetry env vars unset, the response stays `enabled: false`. Risk-50 output is unchanged.

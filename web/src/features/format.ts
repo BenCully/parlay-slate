@@ -49,9 +49,8 @@ export const SPREAD_FLIP_TEXT =
   'Flipped pick — the model rejected the spread, so this is the other side at the opposite number.';
 
 /**
- * Whether a row is a derived spread flip. The web DTO does not carry
- * `derivedFrom` today, so this reads it defensively: it only fires if a save
- * ever sends the recorded value through.
+ * Whether a row is a derived spread flip. The slate and review rows now
+ * include `derivedFrom` for derived spread flips.
  */
 export function isSpreadFlip(row: RowDto): boolean {
   if (row.legacy) return false;
