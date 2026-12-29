@@ -10,7 +10,16 @@ import { SportIcon } from '../components/SportIcon';
 import { StateView } from '../components/StateView';
 import { TabBar } from '../components/TabBar';
 import shell from '../styles/ui.module.css';
-import { displayTimeZone, marketKeyOf, matchesAction, matchesQuery, propMarketName, savedClock } from './format';
+import { trackUsage, usageSport } from '../telemetry/usage';
+import {
+  actionClass,
+  displayTimeZone,
+  marketKeyOf,
+  matchesAction,
+  matchesQuery,
+  propMarketName,
+  savedClock,
+} from './format';
 import { loadLeague } from './slate/crests';
 import { DecisionDetail, DecisionHeadMeta, DecisionTitle } from './slate/DecisionDetail';
 import { DecisionList } from './slate/DecisionList';
@@ -30,6 +39,13 @@ const CRITICAL_STATUS = new Set(['partial', 'failed', 'cancelled', 'interrupted'
 // Stable empty rows so memoized derivations keyed on boardRows do not bust
 // on every render of a board-less view.
 const EMPTY_ROWS: RowDto[] = [];
+
+function legacyUsageDecision(text: string): 'take' | 'lean' | 'pass' | 'no_call' {
+  const kind = actionClass(text);
+  if (kind === 'take' || kind === 'lean') return kind;
+  if (kind === 'call') return 'no_call';
+  return 'pass';
+}
 
 export function SlateView({
   slate,
@@ -213,10 +229,21 @@ export function SlateView({
     setSelectedId(null);
     trigger?.focus();
   }, []);
-  const openRow = useCallback((row: RowDto, trigger: HTMLButtonElement) => {
-    triggerRef.current = trigger;
-    setSelectedId(row.id);
-  }, []);
+  const openRow = useCallback(
+    (row: RowDto, trigger: HTMLButtonElement) => {
+      triggerRef.current = trigger;
+      setSelectedId(row.id);
+      const decision = row.legacy
+        ? legacyUsageDecision(row.decisionText)
+        : row.action === 'take' || row.action === 'lean'
+          ? row.action
+          : row.action === 'no-call' || row.action === 'no-line'
+            ? 'no_call'
+            : 'pass';
+      trackUsage('bet_detail_opened', { decision, sport: usageSport(sport) });
+    },
+    [sport],
+  );
 
   // `/` moves focus to search from anywhere that is not a field. j, k, the arrows, Home, and End
   // walk the board rows; Enter on a focused row opens it through the button's own click.

@@ -15,6 +15,7 @@ import { playwrightState } from '../intelligence/browser-resolver.js';
 import type { ReviewDb } from '../review/db.js';
 import type { AuthMeDto } from '../shared/auth-contracts.js';
 import { type ApiError, CapabilitiesSchema, HealthSchema } from '../shared/contracts.js';
+import { TelemetryConfigSchema } from '../shared/telemetry-contracts.js';
 import { registerAnalyticsRoutes } from './analytics-routes.js';
 import {
   type AuthSession,
@@ -47,6 +48,15 @@ import { registerReviewRoutes } from './review-routes.js';
 import { modelChoices, registerRunsRoutes, sportCatalog } from './routes/runs.js';
 import { registerSavedRoutes } from './routes/saved.js';
 import { seal } from './seal.js';
+import { captureServerError } from './telemetry.js';
+import {
+  browserTelemetryConfig,
+  contentSecurityPolicy,
+  injectTelemetryMeta,
+  publishTelemetryFlag,
+  telemetryConfigured,
+  telemetryOrigins,
+} from './telemetry-config.js';
 import { registerUserUsageRoutes } from './user-usage-routes.js';
 import { createSqliteUserStore } from './users/sqlite-store.js';
 import type { UserStore } from './users/store.js';
@@ -272,6 +282,7 @@ function publicHostIsLoopback(host: string) {
 }
 
 export async function createApp(options: AppOptions = {}) {
+  publishTelemetryFlag();
   // Validate the risk default and ceiling once at startup, before any request.
   const startupRiskDefault = defaultRisk();
   const startupRiskMax = riskCeiling();
@@ -403,10 +414,7 @@ export async function createApp(options: AppOptions = {}) {
     reply.header('X-Content-Type-Options', 'nosniff');
     // blob: is the chosen profile photo while the account page decodes it.
     // data: is the authenticator QR. https://a.espncdn.com is team crests.
-    reply.header(
-      'Content-Security-Policy',
-      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://a.espncdn.com data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
-    );
+    reply.header('Content-Security-Policy', contentSecurityPolicy(telemetryOrigins()));
     reply.header('Referrer-Policy', 'no-referrer');
     reply.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
     if (secureCookie) reply.header('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
@@ -436,6 +444,14 @@ export async function createApp(options: AppOptions = {}) {
     if (err.name === 'ContractError') console.error(err.message);
     const validation = Boolean(err.validation);
     const status = validation ? 400 : err.statusCode && err.statusCode >= 400 ? err.statusCode : 500;
+    if (status >= 500) {
+      const reported = error instanceof Error ? error : new Error('request failed');
+      captureServerError(reported, {
+        requestId: request.id,
+        route: request.routeOptions?.url,
+        method: request.method,
+      });
+    }
     let code = 'INTERNAL';
     let message = 'The server could not complete that request.';
     if (validation) {
@@ -570,6 +586,10 @@ export async function createApp(options: AppOptions = {}) {
     ),
   );
 
+  // Public so a crash on /login can still be reported. The body is only the
+  // browser DSN, the Umami origin, and the website id.
+  app.get('/api/v1/telemetry', async () => seal(TelemetryConfigSchema, browserTelemetryConfig(), 'telemetry'));
+
   app.get('/api/v1/bootstrap', async (request, reply) => {
     const session = sessionFor(request, reply);
     if (!session) return reply.code(401).send(apiError('UNAUTHORIZED', 'Sign in to use Parlay Slate.', request.id));
@@ -703,7 +723,8 @@ export async function createApp(options: AppOptions = {}) {
       // Known client routes stay 200. Anything else is a real 404 that still boots the app.
       // New pages in web/src/app/App.tsx have to be added to isClientRoute.
       const status = isClientRoute(path) ? 200 : 404;
-      return reply.code(status).type('text/html').header('Cache-Control', 'no-cache').send(html);
+      const body = telemetryConfigured() ? injectTelemetryMeta(html.toString('utf8')) : html;
+      return reply.code(status).type('text/html').header('Cache-Control', 'no-cache').send(body);
     });
   }
 

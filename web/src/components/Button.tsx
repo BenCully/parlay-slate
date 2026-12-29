@@ -28,12 +28,14 @@ export function ButtonLink({
   className,
   glass,
   children,
+  onClick,
 }: {
   to: string;
   variant?: Variant;
   className?: string;
   glass?: boolean;
   children: ReactNode;
+  onClick?: () => void;
 }) {
   const glassy = glass ?? variant === 'ghost';
   return (
@@ -41,6 +43,7 @@ export function ButtonLink({
       to={to}
       data-glass={glassy ? '' : undefined}
       className={`${styles.button} ${styles[variant]} ${className ?? ''}`}
+      onClick={onClick}
     >
       {children}
     </NavLink>

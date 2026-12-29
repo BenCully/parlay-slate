@@ -1,6 +1,7 @@
 import type { SavedWeather, SavedWeatherGame } from '../../../../shared/saved-slate.js';
 import { weatherHeaderText, weatherSummary } from '../../../../shared/weather.js';
 import { Badge, type BadgeTone } from '../../components/Badge';
+import { trackUsage } from '../../telemetry/usage';
 import styles from './slate.module.css';
 
 const TONE: Record<string, BadgeTone> = {
@@ -137,7 +138,12 @@ export function WeatherPanel({ weather }: { weather: SavedWeather }) {
   return (
     <div className={styles.wxCreditBlock}>
       {providers.has('open-meteo') ? <OpenMeteoCredit /> : null}
-      <details className={styles.wxPanel}>
+      <details
+        className={styles.wxPanel}
+        onToggle={(event) => {
+          if (event.currentTarget.open) trackUsage('weather_panel_opened', { place: 'detail' });
+        }}
+      >
         <summary>Weather for this run</summary>
         <ul className={styles.wxList}>
           {weather.games.map((game) => (

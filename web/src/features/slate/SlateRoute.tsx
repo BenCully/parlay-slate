@@ -7,6 +7,7 @@ import { Button, ButtonLink } from '../../components/Button';
 import { Skeleton } from '../../components/Skeleton';
 import { StateView } from '../../components/StateView';
 import shell from '../../styles/ui.module.css';
+import { trackUsage } from '../../telemetry/usage';
 import { readTimeSetting } from '../format';
 import { RunProgressPanel } from '../runs/RunProgress';
 import { type LeagueRunState, type RunProgressSnapshot, useRunEvents } from '../runs/use-run-events';
@@ -475,6 +476,9 @@ export function SlateRoute({
           update((current) => setParam(current, 'league', value));
         }}
         onView={(value) => {
+          if (value === 'games' || value === 'props' || value === 'tickets') {
+            trackUsage('slate_tab_viewed', { tab: value });
+          }
           rememberView(selected.label, selected.league, value);
           update((current) => setParam(current, 'view', value));
         }}

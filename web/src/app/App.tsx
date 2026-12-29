@@ -1,4 +1,4 @@
-import { lazy, Suspense, ViewTransition } from 'react';
+import { lazy, Suspense, useEffect, ViewTransition } from 'react';
 import { Outlet, Route, Routes, useParams } from 'react-router-dom';
 import { AccountPage } from '../features/auth/AccountPage';
 import { ConfirmEmailPage } from '../features/auth/ConfirmEmailPage';
@@ -42,6 +42,7 @@ import { StateView } from '../components/StateView';
 import { DisplayPrefsProvider } from '../features/settings/display-prefs';
 import { MotionProvider } from '../motion/preferences';
 import shell from '../styles/ui.module.css';
+import { trackUsage } from '../telemetry/usage';
 import { AppShell, SPORT_TITLE, useBootstrap } from './AppShell';
 
 function RouteWait({ title, label, resultsSwitch = false }: { title: string; label: string; resultsSwitch?: boolean }) {
@@ -62,6 +63,9 @@ function SportAnalyticsWait() {
 
 function HomePage() {
   const boot = useBootstrap();
+  useEffect(() => {
+    if (boot.data?.latestRunId) trackUsage('saved_run_opened', { source: 'home' });
+  }, [boot.data?.latestRunId]);
   if (boot.isPending) {
     return (
       <section>

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { detectBook } from '../../../shared/share-link.js';
+import { trackUsage } from '../telemetry/usage';
 import { Button } from './Button';
 import styles from './copy.module.css';
 
@@ -29,6 +31,7 @@ export function CopyButton({
     try {
       if (!navigator.clipboard?.writeText) throw new Error('Clipboard is not available.');
       await navigator.clipboard.writeText(text);
+      if (detectBook(text)) trackUsage('share_link_copied', {});
       setState('copied');
       if (timer.current != null) window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => setState('idle'), 1800);
