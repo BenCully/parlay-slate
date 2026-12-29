@@ -60,6 +60,8 @@ export function ticketRecord(input: {
   sharedEvent: boolean;
   extraAssumptions?: string[];
   fairProduct?: number | null;
+  fairDecimal?: number | null;
+  payoutVsFairPct?: number | null;
 }): SavedTicket {
   const books = new Set(input.legs.map((leg) => leg.book).filter((book): book is string => Boolean(book)));
   const assumptions = [
@@ -77,6 +79,8 @@ export function ticketRecord(input: {
     marketProduct: input.marketProduct,
     decimalProduct: input.decimalProduct,
     ...(input.fairProduct != null ? { fairProduct: input.fairProduct } : {}),
+    ...(input.fairDecimal != null ? { fairDecimal: input.fairDecimal } : {}),
+    ...(input.payoutVsFairPct != null ? { payoutVsFairPct: input.payoutVsFairPct } : {}),
     assumptions,
     comment: input.comment,
   };

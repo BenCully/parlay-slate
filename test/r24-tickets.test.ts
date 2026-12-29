@@ -98,6 +98,80 @@ test('R24 mixed-book ticket names both books, discloses no single-book combinati
   assert.equal(row[1], `${expected.toFixed(2)}x product`);
 });
 
+test('ticket price check stores fair decimal for two and three legs, and omits it without a fair product', () => {
+  const priced = (overrides: Partial<LegWithQuote>) => leg({ opponentPrice: -110, price: -150, ...overrides });
+  const two = ticketsFor([
+    priced({}),
+    priced({
+      id: 'g2:Beta',
+      eventId: 'g2',
+      eventKey: 'g2',
+      team: 'Beta',
+      opponent: 'Alpha',
+      price: -120,
+      opponentPrice: 100,
+    }),
+  ]);
+  const twoTicket = two.savedTickets[0]!;
+  assert.equal(twoTicket.legs.length, 2);
+  assert.equal(typeof twoTicket.fairProduct, 'number');
+  assert.ok((twoTicket.fairProduct ?? 0) > 0);
+  assert.equal(twoTicket.fairDecimal, 1 / twoTicket.fairProduct!);
+  assert.equal(twoTicket.payoutVsFairPct, twoTicket.decimalProduct / twoTicket.fairDecimal! - 1);
+  assert.ok((twoTicket.payoutVsFairPct ?? 0) < 0);
+  assert.equal(two.ticketGroups[0]![0]![1], `${twoTicket.decimalProduct.toFixed(2)}x product`);
+  assert.equal(two.ticketGroups[0]![0]!.join(' ').includes('Pays'), false);
+
+  const three = ticketsFor([
+    priced({}),
+    priced({
+      id: 'g2:Beta',
+      eventId: 'g2',
+      eventKey: 'g2',
+      team: 'Beta',
+      opponent: 'Alpha',
+      price: -120,
+      opponentPrice: 100,
+    }),
+    priced({
+      id: 'g3:Gamma',
+      eventId: 'g3',
+      eventKey: 'g3',
+      team: 'Gamma',
+      opponent: 'Delta',
+      price: -130,
+      opponentPrice: 110,
+    }),
+  ]);
+  const threeTicket = three.savedTickets.find((ticket) => ticket.legs.length === 3);
+  assert.ok(threeTicket);
+  assert.equal(threeTicket.fairDecimal, 1 / threeTicket.fairProduct!);
+  assert.equal(threeTicket.payoutVsFairPct, threeTicket.decimalProduct / threeTicket.fairDecimal! - 1);
+  const marketOrder = three.savedTickets.map((ticket) => ticket.marketProduct);
+  const ranked = [...marketOrder].sort((left, right) => right - left);
+  assert.deepEqual(marketOrder, ranked);
+  assert.equal(three.savedTickets[0]!.legs.length, 2);
+  assert.equal(three.ticketGroups[0]![0]![1], `${three.savedTickets[0]!.decimalProduct.toFixed(2)}x product`);
+
+  const missing = ticketsFor([
+    leg({ price: -150 }),
+    priced({
+      id: 'g2:Beta',
+      eventId: 'g2',
+      eventKey: 'g2',
+      team: 'Beta',
+      opponent: 'Alpha',
+      price: -120,
+      opponentPrice: 100,
+    }),
+  ]);
+  const bare = missing.savedTickets[0]!;
+  assert.equal('fairProduct' in bare, false);
+  assert.equal('fairDecimal' in bare, false);
+  assert.equal('payoutVsFairPct' in bare, false);
+  assert.equal(missing.ticketGroups[0]![0]![1], `${bare.decimalProduct.toFixed(2)}x product`);
+});
+
 test('R24 same-book ticket says all legs at that book and invents no quote time', () => {
   const { ticketGroups, savedTickets } = ticketsFor([
     leg({}),

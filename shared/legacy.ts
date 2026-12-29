@@ -108,11 +108,9 @@ function isTicketList(value: unknown): value is SavedTicket[] {
   if (!Array.isArray(value)) return false;
   return value.every((ticket) => {
     if (!isRecord(ticket) || !Array.isArray(ticket.legs)) return false;
-    if (
-      ticket.fairProduct != null &&
-      (typeof ticket.fairProduct !== 'number' || !Number.isFinite(ticket.fairProduct))
-    ) {
-      return false;
+    for (const field of ['fairProduct', 'fairDecimal', 'payoutVsFairPct'] as const) {
+      const raw = ticket[field];
+      if (raw != null && (typeof raw !== 'number' || !Number.isFinite(raw))) return false;
     }
     return ticket.legs.every(
       (leg) =>
@@ -539,6 +537,12 @@ function structuredTicket(ticket: SavedTicket): TicketDto {
     decimalProduct: ticket.decimalProduct,
     ...(typeof ticket.fairProduct === 'number' && Number.isFinite(ticket.fairProduct)
       ? { fairProduct: ticket.fairProduct }
+      : {}),
+    ...(typeof ticket.fairDecimal === 'number' && Number.isFinite(ticket.fairDecimal)
+      ? { fairDecimal: ticket.fairDecimal }
+      : {}),
+    ...(typeof ticket.payoutVsFairPct === 'number' && Number.isFinite(ticket.payoutVsFairPct)
+      ? { payoutVsFairPct: ticket.payoutVsFairPct }
       : {}),
     assumptions: ticket.assumptions,
     comment: ticket.comment,

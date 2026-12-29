@@ -158,6 +158,7 @@ export function TicketPanel({
           <p>{combinedChanceLine(selected.marketProduct) ?? 'Market product was not recorded.'}</p>
           {fairCombinedLine(selected.fairProduct) ? <p>{fairCombinedLine(selected.fairProduct)}</p> : null}
           <p>{stakeLine(selected.decimalProduct) ?? 'Decimal product was not recorded.'}</p>
+          {priceCheckLine(selected) ? <p>{priceCheckLine(selected)}</p> : null}
           {selected.assumptions.map((line) => (
             <p key={line}>{line}</p>
           ))}
@@ -188,9 +189,28 @@ function stakeLine(decimalProduct: number | null): string | null {
     : `At these prices you'd get about ${decimalProduct.toFixed(2)}× your stake if every leg wins. Your book's parlay price may differ.`;
 }
 
+/** Posted decimal product against the no-vig fair price. Same sentence on the card and in the copy. */
+function priceCheckLine(ticket: TicketDto): string | null {
+  const { decimalProduct, fairDecimal, payoutVsFairPct } = ticket;
+  if (
+    decimalProduct == null ||
+    !Number.isFinite(decimalProduct) ||
+    fairDecimal == null ||
+    !Number.isFinite(fairDecimal) ||
+    payoutVsFairPct == null ||
+    !Number.isFinite(payoutVsFairPct)
+  ) {
+    return null;
+  }
+  const pct = (payoutVsFairPct * 100).toFixed(1);
+  const signed = pct.startsWith('-') ? `−${pct.slice(1)}` : `+${pct}`;
+  return `Pays ${decimalProduct.toFixed(2)}x; fair ${fairDecimal.toFixed(2)}x (${signed}%). Assumes independent games.`;
+}
+
 /**
  * Share text for one ticket (SLATE-06): summary, one line per leg, the
  * combined chance from the posted prices, the stake line at those prices,
+ * the payout versus the fair price when both numbers are finite,
  * assumptions, then the comment.
  * Legacy tickets recorded no legs, so their copy stays summary +
  * assumptions + comment — no legs are invented. The DTO leg carries priceText only
@@ -216,6 +236,8 @@ function ticketCopyText(ticket: TicketDto): string {
   if (fair) lines.push(fair);
   const stake = stakeLine(ticket.decimalProduct);
   if (stake) lines.push(stake);
+  const priceCheck = priceCheckLine(ticket);
+  if (priceCheck) lines.push(priceCheck);
   lines.push(...ticket.assumptions);
   if (ticket.comment) lines.push(ticket.comment);
   return lines.join('\n');

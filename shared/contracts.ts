@@ -3,10 +3,8 @@ import { AuthMeSchema } from './auth-contracts.js';
 import { WeatherBlockSchema, WeatherSummarySchema } from './weather.js';
 
 const nul = <T extends TSchema>(schema: T) => Type.Union([schema, Type.Null()]);
-
 const SOURCE_IDS = ['books', 'fanduel', 'draftkings', 'betmgm', 'caesars', 'the-odds-api'] as const;
 const MODEL_IDS = ['jev', 'tail-jev', 'autojev'] as const;
-
 const RunStatusSchema = Type.Union([
   Type.Literal('starting'),
   Type.Literal('running'),
@@ -251,6 +249,8 @@ const TicketSchema = Type.Object(
     marketProduct: nul(Type.Number()),
     decimalProduct: nul(Type.Number()),
     fairProduct: Type.Optional(nul(Type.Number())),
+    fairDecimal: Type.Optional(nul(Type.Number())),
+    payoutVsFairPct: Type.Optional(nul(Type.Number())),
     assumptions: Type.Array(Type.String({ maxLength: 400 }), { maxItems: 8 }),
     comment: nul(Type.String({ maxLength: 800 })),
   },
