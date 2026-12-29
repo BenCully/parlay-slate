@@ -106,8 +106,8 @@ function statFrom(node: unknown, keys: string[]): number | null {
     for (const item of list) {
       const row = asRecord(item);
       if (!row) continue;
-      const name = foldStat(`${text(row.name)} ${text(row.abbreviation)}`);
-      if (keys.some((key) => name === foldStat(key))) {
+      const labels = [foldStat(text(row.name)), foldStat(text(row.abbreviation))].filter(Boolean);
+      if (labels.some((label) => keys.some((key) => label === foldStat(key)))) {
         const value = num(row.value) ?? num(row.displayValue);
         if (value != null) return value;
       }
@@ -146,7 +146,7 @@ function athleteName(row: Record<string, unknown>) {
 }
 
 function goalieLabel(team: Record<string, unknown>) {
-  return text(team.location) || text(team.shortDisplayName) || text(team.displayName) || text(team.name);
+  return text(team.shortDisplayName) || text(team.displayName) || text(team.location) || text(team.name);
 }
 
 function article(value: string) {
@@ -158,7 +158,8 @@ function pitcherLabel(team: Record<string, unknown>) {
   if (nick) return article(nick);
   const name = text(team.name);
   const location = text(team.location);
-  if (name && name !== location && !name.includes(' ')) return article(name);
+  // `name` is the ESPN nickname or the StatsAPI club. Do not keep only its last word.
+  if (name && name !== location) return article(name);
   const display = text(team.displayName) || name;
   const last = display.split(/\s+/).at(-1) ?? '';
   return last ? article(last) : '';
@@ -300,20 +301,35 @@ function parseStatsApi(body: unknown): ParsedEvent[] {
   return parsed;
 }
 
-function matchEvent(events: ParsedEvent[], game: StarterGameRef): ParsedEvent | undefined {
+type EventMatch = {
+  event: ParsedEvent;
+  /** True only when the clubs matched with home and away reversed. */
+  swapped: boolean;
+};
+
+function matchEvent(events: ParsedEvent[], game: StarterGameRef): EventMatch | undefined {
   const kickoff = Date.parse(game.commence);
-  let best: { event: ParsedEvent; delta: number } | undefined;
+  let best: { event: ParsedEvent; delta: number; swapped: boolean } | undefined;
   for (const event of events) {
     if (!Number.isFinite(kickoff) || !Number.isFinite(event.when)) continue;
     const delta = Math.abs(event.when - kickoff);
     if (delta > KICKOFF_TOLERANCE_MS) continue;
-    const homeHit = namesHit(game.home, event.homeNames);
-    const awayHit = namesHit(game.away, event.awayNames);
+    const direct = namesHit(game.home, event.homeNames) && namesHit(game.away, event.awayNames);
     const swapped = namesHit(game.home, event.awayNames) && namesHit(game.away, event.homeNames);
-    if (!((homeHit && awayHit) || swapped)) continue;
-    if (!best || delta < best.delta) best = { event, delta };
+    if (!direct && !swapped) continue;
+    if (!best || delta < best.delta) best = { event, delta, swapped: swapped && !direct };
   }
-  return best?.event;
+  return best ? { event: best.event, swapped: best.swapped } : undefined;
+}
+
+function alignToOdds(event: ParsedEvent): ParsedEvent {
+  return {
+    ...event,
+    starters: event.starters.map((starter) => ({
+      ...starter,
+      side: starter.side === 'home' ? 'away' : 'home',
+    })),
+  };
 }
 
 function labelsOf(event: ParsedEvent | undefined) {
@@ -325,10 +341,12 @@ function labelsOf(event: ParsedEvent | undefined) {
 
 function usedGame(
   game: StarterGameRef,
-  event: ParsedEvent | undefined,
+  match: EventMatch | undefined,
   input: CollectStartersInput,
   kind: Kind,
 ): SavedStartersGame {
+  // Keep the game. A feed that lists the clubs backwards still belongs on this odds matchup.
+  const event = match ? (match.swapped ? alignToOdds(match.event) : match.event) : undefined;
   const starters = (event?.starters ?? []).map(stored);
   const sentence = input.evidence ? starterSentence(starters, labelsOf(event), kind) : null;
   return { eventId: game.eventId, league: input.league, status: 'used', starters, sentence };

@@ -6,6 +6,12 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-28T22:00:10-06:00
+
+Starter club labels no longer collapse to a shared last word or a shared city. An ESPN nickname is kept whole, so Boston is `the Red Sox`, Chicago is `the White Sox`, and Toronto is `the Blue Jays`. A StatsAPI `name` that is already the full club stays the full club (`the Boston Red Sox`, `the Toronto Blue Jays`). NHL goalie labels prefer `shortDisplayName`, then `displayName`, before the city, so Rangers and Islanders are not both New York. A row with a display name and no short name uses that display name. When the only club hit is home and away reversed, each starter is stored on the odds side and the game stays on the board. Live ESPN pitcher rows that post ERA, wins, and losses on `displayValue` (`name` and `abbreviation` separate, `value` null) are stored. An empty goalie `statistics` array still leaves save percentage missing. A missed lookup is still unavailable and does not fail the slate. Risk-50 gates and tickets are unchanged. With starters off or omitted, risk-50 evidence is unchanged. `shared/risk.ts` was not edited.
+
+`npm run check`: typecheck, 517 unit tests (27.3s), 56 API tests (16.4s), lint (6 pre-existing warnings), size budget. No paid call was made.
+
 ## 2026-12-28T20:38:30-06:00
 
 NHL matchups show starting goalies and MLB matchups show probable pitchers. The reads are free, cached, and on unless `PARLAY_STARTERS=0`. ESPN supplies NHL goalies (`probableStartingGoalie`, confirmed or expected). MLB uses ESPN probables when that payload has them, otherwise one cached MLB StatsAPI schedule read for the run (`hydrate=probablePitcher`), not one call per game. Season stats are kept only when that payload already carries them. A missed lookup is saved as unavailable and does not fail the run. The rows live on the slate (`starters`), not only on a decision. The matchup header and the bet detail show the names, the status, and whatever stats were stored.

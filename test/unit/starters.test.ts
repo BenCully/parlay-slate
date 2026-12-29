@@ -17,7 +17,7 @@ import { easternDay, easternRange, oddsStamp } from '../../slate/window.js';
 import type { BoardSource } from '../../sports/types.js';
 
 const NHL_SENTENCE =
-  'Probable starters: Filip Gustavsson (confirmed, .912 save percentage) for Minnesota, Carter Hart (confirmed, .901) for Vegas.';
+  'Probable starters: Filip Gustavsson (confirmed, .912 save percentage) for Minnesota Wild, Carter Hart (confirmed, .901) for Vegas Golden Knights.';
 const MLB_SENTENCE =
   'Probable pitchers: Jonah Tong (3.80 ERA) for the Mets, Cristopher Sánchez (3.10 ERA) for the Phillies.';
 const SCOREBOARD = 'https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard';
@@ -95,6 +95,8 @@ test('NHL scoreboard reads confirmed and expected goalies', async () => {
     assert.equal(games[0]?.starters?.find((starter) => starter.side === 'home')?.savePct, 0.901);
     assert.equal(games[1]?.starters?.find((starter) => starter.side === 'away')?.status, 'expected');
     assert.equal(games[1]?.starters?.find((starter) => starter.side === 'home')?.status, 'confirmed');
+    assert.equal(games[1]?.starters?.find((starter) => starter.name === 'Jeremy Swayman')?.savePct, null);
+    assert.equal(games[1]?.starters?.find((starter) => starter.name === 'Ukko-Pekka Luukkonen')?.savePct, null);
     assert.equal(calls.length, 1);
     resetEvidenceCaches();
     const again = await collectStarters({
@@ -163,10 +165,318 @@ test('MLB prefers ESPN probables and otherwise reads the schedule once', async (
       evidence: true,
     });
     assert.equal(games?.[0]?.sentence, MLB_SENTENCE);
+    assert.equal(games?.[0]?.starters?.[0]?.era, 3.8);
+    assert.equal(games?.[0]?.starters?.[0]?.wins, 4);
+    assert.equal(games?.[0]?.starters?.[0]?.losses, 2);
+    assert.equal(games?.[0]?.starters?.[1]?.era, 3.1);
+    assert.equal(games?.[0]?.starters?.[1]?.wins, 5);
+    assert.equal(games?.[0]?.starters?.[1]?.losses, 3);
+    assert.equal(
+      starterDetailText(games?.[0] as SavedStartersGame),
+      'Pitchers: Jonah Tong (probable, 3.80 ERA, 4 wins, 2 losses) vs Cristopher Sánchez (probable, 3.10 ERA, 5 wins, 3 losses).',
+    );
     assert.equal(
       calls.some((url) => url.includes('statsapi.mlb.com')),
       false,
     );
+  });
+});
+
+test('Red Sox, White Sox, and Blue Jays keep distinct names', async () => {
+  const sox = {
+    eventId: 'bos-cws',
+    away: 'Boston Red Sox',
+    home: 'Chicago White Sox',
+    commence: '2026-04-15T23:10:00Z',
+  };
+  const jays = {
+    eventId: 'tor-det',
+    away: 'Toronto Blue Jays',
+    home: 'Detroit Tigers',
+    commence: '2026-04-15T23:40:00Z',
+  };
+  const espnSentence =
+    'Probable pitchers: Garrett Crochet (3.20 ERA) for the Red Sox, Davis Martin (4.50 ERA) for the White Sox.';
+  const jaysSentence =
+    'Probable pitchers: Kevin Gausman (3.40 ERA) for the Blue Jays, Tarik Skubal (2.90 ERA) for the Tigers.';
+  const fullSentence =
+    'Probable pitchers: Garrett Crochet (3.20 ERA) for the Boston Red Sox, Davis Martin (4.50 ERA) for the Chicago White Sox.';
+  const fullJays =
+    'Probable pitchers: Kevin Gausman (3.40 ERA) for the Toronto Blue Jays, Tarik Skubal (2.90 ERA) for the Detroit Tigers.';
+  function espnClub(homeAway: 'away' | 'home', location: string, name: string, pitcher: string, era: number) {
+    return {
+      homeAway,
+      team: { location, name, displayName: `${location} ${name}` },
+      probables: [
+        {
+          name: 'probableStartingPitcher',
+          athlete: { displayName: pitcher },
+          status: { type: 'probable' },
+          statistics: [{ name: 'era', value: era }],
+        },
+      ],
+    };
+  }
+  await withCache(async () => {
+    globalThis.fetch = async () =>
+      json({
+        events: [
+          {
+            date: sox.commence,
+            competitions: [
+              {
+                competitors: [
+                  espnClub('away', 'Boston', 'Red Sox', 'Garrett Crochet', 3.2),
+                  espnClub('home', 'Chicago', 'White Sox', 'Davis Martin', 4.5),
+                ],
+              },
+            ],
+          },
+          {
+            date: jays.commence,
+            competitions: [
+              {
+                competitors: [
+                  espnClub('away', 'Toronto', 'Blue Jays', 'Kevin Gausman', 3.4),
+                  espnClub('home', 'Detroit', 'Tigers', 'Tarik Skubal', 2.9),
+                ],
+              },
+            ],
+          },
+        ],
+      });
+    const games = await collectStarters({
+      oddsKey: 'baseball_mlb',
+      league: 'MLB',
+      scoreboard: MLB_SCOREBOARD,
+      day: '2026-04-15',
+      games: [sox, jays],
+      evidence: true,
+    });
+    assert.equal(games?.[0]?.sentence, espnSentence);
+    assert.equal(games?.[1]?.sentence, jaysSentence);
+    assert.equal(/\bthe Sox\b/.test(`${games?.[0]?.sentence} ${games?.[1]?.sentence}`), false);
+    assert.equal(/\bthe Jays\b/.test(`${games?.[0]?.sentence} ${games?.[1]?.sentence}`), false);
+  });
+  await withCache(async () => {
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.includes('statsapi.mlb.com')) {
+        return json({
+          dates: [
+            {
+              date: '2026-04-15',
+              games: [
+                {
+                  gameDate: sox.commence,
+                  teams: {
+                    away: {
+                      team: { name: 'Boston Red Sox' },
+                      probablePitcher: { fullName: 'Garrett Crochet', stats: [{ stats: { era: '3.20' } }] },
+                    },
+                    home: {
+                      team: { name: 'Chicago White Sox' },
+                      probablePitcher: { fullName: 'Davis Martin', stats: [{ stats: { era: '4.50' } }] },
+                    },
+                  },
+                },
+                {
+                  gameDate: jays.commence,
+                  teams: {
+                    away: {
+                      team: { name: 'Toronto Blue Jays' },
+                      probablePitcher: { fullName: 'Kevin Gausman', stats: [{ stats: { era: '3.40' } }] },
+                    },
+                    home: {
+                      team: { name: 'Detroit Tigers' },
+                      probablePitcher: { fullName: 'Tarik Skubal', stats: [{ stats: { era: '2.90' } }] },
+                    },
+                  },
+                },
+              ],
+            },
+          ],
+        });
+      }
+      return json({ events: [] });
+    };
+    const games = await collectStarters({
+      oddsKey: 'baseball_mlb',
+      league: 'MLB',
+      scoreboard: MLB_SCOREBOARD,
+      day: '2026-04-15',
+      games: [sox, jays],
+      evidence: true,
+    });
+    assert.equal(games?.[0]?.sentence, fullSentence);
+    assert.equal(games?.[1]?.sentence, fullJays);
+    assert.equal(/\bthe Sox\b/.test(`${games?.[0]?.sentence}`), false);
+    assert.equal(/\bthe Jays\b/.test(`${games?.[1]?.sentence}`), false);
+  });
+});
+
+test('a Rangers and Islanders sentence names both clubs', async () => {
+  const rangers: StarterGameRef = {
+    eventId: 'nyr-nyi',
+    away: 'New York Rangers',
+    home: 'New York Islanders',
+    commence: '2026-12-28T00:00:00Z',
+  };
+  const byDisplay: StarterGameRef = {
+    eventId: 'nyr-nyi-display',
+    away: 'New York Rangers',
+    home: 'New York Islanders',
+    commence: '2026-12-28T05:00:00Z',
+  };
+  function goalie(homeAway: 'away' | 'home', short: string | undefined, display: string, player: string) {
+    return {
+      homeAway,
+      team: {
+        location: 'New York',
+        name: short ?? display.split(' ').at(-1),
+        ...(short ? { shortDisplayName: short } : {}),
+        displayName: display,
+      },
+      probables: [
+        {
+          name: 'probableStartingGoalie',
+          athlete: { displayName: player },
+          status: { type: 'confirmed' },
+          statistics: [],
+        },
+      ],
+    };
+  }
+  await withCache(async () => {
+    globalThis.fetch = async () =>
+      json({
+        events: [
+          {
+            date: rangers.commence,
+            competitions: [
+              {
+                competitors: [
+                  goalie('away', 'Rangers', 'New York Rangers', 'Igor Shesterkin'),
+                  goalie('home', 'Islanders', 'New York Islanders', 'Ilya Sorokin'),
+                ],
+              },
+            ],
+          },
+          {
+            date: byDisplay.commence,
+            competitions: [
+              {
+                competitors: [
+                  goalie('away', undefined, 'New York Rangers', 'Jonathan Quick'),
+                  goalie('home', undefined, 'New York Islanders', 'Semyon Varlamov'),
+                ],
+              },
+            ],
+          },
+        ],
+      });
+    const games = await collectStarters({
+      oddsKey: 'icehockey_nhl',
+      league: 'NHL',
+      scoreboard: SCOREBOARD,
+      day: '2026-12-28',
+      games: [rangers, byDisplay],
+      evidence: true,
+    });
+    assert.equal(
+      games?.[0]?.sentence,
+      'Probable starters: Igor Shesterkin (confirmed) for Rangers, Ilya Sorokin (confirmed) for Islanders.',
+    );
+    assert.equal(games?.[0]?.sentence?.includes('New York'), false);
+    assert.equal(
+      games?.[0]?.starters?.every((starter) => starter.savePct == null),
+      true,
+    );
+    assert.equal(
+      games?.[1]?.sentence,
+      'Probable starters: Jonathan Quick (confirmed) for New York Rangers, Semyon Varlamov (confirmed) for New York Islanders.',
+    );
+    assert.equal(
+      games?.[1]?.starters?.every((starter) => starter.savePct == null),
+      true,
+    );
+  });
+});
+
+test('swapped home and away stores each starter on the odds side', async () => {
+  const reversedWild: StarterGameRef = {
+    eventId: 'vgk-min',
+    away: 'Vegas Golden Knights',
+    home: 'Minnesota Wild',
+    commence: '2026-12-28T00:30:00Z',
+  };
+  const reversedMets: StarterGameRef = {
+    eventId: 'phi-nym',
+    away: 'Philadelphia Phillies',
+    home: 'New York Mets',
+    commence: '2026-04-15T23:10:00Z',
+  };
+  const nhl = await fixture('nhl-scoreboard-goalies.json');
+  const schedule = await fixture('mlb-schedule-probable-pitchers.json');
+  const posted = await fixture('mlb-espn-scoreboard-pitchers.json');
+  await withCache(async () => {
+    globalThis.fetch = async () => json(nhl);
+    const games = await collectStarters({
+      oddsKey: 'icehockey_nhl',
+      league: 'NHL',
+      scoreboard: SCOREBOARD,
+      day: '2026-12-28',
+      games: [reversedWild, bruins],
+      evidence: true,
+    });
+    assert.equal(games?.[0]?.status, 'used');
+    assert.equal(games?.[0]?.starters?.find((starter) => starter.side === 'away')?.name, 'Carter Hart');
+    assert.equal(games?.[0]?.starters?.find((starter) => starter.side === 'home')?.name, 'Filip Gustavsson');
+    assert.equal(starterHeaderText(games![0]!), 'G: Hart (confirmed) vs Gustavsson (confirmed)');
+    assert.equal(
+      games?.[0]?.sentence,
+      'Probable starters: Carter Hart (confirmed, .901 save percentage) for Vegas Golden Knights, Filip Gustavsson (confirmed, .912) for Minnesota Wild.',
+    );
+    assert.equal(games?.[1]?.starters?.find((starter) => starter.side === 'away')?.name, 'Jeremy Swayman');
+    assert.equal(games?.[1]?.starters?.find((starter) => starter.side === 'home')?.name, 'Ukko-Pekka Luukkonen');
+  });
+  await withCache(async () => {
+    globalThis.fetch = async (input) => {
+      if (String(input).includes('statsapi.mlb.com')) return json(schedule);
+      return json({ events: [] });
+    };
+    const games = await collectStarters({
+      oddsKey: 'baseball_mlb',
+      league: 'MLB',
+      scoreboard: MLB_SCOREBOARD,
+      day: '2026-04-15',
+      games: [reversedMets, cubs],
+      evidence: true,
+    });
+    assert.equal(games?.[0]?.status, 'used');
+    assert.equal(games?.[0]?.starters?.find((starter) => starter.side === 'away')?.name, 'Cristopher Sánchez');
+    assert.equal(games?.[0]?.starters?.find((starter) => starter.side === 'home')?.name, 'Jonah Tong');
+    assert.equal(
+      games?.[0]?.sentence,
+      'Probable pitchers: Cristopher Sánchez (3.10 ERA) for the Phillies, Jonah Tong (3.80 ERA) for the Mets.',
+    );
+    assert.equal(games?.[1]?.starters?.[0]?.name, 'Shota Imanaga');
+    assert.equal(games?.[1]?.starters?.[0]?.side, 'away');
+  });
+  await withCache(async () => {
+    globalThis.fetch = async () => json(posted);
+    const games = await collectStarters({
+      oddsKey: 'baseball_mlb',
+      league: 'MLB',
+      scoreboard: MLB_SCOREBOARD,
+      day: '2026-04-15',
+      games: [reversedMets],
+      evidence: true,
+    });
+    assert.equal(games?.[0]?.starters?.find((starter) => starter.side === 'away')?.name, 'Cristopher Sánchez');
+    assert.equal(games?.[0]?.starters?.find((starter) => starter.side === 'home')?.name, 'Jonah Tong');
+    assert.equal(games?.[0]?.starters?.find((starter) => starter.side === 'home')?.wins, 4);
+    assert.equal(games?.[0]?.starters?.find((starter) => starter.side === 'away')?.wins, 5);
   });
 });
 
