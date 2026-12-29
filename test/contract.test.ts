@@ -690,6 +690,8 @@ test('providerConfidence passes through and stays absent when null, and ticket l
                   marketProduct: 0.35,
                   decimalProduct: 2.86,
                   fairProduct: 0.22,
+                  fairDecimal: 4.545454545454546,
+                  payoutVsFairPct: -0.3708,
                   assumptions: ['The market product multiplies vig-included prices.'],
                   comment: 'each cleared 0.80',
                 },
@@ -725,4 +727,6 @@ test('providerConfidence passes through and stays absent when null, and ticket l
   assert.equal('quoteAt' in (ticket.legs[1] ?? {}), false);
   assert.equal(ticket.summary, 'Max Verstappen to win the race -150 + Alpha -140');
   assert.equal(ticket.fairProduct, 0.22);
+  assert.equal(ticket.fairDecimal, 4.545454545454546);
+  assert.equal(ticket.payoutVsFairPct, -0.3708);
 });

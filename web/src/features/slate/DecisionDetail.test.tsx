@@ -577,10 +577,74 @@ describe('TicketPanel legs', () => {
       </MotionProvider>,
     );
     expect(screen.getByText('Fair combined chance 28.4% (no-vig). Assumes independent games.')).toBeTruthy();
+    expect(screen.queryByText(/Pays /)).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Copy ticket' }));
     expect(String(writeText.mock.calls[0]?.[0])).toContain(
       'Fair combined chance 28.4% (no-vig). Assumes independent games.',
     );
+  });
+
+  it('shows and copies the payout against the fair price', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    const under = 'Pays 3.10x; fair 3.32x (−6.6%). Assumes independent games.';
+    const over = 'Pays 3.50x; fair 3.20x (+9.4%). Assumes independent games.';
+    const legs = [
+      { team: 'Arsenal', priceText: '-150', book: 'FanDuel', kickoff: null, eventId: 'e1' },
+      { team: 'Chelsea', priceText: '+120', book: 'DraftKings', kickoff: null, eventId: 'e2' },
+    ];
+    render(
+      <MotionProvider>
+        <TicketPanel
+          tickets={[ticket(legs, { decimalProduct: 3.1, fairDecimal: 3.32, payoutVsFairPct: 3.1 / 3.32 - 1 })]}
+          league="Premier League"
+          sport="Soccer"
+        />
+      </MotionProvider>,
+    );
+    expect(screen.getByText(under)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Copy ticket' }));
+    const copied = String(writeText.mock.calls[0]?.[0]);
+    const stake = copied.indexOf("At these prices you'd get about 3.10× your stake");
+    expect(stake).toBeGreaterThan(-1);
+    expect(copied.indexOf(under)).toBeGreaterThan(stake);
+    cleanup();
+    writeText.mockClear();
+    render(
+      <MotionProvider>
+        <TicketPanel
+          tickets={[ticket(legs, { decimalProduct: 3.5, fairDecimal: 3.2, payoutVsFairPct: 3.5 / 3.2 - 1 })]}
+          league="Premier League"
+          sport="Soccer"
+        />
+      </MotionProvider>,
+    );
+    expect(screen.getByText(over)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Copy ticket' }));
+    expect(String(writeText.mock.calls[0]?.[0])).toContain(over);
+  });
+
+  it('does not show the payout line on an older ticket', () => {
+    const legs = [
+      { team: 'Arsenal', priceText: '-150', book: 'FanDuel', kickoff: null, eventId: 'e1' },
+      { team: 'Chelsea', priceText: '+120', book: 'DraftKings', kickoff: null, eventId: 'e2' },
+    ];
+    render(
+      <MotionProvider>
+        <TicketPanel tickets={[ticket(legs)]} league="Premier League" sport="Soccer" />
+      </MotionProvider>,
+    );
+    expect(screen.queryByText(/Pays /)).toBeNull();
+    expect(screen.getByText(/At these prices you'd get about 2.78×/)).toBeTruthy();
+    cleanup();
+    render(
+      <MotionProvider>
+        <TicketPanel tickets={[ticket(legs, { fairProduct: 0.284 })]} league="Premier League" sport="Soccer" />
+      </MotionProvider>,
+    );
+    expect(screen.getByText('Fair combined chance 28.4% (no-vig). Assumes independent games.')).toBeTruthy();
+    expect(screen.queryByText(/Pays /)).toBeNull();
   });
 
   it('keeps legacy copy to summary, assumptions, and comment, with no invented legs', async () => {

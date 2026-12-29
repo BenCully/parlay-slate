@@ -198,6 +198,16 @@ export type SavedTicket = {
    * and on older saves. It does not change which tickets are built or their order.
    */
   fairProduct?: number | null;
+  /**
+   * Decimal price of that fair product (1 / fairProduct). Absent when fairProduct
+   * is missing or not a positive finite number, and on older saves.
+   */
+  fairDecimal?: number | null;
+  /**
+   * decimalProduct / fairDecimal - 1. Negative means the posted product pays less
+   * than the no-vig price. Display only; it does not rank tickets.
+   */
+  payoutVsFairPct?: number | null;
   assumptions: string[];
   comment: string;
 };

@@ -24,6 +24,18 @@ function quoteAtOf(leg: Leg): string | null {
   return typeof raw === 'string' && raw ? raw : null;
 }
 
+/** Fair decimal and the posted product versus that price. Both, or neither. */
+function fairPriceCheck(
+  fair: number | null,
+  decimalProduct: number,
+): { fairDecimal?: number; payoutVsFairPct?: number } {
+  if (fair == null || !Number.isFinite(fair) || !(fair > 0) || !Number.isFinite(decimalProduct)) return {};
+  const fairDecimal = 1 / fair;
+  const payoutVsFairPct = decimalProduct / fairDecimal - 1;
+  if (!Number.isFinite(fairDecimal) || !Number.isFinite(payoutVsFairPct)) return {};
+  return { fairDecimal, payoutVsFairPct };
+}
+
 function legText(leg: Leg, nick: Nick) {
   const quotedAt = quoteAtOf(leg);
   const quoted = quotedAt ? kickoffCell(quotedAt) : '';
@@ -104,8 +116,13 @@ export function buildTickets(args: {
       ticketText[index]?.text ?? '',
     ],
   ]);
-  const savedTickets: SavedTicket[] = tickets.map(({ parlay, hitProb, payout }, index) =>
-    ticketRecord({
+  const savedTickets: SavedTicket[] = tickets.map(({ parlay, hitProb, payout }, index) => {
+    const fair = fairProduct(
+      parlay.map((leg) =>
+        leg.phrase ? null : fairFields(leg.price, [leg.price, leg.opponentPrice, leg.drawPrice]).fairProb,
+      ),
+    );
+    return ticketRecord({
       id: `ticket-${index + 1}`,
       marketProduct: hitProb,
       decimalProduct: payout,
@@ -114,11 +131,8 @@ export function buildTickets(args: {
         parlay.length,
       comment: ticketText[index]?.text ?? '',
       extraAssumptions: ticketText[index]?.cost ? [PACE_TICKET_ASSUMPTION] : [],
-      fairProduct: fairProduct(
-        parlay.map((leg) =>
-          leg.phrase ? null : fairFields(leg.price, [leg.price, leg.opponentPrice, leg.drawPrice]).fairProb,
-        ),
-      ),
+      fairProduct: fair,
+      ...fairPriceCheck(fair, payout),
       legs: parlay.map((leg) => {
         const teamMark = savedMark(briefs.find((item) => item.leg.id === leg.id)?.brief.pick.mark);
         const quotedAt = quoteAtOf(leg);
@@ -134,7 +148,7 @@ export function buildTickets(args: {
           ...(teamMark ? { teamMark } : {}),
         };
       }),
-    }),
-  );
+    });
+  });
   return { ticketGroups, savedTickets };
 }
