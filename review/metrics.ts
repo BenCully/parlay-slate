@@ -201,7 +201,7 @@ const DIMENSIONS: Record<string, string> = {
       WHEN 4 THEN 'Thu' WHEN 5 THEN 'Fri' ELSE 'Sat' END`,
   quote_state: "COALESCE(l.quote_state, '')",
   clv_sign: `CASE WHEN l.clv_pct IS NULL THEN 'unavailable' WHEN l.clv_pct > 0 THEN 'positive' WHEN l.clv_pct < 0 THEN 'negative' ELSE 'flat' END`,
-  weather: `CASE WHEN r.weather_on = 1 THEN 'on' WHEN r.weather_on = 0 THEN 'off' ELSE 'not recorded' END`,
+  weather: `CASE WHEN r.weather_on = 1 THEN 'on' ELSE 'off' END`,
   context: `CASE WHEN l.context_on = 1 THEN 'on' WHEN l.context_on = 0 THEN 'off' ELSE 'not recorded' END`,
   back_to_back: `CASE WHEN l.back_to_back = 1 THEN 'yes' WHEN l.back_to_back = 0 THEN 'no' ELSE 'not recorded' END`,
 };

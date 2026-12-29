@@ -6,6 +6,12 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-28T22:09:28-06:00
+
+A slate with no `weather` key imports as off (`weather_on` 0), the same as a weather block whose `enabled` is not strictly true. Only `enabled === true` imports as on. The weather breakdown labels that flag `off`, including a null left from an earlier import, instead of `not recorded`. `context_on` no longer looks at slate-root `schedule` or `injuries`. It is on only when `propContext` or `starters` is an object with `enabled === true`. A decision `schedule.backToBack` still sets `back_to_back` and does not set `context_on`. An injury array does not set `context_on`. Risk-50 gates and tickets are unchanged. Risk-50 slate output is unchanged. `shared/risk.ts` was not edited.
+
+`npm run check`: typecheck, 516 unit tests (27.9s), 56 API tests (15.6s), lint (6 pre-existing warnings), size budget. No paid call was made.
+
 ## 2026-12-28T22:00:41-06:00
 
 Closing-line value now stores a spread when the cached outcome is that team at the same point. Saved spread rows keep `side` as `favorite` or `underdog`; the close match uses the team and the point instead, and a different point stays null. A Formula 1 close must be the same cached event id and the same outright phrase (`to win the race`, `to finish top 2`, `to finish on the podium`). A podium leg no longer takes the race-win price of the same driver, including when both prices share an event. A game market with no outright phrase still matches on the name key. A null close stays null. Risk-50 gates and tickets are unchanged. Risk-50 slate output is unchanged. `shared/risk.ts` was not edited.

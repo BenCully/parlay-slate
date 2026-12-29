@@ -448,6 +448,7 @@ test('import records weather, context, and back-to-back without failing when the
   const on = `run_${'a'.repeat(32)}`;
   const off = `run_${'b'.repeat(32)}`;
   const absent = `run_${'c'.repeat(32)}`;
+  const spot = `run_${'d'.repeat(32)}`;
   const decision = (id: string, schedule?: unknown) => ({
     id,
     eventId: id,
@@ -511,9 +512,7 @@ test('import records weather, context, and back-to-back without failing when the
         counts: { used: 0, notApplicable: 0, unavailable: 0 },
         games: [],
       },
-      propContext: { enabled: false },
-      schedule: { enabled: true },
-      injuries: { enabled: false },
+      propContext: { enabled: true },
     },
     [decision('on-yes', { backToBack: true }), decision('on-missing', {}), decision('on-text', 'nope')],
   );
@@ -521,6 +520,9 @@ test('import records weather, context, and back-to-back without failing when the
     decision('off-no', { backToBack: false }),
   ]);
   await write(absent, {}, [decision('absent')]);
+  await write(spot, { schedule: { enabled: true }, injuries: [{ player: 'Backup', status: 'Out' }] }, [
+    decision('spot-b2b', { backToBack: true }),
+  ]);
   const previous = process.env.PARLAY_REVIEW_DB;
   delete process.env.PARLAY_REVIEW_DB;
   const paths = resolveDataPaths(root);
@@ -528,7 +530,7 @@ test('import records weather, context, and back-to-back without failing when the
   assert.ok(db);
   try {
     const report = await importAll(paths, db);
-    assert.equal(report.imported, 3);
+    assert.equal(report.imported, 4);
     const flags = (run: string, decisionId: string) =>
       db.get<{
         weather_on: number | null;
@@ -564,12 +566,18 @@ test('import records weather, context, and back-to-back without failing when the
     assert.equal(disabled?.fact_weather, 0);
     assert.equal(disabled?.fact_back, 0);
     const none = flags(absent, 'absent');
-    assert.equal(none?.weather_on, null);
+    assert.equal(none?.weather_on, 0);
     assert.equal(none?.context_on, null);
     assert.equal(none?.back_to_back, null);
-    assert.equal(none?.fact_weather, null);
+    assert.equal(none?.fact_weather, 0);
     assert.equal(none?.fact_context, null);
     assert.equal(none?.fact_back, null);
+    const onlySpot = flags(spot, 'spot-b2b');
+    assert.equal(onlySpot?.weather_on, 0);
+    assert.equal(onlySpot?.context_on, null);
+    assert.equal(onlySpot?.back_to_back, 1);
+    assert.equal(onlySpot?.fact_context, null);
+    assert.equal(onlySpot?.fact_back, 1);
   } finally {
     closeReviewDb(paths.reviewDb);
     if (previous === undefined) delete process.env.PARLAY_REVIEW_DB;

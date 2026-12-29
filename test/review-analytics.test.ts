@@ -767,7 +767,10 @@ test('book, CLV sign, weather, context, and back-to-back breakdowns return rows'
         .sort();
     assert.deepEqual(keys('book'), ['', 'Caesars', 'DraftKings', 'FanDuel']);
     assert.deepEqual(keys('clv_sign'), ['flat', 'negative', 'positive', 'unavailable']);
-    assert.deepEqual(keys('weather'), ['not recorded', 'off', 'on']);
+    assert.deepEqual(keys('weather'), ['off', 'on']);
+    const weather = breakdownBy(opened.handle, filter, 'weather');
+    assert.equal(weather.find((row) => row.key === 'on')?.n, 9);
+    assert.equal(weather.find((row) => row.key === 'off')?.n, 2);
     assert.deepEqual(keys('context'), ['not recorded', 'off', 'on']);
     assert.deepEqual(keys('back_to_back'), ['no', 'not recorded', 'yes']);
     assert.deepEqual(keys('market'), ['moneyline']);

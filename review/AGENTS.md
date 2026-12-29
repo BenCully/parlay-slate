@@ -25,9 +25,14 @@ Saved JSON is the source of truth; the DB is an index over it.
   analytics fact copy). Grade writes them from `grading/clv.ts`. Null
   means no closing record. Analytics averages only legs that have a CLV.
 - Migration 8 adds nullable `weather_on` on runs and facts, and nullable
-  `context_on` and `back_to_back` on legs and facts. Null means the save
-  did not record that flag. Analytics can also group by book and CLV sign.
-  These flags do not change a gate.
+  `context_on` and `back_to_back` on legs and facts. A missing `weather`
+  block imports as off, the same as `enabled` not strictly true, and the
+  weather breakdown labels that `off` rather than `not recorded`.
+  `context_on` reads only slate `propContext` and `starters`. A schedule
+  spot or an injury array does not set it. `back_to_back` still reads
+  `decision.schedule.backToBack`. Null on those two means the save did not
+  record the flag. Analytics can also group by book and CLV sign. These
+  flags do not change a gate.
 - Import is idempotent over saved slates: re-import updates the same runs,
   legs, and facts instead of duplicating them.
 

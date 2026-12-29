@@ -46,13 +46,12 @@ type RunGates = {
   };
 };
 
-/** 1 when weather was on, 0 when the block is saved and off, null when the save has no weather block. */
-function weatherFlag(slate: SavedSlate): number | null {
-  if (slate.weather == null) return null;
-  return slate.weather.enabled ? 1 : 0;
+/** 1 when `slate.weather.enabled` is true. A missing block, or any other enabled value, is off. */
+function weatherFlag(slate: SavedSlate): number {
+  return slate.weather?.enabled === true ? 1 : 0;
 }
 
-const CONTEXT_KEYS = ['propContext', 'schedule', 'starters', 'injuries'] as const;
+const CONTEXT_KEYS = ['propContext', 'starters'] as const;
 
 function enabledBlock(value: unknown) {
   return (
@@ -64,9 +63,10 @@ function enabledBlock(value: unknown) {
 }
 
 /**
- * 1 when any context block is on, 0 when at least one of those keys is saved
- * and none are on, null when the save has none of them. The blocks are optional
- * fields other saves write; this reader does not add them to SavedSlate.
+ * 1 when prop context or starters is on, 0 when at least one of those keys is
+ * saved and neither is on, null when the save has neither. Schedule spots and
+ * injury lists are not this check. These keys are optional fields other saves
+ * write; this reader does not add them to SavedSlate.
  */
 function contextFlag(slate: SavedSlate): number | null {
   const raw = slate as unknown as Record<string, unknown>;
