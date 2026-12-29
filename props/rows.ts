@@ -1,5 +1,6 @@
 import type { PlayerRef } from '../espn/players.js';
 import { implied } from '../shared/parlay-math.js';
+import { contextSentence, evidenceWithPropContext } from '../shared/prop-context.js';
 import { idFor } from './decisions.js';
 import { injurySentence, kickoffLabel, namedTeam, pickLayeredExtra, points } from './lines.js';
 import type {
@@ -72,9 +73,10 @@ async function describe(
   home: boolean,
   commence: string,
   profile: PropProfile,
+  appendContext: boolean,
 ): Promise<Brief> {
   const [stat, injury] = await Promise.all([
-    profile.recentStat(player, info.stat, info.phrase, Date.parse(commence)),
+    profile.recentStat(player, info.stat, info.phrase, Date.parse(commence), opponent),
     profile.injuryFor(team, player.name, Date.parse(commence)),
   ]);
   const place = home ? 'at home' : 'on the road';
@@ -82,12 +84,19 @@ async function describe(
   const health = injurySentence(player.name, team, injury);
   const line = stat(side, point);
   const blurb = `${health} ${line.text}`;
+  const context = line.context ?? null;
+  // The last-5 sentence stays the whole blurb. The extra sentence is evidence-only, and only when asked.
+  const sentence = contextSentence(context, side, point, opponent, info.stat);
+  const base = `${player.name} (${player.pos || 'player'}), ${team}, ${place} against ${opponent}, ${when}. ${blurb}`;
+  const evidence = evidenceWithPropContext(base, sentence, appendContext ? true : undefined);
   return {
     blurb,
-    evidence: `${player.name} (${player.pos || 'player'}), ${team}, ${place} against ${opponent}, ${when}. ${blurb}`,
+    evidence,
     observedAt: new Date().toISOString(),
     injury,
     sampleGames: line.games,
+    propContext: context,
+    appended: evidence !== base,
   };
 }
 
@@ -101,6 +110,7 @@ export async function coreRow(
   label: (name: string) => string,
   quote: QuoteRead,
   rosterFailed: boolean,
+  appendContext = false,
 ): Promise<Built> {
   // Lines already come from the first book whose posted lines match this team
   // (R06); the roster match runs again to pair each line with its player.
@@ -190,6 +200,7 @@ export async function coreRow(
         team.home,
         game.commence,
         profile,
+        appendContext,
       ),
     };
   }
@@ -243,6 +254,7 @@ export async function coreRow(
           team.home,
           game.commence,
           profile,
+          appendContext,
         ),
       };
     }
@@ -258,8 +270,30 @@ export async function coreRow(
       quote,
     };
   const [overBrief, underBrief] = await Promise.all([
-    describe(best.player, info, 'over', best.line.point, team.name, team.opponent, team.home, game.commence, profile),
-    describe(best.player, info, 'under', best.line.point, team.name, team.opponent, team.home, game.commence, profile),
+    describe(
+      best.player,
+      info,
+      'over',
+      best.line.point,
+      team.name,
+      team.opponent,
+      team.home,
+      game.commence,
+      profile,
+      appendContext,
+    ),
+    describe(
+      best.player,
+      info,
+      'under',
+      best.line.point,
+      team.name,
+      team.opponent,
+      team.home,
+      game.commence,
+      profile,
+      appendContext,
+    ),
   ]);
   return {
     kind: 'yard',
@@ -292,6 +326,7 @@ export async function extraRow(
   label: (name: string) => string,
   quote: QuoteRead,
   rosterFailed: boolean,
+  appendContext = false,
 ): Promise<Built> {
   const options: ExtraOption[] = [];
   for (const info of profile.extra) {
@@ -378,6 +413,7 @@ export async function extraRow(
       team.home,
       game.commence,
       profile,
+      appendContext,
     ),
   };
 }

@@ -1,0 +1,64 @@
+{
+  "names": ["minutes", "points"],
+  "seasonTypes": [
+    {
+      "displayName": "2026 Regular Season",
+      "categories": [
+        {
+          "events": [
+            { "eventId": "g1", "stats": ["10", "0"] },
+            { "eventId": "g2", "stats": ["30", "30"] },
+            { "eventId": "g3", "stats": ["32", "22"] },
+            { "eventId": "g4", "stats": ["34", "28"] },
+            { "eventId": "g5", "stats": ["36", "26"] },
+            { "eventId": "g6", "stats": ["38", "18"] },
+            { "eventId": "kick", "stats": ["50", "99"] },
+            { "eventId": "later", "stats": ["50", "99"] }
+          ]
+        }
+      ]
+    }
+  ],
+  "events": {
+    "g1": {
+      "gameDate": "2026-11-01T00:00:00Z",
+      "atVs": "vs",
+      "opponent": { "abbreviation": "DEN", "displayName": "Denver Nuggets" }
+    },
+    "g2": {
+      "gameDate": "2026-11-03T00:00:00Z",
+      "atVs": "@",
+      "opponent": { "abbreviation": "BOS", "displayName": "Boston Celtics" }
+    },
+    "g3": {
+      "gameDate": "2026-11-05T00:00:00Z",
+      "atVs": "vs",
+      "opponent": { "abbreviation": "DEN", "displayName": "Denver Nuggets" }
+    },
+    "g4": {
+      "gameDate": "2026-11-08T00:00:00Z",
+      "atVs": "@",
+      "opponent": { "abbreviation": "MIA", "displayName": "Miami Heat" }
+    },
+    "g5": {
+      "gameDate": "2026-11-10T00:00:00Z",
+      "atVs": "vs",
+      "opponent": { "abbreviation": "PHI", "displayName": "Philadelphia 76ers" }
+    },
+    "g6": {
+      "gameDate": "2026-12-10T00:00:00Z",
+      "atVs": "@",
+      "opponent": { "abbreviation": "DEN", "displayName": "Denver Nuggets" }
+    },
+    "kick": {
+      "gameDate": "2026-12-20T00:00:00Z",
+      "atVs": "vs",
+      "opponent": { "abbreviation": "DEN", "displayName": "Denver Nuggets" }
+    },
+    "later": {
+      "gameDate": "2026-12-22T00:00:00Z",
+      "atVs": "@",
+      "opponent": { "abbreviation": "DEN", "displayName": "Denver Nuggets" }
+    }
+  }
+}

@@ -20,7 +20,7 @@ import { mapPool } from '../slate/pool.js';
 import { finishBoard } from './decisions.js';
 import { nick, teamMarketLines } from './lines.js';
 import { claimsFor, coreRow, extraRow } from './rows.js';
-import type { Claim, PropCheck, PropProfile, SlateGame } from './types.js';
+import type { Built, Claim, PropCheck, PropProfile, SlateGame } from './types.js';
 
 // The gates live in shared/risk.ts. Do not copy a number here.
 
@@ -43,7 +43,22 @@ async function fetchEvent(eventId: string, profile: PropProfile, cacheOnly: bool
   };
 }
 
-export async function loadPropBoard(games: SlateGame[], profile: PropProfile, policy: GatePolicy = LEGACY_POLICY) {
+function anySentenceAppended(groups: Built[][]) {
+  return groups.some((group) =>
+    group.some((row) => {
+      if (row.kind === 'single') return row.brief.appended;
+      if (row.kind === 'yard') return row.overBrief.appended || row.underBrief.appended;
+      return false;
+    }),
+  );
+}
+
+export async function loadPropBoard(
+  games: SlateGame[],
+  profile: PropProfile,
+  policy: GatePolicy = LEGACY_POLICY,
+  options?: { propContext?: boolean },
+) {
   policy = assertPolicyWithinBounds(policy);
   const notes: string[] = [];
   let remaining: number | null = null;
@@ -54,6 +69,7 @@ export async function loadPropBoard(games: SlateGame[], profile: PropProfile, po
       claims: [] as Claim[],
       remaining,
       claimOf: new Map<string, string>(),
+      sentenceAppended: false,
       async finish(_checks: Array<PropCheck & { id: string }>, problem?: string) {
         return finishBoard(
           [],
@@ -170,6 +186,7 @@ export async function loadPropBoard(games: SlateGame[], profile: PropProfile, po
         return [market, teamMarketLines(job.books, market, job.team.name, rosters.match)] as const;
       }),
     );
+    const appendContext = options?.propContext === true;
     const core = await Promise.all(
       profile.core.map((info) =>
         coreRow(
@@ -182,6 +199,7 @@ export async function loadPropBoard(games: SlateGame[], profile: PropProfile, po
           label,
           job.quote,
           job.rosterFailed,
+          appendContext,
         ),
       ),
     );
@@ -196,6 +214,7 @@ export async function loadPropBoard(games: SlateGame[], profile: PropProfile, po
       label,
       job.quote,
       job.rosterFailed,
+      appendContext,
     );
     return [...core, extra];
   });
@@ -224,6 +243,7 @@ export async function loadPropBoard(games: SlateGame[], profile: PropProfile, po
     claims,
     remaining,
     claimOf,
+    sentenceAppended: anySentenceAppended(built),
     async finish(checks: Array<PropCheck & { id: string }>, problem?: string) {
       const verdicts = new Map(checks.map((check) => [check.id, check]));
       // One quote time per tab: the latest read across the games (R15).

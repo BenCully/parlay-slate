@@ -460,6 +460,59 @@ test('weather is optional, off saves nothing, and a bad type is rejected', async
   }
 });
 
+test('prop context is off unless the run asks, and false matches omitted', async () => {
+  const server = await listen();
+  try {
+    const opened = await session(server.base);
+    const send = (key: string, body: unknown) =>
+      fetch(`${server.base}/api/v1/runs`, {
+        method: 'POST',
+        headers: {
+          host: new URL(server.base).host,
+          origin: server.base,
+          'content-type': 'application/json',
+          'x-csrf-token': opened.token,
+          cookie: opened.cookie,
+          'idempotency-key': key,
+        },
+        body: JSON.stringify(body),
+      });
+    const base = {
+      mode: 'current' as const,
+      model: 'jev' as const,
+      source: 'books' as const,
+      scope: { type: 'all' as const },
+      includeProps: false,
+      fresh: false,
+    };
+    const rejected = await send(`t${Date.now()}.propContextBad1`, { ...base, propContext: 'on' });
+    assert.equal(rejected.status, 400);
+    const readBlock = async (response: Response) => {
+      const run = (await response.json()) as { runId: string };
+      await waitSaved(server.root, run.runId);
+      return JSON.parse(await readFile(join(server.root, 'runs', 'history', run.runId, 'slate.json'), 'utf8')) as {
+        propContext?: { enabled?: boolean; version?: string; sentenceAppended?: boolean };
+      };
+    };
+    const omitted = await send(`t${Date.now()}.propContextOff1`, base);
+    assert.equal(omitted.status, 202);
+    const off = await readBlock(omitted);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    const explicit = await send(`t${Date.now()}.propContextFalse`, { ...base, propContext: false });
+    assert.equal(explicit.status, 202);
+    const falsy = await readBlock(explicit);
+    assert.equal(off.propContext, undefined);
+    assert.equal(falsy.propContext, undefined);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    const on = await send(`t${Date.now()}.propContextOn01`, { ...base, propContext: true });
+    assert.equal(on.status, 202);
+    const saved = await readBlock(on);
+    assert.deepEqual(saved.propContext, { enabled: true, version: 'prop-context-v1', sentenceAppended: false });
+  } finally {
+    await server.close();
+  }
+});
+
 test('a run request carries its chosen risk, the server default, and rejects above the ceiling', async () => {
   const server = await listen();
   const previousDefault = process.env.PARLAY_RISK_DEFAULT;

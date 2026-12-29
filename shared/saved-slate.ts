@@ -1,5 +1,7 @@
 /** Browser-safe saved slate. The terminal screen imports these types and still renders them. */
 
+import type { PropContext, SavedPropContextBlock } from './prop-context.js';
+
 export type DecisionAction = 'take' | 'lean' | 'pass' | 'no-call' | 'no-line' | 'dropped';
 
 /** ESPN identity copied onto a decision when the team list matched. Older saves omit it. */
@@ -159,6 +161,11 @@ export type SavedDecision = {
   executionMs?: number | null;
   /** Token usage the provider reported for this row. */
   usage?: SavedUsage | null;
+  /**
+   * Prop log splits. Saved on a priced prop whether or not the run appended a
+   * sentence. Null when the log had no games. Absent on games rows and older saves.
+   */
+  propContext?: PropContext | null;
 };
 
 export type SavedTicketLeg = {
@@ -365,6 +372,8 @@ export type SavedSlate = {
   scope?: SavedScope;
   /** Weather factored into the evidence. Absent when the toggle was off and on older saves. */
   weather?: SavedWeather;
+  /** Prop log factored into the evidence. Absent when the toggle was off and on older saves. */
+  propContext?: SavedPropContextBlock;
   title: string;
   groups: string[][][];
   note?: string;

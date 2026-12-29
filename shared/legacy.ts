@@ -1,4 +1,5 @@
 import type { BoardDto, LegacyRowDto, RowDto, SlateDto, StructuredRowDto, TicketDto } from './contracts.js';
+import { propContextForDto } from './prop-context.js';
 import type {
   SavedBoard,
   SavedDecision,
@@ -466,7 +467,14 @@ function structuredRow(decision: SavedDecision, timeZone: string): StructuredRow
     ...(typeof decision.derivedFrom === 'string' && decision.derivedFrom.length <= 40
       ? { derivedFrom: decision.derivedFrom }
       : {}),
+    ...propContextField(decision.propContext),
   };
+}
+
+function propContextField(value: SavedDecision['propContext']) {
+  if (value === undefined) return {};
+  const propContext = propContextForDto(value);
+  return propContext === undefined ? {} : { propContext };
 }
 
 function legacyTicket(group: string[][], index: number): TicketDto {

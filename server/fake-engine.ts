@@ -3,6 +3,7 @@ import { dirname } from 'node:path';
 import type { RunContext, RunOutcome, ValidatedRunOptions } from '../core/context.js';
 import { envValue } from '../core/env.js';
 import { writeAtomic } from '../scripts/snapshot.js';
+import { savedPropContext } from '../shared/prop-context.js';
 import type { GatePolicy } from '../shared/risk.js';
 import { resolveRiskPolicy, riskBlockOf } from '../shared/risk.js';
 import type { SavedDecision, SavedSlate, SavedWeather } from '../shared/saved-slate.js';
@@ -135,6 +136,7 @@ export async function runFake(options: ValidatedRunOptions, context: RunContext)
   }
   const policy = resolveRiskPolicy(options.risk);
   const riskBlock = riskBlockOf(policy);
+  const propContext = savedPropContext(options.propContext, false);
   const saved: SavedSlate = {
     schemaVersion: 1,
     runId: context.runId,
@@ -147,6 +149,7 @@ export async function runFake(options: ValidatedRunOptions, context: RunContext)
     ...(context.ranBy ? { ranBy: context.ranBy } : {}),
     ...(options.oddsDay ? { oddsDay: options.oddsDay } : {}),
     ...(options.weather ? { weather: fakeWeather() } : {}),
+    ...(propContext ? { propContext } : {}),
     title: 'Test engine slate',
     groups: [],
     sports: [

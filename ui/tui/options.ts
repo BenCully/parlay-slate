@@ -36,6 +36,7 @@ type FocusId =
   | 'sports'
   | 'props'
   | 'weather'
+  | 'prop-context'
   | 'fresh'
   | 'snapshot'
   | 'compare'
@@ -94,6 +95,7 @@ export function createUi(form: SlateForm, message = ''): UiState {
     sports: form.sports,
     props: form.props,
     weather: form.weather,
+    propContext: form.propContext,
     sportCursor: form.sports[0] ?? SPORT_SCOPE_OPTIONS[0]?.id ?? '',
     focus: 'action',
     picker: false,
@@ -112,8 +114,9 @@ function focusOrder(state: UiState): FocusId[] {
   if (state.action === 'start') {
     order.push('date-mode');
     if (state.dateMode === 'day') order.push('day');
-    order.push('model', 'source', 'risk', 'sports', 'props', 'weather', 'fresh');
-  } else if (state.action === 'replay') order.push('odds-day', 'model', 'source', 'risk', 'sports', 'props', 'weather');
+    order.push('model', 'source', 'risk', 'sports', 'props', 'weather', 'prop-context', 'fresh');
+  } else if (state.action === 'replay')
+    order.push('odds-day', 'model', 'source', 'risk', 'sports', 'props', 'weather', 'prop-context');
   else if (state.action === 'view-snapshot') order.push('snapshot');
   else if (state.action === 'compare') order.push('compare');
   order.push('run', 'quit');
@@ -130,6 +133,7 @@ export function focusedHitId(state: UiState) {
   if (state.focus === 'sports') return `sport:${state.sportCursor}`;
   if (state.focus === 'props') return 'props';
   if (state.focus === 'weather') return 'weather';
+  if (state.focus === 'prop-context') return 'prop-context';
   if (state.focus === 'odds-day') return `odds:${state.oddsDay}:${state.oddsSource}`;
   if (state.focus === 'snapshot') return `snap:${state.snapshot}`;
   if (state.focus === 'compare') return `cmp:${state.compareDay}`;
@@ -467,6 +471,11 @@ function reduceMain(state: UiState, event: FormEvent, ctx: FormContext): { state
         state: { ...state, weather: !state.weather, focus: 'weather', message: '' },
         effect: { type: 'none' },
       };
+    if (id === 'prop-context')
+      return {
+        state: { ...state, propContext: !state.propContext, focus: 'prop-context', message: '' },
+        effect: { type: 'none' },
+      };
     if (id === 'fresh' && state.action === 'start')
       return {
         state: { ...state, fresh: !state.fresh, focus: 'fresh', message: '' },
@@ -499,6 +508,9 @@ function reduceMain(state: UiState, event: FormEvent, ctx: FormContext): { state
   }
   if (state.focus === 'weather' && (key === ' ' || key === '\r' || key === '\n' || delta !== 0)) {
     return { state: { ...state, weather: !state.weather, message: '' }, effect: { type: 'none' } };
+  }
+  if (state.focus === 'prop-context' && (key === ' ' || key === '\r' || key === '\n' || delta !== 0)) {
+    return { state: { ...state, propContext: !state.propContext, message: '' }, effect: { type: 'none' } };
   }
   if (state.focus === 'sports') {
     if (key === ' ' || key === '\r' || key === '\n')
@@ -796,6 +808,18 @@ export function layoutScreen(state: UiState, ctx: FormContext, width: number): L
         {
           id: 'weather',
           text: `${state.weather ? '[x]' : '[ ]'} Factor weather into decisions`,
+        },
+      ],
+      width,
+    );
+    addLine(layout, '', width);
+    addFlow(
+      layout,
+      ' Context    ',
+      [
+        {
+          id: 'prop-context',
+          text: `${state.propContext ? '[x]' : '[ ]'} Factor prop context into decisions`,
         },
       ],
       width,

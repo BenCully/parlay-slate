@@ -29,4 +29,6 @@ Three ways to look again without treating it as a new slate: `npm run view` reop
 
 Weather stays off unless that run asks for it (`weather=on`, the launcher Weather row, or "Factor weather into decisions" on New run). It is not remembered. With it on, outdoor games add one forecast sentence. The slate credits Open-Meteo when those numbers are shown.
 
+Prop context stays off unless that run asks for it (`propContext=on`, the launcher Context row, or "Factor prop context into decisions" on New run). It is not remembered. The prop detail always shows the log splits when a gamelog exists. With the toggle on, one factual sentence is added to the prop evidence. A missed log does not fail the run.
+
 Book fixtures under `test/fixtures/books/` are hand-authored and synthetic. Refreshing them from live books is a manual step (`npm run capture -- <book> <sport>`, never run by CI). Read every sanitized file before committing it.

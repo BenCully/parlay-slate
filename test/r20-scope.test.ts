@@ -359,6 +359,63 @@ test('R20 a weather-on scoped merge does not call a kept weather-off board a mis
   assert.equal(weatherOffForLeague(merged.weather?.games, 'NFL'), false);
 });
 
+test('R20 a prop-context-off scoped merge keeps the block only when a board is retained', () => {
+  const block = { enabled: true as const, version: 'prop-context-v1' as const, sentenceAppended: true };
+  const sport = (label: string, league: string, eventId: string) => ({
+    label,
+    leagues: [
+      {
+        label: league,
+        games: { title: league, groups: [], decisions: [weatherDecision(eventId, 'x')] },
+        props: { title: 'Props', groups: [] },
+      },
+    ],
+  });
+  const previous: SavedSlate = {
+    schemaVersion: 1,
+    runId: 'run_oldoldoldoldoldoldoldoldold1',
+    savedAt: '2026-11-15T10:00:00.000Z',
+    model: 'jev',
+    title: '',
+    groups: [],
+    propContext: block,
+    sports: [sport('Football', 'NFL', 'nfl-1'), sport('Basketball', 'NBA', 'nba-1')],
+  };
+  const kept = mergeScopedSnapshot(previous, {
+    ...previous,
+    runId: 'run_newnewnewnewnewnewnewnewnew1',
+    savedAt: '2026-11-15T18:00:00.000Z',
+    propContext: undefined,
+    scope: { type: 'leagues', leagues: [{ sport: 'Basketball', league: 'NBA' }] },
+    sports: [sport('Basketball', 'NBA', 'nba-1')],
+  });
+  assert.deepEqual(kept.propContext, block);
+  const rebuilt = mergeScopedSnapshot(previous, {
+    ...previous,
+    runId: 'run_newnewnewnewnewnewnewnewnew1',
+    savedAt: '2026-11-15T18:00:00.000Z',
+    propContext: undefined,
+    scope: {
+      type: 'leagues',
+      leagues: [
+        { sport: 'Football', league: 'NFL' },
+        { sport: 'Basketball', league: 'NBA' },
+      ],
+    },
+    sports: [sport('Football', 'NFL', 'nfl-1'), sport('Basketball', 'NBA', 'nba-1')],
+  });
+  assert.equal(rebuilt.propContext, undefined);
+  const asked = mergeScopedSnapshot(previous, {
+    ...previous,
+    runId: 'run_newnewnewnewnewnewnewnewnew1',
+    savedAt: '2026-11-15T18:00:00.000Z',
+    propContext: { enabled: true, version: 'prop-context-v1', sentenceAppended: false },
+    scope: { type: 'leagues', leagues: [{ sport: 'Basketball', league: 'NBA' }] },
+    sports: [sport('Basketball', 'NBA', 'nba-1')],
+  });
+  assert.equal(asked.propContext?.sentenceAppended, false);
+});
+
 test('R20 old saves, full saves, and marked scoped saves all load; a bad scope does not', () => {
   const base = {
     savedAt: '2026-11-15T10:00:00.000Z',
@@ -657,6 +714,8 @@ test('R20 TUI settings round-trip persists sports and props, never risk', async 
     const round = formFromSettings(loaded.settings, '2026-11-15');
     assert.deepEqual(round.sports, ['nba']);
     assert.equal(round.props, false);
+    assert.equal(round.propContext, false);
+    assert.equal(body.includes('propContext'), false);
     assert.notEqual(round.risk, 90);
     // Defaults round-trip to every league with Props on.
     const back = formFromSettings((await loadTuiSettings(join(dir, 'missing.json'))).settings, '2026-11-15');

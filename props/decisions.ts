@@ -281,6 +281,8 @@ function propDecision(
     evidenceObservedAt: observedAt,
     evidenceCutoff: row.commence,
     ...markFields(marks, row.team, row.opponent),
+    // Display field. Present on a priced prop even when the sentence was not appended.
+    propContext: chosenBrief.propContext,
   });
 }
 

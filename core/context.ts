@@ -20,6 +20,8 @@ export type ValidatedRunOptions = {
   decisionsFresh?: boolean;
   /** Factor venue weather into the evidence. Omitted means off, and off is not saved. */
   weather?: boolean;
+  /** Append prop hit-rate context to prop evidence. Omitted means off, and off is not saved. */
+  propContext?: boolean;
   risk: number;
 };
 

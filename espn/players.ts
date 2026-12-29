@@ -2,6 +2,7 @@
 // A sport calls createPlayers with that competition's roster and gamelog bases.
 import { assertNetworkAllowed } from '../core/network.js';
 import { linkedTimeout, rethrowIfStopped } from '../core/progress.js';
+import { atVsOf, hitRates, opponentFields, type PropContext, parseMinutes } from '../shared/prop-context.js';
 import { readEspnCache, writeEspnCache } from './cache.js';
 import { nameKey } from './evidence.js';
 import { registerEvidenceReset } from './runtime.js';
@@ -18,7 +19,7 @@ type RosterBody = { athletes?: RosterAthlete[] };
 type GamelogBody = {
   names?: unknown[];
   seasonTypes?: { displayName?: unknown; categories?: { events?: { eventId?: unknown; stats?: unknown[] }[] }[] }[];
-  events?: Record<string, { gameDate?: unknown }>;
+  events?: Record<string, { gameDate?: unknown; atVs?: unknown; opponent?: unknown }>;
 };
 
 export type PlayerRef = {
@@ -32,11 +33,21 @@ export type PlayerRef = {
 type RecentLine = {
   text: string;
   games: number | null;
+  /** Splits from the same rows. Null when the log had no games. The L5 sentence does not include this. */
+  context: PropContext | null;
+};
+
+type LogRow = {
+  date: number;
+  stats: string[];
+  opponentAbbr: string | null;
+  opponentName: string | null;
+  atVs: '@' | 'vs' | null;
 };
 
 type Log = {
   names: string[];
-  rows: { date: number; stats: string[] }[];
+  rows: LogRow[];
   /** Season display name from the payload, or the configured label when absent (R23). */
   season: string;
 };
@@ -53,6 +64,8 @@ export type Players = {
     /** Kickoff instant. Log rows at or after it are excluded, so a replayed
      *  event never counts a result from its own kickoff or later (R03). */
     cutoff?: number,
+    /** Current opponent, for the vs-opponent split. Omitted leaves that split empty. */
+    opponent?: string,
   ) => Promise<(side: 'over' | 'under' | 'yes', point: number | null) => RecentLine>;
 };
 
@@ -165,7 +178,7 @@ export function createPlayers(options: {
       // One row per game, combined across the season's categories by event id
       // (R23). A row whose stat count matches the header wins the event;
       // otherwise the first row seen is kept. Game dates stay on every row.
-      const seen = new Map<string, { date: number; stats: string[]; full: boolean }>();
+      const seen = new Map<string, LogRow & { full: boolean }>();
       for (const category of categories) {
         for (const event of category?.events ?? []) {
           const id = String(event?.eventId ?? '');
@@ -175,21 +188,32 @@ export function createPlayers(options: {
             const existing = seen.get(id);
             const stats = (event?.stats ?? []).map((stat: unknown) => String(stat));
             if (existing && !existing.full && stats.length === names.length) {
-              seen.set(id, { date: existing.date, stats, full: true });
+              seen.set(id, { ...existing, stats, full: true });
             }
             continue;
           }
           const info = meta[id] ?? {};
+          const opponent = opponentFields(info.opponent);
           const stats = (event.stats ?? []).map((stat: unknown) => String(stat));
           seen.set(id, {
             date: Date.parse(String(info.gameDate ?? '')) || 0,
             stats,
+            opponentAbbr: opponent.abbr,
+            opponentName: opponent.name,
+            atVs: atVsOf(info.atVs),
             full: stats.length === names.length,
           });
         }
       }
-      const rows = [...seen.values()].map((row) => ({ date: row.date, stats: row.stats }));
-      rows.sort((a: { date: number }, b: { date: number }) => a.date - b.date);
+      // Opponent, site, and minutes stay on the row. The last-5 sentence still reads only the stat.
+      const rows = [...seen.values()].map((row) => ({
+        date: row.date,
+        stats: row.stats,
+        opponentAbbr: row.opponentAbbr,
+        opponentName: row.opponentName,
+        atVs: row.atVs,
+      }));
+      rows.sort((a, b) => a.date - b.date);
       return { names, rows, season: label };
     })();
     logs.set(id, next);
@@ -200,11 +224,45 @@ export function createPlayers(options: {
     return Number.isInteger(value) ? String(value) : value.toFixed(1);
   }
 
+  function rowValue(row: LogRow, names: string[], stat: string | 'touchdowns' | 'cards'): number | null {
+    if (row.stats.length !== names.length) return null;
+    if (stat === 'touchdowns') {
+      const rush = statNumber(row.stats[names.indexOf('rushingTouchdowns')]);
+      const rec = statNumber(row.stats[names.indexOf('receivingTouchdowns')]);
+      if (rush == null && rec == null) return null;
+      return (rush ?? 0) + (rec ?? 0);
+    }
+    if (stat === 'cards') {
+      const yellow = statNumber(row.stats[names.indexOf('yellowCards')]);
+      const red = statNumber(row.stats[names.indexOf('redCards')]);
+      if (yellow == null && red == null) return null;
+      return (yellow ?? 0) + (red ?? 0);
+    }
+    if (stat === 'powerPlayPoints') {
+      const goals = statNumber(row.stats[names.indexOf('powerPlayGoals')]);
+      const assists = statNumber(row.stats[names.indexOf('powerPlayAssists')]);
+      if (goals == null && assists == null) return null;
+      return (goals ?? 0) + (assists ?? 0);
+    }
+    if (stat === 'totalBases') {
+      const hits = statNumber(row.stats[names.indexOf('hits')]);
+      const doubles = statNumber(row.stats[names.indexOf('doubles')]);
+      const triples = statNumber(row.stats[names.indexOf('triples')]);
+      const homeRuns = statNumber(row.stats[names.indexOf('homeRuns')]);
+      if (hits == null || doubles == null || homeRuns == null) return null;
+      return hits + doubles + 2 * (triples ?? 0) + 3 * homeRuns;
+    }
+    const index = names.indexOf(stat);
+    if (index < 0) return null;
+    return statNumber(row.stats[index]);
+  }
+
   async function recentStat(
     player: PlayerRef,
     stat: string | 'touchdowns' | 'cards',
     phrase: string,
     cutoff?: number,
+    opponent?: string,
   ): Promise<(side: 'over' | 'under' | 'yes', point: number | null) => RecentLine> {
     const log = await gamelog(player.id);
     // The season is the payload's own label, so a rollover or postseason read
@@ -212,51 +270,33 @@ export function createPlayers(options: {
     const empty = (): RecentLine => ({
       text: `ESPN has no ${log?.season ?? options.seasonLabel} ${phrase} for ${player.name}.`,
       games: null,
+      context: null,
     });
     if (!log) return empty;
 
-    const values: number[] = [];
+    const minutesIndex = log.names.findIndex((name) => name.toLowerCase() === 'minutes');
+    const played: {
+      value: number;
+      opponentAbbr: string | null;
+      opponentName: string | null;
+      atVs: '@' | 'vs' | null;
+      minutes: number | null;
+    }[] = [];
     for (const row of log.rows) {
       // The cutoff is the kickoff: a game at or after it is not history for
       // this event (R03).
       if (cutoff != null && !(row.date < cutoff)) continue;
-      if (row.stats.length !== log.names.length) continue;
-      if (stat === 'touchdowns') {
-        const rush = statNumber(row.stats[log.names.indexOf('rushingTouchdowns')]);
-        const rec = statNumber(row.stats[log.names.indexOf('receivingTouchdowns')]);
-        if (rush == null && rec == null) continue;
-        values.push((rush ?? 0) + (rec ?? 0));
-        continue;
-      }
-      if (stat === 'cards') {
-        const yellow = statNumber(row.stats[log.names.indexOf('yellowCards')]);
-        const red = statNumber(row.stats[log.names.indexOf('redCards')]);
-        if (yellow == null && red == null) continue;
-        values.push((yellow ?? 0) + (red ?? 0));
-        continue;
-      }
-      if (stat === 'powerPlayPoints') {
-        const goals = statNumber(row.stats[log.names.indexOf('powerPlayGoals')]);
-        const assists = statNumber(row.stats[log.names.indexOf('powerPlayAssists')]);
-        if (goals == null && assists == null) continue;
-        values.push((goals ?? 0) + (assists ?? 0));
-        continue;
-      }
-      if (stat === 'totalBases') {
-        const hits = statNumber(row.stats[log.names.indexOf('hits')]);
-        const doubles = statNumber(row.stats[log.names.indexOf('doubles')]);
-        const triples = statNumber(row.stats[log.names.indexOf('triples')]);
-        const homeRuns = statNumber(row.stats[log.names.indexOf('homeRuns')]);
-        if (hits == null || doubles == null || homeRuns == null) continue;
-        values.push(hits + doubles + 2 * (triples ?? 0) + 3 * homeRuns);
-        continue;
-      }
-      const index = log.names.indexOf(stat);
-      if (index < 0) continue;
-      const value = statNumber(row.stats[index]);
+      const value = rowValue(row, log.names, stat);
       if (value == null) continue;
-      values.push(value);
+      played.push({
+        value,
+        opponentAbbr: row.opponentAbbr,
+        opponentName: row.opponentName,
+        atVs: row.atVs,
+        minutes: minutesIndex >= 0 ? parseMinutes(row.stats[minutesIndex]) : null,
+      });
     }
+    const values = played.map((game) => game.value);
     if (!values.length) return empty;
 
     return (side, point) => {
@@ -278,6 +318,7 @@ export function createPlayers(options: {
       return {
         text: `Last ${shown.length} ${log.season} games, oldest first: ${shown.map(formatStat).join(', ')} ${phrase} (average ${average.toFixed(1)}, ${comparison}).`,
         games: shown.length,
+        context: hitRates(played, side, point, opponent ?? ''),
       };
     };
   }

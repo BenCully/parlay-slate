@@ -70,6 +70,7 @@ test('slate args bypass the launcher and a default model does not', () => {
     args: ['model=jev'],
   });
   assert.equal(isSlateArg('model=jev'), true);
+  assert.equal(isSlateArg('propContext=on'), true);
   assert.equal(isSlateArg('risk=90'), true);
   assert.equal(isSlateArg('jev'), false);
   assert.equal(classifyStart(['--']).mode, 'tui');
@@ -83,6 +84,7 @@ test('slate args bypass the launcher and a default model does not', () => {
 test('command preview uses npm run slate and the odds source prefix', () => {
   const base = form();
   assert.equal(commandPreview(base, 'books'), 'npm run slate -- model=jev');
+  assert.equal(commandPreview(form({ propContext: true }), 'books'), 'npm run slate -- model=jev propContext=on');
   assert.equal(commandPreview(form({ dateMode: 'day' }), 'books'), 'npm run slate -- 2026-11-15 model=jev');
   assert.equal(commandPreview(form({ model: 'tail-jev' }), 'books'), 'npm run slate -- model=tail-jev');
   assert.equal(commandPreview(form({ risk: 90 }), 'books'), 'npm run slate -- model=jev risk=90');

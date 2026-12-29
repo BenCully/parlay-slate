@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { RowDto } from '../../../../shared/contracts.js';
+import { propContextLine } from '../../../../shared/prop-context.js';
 import type { SavedWeatherGame } from '../../../../shared/saved-slate.js';
 import { Badge, type BadgeTone } from '../../components/Badge';
 import { CopyButton } from '../../components/CopyButton';
@@ -131,6 +132,19 @@ function titleCrests(row: RowDto, league: string, sport: string) {
   return [resolveCrest(row.team, formula ? null : league, row.teamMark ?? null, { formula })];
 }
 
+function PropLog({ row }: { row: StructuredRow }) {
+  if (row.market !== 'prop') return null;
+  const label = row.opponentMark?.abbr?.trim() || row.opponent.trim();
+  const text = propContextLine(row.propContext, label);
+  if (!text) return null;
+  return (
+    <div>
+      <dt>Log</dt>
+      <dd>{text}</dd>
+    </div>
+  );
+}
+
 function StructuredDetail({ row, league, sport }: { row: StructuredRow; league: string; sport: string }) {
   useCrestVersion();
   const checkValue = row.chosenProbability ?? row.confidence;
@@ -158,6 +172,7 @@ function StructuredDetail({ row, league, sport }: { row: StructuredRow; league: 
           <dt>Comment</dt>
           <dd>{row.comment || 'Not recorded'}</dd>
         </div>
+        <PropLog row={row} />
         <div>
           <dt>Why</dt>
           <dd>

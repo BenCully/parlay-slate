@@ -1,11 +1,15 @@
 import type { BrowserTelemetry } from './config.js';
 
 export type UsageEvent =
-  | { name: 'run_started'; data: { mode: string; sport_count: number; weather: boolean; props: boolean } }
+  | {
+      name: 'run_started';
+      data: { mode: string; sport_count: number; weather: boolean; props: boolean; prop_context: boolean };
+    }
   | { name: 'run_finished'; data: { status: 'done' | 'failed' | 'cancelled' } }
   | { name: 'slate_tab_viewed'; data: { tab: 'games' | 'props' | 'tickets' } }
   | { name: 'bet_detail_opened'; data: { decision: 'take' | 'lean' | 'pass' | 'no_call'; sport: string } }
   | { name: 'weather_toggled'; data: { on: boolean } }
+  | { name: 'prop_context_toggled'; data: { on: boolean } }
   | { name: 'weather_panel_opened'; data: { place: 'header' | 'detail' } }
   | { name: 'saved_run_opened'; data: { source: 'history' | 'home' } }
   | { name: 'compare_opened'; data: Record<string, never> }

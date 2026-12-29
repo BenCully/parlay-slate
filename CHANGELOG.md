@@ -6,6 +6,22 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-28T21:59:16-06:00
+
+Prop opponent splits no longer treat two clubs as the same when they only share a last word, such as City, United, Madrid, or Devils, or when dropping FC makes one name a prefix of the other, such as Los Angeles FC and Los Angeles Galaxy. A club matches when its alias key matches, when both sides have the same abbreviation, or when one side is a single word of four or more letters equal to the other side's last word. Nuggets still matches Denver Nuggets. Inter still matches Internazionale through the existing alias table. A game against the other club is not counted in the versus split, so the compact line and the Against sentence use that count.
+
+Risk-50 gates and tickets are unchanged. Evidence text with propContext omitted is unchanged.
+
+`npm run check`: typecheck, 515 unit tests (26.1s), 57 API tests (17.4s), lint (6 pre-existing warnings), size budget. No paid call was made.
+
+## 2026-12-28T20:36:45-06:00
+
+Prop decisions now save a display field, `propContext`, from the ESPN gamelog props already fetch. Each log row keeps the opponent, home or road (`atVs`), and minutes. The field holds last 5, last 10, season, versus the opponent, home, and road hit rates, plus minutes for the last 5 and the season. A split is null when it has no games, and the sample size is always shown. Games at or after kickoff stay out. Over, under, and yes all count hits against the posted line. The bet detail shows a compact line of the splits that exist. An older prop row without the field renders as before.
+
+The evidence sentence stays off unless that run asks for `propContext=on`, the launcher Context row, or "Factor prop context into decisions" on New run (`?propContext=1`). The choice is not remembered. With it off, prop evidence text is unchanged, and risk-50 output is unchanged apart from the new display field. The golden props compare strips only that field, and the evidence text still matches. With it on, one factual sentence is appended to the prop evidence and saved with the decision hash, so the decision cache key changes. `DECISION_PROMPT_VERSION` was not bumped. A missed log does not fail the run. A save records a `propContext` block (`enabled`, `prop-context-v1`, and whether a sentence was appended) only when the toggle was on. The block is absent when the toggle is off and on older saves.
+
+`npm run check`: typecheck, 514 unit tests (27.4s), 57 API tests (18.1s), lint (6 pre-existing warnings), size budget. `npm run test:web`: 48 files, 398 tests (8.25s). `npm run build:web` and gzip budgets passed (main 162632, analytics 9770, review 12025 of 13000, compare 4623). knip passed. Golden props passed with `propContext` stripped. `npm run test:e2e`: 24 passed. The two Darwin runs snapshots differ by 943 desktop and 958 mobile pixels, the same diff already recorded on unmodified main. Snapshots were not updated. No paid call was made.
+
 ## 2026-12-28T18:22:15-06:00
 
 The same-day closing-line fallback compares the Eastern day and the two participant names. It no longer requires the commence-time strings to be identical, so a cached record with a different event id still matches when the start time or the ISO format differs. The event-id path and the exact event key are unchanged. Review loads at most 5000 legs, the same cap as the response schema. The spread-flip note now says the slate and review rows include `derivedFrom`. Risk-50 output is unchanged. `shared/risk.ts` and `core/risk-env.ts` were not edited.
