@@ -2,12 +2,18 @@ import { decisionModel, PROPS_PROMPT_VERSION } from '../decisions/judge.js';
 import { nameKey } from '../espn/evidence.js';
 import { implied } from '../shared/parlay-math.js';
 import { type GatePolicy, LEGACY_POLICY } from '../shared/risk.js';
-import type { DecisionAction, SavedDecision, SavedTeamMark, SourceCoverage } from '../shared/saved-slate.js';
+import type {
+  DecisionAction,
+  SavedDecision,
+  SavedQuoteAlt,
+  SavedTeamMark,
+  SourceCoverage,
+} from '../shared/saved-slate.js';
 import { formatConfidence } from '../slate/board/index.js';
 import { formatGate } from '../slate/gate-copy.js';
 import { actionFromVerdict, decisionRecord } from '../slate/records.js';
 import { kickoffCell } from '../slate/window.js';
-import { injuryWarningOf, nick, points, priceText } from './lines.js';
+import { capQuoteList, injuryWarningOf, nick, points, priceText } from './lines.js';
 import type { Built, MarketInfo, PropCheck, PropProfile, SideName, SingleRow, YardRow } from './types.js';
 
 // The gates live in shared/risk.ts. Do not copy a number here.
@@ -276,7 +282,7 @@ function propDecision(
     warning: injuryWarningOf(chosenBrief.injury),
     ...prov,
     ...metaOf(active),
-    quotedAlternatives: [],
+    quotedAlternatives: propQuotesFor(row, side),
     claim: claimOf.get(chosenId) ?? null,
     evidenceObservedAt: observedAt,
     evidenceCutoff: row.commence,
@@ -286,6 +292,11 @@ function propDecision(
 
 function opponentOf(row: Built) {
   return row.kind === 'missing' ? '' : row.opponent;
+}
+
+function propQuotesFor(row: Built, side: string): SavedQuoteAlt[] {
+  if (row.kind === 'missing') return [];
+  return capQuoteList((row.quotes ?? []).filter((quote) => quote.side === side));
 }
 
 function markFields(marks: Map<string, SavedTeamMark>, team: string, opponent: string) {

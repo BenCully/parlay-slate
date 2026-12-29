@@ -290,7 +290,7 @@ test('provenance fields pass through to the DTO and malformed alternatives are f
     quoteState: 'live',
     quotedAlternatives: [
       goodAlt,
-      { market: 'prop', side: 'Alpha -3.5', book: 'BetMGM', americanPrice: 100, point: -3.5 },
+      { market: 'futures', side: 'Alpha -3.5', book: 'BetMGM', americanPrice: 100, point: -3.5 },
       { market: 'total', side: 42, book: 'Caesars', americanPrice: 100, point: 44.5 },
     ] as unknown as SavedDecision['quotedAlternatives'],
     evidenceObservedAt: '2026-11-21T11:00:00Z',

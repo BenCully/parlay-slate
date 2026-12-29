@@ -291,7 +291,7 @@ describe('DecisionDetail provenance', () => {
     expect(screen.queryByText(/Provider confidence/)).toBeNull();
   });
 
-  it('highlights the best quoted alternative per side in DTO order', () => {
+  it('marks a quote best only when it beats the row at the same side and point', () => {
     renderStructured(
       structured({
         quotedAlternatives: [
@@ -345,8 +345,10 @@ describe('DecisionDetail provenance', () => {
     expect(within(rows[3]!).getByText('best')).toBeTruthy();
     expect(rows[3]!.textContent).toContain('+120');
     expect(rows[3]!.className).toContain(styles.altBest);
+    expect(rows[1]!.textContent).not.toContain('best');
+    expect(rows[2]!.textContent).not.toContain('best');
     expect(rows[4]!.textContent).not.toContain('best');
-    expect(within(rows[5]!).getByText('best')).toBeTruthy();
+    expect(rows[5]!.textContent).not.toContain('best');
     expect(rows[5]!.textContent).toContain('+140');
     expect(rows[1]!.textContent).toContain('—');
     expect(rows[1]!.textContent).toContain('Arsenal');
@@ -369,6 +371,43 @@ describe('DecisionDetail provenance', () => {
       }),
     );
     expect(screen.queryByRole('region', { name: 'Provenance' })).toBeNull();
+  });
+
+  it('lists other books on a prop the same way it lists them on a game', () => {
+    renderStructured(
+      structured({
+        market: 'prop',
+        player: 'Pat Player',
+        side: 'Over',
+        point: 24.5,
+        quotedAlternatives: [{ market: 'prop', side: 'Over', book: 'DraftKings', americanPrice: -135, point: 24.5 }],
+      }),
+    );
+    expect(screen.getByText('Other books quoting this pick')).toBeTruthy();
+    expect(screen.getByText('DraftKings')).toBeTruthy();
+    expect(screen.getByText('-135')).toBeTruthy();
+  });
+
+  it('does not mark a worse prop price, or a different point, as best', () => {
+    renderStructured(
+      structured({
+        market: 'prop',
+        player: 'Pat Player',
+        side: 'Over',
+        point: 24.5,
+        book: 'FanDuel',
+        americanPrice: -135,
+        priceText: '-135',
+        quotedAlternatives: [
+          { market: 'prop', side: 'Over', book: 'DraftKings', americanPrice: -150, point: 24.5 },
+          { market: 'prop', side: 'Over', book: 'BetMGM', americanPrice: -110, point: 25.5 },
+          { market: 'prop', side: 'Under', book: 'Caesars', americanPrice: 130, point: 24.5 },
+        ],
+      }),
+    );
+    expect(screen.getByText('DraftKings')).toBeTruthy();
+    expect(screen.getByText('-150')).toBeTruthy();
+    expect(screen.queryByText('best')).toBeNull();
   });
 });
 

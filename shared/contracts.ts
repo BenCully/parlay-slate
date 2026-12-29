@@ -114,7 +114,12 @@ const GatesSchema = Type.Object(
 
 const QuotedAltSchema = Type.Object(
   {
-    market: Type.Union([Type.Literal('moneyline'), Type.Literal('spread'), Type.Literal('total')]),
+    market: Type.Union([
+      Type.Literal('moneyline'),
+      Type.Literal('spread'),
+      Type.Literal('total'),
+      Type.Literal('prop'),
+    ]),
     side: Type.String({ maxLength: 120 }),
     book: Type.String({ maxLength: 80 }),
     americanPrice: Type.Number(),
@@ -571,7 +576,6 @@ export const ProgressSchema = Type.Object(
   },
   { additionalProperties: false },
 );
-
 export const HealthSchema = Type.Object(
   {
     ok: Type.Boolean(),
@@ -581,7 +585,6 @@ export const HealthSchema = Type.Object(
   },
   { additionalProperties: false },
 );
-
 const SlipBookSchema = Type.Union([
   Type.Literal('draftkings'),
   Type.Literal('hardrock'),

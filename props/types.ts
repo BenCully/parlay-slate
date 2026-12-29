@@ -1,6 +1,6 @@
 import type { InjuryReading } from '../espn/evidence.js';
 import type { PlayerRef } from '../espn/players.js';
-import type { SavedTeamMark } from '../shared/saved-slate.js';
+import type { SavedQuoteAlt, SavedTeamMark } from '../shared/saved-slate.js';
 
 // The gates live in shared/risk.ts. Do not copy a number here.
 
@@ -86,6 +86,8 @@ export type YardRow = {
   underBrief: Brief;
   book: string;
   quote: QuoteRead;
+  /** Other books quoting this player, market, and point. Absent when none did. */
+  quotes?: SavedQuoteAlt[];
 };
 
 export type SingleRow = {
@@ -106,6 +108,8 @@ export type SingleRow = {
   brief: Brief;
   book: string;
   quote: QuoteRead;
+  /** Other books quoting this player, market, and point. Absent when none did. */
+  quotes?: SavedQuoteAlt[];
 };
 
 type MissingRow = {

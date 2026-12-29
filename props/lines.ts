@@ -3,7 +3,8 @@ import type { PlayerRef } from '../espn/players.js';
 import { BOOKS, bookLabel } from '../odds/books.js';
 import type { OddsBook, OddsOutcome } from '../odds/cache.js';
 import { implied } from '../shared/parlay-math.js';
-import type { Posted, PropProfile, TeamMarket } from './types.js';
+import type { SavedQuoteAlt } from '../shared/saved-slate.js';
+import type { Built, Posted, PropProfile, TeamMarket } from './types.js';
 
 // The gates live in shared/risk.ts. Do not copy a number here.
 
@@ -96,6 +97,144 @@ function postedLines(outcomes: OddsOutcome[], book: string): Posted[] {
   return main;
 }
 
+function booksInOrder(books: OddsBook[]) {
+  const ordered: OddsBook[] = [];
+  for (const key of BOOKS) {
+    const book = books.find((item) => item.key === key);
+    if (book) ordered.push(book);
+  }
+  ordered.push(...books.filter((book) => !ordered.includes(book)));
+  return ordered;
+}
+
+const QUOTE_LIMIT = 12;
+
+/**
+ * Keep at most `limit` quotes in their existing order. The best American price
+ * stays in the slice when it would otherwise sit past the cap.
+ */
+export function capQuoteList(quotes: SavedQuoteAlt[], limit = QUOTE_LIMIT): SavedQuoteAlt[] {
+  if (quotes.length <= limit) return quotes;
+  let bestAt = 0;
+  for (let index = 1; index < quotes.length; index += 1) {
+    const quote = quotes[index];
+    const best = quotes[bestAt];
+    if (quote && best && quote.americanPrice > best.americanPrice) bestAt = index;
+  }
+  const keep = new Set(Array.from({ length: limit }, (_, index) => index));
+  if (!keep.has(bestAt)) {
+    keep.delete(limit - 1);
+    keep.add(bestAt);
+  }
+  return quotes.filter((_, index) => keep.has(index));
+}
+
+/** Unders must not fill the cap and push out a later book's Over. */
+function capBySide(quotes: SavedQuoteAlt[]): SavedQuoteAlt[] {
+  const bySide = new Map<string, SavedQuoteAlt[]>();
+  for (const quote of quotes) {
+    const list = bySide.get(quote.side) ?? [];
+    list.push(quote);
+    bySide.set(quote.side, list);
+  }
+  const kept = new Map<string, SavedQuoteAlt[]>();
+  for (const [side, list] of bySide) kept.set(side, capQuoteList(list));
+  const used = new Map<string, number>();
+  const out: SavedQuoteAlt[] = [];
+  for (const quote of quotes) {
+    const list = kept.get(quote.side) ?? [];
+    const index = used.get(quote.side) ?? 0;
+    if (list[index] === quote) {
+      out.push(quote);
+      used.set(quote.side, index + 1);
+    }
+  }
+  return out;
+}
+
+/**
+ * A null point is the yes line: an unpointed Yes or Over 0.5. A one-sided Over
+ * at any other number matches only that number, not a null quote.
+ */
+function pointMatches(wanted: number | null, actual: number | null, yesLine: boolean) {
+  if ((yesLine || wanted == null) && (wanted == null || wanted === 0.5)) return actual == null || actual === 0.5;
+  return wanted === actual;
+}
+
+/** The point the yes row actually priced, when that price was a one-sided Over. */
+function oneSidedOverPoint(books: OddsBook[], market: string, playerName: string, winningBook: string) {
+  const book = booksInOrder(books).find((item) => bookLabel(item) === winningBook);
+  if (!book) return null;
+  // The board still prices the first row. Later rows are alternates, not the taken line.
+  const outcomes = book.markets.find((item) => item.key === market)?.outcomes ?? [];
+  const line = postedLines(outcomes, winningBook).find((row) => nameKey(row.playerName) === nameKey(playerName));
+  if (!line || line.point == null || line.yesPrice != null) return null;
+  if (line.overPrice == null || line.underPrice != null) return null;
+  return line.point;
+}
+
+function outcomeSide(rawName: string, who: string) {
+  if (rawName === 'Over') return 'Over';
+  if (rawName === 'Under') return 'Under';
+  if (rawName === 'Yes' || rawName === who) return 'Yes';
+  return null;
+}
+
+/** Other books' quotes for one player, market, and point. The book that won the row is left out. */
+export function otherPropQuotes(
+  books: OddsBook[],
+  market: string,
+  playerName: string,
+  point: number | null,
+  winningBook: string,
+  shop?: { yesLine?: boolean },
+): SavedQuoteAlt[] {
+  const player = nameKey(playerName);
+  const yesLine = shop?.yesLine === true;
+  const quotes: SavedQuoteAlt[] = [];
+  for (const book of booksInOrder(books)) {
+    const label = bookLabel(book);
+    if (label === winningBook) continue;
+    for (const item of book.markets) {
+      if (item.key !== market) continue;
+      for (const outcome of item.outcomes) {
+        const rawName = String(outcome.name ?? '');
+        const who = String(
+          outcome.description || (!['Over', 'Under', 'Yes', 'No'].includes(rawName) ? rawName : ''),
+        ).trim();
+        if (!who || nameKey(who) !== player) continue;
+        const outcomePoint = typeof outcome.point === 'number' ? outcome.point : null;
+        if (!pointMatches(point, outcomePoint, yesLine)) continue;
+        const price = Number(outcome.price);
+        if (!Number.isFinite(price) || price === 0) continue;
+        const side = outcomeSide(rawName, who);
+        if (!side) continue;
+        quotes.push({ market: 'prop', side, book: label, americanPrice: price, point: outcomePoint });
+      }
+    }
+  }
+  return capBySide(quotes);
+}
+
+/** A one-sided Over at the yes line is that Yes bet. The other side is not. */
+function asYesQuotes(quotes: SavedQuoteAlt[]): SavedQuoteAlt[] {
+  return quotes.flatMap((quote) => {
+    if (quote.side === 'Under') return [];
+    if (quote.side === 'Over') return [{ ...quote, side: 'Yes' }];
+    return [quote];
+  });
+}
+
+/** Attach other books' quotes. The winning book's line is unchanged. */
+export function withPropQuotes(row: Built, books: OddsBook[]): Built {
+  if (row.kind === 'missing') return row;
+  const yes = row.kind === 'single' && row.side === 'Yes';
+  const point = yes ? oneSidedOverPoint(books, row.info.market, row.player.name, row.book) : row.point;
+  const raw = otherPropQuotes(books, row.info.market, row.player.name, point, row.book, { yesLine: yes });
+  const quotes = yes ? capQuoteList(asYesQuotes(raw)) : raw;
+  return quotes.length ? { ...row, quotes } : row;
+}
+
 /** The first book in BOOKS order whose posted lines match a player on this
  *  team, falling back through the other books (R06). A book that posted the
  *  market but matched nobody is skipped for a book that did. */
@@ -105,12 +244,7 @@ export function teamMarketLines(
   team: string,
   match: (team: string, player: string) => PlayerRef | null,
 ): TeamMarket {
-  const ordered: OddsBook[] = [];
-  for (const key of BOOKS) {
-    const book = books.find((item) => item.key === key);
-    if (book) ordered.push(book);
-  }
-  ordered.push(...books.filter((book) => !ordered.includes(book)));
+  const ordered = booksInOrder(books);
   let posted = false;
   for (const book of ordered) {
     const outcomes = book.markets.find((item) => item.key === market)?.outcomes;

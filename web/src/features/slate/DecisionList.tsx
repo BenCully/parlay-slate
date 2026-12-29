@@ -18,6 +18,7 @@ import {
   rowTitle,
   SPREAD_FLIP_TEXT,
 } from '../format';
+import { BestPrice } from './BestPrice';
 import { CrestMark } from './Crest';
 import { resolveCrest, type TeamMark, useCrestVersion } from './crests';
 import type { SlateGroup } from './grouping';
@@ -318,6 +319,7 @@ const DecisionRow = memo(function DecisionRow({
       </span>
       <span className={styles.price} id={`${row.id}-price`}>
         {priceText}
+        {row.legacy ? null : <BestPrice row={row} />}
       </span>
       {/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-labelledby target; this label is part of the row button's accessible name */}
       <span className={styles.action} id={`${row.id}-act`} aria-label={flip ? undefined : checkAria}>

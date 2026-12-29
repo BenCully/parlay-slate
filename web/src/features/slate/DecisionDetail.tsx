@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { RowDto } from '../../../../shared/contracts.js';
+import { bestQuote, sameQuotedSelection } from '../../../../shared/parlay-math.js';
 import type { SavedWeatherGame } from '../../../../shared/saved-slate.js';
 import { Badge, type BadgeTone } from '../../components/Badge';
 import { CopyButton } from '../../components/CopyButton';
@@ -354,7 +355,7 @@ function Provenance({ row }: { row: StructuredRow }) {
           ) : null}
         </details>
       ) : null}
-      <AlternativesTable alternatives={alternatives} />
+      <AlternativesTable alternatives={alternatives} row={row} />
     </section>
   );
 }
@@ -363,19 +364,26 @@ function americanText(value: number) {
   return value > 0 ? `+${value}` : `${value}`;
 }
 
-/** Quoted alternatives in the order the save recorded them, which is book order. Best is per side. */
-function AlternativesTable({ alternatives }: { alternatives: NonNullable<StructuredRow['quotedAlternatives']> }) {
+/** Quoted alternatives in the order the save recorded them, which is book order. */
+function AlternativesTable({
+  alternatives,
+  row,
+}: {
+  alternatives: NonNullable<StructuredRow['quotedAlternatives']>;
+  row: StructuredRow;
+}) {
   if (!alternatives.length) return null;
-  const bestBySide = new Map<string, number>();
-  alternatives.forEach((alt, index) => {
-    // Keyed by market and side: new saves filter to one market, but a legacy
-    // save can carry several, and "best" must not cross markets.
-    const key = `${alt.market}|${alt.side}`;
-    const best = bestBySide.get(key);
-    const bestAlt = best == null ? undefined : alternatives[best];
-    if (best == null || !bestAlt || alt.americanPrice > bestAlt.americanPrice) bestBySide.set(key, index);
-  });
-  const bestIndexes = new Set(bestBySide.values());
+  const best = bestQuote(row);
+  const bestIndex =
+    best == null
+      ? -1
+      : alternatives.findIndex(
+          (alt) =>
+            alt.book === best.book &&
+            alt.americanPrice === best.americanPrice &&
+            alt.point === best.point &&
+            sameQuotedSelection(row, alt),
+        );
   return (
     <table className={styles.altTable}>
       <caption>Other books quoting this pick</caption>
@@ -389,12 +397,12 @@ function AlternativesTable({ alternatives }: { alternatives: NonNullable<Structu
       </thead>
       <tbody>
         {alternatives.map((alt, index) => {
-          const best = bestIndexes.has(index);
+          const marked = index === bestIndex;
           return (
             // biome-ignore lint/suspicious/noArrayIndexKey: alternatives are positional save records; identical book/side rows can repeat
-            <tr key={`${alt.book}-${alt.side}-${index}`} className={best ? styles.altBest : undefined}>
+            <tr key={`${alt.book}-${alt.side}-${index}`} className={marked ? styles.altBest : undefined}>
               <td>
-                {best ? (
+                {marked ? (
                   <>
                     <strong>{alt.book}</strong> <span className={styles.bestMark}>best</span>
                   </>
@@ -402,7 +410,7 @@ function AlternativesTable({ alternatives }: { alternatives: NonNullable<Structu
                   alt.book
                 )}
               </td>
-              <td>{best ? <strong>{americanText(alt.americanPrice)}</strong> : americanText(alt.americanPrice)}</td>
+              <td>{marked ? <strong>{americanText(alt.americanPrice)}</strong> : americanText(alt.americanPrice)}</td>
               <td>{alt.point ?? '—'}</td>
               <td>{alt.side}</td>
             </tr>
