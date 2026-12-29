@@ -56,14 +56,24 @@ function run(
     riskLevel?: number | null;
     policyVersion?: string | null;
     gatesJson?: string | null;
+    weatherOn?: number | null;
   } = {},
 ) {
   handle.run(
     `INSERT INTO runs (
       run_id, source_path, source_kind, content_hash, provenance, status, saved_at, slate_day,
-      model, gates_json, risk_level, policy_version, config_fingerprint, sports_json, imported_at, updated_at
-    ) VALUES (?, 'history/x', 'history', ?, 'structured', 'succeeded', '2026-06-02T00:00:00Z', '2026-06-01', ?, ?, ?, ?, 'fp', '[]', '2026-06-02T00:00:00Z', '2026-06-02T00:00:00Z')`,
-    [id, id, model, options.gatesJson ?? null, options.riskLevel ?? null, options.policyVersion ?? null],
+      model, gates_json, risk_level, policy_version, config_fingerprint, sports_json, imported_at, updated_at,
+      weather_on
+    ) VALUES (?, 'history/x', 'history', ?, 'structured', 'succeeded', '2026-06-02T00:00:00Z', '2026-06-01', ?, ?, ?, ?, 'fp', '[]', '2026-06-02T00:00:00Z', '2026-06-02T00:00:00Z', ?)`,
+    [
+      id,
+      id,
+      model,
+      options.gatesJson ?? null,
+      options.riskLevel ?? null,
+      options.policyVersion ?? null,
+      options.weatherOn ?? null,
+    ],
   );
 }
 
@@ -88,14 +98,19 @@ function leg(
     derivedFrom?: string | null;
     favoriteMin?: number | null;
     verifyMin?: number | null;
+    book?: string | null;
+    clvPct?: number | null;
+    contextOn?: number | null;
+    backToBack?: number | null;
   },
 ) {
   handle.run(
     `INSERT INTO predicted_legs (
       leg_id, run_id, decision_id, board_kind, sport, league, event_id, kickoff, matchup, team, opponent,
       market, selection, action, confidence_tier, slip, rationale, eligibility, gradeable,
-      american_price, implied_prob, fair_prob, fair_method, model_prob, confidence, derived_from, favorite_min, verify_min
-    ) VALUES (?, ?, ?, 'games', ?, ?, 'e', ?, 'm', 'Home', 'Away', ?, 'Home', ?, 'ge90', 'Take', '', '', 1, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      american_price, implied_prob, fair_prob, fair_method, model_prob, confidence, derived_from, favorite_min, verify_min,
+      book, clv_pct, context_on, back_to_back
+    ) VALUES (?, ?, ?, 'games', ?, ?, 'e', ?, 'm', 'Home', 'Away', ?, 'Home', ?, 'ge90', 'Take', '', '', 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       input.id,
       input.runId,
@@ -114,6 +129,10 @@ function leg(
       input.derivedFrom ?? null,
       input.favoriteMin ?? null,
       input.verifyMin ?? null,
+      input.book ?? null,
+      input.clvPct ?? null,
+      input.contextOn ?? null,
+      input.backToBack ?? null,
     ],
   );
   if (input.result) {
@@ -704,6 +723,65 @@ test('spread flips stay out of ordinary Take counts and appear in their own slic
     assert.equal(actions.find((row) => row.key === 'take')?.n, 1);
     const cutoff = cutoffRecord(opened.handle, { ...FILTER, actions: ['take'] }, 0.8);
     assert.equal(cutoff.n, 1);
+  } finally {
+    opened.restore();
+  }
+});
+
+test('book, CLV sign, weather, context, and back-to-back breakdowns return rows', () => {
+  const opened = db();
+  try {
+    const on = 'run_b1000000000000000000000000000001';
+    const off = 'run_b2000000000000000000000000000002';
+    const missing = 'run_b3000000000000000000000000000003';
+    run(opened.handle, on, 'jev', { weatherOn: 1 });
+    run(opened.handle, off, 'jev', { weatherOn: 0 });
+    run(opened.handle, missing);
+    const add = (
+      index: number,
+      runId: string,
+      extra: { book?: string | null; clvPct?: number | null; contextOn?: number | null; backToBack?: number | null },
+    ) => {
+      leg(opened.handle, {
+        id: `leg_${index.toString(16).padStart(24, 'b')}`,
+        runId,
+        result: 'win',
+        decision: `ctx-${index}`,
+        implied: 0.6,
+        ...extra,
+      });
+    };
+    for (let index = 0; index < 4; index += 1) {
+      add(index, on, { book: 'FanDuel', clvPct: 1.2, contextOn: 1, backToBack: 1 });
+    }
+    for (let index = 4; index < 9; index += 1) {
+      add(index, on, { book: 'DraftKings', clvPct: -0.4, contextOn: 0, backToBack: 0 });
+    }
+    add(9, off, { clvPct: 0 });
+    add(10, missing, { book: 'Caesars', contextOn: 1, backToBack: 1 });
+    for (const runId of [on, off, missing]) refreshRun(opened.handle, runId);
+    const filter = { ...FILTER, minSample: 5 };
+    const keys = (dimension: string) =>
+      breakdownBy(opened.handle, filter, dimension)
+        .map((row) => row.key)
+        .sort();
+    assert.deepEqual(keys('book'), ['', 'Caesars', 'DraftKings', 'FanDuel']);
+    assert.deepEqual(keys('clv_sign'), ['flat', 'negative', 'positive', 'unavailable']);
+    assert.deepEqual(keys('weather'), ['off', 'on']);
+    const weather = breakdownBy(opened.handle, filter, 'weather');
+    assert.equal(weather.find((row) => row.key === 'on')?.n, 9);
+    assert.equal(weather.find((row) => row.key === 'off')?.n, 2);
+    assert.deepEqual(keys('context'), ['not recorded', 'off', 'on']);
+    assert.deepEqual(keys('back_to_back'), ['no', 'not recorded', 'yes']);
+    assert.deepEqual(keys('market'), ['moneyline']);
+    assert.deepEqual(keys('odds_bucket'), ['fav']);
+    assert.deepEqual(keys('action'), ['take']);
+    const books = breakdownBy(opened.handle, filter, 'book');
+    assert.equal(books.find((row) => row.key === 'FanDuel')?.n, 4);
+    assert.equal(books.find((row) => row.key === 'FanDuel')?.lowSample, true);
+    assert.equal(books.find((row) => row.key === 'DraftKings')?.n, 5);
+    assert.equal(books.find((row) => row.key === 'DraftKings')?.lowSample, false);
+    assert.throws(() => breakdownBy(opened.handle, filter, 'not-a-dimension'), /Unknown breakdown dimension/);
   } finally {
     opened.restore();
   }

@@ -708,6 +708,15 @@ ALTER TABLE analytics_leg_facts ADD COLUMN clv_pct REAL;
 ALTER TABLE analytics_leg_facts ADD COLUMN beat_close INTEGER;
 `;
 
+const CONTEXT_BREAKDOWN_SQL = `
+ALTER TABLE runs ADD COLUMN weather_on INTEGER;
+ALTER TABLE predicted_legs ADD COLUMN context_on INTEGER;
+ALTER TABLE predicted_legs ADD COLUMN back_to_back INTEGER;
+ALTER TABLE analytics_leg_facts ADD COLUMN weather_on INTEGER;
+ALTER TABLE analytics_leg_facts ADD COLUMN context_on INTEGER;
+ALTER TABLE analytics_leg_facts ADD COLUMN back_to_back INTEGER;
+`;
+
 const MIGRATIONS: readonly Migration[] = [
   { id: 1, name: '1_review_core', sql: CORE_SQL },
   { id: 2, name: '2_review_views', sql: VIEWS_SQL },
@@ -716,10 +725,11 @@ const MIGRATIONS: readonly Migration[] = [
   { id: 5, name: '5_run_risk', sql: RUN_RISK_SQL },
   { id: 6, name: '6_derived_flip_scorecard', sql: DERIVED_FLIP_SCORECARD_SQL },
   { id: 7, name: '7_leg_clv', sql: LEG_CLV_SQL },
+  { id: 8, name: '8_context_breakdowns', sql: CONTEXT_BREAKDOWN_SQL },
 ];
 
 /** Latest review schema. `user_version` matches this after `migrate`. */
-export const REVIEW_USER_VERSION = 7;
+export const REVIEW_USER_VERSION = 8;
 
 export function migrate(db: ReviewDb, through?: number) {
   db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (

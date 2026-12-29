@@ -111,6 +111,7 @@ test('an unknown leg id is stripped and invalid JSON is stored without throwing'
     gates_json: '{}',
     risk_level: null,
     policy_version: null,
+    weather_on: null,
     config_fingerprint: 'fp',
     sports_json: '[]',
     leg_count: 0,

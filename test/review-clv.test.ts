@@ -69,7 +69,7 @@ test('migration 7 keeps rows written at user_version 6 and leaves CLV null', () 
       [LEG, RUN],
     );
     migrate(opened.db);
-    assert.equal(userVersion(opened.db), 7);
+    assert.equal(userVersion(opened.db), 8);
     const leg = opened.db.get<{ team: string; clv_pct: number | null; beat_close: number | null }>(
       'SELECT team, clv_pct, beat_close FROM predicted_legs WHERE leg_id = ?',
       [LEG],

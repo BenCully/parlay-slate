@@ -15,7 +15,7 @@ test('migrations apply on an empty database and do nothing the second time', () 
   assert.ok(db);
   migrate(db);
   assert.equal(userVersion(db), REVIEW_USER_VERSION);
-  assert.equal(REVIEW_USER_VERSION, 7);
+  assert.equal(REVIEW_USER_VERSION, 8);
   const first = db.all<{ id: number }>('SELECT id FROM schema_migrations ORDER BY id');
   migrate(db);
   const second = db.all<{ id: number }>('SELECT id FROM schema_migrations ORDER BY id');
@@ -25,7 +25,7 @@ test('migrations apply on an empty database and do nothing the second time', () 
   );
   assert.deepEqual(
     first.map((row) => row.id),
-    [1, 2, 3, 4, 5, 6, 7],
+    [1, 2, 3, 4, 5, 6, 7, 8],
   );
   const tables = db.all<{ name: string }>(
     "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'analytics%' ORDER BY name",
@@ -37,14 +37,20 @@ test('migrations apply on an empty database and do nothing the second time', () 
   const runCols = db.all<{ name: string }>('PRAGMA table_info(runs)').map((row) => row.name);
   assert.ok(runCols.includes('risk_level'));
   assert.ok(runCols.includes('policy_version'));
+  assert.ok(runCols.includes('weather_on'));
   const legCols = db.all<{ name: string }>('PRAGMA table_info(predicted_legs)').map((row) => row.name);
   assert.ok(legCols.includes('derived_from'));
   assert.ok(legCols.includes('verify_min'));
   assert.ok(legCols.includes('clv_pct'));
   assert.ok(legCols.includes('beat_close'));
+  assert.ok(legCols.includes('context_on'));
+  assert.ok(legCols.includes('back_to_back'));
   const factCols = db.all<{ name: string }>('PRAGMA table_info(analytics_leg_facts)').map((row) => row.name);
   assert.ok(factCols.includes('risk_level'));
   assert.ok(factCols.includes('derived_from'));
+  assert.ok(factCols.includes('weather_on'));
+  assert.ok(factCols.includes('context_on'));
+  assert.ok(factCols.includes('back_to_back'));
   const tags = db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE name = 'diagnostic_tag_legs'");
   assert.equal(tags.length, 1);
   const card = db.get<{ sql: string }>("SELECT sql FROM sqlite_master WHERE name = 'v_run_scorecard'");
@@ -57,6 +63,68 @@ test('migrations apply on an empty database and do nothing the second time', () 
     views.map((row) => row.name),
     ['v_graded_legs', 'v_run_scorecard'],
   );
+  closeReviewHandle(db);
+  if (previous === undefined) delete process.env.PARLAY_REVIEW_DB;
+  else process.env.PARLAY_REVIEW_DB = previous;
+});
+
+test('migration 8 keeps rows written at user_version 7 and leaves the new columns null', () => {
+  const previous = process.env.PARLAY_REVIEW_DB;
+  process.env.PARLAY_REVIEW_DB = ':memory:';
+  const db = openReviewDb(resolveDataPaths());
+  assert.ok(db);
+  migrate(db, 7);
+  assert.equal(userVersion(db), 7);
+  const runId = 'run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+  const legId = 'leg_aaaaaaaaaaaaaaaaaaaaaaaa';
+  db.run(
+    `INSERT INTO runs (
+      run_id, source_path, source_kind, content_hash, provenance, status, saved_at,
+      config_fingerprint, sports_json, imported_at, updated_at
+    ) VALUES (?, 'history/x', 'history', 'h', 'structured', 'succeeded', '2026-06-02T00:00:00Z',
+      'fp', '[]', '2026-06-02T00:00:00Z', '2026-06-02T00:00:00Z')`,
+    [runId],
+  );
+  db.run(
+    `INSERT INTO predicted_legs (
+      leg_id, run_id, decision_id, board_kind, sport, event_id, kickoff, matchup, team, opponent,
+      market, selection, action, confidence_tier, slip, rationale, eligibility
+    ) VALUES (?, ?, 'd', 'games', 'Football', 'e', '2026-06-01T18:00:00Z', 'm', 'Chiefs', 'Raiders',
+      'moneyline', 'Chiefs', 'take', 'ge90', 'Take', '', '')`,
+    [legId, runId],
+  );
+  db.run(
+    `INSERT INTO analytics_leg_facts (
+      leg_id, run_id, sport_id, sport, market, action, result, market_prob_kind,
+      confidence_tier, odds_bucket, kickoff, kickoff_day
+    ) VALUES (?, ?, 'football', 'Football', 'moneyline', 'take', 'win', 'fair', 'ge90', 'fav',
+      '2026-06-01T18:00:00Z', '2026-06-01')`,
+    [legId, runId],
+  );
+  migrate(db);
+  assert.equal(userVersion(db), 8);
+  const run = db.get<{ team_source: string; weather_on: number | null }>(
+    `SELECT 'Chiefs' AS team_source, weather_on FROM runs WHERE run_id = ?`,
+    [runId],
+  );
+  assert.equal(run?.weather_on, null);
+  const leg = db.get<{ team: string; context_on: number | null; back_to_back: number | null }>(
+    'SELECT team, context_on, back_to_back FROM predicted_legs WHERE leg_id = ?',
+    [legId],
+  );
+  assert.equal(leg?.team, 'Chiefs');
+  assert.equal(leg?.context_on, null);
+  assert.equal(leg?.back_to_back, null);
+  const fact = db.get<{
+    sport: string;
+    weather_on: number | null;
+    context_on: number | null;
+    back_to_back: number | null;
+  }>('SELECT sport, weather_on, context_on, back_to_back FROM analytics_leg_facts WHERE leg_id = ?', [legId]);
+  assert.equal(fact?.sport, 'Football');
+  assert.equal(fact?.weather_on, null);
+  assert.equal(fact?.context_on, null);
+  assert.equal(fact?.back_to_back, null);
   closeReviewHandle(db);
   if (previous === undefined) delete process.env.PARLAY_REVIEW_DB;
   else process.env.PARLAY_REVIEW_DB = previous;

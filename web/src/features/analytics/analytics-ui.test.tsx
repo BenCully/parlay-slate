@@ -643,6 +643,12 @@ describe('Analytics pages', () => {
     renderAt('/analytics', <AnalyticsPage />);
     const region = await screen.findByRole('region', { name: 'Breakdowns' });
     // Breakdowns default to the market dimension (ANLY-12), not league.
+    const dimension = screen.getByLabelText('Dimension');
+    expect(within(dimension).getByRole('option', { name: 'Book' })).toBeTruthy();
+    expect(within(dimension).getByRole('option', { name: 'CLV sign' })).toBeTruthy();
+    expect(within(dimension).getByRole('option', { name: 'Weather' })).toBeTruthy();
+    expect(within(dimension).getByRole('option', { name: 'Context' })).toBeTruthy();
+    expect(within(dimension).getByRole('option', { name: 'Back-to-back' })).toBeTruthy();
     expect(await within(region).findByRole('cell', { name: 'Moneyline' })).toBeTruthy();
     expect(within(region).getByRole('cell', { name: '6-2-0' })).toBeTruthy();
     const user = userEvent.setup();

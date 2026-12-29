@@ -58,6 +58,8 @@ export type LegInsert = {
   derived_from: string | null;
   favorite_min: number | null;
   verify_min: number | null;
+  context_on: number | null;
+  back_to_back: number | null;
 };
 
 const LEG_COLUMNS = Object.keys({
@@ -118,6 +120,8 @@ const LEG_COLUMNS = Object.keys({
   derived_from: '',
   favorite_min: '',
   verify_min: '',
+  context_on: '',
+  back_to_back: '',
 } satisfies Record<keyof LegInsert, string>) as (keyof LegInsert)[];
 
 export type ParlayInsert = {

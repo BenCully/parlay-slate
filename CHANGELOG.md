@@ -6,11 +6,23 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-28T22:09:28-06:00
+
+A slate with no `weather` key imports as off (`weather_on` 0), the same as a weather block whose `enabled` is not strictly true. Only `enabled === true` imports as on. The weather breakdown labels that flag `off`, including a null left from an earlier import, instead of `not recorded`. `context_on` no longer looks at slate-root `schedule` or `injuries`. It is on only when `propContext` or `starters` is an object with `enabled === true`. A decision `schedule.backToBack` still sets `back_to_back` and does not set `context_on`. An injury array does not set `context_on`. Risk-50 gates and tickets are unchanged. Risk-50 slate output is unchanged. `shared/risk.ts` was not edited.
+
+`npm run check`: typecheck, 516 unit tests (27.9s), 56 API tests (15.6s), lint (6 pre-existing warnings), size budget. No paid call was made.
+
 ## 2026-12-28T22:00:41-06:00
 
 Closing-line value now stores a spread when the cached outcome is that team at the same point. Saved spread rows keep `side` as `favorite` or `underdog`; the close match uses the team and the point instead, and a different point stays null. A Formula 1 close must be the same cached event id and the same outright phrase (`to win the race`, `to finish top 2`, `to finish on the podium`). A podium leg no longer takes the race-win price of the same driver, including when both prices share an event. A game market with no outright phrase still matches on the name key. A null close stays null. Risk-50 gates and tickets are unchanged. Risk-50 slate output is unchanged. `shared/risk.ts` was not edited.
 
 `npm run check`: typecheck, 513 unit tests (30.0s), 56 API tests (16.2s), lint (6 pre-existing warnings), size budget. No paid call was made.
+
+## 2026-12-28T21:16:00-06:00
+
+Analytics can break settled legs down by book, CLV sign, weather, context, and back-to-back. The only UI change is those five options on the Analytics breakdown select. Migration 8 (`8_context_breakdowns`, review user_version 8) adds nullable `weather_on` on runs and on the analytics fact copy, and nullable `context_on` and `back_to_back` on predicted legs and on the facts. Existing rows stay, with the new columns null. Import sets `weather_on` from `slate.weather`: 1 when enabled, 0 when the block is present and off, null when weather is absent. `context_on` is 1 when any of `propContext`, `schedule`, `starters`, or `injuries` is an object with `enabled === true`, 0 when at least one of those keys is present and none are on, and null when none of the keys are present. `back_to_back` is 1 or 0 only when `decision.schedule` is an object with boolean `backToBack`, otherwise null. Those fields are read with a local helper and are not added to the public `SavedDecision` type. A save that omits them still imports. Fact refresh copies `weather_on` from the run and the two leg flags onto `analytics_leg_facts`, the same way `clv_pct` is copied. Book reads the existing `predicted_legs.book` column. CLV sign reads `clv_pct` from migration 7: unavailable, positive, negative, or flat. This stacks on PR 72 (https://github.com/BenCully/parlay-slate/pull/72). Existing breakdown keys and their SQL are unchanged. A group smaller than the minimum sample is low-sample; a group at the minimum is not. Gates, actions, tickets, evidence, and `shared/risk.ts` are unchanged. Risk-50 slate output is unchanged. `DECISION_PROMPT_VERSION` was not bumped.
+
+`npm run check`: typecheck, 514 unit tests (26.3s), 56 API tests (16.1s), lint (6 pre-existing warnings), size budget. `npm run test:web`: 48 files, 398 tests (6.9s). `npm run build:web` and gzip budgets passed (main 162209, analytics 10030, review 12130 of 13000, compare 4623). knip passed. `npm run test:e2e`: 24 passed. The two Darwin runs snapshots differ by 943 desktop and 958 mobile pixels, the same diff already recorded on unmodified main. Those snapshots were not updated. The analytics viewport shots did not differ, because the new options sit below the frozen viewport, so they were not updated. No paid call was made.
 
 ## 2026-12-28T20:50:04-06:00
 

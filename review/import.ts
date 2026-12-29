@@ -46,6 +46,45 @@ type RunGates = {
   };
 };
 
+/** 1 when `slate.weather.enabled` is true. A missing block, or any other enabled value, is off. */
+function weatherFlag(slate: SavedSlate): number {
+  return slate.weather?.enabled === true ? 1 : 0;
+}
+
+const CONTEXT_KEYS = ['propContext', 'starters'] as const;
+
+function enabledBlock(value: unknown) {
+  return (
+    value !== null &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    (value as { enabled?: unknown }).enabled === true
+  );
+}
+
+/**
+ * 1 when prop context or starters is on, 0 when at least one of those keys is
+ * saved and neither is on, null when the save has neither. Schedule spots and
+ * injury lists are not this check. These keys are optional fields other saves
+ * write; this reader does not add them to SavedSlate.
+ */
+function contextFlag(slate: SavedSlate): number | null {
+  const raw = slate as unknown as Record<string, unknown>;
+  const present = CONTEXT_KEYS.filter((key) => Object.hasOwn(raw, key));
+  if (!present.length) return null;
+  return present.some((key) => enabledBlock(raw[key])) ? 1 : 0;
+}
+
+/** 1 or 0 only when decision.schedule is an object with a boolean backToBack. Otherwise null. */
+function backToBackFlag(decision: SavedDecision): number | null {
+  const schedule = (decision as unknown as { schedule?: unknown }).schedule;
+  if (schedule === null || typeof schedule !== 'object' || Array.isArray(schedule)) return null;
+  const flag = (schedule as { backToBack?: unknown }).backToBack;
+  if (flag === true) return 1;
+  if (flag === false) return 0;
+  return null;
+}
+
 /** Pre-risk slates (no risk block) keep legacy gates but record risk: null, not 50 (D6). */
 function slateGates(slate: SavedSlate): RunGates {
   const risk = slate.risk ?? null;
@@ -240,6 +279,7 @@ function mapSlate(
   const models = new Set<string>();
   const prompts = new Set<string>();
   const gatesInfo = slateGates(slate);
+  const contextOn = contextFlag(slate);
   for (const sport of sports) {
     for (const board of boardsOf(sport)) {
       const games = board.games.decisions ?? [];
@@ -250,11 +290,11 @@ function mapSlate(
       const chunk = [...games, ...derived, ...props];
       const fair = fairQuotes(chunk.map((decision) => fairSide(decision, sport.label, board.league)));
       for (const decision of games)
-        legs.push(legFrom(runId, sport.label, board.league, 'games', decision, fair, evidence, gatesInfo));
+        legs.push(legFrom(runId, sport.label, board.league, 'games', decision, fair, evidence, gatesInfo, contextOn));
       for (const decision of derived)
-        legs.push(legFrom(runId, sport.label, board.league, 'games', decision, fair, evidence, gatesInfo));
+        legs.push(legFrom(runId, sport.label, board.league, 'games', decision, fair, evidence, gatesInfo, contextOn));
       for (const decision of props)
-        legs.push(legFrom(runId, sport.label, board.league, 'props', decision, fair, evidence, gatesInfo));
+        legs.push(legFrom(runId, sport.label, board.league, 'props', decision, fair, evidence, gatesInfo, contextOn));
       for (const [index, ticket] of (board.games.tickets ?? []).entries()) {
         const built = parlayFrom(runId, sport.label, board.league, ticket, index, legs);
         if (built) parlays.push(built);
@@ -313,6 +353,7 @@ function mapSlate(
     graded_at: null,
     imported_at: now,
     updated_at: now,
+    weather_on: weatherFlag(slate),
   };
   return { run, legs, parlays };
 }
@@ -361,6 +402,7 @@ function legFrom(
   fair: Map<string, { fair: number | null; method: string | null; hold: number | null }>,
   evidence: Map<string, string>,
   gatesInfo: RunGates,
+  contextOn: number | null,
 ): LegInsert {
   const marketKey = marketKeyOf(decision, sport);
   const grade = gradeableOf(decision, sport, marketKey);
@@ -429,6 +471,8 @@ function legFrom(
     derived_from: decision.derivedFrom ?? null,
     favorite_min: decision.gates?.favoriteMin ?? gatesInfo.gates.minImplied,
     verify_min: decision.gates?.verifyMin ?? gatesInfo.gates.verifyMin,
+    context_on: contextOn,
+    back_to_back: backToBackFlag(decision),
   };
 }
 

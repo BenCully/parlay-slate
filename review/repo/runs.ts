@@ -32,6 +32,7 @@ export type RunRow = {
   graded_at: string | null;
   imported_at: string;
   updated_at: string;
+  weather_on: number | null;
 };
 
 const RUN_COLUMNS = [
@@ -66,6 +67,7 @@ const RUN_COLUMNS = [
   'graded_at',
   'imported_at',
   'updated_at',
+  'weather_on',
 ] as const;
 
 export function getRun(db: ReviewDb, runId: string) {
