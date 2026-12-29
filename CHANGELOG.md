@@ -6,6 +6,12 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-28T21:56:36-06:00
+
+A live ESPN quote that does not parse no longer fills the current price or point from the close. `OFF` and a zero American price stay null, so the move text stays absent, and the open is unchanged. A cached pregame summary has no live quotes, so it is skipped once the scoreboard state is `in` or `post`. That skip does not fetch a replacement. A cached summary that already has live quotes is still used inside its TTL. The odds cache is untouched. Risk-50 gates and tickets are unchanged.
+
+`npm run check`: typecheck, 518 unit tests (25.8s), 56 API tests (15.6s), lint (6 pre-existing warnings), size budget. No paid call was made.
+
 ## 2026-12-28T20:23:01-06:00
 
 Games rows can show the DraftKings opening line next to the current line. The read is the free ESPN game summary `pickcenter`, cached with the other ESPN pages. Before the game starts, `close` is the current price. After the start, `live` is the current price. `PARLAY_MARKET_OPEN` defaults to on. Set it to `0` to skip the extra summary reads. A miss, an empty `pickcenter`, or a lookup error omits `marketOpen` and does not fail the run. The bet detail says, for a moneyline, "DraftKings opened -365, now -345 (implied 78.5% → 77.5%)". A spread that moved shows "Opened -5.5 → -4.5" on the matchup head. Older saves have no line. Actions, gates, evidence, and tickets are unchanged. `DECISION_PROMPT_VERSION` was not bumped. Risk-50 output is unchanged apart from the optional `marketOpen` field. No paid call was made.

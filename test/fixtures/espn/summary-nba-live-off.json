@@ -1,0 +1,40 @@
+{
+  "header": {
+    "competitions": [
+      {
+        "status": {
+          "type": { "state": "in", "name": "STATUS_IN_PROGRESS", "completed": false }
+        }
+      }
+    ]
+  },
+  "pickcenter": [
+    {
+      "provider": { "id": "100", "name": "DraftKings", "priority": 1 },
+      "moneyline": {
+        "home": {
+          "open": { "odds": "-416" },
+          "close": { "odds": "-394" },
+          "live": { "odds": "OFF" }
+        },
+        "away": {
+          "open": { "odds": "+330" },
+          "close": { "odds": "+310" },
+          "live": { "odds": 0 }
+        }
+      },
+      "pointSpread": {
+        "home": {
+          "open": { "line": "-7.5", "odds": "-110" },
+          "close": { "line": "-6.5", "odds": "-108" },
+          "live": { "line": "OFF", "odds": "-112" }
+        },
+        "away": {
+          "open": { "line": "+7.5", "odds": "-110" },
+          "close": { "line": "+6.5", "odds": "-112" },
+          "live": { "line": "+9.5", "odds": "-110" }
+        }
+      }
+    }
+  ]
+}

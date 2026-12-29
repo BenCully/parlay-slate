@@ -1,7 +1,8 @@
 // DraftKings open and current prices from an ESPN game summary pickcenter.
 // A miss returns null and never fails the run. Pregame `close` is the current
-// price. After the game starts, `live` is the current price and `close` is the
-// closing number.
+// price. After the game starts, `live` is the current price. A live field that
+// does not parse stays null, and a cached pregame body is not reused once the
+// scoreboard says the game is in progress or final.
 import { envValue } from '../core/env.js';
 import { assertNetworkAllowed } from '../core/network.js';
 import { linkedTimeout, rethrowIfStopped } from '../core/progress.js';
@@ -79,35 +80,29 @@ function lineNumber(value: unknown): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-function readQuote(value: unknown, live: boolean): PickSide {
+function readQuote(value: unknown): PickSide {
   const row = isRecord(value) ? value : {};
   const open = isRecord(row.open) ? row.open : {};
   const close = isRecord(row.close) ? row.close : {};
-  const liveRow = live && isRecord(row.live) ? row.live : null;
-  const livePrice = liveRow ? american(liveRow.odds) : null;
-  const livePoint = liveRow ? lineNumber(liveRow.line) : null;
+  // A posted live quote owns this side. OFF, zero, or any other value that
+  // does not parse stays null. Close is not a stand-in, and neither is zero.
+  const liveRow = isRecord(row.live) ? row.live : null;
   return {
     openPrice: american(open.odds),
     openPoint: lineNumber(open.line),
-    currentPrice: livePrice != null ? livePrice : american(close.odds),
-    currentPoint: livePoint != null ? livePoint : lineNumber(close.line),
+    currentPrice: liveRow ? american(liveRow.odds) : american(close.odds),
+    currentPoint: liveRow ? lineNumber(liveRow.line) : lineNumber(close.line),
   };
-}
-
-function hasLive(value: unknown) {
-  return isRecord(value) && isRecord(value.live);
 }
 
 function homeAway(value: unknown): { home: PickSide; away: PickSide } {
   const row = isRecord(value) ? value : {};
-  const live = hasLive(row.home) || hasLive(row.away);
-  return { home: readQuote(row.home, live), away: readQuote(row.away, live) };
+  return { home: readQuote(row.home), away: readQuote(row.away) };
 }
 
 function overUnder(value: unknown): { over: PickSide; under: PickSide } {
   const row = isRecord(value) ? value : {};
-  const live = hasLive(row.over) || hasLive(row.under);
-  return { over: readQuote(row.over, live), under: readQuote(row.under, live) };
+  return { over: readQuote(row.over), under: readQuote(row.under) };
 }
 
 function useful(side: PickSide) {
@@ -178,10 +173,49 @@ export function marketOpenFor(
   };
 }
 
-async function readSummary(url: string): Promise<{ body: unknown; observedAt: string } | null> {
+function phaseOf(holder: unknown): string {
+  if (!isRecord(holder) || !isRecord(holder.status)) return '';
+  const status = holder.status;
+  const typed = isRecord(status.type) && typeof status.type.state === 'string' ? status.type.state : '';
+  const label = typed || (typeof status.state === 'string' ? status.state : '');
+  return label.trim().toLowerCase();
+}
+
+/** Scoreboard phase for one event. Competition status wins; the event status is the older shape. */
+function eventPhase(body: unknown, espnEventId: string): string {
+  if (!isRecord(body) || !Array.isArray(body.events)) return '';
+  for (const event of body.events) {
+    if (!isRecord(event) || (typeof event.id === 'string' ? event.id.trim() : '') !== espnEventId) continue;
+    const competition = Array.isArray(event.competitions) ? event.competitions[0] : undefined;
+    return phaseOf(competition) || phaseOf(event);
+  }
+  return '';
+}
+
+function marketHasLive(value: unknown) {
+  if (!isRecord(value)) return false;
+  return Object.values(value).some((side) => isRecord(side) && isRecord(side.live));
+}
+
+/** True when the summary already carries a live quote. A pregame body has none. */
+function bodyHasLiveQuotes(body: unknown) {
+  if (!isRecord(body) || !Array.isArray(body.pickcenter)) return false;
+  return body.pickcenter.some((item) => {
+    if (!isRecord(item)) return false;
+    return marketHasLive(item.moneyline) || marketHasLive(item.pointSpread) || marketHasLive(item.total);
+  });
+}
+
+async function readSummary(url: string, phase: string): Promise<{ body: unknown; observedAt: string } | null> {
   try {
     const cached = await readEspnCacheStamped(url, 'day');
-    if (cached) return { body: cached.body, observedAt: cached.savedAt };
+    if (cached) {
+      // The day cache key is only the summary URL, so a pregame body is still
+      // fresh after tip. Do not use it as the current price, and do not fetch
+      // a replacement. A body that already has live quotes stays inside its TTL.
+      if ((phase === 'in' || phase === 'post') && !bodyHasLiveQuotes(cached.body)) return null;
+      return { body: cached.body, observedAt: cached.savedAt };
+    }
     assertNetworkAllowed('espn');
     const response = await fetch(url, {
       signal: linkedTimeout(10_000),
@@ -224,7 +258,7 @@ export async function loadMarketOpens(input: {
     await mapPool(matches, 4, async (match) => {
       const url = summaryUrl(input.scoreboard, match.espnEventId);
       if (!url) return;
-      const read = await readSummary(url);
+      const read = await readSummary(url, eventPhase(body, match.espnEventId));
       if (!read) return;
       const lines = parsePickcenter(read.body, read.observedAt);
       if (!lines) return;

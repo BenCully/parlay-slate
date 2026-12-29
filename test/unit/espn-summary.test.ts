@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { selectDecisionModel } from '../../decisions/judge.js';
+import { writeEspnCache } from '../../espn/cache.js';
 import type { SideBrief } from '../../espn/evidence.js';
 import { loadMarketOpens, marketOpenEnabled, marketOpenFor, parsePickcenter, summaryUrl } from '../../espn/summary.js';
 import { oddsRequestKey, setOddsFresh, setOddsReplay } from '../../odds/cache.js';
@@ -69,6 +70,30 @@ test('parsePickcenter uses live as the current price after the game starts', asy
   assert.notEqual(parsed.spread.home.currentPoint, -4.5);
   assert.equal(parsed.total.over.currentPoint, 217.5);
   assert.equal(parsed.total.under.currentPrice, -117);
+});
+
+test('parsePickcenter leaves the current price null when live odds are OFF', async () => {
+  const parsed = parsePickcenter(await fixture('summary-nba-live-off.json'), STAMP);
+  assert.ok(parsed);
+  assert.equal(parsed.moneyline.home.openPrice, -416);
+  assert.equal(parsed.moneyline.home.currentPrice, null);
+  assert.notEqual(parsed.moneyline.home.currentPrice, -394);
+  assert.equal(parsed.moneyline.away.openPrice, 330);
+  assert.equal(parsed.moneyline.away.currentPrice, null);
+  assert.equal(parsed.spread.home.openPoint, -7.5);
+  assert.equal(parsed.spread.home.currentPoint, null);
+  assert.notEqual(parsed.spread.home.currentPoint, -6.5);
+  assert.equal(parsed.spread.home.currentPrice, -112);
+  assert.equal(parsed.spread.away.currentPoint, 9.5);
+  const event = { home: 'Home Club', away: 'Away Club', swapped: false, lines: parsed };
+  const money = marketOpenFor({ market: 'moneyline', team: 'Home Club', side: null }, event);
+  const spread = marketOpenFor({ market: 'spread', team: 'Home Club', side: null }, event);
+  assert.equal(money?.openPrice, -416);
+  assert.equal(money?.currentPrice, null);
+  assert.equal(marketMoveText(money), null);
+  assert.equal(spread?.openPoint, -7.5);
+  assert.equal(spread?.currentPoint, null);
+  assert.equal(spreadOpenedLabel(spread), null);
 });
 
 test('parsePickcenter returns null when pickcenter is missing or not DraftKings', async () => {
@@ -275,6 +300,88 @@ test('loadMarketOpens caches the summary and keeps the pregame close', async () 
     assert.equal(marketOpenFor(quote, home)?.openPrice, 291);
     assert.equal(marketOpenFor(quote, home)?.currentPrice, 275);
     assert.equal(second.get('game-1')?.lines.moneyline.away.currentPrice, 275);
+  } finally {
+    globalThis.fetch = previous.fetch;
+    if (previous.open == null) delete process.env.PARLAY_MARKET_OPEN;
+    else process.env.PARLAY_MARKET_OPEN = previous.open;
+    if (previous.cache == null) delete process.env.ESPN_CACHE_DIR;
+    else process.env.ESPN_CACHE_DIR = previous.cache;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+function scoreboard(state: 'pre' | 'in' | 'post', where: 'competition' | 'event') {
+  const status = { type: { state, completed: state === 'post' } };
+  return {
+    events: [
+      {
+        id: '401',
+        date: STAMP,
+        ...(where === 'event' ? { status } : {}),
+        competitions: [
+          {
+            ...(where === 'competition' ? { status } : {}),
+            competitors: [
+              { homeAway: 'home', team: { displayName: 'Home Club' } },
+              { homeAway: 'away', team: { displayName: 'Away Club' } },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+}
+
+test('a cached pregame summary is not the current price after tip', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-espn-summary-`);
+  const previous = {
+    open: process.env.PARLAY_MARKET_OPEN,
+    cache: process.env.ESPN_CACHE_DIR,
+    fetch: globalThis.fetch,
+  };
+  delete process.env.PARLAY_MARKET_OPEN;
+  process.env.ESPN_CACHE_DIR = dir;
+  const pregame = await fixture('summary-nba-pregame-pickcenter.json');
+  const live = await fixture('summary-nba-live-pickcenter.json');
+  const url = summaryUrl(SCOREBOARD, '401');
+  assert.ok(url);
+  let summaries = 0;
+  let state: 'pre' | 'in' | 'post' = 'pre';
+  let where: 'competition' | 'event' = 'competition';
+  globalThis.fetch = async (input) => {
+    const href = String(input);
+    if (href.includes('/summary')) {
+      summaries += 1;
+      if (summaries > 1) throw new Error('summary must not be fetched again');
+      return Response.json(pregame);
+    }
+    if (href.includes('scoreboard')) return Response.json(scoreboard(state, where));
+    throw new Error(`unexpected ${href}`);
+  };
+  const games = [{ eventId: 'game-1', home: 'Home Club', away: 'Away Club', commence: STAMP }];
+  const current = async () => {
+    const opens = await loadMarketOpens({ scoreboard: SCOREBOARD, games });
+    return opens.get('game-1')?.lines.moneyline.home.currentPrice ?? null;
+  };
+  try {
+    assert.equal(await current(), -345);
+    assert.equal(summaries, 1);
+    state = 'in';
+    assert.equal(await current(), null);
+    assert.equal(summaries, 1);
+    state = 'post';
+    assert.equal(await current(), null);
+    assert.equal(summaries, 1);
+    where = 'event';
+    state = 'in';
+    assert.equal(await current(), null);
+    assert.equal(summaries, 1);
+    await writeEspnCache(url, live);
+    assert.equal(await current(), -1180);
+    assert.equal(summaries, 1);
+    const priced = await loadMarketOpens({ scoreboard: SCOREBOARD, games });
+    assert.equal(priced.get('game-1')?.lines.moneyline.home.openPrice, -236);
+    assert.equal(summaries, 1);
   } finally {
     globalThis.fetch = previous.fetch;
     if (previous.open == null) delete process.env.PARLAY_MARKET_OPEN;
