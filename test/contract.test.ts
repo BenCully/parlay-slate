@@ -302,6 +302,15 @@ test('provenance fields pass through to the DTO and malformed alternatives are f
     chosenProbability: 0.72,
     gates: { favoriteMin: 0.6, rerankMin: 0.6, topK: 8, verifyMin: 0.8 },
     dropReason: 'cap',
+    marketOpen: {
+      provider: 'DraftKings',
+      market: 'moneyline',
+      openPrice: -365,
+      openPoint: null,
+      currentPrice: -345,
+      currentPoint: null,
+      observedAt: '2026-12-28T18:00:00.000Z',
+    },
   };
   const propsDecision: SavedDecision = {
     ...baseDecision,
@@ -377,6 +386,9 @@ test('provenance fields pass through to the DTO and malformed alternatives are f
   assert.equal(row.providerModel, 'jev-test-model');
   assert.equal(row.promptVersion, 'decision-v3');
   assert.equal(row.marketKey, 'moneyline');
+  assert.equal(row.marketOpen?.openPrice, -365);
+  assert.equal(row.marketOpen?.currentPrice, -345);
+  assert.equal(row.marketOpen?.provider, 'DraftKings');
   assert.equal(games?.sourceHealth, 'recorded');
   assert.deepEqual(games?.booksAnswered, ['FanDuel', 'DraftKings']);
   assert.deepEqual(games?.booksEmpty, ['BetMGM']);
@@ -413,6 +425,7 @@ test('provenance fields pass through to the DTO and malformed alternatives are f
   assert.equal('quotedAlternatives' in propRow, false);
   assert.equal('provider' in propRow, false);
   assert.equal('marketKey' in propRow, false);
+  assert.equal('marketOpen' in propRow, false);
   assert.equal(props?.sourceHealth, 'not-recorded');
   assert.equal(props?.booksAnswered, null);
   assert.equal(props && 'booksEmpty' in props, false);

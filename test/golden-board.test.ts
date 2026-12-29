@@ -24,7 +24,9 @@ const ADDITIVE_FIELDS = new Set(['gates', 'inputHash', 'promptVersion', 'executi
  * fields are pinned by the provenance assertions in test/board.test.ts.
  */
 const POST_GOLDEN_MAIN_FIELDS = new Set(['chosenProbability', 'quotedAlternatives']);
-const COMPARE_FIELDS = new Set([...ADDITIVE_FIELDS, ...POST_GOLDEN_MAIN_FIELDS]);
+/** Display-only DraftKings open vs current. Not part of the risk-50 decision, so parity ignores it. */
+const DISPLAY_ONLY_FIELDS = new Set(['marketOpen']);
+const COMPARE_FIELDS = new Set([...ADDITIVE_FIELDS, ...POST_GOLDEN_MAIN_FIELDS, ...DISPLAY_ONLY_FIELDS]);
 
 type VerifyRule = {
   contains: string;

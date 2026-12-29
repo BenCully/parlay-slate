@@ -1,5 +1,6 @@
 import type { rerank } from '../../decisions/judge.js';
 import type { GameBrief } from '../../espn/evidence.js';
+import { type EventMarketOpen, marketOpenFor } from '../../espn/summary.js';
 import { implied } from '../../shared/parlay-math.js';
 import { type GatePolicy, LEGACY_POLICY } from '../../shared/risk.js';
 import type { SavedDecision, SavedQuoteAlt } from '../../shared/saved-slate.js';
@@ -283,6 +284,15 @@ type DecisionProv = {
   evidenceObservedAt: string | null;
   evidenceCutoff: string | null;
 };
+
+/** Copy the DraftKings open and current line onto each row. Rows without one are unchanged. */
+export function attachMarketOpen(decisions: SavedDecision[], events: Map<string, EventMarketOpen>): SavedDecision[] {
+  if (events.size === 0) return decisions;
+  return decisions.map((decision) => {
+    const marketOpen = marketOpenFor(decision, events.get(decision.eventId));
+    return marketOpen ? { ...decision, marketOpen } : decision;
+  });
+}
 
 export function gameDecisions(
   leg: Leg,

@@ -32,6 +32,7 @@ export type ResolvedPlace = {
 
 type EspnTeam = { displayName?: unknown; shortDisplayName?: unknown; name?: unknown; location?: unknown };
 type EspnEvent = {
+  id?: unknown;
   date?: unknown;
   competitions?: Array<{
     neutralSite?: unknown;
@@ -106,28 +107,66 @@ function addressOf(venue: NonNullable<EspnEvent['competitions']>[0]['venue']): V
   };
 }
 
+type PickedEvent = { event: EspnEvent; swapped: boolean };
+
+/** Closest scoreboard event whose teams match, within three hours of kickoff. */
+function bestScoreboardEvent(events: EspnEvent[], game: WeatherGameRef): PickedEvent | undefined {
+  const kickoff = Date.parse(game.commence);
+  let best: { event: EspnEvent; delta: number; swapped: boolean } | undefined;
+  for (const event of events) {
+    const when = Date.parse(text(event.date));
+    if (!Number.isFinite(kickoff) || !Number.isFinite(when)) continue;
+    const delta = Math.abs(when - kickoff);
+    if (delta > KICKOFF_TOLERANCE_MS) continue;
+    const teams = eventTeams(event);
+    const homeHit = namesHit(game.home, teams.home);
+    const awayHit = namesHit(game.away, teams.away);
+    const swappedNames = namesHit(game.home, teams.away) && namesHit(game.away, teams.home);
+    if (!((homeHit && awayHit) || swappedNames)) continue;
+    if (!best || delta < best.delta) best = { event, delta, swapped: !(homeHit && awayHit) };
+  }
+  return best ? { event: best.event, swapped: best.swapped } : undefined;
+}
+
+export type EspnEventMatch = {
+  /** Odds event id from the game ref, not the ESPN id. */
+  eventId: string;
+  espnEventId: string;
+  home: string;
+  away: string;
+  /** True when the ESPN home team is this game's away team. */
+  swapped: boolean;
+};
+
+/** Pair each game with an ESPN event id. A miss is left out. The venue matcher uses the same pairing. */
+export function matchEspnEvents(body: unknown, games: WeatherGameRef[]): EspnEventMatch[] {
+  const events = eventsOf(body);
+  const matches: EspnEventMatch[] = [];
+  for (const game of games) {
+    if (!game.eventId) continue;
+    const picked = bestScoreboardEvent(events, game);
+    const espnEventId = text(picked?.event.id);
+    if (!picked || !espnEventId) continue;
+    matches.push({
+      eventId: game.eventId,
+      espnEventId,
+      home: game.home,
+      away: game.away,
+      swapped: picked.swapped,
+    });
+  }
+  return matches;
+}
+
 /** Pair each game with the scoreboard venue. `reason` is set when the venue could not be read. */
 export function matchVenues(body: unknown, games: WeatherGameRef[]): ResolvedPlace[] {
   const events = eventsOf(body);
   return games.map((game) => {
-    const kickoff = Date.parse(game.commence);
-    let best: { event: EspnEvent; delta: number } | undefined;
-    for (const event of events) {
-      const when = Date.parse(text(event.date));
-      if (!Number.isFinite(kickoff) || !Number.isFinite(when)) continue;
-      const delta = Math.abs(when - kickoff);
-      if (delta > KICKOFF_TOLERANCE_MS) continue;
-      const teams = eventTeams(event);
-      const homeHit = namesHit(game.home, teams.home);
-      const awayHit = namesHit(game.away, teams.away);
-      const swapped = namesHit(game.home, teams.away) && namesHit(game.away, teams.home);
-      if (!((homeHit && awayHit) || swapped)) continue;
-      if (!best || delta < best.delta) best = { event, delta };
-    }
-    if (!best) {
+    const picked = bestScoreboardEvent(events, game);
+    if (!picked) {
       return empty(game.eventId, 'venue-not-found');
     }
-    const competition = best.event.competitions?.[0];
+    const competition = picked.event.competitions?.[0];
     const venue = competition?.venue;
     const venueId = text(venue?.id) || null;
     const entry = venueById(venueId);

@@ -1,5 +1,6 @@
 import { Fragment, memo, type ReactNode, useEffect, useRef, useState } from 'react';
 import type { RowDto } from '../../../../shared/contracts.js';
+import { spreadOpenedLabel } from '../../../../shared/market-open.js';
 import type { SavedWeatherGame } from '../../../../shared/saved-slate.js';
 import { weatherHeaderText, weatherOffForLeague } from '../../../../shared/weather.js';
 import { Badge, type BadgeTone } from '../../components/Badge';
@@ -151,6 +152,7 @@ export function DecisionList({
                       title={group.headerLabel}
                       crests={propsGroupCrests(group, league, sport)}
                       game={gameWeather(weatherGames, headEvent)}
+                      opened={groupSpreadOpened(group.rows)}
                       open={openWeather === group.key}
                       onToggle={() => toggleWeather(group.key)}
                     />
@@ -160,6 +162,7 @@ export function DecisionList({
                       league={league}
                       sport={sport}
                       game={gameWeather(weatherGames, headEvent)}
+                      opened={groupSpreadOpened(group.rows)}
                       open={openWeather === group.key}
                       onToggle={() => toggleWeather(group.key)}
                     />
@@ -339,6 +342,14 @@ const DecisionRow = memo(function DecisionRow({
  * plain div, never a row. Props groups pass their distinct-team label and
  * crests instead of the lead row's matchup pair.
  */
+function groupSpreadOpened(rows: RowDto[]): string | null {
+  for (const row of rows) {
+    if (row.legacy || row.market !== 'spread' || isSpreadFlip(row)) continue;
+    return spreadOpenedLabel(row.marketOpen);
+  }
+  return null;
+}
+
 function GroupHead({
   row,
   league,
@@ -346,6 +357,7 @@ function GroupHead({
   title,
   crests,
   game,
+  opened,
   open,
   onToggle,
 }: {
@@ -355,6 +367,7 @@ function GroupHead({
   title?: string;
   crests?: readonly ReturnType<typeof resolveCrest>[];
   game?: SavedWeatherGame;
+  opened?: string | null;
   open?: boolean;
   onToggle?: () => void;
 }) {
@@ -365,6 +378,7 @@ function GroupHead({
     <div className={styles.groupHead}>
       {formula ? null : <CrestMark crests={crests ?? matchupCrests(row, league)} />}
       <span className={styles.groupMatch}>{formula ? row.opponent : (title ?? row.matchup)}</span>
+      {opened ? <span className={styles.openedLine}>{opened}</span> : null}
       <span className={styles.groupKick}>{kickoffText(row)}</span>
       {summary && onToggle ? (
         <button
