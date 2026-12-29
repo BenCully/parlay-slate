@@ -18,6 +18,7 @@ import {
   loadContext,
   persistsForm,
   type SlateForm,
+  settingsFromForm,
   settleForm,
 } from '../ui/tui/commands.js';
 import { pickLogo, SMALL, STANDARD } from '../ui/tui/logo.js';
@@ -87,6 +88,10 @@ test('command preview uses npm run slate and the odds source prefix', () => {
   assert.equal(commandPreview(form({ model: 'tail-jev' }), 'books'), 'npm run slate -- model=tail-jev');
   assert.equal(commandPreview(form({ risk: 90 }), 'books'), 'npm run slate -- model=jev risk=90');
   assert.equal(commandPreview(form({ fresh: true }), 'books'), 'npm run slate -- model=jev --fresh');
+  assert.equal(commandPreview(form({ starters: true }), 'books'), 'npm run slate -- model=jev starters=on');
+  assert.equal(formFromSettings(settingsFromForm(form({ starters: true })), '2026-11-15').starters, false);
+  assert.equal(applyPrefill(form(), ['starters=on']).form.starters, true);
+  assert.equal(isSlateArg('starters=on'), true);
   assert.equal(
     commandPreview(form({ dateMode: 'day', fresh: true, model: 'tail-jev' }), 'fanduel'),
     'ODDS_SOURCE=books npm run slate -- 2026-11-15 model=tail-jev --fresh',

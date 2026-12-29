@@ -20,6 +20,8 @@ export type ValidatedRunOptions = {
   decisionsFresh?: boolean;
   /** Factor venue weather into the evidence. Omitted means off, and off is not saved. */
   weather?: boolean;
+  /** Factor starters into the evidence. Omitted means off, and off is not saved. */
+  starters?: boolean;
   risk: number;
 };
 

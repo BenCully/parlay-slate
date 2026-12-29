@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { RowDto } from '../../../../shared/contracts.js';
-import type { SavedWeatherGame } from '../../../../shared/saved-slate.js';
+import type { SavedStartersGame, SavedWeatherGame } from '../../../../shared/saved-slate.js';
+import { starterDetailText } from '../../../../shared/starters.js';
 import { Badge, type BadgeTone } from '../../components/Badge';
 import { CopyButton } from '../../components/CopyButton';
 import {
@@ -71,6 +72,7 @@ export function DecisionDetail({
   sport,
   weatherGame,
   weatherOff = true,
+  starterGame,
 }: {
   row: RowDto;
   league: string;
@@ -78,10 +80,13 @@ export function DecisionDetail({
   weatherGame?: SavedWeatherGame;
   /** True when the run did not factor weather. Older saves are off. */
   weatherOff?: boolean;
+  starterGame?: SavedStartersGame;
 }) {
+  const starters = starterGame ? starterDetailText(starterGame) : null;
   return (
     <div className={styles.detail}>
       {row.legacy ? <LegacyDetail row={row} /> : <StructuredDetail row={row} league={league} sport={sport} />}
+      {starters ? <p className={styles.starterDetail}>{starters}</p> : null}
       <WeatherAtGame game={weatherGame} off={weatherOff} />
     </div>
   );

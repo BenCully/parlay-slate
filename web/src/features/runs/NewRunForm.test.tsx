@@ -241,6 +241,7 @@ describe('NewRunPage', () => {
     await vi.waitFor(() => expect(api.startRun).toHaveBeenCalled());
     expect(api.startRun).toHaveBeenCalledWith(expect.objectContaining({ risk: 90 }), expect.any(String));
     expect(api.startRun.mock.calls[0]?.[0].weather).toBeUndefined();
+    expect(api.startRun.mock.calls[0]?.[0].starters).toBeUndefined();
   });
 
   it('sends weather only when the box is checked and does not remember it', async () => {
@@ -263,6 +264,28 @@ describe('NewRunPage', () => {
     await user.click(screen.getByRole('button', { name: 'Start analysis' }));
     await vi.waitFor(() => expect(api.startRun).toHaveBeenCalled());
     expect(api.startRun).toHaveBeenCalledWith(expect.objectContaining({ weather: true }), expect.any(String));
+  });
+
+  it('sends starters only when the box is checked and does not remember it', async () => {
+    const user = userEvent.setup();
+    api.bootstrap.mockResolvedValue(caps);
+    api.startRun.mockResolvedValue({
+      runId: 'run_new0001',
+      status: 'started',
+      eventsUrl: '/events',
+      slateUrl: '/slate',
+    });
+    renderPage('/runs/new');
+    await screen.findByRole('button', { name: 'Start analysis' });
+    const box = screen.getByRole('checkbox', { name: 'Factor starters into decisions' });
+    expect((box as HTMLInputElement).checked).toBe(false);
+    const summary = within(screen.getByRole('complementary', { name: 'Run summary' }));
+    expect(summary.getByText('Starters').nextElementSibling?.textContent).toBe('Off');
+    await user.click(box);
+    expect(summary.getByText('Starters').nextElementSibling?.textContent).toBe('On');
+    await user.click(screen.getByRole('button', { name: 'Start analysis' }));
+    await vi.waitFor(() => expect(api.startRun).toHaveBeenCalled());
+    expect(api.startRun).toHaveBeenCalledWith(expect.objectContaining({ starters: true }), expect.any(String));
   });
 
   it('offers the same 25/50/75 risk presets as the TUI (N-6)', async () => {

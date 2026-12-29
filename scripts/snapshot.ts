@@ -8,9 +8,12 @@ import type {
   SavedLeague,
   SavedSlate,
   SavedSport,
+  SavedStarters,
+  SavedStartersGame,
   SavedWeather,
   SavedWeatherGame,
 } from '../shared/saved-slate.js';
+import { starterCounts } from '../shared/starters.js';
 import { weatherCounts } from '../weather/run.js';
 
 export async function writeAtomic(path: string, body: string) {
@@ -132,6 +135,32 @@ function mergedWeather(previous: SavedSlate, next: SavedSlate, sports: SavedSpor
 }
 
 /**
+ * Starter rows follow the boards that remain. A rebuilt board uses this run's
+ * rows, including a miss. A kept board keeps the rows from the earlier save.
+ */
+function mergedStarters(previous: SavedSlate, next: SavedSlate, sports: SavedSport[]): SavedStarters | undefined {
+  const { retained, fresh } = retainedBoards(sports);
+  const games: SavedStartersGame[] = [];
+  const seen = new Set<string>();
+  const take = (game: SavedStartersGame, keep: boolean) => {
+    if (!game.eventId || seen.has(game.eventId) || !keep) return;
+    seen.add(game.eventId);
+    games.push(game);
+  };
+  if (next.starters) {
+    for (const game of next.starters.games) take(game, true);
+  }
+  if (previous.starters) {
+    for (const game of previous.starters.games) {
+      take(game, retained.has(game.eventId) && !fresh.has(game.eventId));
+    }
+  }
+  if (!games.length) return next.starters;
+  const enabled = next.starters?.enabled === true || games.some((game) => game.sentence != null);
+  return { enabled, version: 'starters-v1', counts: starterCounts(games), games };
+}
+
+/**
  * Fold a scoped save into the previous save for the same day and model (R20).
  * Sports and leagues this run built replace the old ones. Skipped sports and
  * leagues are copied from `previous` with their origin marked. A full save
@@ -172,9 +201,12 @@ export function mergeScopedSnapshot(previous: SavedSlate, next: SavedSlate): Sav
     if (!previous.sports.some((prev) => prev.label === sport.label)) sports.push(sport);
   }
   const weather = mergedWeather(previous, next, sports);
+  const starters = mergedStarters(previous, next, sports);
   const merged: SavedSlate = { ...next, sports };
   if (weather) merged.weather = weather;
   else delete merged.weather;
+  if (starters) merged.starters = starters;
+  else delete merged.starters;
   return merged;
 }
 

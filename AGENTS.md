@@ -102,6 +102,9 @@ at the default and persist no risk choice. Details: `review/AGENTS.md`.
   the passer. Healthy scratches (`Out` plus coach's decision, rest, or not injury related) are dropped.
 - Soccer briefs add FotMob (league ids 47, 42, 87, 55, 54, 53, 130; MLS uses the overall table when FotMob
   also posts a conference table). A FotMob miss leaves the ESPN brief unchanged.
+- NHL goalies and MLB probable pitchers are read unless `PARLAY_STARTERS=0`. A sentence is added to the
+  evidence only when the run passes `starters=on`. With that off, evidence text is unchanged. A missed lookup
+  is recorded unavailable and does not fail the run.
 
 ## Where to look
 

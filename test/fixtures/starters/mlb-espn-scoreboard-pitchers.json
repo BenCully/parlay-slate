@@ -1,0 +1,45 @@
+{
+  "events": [
+    {
+      "date": "2026-04-15T23:10:00Z",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "homeAway": "away",
+              "team": { "location": "New York", "name": "Mets", "displayName": "New York Mets" },
+              "probables": [
+                {
+                  "name": "probableStartingPitcher",
+                  "athlete": { "displayName": "Jonah Tong" },
+                  "status": { "type": "probable" },
+                  "statistics": [
+                    { "name": "ERA", "abbreviation": "ERA", "displayValue": "3.80", "value": null },
+                    { "name": "wins", "abbreviation": "W", "displayValue": "4", "value": null },
+                    { "name": "losses", "abbreviation": "L", "displayValue": "2", "value": null }
+                  ]
+                }
+              ]
+            },
+            {
+              "homeAway": "home",
+              "team": { "location": "Philadelphia", "name": "Phillies", "displayName": "Philadelphia Phillies" },
+              "probables": [
+                {
+                  "name": "probableStartingPitcher",
+                  "athlete": { "displayName": "Cristopher Sánchez" },
+                  "status": { "type": "probable" },
+                  "statistics": [
+                    { "name": "ERA", "abbreviation": "ERA", "displayValue": "3.10", "value": null },
+                    { "name": "wins", "abbreviation": "W", "displayValue": "5", "value": null },
+                    { "name": "losses", "abbreviation": "L", "displayValue": "3", "value": null }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

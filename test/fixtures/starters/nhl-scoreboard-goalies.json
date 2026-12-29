@@ -1,0 +1,72 @@
+{
+  "events": [
+    {
+      "date": "2026-12-28T00:30:00Z",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "homeAway": "away",
+              "team": { "location": "Minnesota", "name": "Wild", "displayName": "Minnesota Wild" },
+              "probables": [
+                {
+                  "name": "probableStartingGoalie",
+                  "athlete": { "displayName": "Filip Gustavsson" },
+                  "status": { "type": "confirmed", "name": "Confirmed" },
+                  "statistics": [
+                    { "name": "savePct", "displayValue": ".912", "value": 0.912 },
+                    { "name": "wins", "value": 20 },
+                    { "name": "losses", "value": 12 }
+                  ]
+                }
+              ]
+            },
+            {
+              "homeAway": "home",
+              "team": { "location": "Vegas", "name": "Golden Knights", "displayName": "Vegas Golden Knights" },
+              "probables": [
+                {
+                  "name": "probableStartingGoalie",
+                  "athlete": { "displayName": "Carter Hart" },
+                  "status": { "type": "confirmed" },
+                  "statistics": [{ "name": "savePct", "displayValue": ".901", "value": 0.901 }]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2026-12-28T03:00:00Z",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "homeAway": "away",
+              "team": { "location": "Boston", "name": "Bruins", "displayName": "Boston Bruins" },
+              "probables": [
+                {
+                  "name": "probableStartingGoalie",
+                  "athlete": { "displayName": "Jeremy Swayman" },
+                  "status": { "type": "expected" }
+                }
+              ]
+            },
+            {
+              "homeAway": "home",
+              "team": { "location": "Buffalo", "name": "Sabres", "displayName": "Buffalo Sabres" },
+              "probables": [
+                {
+                  "name": "probableStartingGoalie",
+                  "athlete": { "displayName": "Ukko-Pekka Luukkonen" },
+                  "status": { "type": "confirmed" }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

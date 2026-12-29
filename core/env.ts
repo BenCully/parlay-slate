@@ -163,6 +163,11 @@ export const ENV_REGISTRY = [
     group: 'settings',
     description: 'Runs npm run timing summarizes when no count argument is given (default 10).',
   },
+  {
+    name: 'PARLAY_STARTERS',
+    group: 'settings',
+    description: 'Set to 0 to skip NHL goalie and MLB probable-pitcher reads. Unset or 1 reads them. Not evidence.',
+  },
   { name: 'HOST', group: 'runtime', description: 'Server bind host (default 127.0.0.1).' },
   { name: 'PORT', group: 'runtime', description: 'Server port (default 8787).' },
   {

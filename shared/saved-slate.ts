@@ -333,6 +333,40 @@ export type SavedWeather = {
   games: SavedWeatherGame[];
 };
 
+export type SavedStarter = {
+  side: 'home' | 'away';
+  name: string;
+  status: 'confirmed' | 'expected' | 'probable' | 'unknown';
+  era?: number | null;
+  savePct?: number | null;
+  goalsAgainstAvg?: number | null;
+  wins?: number | null;
+  losses?: number | null;
+};
+
+/** One NHL or MLB game's starters. Absent on other sports and on older saves. */
+export type SavedStartersGame = {
+  eventId: string;
+  league: string;
+  status: 'used' | 'unavailable';
+  reason?: 'fetch-failed' | 'offline' | 'no-scoreboard';
+  starters?: SavedStarter[];
+  /** Appended to the evidence only when the run asked for starters. Null otherwise. */
+  sentence: string | null;
+};
+
+/**
+ * Goalies and probable pitchers saved for the slate. `enabled` is the evidence
+ * toggle. The block is still present when display ran and evidence was off.
+ * Absent when PARLAY_STARTERS=0 skipped the reads, and on older saves.
+ */
+export type SavedStarters = {
+  enabled: boolean;
+  version: 'starters-v1';
+  counts: { used: number; unavailable: number };
+  games: SavedStartersGame[];
+};
+
 export type RunFileStatus = 'running' | 'succeeded' | 'partial' | 'failed' | 'cancelled' | 'interrupted';
 
 /** Who started the run. Older saves and command-line runs omit it. */
@@ -365,6 +399,8 @@ export type SavedSlate = {
   scope?: SavedScope;
   /** Weather factored into the evidence. Absent when the toggle was off and on older saves. */
   weather?: SavedWeather;
+  /** NHL goalies and MLB probable pitchers. Absent when those reads were skipped, and on older saves. */
+  starters?: SavedStarters;
   title: string;
   groups: string[][][];
   note?: string;
