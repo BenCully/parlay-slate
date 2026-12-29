@@ -6,7 +6,7 @@ import type { ReviewDb } from './db.js';
 import { withTx } from './db.js';
 import { regenerateLayerA } from './diagnostics.js';
 import { GRADER_VERSION, type GradeInput, type GradeName, gradeLeg } from './grade.js';
-import { type MatchCandidate, matchLeg, teamIsHome } from './match.js';
+import { type MatchCandidate, matchLeg, sameTeam, teamIsHome } from './match.js';
 import type { EventResult, OutcomeProvider } from './outcomes/provider.js';
 import { type PlayerStatLine, statFor } from './prop-stats.js';
 import { gradeableSummary } from './repo/legs.js';
@@ -137,7 +137,9 @@ async function gradeOpenLeg(
   leg: OpenLeg,
   signal: AbortSignal,
 ): Promise<GradeName> {
-  const event = await eventFor(db, leg);
+  const found = await eventFor(db, leg);
+  const event = found?.event ?? null;
+  const method = found?.method ?? (leg.team_espn_id && leg.opponent_espn_id ? 'espn-id' : 'name-alias');
   const existing = getOutcome(db, leg.leg_id);
   if (!event) {
     if (!existing) writePending(db, leg, null, null);
@@ -175,11 +177,10 @@ async function gradeOpenLeg(
     starterStatus: driver?.status ?? null,
   };
   if (leg.market === 'prop' && prop && !prop.known) {
-    writeAuto(db, leg, 'pending', null, null, event, 'name-alias');
+    writeAuto(db, leg, 'pending', null, null, event, method);
     return 'pending';
   }
   const graded = gradeLeg(input);
-  const method = leg.team_espn_id && leg.opponent_espn_id ? 'espn-id' : 'name-alias';
   writeAuto(db, leg, graded.result, graded.actualValue, graded.actualText, event, method);
   return graded.result;
 }
@@ -223,14 +224,37 @@ function writeAuto(
 async function eventFor(db: ReviewDb, leg: OpenLeg) {
   if (leg.espn_event_id) {
     const cached = getEvent(db, leg.espn_event_id);
-    if (cached) return cached;
+    if (cached) {
+      const method = leg.team_espn_id && leg.opponent_espn_id ? 'espn-id' : 'name-alias';
+      return { event: cached, method };
+    }
   }
   const pool = neighborDays(leg.kickoff).flatMap((day) => (leg.odds_key ? eventsForDay(db, leg.odds_key, day) : []));
-  const hit = matchLeg(candidate(leg), pool.map(storedToResult));
+  const events = pool.map(storedToResult);
+  let hit: { method: string | null; event: EventResult | null } = matchLeg(candidate(leg), events);
+  if (!hit.event) {
+    // Doubleheader fallback, exact kickoff only, matching grading/grade-run.ts:
+    // same teams on one day are ambiguous, but the one event whose start is
+    // exactly the recorded kickoff is accepted. Proximity is never conflated.
+    const seen = new Set<string>();
+    const exact = pool.filter((row) => {
+      if (seen.has(row.espn_event_id)) return false;
+      seen.add(row.espn_event_id);
+      if (row.start_at !== leg.kickoff) return false;
+      const home = row.home_name ?? '';
+      const away = row.away_name ?? '';
+      return (
+        (sameTeam(leg.team, home) && sameTeam(leg.opponent, away)) ||
+        (sameTeam(leg.team, away) && sameTeam(leg.opponent, home))
+      );
+    });
+    if (exact.length === 1 && exact[0]) hit = { method: 'kickoff-exact', event: storedToResult(exact[0]) };
+  }
   if (!hit.event) return null;
   setLegEvent(db, leg.leg_id, hit.event.espnEventId);
   leg.espn_event_id = hit.event.espnEventId;
-  return getEvent(db, hit.event.espnEventId) ?? null;
+  const stored = getEvent(db, hit.event.espnEventId);
+  return stored ? { event: stored, method: hit.method } : null;
 }
 
 async function propStat(

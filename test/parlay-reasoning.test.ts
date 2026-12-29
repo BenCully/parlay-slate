@@ -92,6 +92,34 @@ test('a take headline uses the recent log and keeps the model terms in the bulle
   assert.match(unverified.headline, /Unverified/);
 });
 
+test('a graded mixed-bag headline ends with one period', () => {
+  const passLeg: ResolvedLegDto = {
+    ...base,
+    legId: 'leg_reason03',
+    eventId: 'other',
+    player: null,
+    market: 'moneyline',
+    selectionLabel: 'Chicago Bulls ML',
+    team: 'Chicago Bulls',
+    fairWinProb: 0.3,
+    effectiveAmericanPrice: 195,
+    rawImpliedProb: 0.34,
+    probMethod: 'raw-onesided',
+  };
+  const mixed = explainSlip(
+    [
+      { ...base, grade: 'take' },
+      { ...passLeg, grade: 'pass' },
+    ],
+    null,
+    new Map(),
+    true,
+  );
+  assert.equal(mixed.overallRating, 'mixed');
+  assert.match(mixed.overallHeadline, /^Mixed bag — .*fair chance.*\.$/);
+  assert.equal(mixed.overallHeadline.includes('..'), false);
+});
+
 test('a longshot underdog and a same-game conflict change the slip rating', () => {
   const dog: ResolvedLegDto = {
     ...base,

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { type FormEvent, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { authRegister } from '../../app/api';
 import { Button } from '../../components/Button';
@@ -32,7 +32,8 @@ export function RegisterPage() {
   return (
     <AuthShell title="Create account">
       <form className={styles.form} onSubmit={onSubmit}>
-        <label className={styles.field} htmlFor="email">Email
+        <label className={styles.field} htmlFor="email">
+          Email
           <input
             id="email"
             data-glass="sunken"
@@ -43,7 +44,8 @@ export function RegisterPage() {
             onChange={(event) => setEmail(event.target.value)}
           />
         </label>
-        <label className={styles.field} htmlFor="password">Password
+        <label className={styles.field} htmlFor="password">
+          Password
           <input
             id="password"
             data-glass="sunken"
@@ -55,8 +57,11 @@ export function RegisterPage() {
             onChange={(event) => setPassword(event.target.value)}
           />
         </label>
-        <p className={styles.hint} id="password-hint">At least 12 characters with uppercase, lowercase, and a number.</p>
-        <label className={styles.field} htmlFor="display-name">Display name (optional)
+        <p className={styles.hint} id="password-hint">
+          At least 12 characters with uppercase, lowercase, and a number.
+        </p>
+        <label className={styles.field} htmlFor="display-name">
+          Display name (optional)
           <input
             id="display-name"
             data-glass="sunken"
@@ -67,7 +72,9 @@ export function RegisterPage() {
           />
         </label>
         <ErrorNote message={error} />
-        <Button type="submit" disabled={busy} aria-busy={busy}>{busy ? 'Creating account' : 'Create account'}</Button>
+        <Button type="submit" disabled={busy} aria-busy={busy}>
+          {busy ? 'Creating account' : 'Create account'}
+        </Button>
       </form>
       <div className={styles.links}>
         <Link to="/login">Sign in</Link>

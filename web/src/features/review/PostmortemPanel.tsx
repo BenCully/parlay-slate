@@ -34,7 +34,7 @@ function panelMessageText(message: string): string {
 /** Older stored template summaries read "Layer A flagged N pattern(s)." */
 function summaryText(summary: string): string {
   const match = /^Layer A flagged (\d+) pattern\(s\)\.$/.exec(summary.trim());
-  return match ? `${match[1]} pattern(s) flagged in this run.` : summary;
+  return match ? `${match[1]} ${match[1] === '1' ? 'pattern' : 'patterns'} flagged in this run.` : summary;
 }
 
 export type PostmortemPatch = { humanNotes?: string; humanRating?: number };

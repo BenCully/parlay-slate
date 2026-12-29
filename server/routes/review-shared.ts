@@ -289,6 +289,7 @@ export function legDto(leg: Record<string, unknown>) {
       .map((tag) => tag.trim())
       .filter(Boolean)
       .slice(0, 16),
+    derivedFrom: leg.derived_from == null ? null : text(leg.derived_from, 40),
     espnEventId:
       leg.espn_event_id == null || !/^\d{1,20}$/.test(String(leg.espn_event_id)) ? null : String(leg.espn_event_id),
   };
@@ -438,6 +439,7 @@ export function runWhatIf(
     action: leg.action,
     american: leg.american_price,
     fairProb: leg.fair_prob,
+    fairMethod: leg.fair_method,
     impliedProb: leg.implied_prob,
     modelProb: leg.model_prob,
     sport: leg.sport,

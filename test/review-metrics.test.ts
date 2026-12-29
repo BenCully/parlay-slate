@@ -85,6 +85,22 @@ test('push and void stay out of the rate, and mixed prices keep their own profit
   assert.ok(score.roi != null && Math.abs(score.roi - 0.25) < 1e-12);
 });
 
+test('a raw-onesided fair probability is treated as vig-included in scoreLegs', () => {
+  const legs: MetricLeg[] = [
+    {
+      result: 'win',
+      action: 'take',
+      american: -150,
+      fairProb: 0.6,
+      fairMethod: 'raw-onesided',
+      impliedProb: 0.6,
+      modelProb: 0.6,
+    },
+  ];
+  const score = scoreLegs(legs);
+  assert.equal(score.expectedBasis, 'vig-included');
+});
+
 test('breakdown rejects a dimension that is not on the list', () => {
   const previous = process.env.PARLAY_REVIEW_DB;
   process.env.PARLAY_REVIEW_DB = ':memory:';

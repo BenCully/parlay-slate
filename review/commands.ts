@@ -45,7 +45,7 @@ export async function runReviewCommand(
   );
   const legs = db.all<MetricLeg>(
     `SELECT o.result AS result, l.action AS action, l.american_price AS american, l.fair_prob AS fairProb,
-            l.implied_prob AS impliedProb, l.model_prob AS modelProb
+            l.fair_method AS fairMethod, l.implied_prob AS impliedProb, l.model_prob AS modelProb
      FROM predicted_legs l
      JOIN leg_outcomes o ON o.leg_id = l.leg_id
      JOIN runs r ON r.run_id = l.run_id

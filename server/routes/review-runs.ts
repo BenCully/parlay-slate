@@ -67,14 +67,25 @@ export function registerReviewRunsRoutes(app: FastifyInstance, ctx: ReviewContex
     if (query.tag && !DIAGNOSTIC_TAG_IDS.includes(query.tag as (typeof DIAGNOSTIC_TAG_IDS)[number])) {
       return reply.code(400).send(ctx.options.apiError('INVALID_OPTIONS', 'Unknown diagnostic tag.', request.id));
     }
+    const from = query.from ?? null;
+    const to = query.to ?? null;
+    if (from && !/^\d{4}-\d{2}-\d{2}$/.test(from)) {
+      return reply.code(400).send(ctx.options.apiError('INVALID_OPTIONS', 'From must be an Eastern day.', request.id));
+    }
+    if (to && !/^\d{4}-\d{2}-\d{2}$/.test(to)) {
+      return reply.code(400).send(ctx.options.apiError('INVALID_OPTIONS', 'To must be an Eastern day.', request.id));
+    }
+    if (from && to && from > to) {
+      return reply.code(400).send(ctx.options.apiError('INVALID_OPTIONS', 'From must be on or before To.', request.id));
+    }
     const rows = listReviewRuns(db, {
       cursor: query.cursor ?? null,
       limit,
       grade,
       sport: query.sport ?? null,
       model: query.model ?? null,
-      from: query.from ?? null,
-      to: query.to ?? null,
+      from,
+      to,
       tag: query.tag ?? null,
     });
     return seal(
@@ -96,6 +107,10 @@ export function registerReviewRunsRoutes(app: FastifyInstance, ctx: ReviewContex
           pushes: int(row.pushes),
           voids: int(row.voids),
           pending: int(row.pending),
+          flipWins: int(row.flip_wins),
+          flipLosses: int(row.flip_losses),
+          flipPending: int(row.flip_pending),
+          flipNetUnits: num(row.flip_net_units) ?? 0,
           shadowWins: int(row.shadow_wins),
           shadowLosses: int(row.shadow_losses),
           unmatched: int(row.unmatched),
@@ -127,7 +142,8 @@ export function registerReviewRunsRoutes(app: FastifyInstance, ctx: ReviewContex
     if (!run)
       return reply.code(404).send(ctx.options.apiError('RUN_NOT_FOUND', 'No saved run uses that id.', request.id));
     const score = db.get<Record<string, unknown>>(
-      `SELECT wins, losses, pushes, voids, pending, net_units, shadow_wins, shadow_losses, parlay_wins, parlay_losses
+      `SELECT wins, losses, pushes, voids, pending, net_units, flip_wins, flip_losses, flip_pending,
+              flip_net_units, shadow_wins, shadow_losses, parlay_wins, parlay_losses
        FROM v_run_scorecard WHERE run_id = ?`,
       [runId],
     );
@@ -149,6 +165,10 @@ export function registerReviewRunsRoutes(app: FastifyInstance, ctx: ReviewContex
           pushes: int(listed.pushes),
           voids: int(listed.voids),
           pending: int(listed.pending),
+          flipWins: int(listed.flip_wins),
+          flipLosses: int(listed.flip_losses),
+          flipPending: int(listed.flip_pending),
+          flipNetUnits: num(listed.flip_net_units) ?? 0,
           shadowWins: int(listed.shadow_wins),
           shadowLosses: int(listed.shadow_losses),
           netUnits: num(listed.net_units) ?? 0,

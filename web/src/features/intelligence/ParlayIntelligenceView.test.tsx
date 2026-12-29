@@ -280,6 +280,53 @@ describe('Parlay intelligence', () => {
     expect(screen.getAllByText(/Stored brief/).length).toBeGreaterThan(0);
   });
 
+  it('recomputes the headline and drops stale analysis after an edit or check change', async () => {
+    const user = userEvent.setup();
+    api.bootstrap.mockResolvedValue(caps);
+    api.listParlaySlips.mockResolvedValue({ slips: [] });
+    api.getParlaySlip.mockResolvedValue({ slip, analysis });
+    renderPage(`/parlay-intelligence/${slip.slipId}`);
+    expect(await screen.findByRole('checkbox', { name: /leg 1/i })).toBeTruthy();
+    await user.click(screen.getByRole('checkbox', { name: /leg 1/i }));
+    const slipBox = screen.getByLabelText('Extracted slip');
+    expect(slipBox.textContent).not.toMatch(/Mixed bag — one leg is weak/);
+    expect(slipBox.textContent).toMatch(/25\.0% fair chance/);
+    expect(screen.queryByText(/Good pick —/)).toBeNull();
+    expect(screen.queryByText(/Risky leg —/)).toBeNull();
+  });
+
+  it('recomputes the same-game note from the current included legs', async () => {
+    const user = userEvent.setup();
+    const sameSlip: ParlaySlipDto = {
+      ...slip,
+      legs: slip.legs.map((leg) => ({ ...leg, eventId: 'same-event', matchup: 'Same Game' })),
+    };
+    const sameAnalysis = {
+      ...analysis,
+      legs: analysis.legs.map((leg) => ({ ...leg, eventId: 'same-event', matchup: 'Same Game' })),
+      summary: {
+        ...analysis.summary,
+        sameGameGroups: [
+          {
+            matchup: 'Same Game',
+            legIds: [sameSlip.legs[0]!.legId, sameSlip.legs[1]!.legId],
+            relation: 'conflicting_legs' as const,
+            note: 'Stale conflict note.',
+          },
+        ],
+      },
+    } as ParlayAnalysisDto;
+    api.bootstrap.mockResolvedValue(caps);
+    api.listParlaySlips.mockResolvedValue({ slips: [] });
+    api.getParlaySlip.mockResolvedValue({ slip: sameSlip, analysis: sameAnalysis });
+    renderPage(`/parlay-intelligence/${sameSlip.slipId}`);
+    expect(await screen.findByRole('checkbox', { name: /leg 1/i })).toBeTruthy();
+    expect(screen.getByText(/Stale conflict note/)).toBeTruthy();
+    await user.click(screen.getByRole('checkbox', { name: /leg 1/i }));
+    expect(screen.queryByText(/Stale conflict note/)).toBeNull();
+    expect(screen.queryByText(/Same Game: /)).toBeNull();
+  });
+
   it('keeps an unchecked leg when the saved slip query refetches', async () => {
     const user = userEvent.setup();
     api.bootstrap.mockResolvedValue(caps);
@@ -348,6 +395,43 @@ describe('Parlay intelligence', () => {
     await user.type(line, '-3.5');
     expect(line.value).toBe('-3.5');
     expect(screen.getAllByText(/spread -3\.5/).length).toBeGreaterThan(0);
+  });
+
+  it('counts priced legs separately from checked flags when a price is invalid', async () => {
+    const user = userEvent.setup();
+    api.bootstrap.mockResolvedValue(caps);
+    api.listParlaySlips.mockResolvedValue({ slips: [] });
+    api.getParlaySlip.mockResolvedValue({ slip, analysis: null });
+    renderPage(`/parlay-intelligence/${slip.slipId}`);
+    expect(await screen.findByRole('checkbox', { name: /leg 1/i })).toBeTruthy();
+    await user.click(screen.getAllByText('Edit leg')[0]!);
+    const price = screen.getByLabelText('Leg 1 price') as HTMLInputElement;
+    fireEvent.change(price, { target: { value: 'abc' } });
+    expect(screen.getByRole('heading', { name: '1 priced leg · 2 checked' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: '2 checked legs' })).toBeNull();
+    expect((screen.getByRole('button', { name: /complete each checked leg/ }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+  });
+
+  it('rejects invalid line text and keeps a moneyline line blank and disabled', async () => {
+    const user = userEvent.setup();
+    api.bootstrap.mockResolvedValue(caps);
+    api.listParlaySlips.mockResolvedValue({ slips: [] });
+    api.getParlaySlip.mockResolvedValue({ slip, analysis: null });
+    renderPage(`/parlay-intelligence/${slip.slipId}`);
+    expect(await screen.findByRole('checkbox', { name: /leg 1/i })).toBeTruthy();
+    await user.click(screen.getAllByText('Edit leg')[0]!);
+    const spreadLine = screen.getByLabelText('Leg 1 line') as HTMLInputElement;
+    expect(spreadLine.value).toBe('-3.5');
+    fireEvent.change(spreadLine, { target: { value: 'abc' } });
+    expect(spreadLine.value).toBe('-3.5');
+    expect(screen.getAllByText(/spread -3\.5/).length).toBeGreaterThan(0);
+    await user.click(screen.getAllByText('Edit leg')[1]!);
+    const moneylineLine = screen.getByLabelText('Leg 2 line') as HTMLInputElement;
+    expect(moneylineLine.disabled).toBe(true);
+    expect(moneylineLine.value).toBe('');
+    expect(screen.getAllByText(/moneyline/).some((node) => node.textContent?.includes('moneyline -3.5'))).toBe(false);
   });
 
   it('clears the editor when another slip id is opened before that slip loads', async () => {
@@ -697,7 +781,7 @@ describe('Parlay intelligence', () => {
         .closest('span')
         ?.getAttribute('title'),
     ).toBe('What the book keeps on average, before your picks are graded');
-    expect(screen.getByRole('heading', { name: '2 checked legs' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '2 priced legs' })).toBeTruthy();
     expect(summaryText).toMatch(/saved from Hard Rock Bet/);
     expect(summaryText).toMatch(/\(~1 in 8 to hit\)/);
     expect(summaryText).not.toMatch(/Vig break-even/);

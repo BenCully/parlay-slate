@@ -362,7 +362,7 @@ export function SportAnalyticsPage() {
                   <LineChart points={trendPoints} accent={accent} />
                   <figcaption>
                     {trendPoints.at(-1)
-                      ? `Last window ${pct(trendPoints.at(-1)?.rollingHit ?? null)}`
+                      ? `Last window ${pct(trendPoints.at(-1)?.rollingHit ?? null)}.`
                       : 'No graded picks yet.'}{' '}
                     Each point is the hit ratio of the most recent 20 graded picks.
                     {trendPoints.some((point) => point.warming)
@@ -671,7 +671,7 @@ export function SportAnalyticsPage() {
               <ul>
                 {data.topTags.map((tag) => (
                   <li key={tag.tag}>
-                    {tag.label} · {tag.severity} · {tag.legs} legs
+                    {tag.label} · {tag.severity} · {tag.legs} {tag.legs === 1 ? 'leg' : 'legs'}
                     <Link className={styles.pageLink} to={`/review?view=runs&sport=${sportId}&tag=${tag.tag}`}>
                       {' '}
                       Review these runs

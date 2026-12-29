@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { type FormEvent, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { authReset } from '../../app/api';
 import { Button } from '../../components/Button';
@@ -10,9 +10,7 @@ export function ResetPasswordPage() {
   const location = useLocation();
   const [params] = useSearchParams();
   const state = location.state as { email?: unknown } | null;
-  const initialEmail = typeof state?.email === 'string' && state.email
-    ? state.email
-    : params.get('email') ?? '';
+  const initialEmail = typeof state?.email === 'string' && state.email ? state.email : (params.get('email') ?? '');
   const [email, setEmail] = useState(initialEmail);
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
@@ -45,7 +43,8 @@ export function ResetPasswordPage() {
         {initialEmail ? (
           <p className={styles.readonly}>Resetting the password for {initialEmail}.</p>
         ) : (
-          <label className={styles.field} htmlFor="email">Email
+          <label className={styles.field} htmlFor="email">
+            Email
             <input
               id="email"
               data-glass="sunken"
@@ -57,7 +56,8 @@ export function ResetPasswordPage() {
             />
           </label>
         )}
-        <label className={styles.field} htmlFor="reset-code">Reset code
+        <label className={styles.field} htmlFor="reset-code">
+          Reset code
           <input
             id="reset-code"
             data-glass="sunken"
@@ -69,7 +69,8 @@ export function ResetPasswordPage() {
             onChange={(event) => setCode(event.target.value)}
           />
         </label>
-        <label className={styles.field} htmlFor="password">New password
+        <label className={styles.field} htmlFor="password">
+          New password
           <input
             id="password"
             data-glass="sunken"
@@ -81,8 +82,11 @@ export function ResetPasswordPage() {
             onChange={(event) => setPassword(event.target.value)}
           />
         </label>
-        <p className={styles.hint} id="password-hint">At least 12 characters with uppercase, lowercase, and a number.</p>
-        <label className={styles.field} htmlFor="confirm-password">Confirm new password
+        <p className={styles.hint} id="password-hint">
+          At least 12 characters with uppercase, lowercase, and a number.
+        </p>
+        <label className={styles.field} htmlFor="confirm-password">
+          Confirm new password
           <input
             id="confirm-password"
             data-glass="sunken"
@@ -94,7 +98,9 @@ export function ResetPasswordPage() {
           />
         </label>
         <ErrorNote message={error} />
-        <Button type="submit" disabled={busy} aria-busy={busy}>{busy ? 'Resetting password' : 'Reset password'}</Button>
+        <Button type="submit" disabled={busy} aria-busy={busy}>
+          {busy ? 'Resetting password' : 'Reset password'}
+        </Button>
       </form>
       <div className={styles.links}>
         <Link to="/login">Sign in</Link>

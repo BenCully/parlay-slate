@@ -18,6 +18,7 @@ type LegSource = {
   american_price: number | null;
   implied_prob: number | null;
   fair_prob: number | null;
+  fair_method: string | null;
   model_prob: number | null;
   confidence: number | null;
   provider_model: string | null;
@@ -70,7 +71,7 @@ export function refreshLegFacts(db: ReviewDb, legIds: string[]) {
   db.run('DELETE FROM analytics_leg_facts WHERE leg_id IN (SELECT value FROM json_each(?))', [JSON.stringify(legIds)]);
   const rows = db.all<LegSource>(
     `SELECT l.leg_id, l.run_id, l.sport, l.league, l.market, l.market_key, l.action, l.american_price,
-            l.implied_prob, l.fair_prob, l.model_prob, l.confidence, l.provider_model, l.prompt_version, l.kickoff,
+            l.implied_prob, l.fair_prob, l.fair_method, l.model_prob, l.confidence, l.provider_model, l.prompt_version, l.kickoff,
             r.model, r.risk_level, r.policy_version,
             l.derived_from,
             COALESCE(l.favorite_min, CASE
@@ -138,6 +139,7 @@ function refreshDaily(db: ReviewDb, days: string[], sportIds: string[]) {
     FROM analytics_leg_facts
     WHERE kickoff_day IN (SELECT value FROM json_each(:days))
       AND sport_id IN (SELECT value FROM json_each(:sports))
+      AND (derived_from IS NULL OR derived_from <> 'spread-flip')
     GROUP BY kickoff_day, sport_id, COALESCE(league, ''), market, action, COALESCE(model, ''), COALESCE(prompt_version, ''), COALESCE(risk_level, -1)`,
     params,
   );
@@ -205,6 +207,7 @@ function insertLeg(db: ReviewDb, row: LegSource) {
   const y = result === 'win' ? 1 : result === 'loss' ? 0 : null;
   const decimal = row.american_price == null ? null : toDecimal(row.american_price);
   const marketProb = row.fair_prob ?? row.implied_prob;
+  const marketProbKind = row.fair_prob == null || row.fair_method === 'raw-onesided' ? 'vig-included' : 'fair';
   const day = easternDay(row.kickoff) || row.kickoff.slice(0, 10) || '1970-01-01';
   const params: Record<string, SqlValue> = {
     leg_id: row.leg_id,
@@ -222,7 +225,7 @@ function insertLeg(db: ReviewDb, row: LegSource) {
     american_price: row.american_price,
     implied_prob: row.implied_prob,
     market_prob: marketProb,
-    market_prob_kind: row.fair_prob == null ? 'vig-included' : 'fair',
+    market_prob_kind: marketProbKind,
     model_prob: row.model_prob,
     confidence: row.confidence,
     confidence_tier: confidenceTier(row.confidence),

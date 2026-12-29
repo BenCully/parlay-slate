@@ -242,6 +242,26 @@ describe('Review controls', () => {
     expect(screen.getByText('Locked: gate changes are never applied from a critique.')).toBeTruthy();
   });
 
+  it('singularizes an older stored template summary', () => {
+    const critique = critiqueFixture();
+    if (!critique.critique) throw new Error('fixture critique missing');
+    critique.critique.summary = 'Layer A flagged 1 pattern(s).';
+    render(
+      <MotionProvider>
+        <PostmortemPanel
+          layerA={null}
+          critiques={[critique]}
+          busy={false}
+          message=""
+          onGenerate={() => undefined}
+          onTrack={() => undefined}
+        />
+      </MotionProvider>,
+    );
+    expect(screen.getByText('1 pattern flagged in this run.')).toBeTruthy();
+    expect(screen.queryByText(/pattern\(s\)/)).toBeNull();
+  });
+
   it('disables Jev and Tail-Jev as not configured', () => {
     render(
       <MotionProvider>
@@ -438,6 +458,19 @@ describe('Review controls', () => {
     expect(screen.getByText(/sport=hockey/)).toBeTruthy();
   });
 
+  it('rejects an inverted date range with a field alert while keeping the filters', () => {
+    render(
+      <MemoryRouter initialEntries={['/review?from=2026-11-24&to=2026-11-22']}>
+        <Routes>
+          <Route path="/review" element={<ReviewRunFilters />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('alert').textContent).toContain('From ≤ To.');
+    expect((screen.getByLabelText('From') as HTMLInputElement).value).toBe('2026-11-24');
+    expect((screen.getByLabelText('To') as HTMLInputElement).value).toBe('2026-11-22');
+  });
+
   it('writes the tag filter into the URL', async () => {
     const user = userEvent.setup();
     function Probe() {
@@ -489,6 +522,26 @@ describe('WhatIfExplorer', () => {
     expect(screen.getByLabelText('Minimum book hold (vig), e.g. 0.05')).toBeTruthy();
     await user.selectOptions(screen.getByLabelText('Rule'), 'require-fresh-price');
     expect(screen.getByLabelText('Max quote age (hours)')).toBeTruthy();
+  });
+
+  it('rejects an out-of-range minimum confidence before calling the server', async () => {
+    const user = userEvent.setup();
+    reviewWhatIf.mockResolvedValue({
+      before: { hitRate: 0.5, netUnits: 1, roi: 0.1, brierModel: 0.25, wins: 10, losses: 10 },
+      after: { hitRate: 0.5, netUnits: 1, roi: 0.1, brierModel: 0.25, wins: 10, losses: 10 },
+      nAffected: 0,
+      parlaysBefore: { wins: 0, losses: 0 },
+      parlaysAfter: { wins: 0, losses: 0 },
+      holdout: null,
+    });
+    renderWhatIf();
+    await user.selectOptions(screen.getByLabelText('Rule'), 'min-confidence');
+    const field = screen.getByLabelText('Minimum confidence (0–1)') as HTMLInputElement;
+    await user.clear(field);
+    await user.type(field, '1.5');
+    expect(screen.getByRole('alert').textContent).toBe('Minimum confidence must be 0–1.');
+    expect((screen.getByRole('button', { name: 'Run what-if' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(reviewWhatIf).not.toHaveBeenCalled();
   });
 
   it('runs the rule and renders before and after', async () => {

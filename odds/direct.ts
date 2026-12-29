@@ -86,18 +86,25 @@ function participantKey(name: string) {
 }
 
 /** The canonical event identity (R07): sport, the two participants in an
- *  order-independent form, and the Eastern day. Merge buckets and ticket
- *  dedup both use this, so an alias split or a duplicate listing cannot
- *  become two legs from one game, while different leagues, doubleheaders,
- *  and different dates stay apart. */
+ *  order-independent form, the Eastern day, and the commence time. A
+ *  doubleheader shares names and day but kicks off at different times, so
+ *  ticket pairing and the game count keep the two games apart. */
 export function eventKeyOf(sport: string, event: { home_team: string; away_team: string; commence_time: string }) {
   const day = easternDay(event.commence_time);
   const names = [participantKey(event.home_team), participantKey(event.away_team)].sort();
-  return `${sport}|${day}|${names[0] ?? ''}|${names[1] ?? ''}`;
+  return `${sport}|${day}|${names[0] ?? ''}|${names[1] ?? ''}|${event.commence_time}`;
+}
+
+/** Book merge buckets match on names and Eastern day only (DIRECT-BOOKS);
+ *  duplicate listings in one bucket are split later by kickoff clusters. */
+function mergeMatchKey(event: OddsEvent) {
+  const day = easternDay(event.commence_time);
+  const names = [participantKey(event.home_team), participantKey(event.away_team)].sort();
+  return `merged|${day}|${names[0] ?? ''}|${names[1] ?? ''}`;
 }
 
 function matchKey(event: OddsEvent) {
-  return eventKeyOf('merged', event);
+  return mergeMatchKey(event);
 }
 
 function hasPrices(event: OddsEvent) {

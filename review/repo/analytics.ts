@@ -500,7 +500,7 @@ export function sparklines(db: ReviewDb, filter: AnalyticsFilter) {
       sportId: sport.id,
       points,
       summary: points.length
-        ? `Units trend: ${end >= 0 ? 'up' : 'down'} ${Math.abs(end).toFixed(1)} over ${points.length} weeks`
+        ? `Units trend: ${end >= 0 ? 'up' : 'down'} ${Math.abs(end).toFixed(1)} over ${points.length} ${points.length === 1 ? 'week' : 'weeks'}`
         : 'No weekly units in this range',
       net: delta,
     };
@@ -639,11 +639,13 @@ export function filterCatalog(db: ReviewDb) {
 
 export function exportFactCsv(db: ReviewDb, filter: AnalyticsFilter) {
   const sport = filter.sportId ? ' AND f.sport_id = :sport' : '';
+  // The export carries a derived_from column, so derived flips stay in the
+  // file and are labelled by provenance rather than silently dropped.
   const rows = db.all<Record<string, string | number | null>>(
     `SELECT f.sport_id, f.league, f.market, f.market_key, f.action, f.result, f.kickoff_day,
             f.american_price, f.implied_prob, f.profit_units, f.model, f.prompt_version,
             f.risk_level, f.policy_version, f.derived_from
-     FROM analytics_leg_facts f WHERE ${legWhere(filter)}${sport}
+     FROM analytics_leg_facts f WHERE ${legWhere(filter, { includeDerived: true })}${sport}
      ORDER BY f.kickoff_day, f.leg_id
      LIMIT 20000`,
     bind(filter, filter.sportId ? { sport: filter.sportId } : {}),

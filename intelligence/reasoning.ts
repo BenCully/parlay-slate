@@ -282,8 +282,8 @@ function summaryHeadline(
   const chance =
     fair == null
       ? 'The link did not include a readable line.'
-      : `${formatPercent(fair)} fair chance${oneInN == null ? '' : ` (~1 in ${oneInN})`}.`;
-  if (!graded) return chance;
+      : `${formatPercent(fair)} fair chance${oneInN == null ? '' : ` (~1 in ${oneInN})`}`;
+  if (!graded) return `${chance}.`;
   if (rating === 'conflicting') return `Conflicting legs — ${chance}.`;
   if (rating === 'longshot') return `Longshot ticket — ${chance}.`;
   if (rating === 'strong') {

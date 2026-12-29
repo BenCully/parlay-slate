@@ -159,6 +159,10 @@ export function RunReviewPage() {
       await client.invalidateQueries({ queryKey: ['review'] });
       await client.invalidateQueries({ queryKey: ['analytics'] });
     },
+    onError: () => {
+      if (!fromCurrentRun()) return;
+      setLive('');
+    },
   });
   const save = useMutation({
     mutationFn: (body: { legId: string; result: string; note: string }) =>
@@ -335,7 +339,12 @@ export function RunReviewPage() {
   const legs = data.legs.filter((leg) => showShadow || leg.action === 'take' || leg.action === 'lean');
   const bustingIds = new Set(data.parlays.flatMap((parlay) => (parlay.bustingLegId ? [parlay.bustingLegId] : [])));
   const gates = gatesLine(data.run.gates);
-  const needMatch = data.legs.filter((leg) => leg.result === 'pending' && !leg.espnEventId).length;
+  const needMatch = data.legs.filter(
+    (leg) => leg.action === 'take' && leg.result === 'pending' && !leg.espnEventId,
+  ).length;
+  const flipWins = data.run.flipWins ?? 0;
+  const flipLosses = data.run.flipLosses ?? 0;
+  const flipNetUnits = data.run.flipNetUnits ?? 0;
   const savedText = savedNote ?? data.notes;
   const currentNote = note ?? data.notes;
   function saveNoteText(next: string) {
@@ -376,6 +385,11 @@ export function RunReviewPage() {
       <p className={styles.live} role="status">
         {live}
       </p>
+      {fetch.isError ? (
+        <p className={styles.error} role="alert">
+          {fetch.error instanceof ApiError ? fetch.error.message : 'Fetch outcomes could not be completed.'}
+        </p>
+      ) : null}
       <div className={styles.kpi}>
         <div className={styles.kpiStat}>
           <span className={styles.kpiLabel}>Grade state</span>{' '}
@@ -390,6 +404,18 @@ export function RunReviewPage() {
             {data.run.pushes} push · {data.run.voids} void
           </div>
         </div>
+        {flipWins + flipLosses > 0 ? (
+          <div className={styles.kpiStat}>
+            <span className={styles.kpiLabel}>Flip (derived)</span>{' '}
+            <span className={styles.kpiValue}>
+              {flipWins}W–{flipLosses}L
+            </span>
+            <div className={styles.sub}>
+              {flipNetUnits >= 0 ? '+' : ''}
+              {flipNetUnits.toFixed(1)} units
+            </div>
+          </div>
+        ) : null}
         <div className={styles.kpiStat}>
           <span className={styles.kpiLabel}>Shadow</span>{' '}
           <span className={styles.kpiValue}>
@@ -466,6 +492,9 @@ export function RunReviewPage() {
                               <div className={styles.sub}>
                                 <span className={styles.chips}>
                                   {badge.label ? <Badge tone={badge.tone}>{badge.label}</Badge> : null}
+                                  {leg.derivedFrom === 'spread-flip' ? (
+                                    <Badge tone="neutral">Derived flip</Badge>
+                                  ) : null}
                                   {busting ? <Badge tone="call">Busting leg</Badge> : null}
                                 </span>
                               </div>

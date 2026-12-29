@@ -21,7 +21,7 @@ test('walk a structured slate, and post nothing', async ({ page }) => {
   await page.getByRole('tab', { name: 'NCAA' }).click();
   await expect(page.getByRole('button', { name: /State College/ })).toBeVisible();
   await page.getByRole('tab', { name: 'NFL' }).click();
-  await expect(page.getByText('2 shown')).toBeVisible();
+  await expect(page.getByText('3 shown')).toBeVisible();
 
   // Open a row and read the verdict sentence.
   await page.getByRole('button', { name: /Coastal Ravens/ }).click();
@@ -38,8 +38,9 @@ test('walk a structured slate, and post nothing', async ({ page }) => {
 
   // Filter to Take (count chip is the Action filter, SLATE-03) and the pass row is gone.
   await page.getByRole('button', { name: /— passed every check/ }).click();
-  await expect(page.getByText('1 of 2 shown')).toBeVisible();
+  await expect(page.getByText('2 of 3 shown')).toBeVisible();
   await expect(page.getByRole('button', { name: /Coastal Ravens/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Harbor FC/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /Gridiron Bears/ })).toHaveCount(0);
 
   expect(posts).toEqual([]);
@@ -52,10 +53,10 @@ test('rapid tabs, search, escape, and an empty ticket scene stay in step', async
   const search = page.getByLabel('Search');
   await search.fill('Cowboys');
   await expect(search).toHaveValue('Cowboys');
-  await expect(page.getByText('0 of 2 shown')).toBeVisible();
+  await expect(page.getByText('0 of 3 shown')).toBeVisible();
   await search.fill('');
   await expect(search).toHaveValue('');
-  await expect(page.getByText('2 shown')).toBeVisible();
+  await expect(page.getByText('3 shown')).toBeVisible();
   await page.evaluate(() => {
     const click = (name: string) => {
       const tab = [...document.querySelectorAll('[role="tab"]')].find((el) => el.textContent?.includes(name));

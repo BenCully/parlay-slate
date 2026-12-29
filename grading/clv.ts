@@ -96,7 +96,7 @@ function sameEvent(event: CachedEvent, decision: ClvDecision, oddsKey: string): 
   // Eastern day plus both names, order-free, when the pick's day is known.
   return (
     easternDay(kickoff) === easternDay(decision.kickoff) &&
-    cachedKey.split('|').slice(2).sort().join('|') === pickKey.split('|').slice(2).sort().join('|')
+    cachedKey.split('|').slice(2, 4).sort().join('|') === pickKey.split('|').slice(2, 4).sort().join('|')
   );
 }
 

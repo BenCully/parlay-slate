@@ -168,6 +168,9 @@ export function LineChart({ points, accent }: LineChartProps) {
 
   const lastX = last ? lineX(points.length - 1, points.length) : 0;
   const lastY = last ? lineY(last.rollingHit) : 0;
+  const endLabelX = lastX > LINE_RIGHT - 12 ? LINE_RIGHT : Math.min(LINE_RIGHT, lastX + 5);
+  const endLabelY = last ? Math.max(LINE_TOP, Math.min(LINE_BOTTOM - 4, lastY - 9)) : 0;
+  const endLabelAnchor = lastX > LINE_RIGHT - 12 ? 'end' : 'start';
 
   return (
     <>
@@ -250,12 +253,7 @@ export function LineChart({ points, accent }: LineChartProps) {
           </circle>
         ))}
         {last ? (
-          <text
-            className={styles.chartEndLabel}
-            x={lastX > 200 ? LINE_RIGHT : lastX}
-            y={Math.max(8, Math.min(LINE_BOTTOM, lastY - 5))}
-            textAnchor={lastX > 200 ? 'end' : 'middle'}
-          >
+          <text className={styles.chartEndLabel} x={endLabelX} y={endLabelY} textAnchor={endLabelAnchor}>
             {pct(last.rollingHit)}
           </text>
         ) : null}

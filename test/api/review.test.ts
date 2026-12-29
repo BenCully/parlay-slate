@@ -210,6 +210,18 @@ test('review routes grade, note, critique, and export without secrets', async ()
     });
     assert.equal(hypothetical.status, 200);
     assert.equal(Value.Check(WhatIfDtoSchema, await hypothetical.json()), true);
+    const badWhatIf = await send(server.base, opened, 'POST', '/api/v1/review/whatif', {
+      rule: { type: 'min-confidence', min: 1.5 },
+    });
+    assert.equal(badWhatIf.status, 400);
+    const badWhatIfBody = (await badWhatIf.json()) as { code: string; message: string };
+    assert.equal(badWhatIfBody.code, 'INVALID_OPTIONS');
+    assert.match(badWhatIfBody.message, /rule\/min/);
+    const inverted = await original(`${server.base}/api/v1/review/runs?from=2026-12-10&to=2026-12-01`, {
+      headers: { host: new URL(server.base).host },
+    });
+    assert.equal(inverted.status, 400);
+    assert.equal(((await inverted.json()) as { message: string }).message, 'From must be on or before To.');
     for (let index = 0; index < 25; index += 1) {
       const id = `leg_${index.toString(16).padStart(24, 'a')}`;
       server.db.run(

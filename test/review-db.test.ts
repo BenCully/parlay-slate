@@ -14,7 +14,7 @@ test('migrations apply on an empty database and do nothing the second time', () 
   const db = openReviewDb(resolveDataPaths());
   assert.ok(db);
   migrate(db);
-  assert.equal(userVersion(db), 5);
+  assert.equal(userVersion(db), 6);
   const first = db.all<{ id: number }>('SELECT id FROM schema_migrations ORDER BY id');
   migrate(db);
   const second = db.all<{ id: number }>('SELECT id FROM schema_migrations ORDER BY id');
@@ -24,7 +24,7 @@ test('migrations apply on an empty database and do nothing the second time', () 
   );
   assert.deepEqual(
     first.map((row) => row.id),
-    [1, 2, 3, 4, 5],
+    [1, 2, 3, 4, 5, 6],
   );
   const tables = db.all<{ name: string }>(
     "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'analytics%' ORDER BY name",
@@ -47,6 +47,8 @@ test('migrations apply on an empty database and do nothing the second time', () 
   const card = db.get<{ sql: string }>("SELECT sql FROM sqlite_master WHERE name = 'v_run_scorecard'");
   assert.match(card?.sql ?? '', /shadow_wins/);
   assert.match(card?.sql ?? '', /action = 'take'/);
+  assert.match(card?.sql ?? '', /flip_wins/);
+  assert.match(card?.sql ?? '', /derived_from = 'spread-flip'/);
   const views = db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'view' ORDER BY name");
   assert.deepEqual(
     views.map((row) => row.name),

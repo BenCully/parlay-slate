@@ -9,12 +9,14 @@ import { migrate } from '../review/migrations.js';
 import {
   breakdownBy,
   cutoffRecord,
+  exportFactCsv,
   filterCatalog,
   flipRecord,
   gateBanner,
   headline,
   parlayMatrix,
   recordedGates,
+  sparklines,
   sportMatrix,
   trend,
 } from '../review/repo/analytics.js';
@@ -77,6 +79,7 @@ function leg(
     confidence?: number | null;
     implied?: number | null;
     fair?: number | null;
+    fairMethod?: string | null;
     modelProb?: number | null;
     american?: number | null;
     result?: string | null;
@@ -91,8 +94,8 @@ function leg(
     `INSERT INTO predicted_legs (
       leg_id, run_id, decision_id, board_kind, sport, league, event_id, kickoff, matchup, team, opponent,
       market, selection, action, confidence_tier, slip, rationale, eligibility, gradeable,
-      american_price, implied_prob, fair_prob, model_prob, confidence, derived_from, favorite_min, verify_min
-    ) VALUES (?, ?, ?, 'games', ?, ?, 'e', ?, 'm', 'Home', 'Away', ?, 'Home', ?, 'ge90', 'Take', '', '', 1, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      american_price, implied_prob, fair_prob, fair_method, model_prob, confidence, derived_from, favorite_min, verify_min
+    ) VALUES (?, ?, ?, 'games', ?, ?, 'e', ?, 'm', 'Home', 'Away', ?, 'Home', ?, 'ge90', 'Take', '', '', 1, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       input.id,
       input.runId,
@@ -105,6 +108,7 @@ function leg(
       input.american ?? -110,
       input.implied ?? 0.6,
       input.fair ?? null,
+      input.fairMethod ?? null,
       input.modelProb ?? null,
       input.confidence ?? 0.9,
       input.derivedFrom ?? null,
@@ -551,6 +555,104 @@ test('recorded gates dedupe repeated and non-hundredth legacy values to hundredt
     const banner = gateBanner(opened.handle, wide);
     assert.match(banner, /These runs recorded verify gates of 0\.80, 0\.85\. Each cutoff below re-scores/);
     assert.equal(banner.includes('0.80, 0.80'), false);
+  } finally {
+    opened.restore();
+  }
+});
+
+test('sparklines use the ordinary scope, exclude derived flips, and singularize one week', () => {
+  const opened = db();
+  try {
+    const runId = 'run_jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj';
+    run(opened.handle, runId);
+    leg(opened.handle, {
+      id: 'leg_j100000000000000000000000',
+      runId,
+      result: 'loss',
+      decision: 'ordinary-loss',
+      kickoff: '2026-06-01T18:00:00Z',
+      implied: 0.6,
+    });
+    leg(opened.handle, {
+      id: 'leg_j200000000000000000000000',
+      runId,
+      result: 'win',
+      decision: 'flip-win',
+      kickoff: '2026-06-01T18:00:00Z',
+      implied: 0.6,
+      derivedFrom: 'spread-flip',
+    });
+    refreshRun(opened.handle, runId);
+    const filter = { ...FILTER, from: '2026-06-01', to: '2026-06-01', actions: ['take'], markets: ['moneyline'] };
+    const football = sparklines(opened.handle, filter).find((row) => row.sportId === 'football');
+    assert.ok(football);
+    assert.equal(football.net, -1);
+    assert.equal(football.summary, 'Units trend: down 1.0 over 1 week');
+  } finally {
+    opened.restore();
+  }
+});
+
+test('the CSV export carries derived flips with their derived_from label', () => {
+  const opened = db();
+  try {
+    const runId = 'run_kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk';
+    run(opened.handle, runId);
+    leg(opened.handle, {
+      id: 'leg_k100000000000000000000000',
+      runId,
+      result: 'win',
+      decision: 'ordinary-win',
+      kickoff: '2026-06-01T18:00:00Z',
+      implied: 0.6,
+    });
+    leg(opened.handle, {
+      id: 'leg_k200000000000000000000000',
+      runId,
+      result: 'win',
+      decision: 'flip-win',
+      kickoff: '2026-06-01T18:00:00Z',
+      implied: 0.6,
+      derivedFrom: 'spread-flip',
+    });
+    refreshRun(opened.handle, runId);
+    const csv = exportFactCsv(opened.handle, {
+      ...FILTER,
+      from: '2026-06-01',
+      to: '2026-06-01',
+      actions: ['take'],
+      markets: ['moneyline'],
+    });
+    assert.match(csv, /derived_from/);
+    assert.match(csv, /spread-flip/);
+    assert.equal(csv.trim().split('\n').length, 3);
+  } finally {
+    opened.restore();
+  }
+});
+
+test('a raw-onesided price is labelled vig-included, not fair', () => {
+  const opened = db();
+  try {
+    const runId = 'run_llllllllllllllllllllllllllllllll';
+    run(opened.handle, runId);
+    leg(opened.handle, {
+      id: 'leg_l100000000000000000000000',
+      runId,
+      result: 'win',
+      decision: 'raw-win',
+      implied: 0.6,
+      fair: 0.6,
+      fairMethod: 'raw-onesided',
+    });
+    refreshRun(opened.handle, runId);
+    const fact = opened.handle.get<{ market_prob_kind: string }>(
+      'SELECT market_prob_kind FROM analytics_leg_facts WHERE leg_id = ?',
+      ['leg_l100000000000000000000000'],
+    );
+    assert.equal(fact?.market_prob_kind, 'vig-included');
+    const summary = headline(opened.handle, FILTER);
+    assert.equal(summary.expectedKind, 'vig-included');
   } finally {
     opened.restore();
   }
