@@ -3,10 +3,8 @@ import { AuthMeSchema } from './auth-contracts.js';
 import { WeatherBlockSchema, WeatherSummarySchema } from './weather.js';
 
 const nul = <T extends TSchema>(schema: T) => Type.Union([schema, Type.Null()]);
-
 const SOURCE_IDS = ['books', 'fanduel', 'draftkings', 'betmgm', 'caesars', 'the-odds-api'] as const;
 const MODEL_IDS = ['jev', 'tail-jev', 'autojev'] as const;
-
 const RunStatusSchema = Type.Union([
   Type.Literal('starting'),
   Type.Literal('running'),
@@ -18,10 +16,8 @@ const RunStatusSchema = Type.Union([
   Type.Literal('interrupted'),
   Type.Literal('stored'),
 ]);
-
 const Day = Type.String({ pattern: '^\\d{4}-\\d{2}-\\d{2}$', maxLength: 10 });
 const Id = Type.String({ minLength: 8, maxLength: 80, pattern: '^[a-z][a-z0-9_]{7,79}$' });
-
 const LeagueScope = Type.Object(
   {
     sport: Type.String({ minLength: 1, maxLength: 40 }),
@@ -29,7 +25,6 @@ const LeagueScope = Type.Object(
   },
   { additionalProperties: false },
 );
-
 const ScopeSchema = Type.Union([
   Type.Object({ type: Type.Literal('all') }, { additionalProperties: false }),
   Type.Object(
@@ -40,10 +35,8 @@ const ScopeSchema = Type.Union([
     { additionalProperties: false },
   ),
 ]);
-
 const ModelSchema = Type.Union(MODEL_IDS.map((id) => Type.Literal(id)));
 const SourceSchema = Type.Union(SOURCE_IDS.map((id) => Type.Literal(id)));
-
 const runFields = {
   model: ModelSchema,
   source: SourceSchema,
@@ -81,7 +74,6 @@ export const RunRequestSchema = Type.Union([
     { additionalProperties: false },
   ),
 ]);
-
 const ApiErrorSchema = Type.Object(
   {
     code: Type.String({ minLength: 1, maxLength: 64 }),
@@ -92,7 +84,6 @@ const ApiErrorSchema = Type.Object(
   },
   { additionalProperties: false },
 );
-
 const TeamMarkSchema = Type.Object(
   {
     espnId: Type.String({ minLength: 1, maxLength: 24 }),
@@ -101,7 +92,6 @@ const TeamMarkSchema = Type.Object(
   },
   { additionalProperties: false },
 );
-
 const GatesSchema = Type.Object(
   {
     favoriteMin: Type.Optional(nul(Type.Number())),
@@ -119,6 +109,16 @@ const QuotedAltSchema = Type.Object(
     book: Type.String({ maxLength: 80 }),
     americanPrice: Type.Number(),
     point: nul(Type.Number()),
+  },
+  { additionalProperties: false },
+);
+
+const ConsensusSchema = Type.Object(
+  {
+    books: Type.Number(),
+    medianImplied: Type.Number(),
+    fairConsensus: nul(Type.Number()),
+    spreadImplied: Type.Number(),
   },
   { additionalProperties: false },
 );
@@ -185,6 +185,7 @@ const StructuredRowSchema = Type.Object(
     quoteAt: Type.Optional(Type.String({ maxLength: 40 })),
     quoteState: Type.Optional(Type.Union([Type.Literal('cached'), Type.Literal('live')])),
     quotedAlternatives: Type.Optional(Type.Array(QuotedAltSchema, { maxItems: 12 })),
+    consensus: Type.Optional(ConsensusSchema),
     evidenceObservedAt: Type.Optional(Type.String({ maxLength: 40 })),
     evidenceCutoff: Type.Optional(Type.String({ maxLength: 40 })),
     provider: Type.Optional(Type.String({ maxLength: 120 })),

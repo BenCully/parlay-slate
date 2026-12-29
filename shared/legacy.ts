@@ -194,6 +194,15 @@ function isDecision(value: unknown): value is SavedDecision {
         return false;
     }
   }
+  if (value.consensus != null) {
+    if (!isRecord(value.consensus) || !('fairConsensus' in value.consensus)) return false;
+    for (const field of ['books', 'medianImplied', 'spreadImplied'] as const) {
+      const raw = value.consensus[field];
+      if (typeof raw !== 'number' || !Number.isFinite(raw)) return false;
+    }
+    const fair = value.consensus.fairConsensus;
+    if (fair != null && (typeof fair !== 'number' || !Number.isFinite(fair))) return false;
+  }
   for (const field of [
     'quoteAt',
     'evidenceObservedAt',
@@ -368,6 +377,15 @@ function legacyPropRow(row: string[], dated: boolean, id: string): LegacyRowDto 
   };
 }
 
+function consensusDto(consensus: SavedDecision['consensus']) {
+  if (consensus == null) return null;
+  const { books, medianImplied, fairConsensus, spreadImplied } = consensus;
+  if (!Number.isFinite(books) || books < 2 || !Number.isFinite(medianImplied) || !Number.isFinite(spreadImplied))
+    return null;
+  if (fairConsensus != null && !Number.isFinite(fairConsensus)) return null;
+  return { books, medianImplied, fairConsensus: fairConsensus ?? null, spreadImplied };
+}
+
 function priceText(price: number | null) {
   if (price == null || !Number.isFinite(price)) return null;
   return `${price > 0 ? '+' : ''}${price}`;
@@ -402,6 +420,7 @@ function structuredRow(decision: SavedDecision, timeZone: string): StructuredRow
             point: typeof alt.point === 'number' && Number.isFinite(alt.point) ? alt.point : null,
           }))
       : null;
+  const consensus = consensusDto(decision.consensus);
   return {
     legacy: false,
     id: decision.id,
@@ -453,6 +472,7 @@ function structuredRow(decision: SavedDecision, timeZone: string): StructuredRow
     ...(typeof decision.quoteAt === 'string' && decision.quoteAt.length <= 40 ? { quoteAt: decision.quoteAt } : {}),
     ...(decision.quoteState === 'cached' || decision.quoteState === 'live' ? { quoteState: decision.quoteState } : {}),
     ...(quotedAlternatives != null ? { quotedAlternatives } : {}),
+    ...(consensus ? { consensus } : {}),
     ...(typeof decision.evidenceObservedAt === 'string' && decision.evidenceObservedAt.length <= 40
       ? { evidenceObservedAt: decision.evidenceObservedAt }
       : {}),

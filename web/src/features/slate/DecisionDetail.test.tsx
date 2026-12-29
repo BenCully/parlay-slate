@@ -372,6 +372,43 @@ describe('DecisionDetail provenance', () => {
   });
 });
 
+describe('DecisionDetail consensus', () => {
+  it('renders the median line and leaves an older row without it', () => {
+    const older = structured();
+    const { rerender } = renderStructured(older);
+    expect(screen.queryByText(/Consensus across/)).toBeNull();
+    expect(screen.queryByText(/points off the median/)).toBeNull();
+
+    const aligned = structured({
+      consensus: { books: 4, medianImplied: 0.61, fairConsensus: null, spreadImplied: 0.04 },
+    });
+    rerender(
+      <MotionProvider>
+        <DecisionHeadMeta row={aligned} />
+        <DecisionDetail row={aligned} league="Premier League" sport="Soccer" />
+      </MotionProvider>,
+    );
+    expect(screen.getByText('Consensus across 4 books: 61.0% implied (median). This book 60.0%.')).toBeTruthy();
+    expect(screen.queryByText(/points off the median/)).toBeNull();
+
+    const off = structured({
+      implied: 0.632,
+      consensus: { books: 4, medianImplied: 0.6, fairConsensus: null, spreadImplied: 0.08 },
+    });
+    rerender(
+      <MotionProvider>
+        <DecisionHeadMeta row={off} />
+        <DecisionDetail row={off} league="Premier League" sport="Soccer" />
+      </MotionProvider>,
+    );
+    expect(
+      screen.getByText(
+        'Consensus across 4 books: 60.0% implied (median). This book 63.2%. This book is 3.2 points off the median.',
+      ),
+    ).toBeTruthy();
+  });
+});
+
 describe('LegacyDetail', () => {
   it('keeps its Older save badge, its cells, and its slip copy, with no visualizer', () => {
     const row: LegacyRowDto = {

@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { RowDto } from '../../../../shared/contracts.js';
+import { pointsOffMedian } from '../../../../shared/parlay-math.js';
 import type { SavedWeatherGame } from '../../../../shared/saved-slate.js';
 import { Badge, type BadgeTone } from '../../components/Badge';
 import { CopyButton } from '../../components/CopyButton';
@@ -110,6 +111,19 @@ function LegacyDetail({ row }: { row: Extract<RowDto, { legacy: true }> }) {
   );
 }
 
+function consensusText(row: StructuredRow) {
+  const consensus = row.consensus;
+  if (consensus == null || consensus.books < 2) return null;
+  const median = (consensus.medianImplied * 100).toFixed(1);
+  let text = `Consensus across ${consensus.books} books: ${median}% implied (median).`;
+  if (row.implied != null) {
+    text += ` This book ${(row.implied * 100).toFixed(1)}%.`;
+    const off = pointsOffMedian(row.implied, consensus.medianImplied);
+    if (off != null) text += ` This book is ${off} points off the median.`;
+  }
+  return text;
+}
+
 function titleCrests(row: RowDto, league: string, sport: string) {
   const formula = sport === 'Formula 1';
   if (row.legacy) return [resolveCrest(row.team, formula ? null : league, null, { formula })];
@@ -144,6 +158,7 @@ function StructuredDetail({ row, league, sport }: { row: StructuredRow; league: 
           ? 'Unsupported — the evidence does not back this pick'
           : 'Not recorded';
   const flip = isSpreadFlip(row);
+  const consensus = consensusText(row);
   return (
     <div className={styles.detailFade}>
       <GateVisualizer row={row} />
@@ -190,6 +205,12 @@ function StructuredDetail({ row, league, sport }: { row: StructuredRow; league: 
               : `${(row.implied * 100).toFixed(1)}% — from the posted price, including the book's margin.`}
           </dd>
         </div>
+        {consensus ? (
+          <div>
+            <dt>Consensus</dt>
+            <dd>{consensus}</dd>
+          </div>
+        ) : null}
         <div>
           <dt>Opponent</dt>
           <dd className={styles.person}>
