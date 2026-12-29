@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { BoardDto, RowDto, SlateDto } from '../../../shared/contracts.js';
+import { gameStarters } from '../../../shared/starters.js';
 import { weatherOffForLeague } from '../../../shared/weather.js';
 import { Badge, type BadgeTone } from '../components/Badge';
 import { Button, ButtonLink } from '../components/Button';
@@ -633,6 +634,7 @@ export function SlateView({
               query={query}
               onOpen={openRow}
               weatherGames={slate.weather?.games}
+              starterGames={slate.starters?.games}
             />
           </>
         ) : null}
@@ -655,6 +657,7 @@ export function SlateView({
             sport={sport}
             weatherOff={forecastOff}
             weatherGame={selected.legacy ? undefined : gameWeather(slate.weather?.games, selected.eventId)}
+            starterGame={selected.legacy ? undefined : gameStarters(slate.starters?.games, selected.eventId)}
           />
         ) : null}
       </DetailDialog>

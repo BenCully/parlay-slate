@@ -1,11 +1,12 @@
 // One Games board and its Props board. The sport module supplies the odds key, the window, and the brief.
 import { info, problem as reportProblem, rethrowIfStopped } from '../../core/progress.js';
 import { DECISION_PROMPT_VERSION, decisionBreakerOpen, decisionModel, rerank } from '../../decisions/judge.js';
+import { collectStarters } from '../../espn/starters.js';
 import { buildCoverage, oddsReplayDay, oddsSource } from '../../odds/cache.js';
 import { loadPropBoard } from '../../props/board.js';
 import { scrubText } from '../../scripts/scrub.js';
 import { assertPolicyWithinBounds, type GatePolicy, LEGACY_POLICY } from '../../shared/risk.js';
-import type { SavedBoard, SavedProps, SavedWeatherGame } from '../../shared/saved-slate.js';
+import type { SavedBoard, SavedProps, SavedStartersGame, SavedWeatherGame } from '../../shared/saved-slate.js';
 import {
   type PaceMoneylineCall,
   type PaceTable,
@@ -49,13 +50,15 @@ async function propTab(
   policy: GatePolicy,
   context: { league: string | null; sportLabel: string; sport: string },
   sentences?: Map<string, string>,
+  starterSentences?: Map<string, string>,
 ): Promise<SavedProps> {
   try {
     const board = await timed('props-odds', context.sportLabel, () => pending);
-    if (sentences?.size) {
+    if (sentences?.size || starterSentences?.size) {
       for (const claim of board.claims) {
-        const sentence = claim.eventId ? sentences.get(claim.eventId) : undefined;
-        if (sentence) claim.evidence = `${claim.evidence} ${sentence}`;
+        const weather = claim.eventId ? sentences?.get(claim.eventId) : undefined;
+        const starter = claim.eventId ? starterSentences?.get(claim.eventId) : undefined;
+        claim.evidence = withFacts(claim.evidence, weather, starter);
       }
     }
     const verified = board.claims.length
@@ -71,7 +74,11 @@ async function propTab(
   }
 }
 
-export type BuiltBoard = SavedBoard & { props: SavedProps; weatherGames?: SavedWeatherGame[] };
+export type BuiltBoard = SavedBoard & {
+  props: SavedProps;
+  weatherGames?: SavedWeatherGame[];
+  starterGames?: SavedStartersGame[];
+};
 
 export type BoardBuildOptions = {
   includeProps?: boolean;
@@ -79,6 +86,8 @@ export type BoardBuildOptions = {
   policy?: GatePolicy;
   /** Append a weather sentence to the evidence. Off leaves every string unchanged. */
   weather?: boolean;
+  /** Append a starters sentence to the evidence. Off leaves every string unchanged. */
+  starters?: boolean;
 };
 
 export async function buildBoard(
@@ -94,6 +103,7 @@ export async function buildBoard(
     options?.league ?? null,
     policy,
     options?.weather === true,
+    options?.starters === true,
   );
 }
 
@@ -113,7 +123,7 @@ function weatherRefs(
   return [...byEvent.values()];
 }
 
-function sentenceMap(games: SavedWeatherGame[] | undefined) {
+function sentenceMap(games: Array<{ eventId: string; sentence: string | null }> | undefined) {
   const sentences = new Map<string, string>();
   for (const game of games ?? []) {
     if (game.sentence) sentences.set(game.eventId, game.sentence);
@@ -121,8 +131,9 @@ function sentenceMap(games: SavedWeatherGame[] | undefined) {
   return sentences;
 }
 
-function withWeather(text: string, sentence: string | undefined) {
-  return sentence ? `${text} ${sentence}` : text;
+function withFacts(text: string, weather: string | undefined, starter: string | undefined) {
+  const withWeather = weather ? `${text} ${weather}` : text;
+  return starter ? `${withWeather} ${starter}` : withWeather;
 }
 
 /** Keep one moneyline per event. The higher implied price stays. Home wins a tie. */
@@ -134,6 +145,7 @@ async function buildBoardInner(
   league: string | null,
   policy: GatePolicy,
   weather: boolean,
+  starters: boolean,
 ): Promise<BuiltBoard> {
   const sportLabel = league ?? source.oddsKey;
   const slate = await timed('window', sportLabel, () => source.window(day));
@@ -150,15 +162,24 @@ async function buildBoardInner(
     oddsMeta,
   );
   const allLegs = pulled.legs;
+  const gameRefs = weatherRefs(allLegs);
   const weatherPromise = weather
     ? collectWeather({
         oddsKey: source.oddsKey,
         league: league ?? source.oddsKey,
         scoreboard: source.scoreboard,
         day,
-        games: weatherRefs(allLegs),
+        games: gameRefs,
       }).catch(() => [] as SavedWeatherGame[])
     : Promise.resolve(undefined);
+  const startersPromise = collectStarters({
+    oddsKey: source.oddsKey,
+    league: league ?? source.oddsKey,
+    scoreboard: source.scoreboard,
+    day,
+    games: gameRefs,
+    evidence: starters,
+  }).catch(() => undefined);
   const cachedAt = pulled.cachedAt;
   const oddsAt = pulled.oddsAt;
   const coverage = buildCoverage({
@@ -219,8 +240,15 @@ async function buildBoardInner(
   info(title, { stage: 'odds' });
   if (!legs.length) {
     const weatherGames = await weatherPromise;
+    const starterGames = await startersPromise;
     const props = propBoard
-      ? await propTab(propBoard, policy, { league, sportLabel, sport: source.oddsKey }, sentenceMap(weatherGames))
+      ? await propTab(
+          propBoard,
+          policy,
+          { league, sportLabel, sport: source.oddsKey },
+          sentenceMap(weatherGames),
+          sentenceMap(starterGames),
+        )
       : skippedProps;
     info('No qualifying legs.', { stage: 'odds' });
     return {
@@ -234,6 +262,7 @@ async function buildBoardInner(
       decisions: [],
       sourceCoverage: coverage,
       ...(weatherGames ? { weatherGames } : {}),
+      ...(starterGames ? { starterGames } : {}),
     };
   }
 
@@ -244,11 +273,12 @@ async function buildBoardInner(
     }),
   );
   const weatherGames = await weatherPromise;
+  const starterGames = await startersPromise;
   const sentences = sentenceMap(weatherGames);
-  if (sentences.size) {
+  const starterSentences = sentenceMap(starterGames);
+  if (sentences.size || starterSentences.size) {
     for (const row of briefs) {
-      const sentence = sentences.get(row.leg.eventId);
-      if (sentence) row.brief.text = `${row.brief.text} ${sentence}`;
+      row.brief.text = withFacts(row.brief.text, sentences.get(row.leg.eventId), starterSentences.get(row.leg.eventId));
     }
   }
   const missed = weatherGames?.filter((game) => game.status === 'unavailable').length ?? 0;
@@ -380,12 +410,16 @@ async function buildBoardInner(
         id: `${leg.id}:spread`,
         batchKey,
         claim: spreadClaim(leg, source.unit),
-        evidence: withWeather(lineContext(leg, brief), sentences.get(leg.eventId)),
+        evidence: withFacts(lineContext(leg, brief), sentences.get(leg.eventId), starterSentences.get(leg.eventId)),
       });
     }
     if (leg.total) {
       const when = kickoffLabel(leg.commence);
-      const lineEvidence = withWeather(lineContext(leg, brief), sentences.get(leg.eventId));
+      const lineEvidence = withFacts(
+        lineContext(leg, brief),
+        sentences.get(leg.eventId),
+        starterSentences.get(leg.eventId),
+      );
       rows.push(
         {
           id: `${leg.id}:over`,
@@ -543,7 +577,7 @@ async function buildBoardInner(
       return leg ? [leg] : [];
     });
   const props = propBoard
-    ? await propTab(propBoard, policy, { league, sportLabel, sport: source.oddsKey }, sentences)
+    ? await propTab(propBoard, policy, { league, sportLabel, sport: source.oddsKey }, sentences, starterSentences)
     : skippedProps;
   if (keep.length < 2) {
     const names = keep.map((leg) => nick(leg.team));
@@ -553,7 +587,16 @@ async function buildBoardInner(
     const note = [`No parlay. A ticket needs two legs the brief supports at ${gate} or better.${only}`, problem]
       .filter(Boolean)
       .join(' ');
-    return { title, groups, note: noteFor(note), props, oddsAt, ...meta, ...(weatherGames ? { weatherGames } : {}) };
+    return {
+      title,
+      groups,
+      note: noteFor(note),
+      props,
+      oddsAt,
+      ...meta,
+      ...(weatherGames ? { weatherGames } : {}),
+      ...(starterGames ? { starterGames } : {}),
+    };
   }
 
   const { ticketGroups, savedTickets } = buildTickets({ keep, policy, nick, paceMoney, outright, briefs });
@@ -567,6 +610,7 @@ async function buildBoardInner(
     oddsAt,
     ...meta,
     ...(weatherGames ? { weatherGames } : {}),
+    ...(starterGames ? { starterGames } : {}),
   };
 }
 

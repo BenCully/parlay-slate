@@ -10,7 +10,15 @@ import { scrubError } from '../scripts/scrub.js';
 import { mergeScopedSnapshot, saveDecisionSnapshot, writeAtomic } from '../scripts/snapshot.js';
 import { loadSavedSlate } from '../shared/legacy.js';
 import { type GatePolicy, resolveRiskPolicy, riskBlockOf } from '../shared/risk.js';
-import type { SavedBoard, SavedLeague, SavedSlate, SavedSport, SavedWeatherGame } from '../shared/saved-slate.js';
+import type {
+  SavedBoard,
+  SavedLeague,
+  SavedSlate,
+  SavedSport,
+  SavedStartersGame,
+  SavedWeatherGame,
+} from '../shared/saved-slate.js';
+import { starterCounts } from '../shared/starters.js';
 import { type BuiltBoard, buildBoard } from '../slate/board/index.js';
 import { flushTimingLog, resetTiming, setTimingContext, timed, timingSportTotals } from '../slate/timing.js';
 import { todayEastern } from '../slate/window.js';
@@ -90,7 +98,13 @@ async function runLeague(
   sport: string,
   policy: GatePolicy,
   weather: boolean,
-): Promise<{ league: SavedLeague; built: boolean; weatherGames?: SavedWeatherGame[] }> {
+  starters: boolean,
+): Promise<{
+  league: SavedLeague;
+  built: boolean;
+  weatherGames?: SavedWeatherGame[];
+  starterGames?: SavedStartersGame[];
+}> {
   throwIfStopped();
   info(league.label, { stage: 'league', sport, league: league.label });
   try {
@@ -99,11 +113,13 @@ async function runLeague(
       league: league.label,
       policy,
       weather,
+      starters,
     });
     info(`${league.label} saved.`, { stage: 'league-saved', sport, league: league.label });
     return {
       built: true,
       weatherGames: board.weatherGames,
+      starterGames: board.starterGames,
       league: {
         label: league.label,
         short: league.short,
@@ -159,6 +175,7 @@ function currentSlate(
   policy: GatePolicy,
   ranBy: SavedSlate['ranBy'],
   weatherGames: SavedWeatherGame[],
+  starterGames: SavedStartersGame[],
 ): SavedSlate {
   const first = openedBoard(sports);
   const oddsAt = latestOddsAt(sports);
@@ -184,6 +201,16 @@ function currentSlate(
             version: 'weather-v1' as const,
             counts: weatherCounts(weatherGames),
             games: weatherGames,
+          },
+        }
+      : {}),
+    ...(starterGames.length
+      ? {
+          starters: {
+            enabled: options.starters === true,
+            version: 'starters-v1' as const,
+            counts: starterCounts(starterGames),
+            games: starterGames,
           },
         }
       : {}),
@@ -242,6 +269,7 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
   beginEvidenceCapture();
   const sports: SavedSport[] = [];
   const weatherGames: SavedWeatherGame[] = [];
+  const starterGames: SavedStartersGame[] = [];
   let built = false;
   let failed = false;
   let source = options.source;
@@ -265,6 +293,7 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
       policy,
       context.ranBy,
       weatherGames,
+      starterGames,
     );
     await writeJson(context.paths.lastRun, saved);
     await writeJson(`${context.paths.history}/${context.runId}/slate.json`, saved);
@@ -326,8 +355,10 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
             league: sport.label,
             policy,
             weather: options.weather === true,
+            starters: options.starters === true,
           });
           if (board.weatherGames) weatherGames.push(...board.weatherGames);
+          if (board.starterGames) starterGames.push(...board.starterGames);
           built = true;
           info(`${sport.label} saved.`, {
             stage: 'league-saved',
@@ -364,8 +395,10 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
           sport.label,
           policy,
           options.weather === true,
+          options.starters === true,
         );
         if (result.weatherGames) weatherGames.push(...result.weatherGames);
+        if (result.starterGames) starterGames.push(...result.starterGames);
         built = built || result.built;
         if (!result.built) {
           failed = true;
@@ -394,6 +427,7 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
       policy,
       context.ranBy,
       weatherGames,
+      starterGames,
     );
     await remember(status);
     // A scoped save keeps the sports and leagues it skipped from the previous
@@ -429,6 +463,7 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
             policy,
             context.ranBy,
             weatherGames,
+            starterGames,
           )
         : null,
       message,

@@ -1,0 +1,40 @@
+{
+  "dates": [
+    {
+      "date": "2026-04-15",
+      "games": [
+        {
+          "gameDate": "2026-04-15T23:10:00Z",
+          "teams": {
+            "away": {
+              "team": { "name": "New York Mets", "teamName": "Mets" },
+              "probablePitcher": {
+                "fullName": "Jonah Tong",
+                "stats": [{ "stats": { "era": "3.80", "wins": 4, "losses": 2 } }]
+              }
+            },
+            "home": {
+              "team": { "name": "Philadelphia Phillies", "teamName": "Phillies" },
+              "probablePitcher": {
+                "fullName": "Cristopher Sánchez",
+                "stats": [{ "stats": { "era": "3.10" } }]
+              }
+            }
+          }
+        },
+        {
+          "gameDate": "2026-04-15T23:40:00Z",
+          "teams": {
+            "away": {
+              "team": { "name": "Chicago Cubs", "teamName": "Cubs" },
+              "probablePitcher": { "fullName": "Shota Imanaga" }
+            },
+            "home": {
+              "team": { "name": "Milwaukee Brewers", "teamName": "Brewers" }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

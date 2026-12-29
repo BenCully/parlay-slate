@@ -382,6 +382,8 @@
 }
 .groupMatch { min-width: 0; font-size: 15px; font-weight: 700; overflow-wrap: break-word; }
 .groupKick { margin-left: auto; color: var(--muted); font-size: var(--fs-label); text-align: right; }
+.starterLine { flex-basis: 100%; color: var(--muted); font-size: var(--fs-label); }
+.starterDetail { margin: 0 0 12px; color: var(--text); }
 
 .wxButton {
   margin-left: var(--space-06);

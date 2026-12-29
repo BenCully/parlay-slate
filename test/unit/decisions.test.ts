@@ -42,6 +42,8 @@ test('start args accept model before or after the day', () => {
   assert.throws(() => readStartArgs(['odds=yesterday']), /YYYY-MM-DD/);
   assert.throws(() => readStartArgs(['11/20']), /Date must be a real YYYY-MM-DD/);
   assert.throws(() => readStartArgs(['--freshh']), /Unknown option "--freshh"/);
+  assert.equal(readStartArgs(['starters=on']).starters, true);
+  assert.throws(() => readStartArgs(['starters=off']), /starters=on/);
   assert.throws(() => readStartArgs(['2026-11-20', '2026-11-21']), /Pass one date/);
   // A real calendar day, leap years included; impossible dates fail (R09).
   assert.deepEqual(readStartArgs(['2028-02-29']), {

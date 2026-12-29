@@ -1,6 +1,7 @@
 import { Fragment, memo, type ReactNode, useEffect, useRef, useState } from 'react';
 import type { RowDto } from '../../../../shared/contracts.js';
-import type { SavedWeatherGame } from '../../../../shared/saved-slate.js';
+import type { SavedStartersGame, SavedWeatherGame } from '../../../../shared/saved-slate.js';
+import { gameStarters, starterHeaderText } from '../../../../shared/starters.js';
 import { weatherHeaderText, weatherOffForLeague } from '../../../../shared/weather.js';
 import { Badge, type BadgeTone } from '../../components/Badge';
 import { MOTION, staggerIn } from '../../motion/animate';
@@ -42,6 +43,7 @@ export function DecisionList({
   query,
   onOpen,
   weatherGames,
+  starterGames,
 }: {
   id?: string;
   label: string;
@@ -58,6 +60,8 @@ export function DecisionList({
   onOpen: (row: RowDto, trigger: HTMLButtonElement) => void;
   /** Games from a weather-on run. Omitted when weather was off. */
   weatherGames?: readonly SavedWeatherGame[];
+  /** NHL and MLB starter rows. Omitted on older saves and when the reads were skipped. */
+  starterGames?: readonly SavedStartersGame[];
 }) {
   const crestVersion = useCrestVersion();
   const [openWeather, setOpenWeather] = useState<string | null>(null);
@@ -151,6 +155,7 @@ export function DecisionList({
                       title={group.headerLabel}
                       crests={propsGroupCrests(group, league, sport)}
                       game={gameWeather(weatherGames, headEvent)}
+                      starterGame={gameStarters(starterGames, headEvent)}
                       open={openWeather === group.key}
                       onToggle={() => toggleWeather(group.key)}
                     />
@@ -160,6 +165,7 @@ export function DecisionList({
                       league={league}
                       sport={sport}
                       game={gameWeather(weatherGames, headEvent)}
+                      starterGame={gameStarters(starterGames, headEvent)}
                       open={openWeather === group.key}
                       onToggle={() => toggleWeather(group.key)}
                     />
@@ -346,6 +352,7 @@ function GroupHead({
   title,
   crests,
   game,
+  starterGame,
   open,
   onToggle,
 }: {
@@ -355,17 +362,20 @@ function GroupHead({
   title?: string;
   crests?: readonly ReturnType<typeof resolveCrest>[];
   game?: SavedWeatherGame;
+  starterGame?: SavedStartersGame;
   open?: boolean;
   onToggle?: () => void;
 }) {
   const formula = sport === 'Formula 1';
   const summary = game ? weatherHeaderText(game) : null;
+  const starters = starterGame ? starterHeaderText(starterGame) : null;
   const indoor = game?.status === 'not-applicable';
   return (
     <div className={styles.groupHead}>
       {formula ? null : <CrestMark crests={crests ?? matchupCrests(row, league)} />}
       <span className={styles.groupMatch}>{formula ? row.opponent : (title ?? row.matchup)}</span>
       <span className={styles.groupKick}>{kickoffText(row)}</span>
+      {starters ? <span className={styles.starterLine}>{starters}</span> : null}
       {summary && onToggle ? (
         <button
           type="button"

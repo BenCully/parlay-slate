@@ -6,6 +6,14 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-28T20:38:30-06:00
+
+NHL matchups show starting goalies and MLB matchups show probable pitchers. The reads are free, cached, and on unless `PARLAY_STARTERS=0`. ESPN supplies NHL goalies (`probableStartingGoalie`, confirmed or expected). MLB uses ESPN probables when that payload has them, otherwise one cached MLB StatsAPI schedule read for the run (`hydrate=probablePitcher`), not one call per game. Season stats are kept only when that payload already carries them. A missed lookup is saved as unavailable and does not fail the run. The rows live on the slate (`starters`), not only on a decision. The matchup header and the bet detail show the names, the status, and whatever stats were stored.
+
+The evidence sentence is off unless the run asks for it (`starters=on` on the CLI, the launcher Starters row, or the New run checkbox and `starters` URL param). It is not remembered. With starters off or omitted, risk-50 evidence is unchanged. With it on, one factual sentence is appended for that game. `DECISION_PROMPT_VERSION` was not bumped. `shared/risk.ts` was not edited.
+
+`npm run check`: typecheck, 514 unit tests (28.2s), 56 API tests (17.7s), lint (6 pre-existing warnings), size budget. `npm run test:web`: 49 files, 399 tests (9.7s). `npm run build:web` and gzip budgets passed (main 163156, analytics 9766, review 12019 of 13000, compare 4622). knip passed. `npm run test:e2e`: 24 passed. The two Darwin runs snapshots differ by 943 desktop and 958 mobile pixels, the same diff already recorded on unmodified main. No paid call was made.
+
 ## 2026-12-28T18:22:15-06:00
 
 The same-day closing-line fallback compares the Eastern day and the two participant names. It no longer requires the commence-time strings to be identical, so a cached record with a different event id still matches when the start time or the ISO format differs. The event-id path and the exact event key are unchanged. Review loads at most 5000 legs, the same cap as the response schema. The spread-flip note now says the slate and review rows include `derivedFrom`. Risk-50 output is unchanged. `shared/risk.ts` and `core/risk-env.ts` were not edited.

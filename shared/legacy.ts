@@ -9,6 +9,7 @@ import type {
   SourceCoverage,
 } from './saved-slate.js';
 import { rowsHaveDate, sportsOf } from './saved-slate.js';
+import { startersBlockForDto } from './starters.js';
 import { easternDay, kickoffLabel, quoteAge } from './time.js';
 import { weatherBlockForDto } from './weather.js';
 
@@ -279,6 +280,7 @@ export function loadSavedSlate(value: unknown): SavedLoad {
   if (value.usageSummary != null && !isUsageSummary(value.usageSummary))
     return { ok: false, message: 'Invalid saved slate: the usage summary is unreadable.' };
   if (value.weather != null && !isWeatherBlock(value.weather)) delete value.weather;
+  if (value.starters != null && !isStartersBlock(value.starters)) delete value.starters;
   if (value.risk != null) {
     if (!isRecord(value.risk) || !isRecord(value.risk.gates))
       return { ok: false, message: 'Invalid saved slate: the risk block is unreadable.' };
@@ -312,6 +314,11 @@ export function loadSavedSlate(value: unknown): SavedLoad {
 }
 
 function isWeatherBlock(value: unknown) {
+  if (!isRecord(value) || typeof value.enabled !== 'boolean' || !isRecord(value.counts)) return false;
+  return Array.isArray(value.games);
+}
+
+function isStartersBlock(value: unknown) {
   if (!isRecord(value) || typeof value.enabled !== 'boolean' || !isRecord(value.counts)) return false;
   return Array.isArray(value.games);
 }
@@ -739,6 +746,8 @@ export function slateDto(saved: SavedSlate, options: SlateViewOptions): SlateDto
   };
   const weather = weatherBlockForDto(saved.weather);
   if (weather) slate.weather = weather;
+  const starters = startersBlockForDto(saved.starters);
+  if (starters) slate.starters = starters;
   slate.counts = countsOf(slate);
   return slate;
 }

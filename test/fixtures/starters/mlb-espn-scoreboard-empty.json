@@ -1,0 +1,21 @@
+{
+  "events": [
+    {
+      "date": "2026-04-15T23:10:00Z",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "homeAway": "away",
+              "team": { "location": "New York", "name": "Mets", "displayName": "New York Mets" }
+            },
+            {
+              "homeAway": "home",
+              "team": { "location": "Philadelphia", "name": "Phillies", "displayName": "Philadelphia Phillies" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
