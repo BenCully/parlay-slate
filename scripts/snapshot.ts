@@ -172,10 +172,26 @@ export function mergeScopedSnapshot(previous: SavedSlate, next: SavedSlate): Sav
     if (!previous.sports.some((prev) => prev.label === sport.label)) sports.push(sport);
   }
   const weather = mergedWeather(previous, next, sports);
+  const propContext = mergedPropContext(previous, next, sports);
   const merged: SavedSlate = { ...next, sports };
   if (weather) merged.weather = weather;
   else delete merged.weather;
+  if (propContext) merged.propContext = propContext;
+  else delete merged.propContext;
   return merged;
+}
+
+/**
+ * Prop context follows the run that asked for it. A scoped rebuild that left
+ * the toggle off keeps the block when a retained board still came from a run
+ * that had it on. A full off rebuild writes no block.
+ */
+function mergedPropContext(previous: SavedSlate, next: SavedSlate, sports: SavedSport[]): SavedSlate['propContext'] {
+  if (next.propContext?.enabled) return next.propContext;
+  const { retained, fresh } = retainedBoards(sports);
+  const keptPrevious = [...retained].some((id) => !fresh.has(id));
+  if (keptPrevious && previous.propContext?.enabled) return previous.propContext;
+  return undefined;
 }
 
 async function archivePrevious(dir: string, fileName: string, nextBody: string) {

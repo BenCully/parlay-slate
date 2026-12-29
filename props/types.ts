@@ -1,5 +1,6 @@
 import type { InjuryReading } from '../espn/evidence.js';
 import type { PlayerRef } from '../espn/players.js';
+import type { PropContext } from '../shared/prop-context.js';
 import type { SavedTeamMark } from '../shared/saved-slate.js';
 
 // The gates live in shared/risk.ts. Do not copy a number here.
@@ -57,8 +58,12 @@ export type Brief = {
   blurb: string;
   observedAt: string;
   injury: InjuryReading;
-  /** Logged games behind the sentence. Null when ESPN had no log. */
+  /** Logged games behind the last-5 sentence. Null when ESPN had no log. */
   sampleGames: number | null;
+  /** Splits from that log. Null when ESPN had no games. Saved even when the sentence is off. */
+  propContext: PropContext | null;
+  /** True only when this run appended the factual sentence to `evidence`. */
+  appended: boolean;
 };
 
 /** A take needs this many prior games. The sample gate lives in shared/risk.ts. */
@@ -149,7 +154,18 @@ export type PropProfile = {
     phrase: string,
     /** Kickoff instant; log rows at or after it are excluded (R03). */
     cutoff?: number,
-  ) => Promise<(side: 'over' | 'under' | 'yes', point: number | null) => { text: string; games: number | null }>;
+    /** Current opponent. The vs-opponent split is empty when this is omitted. */
+    opponent?: string,
+  ) => Promise<
+    (
+      side: 'over' | 'under' | 'yes',
+      point: number | null,
+    ) => {
+      text: string;
+      games: number | null;
+      context?: PropContext | null;
+    }
+  >;
   allowOneSide?: boolean;
   teamShort?: (name: string) => Promise<string | null>;
   /** ESPN id, abbreviation, and logo href. Opening a saved slate does not call this. */

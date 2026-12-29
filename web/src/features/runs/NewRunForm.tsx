@@ -146,6 +146,7 @@ export function NewRunPage() {
   const [includeProps, setIncludeProps] = useState(params.get('props') !== '0');
   const [fresh, setFresh] = useState(params.get('fresh') === '1');
   const [weather, setWeather] = useState(params.get('weather') === '1');
+  const [propContext, setPropContext] = useState(params.get('propContext') === '1');
   const [scopeSet, setScopeSet] = useState<ReadonlySet<string>>(
     () => new Set((params.get('scope') ?? '').split(',').filter(Boolean)),
   );
@@ -180,13 +181,15 @@ export function NewRunPage() {
         else next.delete('fresh');
         if (weather) next.set('weather', '1');
         else next.delete('weather');
+        if (propContext) next.set('propContext', '1');
+        else next.delete('propContext');
         if (scopeSet.size) next.set('scope', [...scopeSet].join(','));
         else next.delete('scope');
         return next;
       },
       { replace: true },
     );
-  }, [mode, model, capsReady, sourceId, day, oddsDay, includeProps, fresh, weather, scopeSet, setParams]);
+  }, [mode, model, capsReady, sourceId, day, oddsDay, includeProps, fresh, weather, propContext, scopeSet, setParams]);
   // Risk is the user's choice only: the form starts at the server default and ignores any ?risk= link prefill.
   const [risk, setRisk] = useState('');
   const riskTouched = useRef(false);
@@ -249,11 +252,26 @@ export function NewRunPage() {
       includeProps,
       risk: riskValid ? riskNumber : caps.riskDefault,
       ...(weather ? { weather: true as const } : {}),
+      ...(propContext ? { propContext: true as const } : {}),
     };
     if (mode === 'day') return { mode, day, ...common, fresh };
     if (mode === 'odds-replay') return { mode, oddsDay, ...common };
     return { mode: 'current', ...common, fresh };
-  }, [caps, mode, day, oddsDay, model, sourceId, includeProps, fresh, weather, scopeSet, riskValid, riskNumber]);
+  }, [
+    caps,
+    mode,
+    day,
+    oddsDay,
+    model,
+    sourceId,
+    includeProps,
+    fresh,
+    weather,
+    propContext,
+    scopeSet,
+    riskValid,
+    riskNumber,
+  ]);
 
   if (boot.isPending || !caps || !body) {
     return (
@@ -325,6 +343,7 @@ export function NewRunPage() {
     ['Risk', riskValid ? (presetLabel ? `${riskNumber} · ${presetLabel}` : String(riskNumber)) : 'Invalid'],
     ['Props', includeProps ? 'On' : 'Off'],
     ['Weather', weather ? 'On' : 'Off'],
+    ['Prop context', propContext ? 'On' : 'Off'],
   ];
 
   return (
@@ -356,6 +375,7 @@ export function NewRunPage() {
             mode: body.mode,
             sport_count: Math.min(24, Math.max(0, sportCount)),
             weather: body.weather === true,
+            prop_context: body.propContext === true,
             props: body.includeProps,
           });
           mutation.mutate(body);
@@ -517,6 +537,18 @@ export function NewRunPage() {
               }}
             />
             Factor weather into decisions
+          </label>
+          <label className={shell.check}>
+            <input
+              className={styles.checkInput}
+              type="checkbox"
+              checked={propContext}
+              onChange={(event) => {
+                setPropContext(event.target.checked);
+                trackUsage('prop_context_toggled', { on: event.target.checked });
+              }}
+            />
+            Factor prop context into decisions
           </label>
           {mode === 'odds-replay' ? (
             <p className={`${shell.help} ${styles.span}`}>

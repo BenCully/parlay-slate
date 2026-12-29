@@ -369,7 +369,12 @@ test('golden props from main cc48944 match head at risk 50', async () => {
       availability: board.availability,
       decisions: board.decisions ?? [],
     };
-    assert.deepEqual(strip(head, COMPARE_FIELDS), strip(fixture.expected, COMPARE_FIELDS));
+    // propContext is a display field on priced prop decisions even when the
+    // evidence toggle is off. This fixture's stub log has no splits, so the
+    // field is null. Strip only that field. Evidence text still has to match,
+    // which is why evidenceHash stays in the compare.
+    const propDisplay = new Set([...COMPARE_FIELDS, 'propContext']);
+    assert.deepEqual(strip(head, propDisplay), strip(fixture.expected, propDisplay));
   } finally {
     selectDecisionModel('jev');
     setOddsReplay(null);

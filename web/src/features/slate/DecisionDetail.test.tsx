@@ -402,6 +402,40 @@ describe('LegacyDetail', () => {
   });
 });
 
+describe('DecisionDetail prop context', () => {
+  const context = {
+    l5: { hits: 3, games: 5, average: 24.2 },
+    l10: { hits: 6, games: 10, average: 25.1 },
+    season: { hits: 28, games: 50, average: 26 },
+    vsOpponent: { hits: 1, games: 2, average: 20 },
+    homeSplit: { hits: 12, games: 20, average: 24 },
+    roadSplit: { hits: 9, games: 18, average: 22 },
+    minutesL5: 33.4,
+    minutesSeason: 32.1,
+  };
+  const line = 'L5 3/5 · L10 6/10 · Season 28/50 · vs DEN 1/2 · Home 12/20 · Road 9/18 · Minutes L5 33.4';
+
+  it('shows the compact line and hides it on an older prop row', () => {
+    renderStructured(
+      structured({
+        market: 'prop',
+        player: 'Nikola Jokic',
+        side: 'Over',
+        point: 24.5,
+        opponent: 'Denver Nuggets',
+        opponentMark: { espnId: '7', abbr: 'DEN', logo: null },
+        propContext: context,
+      }),
+    );
+    expect(screen.getByText('Log')).toBeTruthy();
+    expect(screen.getByText(line)).toBeTruthy();
+    cleanup();
+    renderStructured(structured({ market: 'prop', player: 'Nikola Jokic', side: 'Over', point: 24.5 }));
+    expect(screen.queryByText('Log')).toBeNull();
+    expect(screen.queryByText(/L10/)).toBeNull();
+  });
+});
+
 function ticket(legs: unknown[], over: Partial<TicketDto> = {}): TicketDto {
   return {
     legacy: false,

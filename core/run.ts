@@ -9,6 +9,7 @@ import { resetBookReads } from '../odds/direct.js';
 import { scrubError } from '../scripts/scrub.js';
 import { mergeScopedSnapshot, saveDecisionSnapshot, writeAtomic } from '../scripts/snapshot.js';
 import { loadSavedSlate } from '../shared/legacy.js';
+import { savedPropContext } from '../shared/prop-context.js';
 import { type GatePolicy, resolveRiskPolicy, riskBlockOf } from '../shared/risk.js';
 import type { SavedBoard, SavedLeague, SavedSlate, SavedSport, SavedWeatherGame } from '../shared/saved-slate.js';
 import { type BuiltBoard, buildBoard } from '../slate/board/index.js';
@@ -90,7 +91,8 @@ async function runLeague(
   sport: string,
   policy: GatePolicy,
   weather: boolean,
-): Promise<{ league: SavedLeague; built: boolean; weatherGames?: SavedWeatherGame[] }> {
+  propContext: boolean,
+): Promise<{ league: SavedLeague; built: boolean; weatherGames?: SavedWeatherGame[]; propContextAppended?: boolean }> {
   throwIfStopped();
   info(league.label, { stage: 'league', sport, league: league.label });
   try {
@@ -99,11 +101,13 @@ async function runLeague(
       league: league.label,
       policy,
       weather,
+      propContext,
     });
     info(`${league.label} saved.`, { stage: 'league-saved', sport, league: league.label });
     return {
       built: true,
       weatherGames: board.weatherGames,
+      propContextAppended: board.propContextAppended,
       league: {
         label: league.label,
         short: league.short,
@@ -159,12 +163,14 @@ function currentSlate(
   policy: GatePolicy,
   ranBy: SavedSlate['ranBy'],
   weatherGames: SavedWeatherGame[],
+  propContextAppended: boolean,
 ): SavedSlate {
   const first = openedBoard(sports);
   const oddsAt = latestOddsAt(sports);
   // Usage so far, aggregated once per chargeable request (R18). Omitted when
   // the run has made no provider request, so such saves stay as they were.
   const usageSummary = telemetryAggregate();
+  const propContext = savedPropContext(options.propContext, propContextAppended);
   return {
     schemaVersion: 1,
     runId,
@@ -187,6 +193,7 @@ function currentSlate(
           },
         }
       : {}),
+    ...(propContext ? { propContext } : {}),
     oddsSource: source,
     ...(oddsAt ? { oddsAt } : {}),
     ...(options.oddsDay ? { oddsDay: options.oddsDay } : {}),
@@ -242,6 +249,7 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
   beginEvidenceCapture();
   const sports: SavedSport[] = [];
   const weatherGames: SavedWeatherGame[] = [];
+  let propContextAppended = false;
   let built = false;
   let failed = false;
   let source = options.source;
@@ -265,6 +273,7 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
       policy,
       context.ranBy,
       weatherGames,
+      propContextAppended,
     );
     await writeJson(context.paths.lastRun, saved);
     await writeJson(`${context.paths.history}/${context.runId}/slate.json`, saved);
@@ -326,8 +335,10 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
             league: sport.label,
             policy,
             weather: options.weather === true,
+            propContext: options.propContext === true,
           });
           if (board.weatherGames) weatherGames.push(...board.weatherGames);
+          if (board.propContextAppended) propContextAppended = true;
           built = true;
           info(`${sport.label} saved.`, {
             stage: 'league-saved',
@@ -364,8 +375,10 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
           sport.label,
           policy,
           options.weather === true,
+          options.propContext === true,
         );
         if (result.weatherGames) weatherGames.push(...result.weatherGames);
+        if (result.propContextAppended) propContextAppended = true;
         built = built || result.built;
         if (!result.built) {
           failed = true;
@@ -394,6 +407,7 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
       policy,
       context.ranBy,
       weatherGames,
+      propContextAppended,
     );
     await remember(status);
     // A scoped save keeps the sports and leagues it skipped from the previous
@@ -429,6 +443,7 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
             policy,
             context.ranBy,
             weatherGames,
+            propContextAppended,
           )
         : null,
       message,
