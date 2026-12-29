@@ -12,11 +12,21 @@ function bankrollOk(bankroll: number) {
   return Number.isFinite(bankroll) && bankroll > 0;
 }
 
-/** Display line for one row. Null when the model check is missing or does not beat the posted price. */
+/**
+ * Display line for one supported row. chosenProbability is the mass of the
+ * recorded verdict, so a pass would size the rejected side. Null unless the
+ * verdict is supported and that mass beats the posted price.
+ */
 export function rowKellySentence(
-  row: { chosenProbability?: number | null; implied: number | null; americanPrice: number | null },
+  row: {
+    verdict?: 'supported' | 'contradicted' | 'unsupported' | null;
+    chosenProbability?: number | null;
+    implied: number | null;
+    americanPrice: number | null;
+  },
   bankroll: number,
 ) {
+  if (row.verdict !== 'supported') return null;
   const probability = row.chosenProbability;
   if (probability == null || !Number.isFinite(probability)) return null;
   if (row.implied == null || !(probability > row.implied)) return null;

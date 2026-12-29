@@ -51,12 +51,15 @@ export const QUARTER_KELLY = 0.25;
 
 /**
  * Fractional Kelly as a fraction of bankroll. Full Kelly is (b*p - q) / b
- * with b = decimal - 1 and q = 1 - p. Null when decimal is not above 1,
- * the chance does not beat the posted implied price 1/decimal, or the
- * full stake is not finite and strictly positive.
+ * with b = decimal - 1 and q = 1 - p. Null when probability is not finite
+ * and inside (0, 1], decimal is not above 1, the chance does not beat the
+ * posted implied price 1/decimal, or the full stake is not finite and
+ * strictly positive. A legal probability needs no extra cap: q is then
+ * non-negative, so the stake stays within the fraction of bankroll.
  */
 export function fractionalKelly(probability: number, decimal: number, fraction: number) {
-  if (!Number.isFinite(probability) || !Number.isFinite(decimal) || decimal <= 1) return null;
+  if (!Number.isFinite(probability) || probability <= 0 || probability > 1) return null;
+  if (!Number.isFinite(decimal) || decimal <= 1) return null;
   if (!Number.isFinite(fraction) || fraction <= 0) return null;
   if (!(probability > 1 / decimal)) return null;
   const b = decimal - 1;

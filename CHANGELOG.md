@@ -6,6 +6,12 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-28T21:54:15-06:00
+
+The row stake line is hidden unless the verdict is supported. `chosenProbability` is the mass of the recorded verdict, so a pass was sizing the rejected side: a contradicted -110 at 0.85 cleared the posted price and suggested 17.1% of bankroll. A supported row still shows the line only when that mass beats the posted price. `fractionalKelly` now returns null unless the probability is finite and in (0, 1]. A probability above 1 made `q` negative and could suggest more than the bankroll (`fractionalKelly(2, 1.2, 0.25)` was 1.75). A legal probability is not capped. Tickets, gates, verdicts, and evidence hashes are unchanged. `shared/risk.ts` was not edited. Risk-50 gates and tickets are unchanged.
+
+`npm run check`: typecheck, 510 unit tests (28.1s), 56 API tests (15.8s), lint (6 pre-existing warnings), size budget. `web/src/features/slate/kelly-line.test.ts`: 3 passed. No paid call was made.
+
 ## 2026-12-28T20:14:38-06:00
 
 Settings can show a quarter-Kelly stake. It is off until this browser turns on Suggested stake. The bankroll defaults to $100 (`parlay-bankroll`); a stored value that is not a positive finite number stays $100. The fraction is fixed at 0.25. The line uses the model check (`chosenProbability`), not the posted price, and only when that check is higher than the posted implied chance and the Kelly stake is positive. A ticket uses the product of its legs' model checks and `decimalProduct`, and hides the line if any leg has no model check. The line is display-only: it is not saved on the slate, not copied with the ticket, and it does not change actions, gates, tickets, or evidence. `shared/risk.ts` was not edited. `DECISION_PROMPT_VERSION` was not bumped. Risk-50 output is unchanged.

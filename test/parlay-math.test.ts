@@ -48,6 +48,19 @@ test('fractional Kelly is positive only above the implied price', () => {
   assert.equal(fractionalKellyFromAmerican(0.6, 0, 0.25), null);
 });
 
+test('fractional Kelly rejects a probability outside (0, 1]', () => {
+  // p > 1 makes q negative, so the stake can exceed the bankroll.
+  assert.equal(fractionalKelly(2, 1.2, 0.25), null);
+  assert.equal(fractionalKelly(1.0000001, 1.2, 0.25), null);
+  assert.equal(fractionalKelly(0, 1.2, 0.25), null);
+  assert.equal(fractionalKelly(-0.2, 2, 0.25), null);
+  assert.equal(fractionalKelly(Number.POSITIVE_INFINITY, 1.2, 0.25), null);
+  assert.equal(fractionalKelly(Number.NaN, 1.2, 0.25), null);
+  assert.equal(fractionalKellyFromAmerican(2, -110, 0.25), null);
+  // p = 1 is legal. Full Kelly is 1, so quarter-Kelly is the fraction itself.
+  assert.equal(fractionalKelly(1, 1.2, 0.25), 0.25);
+});
+
 test('the parlay product and the drop-one preview use the fair chances', () => {
   const quote = quoteSlip([
     {
