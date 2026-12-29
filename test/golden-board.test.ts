@@ -24,7 +24,9 @@ const ADDITIVE_FIELDS = new Set(['gates', 'inputHash', 'promptVersion', 'executi
  * fields are pinned by the provenance assertions in test/board.test.ts.
  */
 const POST_GOLDEN_MAIN_FIELDS = new Set(['chosenProbability', 'quotedAlternatives']);
-const COMPARE_FIELDS = new Set([...ADDITIVE_FIELDS, ...POST_GOLDEN_MAIN_FIELDS]);
+/** Display-only price log. Absent when the day has no history, and ignored when a run recorded it. */
+const PRICE_HISTORY_FIELDS = new Set(['firstSeen', 'priceHistory']);
+const COMPARE_FIELDS = new Set([...ADDITIVE_FIELDS, ...POST_GOLDEN_MAIN_FIELDS, ...PRICE_HISTORY_FIELDS]);
 
 type VerifyRule = {
   contains: string;

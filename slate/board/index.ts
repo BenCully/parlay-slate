@@ -2,6 +2,7 @@
 import { info, problem as reportProblem, rethrowIfStopped } from '../../core/progress.js';
 import { DECISION_PROMPT_VERSION, decisionBreakerOpen, decisionModel, rerank } from '../../decisions/judge.js';
 import { buildCoverage, oddsReplayDay, oddsSource } from '../../odds/cache.js';
+import { stampDecisions } from '../../odds/history.js';
 import { loadPropBoard } from '../../props/board.js';
 import { scrubText } from '../../scripts/scrub.js';
 import { assertPolicyWithinBounds, type GatePolicy, LEGACY_POLICY } from '../../shared/risk.js';
@@ -526,8 +527,14 @@ async function buildBoardInner(
       policy,
     ),
   );
-  const decisions = gameRows.flatMap((row) => row.decisions);
-  const derivedDecisions = gameRows.flatMap((row) => row.derived);
+  const decisions = await stampDecisions(
+    gameRows.flatMap((row) => row.decisions),
+    source.oddsKey,
+  );
+  const derivedDecisions = await stampDecisions(
+    gameRows.flatMap((row) => row.derived),
+    source.oddsKey,
+  );
   const meta = {
     decisions,
     ...(derivedDecisions.length ? { derivedDecisions } : {}),

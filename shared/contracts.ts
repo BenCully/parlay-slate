@@ -1,5 +1,6 @@
 import { type Static, type TSchema, Type } from '@sinclair/typebox';
 import { AuthMeSchema } from './auth-contracts.js';
+import { FirstSeenSchema, PricePointSchema } from './price-seen.js';
 import { WeatherBlockSchema, WeatherSummarySchema } from './weather.js';
 
 const nul = <T extends TSchema>(schema: T) => Type.Union([schema, Type.Null()]);
@@ -184,6 +185,8 @@ const StructuredRowSchema = Type.Object(
     dropReason: Type.Optional(Type.Union([Type.Literal('gate'), Type.Literal('cap')])),
     quoteAt: Type.Optional(Type.String({ maxLength: 40 })),
     quoteState: Type.Optional(Type.Union([Type.Literal('cached'), Type.Literal('live')])),
+    firstSeen: Type.Optional(nul(FirstSeenSchema)),
+    priceHistory: Type.Optional(Type.Array(PricePointSchema, { maxItems: 20 })),
     quotedAlternatives: Type.Optional(Type.Array(QuotedAltSchema, { maxItems: 12 })),
     evidenceObservedAt: Type.Optional(Type.String({ maxLength: 40 })),
     evidenceCutoff: Type.Optional(Type.String({ maxLength: 40 })),

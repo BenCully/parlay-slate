@@ -177,12 +177,14 @@ function settingsStatus(
   if (parsed.malformedLines.length)
     problems.push(`malformed line${parsed.malformedLines.length === 1 ? '' : 's'} ${parsed.malformedLines.join(', ')}`);
   if (unknownKeys.length) problems.push(`unknown key${unknownKeys.length === 1 ? '' : 's'} ${unknownKeys.join(', ')}`);
-  const hours = parsed.entries.get('ODDS_CACHE_HOURS');
-  if (hours?.trim() && !(Number.isFinite(Number(hours)) && Number(hours) >= 0)) {
-    problems.push('ODDS_CACHE_HOURS is not a non-negative number');
+  for (const name of ['ODDS_CACHE_HOURS', 'ODDS_HISTORY_DAYS', 'STALE_HOURS']) {
+    const raw = parsed.entries.get(name);
+    if (raw?.trim() && !(Number.isFinite(Number(raw)) && Number(raw) >= 0)) {
+      problems.push(`${name} is not a non-negative number`);
+    }
   }
   const status: DoctorStatus =
-    parsed.malformedLines.length || problems.some((p) => p.includes('ODDS_CACHE_HOURS'))
+    parsed.malformedLines.length || problems.some((problem) => problem.includes('is not a non-negative number'))
       ? 'fail'
       : problems.length
         ? 'warn'

@@ -129,6 +129,10 @@ export type SavedDecision = {
   quoteAt?: string | null;
   /** Whether that read came from the odds cache or the book. */
   quoteState?: 'cached' | 'live' | null;
+  /** Earliest logged price for this selection on its Eastern day. Absent on older saves. */
+  firstSeen?: { americanPrice: number; point: number | null; at: string } | null;
+  /** Logged prices for this selection, oldest first, at most about 20 points. Absent on older saves. */
+  priceHistory?: { at: string; americanPrice: number; point: number | null }[];
   /** Other books' quotes for the same selection, in book order. */
   quotedAlternatives?: SavedQuoteAlt[];
   /** When the evidence text was read. Separate from the kickoff and the cutoff. */

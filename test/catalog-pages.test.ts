@@ -144,6 +144,8 @@ test('listCatalog recomputes quoteAge on a cache hit instead of freezing it', as
     }),
   });
   const realNow = Date.now;
+  const previousStale = process.env.STALE_HOURS;
+  delete process.env.STALE_HOURS;
   try {
     const paths = resolveDataPaths(root);
     Date.now = () => Date.parse('2026-11-15T18:10:00.000Z');
@@ -156,6 +158,8 @@ test('listCatalog recomputes quoteAge on a cache hit instead of freezing it', as
     assert.equal(second[0]?.summary.quoteAge, '3 hr old');
   } finally {
     Date.now = realNow;
+    if (previousStale === undefined) delete process.env.STALE_HOURS;
+    else process.env.STALE_HOURS = previousStale;
     await rm(root, { recursive: true, force: true });
   }
 });

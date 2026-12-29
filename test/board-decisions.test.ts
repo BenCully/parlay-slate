@@ -571,14 +571,22 @@ test('a cache note keeps the Eastern stamp and drops a frozen relative age', () 
       },
     ],
   } as SavedSlate;
-  const dto = slateDto(saved, {
-    runId: 'file_0123456789abcdef01234567',
-    now: Date.parse('2026-12-10T16:00:00.000Z'),
-  });
+  const previousStale = process.env.STALE_HOURS;
+  delete process.env.STALE_HOURS;
+  let dto: ReturnType<typeof slateDto>;
+  try {
+    dto = slateDto(saved, {
+      runId: 'file_0123456789abcdef01234567',
+      now: Date.parse('2026-12-10T16:00:00.000Z'),
+    });
+  } finally {
+    if (previousStale === undefined) delete process.env.STALE_HOURS;
+    else process.env.STALE_HOURS = previousStale;
+  }
   const note = dto.sports[0]?.leagues[0]?.games.note ?? '';
   assert.equal(note.includes('ago'), false);
   assert.match(note, /11:49 AM Eastern/);
-  assert.equal(dto.sports[0]?.leagues[0]?.games.quoteAge, '4 days old');
+  assert.equal(dto.sports[0]?.leagues[0]?.games.quoteAge, '4 days old · Prices 95h old');
 });
 
 test('a near pick em keeps one favorite and an outright keeps every driver (T8)', async () => {

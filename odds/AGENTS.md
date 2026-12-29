@@ -21,6 +21,12 @@ Books, cache, credits, and replay. Decision gates live in
   root. Key is path+query with `apiKey` removed: Odds API files are the
   bare hash; FanDuel/DraftKings/BetMGM/Caesars/merged use `fanduel-`,
   `draftkings-`, `betmgm-`, `caesars-`, `books-` prefixes.
+- A successful live store also appends compact rows to
+  `odds-cache/history/<sport>-<easternDay>.jsonl` (saved time, event key,
+  book, market, side, point, price). A cache hit and an `odds=` replay do
+  not write that log, and they still read the last stored body.
+  `ODDS_HISTORY_DAYS` (default 14) drops older day files on the next live
+  store. The history file is not the body a run uses.
 - Lifetime is `ODDS_CACHE_HOURS` (default 168). `--fresh` or
   `ODDS_CACHE=0` refetches. A same sport+markets slate is reused until the
   lifetime ends when the saved window covers the request (only games in

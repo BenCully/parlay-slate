@@ -181,6 +181,49 @@ export function displayTimeZone(): string {
   return readTimeSetting() === 'local' ? viewerTimeZone() : 'America/New_York';
 }
 
+function movementClock(iso: string, timeZone: string) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hour: 'numeric',
+    minute: '2-digit',
+    hourCycle: 'h12',
+  }).formatToParts(date);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? '';
+  const hour = part('hour');
+  const minute = part('minute');
+  const period = part('dayPeriod');
+  if (!hour || !minute || !period) return '';
+  return `${hour}:${minute} ${period}`;
+}
+
+function movementPrice(price: number, point: number | null) {
+  const american = `${price > 0 ? '+' : ''}${price}`;
+  if (point == null) return american;
+  const line = `${point > 0 ? '+' : ''}${point}`;
+  return `${american} (${line})`;
+}
+
+/** Movement since the first logged price. Empty when the save has no history. */
+export function priceMovementText(
+  row: {
+    americanPrice: number | null;
+    point: number | null;
+    firstSeen?: { americanPrice: number; point: number | null; at: string } | null;
+  },
+  timeZone = displayTimeZone(),
+) {
+  const seen = row.firstSeen;
+  if (!seen || row.americanPrice == null || !Number.isFinite(seen.americanPrice)) return '';
+  const clock = movementClock(seen.at, timeZone);
+  if (!clock) return '';
+  const then = movementPrice(seen.americanPrice, seen.point);
+  const now = movementPrice(row.americanPrice, row.point);
+  if (seen.americanPrice === row.americanPrice && seen.point === row.point) return `First seen ${then} at ${clock}`;
+  return `First seen ${then} at ${clock} → now ${now}`;
+}
+
 /** When a ticket leg's price was read (R24), in the display zone. Absent on older saves. */
 export function ticketQuoteTime(leg: { quoteAt?: string | null }, timeZone = displayTimeZone()): string {
   if (!leg.quoteAt) return '';

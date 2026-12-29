@@ -8,16 +8,17 @@
 // ODDS_CACHE_HOURS, ODDS_CACHE, and ODDS_CACHE_DIR come from .env.settings.
 import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
 import { envIs, envRaw, envValue } from '../core/env.js';
 import type { SourceCoverage } from '../shared/saved-slate.js';
 import { easternDay } from '../slate/window.js';
 import { betmgmFetch, hardEmptyBetMgm } from './betmgm.js';
 import { bookLabel } from './books.js';
 import { caesarsFetch, hardEmptyCaesars } from './caesars.js';
+import { oddsCacheDir } from './dir.js';
 import { booksFetch, sportKeyOf } from './direct.js';
 import { draftkingsFetch, hardEmptyDraftKings } from './draftkings.js';
 import { fanduelFetch, hardEmptyFanDuel } from './fanduel/index.js';
+import { appendLiveHistory } from './history.js';
 import { inWindow } from './http.js';
 import { appendQuota, quotaEntry } from './quota.js';
 
@@ -294,11 +295,7 @@ export function setOddsFresh(fresh: boolean) {
 }
 
 function cacheDir() {
-  const cachedDir = envValue('ODDS_CACHE_DIR');
-  if (cachedDir) return cachedDir;
-  const root = envValue('PARLAY_DATA_ROOT');
-  if (root) return `${root.replace(/\/$/, '')}/odds-cache`;
-  return fileURLToPath(new URL('../odds-cache/', import.meta.url));
+  return oddsCacheDir();
 }
 
 export function cacheBypass() {
@@ -573,6 +570,12 @@ async function store(file: string, record: CacheRecord) {
   const temp = `${file}.${process.pid}.tmp`;
   await writeFile(temp, `${JSON.stringify(record)}\n`);
   await rename(temp, file);
+  // History is a side log. It must not change the file this function just stored.
+  try {
+    await appendLiveHistory(record);
+  } catch {
+    console.error('Price history was not written.');
+  }
 }
 
 function sourceName(source: string) {
