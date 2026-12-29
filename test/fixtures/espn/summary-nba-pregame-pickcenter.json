@@ -36,5 +36,14 @@
         }
       }
     }
-  ]
+  ],
+  "gameInfo": {
+    "officials": [
+      {
+        "displayName": "Scott Foster",
+        "position": { "name": "Crew Chief", "displayName": "Crew Chief" }
+      },
+      { "displayName": "James Capers" }
+    ]
+  }
 }

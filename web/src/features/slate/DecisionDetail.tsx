@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { RowDto } from '../../../../shared/contracts.js';
 import { marketMoveText } from '../../../../shared/market-open.js';
+import { officialsLine } from '../../../../shared/officials.js';
 import type { SavedWeatherGame } from '../../../../shared/saved-slate.js';
 import { Badge, type BadgeTone } from '../../components/Badge';
 import { CopyButton } from '../../components/CopyButton';
@@ -146,6 +147,7 @@ function StructuredDetail({ row, league, sport }: { row: StructuredRow; league: 
           : 'Not recorded';
   const flip = isSpreadFlip(row);
   const move = marketMoveText(row.marketOpen);
+  const crew = officialsLine(row.officials);
   return (
     <div className={styles.detailFade}>
       <GateVisualizer row={row} />
@@ -196,6 +198,12 @@ function StructuredDetail({ row, league, sport }: { row: StructuredRow; league: 
           <div>
             <dt>Market move</dt>
             <dd>{move}</dd>
+          </div>
+        ) : null}
+        {crew ? (
+          <div>
+            <dt>Officials</dt>
+            <dd className={styles.wrap}>{crew}</dd>
           </div>
         ) : null}
         <div>

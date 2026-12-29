@@ -311,6 +311,12 @@ test('provenance fields pass through to the DTO and malformed alternatives are f
       currentPoint: null,
       observedAt: '2026-12-28T18:00:00.000Z',
     },
+    officials: [
+      { name: 'Scott Foster', position: 'Crew Chief' },
+      { name: '  ', position: 'Referee' },
+      { name: 'James Capers', position: null },
+      { name: 'Nope', position: 4 },
+    ] as unknown as SavedDecision['officials'],
   };
   const propsDecision: SavedDecision = {
     ...baseDecision,
@@ -389,6 +395,10 @@ test('provenance fields pass through to the DTO and malformed alternatives are f
   assert.equal(row.marketOpen?.openPrice, -365);
   assert.equal(row.marketOpen?.currentPrice, -345);
   assert.equal(row.marketOpen?.provider, 'DraftKings');
+  assert.deepEqual(row.officials, [
+    { name: 'Scott Foster', position: 'Crew Chief' },
+    { name: 'James Capers', position: null },
+  ]);
   assert.equal(games?.sourceHealth, 'recorded');
   assert.deepEqual(games?.booksAnswered, ['FanDuel', 'DraftKings']);
   assert.deepEqual(games?.booksEmpty, ['BetMGM']);
@@ -426,6 +436,7 @@ test('provenance fields pass through to the DTO and malformed alternatives are f
   assert.equal('provider' in propRow, false);
   assert.equal('marketKey' in propRow, false);
   assert.equal('marketOpen' in propRow, false);
+  assert.equal('officials' in propRow, false);
   assert.equal(props?.sourceHealth, 'not-recorded');
   assert.equal(props?.booksAnswered, null);
   assert.equal(props && 'booksEmpty' in props, false);

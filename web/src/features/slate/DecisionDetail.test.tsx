@@ -459,6 +459,27 @@ describe('DecisionDetail market move', () => {
   });
 });
 
+describe('DecisionDetail officials', () => {
+  it('lists the posted crew as names and positions', () => {
+    renderStructured(
+      structured({
+        officials: [
+          { name: 'Scott Foster', position: 'Crew Chief' },
+          { name: 'James Capers', position: null },
+        ],
+      }),
+    );
+    expect(screen.getByText('Officials')).toBeTruthy();
+    expect(screen.getByText('Scott Foster (crew chief), James Capers.')).toBeTruthy();
+  });
+
+  it('shows nothing on an older row that has no officials', () => {
+    renderStructured(structured());
+    expect(screen.queryByText('Officials')).toBeNull();
+    expect(screen.queryByText(/Scott Foster/)).toBeNull();
+  });
+});
+
 describe('LegacyDetail', () => {
   it('keeps its Older save badge, its cells, and its slip copy, with no visualizer', () => {
     const row: LegacyRowDto = {

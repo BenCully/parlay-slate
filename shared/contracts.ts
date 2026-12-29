@@ -1,6 +1,6 @@
 import { type Static, type TSchema, Type } from '@sinclair/typebox';
 import { AuthMeSchema } from './auth-contracts.js';
-import { MarketOpenSchema } from './market-open-schema.js';
+import { MarketOpenSchema, OfficialsSchema } from './market-open-schema.js';
 import { WeatherBlockSchema, WeatherSummarySchema } from './weather.js';
 
 const nul = <T extends TSchema>(schema: T) => Type.Union([schema, Type.Null()]);
@@ -194,6 +194,7 @@ const StructuredRowSchema = Type.Object(
     marketKey: Type.Optional(Type.String({ maxLength: 120 })),
     derivedFrom: Type.Optional(nul(Type.String({ maxLength: 40 }))),
     marketOpen: Type.Optional(MarketOpenSchema),
+    officials: Type.Optional(OfficialsSchema),
   },
   { additionalProperties: false },
 );

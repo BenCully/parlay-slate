@@ -285,12 +285,19 @@ type DecisionProv = {
   evidenceCutoff: string | null;
 };
 
-/** Copy the DraftKings open and current line onto each row. Rows without one are unchanged. */
+/** Copy the DraftKings line and the posted crew onto each row. Rows with neither are unchanged. */
 export function attachMarketOpen(decisions: SavedDecision[], events: Map<string, EventMarketOpen>): SavedDecision[] {
   if (events.size === 0) return decisions;
   return decisions.map((decision) => {
-    const marketOpen = marketOpenFor(decision, events.get(decision.eventId));
-    return marketOpen ? { ...decision, marketOpen } : decision;
+    const event = events.get(decision.eventId);
+    const marketOpen = marketOpenFor(decision, event);
+    const officials = event?.officials ?? null;
+    if (!marketOpen && !officials) return decision;
+    return {
+      ...decision,
+      ...(marketOpen ? { marketOpen } : {}),
+      ...(officials ? { officials } : {}),
+    };
   });
 }
 

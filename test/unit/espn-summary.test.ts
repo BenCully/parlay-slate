@@ -6,9 +6,17 @@ import test from 'node:test';
 import { selectDecisionModel } from '../../decisions/judge.js';
 import { writeEspnCache } from '../../espn/cache.js';
 import type { SideBrief } from '../../espn/evidence.js';
-import { loadMarketOpens, marketOpenEnabled, marketOpenFor, parsePickcenter, summaryUrl } from '../../espn/summary.js';
+import {
+  loadMarketOpens,
+  marketOpenEnabled,
+  marketOpenFor,
+  parseOfficials,
+  parsePickcenter,
+  summaryUrl,
+} from '../../espn/summary.js';
 import { oddsRequestKey, setOddsFresh, setOddsReplay } from '../../odds/cache.js';
 import { acceptedMarketOpen, marketMoveText, spreadOpenedLabel } from '../../shared/market-open.js';
+import { officialsLine } from '../../shared/officials.js';
 import { resolveRiskPolicy } from '../../shared/risk.js';
 import type { SavedDecision } from '../../shared/saved-slate.js';
 import { buildBoard } from '../../slate/board/index.js';
@@ -85,7 +93,7 @@ test('parsePickcenter leaves the current price null when live odds are OFF', asy
   assert.notEqual(parsed.spread.home.currentPoint, -6.5);
   assert.equal(parsed.spread.home.currentPrice, -112);
   assert.equal(parsed.spread.away.currentPoint, 9.5);
-  const event = { home: 'Home Club', away: 'Away Club', swapped: false, lines: parsed };
+  const event = { home: 'Home Club', away: 'Away Club', swapped: false, lines: parsed, officials: null };
   const money = marketOpenFor({ market: 'moneyline', team: 'Home Club', side: null }, event);
   const spread = marketOpenFor({ market: 'spread', team: 'Home Club', side: null }, event);
   assert.equal(money?.openPrice, -416);
@@ -114,6 +122,34 @@ test('parsePickcenter returns null when pickcenter is missing or not DraftKings'
     null,
   );
   assert.equal(parsePickcenter(null, STAMP), null);
+});
+
+const CREW = [
+  { name: 'Scott Foster', position: 'Crew Chief' },
+  { name: 'James Capers', position: null },
+];
+
+test('parseOfficials reads displayName and position, and returns null when none are posted', async () => {
+  assert.deepEqual(parseOfficials(await fixture('summary-nba-pregame-pickcenter.json')), CREW);
+  assert.equal(parseOfficials(await fixture('summary-nba-no-pickcenter.json')), null);
+  assert.equal(parseOfficials(await fixture('summary-nba-live-pickcenter.json')), null);
+  assert.equal(parseOfficials({ gameInfo: { officials: [] } }), null);
+  assert.equal(parseOfficials({ gameInfo: { officials: [{ displayName: '  ' }, { fullName: 'No Display' }] } }), null);
+  assert.deepEqual(
+    parseOfficials({
+      gameInfo: {
+        officials: [
+          { displayName: ' Scott Foster ', position: { displayName: ' Crew Chief ' } },
+          { displayName: 'James Capers' },
+          { displayName: '', position: { displayName: 'Umpire' } },
+        ],
+      },
+    }),
+    CREW,
+  );
+  assert.equal(officialsLine(CREW), 'Scott Foster (crew chief), James Capers.');
+  assert.equal(officialsLine(null), null);
+  assert.equal(officialsLine([]), null);
 });
 
 test('market move text uses implied probability for a moneyline and points for a spread', () => {
@@ -245,7 +281,7 @@ test('a summary miss or a fetch error leaves the map empty', async () => {
   }
 });
 
-test('loadMarketOpens caches the summary and keeps the pregame close', async () => {
+test('loadMarketOpens caches the summary, keeps the pregame close, and reads officials from that body', async () => {
   const dir = await mkdtemp(`${tmpdir()}/parlay-espn-summary-`);
   const previous = {
     open: process.env.PARLAY_MARKET_OPEN,
@@ -290,8 +326,10 @@ test('loadMarketOpens caches the summary and keeps the pregame close', async () 
     assert.equal(summaries, 1);
     const home = first.get('game-1');
     assert.ok(home);
+    assert.ok(home.lines);
     assert.equal(home.swapped, true);
     assert.equal(home.lines.moneyline.away.openPrice, 291);
+    assert.deepEqual(home.officials, CREW);
     const quote = {
       market: 'moneyline',
       team: 'Home Club',
@@ -299,7 +337,70 @@ test('loadMarketOpens caches the summary and keeps the pregame close', async () 
     };
     assert.equal(marketOpenFor(quote, home)?.openPrice, 291);
     assert.equal(marketOpenFor(quote, home)?.currentPrice, 275);
-    assert.equal(second.get('game-1')?.lines.moneyline.away.currentPrice, 275);
+    assert.equal(second.get('game-1')?.lines?.moneyline.away.currentPrice, 275);
+    assert.deepEqual(second.get('game-1')?.officials, CREW);
+  } finally {
+    globalThis.fetch = previous.fetch;
+    if (previous.open == null) delete process.env.PARLAY_MARKET_OPEN;
+    else process.env.PARLAY_MARKET_OPEN = previous.open;
+    if (previous.cache == null) delete process.env.ESPN_CACHE_DIR;
+    else process.env.ESPN_CACHE_DIR = previous.cache;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a summary that lists officials but no opening line still uses one fetch', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/parlay-espn-officials-`);
+  const previous = {
+    open: process.env.PARLAY_MARKET_OPEN,
+    cache: process.env.ESPN_CACHE_DIR,
+    fetch: globalThis.fetch,
+  };
+  delete process.env.PARLAY_MARKET_OPEN;
+  process.env.ESPN_CACHE_DIR = dir;
+  let summaries = 0;
+  const board = {
+    events: [
+      {
+        id: '401',
+        date: STAMP,
+        competitions: [
+          {
+            competitors: [
+              { homeAway: 'home', team: { displayName: 'Home Club' } },
+              { homeAway: 'away', team: { displayName: 'Away Club' } },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  const body = {
+    gameInfo: {
+      officials: [
+        { displayName: 'Scott Foster', position: { displayName: 'Crew Chief' } },
+        { displayName: 'James Capers' },
+      ],
+    },
+  };
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url.includes('/summary')) {
+      summaries += 1;
+      return Response.json(body);
+    }
+    if (url.includes('scoreboard')) return Response.json(board);
+    throw new Error(`unexpected ${url}`);
+  };
+  const games = [{ eventId: 'game-1', home: 'Home Club', away: 'Away Club', commence: STAMP }];
+  try {
+    const first = await loadMarketOpens({ scoreboard: SCOREBOARD, games });
+    const second = await loadMarketOpens({ scoreboard: SCOREBOARD, games });
+    assert.equal(summaries, 1);
+    assert.equal(first.get('game-1')?.lines, null);
+    assert.deepEqual(first.get('game-1')?.officials, CREW);
+    assert.deepEqual(second.get('game-1')?.officials, CREW);
+    assert.equal(marketOpenFor({ market: 'moneyline', team: 'Home Club', side: null }, first.get('game-1')), null);
   } finally {
     globalThis.fetch = previous.fetch;
     if (previous.open == null) delete process.env.PARLAY_MARKET_OPEN;
@@ -361,7 +462,7 @@ test('a cached pregame summary is not the current price after tip', async () => 
   const games = [{ eventId: 'game-1', home: 'Home Club', away: 'Away Club', commence: STAMP }];
   const current = async () => {
     const opens = await loadMarketOpens({ scoreboard: SCOREBOARD, games });
-    return opens.get('game-1')?.lines.moneyline.home.currentPrice ?? null;
+    return opens.get('game-1')?.lines?.moneyline.home.currentPrice ?? null;
   };
   try {
     assert.equal(await current(), -345);
@@ -380,7 +481,7 @@ test('a cached pregame summary is not the current price after tip', async () => 
     assert.equal(await current(), -1180);
     assert.equal(summaries, 1);
     const priced = await loadMarketOpens({ scoreboard: SCOREBOARD, games });
-    assert.equal(priced.get('game-1')?.lines.moneyline.home.openPrice, -236);
+    assert.equal(priced.get('game-1')?.lines?.moneyline.home.openPrice, -236);
     assert.equal(summaries, 1);
   } finally {
     globalThis.fetch = previous.fetch;
@@ -516,7 +617,7 @@ test('buildBoard stamps the opening line and leaves the book price and the ticke
     propsNote: 'No props in this test.',
   };
   const comparable = (decisions: SavedDecision[]) =>
-    decisions.map(({ marketOpen, evidenceObservedAt, executionMs, ...rest }) => rest);
+    decisions.map(({ marketOpen, officials, evidenceObservedAt, executionMs, ...rest }) => rest);
   try {
     const on = await buildBoard(source, day, { includeProps: false, policy: resolveRiskPolicy(50) });
     const onDecisions = on.decisions ?? [];
@@ -527,6 +628,9 @@ test('buildBoard stamps the opening line and leaves the book price and the ticke
     assert.equal(money.americanPrice, -300);
     assert.equal(money.marketOpen?.openPrice, -365);
     assert.equal(money.marketOpen?.currentPrice, -345);
+    assert.deepEqual(money.officials, CREW);
+    assert.deepEqual(spread.officials, CREW);
+    assert.deepEqual(total.officials, CREW);
     assert.equal(spread.point, -6.5);
     assert.equal(spread.marketOpen?.openPoint, -5.5);
     assert.equal(spread.marketOpen?.currentPoint, -4.5);
@@ -542,7 +646,7 @@ test('buildBoard stamps the opening line and leaves the book price and the ticke
     const off = await buildBoard(source, day, { includeProps: false, policy: resolveRiskPolicy(50) });
     assert.equal(espnCalls, 0);
     assert.equal(
-      (off.decisions ?? []).every((decision) => decision.marketOpen == null),
+      (off.decisions ?? []).every((decision) => decision.marketOpen == null && decision.officials == null),
       true,
     );
     assert.deepEqual(comparable(off.decisions ?? []), comparable(onDecisions));

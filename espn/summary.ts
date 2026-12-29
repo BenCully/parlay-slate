@@ -1,12 +1,13 @@
-// DraftKings open and current prices from an ESPN game summary pickcenter.
-// A miss returns null and never fails the run. Pregame `close` is the current
-// price. After the game starts, `live` is the current price. A live field that
-// does not parse stays null, and a cached pregame body is not reused once the
-// scoreboard says the game is in progress or final.
+// One ESPN game summary: DraftKings open and current prices, and the posted
+// officials. A miss returns nothing and never fails the run. Pregame `close`
+// is the current price. After the game starts, `live` is the current price.
+// A live field that does not parse stays null, and a cached pregame body is
+// not reused once the scoreboard says the game is in progress or final.
+// Officials come off that same body.
 import { envValue } from '../core/env.js';
 import { assertNetworkAllowed } from '../core/network.js';
 import { linkedTimeout, rethrowIfStopped } from '../core/progress.js';
-import type { SavedMarketOpen } from '../shared/saved-slate.js';
+import type { SavedMarketOpen, SavedOfficial } from '../shared/saved-slate.js';
 import { mapPool } from '../slate/pool.js';
 import type { WeatherGameRef } from '../weather/types.js';
 import { loadScoreboard, matchEspnEvents } from '../weather/venue.js';
@@ -34,7 +35,9 @@ export type EventMarketOpen = {
   away: string;
   /** True when the ESPN home team is this game's away team. */
   swapped: boolean;
-  lines: ParsedPickcenter;
+  lines: ParsedPickcenter | null;
+  /** Null when this summary listed no officials. */
+  officials: SavedOfficial[] | null;
 };
 
 /** Unset reads the summaries. `0` skips them. Display only. */
@@ -109,6 +112,31 @@ function useful(side: PickSide) {
   return side.openPrice != null || side.openPoint != null || side.currentPrice != null || side.currentPoint != null;
 }
 
+const NAME_MAX = 120;
+const POSITION_MAX = 80;
+const CREW_MAX = 12;
+
+function textField(value: unknown, max: number): string | null {
+  if (typeof value !== 'string') return null;
+  const text = value.trim().slice(0, max);
+  return text.length > 0 ? text : null;
+}
+
+/** Posted crew from gameInfo.officials, or null when the summary lists none. */
+export function parseOfficials(body: unknown): SavedOfficial[] | null {
+  if (!isRecord(body) || !isRecord(body.gameInfo) || !Array.isArray(body.gameInfo.officials)) return null;
+  const crew: SavedOfficial[] = [];
+  for (const item of body.gameInfo.officials) {
+    if (!isRecord(item)) continue;
+    const name = textField(item.displayName, NAME_MAX);
+    if (!name) continue;
+    const position = isRecord(item.position) ? textField(item.position.displayName, POSITION_MAX) : null;
+    crew.push({ name, position });
+    if (crew.length === CREW_MAX) break;
+  }
+  return crew.length > 0 ? crew : null;
+}
+
 /** DraftKings pickcenter, or null when the summary has none. */
 export function parsePickcenter(body: unknown, observedAt: string): ParsedPickcenter | null {
   if (!isRecord(body) || !Array.isArray(body.pickcenter)) return null;
@@ -158,7 +186,7 @@ export function marketOpenFor(
   decision: { market: string; team: string; side: string | null },
   event: EventMarketOpen | undefined,
 ): SavedMarketOpen | null {
-  if (!event) return null;
+  if (!event?.lines) return null;
   const side = readSide(event.lines, decision, event);
   if (!side || !useful(side)) return null;
   if (decision.market !== 'moneyline' && decision.market !== 'spread' && decision.market !== 'total') return null;
@@ -233,8 +261,9 @@ async function readSummary(url: string, phase: string): Promise<{ body: unknown;
 }
 
 /**
- * One DraftKings open/current read per matched game. A scoreboard miss, a
- * summary miss, or a disabled flag returns an empty map.
+ * One summary read per matched game. The same body supplies the DraftKings
+ * line and the posted officials. A scoreboard miss, a summary miss, or a
+ * disabled flag returns an empty map.
  */
 export async function loadMarketOpens(input: {
   scoreboard: string;
@@ -261,8 +290,9 @@ export async function loadMarketOpens(input: {
       const read = await readSummary(url, eventPhase(body, match.espnEventId));
       if (!read) return;
       const lines = parsePickcenter(read.body, read.observedAt);
-      if (!lines) return;
-      out.set(match.eventId, { home: match.home, away: match.away, swapped: match.swapped, lines });
+      const officials = parseOfficials(read.body);
+      if (!lines && !officials) return;
+      out.set(match.eventId, { home: match.home, away: match.away, swapped: match.swapped, lines, officials });
     });
     return out;
   } catch (error) {
