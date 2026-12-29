@@ -6,6 +6,12 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-28T20:23:01-06:00
+
+Games rows can show the DraftKings opening line next to the current line. The read is the free ESPN game summary `pickcenter`, cached with the other ESPN pages. Before the game starts, `close` is the current price. After the start, `live` is the current price. `PARLAY_MARKET_OPEN` defaults to on. Set it to `0` to skip the extra summary reads. A miss, an empty `pickcenter`, or a lookup error omits `marketOpen` and does not fail the run. The bet detail says, for a moneyline, "DraftKings opened -365, now -345 (implied 78.5% → 77.5%)". A spread that moved shows "Opened -5.5 → -4.5" on the matchup head. Older saves have no line. Actions, gates, evidence, and tickets are unchanged. `DECISION_PROMPT_VERSION` was not bumped. Risk-50 output is unchanged apart from the optional `marketOpen` field. No paid call was made.
+
+`npm run check`: typecheck, 516 unit tests (28.7s), 56 API tests (16.6s), lint (6 pre-existing warnings), size budget. `npm run test:web`: 48 files, 399 tests (6.7s). `npm run build:web` and gzip budgets passed (main 163241, analytics 9748, review 11996 of 13000, compare 4625). knip passed. `npm run test:e2e`: 24 passed. The two Darwin runs snapshots differ by 943 desktop and 958 mobile pixels, the same diff already recorded on unmodified main. No paid call was made.
+
 ## 2026-12-28T18:22:15-06:00
 
 The same-day closing-line fallback compares the Eastern day and the two participant names. It no longer requires the commence-time strings to be identical, so a cached record with a different event id still matches when the start time or the ISO format differs. The event-id path and the exact event key are unchanged. Review loads at most 5000 legs, the same cap as the response schema. The spread-flip note now says the slate and review rows include `derivedFrom`. Risk-50 output is unchanged. `shared/risk.ts` and `core/risk-env.ts` were not edited.

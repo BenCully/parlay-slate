@@ -1,0 +1,12 @@
+{
+  "header": {
+    "competitions": [
+      {
+        "status": {
+          "type": { "state": "pre", "name": "STATUS_SCHEDULED", "completed": false }
+        }
+      }
+    ]
+  },
+  "boxscore": { "teams": [] }
+}

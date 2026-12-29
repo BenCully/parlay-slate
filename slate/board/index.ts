@@ -1,6 +1,7 @@
 // One Games board and its Props board. The sport module supplies the odds key, the window, and the brief.
 import { info, problem as reportProblem, rethrowIfStopped } from '../../core/progress.js';
 import { DECISION_PROMPT_VERSION, decisionBreakerOpen, decisionModel, rerank } from '../../decisions/judge.js';
+import { loadMarketOpens } from '../../espn/summary.js';
 import { buildCoverage, oddsReplayDay, oddsSource } from '../../odds/cache.js';
 import { loadPropBoard } from '../../props/board.js';
 import { scrubText } from '../../scripts/scrub.js';
@@ -24,6 +25,7 @@ import { kickoffCell } from '../window.js';
 // The gates live in shared/risk.ts. Do not copy a number here.
 
 import {
+  attachMarketOpen,
   decisionComment,
   decisionLabel,
   gameDecisions,
@@ -504,6 +506,14 @@ async function buildBoardInner(
     return [moneyline, spread, total];
   });
 
+  const opens =
+    source.scoreboard && !outright
+      ? await loadMarketOpens({
+          scoreboard: source.scoreboard,
+          day,
+          games: weatherRefs(ordered.map(({ leg }) => leg)),
+        })
+      : new Map();
   const gameRows = ordered.map(({ leg, brief, observedAt }) =>
     gameDecisions(
       leg,
@@ -526,8 +536,14 @@ async function buildBoardInner(
       policy,
     ),
   );
-  const decisions = gameRows.flatMap((row) => row.decisions);
-  const derivedDecisions = gameRows.flatMap((row) => row.derived);
+  const decisions = attachMarketOpen(
+    gameRows.flatMap((row) => row.decisions),
+    opens,
+  );
+  const derivedDecisions = attachMarketOpen(
+    gameRows.flatMap((row) => row.derived),
+    opens,
+  );
   const meta = {
     decisions,
     ...(derivedDecisions.length ? { derivedDecisions } : {}),

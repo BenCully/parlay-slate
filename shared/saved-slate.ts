@@ -10,6 +10,17 @@ export type SavedTeamMark = {
   logo: string | null;
 };
 
+/** DraftKings open and current line for one market. Pregame close is the current price. */
+export type SavedMarketOpen = {
+  provider: 'DraftKings';
+  market: 'moneyline' | 'spread' | 'total';
+  openPrice: number | null;
+  openPoint: number | null;
+  currentPrice: number | null;
+  currentPoint: number | null;
+  observedAt: string;
+};
+
 /** One alternative quote for the same selection, from a book that did not win the row. */
 export type SavedQuoteAlt = {
   market: 'moneyline' | 'spread' | 'total';
@@ -159,6 +170,11 @@ export type SavedDecision = {
   executionMs?: number | null;
   /** Token usage the provider reported for this row. */
   usage?: SavedUsage | null;
+  /**
+   * DraftKings open and current line. Absent when the read is off, when the
+   * summary has no pickcenter, or when the lookup fails.
+   */
+  marketOpen?: SavedMarketOpen | null;
 };
 
 export type SavedTicketLeg = {

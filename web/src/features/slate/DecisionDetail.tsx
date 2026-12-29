@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { RowDto } from '../../../../shared/contracts.js';
+import { marketMoveText } from '../../../../shared/market-open.js';
 import type { SavedWeatherGame } from '../../../../shared/saved-slate.js';
 import { Badge, type BadgeTone } from '../../components/Badge';
 import { CopyButton } from '../../components/CopyButton';
@@ -144,6 +145,7 @@ function StructuredDetail({ row, league, sport }: { row: StructuredRow; league: 
           ? 'Unsupported — the evidence does not back this pick'
           : 'Not recorded';
   const flip = isSpreadFlip(row);
+  const move = marketMoveText(row.marketOpen);
   return (
     <div className={styles.detailFade}>
       <GateVisualizer row={row} />
@@ -190,6 +192,12 @@ function StructuredDetail({ row, league, sport }: { row: StructuredRow; league: 
               : `${(row.implied * 100).toFixed(1)}% — from the posted price, including the book's margin.`}
           </dd>
         </div>
+        {move ? (
+          <div>
+            <dt>Market move</dt>
+            <dd>{move}</dd>
+          </div>
+        ) : null}
         <div>
           <dt>Opponent</dt>
           <dd className={styles.person}>

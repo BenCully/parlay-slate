@@ -5,6 +5,8 @@ import type { LegacyRowDto, RowDto, TicketDto } from '../../../../shared/contrac
 import { MotionProvider } from '../../motion/preferences';
 import { displayTimeZone, savedClock } from '../format';
 import { DecisionDetail, DecisionHeadMeta } from './DecisionDetail';
+import { DecisionList } from './DecisionList';
+import { groupRows } from './grouping';
 import styles from './slate.module.css';
 import { TicketPanel } from './TicketPanel';
 
@@ -369,6 +371,91 @@ describe('DecisionDetail provenance', () => {
       }),
     );
     expect(screen.queryByRole('region', { name: 'Provenance' })).toBeNull();
+  });
+});
+
+describe('DecisionDetail market move', () => {
+  it('shows the DraftKings open and the current moneyline', () => {
+    renderStructured(
+      structured({
+        marketOpen: {
+          provider: 'DraftKings',
+          market: 'moneyline',
+          openPrice: -365,
+          openPoint: null,
+          currentPrice: -345,
+          currentPoint: null,
+          observedAt: '2026-12-28T18:00:00.000Z',
+        },
+      }),
+    );
+    expect(screen.getByText('Market move')).toBeTruthy();
+    expect(screen.getByText('DraftKings opened -365, now -345 (implied 78.5% → 77.5%)')).toBeTruthy();
+  });
+
+  it('shows nothing on an older save that has no opening line', () => {
+    renderStructured(structured());
+    expect(screen.queryByText('Market move')).toBeNull();
+    expect(screen.queryByText(/DraftKings opened/)).toBeNull();
+  });
+
+  it('shows a spread move on the matchup head only when the number changed', () => {
+    const money = structured();
+    const spread = structured({
+      id: 'r1-spread',
+      market: 'spread',
+      point: -6.5,
+      side: 'favorite',
+      priceText: '-110',
+      americanPrice: -110,
+      marketOpen: {
+        provider: 'DraftKings',
+        market: 'spread',
+        openPrice: -110,
+        openPoint: -5.5,
+        currentPrice: -108,
+        currentPoint: -4.5,
+        observedAt: '2026-12-28T18:00:00.000Z',
+      },
+    });
+    const rows = [money, spread];
+    const { rerender } = render(
+      <MotionProvider>
+        <DecisionList
+          label="Games"
+          rows={rows}
+          groups={groupRows(rows, 'Soccer')}
+          selectedId={null}
+          staggerKey="open"
+          league="Premier League"
+          sport="Soccer"
+          query=""
+          onOpen={() => {}}
+        />
+      </MotionProvider>,
+    );
+    expect(screen.getByText('Opened -5.5 → -4.5')).toBeTruthy();
+    const still = structured({
+      ...spread,
+      marketOpen: { ...spread.marketOpen!, currentPoint: -5.5 },
+    });
+    const held = [money, still];
+    rerender(
+      <MotionProvider>
+        <DecisionList
+          label="Games"
+          rows={held}
+          groups={groupRows(held, 'Soccer')}
+          selectedId={null}
+          staggerKey="held"
+          league="Premier League"
+          sport="Soccer"
+          query=""
+          onOpen={() => {}}
+        />
+      </MotionProvider>,
+    );
+    expect(screen.queryByText(/Opened /)).toBeNull();
   });
 });
 
