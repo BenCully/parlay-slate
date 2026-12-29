@@ -1,4 +1,5 @@
 import type { BoardDto, LegacyRowDto, RowDto, SlateDto, StructuredRowDto, TicketDto } from './contracts.js';
+import { injuriesForDto } from './injuries.js';
 import type {
   SavedBoard,
   SavedDecision,
@@ -466,6 +467,7 @@ function structuredRow(decision: SavedDecision, timeZone: string): StructuredRow
     ...(typeof decision.derivedFrom === 'string' && decision.derivedFrom.length <= 40
       ? { derivedFrom: decision.derivedFrom }
       : {}),
+    ...injuriesForDto(decision.injuries),
   };
 }
 

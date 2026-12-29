@@ -24,7 +24,8 @@ const ADDITIVE_FIELDS = new Set(['gates', 'inputHash', 'promptVersion', 'executi
  * fields are pinned by the provenance assertions in test/board.test.ts.
  */
 const POST_GOLDEN_MAIN_FIELDS = new Set(['chosenProbability', 'quotedAlternatives']);
-const COMPARE_FIELDS = new Set([...ADDITIVE_FIELDS, ...POST_GOLDEN_MAIN_FIELDS]);
+/** `injuries` is a display list. Stripping it keeps risk-50 evidence comparable. */
+const COMPARE_FIELDS = new Set([...ADDITIVE_FIELDS, ...POST_GOLDEN_MAIN_FIELDS, 'injuries']);
 
 type VerifyRule = {
   contains: string;

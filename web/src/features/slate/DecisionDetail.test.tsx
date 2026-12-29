@@ -181,6 +181,35 @@ describe('DecisionDetail weather', () => {
   });
 });
 
+describe('DecisionDetail injuries', () => {
+  it('groups the list by status and flags new and changed players', () => {
+    const row = structured({
+      injuries: [
+        { name: 'Player A', status: 'Out', comment: null, change: null },
+        { name: 'Player D', status: 'Out', comment: 'knee', change: 'changed' },
+        { name: 'Player B', status: 'Doubtful', comment: 'hamstring', change: null },
+        { name: 'Player C', status: 'Questionable', comment: 'ankle', change: 'new' },
+      ],
+    });
+    renderStructured(row);
+    expect(screen.getByText('Injuries').nextElementSibling?.textContent).toBe(
+      [
+        'Out: Player A, Player D (knee).',
+        'Doubtful: Player B (hamstring).',
+        'Questionable: Player C (ankle).',
+        'New since the last run: Player C (questionable).',
+        'Changed since the last run: Player D (out).',
+      ].join(' '),
+    );
+  });
+
+  it('renders an older save that has no injury list', () => {
+    renderStructured(structured());
+    expect(screen.queryByText('Injuries')).toBeNull();
+    expect(screen.queryByText(/Nobody listed/)).toBeNull();
+  });
+});
+
 describe('DecisionDetail head and facts', () => {
   it('shows the badge and the copy action once, in the head, and keeps the slip as plain body text', async () => {
     const user = userEvent.setup();

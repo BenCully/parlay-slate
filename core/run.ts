@@ -8,10 +8,12 @@ import { oddsSource, setOddsFresh, setOddsReplay } from '../odds/cache.js';
 import { resetBookReads } from '../odds/direct.js';
 import { scrubError } from '../scripts/scrub.js';
 import { mergeScopedSnapshot, saveDecisionSnapshot, writeAtomic } from '../scripts/snapshot.js';
+import type { SavedInjury } from '../shared/injuries.js';
 import { loadSavedSlate } from '../shared/legacy.js';
 import { type GatePolicy, resolveRiskPolicy, riskBlockOf } from '../shared/risk.js';
 import type { SavedBoard, SavedLeague, SavedSlate, SavedSport, SavedWeatherGame } from '../shared/saved-slate.js';
 import { type BuiltBoard, buildBoard } from '../slate/board/index.js';
+import { loadPriorInjuries, priorLeagueKey } from '../slate/prior-injuries.js';
 import { flushTimingLog, resetTiming, setTimingContext, timed, timingSportTotals } from '../slate/timing.js';
 import { todayEastern } from '../slate/window.js';
 import { isKnownScopeLeague, type LeagueDef, SPORTS, type Sport } from '../sports/index.js';
@@ -90,6 +92,8 @@ async function runLeague(
   sport: string,
   policy: GatePolicy,
   weather: boolean,
+  injuries: boolean,
+  priorByLeague: ReadonlyMap<string, Map<string, SavedInjury[]>>,
 ): Promise<{ league: SavedLeague; built: boolean; weatherGames?: SavedWeatherGame[] }> {
   throwIfStopped();
   info(league.label, { stage: 'league', sport, league: league.label });
@@ -99,6 +103,8 @@ async function runLeague(
       league: league.label,
       policy,
       weather,
+      injuries: injuries === true,
+      priorInjuries: priorByLeague.get(priorLeagueKey(sport, league.label)) ?? null,
     });
     info(`${league.label} saved.`, { stage: 'league-saved', sport, league: league.label });
     return {
@@ -314,6 +320,7 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
     info(scopeLine(options.scope, options.includeProps), { stage: 'starting' });
     const label = options.oddsDay ?? options.day ?? todayEastern();
     setTimingContext({ day: label });
+    const priorByLeague = await loadPriorInjuries(context.paths.history, context.paths.lastRun, label, context.runId);
     for (const sport of SPORTS) {
       throwIfStopped();
       if (!sportWanted(options.scope, sport)) continue;
@@ -326,6 +333,8 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
             league: sport.label,
             policy,
             weather: options.weather === true,
+            injuries: options.injuries === true,
+            priorInjuries: priorByLeague.get(priorLeagueKey(sport.label, sport.label)) ?? null,
           });
           if (board.weatherGames) weatherGames.push(...board.weatherGames);
           built = true;
@@ -364,6 +373,8 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
           sport.label,
           policy,
           options.weather === true,
+          options.injuries === true,
+          priorByLeague,
         );
         if (result.weatherGames) weatherGames.push(...result.weatherGames);
         built = built || result.built;

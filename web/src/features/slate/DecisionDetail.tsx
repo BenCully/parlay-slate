@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { RowDto } from '../../../../shared/contracts.js';
+import { injuryDetailLine } from '../../../../shared/injuries.js';
 import type { SavedWeatherGame } from '../../../../shared/saved-slate.js';
 import { Badge, type BadgeTone } from '../../components/Badge';
 import { CopyButton } from '../../components/CopyButton';
@@ -214,6 +215,12 @@ function StructuredDetail({ row, league, sport }: { row: StructuredRow; league: 
           <dt>Market</dt>
           <dd>{marketLine(row)}</dd>
         </div>
+        {row.injuries != null ? (
+          <div>
+            <dt>Injuries</dt>
+            <dd>{injuryDetailLine(row.injuries)}</dd>
+          </div>
+        ) : null}
       </dl>
       <Provenance row={row} />
       {row.warning ? (

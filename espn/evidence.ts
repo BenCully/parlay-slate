@@ -1,5 +1,6 @@
 import { assertNetworkAllowed, OfflineError } from '../core/network.js';
 import { linkedTimeout, rethrowIfStopped } from '../core/progress.js';
+import type { ListedInjury } from '../shared/injuries.js';
 import { aliasForKey, aliasTarget, canonName, clubKey, matchKey, nameKey } from '../shared/names.js';
 import { readEspnCache, writeEspnCache } from './cache.js';
 import { registerEvidenceReset } from './runtime.js';
@@ -92,7 +93,7 @@ type Played = {
   home: boolean;
 };
 type Season = { name: string; abbr: string; games: Played[] };
-type Injury = { player: string; pos: string; status: string; detail: string };
+type Injury = { player: string; pos: string; status: string; detail: string; comment: string | null };
 
 export type EvidenceStyle = {
   teamLimit: number;
@@ -342,6 +343,14 @@ function buildClient(base: string, style: EvidenceStyle) {
     return text;
   }
 
+  function shortInjuryComment(raw: EspnInjuryRaw): string | null {
+    const comment = String(raw.shortComment ?? '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!comment) return null;
+    return comment.length > 80 ? `${comment.slice(0, 77)}...` : comment;
+  }
+
   function loadInjuries() {
     injuriesPromise ??= (async (): Promise<InjuryReport> => {
       let body: EspnInjuriesBody;
@@ -379,6 +388,7 @@ function buildClient(base: string, style: EvidenceStyle) {
             pos: String(raw.athlete?.position?.abbreviation ?? ''),
             status,
             detail: injuryDetail(raw),
+            comment: shortInjuryComment(raw),
           });
         }
         list.sort((a, b) => injuryRank(a) - injuryRank(b));
@@ -492,6 +502,17 @@ function buildClient(base: string, style: EvidenceStyle) {
     return { margin, scored, allowed, sentence };
   }
 
+  function listedFrom(list: Injury[]): ListedInjury[] {
+    const rows: ListedInjury[] = [];
+    for (const injury of list) {
+      if (injury.status !== 'Out' && injury.status !== 'Doubtful' && injury.status !== 'Questionable') continue;
+      const name = injury.player.trim();
+      if (!name || name === 'Unknown') continue;
+      rows.push({ name, status: injury.status, comment: injury.comment });
+    }
+    return rows;
+  }
+
   function shortInjury(list: Injury[]) {
     if (!list.length) return 'no significant injuries listed';
     const injury = list[0];
@@ -538,6 +559,7 @@ function buildClient(base: string, style: EvidenceStyle) {
           record: 'record unavailable',
           rest: 'rest unavailable',
           injury,
+          listedInjuries: null,
           margin: null,
           scored: null,
           allowed: null,
@@ -554,6 +576,9 @@ function buildClient(base: string, style: EvidenceStyle) {
     // A report read now cannot establish who was out at a kickoff already in
     // the past, so that evidence says it was not captured (R03).
     const historical = commence <= Date.now();
+    // A report that was not read stays null. An empty list means it was read
+    // and nobody Out, Doubtful, or Questionable was on it.
+    const listedInjuries = historical || injuries.state !== 'ok' ? null : listedFrom(report);
     const injury = historical
       ? 'historical injury report unavailable'
       : injuries.state === 'unavailable'
@@ -577,6 +602,7 @@ function buildClient(base: string, style: EvidenceStyle) {
           record: 'record unavailable',
           rest: 'rest unavailable',
           injury,
+          listedInjuries,
           margin: null,
           scored: null,
           allowed: null,
@@ -595,6 +621,7 @@ function buildClient(base: string, style: EvidenceStyle) {
         record,
         rest,
         injury,
+        listedInjuries,
         margin: form.margin,
         scored: form.scored,
         allowed: form.allowed,
@@ -689,6 +716,8 @@ export type SideBrief = {
   record: string;
   rest: string;
   injury: string;
+  /** Out, Doubtful, and Questionable players when this side's report was read. Null when it was not. */
+  listedInjuries?: ListedInjury[] | null;
   margin: number | null;
   scored: number | null;
   allowed: number | null;

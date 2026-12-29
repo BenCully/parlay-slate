@@ -1,5 +1,7 @@
 /** Browser-safe saved slate. The terminal screen imports these types and still renders them. */
 
+import type { SavedInjury } from './injuries.js';
+
 export type DecisionAction = 'take' | 'lean' | 'pass' | 'no-call' | 'no-line' | 'dropped';
 
 /** ESPN identity copied onto a decision when the team list matched. Older saves omit it. */
@@ -159,6 +161,13 @@ export type SavedDecision = {
   executionMs?: number | null;
   /** Token usage the provider reported for this row. */
   usage?: SavedUsage | null;
+  /**
+   * Out, Doubtful, and Questionable players when the report was read.
+   * Absent when it was not. An empty list means nobody notable was listed.
+   * `change` is null when there is no earlier list to compare.
+   * `team` is the side the player was listed on. A row saved without it does not match.
+   */
+  injuries?: SavedInjury[] | null;
 };
 
 export type SavedTicketLeg = {
