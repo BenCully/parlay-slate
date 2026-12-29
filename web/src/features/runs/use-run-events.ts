@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import type { ProgressDto } from '../../../../shared/contracts.js';
+import { trackUsage } from '../../telemetry/usage';
 
 export type RunProgressSnapshot = {
   message: string;
@@ -158,6 +159,13 @@ export function useRunEvents(runId: string, live: boolean) {
         invalidateSlate();
       }
       if (body.terminal) {
+        const status =
+          body.stage === 'failed' || body.stage === 'interrupted'
+            ? 'failed'
+            : body.stage === 'cancelled'
+              ? 'cancelled'
+              : 'done';
+        trackUsage('run_finished', { status });
         invalidateSlate();
         void queryClient.invalidateQueries({ queryKey: ['bootstrap'] });
         void queryClient.invalidateQueries({ queryKey: ['run', runId] });

@@ -10,6 +10,7 @@ import { StateView } from '../../components/StateView';
 import { fadeRise } from '../../motion/animate';
 import { useMotion } from '../../motion/preferences';
 import shell from '../../styles/ui.module.css';
+import { trackUsage } from '../../telemetry/usage';
 import { dayLabel, displayTimeZone, savedClock, shortPercent } from '../format';
 import { CrestMark } from '../slate/Crest';
 import { crestsInLabel, loadAllLeagues, useCrestVersion } from '../slate/crests';
@@ -107,6 +108,7 @@ export function diffSideTokens(
 export function ComparePage() {
   useCrestVersion();
   useEffect(() => {
+    trackUsage('compare_opened', {});
     void loadAllLeagues();
   }, []);
   // Every saved run is offered, not just the first page: pages load until the catalog runs out.

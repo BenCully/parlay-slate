@@ -12,6 +12,7 @@ import { writeAtomic } from '../scripts/snapshot.js';
 import type { ProgressDto, RunStatus } from '../shared/contracts.js';
 import type { RunActor, SavedSlate } from '../shared/saved-slate.js';
 import { DATA_BUDGET_BYTES, savedDataBytes } from './budget.js';
+import { captureServerError } from './telemetry.js';
 
 export const SUBMISSION_TTL_MS = 15 * 60 * 1000;
 export const CLOCK_SKEW_MS = 2 * 60 * 1000;
@@ -410,6 +411,17 @@ export class JobSupervisor {
     if (message) job.message = message.slice(0, 400);
     void this.writeJob(job);
     if (TERMINAL.has(status)) {
+      if (status === 'failed' || status === 'interrupted') {
+        try {
+          captureServerError(new Error(scrubText(message ?? job.message ?? 'The run failed.').slice(0, 400)), {
+            requestId: job.id,
+            route: 'worker',
+            method: status,
+          });
+        } catch {
+          // A reporting failure must not change how the run finishes.
+        }
+      }
       job.sequence += 1;
       const event: ProgressDto = {
         runId: job.id,
