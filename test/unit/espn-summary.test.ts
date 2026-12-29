@@ -93,7 +93,7 @@ test('parsePickcenter leaves the current price null when live odds are OFF', asy
   assert.notEqual(parsed.spread.home.currentPoint, -6.5);
   assert.equal(parsed.spread.home.currentPrice, -112);
   assert.equal(parsed.spread.away.currentPoint, 9.5);
-  const event = { home: 'Home Club', away: 'Away Club', swapped: false, lines: parsed };
+  const event = { home: 'Home Club', away: 'Away Club', swapped: false, lines: parsed, officials: null };
   const money = marketOpenFor({ market: 'moneyline', team: 'Home Club', side: null }, event);
   const spread = marketOpenFor({ market: 'spread', team: 'Home Club', side: null }, event);
   assert.equal(money?.openPrice, -416);
@@ -462,7 +462,7 @@ test('a cached pregame summary is not the current price after tip', async () => 
   const games = [{ eventId: 'game-1', home: 'Home Club', away: 'Away Club', commence: STAMP }];
   const current = async () => {
     const opens = await loadMarketOpens({ scoreboard: SCOREBOARD, games });
-    return opens.get('game-1')?.lines.moneyline.home.currentPrice ?? null;
+    return opens.get('game-1')?.lines?.moneyline.home.currentPrice ?? null;
   };
   try {
     assert.equal(await current(), -345);
@@ -481,7 +481,7 @@ test('a cached pregame summary is not the current price after tip', async () => 
     assert.equal(await current(), -1180);
     assert.equal(summaries, 1);
     const priced = await loadMarketOpens({ scoreboard: SCOREBOARD, games });
-    assert.equal(priced.get('game-1')?.lines.moneyline.home.openPrice, -236);
+    assert.equal(priced.get('game-1')?.lines?.moneyline.home.openPrice, -236);
     assert.equal(summaries, 1);
   } finally {
     globalThis.fetch = previous.fetch;
