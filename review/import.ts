@@ -352,6 +352,15 @@ function fairSide(decision: SavedDecision, sport: string, league: string): FairS
   };
 }
 
+function storedFair(decision: SavedDecision) {
+  const method = decision.fairMethod;
+  const fair = decision.fairProb;
+  const hold = decision.holdPct;
+  if (method !== 'devig-2way' && method !== 'devig-3way') return null;
+  if (fair == null || hold == null || !Number.isFinite(fair) || !Number.isFinite(hold)) return null;
+  return { fair, method, hold };
+}
+
 function legFrom(
   runId: string,
   sport: string,
@@ -366,7 +375,8 @@ function legFrom(
   const grade = gradeableOf(decision, sport, marketKey);
   const price = decision.americanPrice ?? null;
   const impliedProb = decision.implied ?? (price == null ? null : implied(price));
-  const quote = fair.get(decision.id);
+  // Saved 2-way and 3-way fairs win. A raw one-sided save still recomputes when the other side is visible.
+  const quote = storedFair(decision) ?? fair.get(decision.id);
   const model = modelOf(decision);
   const action = ACTIONS.has(decision.action) ? decision.action : 'pass';
   const verdict = decision.verdict && VERDICTS.has(decision.verdict) ? decision.verdict : null;

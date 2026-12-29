@@ -364,6 +364,10 @@ export async function extraRow(
     point: picked.posted.point,
     price: picked.price,
     implied: picked.implied,
+    // Yes-only and one-sided lines stay one price. A two-sided extra keeps both so the decision can devig.
+    ...(picked.side !== 'Yes' && picked.posted.overPrice != null && picked.posted.underPrice != null
+      ? { overPrice: picked.posted.overPrice, underPrice: picked.posted.underPrice }
+      : {}),
     id: idFor(game.eventId, picked.market, picked.ref.name, sideWord),
     extra: true,
     book: picked.posted.book,

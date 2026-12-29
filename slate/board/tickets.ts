@@ -1,4 +1,5 @@
 import type { GameBrief } from '../../espn/evidence.js';
+import { fairFields, fairProduct } from '../../shared/parlay-math.js';
 import type { GatePolicy } from '../../shared/risk.js';
 import type { SavedTicket } from '../../shared/saved-slate.js';
 import { type PaceMoneylineCall, slatePaceCost } from '../../sports/football/pace.js';
@@ -113,6 +114,11 @@ export function buildTickets(args: {
         parlay.length,
       comment: ticketText[index]?.text ?? '',
       extraAssumptions: ticketText[index]?.cost ? [PACE_TICKET_ASSUMPTION] : [],
+      fairProduct: fairProduct(
+        parlay.map((leg) =>
+          leg.phrase ? null : fairFields(leg.price, [leg.price, leg.opponentPrice, leg.drawPrice]).fairProb,
+        ),
+      ),
       legs: parlay.map((leg) => {
         const teamMark = savedMark(briefs.find((item) => item.leg.id === leg.id)?.brief.pick.mark);
         const quotedAt = quoteAtOf(leg);

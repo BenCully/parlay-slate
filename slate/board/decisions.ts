@@ -1,6 +1,6 @@
 import type { rerank } from '../../decisions/judge.js';
 import type { GameBrief } from '../../espn/evidence.js';
-import { implied } from '../../shared/parlay-math.js';
+import { fairFields, implied } from '../../shared/parlay-math.js';
 import { type GatePolicy, LEGACY_POLICY } from '../../shared/risk.js';
 import type { SavedDecision, SavedQuoteAlt } from '../../shared/saved-slate.js';
 import { f1MarketKey } from '../../sports/formula1/market.js';
@@ -401,6 +401,7 @@ export function gameDecisions(
     ...prov,
     ...moneyMeta,
     quotedAlternatives: leg.alternatives.filter((alt) => alt.market === 'moneyline'),
+    ...fairFields(leg.price, outright ? [leg.price] : [leg.price, leg.opponentPrice, leg.drawPrice]),
     claim: claimOf.get(leg.id) ?? null,
   });
   if (outright) return { decisions: [stampMarks(moneyline, brief)], derived: [] };
@@ -473,6 +474,7 @@ export function gameDecisions(
         ...prov,
         ...spreadMeta,
         quotedAlternatives: leg.alternatives.filter((alt) => alt.market === 'spread'),
+        ...fairFields(leg.spread.price, [leg.spread.price, leg.oppositeSpread?.price ?? null]),
         claim: claimOf.get(`${leg.id}:spread`) ?? null,
       });
   const spreadFlip =
@@ -514,6 +516,7 @@ export function gameDecisions(
           chosenProbability: spreadCheck.probabilities?.[spreadCheck.verdict] ?? spreadCheck.confidence,
           dropReason: null,
           quotedAlternatives: [],
+          ...fairFields(leg.oppositeSpread?.price ?? null, [leg.oppositeSpread?.price ?? null, leg.spread.price]),
           claim: claimOf.get(`${leg.id}:spread`) ?? null,
         })
       : null;
@@ -648,6 +651,7 @@ function totalDecision(
     chosenProbability: probabilities?.[check.verdict] ?? check.confidence,
     dropReason: null,
     quotedAlternatives: leg.alternatives.filter((alt) => alt.market === 'total' && alt.side === side),
+    ...fairFields(price, [leg.total.overPrice, leg.total.underPrice]),
     claim: claimOf.get(`${leg.id}:${side.toLowerCase()}`) ?? null,
   });
 }

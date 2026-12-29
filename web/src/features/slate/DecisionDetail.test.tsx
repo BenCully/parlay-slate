@@ -202,6 +202,8 @@ describe('DecisionDetail head and facts', () => {
     expect(text).toContain("This scores the model's verdict, not the chance of winning.");
     expect(text).toContain('Verify supports the win at 0.91, which clears 0.80.');
     expect(text).toContain("from the posted price, including the book's margin.");
+    expect(screen.queryByText('Fair chance')).toBeNull();
+    expect(text).not.toContain('no-vig');
     expect(text).not.toContain('gate uses the posted price');
     expect(text).not.toContain('Rerank relevance');
     expect(Array.from(view.container.querySelectorAll('dt')).map((dt) => dt.textContent)).toEqual([
@@ -226,6 +228,33 @@ describe('DecisionDetail head and facts', () => {
     expect(gates.textContent).toContain('60% bar 60%');
     expect(gates.textContent).toContain('0.72 bar 0.60');
     expect(gates.textContent).toContain('0.91 bar 0.80');
+    expect(within(gates).queryByText('Fair chance')).toBeNull();
+  });
+
+  it('shows no-vig fair chance and hold when both sides were priced, and nothing on an older save', () => {
+    const view = renderStructured(
+      structured({
+        fairProb: 0.572,
+        holdPct: 0.043,
+        fairMethod: 'devig-2way',
+        chosenProbability: 0.82,
+      }),
+    );
+    expect(view.container.textContent).not.toContain('vs fair');
+    const fact = screen.getByText(/\(no-vig\)/);
+    expect(fact.textContent).toBe('57.2% (no-vig), book hold 4.3%.');
+    const gates = screen.getByRole('region', { name: 'Gates' });
+    const fairMeter = within(gates).getByText('Fair chance').parentElement;
+    const factPercent = fact.textContent?.match(/[\d.]+%/)?.[0];
+    const meterPercent = fairMeter?.textContent?.match(/[\d.]+%/)?.[0];
+    expect(factPercent).toBe('57.2%');
+    expect(meterPercent).toBe(factPercent);
+    expect(gates.textContent).not.toContain('57.2% bar');
+    cleanup();
+    renderStructured(structured({ fairProb: null, holdPct: null, fairMethod: 'raw-onesided' }));
+    expect(screen.getByText('Fair chance unavailable.')).toBeTruthy();
+    expect(screen.queryByText(/book hold/)).toBeNull();
+    expect(screen.queryByText(/Model check vs fair/)).toBeNull();
   });
 
   it('keeps the dropped and at-cap suffixes from the row drop reason', () => {
@@ -511,6 +540,7 @@ describe('TicketPanel legs', () => {
     );
     expect(screen.getByRole('heading', { name: '2-leg ticket' })).toBeTruthy();
     expect(screen.getByText('Arsenal -150 + Chelsea +120')).toBeTruthy();
+    expect(screen.queryByText(/Fair combined chance/)).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Copy ticket' }));
     expect(writeText).toHaveBeenCalledWith(
       [
@@ -522,6 +552,34 @@ describe('TicketPanel legs', () => {
         'Test assumption.',
         'Test comment.',
       ].join('\n'),
+    );
+  });
+
+  it('shows and copies the fair combined chance when the ticket recorded one', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    render(
+      <MotionProvider>
+        <TicketPanel
+          tickets={[
+            ticket(
+              [
+                { team: 'Arsenal', priceText: '-150', book: 'FanDuel', kickoff: null, eventId: 'e1' },
+                { team: 'Chelsea', priceText: '+120', book: 'DraftKings', kickoff: null, eventId: 'e2' },
+              ],
+              { fairProduct: 0.284 },
+            ),
+          ]}
+          league="Premier League"
+          sport="Soccer"
+        />
+      </MotionProvider>,
+    );
+    expect(screen.getByText('Fair combined chance 28.4% (no-vig). Assumes independent games.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Copy ticket' }));
+    expect(String(writeText.mock.calls[0]?.[0])).toContain(
+      'Fair combined chance 28.4% (no-vig). Assumes independent games.',
     );
   });
 

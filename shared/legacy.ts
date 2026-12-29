@@ -106,17 +106,21 @@ function isUsageSummary(value: unknown): value is SavedUsageSummary {
 /** Ticket legs: `quoteAt` is optional on older saves, and a string date or null when present. */
 function isTicketList(value: unknown): value is SavedTicket[] {
   if (!Array.isArray(value)) return false;
-  return value.every(
-    (ticket) =>
-      isRecord(ticket) &&
-      Array.isArray(ticket.legs) &&
-      ticket.legs.every(
-        (leg) =>
-          isRecord(leg) &&
-          (leg.quoteAt == null ||
-            (typeof leg.quoteAt === 'string' && leg.quoteAt.length > 0 && !Number.isNaN(Date.parse(leg.quoteAt)))),
-      ),
-  );
+  return value.every((ticket) => {
+    if (!isRecord(ticket) || !Array.isArray(ticket.legs)) return false;
+    if (
+      ticket.fairProduct != null &&
+      (typeof ticket.fairProduct !== 'number' || !Number.isFinite(ticket.fairProduct))
+    ) {
+      return false;
+    }
+    return ticket.legs.every(
+      (leg) =>
+        isRecord(leg) &&
+        (leg.quoteAt == null ||
+          (typeof leg.quoteAt === 'string' && leg.quoteAt.length > 0 && !Number.isNaN(Date.parse(leg.quoteAt)))),
+    );
+  });
 }
 
 function isBoard(value: unknown): value is SavedBoard {
@@ -151,6 +155,8 @@ function isDecision(value: unknown): value is SavedDecision {
     'chosenProbability',
     'providerConfidence',
     'executionMs',
+    'fairProb',
+    'holdPct',
   ] as const) {
     const raw = value[field];
     if (raw != null && (typeof raw !== 'number' || !Number.isFinite(raw))) return false;
@@ -206,6 +212,14 @@ function isDecision(value: unknown): value is SavedDecision {
   ] as const) {
     const raw = value[field];
     if (raw != null && typeof raw !== 'string') return false;
+  }
+  if (
+    value.fairMethod != null &&
+    value.fairMethod !== 'devig-2way' &&
+    value.fairMethod !== 'devig-3way' &&
+    value.fairMethod !== 'raw-onesided'
+  ) {
+    return false;
   }
   return true;
 }
@@ -419,6 +433,13 @@ function structuredRow(decision: SavedDecision, timeZone: string): StructuredRow
     americanPrice: decision.americanPrice,
     priceText: priceText(decision.americanPrice),
     implied: decision.implied,
+    ...(decision.fairProb !== undefined ? { fairProb: decision.fairProb } : {}),
+    ...(decision.holdPct !== undefined ? { holdPct: decision.holdPct } : {}),
+    ...(decision.fairMethod === 'devig-2way' ||
+    decision.fairMethod === 'devig-3way' ||
+    decision.fairMethod === 'raw-onesided'
+      ? { fairMethod: decision.fairMethod }
+      : {}),
     action: decision.action,
     actionLabel: decision.actionLabel,
     slip: decision.slip,
@@ -516,6 +537,9 @@ function structuredTicket(ticket: SavedTicket): TicketDto {
     }),
     marketProduct: ticket.marketProduct,
     decimalProduct: ticket.decimalProduct,
+    ...(typeof ticket.fairProduct === 'number' && Number.isFinite(ticket.fairProduct)
+      ? { fairProduct: ticket.fairProduct }
+      : {}),
     assumptions: ticket.assumptions,
     comment: ticket.comment,
   };

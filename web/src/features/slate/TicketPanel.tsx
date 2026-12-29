@@ -156,6 +156,7 @@ export function TicketPanel({
             </ol>
           )}
           <p>{combinedChanceLine(selected.marketProduct) ?? 'Market product was not recorded.'}</p>
+          {fairCombinedLine(selected.fairProduct) ? <p>{fairCombinedLine(selected.fairProduct)}</p> : null}
           <p>{stakeLine(selected.decimalProduct) ?? 'Decimal product was not recorded.'}</p>
           {selected.assumptions.map((line) => (
             <p key={line}>{line}</p>
@@ -174,6 +175,11 @@ function combinedChanceLine(marketProduct: number | null): string | null {
   return marketProduct == null
     ? null
     : `Combined chance from the prices: ${Math.round(marketProduct * 100)}%. This is not the model's win chance.`;
+}
+
+function fairCombinedLine(fairProduct: number | null | undefined): string | null {
+  if (fairProduct == null) return null;
+  return `Fair combined chance ${(fairProduct * 100).toFixed(1)}% (no-vig). Assumes independent games.`;
 }
 
 function stakeLine(decimalProduct: number | null): string | null {
@@ -206,6 +212,8 @@ function ticketCopyText(ticket: TicketDto): string {
   });
   const combined = combinedChanceLine(ticket.marketProduct);
   if (combined) lines.push(combined);
+  const fair = fairCombinedLine(ticket.fairProduct);
+  if (fair) lines.push(fair);
   const stake = stakeLine(ticket.decimalProduct);
   if (stake) lines.push(stake);
   lines.push(...ticket.assumptions);

@@ -1,6 +1,6 @@
 import { decisionModel, PROPS_PROMPT_VERSION } from '../decisions/judge.js';
 import { nameKey } from '../espn/evidence.js';
-import { implied } from '../shared/parlay-math.js';
+import { fairFields, implied } from '../shared/parlay-math.js';
 import { type GatePolicy, LEGACY_POLICY } from '../shared/risk.js';
 import type { DecisionAction, SavedDecision, SavedTeamMark, SourceCoverage } from '../shared/saved-slate.js';
 import { formatConfidence } from '../slate/board/index.js';
@@ -144,6 +144,13 @@ function applySampleGate(input: {
   };
 }
 
+/** Yard rows and two-sided extras pass both posted prices. Yes-only and one-sided lines stay one price. */
+function fairSides(row: YardRow | SingleRow, price: number) {
+  if (row.kind === 'yard') return [row.overPrice, row.underPrice];
+  if (row.overPrice != null && row.underPrice != null) return [row.overPrice, row.underPrice];
+  return [price];
+}
+
 function propDecision(
   row: Built,
   verdicts: Map<string, PropCheck>,
@@ -264,6 +271,7 @@ function propDecision(
     book: row.book,
     americanPrice: price,
     implied: implied(price),
+    ...fairFields(price, fairSides(row, price)),
     action: gated.action,
     actionLabel: gated.label,
     slip: gated.slip,

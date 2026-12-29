@@ -190,6 +190,7 @@ function StructuredDetail({ row, league, sport }: { row: StructuredRow; league: 
               : `${(row.implied * 100).toFixed(1)}% — from the posted price, including the book's margin.`}
           </dd>
         </div>
+        <FairFacts row={row} />
         <div>
           <dt>Opponent</dt>
           <dd className={styles.person}>
@@ -225,6 +226,32 @@ function StructuredDetail({ row, league, sport }: { row: StructuredRow; league: 
   );
 }
 
+/** Same one-decimal rounding for the fair percent in the fact and on the meter. */
+function fairPercentText(value: number) {
+  return `${(clamp01(value) * 100).toFixed(1)}%`;
+}
+
+function FairFacts({ row }: { row: StructuredRow }) {
+  if (row.fairProb != null && row.holdPct != null) {
+    const hold = `${(row.holdPct * 100).toFixed(1)}%`;
+    return (
+      <div>
+        <dt>Fair chance</dt>
+        <dd>{`${fairPercentText(row.fairProb)} (no-vig), book hold ${hold}.`}</dd>
+      </div>
+    );
+  }
+  if (row.fairMethod === 'raw-onesided') {
+    return (
+      <div>
+        <dt>Fair chance</dt>
+        <dd>Fair chance unavailable.</dd>
+      </div>
+    );
+  }
+  return null;
+}
+
 /**
  * Gate readings for one structured row, reusing the list meters. A bar is
  * omitted when its value is missing; a missing gate drops the tick and the
@@ -244,6 +271,9 @@ function GateVisualizer({ row }: { row: StructuredRow }) {
         format={percentText}
       />,
     );
+  }
+  if (row.fairProb != null) {
+    meters.push(<Meter key="fair" label="Fair chance" value={row.fairProb} format={fairPercentText} />);
   }
   if (row.relevance != null) {
     meters.push(
