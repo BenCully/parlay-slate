@@ -6,6 +6,12 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-28T18:01:00-06:00
+
+Signed-out browsers can read `GET /api/v1/telemetry` when Cognito sign-in is on. The route is on the auth open list, so a crash on `/login` and the other signed-out pages can still be reported. Other `/api/` routes still require a session. With the telemetry env vars unset, the response stays `enabled: false`. Risk-50 output is unchanged.
+
+`npm run check`: typecheck, 490 unit tests (30.2s), 56 API tests (16.2s), lint (6 pre-existing warnings), size budget. The new API test starts the server outside the test runner, with a public host and Cognito, and checks the signed-out config both on and off. No paid call was made.
+
 ## 2026-12-24T14:32:58-06:00
 
 Usage events are opt-in. When Umami is configured, the app loads `script.js` (and `recorder.js` only if `UMAMI_REPLAY=1`) after setting `window.umamiConfig` with performance, excluded search, and do-not-track. Custom events cover a run starting, a run finishing, the Games/Props/Tickets tab, a bet detail, the weather checkbox, a weather panel, a saved run opened from home or history, Compare, and a copied book share link. Event data is only enums, booleans, and counts. Page views stay on Umami's history tracking. `web/index.html` is unchanged. Telemetry stays off unless configured, including under offline, fake-engine, end-to-end, and test modes. Risk-50 output is unchanged.

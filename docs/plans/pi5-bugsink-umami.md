@@ -579,6 +579,7 @@ echo "backup ok $STAMP"
   - [ ] Fire each custom event once and see it under Umami Events.
 - [ ] Pi down test: `docker compose stop cloudflared` on the Pi, reload the app, and confirm pages load at normal speed with only failed background requests in the console.
 - [ ] Production: set the runtime env vars on the AWS host (Ben does this; deploying is his call), then repeat the visit and error checks.
+- [ ] Signed out, `curl -s https://parlay.bencully.com/api/v1/telemetry` returns 200 with `enabled: true`, not 401. The route is on the auth open list so `/login` can still report a crash.
 
 ---
 

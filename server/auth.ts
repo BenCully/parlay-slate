@@ -65,6 +65,9 @@ const OPEN_PATHS = new Set([
   '/auth/api/reset',
   // The host restore script polls this with no session.
   '/api/v1/health',
+  // Browser config only: web DSN, Umami origin, website id, replay flag.
+  // Signed-out pages such as /login must be able to report a crash.
+  '/api/v1/telemetry',
 ]);
 
 const AUTH_PAGE_PATHS = new Set(['/login', '/register', '/confirm-email', '/forgot-password', '/reset-password']);
