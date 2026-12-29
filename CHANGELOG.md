@@ -6,6 +6,12 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-28T22:07:19-06:00
+
+Prop line shopping reads every market row for a key, not only the first. Another book's same point on a later row is a candidate, and a different point is not. Overs and Unders are capped apart, and a 12-quote slice still keeps the best American price at that side and point. `bestQuote` requires the same Over, Under, or Yes. Spread and moneyline quotes are compared on the team name, not the favorite or underdog label, so a real spread price stays visible. A yes row taken from a one-sided Over shops that point. Over 0.5 and an unpointed Yes are the yes line, and a null point is not compared with a different number. The alternatives table marks best only when that quote beats the row's American price at the same side and point. An equal or worse price is not marked. Risk-50 gates and tickets are unchanged. Verdicts and evidence hashes are unchanged. The saved yes point stays null.
+
+`npm run check`: typecheck, 515 unit tests (28.0s), 56 API tests (15.7s), lint (6 pre-existing warnings), size budget. Vitest on `DecisionDetail.test.tsx` and `BestPrice.test.tsx`: 2 files, 20 tests. No paid call was made.
+
 ## 2026-12-28T19:58:36-06:00
 
 A row shows "Best: DraftKings -135" when another book has a better American price at the same point. A higher American number is the better price. The badge is computed when the slate is shown and is not saved. Prop rows now keep the other books' quotes for that player, market, side, and point, and the detail lists them in the same "Other books quoting this pick" table as games. Book order still chooses the gate price, the implied chance, and the tickets. A different point is not compared. Risk-50 output is unchanged. Actions, gates, evidence, and ticket ranking are unchanged. `DECISION_PROMPT_VERSION` was not bumped.

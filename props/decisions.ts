@@ -13,7 +13,7 @@ import { formatConfidence } from '../slate/board/index.js';
 import { formatGate } from '../slate/gate-copy.js';
 import { actionFromVerdict, decisionRecord } from '../slate/records.js';
 import { kickoffCell } from '../slate/window.js';
-import { injuryWarningOf, nick, points, priceText } from './lines.js';
+import { capQuoteList, injuryWarningOf, nick, points, priceText } from './lines.js';
 import type { Built, MarketInfo, PropCheck, PropProfile, SideName, SingleRow, YardRow } from './types.js';
 
 // The gates live in shared/risk.ts. Do not copy a number here.
@@ -296,7 +296,7 @@ function opponentOf(row: Built) {
 
 function propQuotesFor(row: Built, side: string): SavedQuoteAlt[] {
   if (row.kind === 'missing') return [];
-  return (row.quotes ?? []).filter((quote) => quote.side === side).slice(0, 12);
+  return capQuoteList((row.quotes ?? []).filter((quote) => quote.side === side));
 }
 
 function markFields(marks: Map<string, SavedTeamMark>, team: string, opponent: string) {

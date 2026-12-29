@@ -32,6 +32,38 @@ test('the best price is another book at the same line, and a higher American num
   );
 });
 
+test('an opposite side at the same point does not win, and a spread quote keeps the team', () => {
+  assert.deepEqual(
+    bestQuote({
+      book: 'FanDuel',
+      americanPrice: -150,
+      point: 24.5,
+      market: 'prop',
+      side: 'Over',
+      quotedAlternatives: [
+        { market: 'prop', side: 'Under', book: 'DraftKings', americanPrice: 110, point: 24.5 },
+        { market: 'prop', side: 'Over', book: 'BetMGM', americanPrice: -140, point: 24.5 },
+      ],
+    }),
+    { book: 'BetMGM', americanPrice: -140, point: 24.5 },
+  );
+  assert.deepEqual(
+    bestQuote({
+      book: 'FanDuel',
+      americanPrice: -110,
+      point: -6.5,
+      market: 'spread',
+      side: 'favorite',
+      team: 'TakeClub',
+      quotedAlternatives: [
+        { market: 'spread', side: 'OtherClub', book: 'BetMGM', americanPrice: 150, point: -6.5 },
+        { market: 'spread', side: 'TakeClub', book: 'DraftKings', americanPrice: -100, point: -6.5 },
+      ],
+    }),
+    { book: 'DraftKings', americanPrice: -100, point: -6.5 },
+  );
+});
+
 test('a two-way -110 market devigs to 50 percent', () => {
   const fair = fairFromSides(-110, [-110, -110]);
   assert.equal(fair.probMethod, 'devig-2way');

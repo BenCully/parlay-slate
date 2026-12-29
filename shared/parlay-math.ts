@@ -65,6 +65,56 @@ function samePoint(left: number | null, right: number | null) {
   return left === right;
 }
 
+function lineSide(side: string | null | undefined) {
+  return side === 'Over' || side === 'Under' || side === 'Yes';
+}
+
+/** Null and 0.5 are the yes line. A null point is not some other number. */
+function yesLinePoint(point: number | null) {
+  return point == null || point === 0.5;
+}
+
+type QuotedRow = {
+  market: string;
+  side?: string | null;
+  team?: string | null;
+  point: number | null;
+};
+
+type QuotedAlt = {
+  market: string;
+  side?: string | null;
+  point: number | null;
+};
+
+/**
+ * Over, Under, and Yes have to be the same word. Spread and moneyline quotes
+ * store the team name, while the decision side is favorite, underdog, or empty.
+ */
+function sameQuoteSide(row: QuotedRow, alt: QuotedAlt) {
+  const rowSide = row.side ?? null;
+  const altSide = alt.side ?? null;
+  if (lineSide(rowSide) && lineSide(altSide)) return rowSide === altSide;
+  if (row.market === 'spread' || row.market === 'moneyline') {
+    const team = row.team?.trim() ?? '';
+    if (team && altSide && !lineSide(altSide)) return altSide === team;
+    if (lineSide(altSide)) return false;
+    return true;
+  }
+  if (rowSide && altSide && !lineSide(rowSide) && !lineSide(altSide)) return rowSide === altSide;
+  return true;
+}
+
+function sameQuotePoint(row: QuotedRow, alt: QuotedAlt) {
+  if (row.side === 'Yes' && alt.side === 'Yes' && yesLinePoint(row.point) && yesLinePoint(alt.point)) return true;
+  return samePoint(row.point, alt.point);
+}
+
+/** Same market, side, and point. A yes line treats 0.5 as that selection. */
+export function sameQuotedSelection(row: QuotedRow, alt: QuotedAlt) {
+  return alt.market === row.market && sameQuoteSide(row, alt) && sameQuotePoint(row, alt);
+}
+
 /**
  * Another book's price for this same selection, only when it is a better
  * American price at the same point. A higher American number is the better
@@ -75,19 +125,21 @@ export function bestQuote(row: {
   americanPrice: number | null;
   point: number | null;
   market: string;
+  side?: string | null;
+  team?: string | null;
   quotedAlternatives?: readonly {
     market: string;
     book: string;
     americanPrice: number;
     point: number | null;
+    side?: string | null;
   }[];
 }): { book: string; americanPrice: number; point: number | null } | null {
   const price = row.americanPrice;
   if (price == null || !Number.isFinite(price) || !row.book) return null;
   let best: { book: string; americanPrice: number; point: number | null } | null = null;
   for (const alt of row.quotedAlternatives ?? []) {
-    if (alt.market !== row.market || alt.book === row.book) continue;
-    if (!samePoint(alt.point, row.point)) continue;
+    if (alt.book === row.book || !sameQuotedSelection(row, alt)) continue;
     if (!Number.isFinite(alt.americanPrice) || alt.americanPrice <= price) continue;
     if (!best || alt.americanPrice > best.americanPrice) {
       best = { book: alt.book, americanPrice: alt.americanPrice, point: alt.point };
