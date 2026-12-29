@@ -166,7 +166,7 @@ export const ENV_REGISTRY = [
   {
     name: 'PARLAY_MARKET_OPEN',
     group: 'settings',
-    description: 'Set to 0 to skip free ESPN reads of the DraftKings opening line. Unset reads them. Display only.',
+    description: 'Set to 0 to skip the ESPN summary (opening line and officials). Unset reads it. Display only.',
   },
   { name: 'HOST', group: 'runtime', description: 'Server bind host (default 127.0.0.1).' },
   { name: 'PORT', group: 'runtime', description: 'Server port (default 8787).' },

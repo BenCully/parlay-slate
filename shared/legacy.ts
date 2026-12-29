@@ -1,5 +1,6 @@
 import type { BoardDto, LegacyRowDto, RowDto, SlateDto, StructuredRowDto, TicketDto } from './contracts.js';
 import { acceptedMarketOpen } from './market-open.js';
+import { acceptedOfficials } from './officials.js';
 import type {
   SavedBoard,
   SavedDecision,
@@ -386,6 +387,7 @@ function structuredRow(decision: SavedDecision, timeZone: string): StructuredRow
   // The loader does not validate an alternative's market or side, so filter
   // here: a malformed alternative is dropped instead of failing the seal.
   const marketOpen = acceptedMarketOpen(decision.marketOpen);
+  const officials = acceptedOfficials(decision.officials);
   const quotedAlternatives =
     decision.quotedAlternatives != null
       ? decision.quotedAlternatives
@@ -469,6 +471,7 @@ function structuredRow(decision: SavedDecision, timeZone: string): StructuredRow
       ? { derivedFrom: decision.derivedFrom }
       : {}),
     ...(marketOpen ? { marketOpen } : {}),
+    ...(officials ? { officials } : {}),
   };
 }
 

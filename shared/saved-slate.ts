@@ -21,6 +21,12 @@ export type SavedMarketOpen = {
   observedAt: string;
 };
 
+/** One posted official. Position is the ESPN label, or null when none was posted. */
+export type SavedOfficial = {
+  name: string;
+  position: string | null;
+};
+
 /** One alternative quote for the same selection, from a book that did not win the row. */
 export type SavedQuoteAlt = {
   market: 'moneyline' | 'spread' | 'total';
@@ -175,6 +181,11 @@ export type SavedDecision = {
    * summary has no pickcenter, or when the lookup fails.
    */
   marketOpen?: SavedMarketOpen | null;
+  /**
+   * Posted officials from that same summary. Absent when the read is off,
+   * when the crew is empty, or on an older save. Display only.
+   */
+  officials?: SavedOfficial[] | null;
 };
 
 export type SavedTicketLeg = {

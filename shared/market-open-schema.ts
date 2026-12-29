@@ -15,3 +15,14 @@ export const MarketOpenSchema = Type.Object(
   },
   { additionalProperties: false },
 );
+
+const OfficialSchema = Type.Object(
+  {
+    name: Type.String({ minLength: 1, maxLength: 120 }),
+    position: nul(Type.String({ maxLength: 80 })),
+  },
+  { additionalProperties: false },
+);
+
+/** Posted officials from the same ESPN summary. Display only. An empty crew is omitted. */
+export const OfficialsSchema = Type.Array(OfficialSchema, { maxItems: 12 });
