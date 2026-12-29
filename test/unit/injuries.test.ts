@@ -233,10 +233,10 @@ test('the previous save for the same Eastern day and league supplies the list', 
       },
     ]);
     const index = await loadPriorInjuries(history, join(root, 'last-run.json'), '2026-12-28', 'run_current');
-    assert.equal(index.get('NFL')?.get('game-1')?.[0]?.status, 'Out');
-    assert.equal(index.get('NBA')?.get('nba-1')?.[0]?.name, 'Other');
+    assert.equal(index.get('Football/NFL')?.get('game-1')?.[0]?.status, 'Out');
+    assert.equal(index.get('Football/NBA')?.get('nba-1')?.[0]?.name, 'Other');
     const skipped = await loadPriorInjuries(history, join(root, 'last-run.json'), '2026-12-28', 'run_newer');
-    assert.equal(skipped.get('NFL')?.get('game-1')?.[0]?.status, 'Questionable');
+    assert.equal(skipped.get('Football/NFL')?.get('game-1')?.[0]?.status, 'Questionable');
 
     const bare = await mkdtemp(`${tmpdir()}/parlay-injuries-bare-`);
     const bareHistory = join(bare, 'history');
@@ -260,11 +260,134 @@ test('the previous save for the same Eastern day and league supplies the list', 
       }),
     );
     const plain = await loadPriorInjuries(bareHistory, join(bare, 'last-run.json'), '2026-12-28', '');
-    assert.equal(plain.has('NFL'), false);
+    assert.equal(plain.has('Football/NFL'), false);
     await rm(bare, { recursive: true, force: true });
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test('hockey and basketball NCAA Men keep separate prior lists', async () => {
+  const root = await mkdtemp(`${tmpdir()}/parlay-injuries-ncaa-`);
+  const history = join(root, 'history');
+  const writeSave = async (runId: string, savedAt: string, sports: unknown) => {
+    const dir = join(history, runId);
+    await mkdir(dir, { recursive: true });
+    await writeFile(
+      join(dir, 'manifest.json'),
+      JSON.stringify({ options: { mode: 'day', day: '2026-12-28' }, startedAt: savedAt }),
+    );
+    await writeFile(join(dir, 'slate.json'), JSON.stringify({ runId, savedAt, sports }));
+  };
+  const hockey = (status: string) => ({
+    label: 'Hockey',
+    leagues: [
+      {
+        label: 'NCAA Men',
+        games: {
+          title: 'NCAA Men',
+          groups: [],
+          decisions: [
+            {
+              eventId: 'hockey-1',
+              injuries: [{ name: 'Skater', status, comment: null, change: null, team: 'Maine' }],
+            },
+          ],
+        },
+      },
+    ],
+  });
+  const basketball = {
+    label: 'Basketball',
+    leagues: [
+      {
+        label: 'NCAA Men',
+        games: {
+          title: 'NCAA Men',
+          groups: [],
+          decisions: [
+            {
+              eventId: 'cbb-1',
+              injuries: [{ name: 'Guard', status: 'Questionable', comment: 'ankle', change: null, team: 'Duke' }],
+            },
+          ],
+        },
+      },
+    ],
+  };
+  try {
+    await writeSave('run_both', '2026-12-28T16:00:00.000Z', [hockey('Out'), basketball]);
+    const index = await loadPriorInjuries(history, join(root, 'last-run.json'), '2026-12-28', 'run_current');
+    assert.equal(index.has('NCAA Men'), false);
+    assert.equal(index.get('Hockey/NCAA Men')?.get('hockey-1')?.[0]?.status, 'Out');
+    assert.equal(index.get('Basketball/NCAA Men')?.get('cbb-1')?.[0]?.name, 'Guard');
+    const flagged = gameInjuryList(
+      [
+        { name: 'Guard', status: 'Out', comment: null },
+        { name: 'Freshman', status: 'Out', comment: null },
+      ],
+      [],
+      index.get('Basketball/NCAA Men')?.get('cbb-1'),
+      { pick: 'Duke', opponent: 'North Carolina' },
+    );
+    assert.equal(flagged?.find((row) => row.name === 'Guard')?.change, 'changed');
+    assert.equal(flagged?.find((row) => row.name === 'Freshman')?.change, 'new');
+
+    await writeSave('run_hockey_later', '2026-12-28T20:00:00.000Z', [hockey('Doubtful')]);
+    const later = await loadPriorInjuries(history, join(root, 'last-run.json'), '2026-12-28', 'run_current');
+    assert.equal(later.get('Hockey/NCAA Men')?.get('hockey-1')?.[0]?.status, 'Doubtful');
+    assert.equal(later.get('Basketball/NCAA Men')?.get('cbb-1')?.[0]?.status, 'Questionable');
+    assert.equal(later.get('Basketball/NCAA Men')?.has('hockey-1'), false);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('the same name on both teams stays two players, and a generational suffix stays distinct', () => {
+  const rows = gameInjuryList(
+    [{ name: 'Josh Allen', status: 'Out', comment: null }],
+    [{ name: 'Josh Allen', status: 'Out', comment: null }],
+    [{ name: 'Josh Allen', status: 'Out', comment: null, team: 'Bills' }],
+    { pick: 'Jaguars', opponent: 'Bills' },
+  );
+  assert.equal(rows?.length, 2);
+  assert.equal(rows?.find((row) => row.team === 'Jaguars')?.change, 'new');
+  assert.equal(rows?.find((row) => row.team === 'Jaguars')?.status, 'Out');
+  assert.equal(rows?.find((row) => row.team === 'Bills')?.change, null);
+
+  const kept = gameInjuryList(
+    [{ name: 'Josh Allen', status: 'Questionable', comment: 'ankle' }],
+    [{ name: 'Josh Allen', status: 'Out', comment: null }],
+    undefined,
+    { pick: 'Jaguars', opponent: 'Bills' },
+  );
+  assert.equal(kept?.length, 2);
+  assert.equal(kept?.find((row) => row.team === 'Jaguars')?.status, 'Questionable');
+  assert.equal(kept?.find((row) => row.team === 'Bills')?.status, 'Out');
+
+  const suffix = gameInjuryList(
+    [
+      { name: 'Brian Thomas', status: 'Out', comment: null },
+      { name: 'Brian Thomas Jr.', status: 'Questionable', comment: 'hamstring' },
+    ],
+    [],
+    [{ name: 'Brian Thomas Jr.', status: 'Questionable', comment: 'hamstring', team: 'Jaguars' }],
+    { pick: 'Jaguars', opponent: 'Texans' },
+  );
+  assert.equal(suffix?.length, 2);
+  assert.equal(suffix?.find((row) => row.name === 'Brian Thomas')?.change, 'new');
+  assert.equal(suffix?.find((row) => row.name === 'Brian Thomas')?.status, 'Out');
+  assert.equal(suffix?.find((row) => row.name === 'Brian Thomas Jr.')?.change, null);
+  assert.equal(suffix?.find((row) => row.name === 'Brian Thomas Jr.')?.status, 'Questionable');
+
+  const punctuated = gameInjuryList(
+    [{ name: 'Brian Thomas Jr', status: 'Out', comment: null }],
+    [],
+    [{ name: 'Brian Thomas Jr.', status: 'Questionable', comment: null, team: 'Jaguars' }],
+    { pick: 'Jaguars', opponent: 'Texans' },
+  );
+  assert.equal(punctuated?.length, 1);
+  assert.equal(punctuated?.[0]?.change, 'changed');
 });
 
 test('the injury list is saved either way, and the sentence is appended only when injuries=on', async () => {
@@ -344,8 +467,8 @@ test('the injury list is saved either way, and the sentence is appended only whe
     [
       'inj-game',
       [
-        { name: 'Player A', status: 'Out', comment: null, change: null },
-        { name: 'Player B', status: 'Doubtful', comment: 'hamstring', change: null },
+        { name: 'Player A', status: 'Out', comment: null, change: null, team: 'Home Side' },
+        { name: 'Player B', status: 'Doubtful', comment: 'hamstring', change: null, team: 'Home Side' },
       ],
     ],
   ]);
@@ -401,6 +524,8 @@ test('the injury list is saved either way, and the sentence is appended only whe
     const omittedRow = omitted.decisions?.find((row) => row.market === 'moneyline');
     assert.equal(omittedText, 'Base evidence.');
     assert.equal(omittedRow?.injuries?.find((row) => row.name === 'Player C')?.change, 'new');
+    assert.equal(omittedRow?.injuries?.find((row) => row.name === 'Player A')?.team, 'Home Side');
+    assert.equal(omittedRow?.injuries?.find((row) => row.name === 'Player C')?.team, 'Away Side');
     const off = await run(false, prior);
     const offText = latest?.text ?? '';
     const offRow = off.decisions?.find((row) => row.market === 'moneyline');

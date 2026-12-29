@@ -7,7 +7,12 @@ import { easternDay } from './window.js';
 
 const MAX_BYTES = 20 * 1024 * 1024;
 
-type LeagueLists = { label: string; events: Map<string, SavedInjury[]> | null };
+type LeagueLists = { key: string; events: Map<string, SavedInjury[]> | null };
+
+/** Sport label plus league label, the pair scope ids use. NCAA Men is both a hockey and a basketball league. */
+export function priorLeagueKey(sport: string, league: string) {
+  return `${sport}/${league}`;
+}
 
 type PriorSave = {
   runId: string;
@@ -80,13 +85,13 @@ function leaguesFrom(slate: Record<string, unknown>): LeagueLists[] {
         if (!isRecord(league) || typeof league.label !== 'string') continue;
         if (typeof league.fromSavedAt === 'string') continue;
         const games = isRecord(league.games) ? league.games : null;
-        slices.push({ label: league.label, events: eventsFrom(games) });
+        slices.push({ key: priorLeagueKey(sport.label, league.label), events: eventsFrom(games) });
       }
       continue;
     }
     if (typeof sport.fromSavedAt === 'string') continue;
     const games = isRecord(sport.games) ? sport.games : null;
-    slices.push({ label: sport.label, events: eventsFrom(games) });
+    slices.push({ key: priorLeagueKey(sport.label, sport.label), events: eventsFrom(games) });
   }
   return slices;
 }
@@ -124,9 +129,10 @@ async function readHistory(history: string): Promise<PriorSave[]> {
 }
 
 /**
- * Latest injury lists for `day`, keyed by league label then event id.
+ * Latest injury lists for `day`, keyed by sport and league label, then event id.
  * The current run is ignored. A league whose latest save has no list is
  * left out, so the caller omits change flags instead of inventing them.
+ * Another sport's save, even with an equal or newer `savedAt`, does not replace this league.
  */
 export async function loadPriorInjuries(
   history: string,
@@ -149,9 +155,9 @@ export async function loadPriorInjuries(
     if (save.day !== day) continue;
     if (excludeRunId && save.runId === excludeRunId) continue;
     for (const league of save.leagues) {
-      const current = best.get(league.label);
+      const current = best.get(league.key);
       if (current && current.savedAt >= save.savedAt) continue;
-      best.set(league.label, { savedAt: save.savedAt, events: league.events });
+      best.set(league.key, { savedAt: save.savedAt, events: league.events });
     }
   }
   const out = new Map<string, Map<string, SavedInjury[]>>();

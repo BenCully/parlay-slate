@@ -13,7 +13,7 @@ import { loadSavedSlate } from '../shared/legacy.js';
 import { type GatePolicy, resolveRiskPolicy, riskBlockOf } from '../shared/risk.js';
 import type { SavedBoard, SavedLeague, SavedSlate, SavedSport, SavedWeatherGame } from '../shared/saved-slate.js';
 import { type BuiltBoard, buildBoard } from '../slate/board/index.js';
-import { loadPriorInjuries } from '../slate/prior-injuries.js';
+import { loadPriorInjuries, priorLeagueKey } from '../slate/prior-injuries.js';
 import { flushTimingLog, resetTiming, setTimingContext, timed, timingSportTotals } from '../slate/timing.js';
 import { todayEastern } from '../slate/window.js';
 import { isKnownScopeLeague, type LeagueDef, SPORTS, type Sport } from '../sports/index.js';
@@ -93,7 +93,7 @@ async function runLeague(
   policy: GatePolicy,
   weather: boolean,
   injuries: boolean,
-  priorInjuries: ReadonlyMap<string, SavedInjury[]> | null,
+  priorByLeague: ReadonlyMap<string, Map<string, SavedInjury[]>>,
 ): Promise<{ league: SavedLeague; built: boolean; weatherGames?: SavedWeatherGame[] }> {
   throwIfStopped();
   info(league.label, { stage: 'league', sport, league: league.label });
@@ -104,7 +104,7 @@ async function runLeague(
       policy,
       weather,
       injuries: injuries === true,
-      priorInjuries,
+      priorInjuries: priorByLeague.get(priorLeagueKey(sport, league.label)) ?? null,
     });
     info(`${league.label} saved.`, { stage: 'league-saved', sport, league: league.label });
     return {
@@ -334,7 +334,7 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
             policy,
             weather: options.weather === true,
             injuries: options.injuries === true,
-            priorInjuries: priorByLeague.get(sport.label) ?? null,
+            priorInjuries: priorByLeague.get(priorLeagueKey(sport.label, sport.label)) ?? null,
           });
           if (board.weatherGames) weatherGames.push(...board.weatherGames);
           built = true;
@@ -374,7 +374,7 @@ export async function executeSlate(options: ValidatedRunOptions, context: RunCon
           policy,
           options.weather === true,
           options.injuries === true,
-          priorByLeague.get(league.label) ?? null,
+          priorByLeague,
         );
         if (result.weatherGames) weatherGames.push(...result.weatherGames);
         built = built || result.built;

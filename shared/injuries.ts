@@ -1,7 +1,6 @@
 // Injury list saved on a decision. The evidence sentence is separate and
 // stays off unless the run asked for injuries=on.
 import { Type } from '@sinclair/typebox';
-import { nameKey } from './names.js';
 
 const NOTABLE = ['Out', 'Doubtful', 'Questionable'] as const;
 const LIST_CAP = 40;
@@ -10,6 +9,8 @@ export type ListedInjury = {
   name: string;
   status: string;
   comment: string | null;
+  /** Side this player was listed on. Absent on a list saved before teams were stored. */
+  team?: string;
 };
 
 export type SavedInjury = ListedInjury & {
@@ -22,6 +23,7 @@ const changeSchema = Type.Union([Type.Literal('new'), Type.Literal('changed'), T
 const InjuryEntrySchema = Type.Object(
   {
     name: Type.String({ minLength: 1, maxLength: 80 }),
+    team: Type.Optional(Type.String({ minLength: 1, maxLength: 120 })),
     status: Type.String({ minLength: 1, maxLength: 40 }),
     comment: commentSchema,
     change: changeSchema,
@@ -58,6 +60,32 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
+// Case and punctuation only. Unlike nameKey, this keeps Jr, Sr, and II/III/IV/V,
+// so "Brian Thomas" and "Brian Thomas Jr." stay two players.
+function foldedName(name: string) {
+  return name
+    .replace(/[øØ]/g, 'o')
+    .replace(/[æÆ]/g, 'ae')
+    .replace(/[åÅ]/g, 'a')
+    .replace(/ß/g, 'ss')
+    .replace(/[łŁ]/g, 'l')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+}
+
+function rowKey(row: { name: string; team?: string }) {
+  const player = foldedName(row.name);
+  if (!player) return '';
+  return `${foldedName(row.team ?? '')}\0${player}`;
+}
+
+function cleanTeam(value: unknown) {
+  if (typeof value !== 'string') return '';
+  return clip(value, 120);
+}
+
 /** A saved list, or null when the value is not a list that was read. */
 export function parseInjuryList(value: unknown): SavedInjury[] | null {
   if (!Array.isArray(value)) return null;
@@ -68,7 +96,8 @@ export function parseInjuryList(value: unknown): SavedInjury[] | null {
     const status = clip(item.status, 40);
     if (!name || !status) continue;
     const change = item.change === 'new' || item.change === 'changed' ? item.change : null;
-    rows.push({ name, status, comment: cleanComment(item.comment), change });
+    const team = cleanTeam(item.team);
+    rows.push({ name, status, comment: cleanComment(item.comment), change, ...(team ? { team } : {}) });
     if (rows.length === LIST_CAP) break;
   }
   if (!rows.length && value.length > 0) return null;
@@ -84,37 +113,56 @@ export function injuriesForDto(value: unknown): { injuries: SavedInjury[] } | Re
 /**
  * Both sides must have been read. `previous` undefined means there is no
  * earlier list, so every change flag stays null. An empty previous list
- * marks everyone new.
+ * marks everyone new. Identity is the team plus the player, so the same
+ * folded name on both teams stays two rows. A list saved with no team does
+ * not match a row that has one.
  */
 export function gameInjuryList(
   pick: readonly ListedInjury[] | null | undefined,
   opponent: readonly ListedInjury[] | null | undefined,
   previous: readonly ListedInjury[] | undefined,
+  sides?: { pick: string; opponent: string },
 ): SavedInjury[] | undefined {
   if (pick == null || opponent == null) return undefined;
-  const byName = new Map<string, ListedInjury>();
-  for (const row of [...pick, ...opponent]) {
-    const name = row.name.trim();
-    if (!name || notableRank(row.status) >= NOTABLE.length) continue;
-    const key = nameKey(name);
-    if (!key) continue;
-    const next: ListedInjury = {
-      name: clip(name, 80),
-      status: canonicalStatus(row.status),
-      comment: cleanComment(row.comment),
-    };
-    const existing = byName.get(key);
-    if (!existing || notableRank(next.status) < notableRank(existing.status)) byName.set(key, next);
-  }
-  const current = [...byName.values()].sort((left, right) => {
+  const byPlayer = new Map<string, ListedInjury>();
+  const take = (rows: readonly ListedInjury[], side: string | undefined) => {
+    const fallback = cleanTeam(side);
+    for (const row of rows) {
+      const name = row.name.trim();
+      if (!name || notableRank(row.status) >= NOTABLE.length) continue;
+      const team = cleanTeam(row.team) || fallback;
+      const next: ListedInjury = {
+        name: clip(name, 80),
+        status: canonicalStatus(row.status),
+        comment: cleanComment(row.comment),
+        ...(team ? { team } : {}),
+      };
+      const key = rowKey(next);
+      if (!key) continue;
+      const existing = byPlayer.get(key);
+      if (!existing || notableRank(next.status) < notableRank(existing.status)) byPlayer.set(key, next);
+    }
+  };
+  take(pick, sides?.pick);
+  take(opponent, sides?.opponent);
+  const current = [...byPlayer.values()].sort((left, right) => {
     const rank = notableRank(left.status) - notableRank(right.status);
     if (rank) return rank;
-    return left.name.localeCompare(right.name);
+    const name = left.name.localeCompare(right.name);
+    if (name) return name;
+    return (left.team ?? '').localeCompare(right.team ?? '');
   });
-  const prior = previous ? new Map(previous.map((row) => [nameKey(row.name), row])) : null;
+  let prior: Map<string, ListedInjury> | null = null;
+  if (previous) {
+    prior = new Map();
+    for (const row of previous) {
+      const key = rowKey(row);
+      if (key) prior.set(key, row);
+    }
+  }
   return current.slice(0, LIST_CAP).map((row) => {
     if (!prior) return { ...row, change: null };
-    const before = prior.get(nameKey(row.name));
+    const before = prior.get(rowKey(row));
     if (!before) return { ...row, change: 'new' as const };
     if (before.status.toLowerCase() !== row.status.toLowerCase()) return { ...row, change: 'changed' as const };
     return { ...row, change: null };

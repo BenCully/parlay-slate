@@ -164,7 +164,8 @@ export type SavedDecision = {
   /**
    * Out, Doubtful, and Questionable players when the report was read.
    * Absent when it was not. An empty list means nobody notable was listed.
-   * `change` is null when there is no earlier save to compare.
+   * `change` is null when there is no earlier list to compare.
+   * `team` is the side the player was listed on. A row saved without it does not match.
    */
   injuries?: SavedInjury[] | null;
 };

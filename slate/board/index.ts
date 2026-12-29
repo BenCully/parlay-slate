@@ -281,6 +281,7 @@ async function buildBoardInner(
       row.brief.pick.listedInjuries,
       row.brief.opponent.listedInjuries,
       priorInjuries?.get(row.leg.eventId),
+      { pick: row.brief.pick.name, opponent: row.brief.opponent.name },
     );
     if (list === undefined) continue;
     injuryLists.set(row.leg.id, list);

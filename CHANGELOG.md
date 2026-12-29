@@ -6,6 +6,16 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-28T22:01:15-06:00
+
+Prior injury lists are keyed by sport label and league label, the same pair the scope ids use. Hockey NCAA Men and Basketball NCAA Men no longer share one slot, so one full save keeps both event maps. An equal or newer save of the other sport does not replace this league's events.
+
+Each saved injury row stores the team. A player is that team plus the name with case and punctuation folded, and Jr, Sr, and roman suffixes kept. The same name on both teams stays two rows, and the more severe status on one team does not replace the other. A list saved before teams were stored has no team, so those players read as new on the next comparison. A first save, or a previous save with no list, still leaves every change flag null. Healthy scratches stay dropped.
+
+Risk-50 gates and tickets are unchanged. `shared/risk.ts` was not edited. With injuries omitted, the evidence text and the evidence hash stay the same.
+
+`npm run check`: typecheck, 515 unit tests (27.3s), 56 API tests (16.3s), lint (6 pre-existing warnings), size budget. No paid call was made.
+
 ## 2026-12-28T21:01:12-06:00
 
 Game decisions keep the injury list from the ESPN report the brief already fetches. Each Out, Doubtful, or Questionable player is saved with a short comment when the payload has one. The list is saved whether or not the run asks for it. An empty list means the report was read and nobody notable was listed. The field is omitted when the report was not read, including a failed report, so a failure still says the status is unknown and is not treated as a clean bill of health.
