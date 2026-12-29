@@ -108,6 +108,26 @@ test('breakdown rejects a dimension that is not on the list', () => {
   assert.ok(db);
   migrate(db);
   assert.throws(() => breakdown(db, {}, 'result; drop table predicted_legs'));
+  db.run(
+    `INSERT INTO runs (
+      run_id, source_path, source_kind, content_hash, provenance, status, saved_at,
+      config_fingerprint, sports_json, imported_at, updated_at, weather_on
+    ) VALUES ('run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'history/x', 'history', 'h', 'structured', 'succeeded',
+      '2026-06-02T00:00:00Z', 'fp', '[]', '2026-06-02T00:00:00Z', '2026-06-02T00:00:00Z', 1)`,
+  );
+  db.run(
+    `INSERT INTO predicted_legs (
+      leg_id, run_id, decision_id, board_kind, sport, event_id, kickoff, matchup, team, opponent,
+      market, selection, action, confidence_tier, slip, rationale, eligibility, book, clv_pct, context_on, back_to_back
+    ) VALUES ('leg_bbbbbbbbbbbbbbbbbbbbbbbb', 'run_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'd', 'games', 'Football', 'e',
+      '2026-06-01T18:00:00Z', 'm', 'Home', 'Away', 'moneyline', 'Home', 'take', 'ge90', 'Take', '', '',
+      'FanDuel', 1.5, 1, 1)`,
+  );
+  assert.equal(breakdown(db, {}, 'book')[0]?.key, 'FanDuel');
+  assert.equal(breakdown(db, {}, 'clv_sign')[0]?.key, 'positive');
+  assert.equal(breakdown(db, {}, 'weather')[0]?.key, 'on');
+  assert.equal(breakdown(db, {}, 'context')[0]?.key, 'on');
+  assert.equal(breakdown(db, {}, 'back_to_back')[0]?.key, 'yes');
   closeReviewHandle(db);
   if (previous === undefined) delete process.env.PARLAY_REVIEW_DB;
   else process.env.PARLAY_REVIEW_DB = previous;

@@ -40,6 +40,11 @@ const DIMENSIONS = [
   { value: 'prompt_version', label: 'Prompt version' },
   { value: 'model_prompt', label: 'Model + prompt' },
   { value: 'action', label: 'Action' },
+  { value: 'book', label: 'Book' },
+  { value: 'clv_sign', label: 'CLV sign' },
+  { value: 'weather', label: 'Weather' },
+  { value: 'context', label: 'Context' },
+  { value: 'back_to_back', label: 'Back-to-back' },
 ] as const;
 
 function searchOf(params: URLSearchParams) {

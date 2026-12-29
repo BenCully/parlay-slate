@@ -32,6 +32,9 @@ type LegSource = {
   verify_min: number | null;
   clv_pct: number | null;
   beat_close: number | null;
+  weather_on: number | null;
+  context_on: number | null;
+  back_to_back: number | null;
   result: GradeName | null;
   settled_at: string | null;
 };
@@ -74,8 +77,8 @@ export function refreshLegFacts(db: ReviewDb, legIds: string[]) {
   const rows = db.all<LegSource>(
     `SELECT l.leg_id, l.run_id, l.sport, l.league, l.market, l.market_key, l.action, l.american_price,
             l.implied_prob, l.fair_prob, l.fair_method, l.model_prob, l.confidence, l.provider_model, l.prompt_version, l.kickoff,
-            r.model, r.risk_level, r.policy_version,
-            l.derived_from, l.clv_pct, l.beat_close,
+            r.model, r.risk_level, r.policy_version, r.weather_on,
+            l.derived_from, l.clv_pct, l.beat_close, l.context_on, l.back_to_back,
             COALESCE(l.favorite_min, CASE
               WHEN r.gates_json IS NOT NULL AND json_valid(r.gates_json)
                 THEN json_extract(r.gates_json, '$.favoriteMin') ELSE NULL END) AS favorite_min,
@@ -245,18 +248,23 @@ function insertLeg(db: ReviewDb, row: LegSource) {
     verify_min: row.verify_min,
     clv_pct: row.clv_pct,
     beat_close: row.beat_close,
+    weather_on: row.weather_on,
+    context_on: row.context_on,
+    back_to_back: row.back_to_back,
   };
   db.run(
     `INSERT INTO analytics_leg_facts (
       leg_id, run_id, sport_id, sport, league, market, market_key, action, result, y, profit_units,
       decimal_price, american_price, implied_prob, market_prob, market_prob_kind, model_prob, confidence,
       confidence_tier, odds_bucket, model, provider_model, prompt_version, kickoff, kickoff_day, settled_at,
-      risk_level, policy_version, derived_from, favorite_min, verify_min, clv_pct, beat_close
+      risk_level, policy_version, derived_from, favorite_min, verify_min, clv_pct, beat_close,
+      weather_on, context_on, back_to_back
     ) VALUES (
       :leg_id, :run_id, :sport_id, :sport, :league, :market, :market_key, :action, :result, :y, :profit_units,
       :decimal_price, :american_price, :implied_prob, :market_prob, :market_prob_kind, :model_prob, :confidence,
       :confidence_tier, :odds_bucket, :model, :provider_model, :prompt_version, :kickoff, :kickoff_day, :settled_at,
-      :risk_level, :policy_version, :derived_from, :favorite_min, :verify_min, :clv_pct, :beat_close
+      :risk_level, :policy_version, :derived_from, :favorite_min, :verify_min, :clv_pct, :beat_close,
+      :weather_on, :context_on, :back_to_back
     )`,
     params,
   );

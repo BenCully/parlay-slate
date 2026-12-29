@@ -24,6 +24,10 @@ Saved JSON is the source of truth; the DB is an index over it.
 - Migration 7 adds nullable `clv_pct` and `beat_close` on legs (and the
   analytics fact copy). Grade writes them from `grading/clv.ts`. Null
   means no closing record. Analytics averages only legs that have a CLV.
+- Migration 8 adds nullable `weather_on` on runs and facts, and nullable
+  `context_on` and `back_to_back` on legs and facts. Null means the save
+  did not record that flag. Analytics can also group by book and CLV sign.
+  These flags do not change a gate.
 - Import is idempotent over saved slates: re-import updates the same runs,
   legs, and facts instead of duplicating them.
 

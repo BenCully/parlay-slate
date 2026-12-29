@@ -376,6 +376,16 @@ function dimensionSql(dimension: string) {
       return "COALESCE(CAST(f.risk_level AS TEXT), 'pre-risk')";
     case 'derived_from':
       return "COALESCE(f.derived_from, '')";
+    case 'book':
+      return "(SELECT COALESCE(p.book, '') FROM predicted_legs p WHERE p.leg_id = f.leg_id)";
+    case 'clv_sign':
+      return "CASE WHEN f.clv_pct IS NULL THEN 'unavailable' WHEN f.clv_pct > 0 THEN 'positive' WHEN f.clv_pct < 0 THEN 'negative' ELSE 'flat' END";
+    case 'weather':
+      return "CASE WHEN f.weather_on = 1 THEN 'on' WHEN f.weather_on = 0 THEN 'off' ELSE 'not recorded' END";
+    case 'context':
+      return "CASE WHEN f.context_on = 1 THEN 'on' WHEN f.context_on = 0 THEN 'off' ELSE 'not recorded' END";
+    case 'back_to_back':
+      return "CASE WHEN f.back_to_back = 1 THEN 'yes' WHEN f.back_to_back = 0 THEN 'no' ELSE 'not recorded' END";
     default:
       return null;
   }

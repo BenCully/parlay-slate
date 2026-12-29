@@ -440,3 +440,140 @@ test('a derived spread flip is imported and graded as the flipped bet', async ()
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('import records weather, context, and back-to-back without failing when the keys are absent', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'parlay-review-context-'));
+  const history = join(root, 'runs', 'history');
+  await mkdir(history, { recursive: true });
+  const on = `run_${'a'.repeat(32)}`;
+  const off = `run_${'b'.repeat(32)}`;
+  const absent = `run_${'c'.repeat(32)}`;
+  const decision = (id: string, schedule?: unknown) => ({
+    id,
+    eventId: id,
+    market: 'moneyline',
+    matchup: 'Away @ Home',
+    team: 'Home',
+    opponent: 'Away',
+    player: null,
+    side: null,
+    point: null,
+    kickoff: '2026-12-13T18:00:00Z',
+    book: 'FanDuel',
+    americanPrice: -150,
+    implied: 0.6,
+    action: 'take',
+    actionLabel: 'Take',
+    slip: 'Take Home',
+    comment: '',
+    relevance: 0.9,
+    verdict: 'supported',
+    confidence: 0.9,
+    eligibility: '',
+    evidenceHash: null,
+    warning: null,
+    ...(schedule === undefined ? {} : { schedule }),
+  });
+  const write = async (run: string, extra: Record<string, unknown>, decisions: Record<string, unknown>[]) => {
+    await mkdir(join(history, run), { recursive: true });
+    await writeFile(
+      join(history, run, 'slate.json'),
+      JSON.stringify({
+        savedAt: '2026-12-13T18:00:00Z',
+        schemaVersion: 1,
+        runId: run,
+        status: 'succeeded',
+        model: 'jev',
+        title: 'NFL',
+        groups: [],
+        ...extra,
+        sports: [
+          {
+            label: 'Football',
+            leagues: [
+              {
+                label: 'NFL',
+                games: { title: 'NFL', groups: [], decisions },
+                props: { title: 'Props', groups: [] },
+              },
+            ],
+          },
+        ],
+      }),
+    );
+  };
+  await write(
+    on,
+    {
+      weather: {
+        enabled: true,
+        version: 'weather-v1',
+        counts: { used: 0, notApplicable: 0, unavailable: 0 },
+        games: [],
+      },
+      propContext: { enabled: false },
+      schedule: { enabled: true },
+      injuries: { enabled: false },
+    },
+    [decision('on-yes', { backToBack: true }), decision('on-missing', {}), decision('on-text', 'nope')],
+  );
+  await write(off, { weather: { enabled: false, counts: {}, games: [] }, propContext: { enabled: false } }, [
+    decision('off-no', { backToBack: false }),
+  ]);
+  await write(absent, {}, [decision('absent')]);
+  const previous = process.env.PARLAY_REVIEW_DB;
+  delete process.env.PARLAY_REVIEW_DB;
+  const paths = resolveDataPaths(root);
+  const db = openReview(paths);
+  assert.ok(db);
+  try {
+    const report = await importAll(paths, db);
+    assert.equal(report.imported, 3);
+    const flags = (run: string, decisionId: string) =>
+      db.get<{
+        weather_on: number | null;
+        context_on: number | null;
+        back_to_back: number | null;
+        fact_weather: number | null;
+        fact_context: number | null;
+        fact_back: number | null;
+      }>(
+        `SELECT r.weather_on, l.context_on, l.back_to_back,
+                f.weather_on AS fact_weather, f.context_on AS fact_context, f.back_to_back AS fact_back
+         FROM predicted_legs l
+         JOIN runs r ON r.run_id = l.run_id
+         JOIN analytics_leg_facts f ON f.leg_id = l.leg_id
+         WHERE l.run_id = ? AND l.decision_id = ?`,
+        [run, decisionId],
+      );
+    const yes = flags(on, 'on-yes');
+    assert.equal(yes?.weather_on, 1);
+    assert.equal(yes?.context_on, 1);
+    assert.equal(yes?.back_to_back, 1);
+    assert.equal(yes?.fact_weather, 1);
+    assert.equal(yes?.fact_context, 1);
+    assert.equal(yes?.fact_back, 1);
+    const missing = flags(on, 'on-missing');
+    assert.equal(missing?.context_on, 1);
+    assert.equal(missing?.back_to_back, null);
+    assert.equal(flags(on, 'on-text')?.back_to_back, null);
+    const disabled = flags(off, 'off-no');
+    assert.equal(disabled?.weather_on, 0);
+    assert.equal(disabled?.context_on, 0);
+    assert.equal(disabled?.back_to_back, 0);
+    assert.equal(disabled?.fact_weather, 0);
+    assert.equal(disabled?.fact_back, 0);
+    const none = flags(absent, 'absent');
+    assert.equal(none?.weather_on, null);
+    assert.equal(none?.context_on, null);
+    assert.equal(none?.back_to_back, null);
+    assert.equal(none?.fact_weather, null);
+    assert.equal(none?.fact_context, null);
+    assert.equal(none?.fact_back, null);
+  } finally {
+    closeReviewDb(paths.reviewDb);
+    if (previous === undefined) delete process.env.PARLAY_REVIEW_DB;
+    else process.env.PARLAY_REVIEW_DB = previous;
+    await rm(root, { recursive: true, force: true });
+  }
+});
