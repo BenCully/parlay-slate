@@ -6,6 +6,14 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-28T21:59:16-06:00
+
+Prop opponent splits no longer treat two clubs as the same when they only share a last word, such as City, United, Madrid, or Devils, or when dropping FC makes one name a prefix of the other, such as Los Angeles FC and Los Angeles Galaxy. A club matches when its alias key matches, when both sides have the same abbreviation, or when one side is a single word of four or more letters equal to the other side's last word. Nuggets still matches Denver Nuggets. Inter still matches Internazionale through the existing alias table. A game against the other club is not counted in the versus split, so the compact line and the Against sentence use that count.
+
+Risk-50 gates and tickets are unchanged. Evidence text with propContext omitted is unchanged.
+
+`npm run check`: typecheck, 515 unit tests (26.1s), 57 API tests (17.4s), lint (6 pre-existing warnings), size budget. No paid call was made.
+
 ## 2026-12-28T20:36:45-06:00
 
 Prop decisions now save a display field, `propContext`, from the ESPN gamelog props already fetch. Each log row keeps the opponent, home or road (`atVs`), and minutes. The field holds last 5, last 10, season, versus the opponent, home, and road hit rates, plus minutes for the last 5 and the season. A split is null when it has no games, and the sample size is always shown. Games at or after kickoff stay out. Over, under, and yes all count hits against the posted line. The bet detail shows a compact line of the splits that exist. An older prop row without the field renders as before.

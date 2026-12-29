@@ -81,6 +81,51 @@ test('hit rates cover over, under, and yes, and a short sample stays short', () 
   assert.equal(hitRates([], 'over', 24.5, 'Denver').l10, null);
 });
 
+test('a shared suffix or a dropped fc prefix is not the same opponent', () => {
+  const games = [
+    game(11, { opponentAbbr: 'HUL', opponentName: 'Hull City' }),
+    game(21, { opponentAbbr: 'MCI', opponentName: 'Manchester City' }),
+    game(12, { opponentAbbr: 'LEE', opponentName: 'Leeds United' }),
+    game(22, { opponentAbbr: 'MAN', opponentName: 'Manchester United' }),
+    game(13, { opponentAbbr: 'RMA', opponentName: 'Real Madrid' }),
+    game(23, { opponentAbbr: 'ATM', opponentName: 'Atlético Madrid' }),
+    game(14, { opponentAbbr: 'LAG', opponentName: 'Los Angeles Galaxy' }),
+    game(24, { opponentAbbr: 'LAFC', opponentName: 'Los Angeles FC' }),
+    game(15, { opponentAbbr: 'DUKE', opponentName: 'Duke Blue Devils' }),
+    game(25, { opponentAbbr: 'ASU', opponentName: 'Arizona State Sun Devils' }),
+    game(31, { opponentAbbr: 'DEN', opponentName: 'Denver Nuggets' }),
+    game(32, { opponentAbbr: 'INT', opponentName: 'Internazionale' }),
+    game(42, { opponentAbbr: 'IMI', opponentName: 'Inter Miami' }),
+  ];
+  const versus = (opponent: string) => hitRates(games, 'over', 0.5, opponent).vsOpponent;
+  const only = (average: number) => ({ hits: 1, games: 1, average });
+
+  assert.deepEqual(versus('Hull City'), only(11));
+  assert.deepEqual(versus('Manchester City'), only(21));
+  assert.deepEqual(versus('Leeds United'), only(12));
+  assert.deepEqual(versus('Manchester United'), only(22));
+  assert.deepEqual(versus('Real Madrid'), only(13));
+  assert.deepEqual(versus('Atlético Madrid'), only(23));
+  assert.deepEqual(versus('Los Angeles Galaxy'), only(14));
+  assert.deepEqual(versus('Los Angeles FC'), only(24));
+  assert.deepEqual(versus('Duke Blue Devils'), only(15));
+  assert.deepEqual(versus('Arizona State Sun Devils'), only(25));
+  assert.deepEqual(versus('Nuggets'), only(31));
+  assert.deepEqual(versus('Denver Nuggets'), only(31));
+  assert.deepEqual(versus('DEN'), only(31));
+  assert.deepEqual(versus('Inter'), only(32));
+  assert.deepEqual(versus('Internazionale'), only(32));
+  assert.deepEqual(versus('Inter Milan'), only(32));
+  assert.deepEqual(versus('Inter Miami'), only(42));
+
+  const city = hitRates(games, 'over', 0.5, 'Manchester City');
+  assert.match(
+    contextSentence(city, 'over', 0.5, 'Manchester City', 'points') ?? '',
+    /Against Manchester City: 1 of 1/,
+  );
+  assert.match(propContextLine(city, 'MCI') ?? '', /vs MCI 1\/1/);
+});
+
 test('the evidence sentence is factual and the compact line drops empty splits', () => {
   assert.equal(contextSentence(EXAMPLE, 'over', 24.5, 'Denver', 'points'), SENTENCE);
   assert.equal(SENTENCE.includes('Road'), false);

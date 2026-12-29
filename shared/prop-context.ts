@@ -1,5 +1,5 @@
 import { Type } from '@sinclair/typebox';
-import { canonName, nameKey } from './names.js';
+import { clubKey, matchKey, nameKey } from './names.js';
 
 /** Hits over the games in one split. Null on the parent when the split has no games. */
 type HitRate = {
@@ -107,19 +107,33 @@ export function opponentFields(raw: unknown): { abbr: string | null; name: strin
 }
 
 function sameOpponent(game: LogGame, opponent: string) {
-  const key = nameKey(opponent);
-  if (!key) return false;
-  if (game.opponentAbbr && nameKey(game.opponentAbbr) === key) return true;
-  const gameName = game.opponentName ?? '';
-  if (gameName && nameKey(gameName) === key) return true;
-  const canonOpp = canonName(opponent);
-  const canonGame = canonName(gameName);
-  if (!canonOpp || !canonGame) return false;
-  if (canonOpp === canonGame) return true;
-  if (canonGame.startsWith(`${canonOpp} `) || canonOpp.startsWith(`${canonGame} `)) return true;
-  const oppLast = canonOpp.split(' ').at(-1) ?? '';
-  const gameLast = canonGame.split(' ').at(-1) ?? '';
-  return oppLast.length >= 4 && oppLast === gameLast;
+  const query = opponent.trim();
+  if (!query) return false;
+  const gameName = game.opponentName?.trim() ?? '';
+  if (gameName && sameClub(query, gameName)) return true;
+  const abbr = game.opponentAbbr?.trim() ?? '';
+  return abbr.length > 0 && nameKey(abbr) === nameKey(query);
+}
+
+/**
+ * Alias key, or a one-word nickname of 4+ letters against the other club's
+ * last word. A shared suffix of two multi-word names is not a match, and
+ * dropping FC must not make one club a prefix of another.
+ */
+function sameClub(a: string, b: string) {
+  const left = clubKey(a);
+  const right = clubKey(b);
+  if (left && left === right) return true;
+  const leftWords = words(a);
+  const rightWords = words(b);
+  const leftLast = leftWords.at(-1) ?? '';
+  const rightLast = rightWords.at(-1) ?? '';
+  if (leftWords.length === 1 && leftLast.length >= 4 && leftLast === rightLast) return true;
+  return rightWords.length === 1 && rightLast.length >= 4 && rightLast === leftLast;
+}
+
+function words(name: string) {
+  return matchKey(name).split(' ').filter(Boolean);
 }
 
 function hit(value: number, side: 'over' | 'under' | 'yes', point: number | null) {
