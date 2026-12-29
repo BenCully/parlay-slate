@@ -265,6 +265,47 @@ describe('NewRunPage', () => {
     expect(api.startRun).toHaveBeenCalledWith(expect.objectContaining({ weather: true }), expect.any(String));
   });
 
+  it('starts checked from injuries=1 and sends nothing once the box is cleared', async () => {
+    const user = userEvent.setup();
+    api.bootstrap.mockResolvedValue(caps);
+    api.startRun.mockResolvedValue({
+      runId: 'run_new0001',
+      status: 'started',
+      eventsUrl: '/events',
+      slateUrl: '/slate',
+    });
+    renderPage('/runs/new?injuries=1');
+    await screen.findByRole('button', { name: 'Start analysis' });
+    const box = screen.getByRole('checkbox', { name: 'Factor injury changes into decisions' }) as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    const summary = within(screen.getByRole('complementary', { name: 'Run summary' }));
+    expect(summary.getByText('Injuries').nextElementSibling?.textContent).toBe('On');
+    await user.click(box);
+    expect(summary.getByText('Injuries').nextElementSibling?.textContent).toBe('Off');
+    await user.click(screen.getByRole('button', { name: 'Start analysis' }));
+    await vi.waitFor(() => expect(api.startRun).toHaveBeenCalled());
+    expect(api.startRun.mock.calls[0]?.[0].injuries).toBeUndefined();
+  });
+
+  it('sends injuries only when the box is checked', async () => {
+    const user = userEvent.setup();
+    api.bootstrap.mockResolvedValue(caps);
+    api.startRun.mockResolvedValue({
+      runId: 'run_new0001',
+      status: 'started',
+      eventsUrl: '/events',
+      slateUrl: '/slate',
+    });
+    renderPage('/runs/new');
+    await screen.findByRole('button', { name: 'Start analysis' });
+    const box = screen.getByRole('checkbox', { name: 'Factor injury changes into decisions' }) as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    await user.click(box);
+    await user.click(screen.getByRole('button', { name: 'Start analysis' }));
+    await vi.waitFor(() => expect(api.startRun).toHaveBeenCalled());
+    expect(api.startRun).toHaveBeenCalledWith(expect.objectContaining({ injuries: true }), expect.any(String));
+  });
+
   it('offers the same 25/50/75 risk presets as the TUI (N-6)', async () => {
     const user = userEvent.setup();
     api.bootstrap.mockResolvedValue(caps);

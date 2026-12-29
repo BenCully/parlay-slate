@@ -132,6 +132,7 @@ function normalizeRequest(body: RunRequest) {
       includeProps: body.includeProps,
       fresh: body.mode === 'odds-replay' ? false : body.fresh,
       ...(body.weather === true ? { weather: true } : {}),
+      ...(body.injuries === true ? { injuries: true } : {}),
       risk,
     },
   };

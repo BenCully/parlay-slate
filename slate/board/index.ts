@@ -4,6 +4,7 @@ import { DECISION_PROMPT_VERSION, decisionBreakerOpen, decisionModel, rerank } f
 import { buildCoverage, oddsReplayDay, oddsSource } from '../../odds/cache.js';
 import { loadPropBoard } from '../../props/board.js';
 import { scrubText } from '../../scripts/scrub.js';
+import { gameInjuryList, injuryChangeSentence, type SavedInjury } from '../../shared/injuries.js';
 import { assertPolicyWithinBounds, type GatePolicy, LEGACY_POLICY } from '../../shared/risk.js';
 import type { SavedBoard, SavedProps, SavedWeatherGame } from '../../shared/saved-slate.js';
 import {
@@ -79,6 +80,10 @@ export type BoardBuildOptions = {
   policy?: GatePolicy;
   /** Append a weather sentence to the evidence. Off leaves every string unchanged. */
   weather?: boolean;
+  /** Append one factual sentence about injury changes. Off leaves evidence text unchanged. */
+  injuries?: boolean;
+  /** Earlier lists for this league, keyed by event id. Null when no earlier save had a list. */
+  priorInjuries?: ReadonlyMap<string, SavedInjury[]> | null;
 };
 
 export async function buildBoard(
@@ -94,6 +99,8 @@ export async function buildBoard(
     options?.league ?? null,
     policy,
     options?.weather === true,
+    options?.injuries === true,
+    options?.priorInjuries ?? null,
   );
 }
 
@@ -121,8 +128,22 @@ function sentenceMap(games: SavedWeatherGame[] | undefined) {
   return sentences;
 }
 
-function withWeather(text: string, sentence: string | undefined) {
-  return sentence ? `${text} ${sentence}` : text;
+function withWeather(text: string, ...sentences: Array<string | undefined>) {
+  let line = text;
+  for (const sentence of sentences) {
+    if (sentence) line = `${line} ${sentence}`;
+  }
+  return line;
+}
+
+function mergeSentences(base: Map<string, string>, extra: Map<string, string>) {
+  if (!extra.size) return base;
+  const merged = new Map(base);
+  for (const [eventId, sentence] of extra) {
+    const prior = merged.get(eventId);
+    merged.set(eventId, prior ? `${prior} ${sentence}` : sentence);
+  }
+  return merged;
 }
 
 /** Keep one moneyline per event. The higher implied price stays. Home wins a tie. */
@@ -134,6 +155,8 @@ async function buildBoardInner(
   league: string | null,
   policy: GatePolicy,
   weather: boolean,
+  injuries: boolean,
+  priorInjuries: ReadonlyMap<string, SavedInjury[]> | null,
 ): Promise<BuiltBoard> {
   const sportLabel = league ?? source.oddsKey;
   const slate = await timed('window', sportLabel, () => source.window(day));
@@ -248,6 +271,26 @@ async function buildBoardInner(
   if (sentences.size) {
     for (const row of briefs) {
       const sentence = sentences.get(row.leg.eventId);
+      if (sentence) row.brief.text = `${row.brief.text} ${sentence}`;
+    }
+  }
+  const injuryLists = new Map<string, SavedInjury[]>();
+  const injurySentences = new Map<string, string>();
+  for (const row of briefs) {
+    const list = gameInjuryList(
+      row.brief.pick.listedInjuries,
+      row.brief.opponent.listedInjuries,
+      priorInjuries?.get(row.leg.eventId),
+    );
+    if (list === undefined) continue;
+    injuryLists.set(row.leg.id, list);
+    if (!injuries) continue;
+    const sentence = injuryChangeSentence(list);
+    if (sentence) injurySentences.set(row.leg.eventId, sentence);
+  }
+  if (injurySentences.size) {
+    for (const row of briefs) {
+      const sentence = injurySentences.get(row.leg.eventId);
       if (sentence) row.brief.text = `${row.brief.text} ${sentence}`;
     }
   }
@@ -380,12 +423,16 @@ async function buildBoardInner(
         id: `${leg.id}:spread`,
         batchKey,
         claim: spreadClaim(leg, source.unit),
-        evidence: withWeather(lineContext(leg, brief), sentences.get(leg.eventId)),
+        evidence: withWeather(lineContext(leg, brief), sentences.get(leg.eventId), injurySentences.get(leg.eventId)),
       });
     }
     if (leg.total) {
       const when = kickoffLabel(leg.commence);
-      const lineEvidence = withWeather(lineContext(leg, brief), sentences.get(leg.eventId));
+      const lineEvidence = withWeather(
+        lineContext(leg, brief),
+        sentences.get(leg.eventId),
+        injurySentences.get(leg.eventId),
+      );
       rows.push(
         {
           id: `${leg.id}:over`,
@@ -504,8 +551,8 @@ async function buildBoardInner(
     return [moneyline, spread, total];
   });
 
-  const gameRows = ordered.map(({ leg, brief, observedAt }) =>
-    gameDecisions(
+  const gameRows = ordered.map(({ leg, brief, observedAt }) => {
+    const made = gameDecisions(
       leg,
       brief,
       judgmentFor(leg.id),
@@ -524,8 +571,14 @@ async function buildBoardInner(
       paceMoneySentences.get(leg.id) ?? null,
       paceTotalSentences.get(leg.id) ?? null,
       policy,
-    ),
-  );
+    );
+    const list = injuryLists.get(leg.id);
+    if (list === undefined) return made;
+    return {
+      decisions: made.decisions.map((decision) => ({ ...decision, injuries: list })),
+      derived: made.derived.map((decision) => ({ ...decision, injuries: list })),
+    };
+  });
   const decisions = gameRows.flatMap((row) => row.decisions);
   const derivedDecisions = gameRows.flatMap((row) => row.derived);
   const meta = {
@@ -543,7 +596,12 @@ async function buildBoardInner(
       return leg ? [leg] : [];
     });
   const props = propBoard
-    ? await propTab(propBoard, policy, { league, sportLabel, sport: source.oddsKey }, sentences)
+    ? await propTab(
+        propBoard,
+        policy,
+        { league, sportLabel, sport: source.oddsKey },
+        mergeSentences(sentences, injurySentences),
+      )
     : skippedProps;
   if (keep.length < 2) {
     const names = keep.map((leg) => nick(leg.team));

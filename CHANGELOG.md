@@ -6,6 +6,18 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-28T21:01:12-06:00
+
+Game decisions keep the injury list from the ESPN report the brief already fetches. Each Out, Doubtful, or Questionable player is saved with a short comment when the payload has one. The list is saved whether or not the run asks for it. An empty list means the report was read and nobody notable was listed. The field is omitted when the report was not read, including a failed report, so a failure still says the status is unknown and is not treated as a clean bill of health.
+
+The list is compared with the previous saved slate for the same Eastern day and the same league in `runs/history` and `runs/last-run.json`. A player who was not listed then is new. A player whose status changed is changed. If there is no earlier save, or that save has no list, the change flags stay null.
+
+`injuries=on` (CLI, the launcher Injuries row, or the New run checkbox and `injuries=1` URL param) appends one factual sentence about those changes. The option is off unless the run asks, and it is not remembered. With it off or omitted, evidence text matches today, so risk-50 evidence is unchanged. `DECISION_PROMPT_VERSION` was not bumped. `shared/risk.ts` was not changed.
+
+The bet detail groups the list by status and flags new and changed players. An older save without the field renders as before.
+
+`npm run check`: typecheck, 513 unit tests (31.6s), 56 API tests (16.2s), lint (6 pre-existing warnings), size budget. `npm run test:web`: 48 files, 400 tests (7.2s). `npm run build:web` and gzip budgets passed (main 162647, analytics 9770, review 12026 of 13000, compare 4623). knip passed. `npm run test:e2e`: 24 non-visual passed. The two Darwin runs snapshots differ by 943 desktop and 958 mobile pixels, the same diff already recorded on unmodified main. No paid call was made.
+
 ## 2026-12-28T18:22:15-06:00
 
 The same-day closing-line fallback compares the Eastern day and the two participant names. It no longer requires the commence-time strings to be identical, so a cached record with a different event id still matches when the start time or the ISO format differs. The event-id path and the exact event key are unchanged. Review loads at most 5000 legs, the same cap as the response schema. The spread-flip note now says the slate and review rows include `derivedFrom`. Risk-50 output is unchanged. `shared/risk.ts` and `core/risk-env.ts` were not edited.
