@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { TicketDto } from '../../../../shared/contracts.js';
+import type { RowDto, TicketDto } from '../../../../shared/contracts.js';
 import { type TicketArtData, TicketEmblem } from '../../art/SportArt';
 import { Button } from '../../components/Button';
 import { CopyButton } from '../../components/CopyButton';
@@ -7,10 +7,14 @@ import { StateView } from '../../components/StateView';
 import { fadeRise } from '../../motion/animate';
 import { useMotion } from '../../motion/preferences';
 import { ticketKickoff, ticketQuoteTime } from '../format';
+import { useKellyPrefs } from '../settings/display-prefs';
 import { CrestMark } from './Crest';
 import { resolveCrest, useCrestVersion } from './crests';
+import { ticketKellySentence } from './kelly-line';
 import styles from './tickets.module.css';
 import { useMinWidth } from './use-min-width';
+
+const NO_ROWS: readonly RowDto[] = [];
 
 /** Optional on the leg: older saves carry neither decision link nor phrase. */
 type LegExtras = {
@@ -21,18 +25,22 @@ type LegExtras = {
 
 export function TicketPanel({
   tickets,
+  rows = NO_ROWS,
   league,
   sport,
   onLegOpen,
   onShowTakes,
 }: {
   tickets: readonly TicketDto[];
+  /** Games rows, so a leg's decisionId can supply chosenProbability. Display only. */
+  rows?: readonly RowDto[];
   league: string;
   sport: string;
   onLegOpen?: (decisionId: string, trigger: HTMLButtonElement) => void;
   onShowTakes?: () => void;
 }) {
   useCrestVersion();
+  const kelly = useKellyPrefs();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // A search filter can hide the selected ticket; drop the stale id instead
   // of resurrecting it when the filter clears.
@@ -157,6 +165,7 @@ export function TicketPanel({
           )}
           <p>{combinedChanceLine(selected.marketProduct) ?? 'Market product was not recorded.'}</p>
           <p>{stakeLine(selected.decimalProduct) ?? 'Decimal product was not recorded.'}</p>
+          {kelly.enabled ? <KellyLine ticket={selected} rows={rows} bankroll={kelly.bankroll} /> : null}
           {selected.assumptions.map((line) => (
             <p key={line}>{line}</p>
           ))}
@@ -167,6 +176,12 @@ export function TicketPanel({
       {emblem}
     </div>
   );
+}
+
+function KellyLine({ ticket, rows, bankroll }: { ticket: TicketDto; rows: readonly RowDto[]; bankroll: number }) {
+  const text = ticketKellySentence(ticket, rows, bankroll);
+  if (!text) return null;
+  return <p>{text}</p>;
 }
 
 /** SLATE-04 verbatim card/copy lines, shared so the two cannot diverge. */

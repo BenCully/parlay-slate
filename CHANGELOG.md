@@ -6,6 +6,18 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-28T21:54:15-06:00
+
+The row stake line is hidden unless the verdict is supported. `chosenProbability` is the mass of the recorded verdict, so a pass was sizing the rejected side: a contradicted -110 at 0.85 cleared the posted price and suggested 17.1% of bankroll. A supported row still shows the line only when that mass beats the posted price. `fractionalKelly` now returns null unless the probability is finite and in (0, 1]. A probability above 1 made `q` negative and could suggest more than the bankroll (`fractionalKelly(2, 1.2, 0.25)` was 1.75). A legal probability is not capped. Tickets, gates, verdicts, and evidence hashes are unchanged. `shared/risk.ts` was not edited. Risk-50 gates and tickets are unchanged.
+
+`npm run check`: typecheck, 510 unit tests (28.1s), 56 API tests (15.8s), lint (6 pre-existing warnings), size budget. `web/src/features/slate/kelly-line.test.ts`: 3 passed. No paid call was made.
+
+## 2026-12-28T20:14:38-06:00
+
+Settings can show a quarter-Kelly stake. It is off until this browser turns on Suggested stake. The bankroll defaults to $100 (`parlay-bankroll`); a stored value that is not a positive finite number stays $100. The fraction is fixed at 0.25. The line uses the model check (`chosenProbability`), not the posted price, and only when that check is higher than the posted implied chance and the Kelly stake is positive. A ticket uses the product of its legs' model checks and `decimalProduct`, and hides the line if any leg has no model check. The line is display-only: it is not saved on the slate, not copied with the ticket, and it does not change actions, gates, tickets, or evidence. `shared/risk.ts` was not edited. `DECISION_PROMPT_VERSION` was not bumped. Risk-50 output is unchanged.
+
+`npm run check`: typecheck, 509 unit tests (31.6s), 56 API tests (18.7s), lint (6 pre-existing warnings), size budget. `npm run test:web`: 48 files, 401 tests (8.0s). `npm run build:web` and gzip budgets passed (main 163835, analytics 9747, review 11991 of 13000, compare 4623). knip passed. `npm run test:e2e`: 24 passed. The two Darwin runs snapshots differ by 943 desktop and 958 mobile pixels, the same diff already recorded on unmodified main; those snapshots were not updated. Darwin settings snapshots were updated for the new controls. No paid call was made.
+
 ## 2026-12-28T18:22:15-06:00
 
 The same-day closing-line fallback compares the Eastern day and the two participant names. It no longer requires the commence-time strings to be identical, so a cached record with a different event id still matches when the start time or the ISO format differs. The event-id path and the exact event key are unchanged. Review loads at most 5000 legs, the same cap as the response schema. The spread-flip note now says the slate and review rows include `derivedFrom`. Risk-50 output is unchanged. `shared/risk.ts` and `core/risk-env.ts` were not edited.

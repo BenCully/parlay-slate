@@ -68,6 +68,40 @@ function MotionPreview({
   );
 }
 
+function BankrollField({ bankroll, onBankroll }: { bankroll: number; onBankroll: (value: number) => void }) {
+  const [text, setText] = useState(() => String(bankroll));
+  return (
+    <Field label="Bankroll">
+      <input
+        className={fieldControlClass}
+        data-glass="sunken"
+        type="text"
+        inputMode="decimal"
+        autoComplete="off"
+        spellCheck={false}
+        aria-label="Bankroll"
+        value={text}
+        onChange={(event) => {
+          const next = event.target.value;
+          setText(next);
+          const parsed = Number(next);
+          if (Number.isFinite(parsed) && parsed > 0) onBankroll(parsed);
+        }}
+        onBlur={() => {
+          const parsed = Number(text);
+          if (!Number.isFinite(parsed) || parsed <= 0) {
+            onBankroll(100);
+            setText('100');
+            return;
+          }
+          onBankroll(parsed);
+          setText(String(parsed));
+        }}
+      />
+    </Field>
+  );
+}
+
 export function SettingsPage() {
   const boot = useBootstrap();
   const motion = useMotion();
@@ -175,6 +209,21 @@ export function SettingsPage() {
             />
             <p className={shell.help}>Compact tightens spacing. Controls stay at least 44px tall.</p>
           </div>
+          <BankrollField bankroll={display.bankroll} onBankroll={display.setBankroll} />
+          <label className={shell.check}>
+            <input
+              type="checkbox"
+              role="switch"
+              aria-checked={display.kelly}
+              checked={display.kelly}
+              onChange={(event) => display.setKelly(event.target.checked)}
+            />
+            Suggested stake
+          </label>
+          <p className={shell.help}>
+            Quarter-Kelly using the model check as if it were the true chance. Off unless you turn it on. It is not
+            saved with a run.
+          </p>
         </section>
         <section className={styles.group} data-pane="">
           <h2>Motion</h2>
