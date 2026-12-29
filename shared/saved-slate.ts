@@ -145,6 +145,16 @@ export type SavedDecision = {
   probabilities?: Record<string, number> | null;
   /** The probability of the option that was chosen. */
   chosenProbability?: number | null;
+  /**
+   * No-vig chance of this posted price. Null when the other side was not priced.
+   * Display only: gates, actions, and tickets still read the posted price.
+   * Absent on an older save and on a row with no price.
+   */
+  fairProb?: number | null;
+  /** Book hold for this market: the posted implied probabilities minus 1. Null when fair chance is unavailable. */
+  holdPct?: number | null;
+  /** How fairProb was computed. raw-onesided means the other side was not priced. */
+  fairMethod?: 'devig-2way' | 'devig-3way' | 'raw-onesided' | null;
   /** A separate confidence field the provider sent, when one was sent. Never read as a win probability. */
   providerConfidence?: number | null;
   /** Why rerank left the row out: under the rerank gate, or outside the rerank top count. */
@@ -183,6 +193,11 @@ export type SavedTicket = {
   marketProduct: number;
   /** Product of the legs' decimal prices. Not a sportsbook parlay quote. */
   decimalProduct: number;
+  /**
+   * Product of the legs' no-vig chances. Absent when any leg has no fair chance,
+   * and on older saves. It does not change which tickets are built or their order.
+   */
+  fairProduct?: number | null;
   assumptions: string[];
   comment: string;
 };

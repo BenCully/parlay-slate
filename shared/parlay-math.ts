@@ -88,6 +88,63 @@ export function devig(raw: number[]) {
   return raw.map((probability) => probability / sum);
 }
 
+type SavedFairMethod = 'devig-2way' | 'devig-3way' | 'raw-onesided';
+
+export type SavedFair = {
+  fairProb: number | null;
+  holdPct: number | null;
+  fairMethod: SavedFairMethod | null;
+};
+
+/**
+ * No-vig chance and book hold for one posted price.
+ * `sides` is every American price in that market, including the selected one.
+ * A missing other side stays raw-onesided: no fair chance and no hold.
+ * Four or more prices are not a 2-way or 3-way market, so the fair chance stays off.
+ */
+export function marketFair(selected: number | null, sides: Array<number | null | undefined>): SavedFair {
+  if (selected == null || !Number.isFinite(selected) || selected === 0) {
+    return { fairProb: null, holdPct: null, fairMethod: null };
+  }
+  const posted = sides.filter(
+    (price): price is number => typeof price === 'number' && Number.isFinite(price) && price !== 0,
+  );
+  if (!posted.includes(selected)) posted.push(selected);
+  const fair = fairFromSides(selected, posted);
+  if (fair.probMethod !== 'devig-2way' && fair.probMethod !== 'devig-3way') {
+    return {
+      fairProb: null,
+      holdPct: null,
+      fairMethod: fair.probMethod === 'raw-onesided' ? 'raw-onesided' : null,
+    };
+  }
+  if (fair.fairWinProb == null) return { fairProb: null, holdPct: null, fairMethod: null };
+  let holdPct = -1;
+  for (const price of posted) {
+    const probability = implied(price);
+    if (probability == null) return { fairProb: null, holdPct: null, fairMethod: null };
+    holdPct += probability;
+  }
+  return { fairProb: fair.fairWinProb, holdPct, fairMethod: fair.probMethod };
+}
+
+/** Decision fields for a posted price. Omitted when the row has no price, so an unpriced row stays unchanged. */
+export function fairFields(selected: number | null, sides: Array<number | null | undefined>): Partial<SavedFair> {
+  if (selected == null || !Number.isFinite(selected) || selected === 0) return {};
+  return marketFair(selected, sides);
+}
+
+/** Product of no-vig chances. Null when any leg has no fair chance. Does not rank a ticket. */
+export function fairProduct(chances: Array<number | null | undefined>): number | null {
+  if (!chances.length) return null;
+  let product = 1;
+  for (const chance of chances) {
+    if (chance == null || !Number.isFinite(chance) || chance <= 0) return null;
+    product *= chance;
+  }
+  return product;
+}
+
 /** Fair win chance for the selected American price when the other sides are known. */
 export function fairFromSides(selected: number | null, sides: number[]): FairPrice {
   if (selected == null || !Number.isFinite(selected)) {

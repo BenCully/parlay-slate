@@ -171,6 +171,17 @@ test('the favorite gate, the top 8, and the tickets stay at the documented numbe
     assert.match(text, /Lean 0\.79/);
     const tickets = board.ticketGroups ?? [];
     assert.equal(tickets.length, 10);
+    const savedTickets = board.tickets ?? [];
+    assert.equal(savedTickets.length, 10);
+    for (const ticket of savedTickets) {
+      assert.equal(typeof ticket.fairProduct, 'number');
+      assert.ok((ticket.fairProduct ?? 1) < ticket.marketProduct);
+    }
+    assert.equal(text.includes('no-vig'), false);
+    const alpha = (board.decisions ?? []).find((row) => row.team === 'ReadyAlpha' && row.market === 'moneyline');
+    assert.equal(alpha?.action, 'take');
+    assert.equal(alpha?.fairMethod, 'devig-2way');
+    assert.ok((alpha?.fairProb ?? 1) < (alpha?.implied ?? 0));
     const slips = tickets.map((group) => group[0]?.[2] ?? '');
     const hits = tickets.map((group) => Number.parseFloat(group[0]?.[0] ?? ''));
     for (let index = 1; index < hits.length; index += 1) assert.ok(hits[index - 1]! >= hits[index]!);

@@ -24,7 +24,13 @@ const ADDITIVE_FIELDS = new Set(['gates', 'inputHash', 'promptVersion', 'executi
  * fields are pinned by the provenance assertions in test/board.test.ts.
  */
 const POST_GOLDEN_MAIN_FIELDS = new Set(['chosenProbability', 'quotedAlternatives']);
-const COMPARE_FIELDS = new Set([...ADDITIVE_FIELDS, ...POST_GOLDEN_MAIN_FIELDS]);
+/**
+ * Display-only no-vig fields. They do not change actions, gates, ticket
+ * ranking, groups, or evidence. Stripped so the cc48944 fixtures still
+ * compare the decision itself.
+ */
+const FAIR_DISPLAY_FIELDS = new Set(['fairProb', 'holdPct', 'fairMethod', 'fairProduct']);
+const COMPARE_FIELDS = new Set([...ADDITIVE_FIELDS, ...POST_GOLDEN_MAIN_FIELDS, ...FAIR_DISPLAY_FIELDS]);
 
 type VerifyRule = {
   contains: string;

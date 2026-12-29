@@ -1,6 +1,6 @@
 import { decisionModel, PROPS_PROMPT_VERSION } from '../decisions/judge.js';
 import { nameKey } from '../espn/evidence.js';
-import { implied } from '../shared/parlay-math.js';
+import { fairFields, implied } from '../shared/parlay-math.js';
 import { type GatePolicy, LEGACY_POLICY } from '../shared/risk.js';
 import type { DecisionAction, SavedDecision, SavedTeamMark, SourceCoverage } from '../shared/saved-slate.js';
 import { formatConfidence } from '../slate/board/index.js';
@@ -264,6 +264,7 @@ function propDecision(
     book: row.book,
     americanPrice: price,
     implied: implied(price),
+    ...fairFields(price, row.kind === 'yard' ? [row.overPrice, row.underPrice] : [price]),
     action: gated.action,
     actionLabel: gated.label,
     slip: gated.slip,

@@ -300,6 +300,9 @@ test('provenance fields pass through to the DTO and malformed alternatives are f
     promptVersion: 'decision-v3',
     probabilities: { supported: 0.72, contradicted: 0.18, unsupported: 0.1, unheardOf: 0.99 },
     chosenProbability: 0.72,
+    fairProb: 0.55,
+    holdPct: 0.04,
+    fairMethod: 'devig-2way',
     gates: { favoriteMin: 0.6, rerankMin: 0.6, topK: 8, verifyMin: 0.8 },
     dropReason: 'cap',
   };
@@ -365,6 +368,9 @@ test('provenance fields pass through to the DTO and malformed alternatives are f
   }
   assert.deepEqual(row.probabilities, { supported: 0.72, contradicted: 0.18, unsupported: 0.1 });
   assert.equal(row.chosenProbability, 0.72);
+  assert.equal(row.fairProb, 0.55);
+  assert.equal(row.holdPct, 0.04);
+  assert.equal(row.fairMethod, 'devig-2way');
   assert.deepEqual(row.gates, { favoriteMin: 0.6, rerankMin: 0.6, topK: 8, verifyMin: 0.8 });
   assert.equal(row.gates?.favoriteMin, 0.6);
   assert.equal(row.dropReason, 'cap');
@@ -683,6 +689,7 @@ test('providerConfidence passes through and stays absent when null, and ticket l
                   ],
                   marketProduct: 0.35,
                   decimalProduct: 2.86,
+                  fairProduct: 0.22,
                   assumptions: ['The market product multiplies vig-included prices.'],
                   comment: 'each cleared 0.80',
                 },
@@ -717,4 +724,5 @@ test('providerConfidence passes through and stays absent when null, and ticket l
   assert.equal(ticket.legs[0]?.quoteAt, '2026-11-21T12:00:00Z');
   assert.equal('quoteAt' in (ticket.legs[1] ?? {}), false);
   assert.equal(ticket.summary, 'Max Verstappen to win the race -150 + Alpha -140');
+  assert.equal(ticket.fairProduct, 0.22);
 });

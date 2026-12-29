@@ -132,6 +132,13 @@ const ActionSchema = Type.Union([
   Type.Literal('dropped'),
 ]);
 
+const ProbMethodSchema = Type.Union([
+  Type.Literal('devig-2way'),
+  Type.Literal('devig-3way'),
+  Type.Literal('raw-onesided'),
+  Type.Literal('unknown'),
+]);
+
 const StructuredRowSchema = Type.Object(
   {
     legacy: Type.Literal(false),
@@ -155,6 +162,9 @@ const StructuredRowSchema = Type.Object(
     americanPrice: nul(Type.Number()),
     priceText: nul(Type.String({ maxLength: 20 })),
     implied: nul(Type.Number()),
+    fairProb: Type.Optional(nul(Type.Number())),
+    holdPct: Type.Optional(nul(Type.Number())),
+    fairMethod: Type.Optional(nul(ProbMethodSchema)),
     action: ActionSchema,
     actionLabel: Type.String({ maxLength: 80 }),
     slip: Type.String({ maxLength: 400 }),
@@ -240,6 +250,7 @@ const TicketSchema = Type.Object(
     ),
     marketProduct: nul(Type.Number()),
     decimalProduct: nul(Type.Number()),
+    fairProduct: Type.Optional(nul(Type.Number())),
     assumptions: Type.Array(Type.String({ maxLength: 400 }), { maxItems: 8 }),
     comment: nul(Type.String({ maxLength: 800 })),
   },
@@ -571,7 +582,6 @@ export const ProgressSchema = Type.Object(
   },
   { additionalProperties: false },
 );
-
 export const HealthSchema = Type.Object(
   {
     ok: Type.Boolean(),
@@ -596,13 +606,6 @@ const MarketKindSchema = Type.Union([
   Type.Literal('total'),
   Type.Literal('prop'),
   Type.Literal('other'),
-]);
-
-const ProbMethodSchema = Type.Union([
-  Type.Literal('devig-2way'),
-  Type.Literal('devig-3way'),
-  Type.Literal('raw-onesided'),
-  Type.Literal('unknown'),
 ]);
 
 const LegStatusSchema = Type.Union([Type.Literal('resolved'), Type.Literal('needs-edit'), Type.Literal('expired')]);

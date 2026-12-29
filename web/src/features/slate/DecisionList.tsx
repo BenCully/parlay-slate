@@ -415,6 +415,9 @@ function ThresholdMeters({ row, propsMode = false }: { row: StructuredRow; props
       />,
     );
   }
+  if (row.fairProb != null) {
+    meters.push(<Meter key="fair" label="Fair chance" value={row.fairProb} format={percentText} />);
+  }
   if (!propsMode && row.relevance != null) {
     meters.push(
       <Meter

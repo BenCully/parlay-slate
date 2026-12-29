@@ -18,6 +18,7 @@ export type MeterSummaryRow = {
   relevance: number | null;
   confidence: number | null;
   chosenProbability?: number | null;
+  fairProb?: number | null;
   dropReason?: 'gate' | 'cap';
   gates?: {
     favoriteMin?: number | null;
@@ -40,6 +41,7 @@ export function meterSummaryText(row: MeterSummaryRow, propsMode = false): strin
     const gate = row.market === 'moneyline' ? (row.gates?.favoriteMin ?? null) : null;
     parts.push(`Price chance ${percentWords(row.implied)}${gate != null ? `, bar ${percentWords(gate)}` : ''}.`);
   }
+  if (row.fairProb != null) parts.push(`Fair chance ${percentWords(row.fairProb)}.`);
   const check = row.chosenProbability ?? row.confidence;
   if (check != null) {
     const bar = row.gates?.verifyMin ?? null;

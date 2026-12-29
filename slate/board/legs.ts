@@ -57,6 +57,10 @@ export type Leg = {
   alternatives: AltQuote[];
   /** The opponent's spread quote in the same posted spread market. */
   oppositeSpread: Quote | null;
+  /** Opponent moneyline at the same book. Absent on outrights. */
+  opponentPrice?: number | null;
+  /** Draw or tie price at the same book, when the market is 3-way. */
+  drawPrice?: number | null;
 };
 
 export function toDecimal(american: number) {
@@ -160,6 +164,8 @@ export async function getLegs(
     const spreadMarket = postedMarket(books, 'spreads');
     const totalMarket = postedMarket(books, 'totals');
     const moneylines = moneyMarket?.outcomes ?? [];
+    const drawOutcome = threeWay ? moneylines.find((outcome) => /^(draw|tie)$/i.test(String(outcome.name))) : undefined;
+    const drawPrice = drawOutcome && typeof drawOutcome.price === 'number' ? drawOutcome.price : null;
     const spreads = spreadMarket?.outcomes ?? [];
     const totals = totalMarket?.outcomes ?? [];
     const over = totals.find((outcome) => outcome.name === 'Over');
@@ -212,6 +218,8 @@ export async function getLegs(
       if (threeWay && /^(draw|tie)$/i.test(String(outcome.name))) return [];
       if (outright && outcome.name !== game.home_team) return [];
       const opponentName = outcome.name === game.home_team ? game.away_team : game.home_team;
+      const opponentOutcome = outright ? undefined : moneylines.find((quote) => quote.name === opponentName);
+      const opponentPrice = opponentOutcome && typeof opponentOutcome.price === 'number' ? opponentOutcome.price : null;
       const spreadOutcome = spreads.find((quote) => quote.name === outcome.name);
       const spread =
         !outright && spreadOutcome && typeof spreadOutcome.point === 'number'
@@ -256,6 +264,8 @@ export async function getLegs(
           totalBook: !outright && total ? (totalMarket?.book ?? null) : null,
           alternatives: [...moneyAlts, ...spreadAlts, ...totalAlts],
           oppositeSpread,
+          opponentPrice,
+          drawPrice,
         },
       ];
     });

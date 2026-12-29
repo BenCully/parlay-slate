@@ -190,6 +190,7 @@ function StructuredDetail({ row, league, sport }: { row: StructuredRow; league: 
               : `${(row.implied * 100).toFixed(1)}% — from the posted price, including the book's margin.`}
           </dd>
         </div>
+        <FairFacts row={row} checkValue={checkValue} />
         <div>
           <dt>Opponent</dt>
           <dd className={styles.person}>
@@ -231,6 +232,35 @@ function StructuredDetail({ row, league, sport }: { row: StructuredRow; league: 
  * gate text instead of printing a number from anywhere else. The favorite
  * tick belongs to moneylines only, as on the list.
  */
+function FairFacts({ row, checkValue }: { row: StructuredRow; checkValue: number | null }) {
+  if (row.fairProb != null && row.holdPct != null) {
+    const hold = `${(row.holdPct * 100).toFixed(1)}%`;
+    return (
+      <>
+        <div>
+          <dt>Fair chance</dt>
+          <dd>{`${(row.fairProb * 100).toFixed(1)}% (no-vig), book hold ${hold}.`}</dd>
+        </div>
+        {checkValue != null ? (
+          <div>
+            <dt>Model check vs fair</dt>
+            <dd>{`Model check ${checkValue.toFixed(2)} vs fair ${Math.round(row.fairProb * 100)}%.`}</dd>
+          </div>
+        ) : null}
+      </>
+    );
+  }
+  if (row.fairMethod === 'raw-onesided') {
+    return (
+      <div>
+        <dt>Fair chance</dt>
+        <dd>Fair chance unavailable.</dd>
+      </div>
+    );
+  }
+  return null;
+}
+
 function GateVisualizer({ row }: { row: StructuredRow }) {
   const gates = row.gates;
   const meters: ReactNode[] = [];
@@ -244,6 +274,9 @@ function GateVisualizer({ row }: { row: StructuredRow }) {
         format={percentText}
       />,
     );
+  }
+  if (row.fairProb != null) {
+    meters.push(<Meter key="fair" label="Fair chance" value={row.fairProb} format={percentText} />);
   }
   if (row.relevance != null) {
     meters.push(

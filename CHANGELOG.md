@@ -6,6 +6,12 @@ Entries before 2026-12-15 used UTC `YYYY-MM-DDTHH:MM:SSZ` headings and
 stay as written. Entries older than 60 days move to
 `docs/changelog/YYYY-MM.md`.
 
+## 2026-12-28T19:43:47-06:00
+
+Slate rows now record a no-vig fair chance, the book hold, and whether that chance came from a 2-way price, a 3-way price, or one side only. The other side is the same book's moneyline, spread, or total. A soccer draw is included when the book posted one; without it the two team prices are used. A ticket records the product of those fair chances when every leg has one, and does not use it to pick or order tickets. The bet detail shows the fair chance and hold, and the model check beside the fair percent, when both sides were priced. A Fair chance meter sits next to Price chance and has no gate tick. A one-sided price says the fair chance is unavailable. A ticket with a fair product shows the combined no-vig chance and says it assumes independent games. Older saves leave those lines off. Actions, gates, evidence, ticket ranking, and the terminal rows are unchanged. Risk-50 output is unchanged apart from these optional saved fields. The golden comparison strips `fairProb`, `holdPct`, `fairMethod`, and `fairProduct`. `DECISION_PROMPT_VERSION` was not bumped.
+
+`npm run check`: typecheck, 513 unit tests (27.1s), 56 API tests (16.0s), lint (6 pre-existing warnings), size budget. `npm run test:web`: 48 files, 398 tests (6.5s). `npm run build:web` and gzip budgets passed (main 162484, analytics 9771, review 12025 of 13000, compare 4623). `npm run test:e2e`: 24 passed. The two Darwin runs snapshots differ by 943 desktop and 958 mobile pixels, the same diff already recorded on unmodified main. knip passed. No paid call was made.
+
 ## 2026-12-28T18:22:15-06:00
 
 The same-day closing-line fallback compares the Eastern day and the two participant names. It no longer requires the commence-time strings to be identical, so a cached record with a different event id still matches when the start time or the ISO format differs. The event-id path and the exact event key are unchanged. Review loads at most 5000 legs, the same cap as the response schema. The spread-flip note now says the slate and review rows include `derivedFrom`. Risk-50 output is unchanged. `shared/risk.ts` and `core/risk-env.ts` were not edited.
