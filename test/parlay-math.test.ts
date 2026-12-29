@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { devig, fairFromSides, implied, quoteSlip, toDecimal } from '../shared/parlay-math.js';
+import {
+  devig,
+  fairFromSides,
+  fractionalKelly,
+  fractionalKellyFromAmerican,
+  implied,
+  quoteSlip,
+  toDecimal,
+} from '../shared/parlay-math.js';
 
 test('a two-way -110 market devigs to 50 percent', () => {
   const fair = fairFromSides(-110, [-110, -110]);
@@ -21,6 +29,23 @@ test('three soccer prices devig together', () => {
   const fair = fairFromSides(-120, [-120, 280, 240]);
   assert.equal(fair.probMethod, 'devig-3way');
   assert.ok(fair.fairWinProb != null && fair.fairWinProb < (fair.rawImpliedProb ?? 1));
+});
+
+test('fractional Kelly is positive only above the implied price', () => {
+  const decimal = toDecimal(-110);
+  const posted = implied(-110);
+  assert.ok(decimal != null && posted != null);
+  const stake = fractionalKellyFromAmerican(0.6, -110, 0.25);
+  assert.ok(stake != null && stake > 0);
+  assert.ok(Math.abs(stake - 0.04) < 1e-9);
+  assert.equal(fractionalKelly(0.6, decimal, 0.25), stake);
+  // Equal to the posted implied price is not an edge, so the suggestion is hidden.
+  assert.equal(fractionalKelly(posted, decimal, 0.25), null);
+  assert.equal(fractionalKellyFromAmerican(posted, -110, 0.25), null);
+  assert.equal(fractionalKelly(posted - 0.01, decimal, 0.25), null);
+  assert.equal(fractionalKelly(0.6, 1, 0.25), null);
+  assert.equal(fractionalKelly(0.6, 0.5, 0.25), null);
+  assert.equal(fractionalKellyFromAmerican(0.6, 0, 0.25), null);
 });
 
 test('the parlay product and the drop-one preview use the fair chances', () => {

@@ -366,6 +366,48 @@ describe('DisplaySettings display preferences', () => {
   });
 });
 
+describe('suggested stake settings', () => {
+  it('persists the bankroll and the toggle across a remount', async () => {
+    api.bootstrap.mockResolvedValue(caps);
+    const user = userEvent.setup();
+    const first = renderSettings();
+
+    expect(await screen.findByRole('heading', { name: 'Settings' })).toBeTruthy();
+    const stake = screen.getByRole('switch', { name: 'Suggested stake' });
+    expect((stake as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByLabelText('Bankroll') as HTMLInputElement).value).toBe('100');
+    expect(
+      screen.getByText(
+        'Quarter-Kelly using the model check as if it were the true chance. Off unless you turn it on. It is not saved with a run.',
+      ),
+    ).toBeTruthy();
+
+    await user.click(stake);
+    const bankroll = screen.getByLabelText('Bankroll');
+    await user.clear(bankroll);
+    await user.type(bankroll, '250');
+    expect(localStorage.getItem('parlay-kelly')).toBe('on');
+    expect(localStorage.getItem('parlay-bankroll')).toBe('250');
+
+    first.unmount();
+    renderSettings();
+    expect(((await screen.findByRole('switch', { name: 'Suggested stake' })) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText('Bankroll') as HTMLInputElement).value).toBe('250');
+  });
+
+  it('falls back to $100 and off for stored values that are not usable', () => {
+    api.bootstrap.mockResolvedValue(caps);
+    for (const stored of ['0', '-20', 'Infinity', 'nope', '']) {
+      localStorage.setItem('parlay-bankroll', stored);
+      localStorage.setItem('parlay-kelly', 'maybe');
+      const view = renderSettings();
+      expect((screen.getByLabelText('Bankroll') as HTMLInputElement).value).toBe('100');
+      expect((screen.getByRole('switch', { name: 'Suggested stake' }) as HTMLInputElement).checked).toBe(false);
+      view.unmount();
+    }
+  });
+});
+
 describe('display prefs provider', () => {
   it('falls back to system and comfortable for unknown stored values', () => {
     localStorage.setItem('parlay-transparency', 'sometimes');

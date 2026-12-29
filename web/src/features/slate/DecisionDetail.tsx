@@ -16,8 +16,10 @@ import {
   SPREAD_FLIP_TEXT,
   savedClock,
 } from '../format';
+import { useKellyPrefs } from '../settings/display-prefs';
 import { CrestMark } from './Crest';
 import { resolveCrest, useCrestVersion } from './crests';
+import { rowKellySentence } from './kelly-line';
 import { clamp01, Meter, percentText, twoDecimalText } from './meters';
 import styles from './slate.module.css';
 import { WeatherAtGame } from './WeatherFacts';
@@ -133,6 +135,8 @@ function titleCrests(row: RowDto, league: string, sport: string) {
 
 function StructuredDetail({ row, league, sport }: { row: StructuredRow; league: string; sport: string }) {
   useCrestVersion();
+  const kelly = useKellyPrefs();
+  const stakeText = kelly.enabled ? rowKellySentence(row, kelly.bankroll) : null;
   const checkValue = row.chosenProbability ?? row.confidence;
   const checkBar = row.gates?.verifyMin ?? null;
   const verdictText =
@@ -215,6 +219,7 @@ function StructuredDetail({ row, league, sport }: { row: StructuredRow; league: 
           <dd>{marketLine(row)}</dd>
         </div>
       </dl>
+      {stakeText ? <p className={styles.stakeLine}>{stakeText}</p> : null}
       <Provenance row={row} />
       {row.warning ? (
         <p className={styles.warning} role="status">

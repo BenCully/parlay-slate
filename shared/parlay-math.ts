@@ -46,6 +46,34 @@ export function toDecimal(american: number) {
   return decimal > 1 ? decimal : null;
 }
 
+/** The only stake fraction the app offers. Display only; it is not a gate. */
+export const QUARTER_KELLY = 0.25;
+
+/**
+ * Fractional Kelly as a fraction of bankroll. Full Kelly is (b*p - q) / b
+ * with b = decimal - 1 and q = 1 - p. Null when decimal is not above 1,
+ * the chance does not beat the posted implied price 1/decimal, or the
+ * full stake is not finite and strictly positive.
+ */
+export function fractionalKelly(probability: number, decimal: number, fraction: number) {
+  if (!Number.isFinite(probability) || !Number.isFinite(decimal) || decimal <= 1) return null;
+  if (!Number.isFinite(fraction) || fraction <= 0) return null;
+  if (!(probability > 1 / decimal)) return null;
+  const b = decimal - 1;
+  const q = 1 - probability;
+  const full = (b * probability - q) / b;
+  if (!Number.isFinite(full) || full <= 0) return null;
+  const stake = full * fraction;
+  return Number.isFinite(stake) && stake > 0 ? stake : null;
+}
+
+/** Same stake from an American price, via toDecimal. */
+export function fractionalKellyFromAmerican(probability: number, american: number, fraction: number) {
+  const decimal = toDecimal(american);
+  if (decimal == null) return null;
+  return fractionalKelly(probability, decimal, fraction);
+}
+
 /** Posted implied probability, vig included. */
 export function implied(american: number) {
   if (!Number.isFinite(american) || american === 0) return null;

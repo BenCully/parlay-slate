@@ -1,9 +1,10 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LegacyRowDto, RowDto, TicketDto } from '../../../../shared/contracts.js';
 import { MotionProvider } from '../../motion/preferences';
 import { displayTimeZone, savedClock } from '../format';
+import { DisplayPrefsProvider } from '../settings/display-prefs';
 import { DecisionDetail, DecisionHeadMeta } from './DecisionDetail';
 import styles from './slate.module.css';
 import { TicketPanel } from './TicketPanel';
@@ -85,13 +86,22 @@ function withProviderConfidence(row: StructuredFixture, value: number | null): S
 function renderStructured(row: StructuredFixture) {
   return render(
     <MotionProvider>
-      <DecisionHeadMeta row={row} />
-      <DecisionDetail row={row} league="Premier League" sport="Soccer" />
+      <DisplayPrefsProvider>
+        <DecisionHeadMeta row={row} />
+        <DecisionDetail row={row} league="Premier League" sport="Soccer" />
+      </DisplayPrefsProvider>
     </MotionProvider>,
   );
 }
 
-afterEach(() => cleanup());
+beforeEach(() => {
+  localStorage.clear();
+});
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
 
 describe('DecisionDetail weather', () => {
   it('says weather was off, unavailable, or indoor, and shows the forecast tiles', () => {
@@ -399,6 +409,81 @@ describe('LegacyDetail', () => {
     expect(screen.getAllByRole('button', { name: 'Copy slip' })).toHaveLength(1);
     expect(screen.queryByRole('region', { name: 'Gates' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Provenance' })).toBeNull();
+    expect(screen.queryByText(/Quarter-Kelly stake/)).toBeNull();
+  });
+});
+
+describe('suggested stake', () => {
+  const posted = 110 / 210;
+
+  function priced(over: Partial<StructuredFixture> = {}) {
+    return structured({
+      americanPrice: -110,
+      priceText: '-110',
+      implied: posted,
+      chosenProbability: 0.6,
+      confidence: 0.99,
+      ...over,
+    });
+  }
+
+  it('renders the quarter-Kelly sentence only when the setting is on and the edge is positive', () => {
+    renderStructured(priced());
+    expect(screen.queryByText(/Quarter-Kelly stake/)).toBeNull();
+    expect(screen.getByText(/This scores the model's verdict/)).toBeTruthy();
+
+    localStorage.setItem('parlay-kelly', 'on');
+    cleanup();
+    renderStructured(priced());
+    expect(
+      screen.getByText('Quarter-Kelly stake if the model check (0.60) were the true chance: 4.0% of bankroll ($4.00).'),
+    ).toBeTruthy();
+
+    localStorage.setItem('parlay-bankroll', '250');
+    cleanup();
+    renderStructured(priced());
+    expect(
+      screen.getByText(
+        'Quarter-Kelly stake if the model check (0.60) were the true chance: 4.0% of bankroll ($10.00).',
+      ),
+    ).toBeTruthy();
+
+    cleanup();
+    renderStructured(priced({ chosenProbability: posted }));
+    expect(screen.queryByText(/Quarter-Kelly stake/)).toBeNull();
+
+    cleanup();
+    renderStructured(priced({ chosenProbability: posted - 0.05 }));
+    expect(screen.queryByText(/Quarter-Kelly stake/)).toBeNull();
+
+    cleanup();
+    renderStructured(priced({ chosenProbability: undefined }));
+    expect(screen.queryByText(/Quarter-Kelly stake/)).toBeNull();
+    expect(screen.getByText(/0\.99 \(bar: 0\.80\)/)).toBeTruthy();
+  });
+
+  it('keeps an older row free of a stake line when the suggestion is off', () => {
+    const row: LegacyRowDto = {
+      legacy: true,
+      id: 'legacy-1',
+      columns: ['Team', 'Decision', 'Slip'],
+      cells: ['Arsenal', 'Ready 0.91', 'Take Arsenal -150'],
+      team: 'Arsenal',
+      player: null,
+      dateText: null,
+      lineText: null,
+      marketText: null,
+      decisionText: 'Ready 0.91',
+      slipText: 'Take Arsenal -150',
+      commentText: '',
+    };
+    render(
+      <MotionProvider>
+        <DecisionDetail row={row} league="Premier League" sport="Soccer" />
+      </MotionProvider>,
+    );
+    expect(screen.getByText(/saved in the older format/)).toBeTruthy();
+    expect(screen.queryByText(/Quarter-Kelly stake/)).toBeNull();
   });
 });
 
@@ -578,5 +663,58 @@ describe('TicketPanel legs', () => {
       </MotionProvider>,
     );
     expect(screen.queryByRole('button', { name: 'See Take decisions on Games' })).toBeNull();
+  });
+
+  it('shows a ticket stake only when every leg has a model check that beats the posted price', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    const posted = 110 / 210;
+    const decimal = 21 / 11;
+    const legs = [
+      { team: 'Arsenal', priceText: '-110', book: 'FanDuel', kickoff: null, eventId: 'e1', decisionId: 'a' },
+      { team: 'Chelsea', priceText: '-110', book: 'FanDuel', kickoff: null, eventId: 'e2', decisionId: 'b' },
+    ];
+    const rows = [
+      structured({ id: 'a', americanPrice: -110, implied: posted, chosenProbability: 0.6 }),
+      structured({ id: 'b', americanPrice: -110, implied: posted, chosenProbability: 0.6 }),
+    ];
+    const slip = ticket(legs, { marketProduct: posted * posted, decimalProduct: decimal * decimal });
+    const line = 'Quarter-Kelly stake if the model check (0.36) were the true chance: 3.0% of bankroll ($2.95).';
+
+    const renderTicket = (panelRows?: typeof rows) =>
+      render(
+        <MotionProvider>
+          <DisplayPrefsProvider>
+            <TicketPanel
+              tickets={[slip]}
+              {...(panelRows ? { rows: panelRows } : {})}
+              league="Premier League"
+              sport="Soccer"
+            />
+          </DisplayPrefsProvider>
+        </MotionProvider>,
+      );
+
+    renderTicket(rows);
+    expect(screen.queryByText(/Quarter-Kelly stake/)).toBeNull();
+    expect(screen.getByText(/At these prices you'd get about/)).toBeTruthy();
+
+    localStorage.setItem('parlay-kelly', 'on');
+    cleanup();
+    renderTicket();
+    expect(screen.queryByText(/Quarter-Kelly stake/)).toBeNull();
+
+    cleanup();
+    renderTicket(rows);
+    expect(screen.getByText(line)).toBeTruthy();
+    expect(screen.getByText(/At these prices you'd get about/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Copy ticket' }));
+    expect(String(writeText.mock.calls.at(-1)?.[0] ?? '')).not.toContain('Quarter-Kelly');
+
+    cleanup();
+    const missing = structured({ id: 'b', americanPrice: -110, implied: posted, chosenProbability: undefined });
+    renderTicket([rows[0]!, missing]);
+    expect(screen.queryByText(/Quarter-Kelly stake/)).toBeNull();
   });
 });

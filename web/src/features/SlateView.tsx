@@ -564,6 +564,7 @@ export function SlateView({
             {action ? <p className={styles.filteredText}>Action filter does not apply to tickets.</p> : null}
             <TicketPanel
               tickets={matchedTickets}
+              rows={selectedLeague?.games.rows ?? []}
               league={selectedLeague?.label ?? ''}
               sport={sport}
               onLegOpen={(decisionId, trigger) => {
