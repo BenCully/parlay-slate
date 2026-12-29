@@ -3,7 +3,8 @@ import type { PlayerRef } from '../espn/players.js';
 import { BOOKS, bookLabel } from '../odds/books.js';
 import type { OddsBook, OddsOutcome } from '../odds/cache.js';
 import { implied } from '../shared/parlay-math.js';
-import type { Posted, PropProfile, TeamMarket } from './types.js';
+import type { SavedQuoteAlt } from '../shared/saved-slate.js';
+import type { Built, Posted, PropProfile, TeamMarket } from './types.js';
 
 // The gates live in shared/risk.ts. Do not copy a number here.
 
@@ -96,6 +97,63 @@ function postedLines(outcomes: OddsOutcome[], book: string): Posted[] {
   return main;
 }
 
+function booksInOrder(books: OddsBook[]) {
+  const ordered: OddsBook[] = [];
+  for (const key of BOOKS) {
+    const book = books.find((item) => item.key === key);
+    if (book) ordered.push(book);
+  }
+  ordered.push(...books.filter((book) => !ordered.includes(book)));
+  return ordered;
+}
+
+/** Other books' quotes for one player, market, and point. The book that won the row is left out. */
+export function otherPropQuotes(
+  books: OddsBook[],
+  market: string,
+  playerName: string,
+  point: number | null,
+  winningBook: string,
+): SavedQuoteAlt[] {
+  const player = nameKey(playerName);
+  const quotes: SavedQuoteAlt[] = [];
+  for (const book of booksInOrder(books)) {
+    const label = bookLabel(book);
+    if (label === winningBook) continue;
+    const outcomes = book.markets.find((item) => item.key === market)?.outcomes ?? [];
+    for (const outcome of outcomes) {
+      const rawName = String(outcome.name ?? '');
+      const who = String(
+        outcome.description || (!['Over', 'Under', 'Yes', 'No'].includes(rawName) ? rawName : ''),
+      ).trim();
+      if (!who || nameKey(who) !== player) continue;
+      const outcomePoint = typeof outcome.point === 'number' ? outcome.point : null;
+      const same = point == null ? outcomePoint == null : outcomePoint === point;
+      if (!same) continue;
+      const price = Number(outcome.price);
+      if (!Number.isFinite(price) || price === 0) continue;
+      const side =
+        rawName === 'Over'
+          ? 'Over'
+          : rawName === 'Under'
+            ? 'Under'
+            : rawName === 'Yes' || rawName === who
+              ? 'Yes'
+              : null;
+      if (!side) continue;
+      quotes.push({ market: 'prop', side, book: label, americanPrice: price, point: outcomePoint });
+    }
+  }
+  return quotes.slice(0, 12);
+}
+
+/** Attach other books' quotes. The winning book's line is unchanged. */
+export function withPropQuotes(row: Built, books: OddsBook[]): Built {
+  if (row.kind === 'missing') return row;
+  const quotes = otherPropQuotes(books, row.info.market, row.player.name, row.point, row.book);
+  return quotes.length ? { ...row, quotes } : row;
+}
+
 /** The first book in BOOKS order whose posted lines match a player on this
  *  team, falling back through the other books (R06). A book that posted the
  *  market but matched nobody is skipped for a book that did. */
@@ -105,12 +163,7 @@ export function teamMarketLines(
   team: string,
   match: (team: string, player: string) => PlayerRef | null,
 ): TeamMarket {
-  const ordered: OddsBook[] = [];
-  for (const key of BOOKS) {
-    const book = books.find((item) => item.key === key);
-    if (book) ordered.push(book);
-  }
-  ordered.push(...books.filter((book) => !ordered.includes(book)));
+  const ordered = booksInOrder(books);
   let posted = false;
   for (const book of ordered) {
     const outcomes = book.markets.find((item) => item.key === market)?.outcomes;

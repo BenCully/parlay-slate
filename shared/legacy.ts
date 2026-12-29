@@ -389,7 +389,10 @@ function structuredRow(decision: SavedDecision, timeZone: string): StructuredRow
       ? decision.quotedAlternatives
           .filter(
             (alt) =>
-              (alt.market === 'moneyline' || alt.market === 'spread' || alt.market === 'total') &&
+              (alt.market === 'moneyline' ||
+                alt.market === 'spread' ||
+                alt.market === 'total' ||
+                alt.market === 'prop') &&
               typeof alt.side === 'string' &&
               typeof alt.book === 'string',
           )

@@ -12,7 +12,7 @@ export type SavedTeamMark = {
 
 /** One alternative quote for the same selection, from a book that did not win the row. */
 export type SavedQuoteAlt = {
-  market: 'moneyline' | 'spread' | 'total';
+  market: 'moneyline' | 'spread' | 'total' | 'prop';
   side: string;
   book: string;
   americanPrice: number;

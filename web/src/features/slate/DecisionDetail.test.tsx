@@ -370,6 +370,21 @@ describe('DecisionDetail provenance', () => {
     );
     expect(screen.queryByRole('region', { name: 'Provenance' })).toBeNull();
   });
+
+  it('lists other books on a prop the same way it lists them on a game', () => {
+    renderStructured(
+      structured({
+        market: 'prop',
+        player: 'Pat Player',
+        side: 'Over',
+        point: 24.5,
+        quotedAlternatives: [{ market: 'prop', side: 'Over', book: 'DraftKings', americanPrice: -135, point: 24.5 }],
+      }),
+    );
+    expect(screen.getByText('Other books quoting this pick')).toBeTruthy();
+    expect(screen.getByText('DraftKings')).toBeTruthy();
+    expect(screen.getByText('-135')).toBeTruthy();
+  });
 });
 
 describe('LegacyDetail', () => {

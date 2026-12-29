@@ -60,6 +60,42 @@ export function decimalToAmerican(decimal: number) {
   return Math.round(american);
 }
 
+function samePoint(left: number | null, right: number | null) {
+  if (left == null || right == null) return left == null && right == null;
+  return left === right;
+}
+
+/**
+ * Another book's price for this same selection, only when it is a better
+ * American price at the same point. A higher American number is the better
+ * price for the bettor (-135 beats -150). Computed at render, not saved.
+ */
+export function bestQuote(row: {
+  book: string | null;
+  americanPrice: number | null;
+  point: number | null;
+  market: string;
+  quotedAlternatives?: readonly {
+    market: string;
+    book: string;
+    americanPrice: number;
+    point: number | null;
+  }[];
+}): { book: string; americanPrice: number; point: number | null } | null {
+  const price = row.americanPrice;
+  if (price == null || !Number.isFinite(price) || !row.book) return null;
+  let best: { book: string; americanPrice: number; point: number | null } | null = null;
+  for (const alt of row.quotedAlternatives ?? []) {
+    if (alt.market !== row.market || alt.book === row.book) continue;
+    if (!samePoint(alt.point, row.point)) continue;
+    if (!Number.isFinite(alt.americanPrice) || alt.americanPrice <= price) continue;
+    if (!best || alt.americanPrice > best.americanPrice) {
+      best = { book: alt.book, americanPrice: alt.americanPrice, point: alt.point };
+    }
+  }
+  return best;
+}
+
 export function formatAmerican(price: number) {
   const rounded = Math.round(price);
   if (!Number.isFinite(rounded) || rounded === 0) return '';

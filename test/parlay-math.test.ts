@@ -1,6 +1,36 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { devig, fairFromSides, implied, quoteSlip, toDecimal } from '../shared/parlay-math.js';
+import { bestQuote, devig, fairFromSides, implied, quoteSlip, toDecimal } from '../shared/parlay-math.js';
+
+test('the best price is another book at the same line, and a higher American number wins', () => {
+  const row = {
+    book: 'FanDuel',
+    americanPrice: -150,
+    point: 24.5,
+    market: 'prop' as const,
+    quotedAlternatives: [
+      { market: 'prop', book: 'FanDuel', americanPrice: -150, point: 24.5 },
+      { market: 'prop', book: 'DraftKings', americanPrice: -135, point: 24.5 },
+      { market: 'prop', book: 'BetMGM', americanPrice: -160, point: 24.5 },
+      { market: 'prop', book: 'Caesars', americanPrice: -120, point: 25.5 },
+    ],
+  };
+  assert.deepEqual(bestQuote(row), { book: 'DraftKings', americanPrice: -135, point: 24.5 });
+  assert.equal(
+    bestQuote({ ...row, americanPrice: -110, quotedAlternatives: row.quotedAlternatives.slice(0, 1) }),
+    null,
+  );
+  assert.equal(
+    bestQuote({
+      book: 'FanDuel',
+      americanPrice: -110,
+      point: -6.5,
+      market: 'spread',
+      quotedAlternatives: [{ market: 'spread', book: 'DraftKings', americanPrice: -100, point: -7 }],
+    }),
+    null,
+  );
+});
 
 test('a two-way -110 market devigs to 50 percent', () => {
   const fair = fairFromSides(-110, [-110, -110]);

@@ -18,7 +18,7 @@ import { scrubText } from '../scripts/scrub.js';
 import { assertPolicyWithinBounds, type GatePolicy, LEGACY_POLICY } from '../shared/risk.js';
 import { mapPool } from '../slate/pool.js';
 import { finishBoard } from './decisions.js';
-import { nick, teamMarketLines } from './lines.js';
+import { nick, teamMarketLines, withPropQuotes } from './lines.js';
 import { claimsFor, coreRow, extraRow } from './rows.js';
 import type { Claim, PropCheck, PropProfile, SlateGame } from './types.js';
 
@@ -197,7 +197,7 @@ export async function loadPropBoard(games: SlateGame[], profile: PropProfile, po
       job.quote,
       job.rosterFailed,
     );
-    return [...core, extra];
+    return [...core, extra].map((row) => withPropQuotes(row, job.books));
   });
 
   const claims = built.flat().flatMap(claimsFor);
