@@ -6,6 +6,21 @@ export function modelLabel(model: string) {
   return model;
 }
 
+export function clvSummaryLines(
+  clv: { avgPct: number | null; beatRate: number | null; n: number } | null | undefined,
+): readonly string[] {
+  if (!clv || clv.n < 1 || clv.avgPct == null || clv.beatRate == null) return ['CLV not available'];
+  const rate = (clv.beatRate * 100).toFixed(1);
+  return [`Average CLV ${signedClv(clv.avgPct)}`, `Beat the close ${rate}% \u00b7 n = ${clv.n}`];
+}
+
+function signedClv(value: number) {
+  const digits = Math.abs(value).toFixed(1);
+  if (value > 0) return `+${digits}%`;
+  if (value < 0) return `\u2212${digits}%`;
+  return `${digits}%`;
+}
+
 export function pct(value: number | null) {
   if (value == null) return '—';
   return `${(value * 100).toFixed(1)}%`;

@@ -701,6 +701,13 @@ LEFT JOIN leg_outcomes o ON o.leg_id = l.leg_id
 GROUP BY r.run_id;
 `;
 
+const LEG_CLV_SQL = `
+ALTER TABLE predicted_legs ADD COLUMN clv_pct REAL;
+ALTER TABLE predicted_legs ADD COLUMN beat_close INTEGER;
+ALTER TABLE analytics_leg_facts ADD COLUMN clv_pct REAL;
+ALTER TABLE analytics_leg_facts ADD COLUMN beat_close INTEGER;
+`;
+
 const MIGRATIONS: readonly Migration[] = [
   { id: 1, name: '1_review_core', sql: CORE_SQL },
   { id: 2, name: '2_review_views', sql: VIEWS_SQL },
@@ -708,9 +715,13 @@ const MIGRATIONS: readonly Migration[] = [
   { id: 4, name: '4_scorecard_take_only', sql: SCORECARD_SQL },
   { id: 5, name: '5_run_risk', sql: RUN_RISK_SQL },
   { id: 6, name: '6_derived_flip_scorecard', sql: DERIVED_FLIP_SCORECARD_SQL },
+  { id: 7, name: '7_leg_clv', sql: LEG_CLV_SQL },
 ];
 
-export function migrate(db: ReviewDb) {
+/** Latest review schema. `user_version` matches this after `migrate`. */
+export const REVIEW_USER_VERSION = 7;
+
+export function migrate(db: ReviewDb, through?: number) {
   db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
@@ -718,6 +729,7 @@ export function migrate(db: ReviewDb) {
   )`);
   const applied = new Set(db.all<{ id: number }>('SELECT id FROM schema_migrations').map((row) => row.id));
   for (const migration of MIGRATIONS) {
+    if (through != null && migration.id > through) break;
     if (applied.has(migration.id)) continue;
     withTx(db, () => {
       db.exec(migration.sql);

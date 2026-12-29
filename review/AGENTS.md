@@ -21,6 +21,9 @@ Saved JSON is the source of truth; the DB is an index over it.
 - Migrations are appended in `review/migrations.ts` and numbered; never
   edit a landed migration. Add the next number and keep old readers able
   to open newer files only where the code already promises that.
+- Migration 7 adds nullable `clv_pct` and `beat_close` on legs (and the
+  analytics fact copy). Grade writes them from `grading/clv.ts`. Null
+  means no closing record. Analytics averages only legs that have a CLV.
 - Import is idempotent over saved slates: re-import updates the same runs,
   legs, and facts instead of duplicating them.
 

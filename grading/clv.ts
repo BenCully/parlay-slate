@@ -207,6 +207,22 @@ export function findClosingLine(
   };
 }
 
+export type StoredClv = {
+  /** Closing implied minus pick implied, in percentage points. Null when no close was found. */
+  clvPct: number | null;
+  /** 1 when that move is positive, 0 when a close exists and it is not, null when there is no close. */
+  beatClose: 0 | 1 | null;
+};
+
+/** The two review columns for one closing line. No close, or a close with no move, stores nulls. */
+export function storedClv(line: ClosingLine): StoredClv {
+  if (line.status !== 'ok' || line.move == null || !Number.isFinite(line.move)) {
+    return { clvPct: null, beatClose: null };
+  }
+  const clvPct = line.move * 100;
+  return { clvPct, beatClose: clvPct > 0 ? 1 : 0 };
+}
+
 export type ClvSummaryEntry = { slip: string; model: string; closing: ClosingLine };
 
 function avgMove(entries: ClvSummaryEntry[]): string {

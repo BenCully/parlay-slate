@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { resolveDataPaths } from '../core/paths.js';
 import { ingestBestEffort } from '../core/run.js';
 import { closeReviewHandle, openReviewDb, reviewDatabaseFile } from '../review/db.js';
-import { migrate, userVersion } from '../review/migrations.js';
+import { migrate, REVIEW_USER_VERSION, userVersion } from '../review/migrations.js';
 
 test('migrations apply on an empty database and do nothing the second time', () => {
   const previous = process.env.PARLAY_REVIEW_DB;
@@ -14,7 +14,8 @@ test('migrations apply on an empty database and do nothing the second time', () 
   const db = openReviewDb(resolveDataPaths());
   assert.ok(db);
   migrate(db);
-  assert.equal(userVersion(db), 6);
+  assert.equal(userVersion(db), REVIEW_USER_VERSION);
+  assert.equal(REVIEW_USER_VERSION, 7);
   const first = db.all<{ id: number }>('SELECT id FROM schema_migrations ORDER BY id');
   migrate(db);
   const second = db.all<{ id: number }>('SELECT id FROM schema_migrations ORDER BY id');
@@ -24,7 +25,7 @@ test('migrations apply on an empty database and do nothing the second time', () 
   );
   assert.deepEqual(
     first.map((row) => row.id),
-    [1, 2, 3, 4, 5, 6],
+    [1, 2, 3, 4, 5, 6, 7],
   );
   const tables = db.all<{ name: string }>(
     "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'analytics%' ORDER BY name",
@@ -39,6 +40,8 @@ test('migrations apply on an empty database and do nothing the second time', () 
   const legCols = db.all<{ name: string }>('PRAGMA table_info(predicted_legs)').map((row) => row.name);
   assert.ok(legCols.includes('derived_from'));
   assert.ok(legCols.includes('verify_min'));
+  assert.ok(legCols.includes('clv_pct'));
+  assert.ok(legCols.includes('beat_close'));
   const factCols = db.all<{ name: string }>('PRAGMA table_info(analytics_leg_facts)').map((row) => row.name);
   assert.ok(factCols.includes('risk_level'));
   assert.ok(factCols.includes('derived_from'));

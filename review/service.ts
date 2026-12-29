@@ -1,5 +1,7 @@
 import { envIs } from '../core/env.js';
 import type { DataPaths } from '../core/paths.js';
+import { findClosingLine, type OddsCacheRecordLike, storedClv } from '../grading/clv.js';
+import { readCatalog } from '../odds/cache.js';
 import { nameKey } from '../shared/names.js';
 import { easternDay } from '../slate/window.js';
 import type { ReviewDb } from './db.js';
@@ -55,6 +57,10 @@ type OpenLeg = {
   side: string | null;
   line: number | null;
   player: string | null;
+  book: string | null;
+  american_price: number | null;
+  implied_prob: number | null;
+  odds_source: string | null;
   action: string;
   outcome: string | null;
   outcome_source: string | null;
@@ -71,6 +77,8 @@ export async function fetchOutcomes(
     until?: string | null;
     manual?: boolean;
     signal?: AbortSignal;
+    /** Fixture cache rows. Omitted reads the local odds catalog once. */
+    closingRecords?: OddsCacheRecordLike[];
   } = {},
 ): Promise<FetchResult> {
   const signal = options.signal ?? new AbortController().signal;
@@ -106,9 +114,10 @@ export async function fetchOutcomes(
   let pending = 0;
   let unmatched = 0;
   const runs = new Set<string>();
+  const closingRecords = options.closingRecords ?? (await readClosingCatalog());
   for (const leg of legs) {
     try {
-      const graded = gradeOpenLeg(db, provider, leg, signal);
+      const graded = gradeOpenLeg(db, provider, leg, signal, closingRecords);
       const outcome = await graded;
       if (outcome === 'pending' && !leg.espn_event_id && !getOutcome(db, leg.leg_id)?.espn_event_id) unmatched += 1;
       if (outcome === 'win' || outcome === 'loss' || outcome === 'push' || outcome === 'void') settled += 1;
@@ -131,18 +140,57 @@ export async function fetchOutcomes(
   return { checked: legs.length, settled, stillPending: pending, unmatched, errors };
 }
 
+async function readClosingCatalog(): Promise<OddsCacheRecordLike[]> {
+  try {
+    return await readCatalog();
+  } catch {
+    return [];
+  }
+}
+
+function storeClosingValue(db: ReviewDb, leg: OpenLeg, records: OddsCacheRecordLike[]) {
+  const closing = findClosingLine(
+    {
+      market: leg.market,
+      marketKey: leg.market_key,
+      side: leg.side,
+      point: leg.line,
+      team: leg.team,
+      opponent: leg.opponent,
+      player: leg.player,
+      kickoff: leg.kickoff,
+      book: leg.book,
+      americanPrice: leg.american_price,
+      implied: leg.implied_prob,
+      eventId: leg.event_id,
+    },
+    records,
+    {
+      source: leg.odds_source ?? undefined,
+      oddsKey: leg.odds_key ?? undefined,
+    },
+  );
+  const stored = storedClv(closing);
+  db.run('UPDATE predicted_legs SET clv_pct = ?, beat_close = ? WHERE leg_id = ?', [
+    stored.clvPct,
+    stored.beatClose,
+    leg.leg_id,
+  ]);
+}
+
 async function gradeOpenLeg(
   db: ReviewDb,
   provider: OutcomeProvider,
   leg: OpenLeg,
   signal: AbortSignal,
+  records: OddsCacheRecordLike[],
 ): Promise<GradeName> {
   const found = await eventFor(db, leg);
   const event = found?.event ?? null;
   const method = found?.method ?? (leg.team_espn_id && leg.opponent_espn_id ? 'espn-id' : 'name-alias');
   const existing = getOutcome(db, leg.leg_id);
   if (!event) {
-    if (!existing) writePending(db, leg, null, null);
+    if (!existing) writePending(db, leg, null, null, records);
     return existing?.result === 'win' ||
       existing?.result === 'loss' ||
       existing?.result === 'push' ||
@@ -177,16 +225,22 @@ async function gradeOpenLeg(
     starterStatus: driver?.status ?? null,
   };
   if (leg.market === 'prop' && prop && !prop.known) {
-    writeAuto(db, leg, 'pending', null, null, event, method);
+    writeAuto(db, leg, 'pending', null, null, event, method, records);
     return 'pending';
   }
   const graded = gradeLeg(input);
-  writeAuto(db, leg, graded.result, graded.actualValue, graded.actualText, event, method);
+  writeAuto(db, leg, graded.result, graded.actualValue, graded.actualText, event, method, records);
   return graded.result;
 }
 
-function writePending(db: ReviewDb, leg: OpenLeg, actual: number | null, text: string | null) {
-  writeAuto(db, leg, 'pending', actual, text, null, null);
+function writePending(
+  db: ReviewDb,
+  leg: OpenLeg,
+  actual: number | null,
+  text: string | null,
+  records: OddsCacheRecordLike[],
+) {
+  writeAuto(db, leg, 'pending', actual, text, null, null, records);
 }
 
 function writeAuto(
@@ -197,6 +251,7 @@ function writeAuto(
   text: string | null,
   event: StoredEvent | null,
   method: string | null,
+  records: OddsCacheRecordLike[],
 ) {
   const now = stampIso();
   const previous = getOutcome(db, leg.leg_id);
@@ -217,6 +272,7 @@ function writeAuto(
     grader_version: GRADER_VERSION,
     updated_at: now,
   });
+  storeClosingValue(db, leg, records);
   if (previous?.source === 'manual') return;
   if (!previous || previous.result !== result) appendHistory(db, leg.leg_id, result, 'auto_api', null, 'engine', now);
 }
@@ -403,8 +459,10 @@ function openLegs(
   return db.all<OpenLeg>(
     `SELECT l.leg_id, l.run_id, l.decision_id, l.sport, l.league, l.odds_key, l.event_id, l.espn_event_id,
             l.kickoff, l.team, l.opponent, l.team_espn_id, l.opponent_espn_id, l.market, l.market_key,
-            l.side, l.player, l.line, l.action, o.result AS outcome, o.source AS outcome_source
+            l.side, l.player, l.line, l.action, l.book, l.american_price, l.implied_prob, r.odds_source,
+            o.result AS outcome, o.source AS outcome_source
      FROM predicted_legs l
+     JOIN runs r ON r.run_id = l.run_id
      LEFT JOIN leg_outcomes o ON o.leg_id = l.leg_id
      WHERE l.gradeable = 1 AND l.removed_at IS NULL
        AND (? IS NULL OR l.run_id = ?)

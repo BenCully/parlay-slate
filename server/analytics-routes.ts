@@ -8,6 +8,7 @@ import {
   type AnalyticsFilter,
   breakdownBy,
   calibrationReport,
+  closingLineSummary,
   cutoffRecord,
   exportFactCsv,
   failureTags,
@@ -142,6 +143,7 @@ export function registerAnalyticsRoutes(
         riskTiers: breakdownBy(db, parsed.filter, 'risk_tier').map(sliceDto),
         flipTakes: sliceDto(flipRecord(db, parsed.filter)),
         graded: matrix.sports.reduce((sum, sport) => sum + sport.w + sport.l + sport.p + sport.v, 0),
+        clv: closingLineSummary(db, parsed.filter),
       },
       'analytics-overview',
     );
@@ -184,6 +186,7 @@ export function registerAnalyticsRoutes(
         riskTiers: breakdownBy(db, filter, 'risk_tier').map(sliceDto),
         parlays: parlayMatrix(db, filter).filter((row) => row.sportId === sportId),
         medianAmerican: median == null ? null : decimalToAmerican(median),
+        clv: closingLineSummary(db, filter),
         topTags: failureTags(db, sportId, filter),
       },
       'analytics-sport',

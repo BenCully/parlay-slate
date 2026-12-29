@@ -157,6 +157,32 @@ afterEach(() => {
 });
 
 describe('Analytics pages', () => {
+  it('shows average CLV when closes exist and does not invent one when they do not', async () => {
+    analyticsGate.mockResolvedValue({
+      banner: '',
+      recordedGates: [],
+      actions: [],
+      flipTakes: slice({ key: 'spread-flip', label: 'Spread flip', w: 0, l: 0, n: 0 }),
+      cutoffs: [],
+    });
+    analyticsOverview.mockResolvedValue({
+      ...emptyOverview(),
+      clv: { avgPct: 3.2, beatRate: 0.5, n: 2 },
+    });
+    renderAt('/analytics', <AnalyticsPage />);
+    expect(await screen.findByRole('heading', { name: 'Closing line value' })).toBeTruthy();
+    expect(screen.getByText('Average CLV +3.2%')).toBeTruthy();
+    expect(screen.getByText('Beat the close 50.0% \u00b7 n = 2')).toBeTruthy();
+    cleanup();
+    analyticsOverview.mockResolvedValue({
+      ...emptyOverview(),
+      clv: { avgPct: null, beatRate: null, n: 0 },
+    });
+    renderAt('/analytics', <AnalyticsPage />);
+    expect(await screen.findByText('CLV not available')).toBeTruthy();
+    expect(screen.queryByText(/Average CLV/)).toBeNull();
+  });
+
   it('keeps the title and filters while the overview is loading', () => {
     analyticsOverview.mockReturnValue(new Promise(() => {}));
     analyticsFilters.mockReturnValue(new Promise(() => {}));

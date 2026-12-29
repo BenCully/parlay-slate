@@ -64,6 +64,14 @@ function gatesLine(gates: ReviewRunDto['run']['gates'] | null | undefined) {
   return `${head} · ${riskText}`;
 }
 
+function clvText(leg: Leg) {
+  if (leg.clvPct == null || !Number.isFinite(leg.clvPct)) return 'CLV not available';
+  const digits = Math.abs(leg.clvPct).toFixed(1);
+  if (leg.clvPct > 0) return `CLV +${digits}% (beat the close)`;
+  if (leg.clvPct < 0) return `CLV \u2212${digits}%`;
+  return 'CLV 0.0%';
+}
+
 function fairText(leg: Leg) {
   const segments: string[] = [];
   if (leg.fairProb != null) segments.push(`Fair ${pctText(leg.fairProb)}`);
@@ -489,6 +497,7 @@ export function RunReviewPage() {
                             <td data-label="Pick" className={styles.pickCell}>
                               <strong>{leg.player ?? leg.team}</strong>
                               {leg.player ? <div className={styles.sub}>{leg.team}</div> : null}
+                              <div className={styles.sub}>{clvText(leg)}</div>
                               <div className={styles.sub}>
                                 <span className={styles.chips}>
                                   {badge.label ? <Badge tone={badge.tone}>{badge.label}</Badge> : null}

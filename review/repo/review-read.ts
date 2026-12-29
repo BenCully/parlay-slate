@@ -82,6 +82,7 @@ export function loadLegs(db: ReviewDb, runId: string) {
             l.player, l.line, l.book, l.american_price, l.implied_prob, l.fair_prob, l.verdict, l.confidence,
             l.action, l.slip, l.rationale, l.eligibility, l.warning, l.relevance, l.kickoff, l.gradeable,
             l.alternatives_json, l.quote_at, l.drop_reason, l.espn_event_id, l.odds_key, l.derived_from,
+            l.clv_pct, l.beat_close,
             o.result, o.actual_value, o.actual_text, o.source, o.auto_result, o.override_note, o.updated_at,
             (SELECT group_concat(DISTINCT t.tag) FROM diagnostic_tag_legs t WHERE t.leg_id = l.leg_id) AS tags
      FROM predicted_legs l

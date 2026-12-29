@@ -92,6 +92,15 @@ export const AnalyticsFiltersSchema = Type.Object(
   { additionalProperties: false },
 );
 
+const ClvSummarySchema = Type.Object(
+  {
+    avgPct: nul(Type.Number()),
+    beatRate: nul(Type.Number()),
+    n: Type.Integer({ minimum: 0 }),
+  },
+  { additionalProperties: false },
+);
+
 export const AnalyticsOverviewSchema = Type.Object(
   {
     totals: SliceSchema,
@@ -125,6 +134,7 @@ export const AnalyticsOverviewSchema = Type.Object(
     riskTiers: Type.Array(SliceSchema, { maxItems: 5 }),
     flipTakes: SliceSchema,
     graded: Type.Integer({ minimum: 0 }),
+    clv: ClvSummarySchema,
   },
   { additionalProperties: false },
 );
@@ -169,6 +179,7 @@ export const AnalyticsSportSchema = Type.Object(
     riskTiers: Type.Array(SliceSchema, { maxItems: 5 }),
     parlays: Type.Array(ParlaySlice, { maxItems: 8 }),
     medianAmerican: nul(Type.Integer()),
+    clv: ClvSummarySchema,
     topTags: Type.Array(
       Type.Object(
         {
