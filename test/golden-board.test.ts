@@ -15,7 +15,14 @@ const ROOT = new URL('..', import.meta.url).pathname;
 const FIXTURE = join(ROOT, 'test', 'fixtures', 'golden');
 
 /** Fields newer than main's golden output: gates widened, prompt v3 for Games, live timings. */
-const ADDITIVE_FIELDS = new Set(['gates', 'inputHash', 'promptVersion', 'executionMs', 'evidenceObservedAt']);
+const ADDITIVE_FIELDS = new Set([
+  'gates',
+  'inputHash',
+  'promptVersion',
+  'executionMs',
+  'evidenceObservedAt',
+  'schedule',
+]);
 
 /**
  * Main changed these values after the cc48944 fixtures (slice-0 engine fixes,

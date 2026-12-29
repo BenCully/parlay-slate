@@ -181,6 +181,38 @@ describe('DecisionDetail weather', () => {
   });
 });
 
+describe('DecisionDetail schedule', () => {
+  it('shows the schedule line and leaves an older save without it unchanged', () => {
+    const older = structured();
+    const without = render(
+      <MotionProvider>
+        <DecisionDetail row={older} league="NBA" sport="Basketball" />
+      </MotionProvider>,
+    );
+    expect(without.container.textContent ?? '').not.toContain('Schedule');
+    expect(without.container.textContent ?? '').not.toContain('back-to-back');
+    without.unmount();
+    const row = structured({
+      schedule: {
+        restDays: 1,
+        backToBack: true,
+        threeInFour: false,
+        gamesLast7: 3,
+        gamesNext7: 2,
+        record: '12-8',
+      },
+    });
+    render(
+      <MotionProvider>
+        <DecisionDetail row={row} league="NBA" sport="Basketball" />
+      </MotionProvider>,
+    );
+    expect(
+      screen.getByText('Rest 1 day · back-to-back · 3 games in the last 7 · 2 in the next 7 · record 12-8'),
+    ).toBeTruthy();
+  });
+});
+
 describe('DecisionDetail head and facts', () => {
   it('shows the badge and the copy action once, in the head, and keeps the slip as plain body text', async () => {
     const user = userEvent.setup();

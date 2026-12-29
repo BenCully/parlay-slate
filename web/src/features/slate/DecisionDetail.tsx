@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { RowDto } from '../../../../shared/contracts.js';
 import type { SavedWeatherGame } from '../../../../shared/saved-slate.js';
+import { scheduleLine } from '../../../../shared/schedule.js';
 import { Badge, type BadgeTone } from '../../components/Badge';
 import { CopyButton } from '../../components/CopyButton';
 import {
@@ -131,6 +132,17 @@ function titleCrests(row: RowDto, league: string, sport: string) {
   return [resolveCrest(row.team, formula ? null : league, row.teamMark ?? null, { formula })];
 }
 
+function ScheduleFact({ row }: { row: StructuredRow }) {
+  const line = row.schedule ? scheduleLine(row.schedule) : null;
+  if (!line) return null;
+  return (
+    <div>
+      <dt>Schedule</dt>
+      <dd>{line}</dd>
+    </div>
+  );
+}
+
 function StructuredDetail({ row, league, sport }: { row: StructuredRow; league: string; sport: string }) {
   useCrestVersion();
   const checkValue = row.chosenProbability ?? row.confidence;
@@ -210,6 +222,7 @@ function StructuredDetail({ row, league, sport }: { row: StructuredRow; league: 
           <dt>Kickoff</dt>
           <dd>{kickoffText(row)}</dd>
         </div>
+        <ScheduleFact row={row} />
         <div>
           <dt>Market</dt>
           <dd>{marketLine(row)}</dd>

@@ -1,3 +1,5 @@
+import type { ScheduleSpot } from './schedule.js';
+
 /** Browser-safe saved slate. The terminal screen imports these types and still renders them. */
 
 export type DecisionAction = 'take' | 'lean' | 'pass' | 'no-call' | 'no-line' | 'dropped';
@@ -159,6 +161,11 @@ export type SavedDecision = {
   executionMs?: number | null;
   /** Token usage the provider reported for this row. */
   usage?: SavedUsage | null;
+  /**
+   * Rest and schedule density for this row's side. Omitted when it was not
+   * read. Older saves do not have it. Display only unless the run asked for it.
+   */
+  schedule?: ScheduleSpot | null;
 };
 
 export type SavedTicketLeg = {

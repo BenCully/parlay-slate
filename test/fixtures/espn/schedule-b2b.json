@@ -1,0 +1,38 @@
+{
+  "events": [
+    {
+      "date": "2026-12-15T00:00:00Z",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "homeAway": "home",
+              "team": { "displayName": "Miami Heat", "abbreviation": "MIA" }
+            },
+            {
+              "homeAway": "away",
+              "team": { "displayName": "Boston Celtics", "abbreviation": "BOS" }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2026-12-16T00:00:00Z",
+      "competitions": [
+        {
+          "competitors": [
+            {
+              "homeAway": "home",
+              "team": { "displayName": "Boston Celtics", "abbreviation": "BOS" }
+            },
+            {
+              "homeAway": "away",
+              "team": { "displayName": "New York Knicks", "abbreviation": "NYK" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

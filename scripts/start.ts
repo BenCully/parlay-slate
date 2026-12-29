@@ -19,6 +19,7 @@ async function direct(args: string[]) {
     ...(parsed.sports ? { sports: parsed.sports } : {}),
     ...(parsed.props != null ? { props: parsed.props } : {}),
     ...(parsed.weather ? { weather: true } : {}),
+    ...(parsed.schedule ? { schedule: true } : {}),
   });
 }
 
